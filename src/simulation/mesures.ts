@@ -1,5 +1,7 @@
 import { PAS, type Jeu } from './jeu'
 
+/** Les mouvements qui comptent comme un saut. */
+const SAUTS = ['saut', 'saut long']
 /** Un point de la trace tous les 6 pas, soit 20 par seconde. */
 const ECART_TRACE = 6
 
@@ -24,7 +26,7 @@ export class Mesures {
   /** À appeler après chaque pas de calcul. */
   suivre(jeu: Jeu): void {
     const { x, y, z, auSol } = jeu.corps
-    if (!this.enCours && jeu.mouvement === 'saut') {
+    if (!this.enCours && SAUTS.includes(jeu.mouvement)) {
       this.enCours = { hauteur: 0, longueur: 0, duree: 0, trace: [...this.appui] }
       this.pas = 0
     }

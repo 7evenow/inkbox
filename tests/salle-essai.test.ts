@@ -44,7 +44,41 @@ describe('la salle d’essai', () => {
     expect(robot.corps.auSol).toBe(true)
   })
 
-  it('résiste à des robots qui courent et sautent n’importe comment', () => {
+  it('laisse passer du dernier toit à la longue pente, sans accroc', () => {
+    const robot = robotEn(-27, 2.5, 24, [1, 0])
+    while (robot.corps.x < -15) {
+      robot.pas()
+      expect(robot.corps.y).toBe(2.5)
+      expect(robot.corps.auMur).toBe(false)
+    }
+  })
+
+  it('laisse glisser de la longue pente jusque sous les trois barres', () => {
+    const robot = robotEn(-15, 2.5, 26, [0, -1])
+    robot.jeu.elan = 1
+    robot.corps.vz = -12.2
+    robot.jusqua(() => robot.corps.z < 21.5)
+    robot.jeu.demanderGlisse()
+    robot.jeu.ordres.glisseGarde = true
+    robot.jusqua(() => robot.corps.z < 11)
+    expect(robot.corps.vitesse).toBeGreaterThan(15)
+    robot.jusqua(() => robot.corps.z < 1.5)
+    expect(robot.jeu.mouvement).toBe('glissade')
+    expect(robot.corps.vitesse).toBeGreaterThan(9)
+  })
+
+  it('passe sous les barres en glissant, pas debout', () => {
+    const debout = robotEn(-15, 0, -5, [0, 1], 3)
+    expect(debout.corps.z).toBeLessThan(2)
+
+    const robot = robotEn(-15, 0, -8, [0, 1])
+    robot.jusqua(() => robot.corps.z > 0)
+    robot.jeu.demanderGlisse()
+    robot.jeu.ordres.glisseGarde = true
+    robot.jusqua(() => robot.corps.z > 7.5, 2)
+  })
+
+  it('résiste à des robots qui courent, sautent et glissent n’importe comment', () => {
     for (let numero = 1; numero <= 24; numero++) {
       const robot = new Robot(salleEssai())
       const tirage = hasard(numero)
@@ -52,21 +86,24 @@ describe('la salle d’essai', () => {
       let bloque = 0
       robot.jouer(40, (temps) => {
         const pas = Math.round(temps * 120)
+        const { x, y, z, vx, vy, vz, vitesse, retard } = robot.corps
         if (pas % 45 === 0) {
-          angle += (tirage() - 0.5) * 3.4
+          // Arrêté dans un coin, il se tourne vers le milieu de la salle.
+          angle = bloque > 90 ? Math.atan2(-x, 6 - z) : angle + (tirage() - 0.5) * 3.4
           robot.jeu.diriger(Math.sin(angle), Math.cos(angle))
         }
         if (tirage() < 0.02) robot.jeu.demanderSaut()
+        if (tirage() < 0.02) robot.jeu.demanderGlisse()
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
+        robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
 
-        const { x, y, z, vx, vy, vz, vitesse, retard } = robot.corps
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
         expect(Math.abs(x)).toBeLessThan(34)
         expect(z).toBeGreaterThan(-24)
         expect(z).toBeLessThan(36)
         expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(20)
-        // Coincé : plus d'une seconde et demie sans avancer alors qu'on change de direction.
+        // Coincé : plus d'une seconde et demie sans avancer, même vers le milieu.
         bloque = vitesse < 0.3 ? bloque + 1 : 0
         expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
       })

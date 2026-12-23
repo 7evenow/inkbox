@@ -14,21 +14,27 @@ const DIRECTIONS: Record<string, readonly [number, number]> = {
 
 const ACTIONS: Record<string, Action> = {
   Space: 'saut',
+  ShiftLeft: 'glisse',
+  ShiftRight: 'glisse',
+  KeyC: 'glisse',
   Tab: 'menu',
   Escape: 'menu',
   KeyR: 'retour',
   KeyH: 'capuche',
+  KeyM: 'son',
 }
 
 export class Clavier {
+  /** Vrai quand le panneau est ouvert. */
+  libre = true
   private readonly enfoncees = new Set<string>()
 
   constructor(agir: Agir) {
     addEventListener('keydown', (evenement) => {
       const { code } = evenement
       if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return
-      // Maj et Tab ensemble : entrer dans le panneau sans la souris.
-      if (code === 'Tab' && evenement.shiftKey) return
+      // Maj et Tab ensemble : entrer dans le panneau sans la souris, s'il est ouvert.
+      if (code === 'Tab' && evenement.shiftKey && this.libre) return
       if (pourLePanneau(evenement)) return
       const action = ACTIONS[code]
       if (!action && !(code in DIRECTIONS)) return
@@ -52,6 +58,10 @@ export class Clavier {
 
   get sautGarde(): boolean {
     return this.enfoncees.has('Space')
+  }
+
+  get glisseGarde(): boolean {
+    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight') || this.enfoncees.has('KeyC')
   }
 
   private somme(axe: 0 | 1): number {

@@ -51,6 +51,8 @@ export class Camera {
   /** Recul voulu, qui suit la vitesse, et recul permis par les murs : séparés pour ne pas trembler. */
   private recul = 0
   private permis = Infinity
+  /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
+  private hauteur = 1.4
   private champ = 62
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
@@ -71,7 +73,8 @@ export class Camera {
     this.lacet = vue.cap
     this.tangage = TANGAGE_REPOS
     this.x.poser(vue.x)
-    this.y.poser(vue.y + reglages.camera.hauteur)
+    this.hauteur = reglages.camera.hauteur
+    this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
     this.vitesseX = this.vitesseZ = 0
     this.cadre = { ...this.cadrage }
@@ -106,8 +109,9 @@ export class Camera {
     this.z.avancer(vue.z, regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, elle anticipe pour ne pas se laisser distancer.
     const chute = vue.auSol ? 0 : palier(9, 16, -vue.vy)
-    this.y.avancer(vue.y + regles.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
-    this.retenirLaCible(vue, regles.hauteur)
+    this.hauteur = lisser(this.hauteur, vue.bas ? regles.hauteurBasse : regles.hauteur, 9, dt)
+    this.y.avancer(vue.y + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
+    this.retenirLaCible(vue, this.hauteur)
 
     const vitesse = Math.hypot(this.vitesseX, this.vitesseZ)
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse), 3.4, dt)

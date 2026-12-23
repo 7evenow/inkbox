@@ -8,6 +8,7 @@ import type { Reglages } from './reglages'
 import { Horloge } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
+import { Son } from './son/son'
 import type { Ville } from './ville/elements'
 
 /**
@@ -21,6 +22,7 @@ export class Partie {
   readonly camera: Camera
   readonly gestes: Gestes
   readonly rendu: Rendu
+  readonly son = new Son()
   private readonly horloge = new Horloge()
   private temps = 0
 
@@ -45,7 +47,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, reglages, perso } = this
+    const { jeu, vue, camera, gestes, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -53,6 +55,7 @@ export class Partie {
     const devantZ = Math.cos(camera.lacet)
     jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
     jeu.ordres.sautGarde = demande.sautGarde
+    jeu.ordres.glisseGarde = demande.glisseGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -69,9 +72,12 @@ export class Partie {
         this.mesures.oublier()
       }
       gestes.reagir(evenement, vue)
+      son.reagir(evenement)
     }
 
     gestes.avancer(vue, reglages, dtJeu)
+    if (gestes.piedPose) son.poserUnPied(vue.vitesse)
+    son.suivre(vue, reglages)
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
     perso.place.updateMatrixWorld(true)

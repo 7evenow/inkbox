@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Robot } from './robots'
 
-/** Un petit parcours : course, virages et sauts, décidé par l'heure. */
+/** Un petit parcours : course, virages, sauts et glissades, décidé par l'heure. */
 function parcours(robot: Robot) {
   let dernierSaut = -1
   return (temps: number) => {
@@ -9,9 +9,11 @@ function parcours(robot: Robot) {
     robot.jeu.diriger(Math.sin(angle), Math.cos(angle))
     const numero = Math.floor((temps + 1e-9) / 0.9)
     robot.jeu.ordres.sautGarde = numero % 2 === 0
+    robot.jeu.ordres.glisseGarde = numero % 3 === 1
     if (numero > dernierSaut) {
       dernierSaut = numero
-      robot.jeu.demanderSaut()
+      if (numero % 3 === 1) robot.jeu.demanderGlisse()
+      else robot.jeu.demanderSaut()
     }
   }
 }

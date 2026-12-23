@@ -5,6 +5,8 @@ import type { Mouvement } from './contrat'
 
 /** Gain de vitesse entre la croisière et la vitesse lancée, en m/s². */
 const POUSSEE_ELAN = 9
+/** Perte de vitesse quand le manche n'est plus poussé à fond, en m/s². */
+const RETENUE = 7
 
 /** Courir, tourner, s'arrêter. */
 export const course: Mouvement = {
@@ -36,7 +38,7 @@ function courir(jeu: Jeu, dt: number): void {
 
   const voulu = Math.hypot(x, z) > 1e-3 ? Math.atan2(x, z) : corps.cap
   let vitesse = corps.vitesse
-  let direction = vitesse > PETITE_VITESSE ? Math.atan2(corps.vx, corps.vz) : voulu
+  let direction = vitesse > PETITE_VITESSE ? corps.direction : voulu
 
   // Plus il va vite, plus ses courbes sont larges.
   const lancement = borner((vitesse - PETITE_VITESSE) / Math.max(1, regles.lancee - PETITE_VITESSE), 0, 1)
@@ -45,21 +47,23 @@ function courir(jeu: Jeu, dt: number): void {
   direction += virage
   vitesse *= 1 - (regles.perteVirage / 100) * (Math.abs(virage) / (Math.PI / 2))
 
-  // L'élan monte tant qu'il court à fond.
-  if (force > 0.9 && vitesse > regles.croisiere * 0.92) jeu.elan = approcher(jeu.elan, 1, dt / regles.dureeElan)
-  else perdreElan(jeu, dt)
+  // L'élan monte tant qu'il court à fond. La vitesse gagnée ailleurs, en glissant par exemple, en fait partie.
+  const aFond = force > 0.9
+  if (aFond && vitesse > regles.croisiere * 0.92) {
+    const gagne = (vitesse - regles.croisiere) / Math.max(0.1, regles.lancee - regles.croisiere)
+    jeu.elan = approcher(Math.max(jeu.elan, borner(gagne, 0, 1)), 1, dt / regles.dureeElan)
+  } else perdreElan(jeu, dt)
 
   const but = melanger(regles.croisiere, regles.lancee, jeu.elan) * force
   if (vitesse < but) {
     const poussee = vitesse < 5 ? regles.depart : vitesse < regles.croisiere ? regles.relance : POUSSEE_ELAN
     vitesse = Math.min(but, vitesse + poussee * dt)
   } else {
-    // Trop vite pour la demande : la vitesse gagnée ailleurs s'use lentement.
-    vitesse = Math.max(but, vitesse - (vitesse > but + 2 ? 4.5 : 7) * dt)
+    // Au-dessus de sa vitesse lancée, il ralentit à peine. S'il en demande moins, il se range plus vite.
+    vitesse = Math.max(but, vitesse - (aFond ? regles.usure : RETENUE) * dt)
   }
 
-  corps.vx = Math.sin(direction) * vitesse
-  corps.vz = Math.cos(direction) * vitesse
+  corps.filer(direction, vitesse)
   pivoter(jeu, direction, dt)
 }
 
