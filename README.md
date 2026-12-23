@@ -31,7 +31,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | --- | --- | --- |
 | Glissade | Maj en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
 | Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
-| Super saut | Espace gardé à l'arrêt | Près de 5 m de haut, vers la direction demandée |
+| Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
 | Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
 | Demi-tour | Repartir dans l'autre sens en pleine course | Il freine, puis repart |
 
