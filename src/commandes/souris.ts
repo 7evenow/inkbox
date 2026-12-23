@@ -76,12 +76,12 @@ export class Souris {
   }
 
   private bouger(evenement: MouseEvent): void {
+    if (evenement.timeStamp < this.ecouteDes) return
     // Panneau ouvert : on tourne le regard en gardant le bouton appuyé sur la scène.
     const guide = this.capturee || (this.libre ? this.bouton : evenement.target === this.scene)
     this.auBord = guide && !this.capturee && !this.libre ? versLeBord(evenement.clientX / innerWidth) : 0
     const { movementX: dx, movementY: dy } = evenement
-    const faux = Math.abs(dx) > ECART_MAX || Math.abs(dy) > ECART_MAX || evenement.timeStamp < this.ecouteDes
-    if (!guide || faux) return
+    if (!guide || Math.abs(dx) > ECART_MAX || Math.abs(dy) > ECART_MAX) return
     this.lacet -= dx * VITESSE
     this.tangage += dy * VITESSE
   }
