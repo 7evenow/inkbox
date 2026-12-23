@@ -1,0 +1,161 @@
+/**
+ * Toutes les valeurs du jeu, au même endroit.
+ *
+ * Le jeu relit ces valeurs à chaque pas de calcul : en changer une agit tout de suite.
+ * Le panneau de réglages se construit tout seul à partir de cette liste.
+ * Unités : mètres, secondes, degrés.
+ */
+
+export interface Fiche {
+  nom: string
+  /** Valeur de départ. */
+  depart: number
+  min: number
+  max: number
+  pas: number
+  unite: string
+  aide: string
+}
+
+const fiche = (
+  nom: string,
+  depart: number,
+  [min, max, pas]: readonly [number, number, number],
+  unite: string,
+  aide: string,
+): Fiche => ({ nom, depart, min, max, pas, unite, aide })
+
+export const FICHES = {
+  course: {
+    titre: 'Course',
+    fiches: {
+      croisiere: fiche('Vitesse de croisière', 8.8, [3, 20, 0.1], 'm/s', 'Atteinte presque tout de suite.'),
+      lancee: fiche('Vitesse lancée', 12.2, [3, 30, 0.1], 'm/s', 'Atteinte en continuant de courir.'),
+      dureeElan: fiche('Temps pour se lancer', 1.55, [0.1, 5, 0.05], 's', 'De la croisière à la vitesse lancée.'),
+      depart: fiche('Départ', 42, [5, 120, 1], 'm/s²', 'Plus haut : il démarre plus sec.'),
+      relance: fiche('Relance', 38, [5, 120, 1], 'm/s²', 'Accélération entre 5 m/s et la croisière.'),
+      freinage: fiche('Freinage', 25, [4, 80, 1], 'm/s²', 'Quand on lâche la direction.'),
+      virageLent: fiche('Virage à petite vitesse', 890, [100, 2000, 10], '°/s', 'Plus haut : il tourne plus sec.'),
+      virageLance: fiche('Virage à pleine vitesse', 395, [60, 1500, 5], '°/s', 'Plus bas : de grandes courbes.'),
+      perteVirage: fiche('Vitesse perdue en virage', 4, [0, 40, 1], '%', 'Pour un virage à angle droit.'),
+    },
+  },
+  saut: {
+    titre: 'Saut',
+    fiches: {
+      impulsion: fiche('Force du saut', 9.3, [3, 20, 0.1], 'm/s', 'Plus haut : il monte plus haut.'),
+      montee: fiche('Gravité en montée', 23.5, [5, 60, 0.5], 'm/s²', 'Plus haut : un saut plus sec.'),
+      sommet: fiche('Gravité au sommet', 14.5, [2, 60, 0.5], 'm/s²', 'Plus bas : il flotte en haut du saut.'),
+      chute: fiche('Gravité en chute', 29, [5, 80, 0.5], 'm/s²', 'Plus haut : il retombe plus vite.'),
+      appuiCourt: fiche('Coupe du petit saut', 42, [0, 120, 1], 'm/s²', 'Freine la montée dès qu’on lâche Espace.'),
+      controle: fiche('Contrôle en l’air', 24, [0, 80, 1], 'm/s²', 'Pour corriger sa trajectoire.'),
+      chuteMax: fiche('Chute maximale', 27, [8, 60, 1], 'm/s', 'Il ne tombe jamais plus vite.'),
+      tolAvant: fiche('Tolérance avant le sol', 0.14, [0, 0.4, 0.01], 's', 'Un appui un peu trop tôt compte quand même.'),
+      tolApres: fiche('Tolérance après le bord', 0.12, [0, 0.4, 0.01], 's', 'Un appui un peu trop tard compte quand même.'),
+      elanPente: fiche('Élan des pentes', 60, [0, 150, 5], '%', 'Hauteur gagnée en sautant sur une montée.'),
+    },
+  },
+  camera: {
+    titre: 'Caméra',
+    fiches: {
+      distance: fiche('Distance', 4.45, [2, 12, 0.05], 'm', 'À l’arrêt.'),
+      recul: fiche('Recul avec la vitesse', 0.085, [0, 0.4, 0.005], 'm par m/s', '3 m de plus au maximum.'),
+      hauteur: fiche('Hauteur visée', 1.4, [0.3, 3, 0.05], 'm', 'Le point que la caméra regarde.'),
+      champ: fiche('Champ de vision', 62, [40, 100, 1], '°', 'Plus haut : on voit plus large.'),
+      champVitesse: fiche('Champ avec la vitesse', 1.5, [0, 4, 0.1], '° par m/s', 'Donne l’impression de vitesse.'),
+      suivi: fiche('Suivi', 12.5, [2, 40, 0.5], '', 'Plus haut : la caméra colle au perso.'),
+      suiviHauteur: fiche('Suivi en hauteur', 9, [2, 40, 0.5], '', 'Pendant les sauts et les chutes.'),
+      souris: fiche('Vitesse de la souris', 1, [0.2, 3, 0.05], '×', 'Sensibilité du regard.'),
+      retour: fiche('Retour derrière lui', 1.5, [0, 6, 0.1], '', '0 : la caméra ne tourne jamais seule.'),
+    },
+  },
+  dessin: {
+    titre: 'Dessin',
+    fiches: {
+      trait: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
+      traitPerso: fiche('Trait du perso', 1.15, [0, 2.5, 0.05], '×', 'Un peu plus épais que le décor.'),
+      trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
+      points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
+      grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),
+      soleil: fiche('Direction du soleil', 108, [0, 360, 1], '°', 'Fait tourner les ombres.'),
+      hauteurSoleil: fiche('Hauteur du soleil', 52, [15, 88, 1], '°', 'Plus bas : des ombres plus longues.'),
+    },
+  },
+  perso: {
+    titre: 'Perso',
+    fiches: {
+      cadence: fiche('Cadence des pas', 1.35, [0.8, 2.6, 0.05], '×', 'Vitesse maximale des jambes.'),
+      penche: fiche('Penché en virage', 1, [0, 2.5, 0.05], '×', 'Il s’incline dans les courbes.'),
+      buste: fiche('Penché au départ', 1, [0, 2.5, 0.05], '×', 'Il se jette en avant quand il accélère.'),
+      souplesse: fiche('Écrasement', 1, [0, 2.5, 0.05], '×', 'À l’impulsion et à la réception.'),
+      fondu: fiche('Fondu des gestes', 0.09, [0.01, 0.4, 0.01], 's', 'Passage d’un mouvement au suivant.'),
+    },
+  },
+  temps: {
+    titre: 'Temps',
+    fiches: {
+      vitesse: fiche('Vitesse du jeu', 100, [5, 200, 5], '%', 'Plus bas : tout au ralenti, pour bien voir.'),
+    },
+  },
+} as const satisfies Record<string, { titre: string; fiches: Record<string, Fiche> }>
+
+type Fiches = typeof FICHES
+
+/** Les valeurs en cours : `reglages.course.croisiere`, par exemple. */
+export type Reglages = {
+  -readonly [G in keyof Fiches]: { -readonly [R in keyof Fiches[G]['fiches']]: number }
+}
+
+/** Un jeu de valeurs neuf, égal aux valeurs de départ. */
+export function reglagesDeDepart(): Reglages {
+  const valeurs = Object.entries(FICHES).map(([groupe, { fiches }]) => [
+    groupe,
+    Object.fromEntries(Object.entries(fiches).map(([nom, { depart }]) => [nom, depart])),
+  ])
+  return Object.fromEntries(valeurs) as Reglages
+}
+
+/** Un réglage du jeu : sa fiche, et de quoi lire ou changer sa valeur. */
+export interface Reglage {
+  /** Son nom dans le code : `course.croisiere`, par exemple. */
+  cle: string
+  groupe: keyof Fiches
+  fiche: Fiche
+  valeur: number
+}
+
+/** Tous les réglages, dans l'ordre du panneau. Changer `valeur` change le jeu. */
+export function lister(reglages: Reglages): Reglage[] {
+  return (Object.keys(FICHES) as (keyof Fiches)[]).flatMap((groupe) => {
+    const valeurs: Record<string, number> = reglages[groupe]
+    return Object.entries<Fiche>(FICHES[groupe].fiches).map(([nom, fiche]) => ({
+      cle: `${groupe}.${nom}`,
+      groupe,
+      fiche,
+      get valeur() {
+        return valeurs[nom]!
+      },
+      set valeur(valeur: number) {
+        valeurs[nom] = arrondir(fiche, valeur)
+      },
+    }))
+  })
+}
+
+export const estChange = ({ fiche, valeur }: Reglage): boolean => valeur !== fiche.depart
+
+/** Garde une valeur dans ses limites, sur un cran du curseur. */
+function arrondir({ min, max, pas }: Fiche, valeur: number): number {
+  const cran = min + Math.round((valeur - min) / pas) * pas
+  return Number(Math.min(max, Math.max(min, cran)).toFixed(decimales(pas)))
+}
+
+/** Le nombre de chiffres après la virgule d'un pas : 2 pour 0,05. */
+const decimales = (pas: number): number => (String(pas).split('.')[1] ?? '').length
+
+/** La valeur telle qu'on la lit : « 8,8 m/s ». */
+export function enTexte({ pas, unite }: Fiche, valeur: number): string {
+  const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales(pas), maximumFractionDigits: decimales(pas) })
+  if (unite === '') return nombre
+  return unite === '×' ? `× ${nombre}` : `${nombre} ${unite}`
+}
