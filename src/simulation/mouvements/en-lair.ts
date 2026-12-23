@@ -1,5 +1,6 @@
 import { angleCourt, borner } from '../../commun/maths'
 import type { GenreDeSaut, Jeu } from '../jeu'
+import { vaRouler } from './roulade'
 
 /** Vitesse à laquelle le regard suit la trajectoire, en radians par seconde. */
 const PIVOT_EN_LAIR = 9
@@ -66,6 +67,6 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
 export function seRecevoir(jeu: Jeu, choc: number): string {
   jeu.choc = choc
   jeu.depuisReception = 0
-  jeu.signaler({ nom: 'reception', choc })
+  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, choc) })
   return 'course'
 }

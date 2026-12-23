@@ -103,6 +103,7 @@ export const FICHES = {
       trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
       points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
       grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),
+      poussiere: fiche('Poussière', 1, [0, 2.5, 0.05], '×', 'Les petits nuages sous ses pieds.'),
       soleil: fiche('Direction du soleil', 108, [0, 360, 1], '°', 'Fait tourner les ombres.'),
       hauteurSoleil: fiche('Hauteur du soleil', 52, [15, 88, 1], '°', 'Plus bas : des ombres plus longues.'),
     },

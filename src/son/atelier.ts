@@ -25,6 +25,8 @@ interface Note extends Bref {
 
 /** Durée du bruit blanc d'où sortent tous les souffles, en secondes. */
 const BRUIT = 2
+/** Force de l'ensemble, le volume à fond. */
+const PUISSANCE = 1.4
 /** Un son ne commence ni ne finit d'un coup, sinon il claque. */
 const ATTAQUE = 0.006
 const SILENCE = 0.0008
@@ -40,9 +42,9 @@ export class Atelier {
     this.sortie.gain.value = 0
     // Plusieurs bruits forts en même temps ne doivent pas saturer.
     const limite = contexte.createDynamicsCompressor()
-    limite.threshold.value = -10
-    limite.ratio.value = 8
-    limite.attack.value = 0.003
+    limite.threshold.value = -12
+    limite.ratio.value = 12
+    limite.attack.value = 0.001
     limite.release.value = 0.12
     this.sortie.connect(limite).connect(contexte.destination)
 
@@ -53,7 +55,7 @@ export class Atelier {
 
   /** De 0 à 1. */
   regler(volume: number): void {
-    this.sortie.gain.setTargetAtTime(volume, this.contexte.currentTime, 0.03)
+    this.sortie.gain.setTargetAtTime(volume * PUISSANCE, this.contexte.currentTime, 0.03)
   }
 
   /** Un nombre au hasard entre deux autres : deux pas ne sonnent jamais pareil. */

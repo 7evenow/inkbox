@@ -27,7 +27,8 @@ export type GenreDeSaut = 'simple' | 'long' | 'super'
 export type Evenement =
   /** `bonds` : combien de sauts il vient d'enchaîner sans attendre. */
   | { nom: 'saut'; genre: GenreDeSaut; bonds: number }
-  | { nom: 'reception'; choc: number }
+  /** `amortie` : il va rouler, le choc se sent moins. */
+  | { nom: 'reception'; choc: number; amortie: boolean }
   | { nom: 'glissade' }
   /** `nette` : Maj est tombé juste, il gagne de la vitesse. */
   | { nom: 'roulade'; nette: boolean }
