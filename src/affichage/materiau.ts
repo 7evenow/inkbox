@@ -1,0 +1,36 @@
+import * as THREE from 'three'
+import { MATIERES, numeroDeMatiere } from './palette'
+
+/** Une couleur écrite dans le code est exactement celle qu'on voit : aucune conversion. */
+THREE.ColorManagement.enabled = false
+
+export type Uniformes = Record<string, THREE.IUniform>
+
+/** Un matériau écrit à la main. `fragment` peut être découpé en morceaux partagés. */
+export function materiau(
+  vertex: string,
+  fragment: string | string[],
+  uniforms: Uniformes = {},
+  options: THREE.ShaderMaterialParameters = {},
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: vertex,
+    fragmentShader: Array.isArray(fragment) ? fragment.join('\n') : fragment,
+    uniforms,
+    defines: {
+      MATIERES: MATIERES.length,
+      SOL: numeroDeMatiere('sol'),
+      IMMEUBLE: numeroDeMatiere('immeuble'),
+    },
+    ...options,
+  })
+}
+
+/** Un seul triangle, plus grand que l'écran : tout ce qui se calcule en plein écran s'en sert. */
+export function pleinEcran(): THREE.BufferGeometry {
+  const geometrie = new THREE.BufferGeometry()
+  geometrie.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+  geometrie.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2))
+  return geometrie
+}
