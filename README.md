@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le socle**. Une salle d'essai sur un toit, où l'on court et où l'on saute, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **à pied**. Une salle d'essai sur un toit, où l'on court, saute, glisse et roule, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -20,9 +20,20 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Courir | ZQSD ou flèches | Pouce gauche | Manche gauche |
 | Regarder | Souris | Pouce droit | Manche droit |
 | Sauter, plus haut si on garde | Espace | Bouton Saut | A |
+| Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
+| Glisser en courant | Maj ou C | Bouton Glisse | B |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Croix, bas |
 | Capuche | H | | |
+| Couper le son | M | | |
+
+| Mouvement | Quand | Ce que ça donne |
+| --- | --- | --- |
+| Glissade | Maj en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
+| Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
+| Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
+| Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
+| Demi-tour | Repartir dans l'autre sens en pleine course | Il freine, puis repart |
 
 ## Changer les réglages
 
@@ -39,7 +50,8 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière
+  son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures
 tests/            des robots qui jouent sans écran
 outils/           préparation du perso

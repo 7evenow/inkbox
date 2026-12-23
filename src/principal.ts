@@ -41,7 +41,7 @@ async function lancer(): Promise<void> {
 
   const toile = trouver<HTMLCanvasElement>('#toile')
   const partie = new Partie(toile, salleEssai(), perso, reglages, { legere: tactile })
-  const { camera, jeu, mesures, vue } = partie
+  const { camera, jeu, mesures, son, vue } = partie
   const trace = new Trace(partie.rendu)
   const releve = new Releve()
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
@@ -52,22 +52,24 @@ async function lancer(): Promise<void> {
     [
       { groupe: 'perso', nom: 'Transformé', lire: () => perso.tenue.noir, changer: (noir) => perso.habiller({ noir }) },
       { groupe: 'perso', nom: 'Capuche', touche: 'H', lire: () => perso.tenue.capuche, changer: (capuche) => perso.habiller({ capuche }) },
+      { groupe: 'son', nom: 'Son', touche: 'M', lire: () => !son.muet, changer: (oui) => (son.muet = !oui) },
     ],
     (ouvert) => {
       // Un bouton cliqué ne doit pas garder Espace pour lui.
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      commandes.souris.libre = ouvert
-      if (ouvert) commandes.souris.relacher()
-      else commandes.souris.capturer()
+      commandes.libres = ouvert
       installer()
     },
   )
 
-  const commandes = new Commandes({ scene: toile, boutonSaut: trouver('#sauter'), manche: trouver('#manche') }, agir)
+  const commandes = new Commandes(
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), manche: trouver('#manche') },
+    agir,
+  )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
   // Échap libère d'abord la souris, et certains navigateurs ne disent rien d'autre : c'est là que le panneau s'ouvre.
   let perdue = -Infinity
-  commandes.souris.quandPerdue = () => {
+  commandes.quandPerdue = () => {
     if (!enJeu) return
     perdue = performance.now()
     panneau.ouvrir()
@@ -76,9 +78,13 @@ async function lancer(): Promise<void> {
   function agir(action: Action): boolean {
     if (!enJeu) return false
     if (action === 'saut') jeu.demanderSaut()
+    else if (action === 'glisse') jeu.demanderGlisse()
     else if (action === 'retour') jeu.revenir()
     else if (action === 'capuche') {
       perso.habiller({ capuche: !perso.tenue.capuche })
+      panneau.relire()
+    } else if (action === 'son') {
+      son.muet = !son.muet
       panneau.relire()
     } else if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
     return true
@@ -118,7 +124,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
@@ -141,8 +147,8 @@ async function lancer(): Promise<void> {
   accueil.proposer(() => {
     enJeu = true
     camera.passerDerriere(vue.cap)
-    commandes.souris.libre = false
-    commandes.souris.capturer()
+    son.demarrer()
+    commandes.libres = false
     installer()
   })
 }

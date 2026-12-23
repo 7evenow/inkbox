@@ -1,6 +1,6 @@
 import type { Action, Agir } from './commandes'
 
-/** Les touches se lisent par leur place : ZQSD sur un clavier français, WASD sur un clavier anglais. */
+/** Ces touches se lisent par leur place : ZQSD sur un clavier français, WASD sur un clavier anglais. */
 const DIRECTIONS: Record<string, readonly [number, number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
@@ -14,23 +14,33 @@ const DIRECTIONS: Record<string, readonly [number, number]> = {
 
 const ACTIONS: Record<string, Action> = {
   Space: 'saut',
+  ShiftLeft: 'glisse',
+  ShiftRight: 'glisse',
+  KeyC: 'glisse',
   Tab: 'menu',
   Escape: 'menu',
-  KeyR: 'retour',
-  KeyH: 'capuche',
+}
+
+/** Celles-ci se lisent par leur lettre : le M n'est pas à la même place sur tous les claviers. */
+const LETTRES: Record<string, Action> = {
+  r: 'retour',
+  h: 'capuche',
+  m: 'son',
 }
 
 export class Clavier {
+  /** Vrai quand le panneau est ouvert. */
+  libre = true
   private readonly enfoncees = new Set<string>()
 
   constructor(agir: Agir) {
     addEventListener('keydown', (evenement) => {
       const { code } = evenement
       if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return
-      // Maj et Tab ensemble : entrer dans le panneau sans la souris.
-      if (code === 'Tab' && evenement.shiftKey) return
+      // Maj et Tab ensemble : entrer dans le panneau sans la souris, s'il est ouvert.
+      if (code === 'Tab' && evenement.shiftKey && this.libre) return
       if (pourLePanneau(evenement)) return
-      const action = ACTIONS[code]
+      const action = ACTIONS[code] ?? LETTRES[evenement.key.toLowerCase()]
       if (!action && !(code in DIRECTIONS)) return
       const nouvelle = !evenement.repeat && !this.enfoncees.has(code)
       if (action && nouvelle && !agir(action)) return
@@ -52,6 +62,10 @@ export class Clavier {
 
   get sautGarde(): boolean {
     return this.enfoncees.has('Space')
+  }
+
+  get glisseGarde(): boolean {
+    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight') || this.enfoncees.has('KeyC')
   }
 
   private somme(axe: 0 | 1): number {

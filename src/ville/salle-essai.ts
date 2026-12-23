@@ -107,6 +107,25 @@ function vides(): { elements: Element[]; peintures: Peinture[] } {
   return { elements, peintures }
 }
 
+/** Du dernier toit, une longue pente ramène vers le départ. Au bout, trois barres basses : debout, il ne passe pas. */
+function glissades(): { elements: Element[]; peintures: Peinture[] } {
+  const x = -15
+  const largeur = 5
+  const hauteur = 2.5
+  const elements: Element[] = [...bloc(-17.75, 24, 10.5, hauteur, 6), pente([x, 0, 16], [largeur, hauteur, 10], 'corail')]
+  const dessous = 1.3
+  for (const z of [7, 4.5, 2]) {
+    elements.push(boite([x, dessous, z], [largeur, 0.24, 0.24], 'jaune', { fin: true }))
+    for (const cote of [-1, 1]) elements.push(cylindre([x + (cote * largeur) / 2, 0, z], 0.12, dessous + 0.36, 'encre', { fin: true }))
+  }
+  const peintures: Peinture[] = [
+    { motif: 'fleche', x, y: hauteur, z: 24, taille: 2, cap: 180, auSol: true, matiere: 'encre' },
+    { motif: 'fleche', x, y: 0, z: -3.6, taille: 2, cap: 0, auSol: true, matiere: 'corail' },
+    { motif: 'texte', texte: enMetres(dessous), x, y: 0, z: -0.6, taille: 1.3, cap: 0, auSol: true, matiere: 'encre' },
+  ]
+  return { elements, peintures }
+}
+
 /** Au centre : une piste graduée, un slalom, un tremplin et un passage couvert. */
 function centre(): { elements: Element[]; peintures: Peinture[] } {
   const elements: Element[] = []
@@ -222,7 +241,7 @@ function horizon(): Element[] {
 }
 
 export function salleEssai(): Ville {
-  const parties = [hauteurs(), vides(), centre(), contour()]
+  const parties = [hauteurs(), vides(), glissades(), centre(), contour()]
   return {
     nom: 'Salle d’essai',
     elements: [

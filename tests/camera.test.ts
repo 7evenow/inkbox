@@ -63,7 +63,9 @@ describe('la caméra', () => {
         camera.regarder(tourne * IMAGE, 0)
         jeu.diriger(Math.sin(camera.lacet), Math.cos(camera.lacet))
         if (tirage() < 0.03) jeu.demanderSaut()
+        if (tirage() < 0.02) jeu.demanderGlisse()
         jeu.ordres.sautGarde = true
+        jeu.ordres.glisseGarde = i % 100 < 40
         robot.image()
 
         suite = robot.cache ? suite + 1 : 0
@@ -84,6 +86,7 @@ describe('la caméra', () => {
       const angle = Math.sin(i / 50) * 1.5
       robot.jeu.diriger(Math.sin(angle), Math.cos(angle))
       if (i % 90 === 60) robot.jeu.demanderSaut()
+      if (i % 90 === 0) robot.jeu.demanderGlisse()
       robot.image()
       const nouvelle = position.clone().sub(avant).divideScalar(IMAGE)
       expect(nouvelle.distanceTo(vitesse), `image ${i}`).toBeLessThan(2)

@@ -1,9 +1,11 @@
 import { melanger, palier } from '../commun/maths'
 import type { Terrain } from './terrain'
 
-/** Largeur et hauteur du perso face aux murs. */
+/** Largeur du perso face aux murs. */
 const RAYON = 0.32
-const HAUTEUR = 1.7
+/** Sa hauteur debout, et quand il se fait petit pour passer sous un obstacle. */
+const DEBOUT = 1.7
+const BAISSE = 1.15
 /** Largeur de ses appuis : il tient encore au bord d'une plateforme. */
 const RAYON_PIEDS = 0.2
 /** Un obstacle plus bas se monte en courant, sans y penser. */
@@ -30,6 +32,7 @@ export class Corps {
   /** Direction du regard, en radians : 0 regarde vers +z. */
   cap = 0
   auSol = true
+  hauteur = DEBOUT
   /** Mètres gagnés par mètre parcouru, vers +x et vers +z. */
   penteX = 0
   penteZ = 0
@@ -43,6 +46,35 @@ export class Corps {
   /** Vitesse le long du sol. */
   get vitesse(): number {
     return Math.hypot(this.vx, this.vz)
+  }
+
+  /** Direction de sa course, en radians. À l'arrêt, celle de son regard. */
+  get direction(): number {
+    return this.vitesse > 1e-3 ? Math.atan2(this.vx, this.vz) : this.cap
+  }
+
+  /** Va dans cette direction, à cette vitesse. */
+  filer(direction: number, vitesse: number): void {
+    this.vx = Math.sin(direction) * vitesse
+    this.vz = Math.cos(direction) * vitesse
+  }
+
+  /** Il se fait petit, ou n'a pas encore la place de se relever. */
+  get bas(): boolean {
+    return this.hauteur < DEBOUT
+  }
+
+  seBaisser(): void {
+    this.hauteur = BAISSE
+  }
+
+  /** Faux quand quelque chose au-dessus de lui l'empêche de se tenir debout. Un mur qu'il touche ne compte pas. */
+  peutSeRelever(terrain: Terrain): boolean {
+    return !this.bas || terrain.mur(this.x, this.z, RAYON - PEAU, this.y + MARCHE, this.y + DEBOUT) === null
+  }
+
+  seRelever(terrain: Terrain): void {
+    if (this.peutSeRelever(terrain)) this.hauteur = DEBOUT
   }
 
   /**
@@ -82,9 +114,9 @@ export class Corps {
     this.vy = Math.max(this.vy - gravite * dt, -chuteMax)
 
     if (this.vy > 0) {
-      const plafond = terrain.plafond(this.x, this.z, RAYON * 0.9, depart + HAUTEUR - 0.02)
-      if (this.y + HAUTEUR > plafond) {
-        this.y = plafond - HAUTEUR
+      const plafond = terrain.plafond(this.x, this.z, RAYON * 0.9, depart + this.hauteur - 0.02)
+      if (this.y + this.hauteur > plafond) {
+        this.y = plafond - this.hauteur
         this.vy = 0
       }
       return null
@@ -116,6 +148,7 @@ export class Corps {
     this.vx = this.vy = this.vz = 0
     this.penteX = this.penteZ = 0
     this.retard = 0
+    this.hauteur = DEBOUT
     this.auSol = true
     this.auMur = false
   }
@@ -129,7 +162,7 @@ export class Corps {
       this.z += dz / etapes
       // Plusieurs essais : sortir d'un mur peut le pousser dans un autre.
       for (let essai = 0; essai < 3; essai++) {
-        const mur = terrain.mur(this.x, this.z, RAYON + PEAU, this.y + marche, this.y + HAUTEUR)
+        const mur = terrain.mur(this.x, this.z, RAYON + PEAU, this.y + marche, this.y + this.hauteur)
         if (!mur) break
         this.auMur = true
         this.murX = mur.x

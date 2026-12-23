@@ -1,10 +1,44 @@
 import { angleCourt, borner } from '../../commun/maths'
-import type { Jeu } from '../jeu'
+import type { GenreDeSaut, Jeu } from '../jeu'
+import { vaRouler } from './roulade'
 
 /** Vitesse à laquelle le regard suit la trajectoire, en radians par seconde. */
 const PIVOT_EN_LAIR = 9
 /** Sans direction demandée, la vitesse s'use un peu dans l'air. */
 const FROTTEMENT = 0.9
+/** Autour du sommet, sous cette vitesse verticale, un saut porté flotte. */
+const FLOTTEMENT = 2.3
+
+/** Espace vient d'être pressé, et il touche le sol ou vient de quitter un bord. Sous un plafond bas, il attend. */
+export function peutSauter({ corps, terrain, reglages, sautDemande, tempsDepuisLeBord }: Jeu): boolean {
+  const auBord = tempsDepuisLeBord <= reglages.saut.tolApres
+  return sautDemande > 0 && (corps.auSol || auBord) && corps.peutSeRelever(terrain)
+}
+
+/** Quitte le sol. Sauter sur une montée porte plus haut. */
+export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void {
+  const { corps } = jeu
+  const elan = corps.auSol ? Math.max(0, corps.vy) * (jeu.reglages.saut.elanPente / 100) : 0
+  corps.vy = impulsion + elan
+  corps.quitterLeSol()
+  jeu.sautDemande = 0
+  jeu.appuiNeuf = false
+  jeu.tempsDepuisLeBord = Infinity
+  jeu.signaler({ nom: 'saut', genre, bonds: jeu.bonds })
+}
+
+/** Le vol d'un saut. `porte` : il va au bout de sa montée, un peu suspendu au sommet. Sinon, elle est coupée court. */
+export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
+  const { corps } = jeu
+  const regles = jeu.reglages.saut
+  dirigerEnLair(jeu, dt)
+  let gravite: number
+  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (porte ? 0 : regles.appuiCourt)
+  else gravite = porte ? regles.sommet : regles.chute
+  const choc = corps.voler(jeu.terrain, gravite, regles.chuteMax, dt)
+  if (choc !== null) return seRecevoir(jeu, choc)
+  return corps.vy < -FLOTTEMENT ? 'chute' : null
+}
 
 /** Corrige la trajectoire en l'air, sans faire perdre la vitesse déjà prise. */
 export function dirigerEnLair(jeu: Jeu, dt: number): void {
@@ -25,13 +59,15 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
     corps.vz *= reste
   }
   if (corps.vitesse > 1) {
-    const ecart = angleCourt(Math.atan2(corps.vx, corps.vz) - corps.cap)
+    const ecart = angleCourt(corps.direction - corps.cap)
     corps.cap += borner(ecart, -PIVOT_EN_LAIR * dt, PIVOT_EN_LAIR * dt)
   }
 }
 
 /** Touche le sol : prévient le reste du jeu et rend la main à la course, sans perdre de vitesse. */
 export function seRecevoir(jeu: Jeu, choc: number): string {
-  jeu.signaler({ nom: 'reception', choc })
+  jeu.choc = choc
+  jeu.depuisReception = 0
+  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, jeu.hauteurDeChute) })
   return 'course'
 }

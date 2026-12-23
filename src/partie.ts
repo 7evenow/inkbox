@@ -1,6 +1,7 @@
 import { Camera } from './affichage/camera'
 import { Gestes } from './affichage/gestes'
 import type { Perso } from './affichage/perso'
+import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
@@ -8,6 +9,7 @@ import type { Reglages } from './reglages'
 import { Horloge } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
+import { Son } from './son/son'
 import type { Ville } from './ville/elements'
 
 /**
@@ -21,6 +23,8 @@ export class Partie {
   readonly camera: Camera
   readonly gestes: Gestes
   readonly rendu: Rendu
+  readonly poussiere: Poussiere
+  readonly son = new Son()
   private readonly horloge = new Horloge()
   private temps = 0
 
@@ -35,6 +39,7 @@ export class Partie {
     this.camera = new Camera(this.jeu.terrain)
     this.gestes = new Gestes(perso)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
+    this.poussiere = new Poussiere(this.rendu)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -45,7 +50,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, reglages, perso } = this
+    const { jeu, vue, camera, gestes, poussiere, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -53,6 +58,7 @@ export class Partie {
     const devantZ = Math.cos(camera.lacet)
     jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
     jeu.ordres.sautGarde = demande.sautGarde
+    jeu.ordres.glisseGarde = demande.glisseGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -69,9 +75,17 @@ export class Partie {
         this.mesures.oublier()
       }
       gestes.reagir(evenement, vue)
+      poussiere.reagir(evenement, vue)
+      son.reagir(evenement)
     }
 
     gestes.avancer(vue, reglages, dtJeu)
+    if (gestes.piedPose) {
+      poussiere.poserUnPied(vue)
+      son.poserUnPied(vue.vitesse)
+    }
+    poussiere.avancer(vue, reglages, dtJeu)
+    son.suivre(vue, reglages)
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
     perso.place.updateMatrixWorld(true)

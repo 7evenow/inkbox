@@ -35,7 +35,6 @@ describe('les réglages', () => {
     const [normal, lune] = [new Robot(), new Robot()]
     for (const robot of [normal, lune]) {
       robot.jeu.demanderSaut()
-      robot.jeu.ordres.sautGarde = true
       robot.jouer(0.1)
     }
     lune.reglages.saut.montee = 5
