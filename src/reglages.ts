@@ -38,6 +38,8 @@ export const FICHES = {
       virageLent: fiche('Virage à petite vitesse', 890, [100, 2000, 10], '°/s', 'Plus haut : il tourne plus sec.'),
       virageLance: fiche('Virage à pleine vitesse', 395, [60, 1500, 5], '°/s', 'Plus bas : de grandes courbes.'),
       perteVirage: fiche('Vitesse perdue en virage', 4, [0, 40, 1], '%', 'Pour un virage à angle droit.'),
+      demiTour: fiche('Freinage du demi-tour', 45, [10, 120, 1], 'm/s²', 'Quand on repart dans l’autre sens.'),
+      angleDemiTour: fiche('Angle du demi-tour', 120, [90, 180, 5], '°', 'Au-delà, il freine. À 180, il tourne toujours.'),
     },
   },
   saut: {

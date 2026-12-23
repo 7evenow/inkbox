@@ -30,6 +30,8 @@ const SAUT_COURU = 3
 const PREPARATION = 0.13
 /** Sans bouger pendant ce temps, il s'impatiente. */
 const PATIENCE = 6
+/** Il repart d'un demi-tour en poussant sur le pied qui freinait : le gauche, à ce moment de la foulée. */
+const POUSSEE = 0.2
 
 /** Une animation du modèle : son poids dans la pose, et où elle en est. */
 class Piste {
@@ -69,13 +71,18 @@ export class Gestes {
   private saut: NomDeSaut = 'Saut'
   private vole = false
   private depuisReception = Infinity
+  private depuisDemiTour = Infinity
   private immobile = 0
 
+  /** De combien il penche, à sa gauche et vers l'avant. */
   private roulis = 0
   private tangage = 0
-  private virage = 0
+  private cote = 0
+  /** De combien il tourne la tête, à sa gauche. */
+  private coup = 0
   private avantCap = 0
-  private avantVitesse = 0
+  private avantVx = 0
+  private avantVz = 0
   /** Écrasement : positif quand il se tasse, négatif quand il s'étire. */
   private tasse = 0
   private vitesseTasse = 0
@@ -119,7 +126,7 @@ export class Gestes {
       this.tasse = 0.16
       this.vitesseTasse = 0
       this.avantCap = vue.cap
-      this.avantVitesse = 0
+      this.avantVx = this.avantVz = 0
     }
   }
 
@@ -143,6 +150,14 @@ export class Gestes {
   private courir(vue: Vue, reglages: Reglages, dt: number): void {
     const { vitesse } = vue
     this.vole = false
+    if (vue.demiTour) this.depuisDemiTour = 0
+    else {
+      if (this.depuisDemiTour === 0) this.phase = POUSSEE
+      this.depuisDemiTour += dt
+    }
+    // Après un demi-tour, il se jette dans la course sans repasser par la marche.
+    const relance = palier(0.3, 0.15, this.depuisDemiTour) * vue.force
+    const allure = Math.max(vitesse, relance * ALLURES[2].vitesse)
 
     // Un mélange des deux allures voisines, les pieds en rythme.
     let cadence = 0
@@ -150,8 +165,8 @@ export class Gestes {
       const avant = ALLURES[i - 1]?.vitesse
       const apres = ALLURES[i + 1]?.vitesse
       const piste = this.piste(nom)
-      if (vitesse < ici) piste.but = avant === undefined ? 1 : borner((vitesse - avant) / (ici - avant), 0, 1)
-      else piste.but = apres === undefined ? 1 : borner((apres - vitesse) / (apres - ici), 0, 1)
+      if (allure < ici) piste.but = avant === undefined ? 1 : borner((allure - avant) / (ici - avant), 0, 1)
+      else piste.but = apres === undefined ? 1 : borner((apres - allure) / (apres - ici), 0, 1)
       if (nom === 'Repos') return
       // Ses jambes suivent sa vitesse, jusqu'à une cadence limite : au-delà, ses bonds s'allongent.
       cadence += (piste.but * Math.min(reglages.perso.cadence, vitesse / this.infos[nom]!.vitesse)) / piste.duree
@@ -161,7 +176,8 @@ export class Gestes {
     this.piste('Repos').boucler(dt)
 
     // Il freine : le corps en arrière, tant qu'il glisse encore.
-    if (vue.force === 0 && vitesse > 0.4) this.remplacer('Frein', palier(0.4, 2, vitesse))
+    if (vue.demiTour) this.remplacer('Frein', 1)
+    else if (vue.force === 0) this.remplacer('Frein', palier(0.4, 2, vitesse))
     this.piste('Frein').boucler(dt)
 
     this.attendre()
@@ -191,7 +207,7 @@ export class Gestes {
   /** `depart` : où commencer entre l'envol (0) et le sommet (1). */
   private quitterLeSol(vue: Vue, depart: number): void {
     this.vole = true
-    this.depuisReception = Infinity
+    this.depuisReception = this.depuisDemiTour = Infinity
     if (vue.vitesse < SAUT_COURU) this.saut = 'Saut'
     // Il part du pied qui touche le sol à ce moment-là.
     else this.saut = this.phase < 0.42 || this.phase > 0.92 ? 'Saut en course' : 'Saut en course (miroir)'
@@ -239,24 +255,38 @@ export class Gestes {
     }
   }
 
-  /** Il s'incline dans les virages, se jette en avant au départ, et regarde où il va. */
+  /** Il penche du côté où il accélère, au départ, au freinage et dans les virages, et il regarde où il va. */
   private pencher(vue: Vue, reglages: Reglages, dt: number): void {
     if (dt <= 0) return
     const { penche, buste } = reglages.perso
-    const rotation = borner(angleCourt(vue.cap - this.avantCap) / dt, -14, 14)
-    const poussee = borner((vue.vitesse - this.avantVitesse) / dt, -45, 45)
+    const tour = angleCourt(vue.cap - this.avantCap)
+    const cap = vue.cap - tour / 2
+    const ax = (vue.vx - this.avantVx) / dt
+    const az = (vue.vz - this.avantVz) / dt
+    const devant = borner(ax * Math.sin(cap) + az * Math.cos(cap), -45, 45)
+    const cote = borner(ax * Math.cos(cap) - az * Math.sin(cap), -100, 100)
     this.avantCap = vue.cap
-    this.avantVitesse = vue.vitesse
+    this.avantVx = vue.vx
+    this.avantVz = vue.vz
 
-    this.virage = lisser(this.virage, rotation, 11, dt)
-    const roulis = Math.atan(this.virage * vue.vitesse * 0.0087) * (vue.auSol ? 1 : 0.55)
-    this.roulis = lisser(this.roulis, borner(roulis, -0.62, 0.62) * penche, 13, dt)
-    const versLavant = vue.auSol ? borner(poussee * 0.0072, -0.2, 0.3) * buste + Math.atan(vue.montee) * 0.35 : 0
-    this.tangage = lisser(this.tangage, versLavant, poussee > 0 ? 16 : 9, dt)
+    // Presque à l'arrêt, il ne prend pas de virage : il pivote, et reste penché du même côté de la ville.
+    const enVirage = palier(1.5, 4, vue.vitesse)
+    const pivot = tour * (1 - enVirage)
+    const { tangage, roulis } = this
+    this.tangage = tangage * Math.cos(pivot) + roulis * Math.sin(pivot)
+    this.roulis = roulis * Math.cos(pivot) - tangage * Math.sin(pivot)
+
+    this.cote = lisser(this.cote, cote * enVirage, 11, dt)
+    const versLeCote = Math.atan(this.cote * 0.0087) * (vue.auSol ? 1 : 0.55)
+    this.roulis = lisser(this.roulis, borner(versLeCote, -0.62, 0.62) * penche, 13, dt)
+    const versLavant = vue.auSol ? borner(devant * 0.0072, -0.3, 0.3) * buste + Math.atan(vue.montee) * 0.35 : 0
+    this.tangage = lisser(this.tangage, versLavant, devant > 0 ? 16 : 9, dt)
     this.inclinaison.rotation.set(this.tangage, 0, -this.roulis)
 
-    const coup = borner(this.virage * 0.1, -0.75, 0.75) * Math.min(1, vue.vitesse / 4)
-    for (const { os, part } of this.regard) os.rotateY(coup * part)
+    // Sa tête part avant le corps : dans le virage, ou derrière lui avant un demi-tour.
+    const envie = vue.demiTour ? angleCourt(vue.demande - vue.cap) : (tour / dt) * 0.1 * enVirage
+    this.coup = lisser(this.coup, borner(envie, -1.4, 1.4), 11, dt)
+    for (const { os, part } of this.regard) os.rotateY(borner(this.coup, -0.75, 0.75) * part)
   }
 
   /** Un ressort qui rebondit un peu : il s'étire au saut et se tasse à la réception. */
