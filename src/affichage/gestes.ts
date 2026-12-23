@@ -25,16 +25,18 @@ const SAUTS = {
 type NomDeSaut = keyof typeof SAUTS
 
 /**
- * Les moments clés de la roulade : il plonge, ses mains touchent, il a fini de tourner et se retrouve accroupi,
- * puis il repart, le pied gauche devant.
+ * Les moments clés de la roulade : il plonge, ses mains touchent, ses pieds se posent devant lui et la course le reprend.
+ * La fin sert à sortir d'une glissade : il est accroupi, puis il repart, le pied gauche devant.
  */
-const ROULADE = { plongeon: 0.2, contact: 0.38, accroupi: 0.84, depart: 1 }
+const ROULADE = { plongeon: 0.2, contact: 0.38, pieds: 0.745, accroupi: 0.84, depart: 1 }
 /** Part de la roulade où il tourne. Le reste du temps, il est déjà en train de repartir. */
 const TOUR = 0.8
-/** Dans l'animation du saut sur place : il commence à plier les jambes, puis il est ramassé. */
-const RAMASSE = { debut: 0.09, fin: 0.2 }
+/** Dans l'animation du saut sur place : il commence à plier les jambes, il est prêt à bondir, il est ramassé au plus bas. */
+const RAMASSE = { debut: 0.09, pret: 0.15, fin: 0.2 }
+/** De combien il se comprime, sa force au maximum. */
+const COMPRESSION = 0.17
 /** De combien il s'étire en quittant le sol. */
-const ETIREMENT = { simple: 1.9, long: 1.4, super: 3.4 } as const
+const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
@@ -88,8 +90,7 @@ export class Gestes {
   private depuisDemiTour = Infinity
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
-  /** Il file à plat, le corps étiré : c'est un saut long. */
-  private etire = false
+  private ramasse = false
   private immobile = 0
   /** Temps passé accroupi, sa force au maximum. */
   private pret = 0
@@ -118,7 +119,7 @@ export class Gestes {
     const animations = new Map(perso.animations.map((animation) => [animation.name, animation]))
     const course = animations.get('Saut en course')
     if (course) animations.set('Saut en course (miroir)', enMiroir(course))
-    const autres = ['Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash']
+    const autres = ['Attente', 'Frein', 'Chute', 'Glissade', 'Roulade']
     for (const nom of [...ALLURES.map((allure) => allure.nom), ...autres, ...Object.keys(SAUTS)]) {
       const animation = animations.get(nom)
       if (!animation) throw new Error(`Animation introuvable : ${nom}`)
@@ -137,7 +138,6 @@ export class Gestes {
     switch (evenement.nom) {
       case 'saut':
         this.quitterLeSol(vue, 0)
-        this.etire = evenement.genre === 'long'
         this.vitesseTasse -= ETIREMENT[evenement.genre]
         break
       case 'reception':
@@ -178,9 +178,10 @@ export class Gestes {
     this.corps.position.x = this.pret > 0 ? Math.sin(this.pret * 85) * 0.012 : 0
     if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
-    else if (vue.mouvement === 'roulade' && this.piste('Roulade').place < ROULADE.accroupi) this.rouler(reglages, dt)
-    else if (vue.mouvement === 'accroupi') this.seRamasser(vue)
+    else if (vue.mouvement === 'roulade' && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
+    else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
+    this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
     this.fondre(reglages.perso.fondu, dt)
 
     // Le regard s'ajoute à la pose du modèle : on la remet au propre avant chaque image.
@@ -189,7 +190,7 @@ export class Gestes {
     for (const { os, pose } of this.regard) pose.copy(os.quaternion)
 
     this.pencher(vue, reglages, dt)
-    this.tasser(reglages, dt)
+    this.tasser(vue, reglages, dt)
   }
 
   private courir(vue: Vue, reglages: Reglages, dt: number): void {
@@ -230,7 +231,7 @@ export class Gestes {
 
     this.attendre()
     this.seRelever(vue, dt)
-    this.sortirDuBas(dt)
+    this.sortirDuBas(vue, dt)
   }
 
   /** Assis au ras du sol, une jambe devant. */
@@ -241,21 +242,25 @@ export class Gestes {
     this.resterBas(ROULADE.accroupi)
   }
 
-  /** Il passe sur le dos et se retrouve accroupi, un peu avant que le jeu ne le remette à courir. */
+  /** Il passe sur le dos et retombe sur ses pieds, un peu avant que le jeu ne le remette à courir. */
   private rouler(reglages: Reglages, dt: number): void {
-    const { contact, accroupi } = ROULADE
+    const { contact, pieds } = ROULADE
     const piste = this.piste('Roulade')
     piste.but = 1
-    this.resterBas(Math.min(accroupi, piste.place + ((accroupi - contact) * dt) / (reglages.glisse.dureeRoulade * TOUR)))
+    this.resterBas(Math.min(pieds, piste.place + ((pieds - contact) * dt) / (reglages.glisse.dureeRoulade * TOUR)))
   }
 
-  /** Accroupi, il se tasse à mesure que sa force monte. Une fois prêt, il tremble un peu (voir `pret`). */
-  private seRamasser(vue: Vue): void {
+  /** Il plie les jambes dès l'appui, puis se tasse à mesure que sa force monte. Une fois prêt, il tremble (voir `pret`). */
+  private seRamasser(vue: Vue, dt: number): void {
     this.vole = false
     this.saut = 'Saut'
     const piste = this.piste('Saut')
+    if (!this.ramasse) {
+      piste.place = RAMASSE.debut
+      this.vitesseTasse += 1.6
+    }
     piste.but = 1
-    piste.place = melanger(RAMASSE.debut, RAMASSE.fin, palier(0, 0.6, vue.charge))
+    piste.place = approcher(piste.place, melanger(RAMASSE.pret, RAMASSE.fin, palier(0, 0.8, vue.charge)), 0.9 * dt)
   }
 
   /** Prêt à se relever, pied gauche devant. `place` : d'où il repartira dans l'animation de la roulade. */
@@ -267,10 +272,15 @@ export class Gestes {
   }
 
   /** Il se relève en poussant sur ses jambes, déjà dans sa foulée. */
-  private sortirDuBas(dt: number): void {
+  private sortirDuBas(vue: Vue, dt: number): void {
     this.depuisBas += dt
-    if (this.depuisBas > 0.2) return
+    if (this.depuisBas > 0.35) return
     const piste = this.piste('Roulade')
+    if (piste.place < ROULADE.accroupi) {
+      // Après une roulade, son élan le remet debout d'un coup. S'il s'arrête là, il prend son temps.
+      this.remplacer('Roulade', palier(vue.force > 0 ? 0.1 : 0.32, 0, this.depuisBas))
+      return
+    }
     piste.place = Math.min(ROULADE.depart, piste.place + (1.2 * dt) / piste.duree)
     this.remplacer('Roulade', palier(0.18, 0.04, this.depuisBas))
   }
@@ -298,9 +308,8 @@ export class Gestes {
   /** `depart` : où commencer entre l'envol (0) et le sommet (1). */
   private quitterLeSol(vue: Vue, depart: number): void {
     this.vole = true
-    this.etire = false
     this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
-    if (vue.vitesse < SAUT_COURU) this.saut = 'Saut'
+    if (vue.vitesse < SAUT_COURU || this.ramasse) this.saut = 'Saut'
     // Il part du pied qui touche le sol à ce moment-là.
     else this.saut = this.phase < 0.42 || this.phase > 0.92 ? 'Saut en course' : 'Saut en course (miroir)'
     const { envol, sommet } = SAUTS[this.saut]
@@ -325,11 +334,6 @@ export class Gestes {
     this.piste('Chute').but = longue
     this.piste('Chute').boucler(dt)
 
-    // Un saut long s'étire vers l'avant, puis ramène ses jambes en retombant.
-    if (this.etire) {
-      this.piste('Dash').place = melanger(0.62, 0.3, palier(-5, 7, vue.vy))
-      this.remplacer('Dash', palier(-6.5, -2, vue.vy) * (1 - prepare))
-    }
     // S'il va rouler, il se jette en avant, les mains devant.
     if (vue.vaRouler) {
       this.piste('Roulade').place = melanger(ROULADE.plongeon, ROULADE.contact, palier(PLONGEON * 0.6, 0, vue.avantLeSol))
@@ -383,9 +387,8 @@ export class Gestes {
     this.roulis = lisser(this.roulis, borner(versLeCote, -0.62, 0.62) * penche, 13, dt)
     const pente = Math.atan(vue.montee)
     let versLavant = 0
-    // Au ras du sol, il épouse la pente. Debout, il se penche dedans. Étiré en l'air, il pique vers le sol.
-    if (vue.bas) versLavant = -pente
-    else if (this.etire && !vue.auSol) versLavant = borner(-0.045 * vue.vy, -0.4, 0.25)
+    // Au ras du sol, il épouse la pente. Debout, il se penche dedans.
+    if (vue.bas > 0) versLavant = -pente
     else if (vue.auSol) versLavant = borner(devant * 0.0072, -0.3, 0.3) * buste + pente * 0.35
     this.tangage = lisser(this.tangage, versLavant, devant > 0 ? 16 : 9, dt)
     this.inclinaison.rotation.set(this.tangage, 0, -this.roulis)
@@ -396,11 +399,12 @@ export class Gestes {
     for (const { os, part } of this.regard) os.rotateY(borner(this.coup, -0.75, 0.75) * part)
   }
 
-  /** Un ressort qui rebondit un peu : il s'étire au saut et se tasse à la réception. */
-  private tasser(reglages: Reglages, dt: number): void {
+  /** Un ressort qui rebondit un peu : il s'étire au saut et se tasse à la réception. Il se comprime avant un super saut. */
+  private tasser(vue: Vue, reglages: Reglages, dt: number): void {
+    const repos = vue.mouvement === 'accroupi' ? COMPRESSION * vue.charge : 0
     const etapes = Math.max(1, Math.ceil(dt * 240))
     for (let i = 0; i < etapes; i++) {
-      this.vitesseTasse += (-520 * this.tasse - 26 * this.vitesseTasse) * (dt / etapes)
+      this.vitesseTasse += (520 * (repos - this.tasse) - 26 * this.vitesseTasse) * (dt / etapes)
       this.tasse += this.vitesseTasse * (dt / etapes)
     }
     const force = borner(this.tasse * reglages.perso.souplesse, -0.25, 0.4)

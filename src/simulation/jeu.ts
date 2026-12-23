@@ -21,7 +21,7 @@ export interface Ordres {
   glisseGarde: boolean
 }
 
-export type GenreDeSaut = 'simple' | 'long' | 'super'
+export type GenreDeSaut = 'simple' | 'super'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
 export type Evenement =
@@ -30,8 +30,7 @@ export type Evenement =
   /** `amortie` : il va rouler, le choc se sent moins. */
   | { nom: 'reception'; choc: number; amortie: boolean }
   | { nom: 'glissade' }
-  /** `nette` : Maj est tombé juste, il gagne de la vitesse. */
-  | { nom: 'roulade'; nette: boolean }
+  | { nom: 'roulade' }
   | { nom: 'retour' }
 
 /** Tout l'état de la partie. Il avance seul : ni image, ni son, ni écran. */
@@ -49,16 +48,20 @@ export class Jeu {
   /** Temps restant pendant lequel un appui sur Espace, ou sur Maj, compte encore. */
   sautDemande = 0
   glisseDemandee = 0
+  /** Le dernier appui sur Espace n'a encore fait aucun saut. */
+  appuiNeuf = false
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
   /** Temps depuis qu'il a touché le sol, et à quelle vitesse il l'a touché. */
   depuisReception = Infinity
   choc = 0
+  /** Le vol en cours, ou le dernier : sa durée, et son point le plus haut. */
+  tempsEnLAir = 0
+  sommet = 0
   /** Sauts enchaînés sans attendre au sol. */
   bonds = 0
-  /** De 0 à 1 : la force ramassée en restant accroupi. Elle se perd peu après s'être relevé. */
+  /** De 0 à 1 : la force ramassée tant qu'Espace est gardé à l'arrêt. */
   charge = 0
-  finDeCharge = 0
   private actuel: Mouvement = course
   private evenements: Evenement[] = []
 
@@ -79,12 +82,19 @@ export class Jeu {
     return this.corps.auSol && this.depuisReception < 1.5 * PAS
   }
 
+  /** De combien il est tombé depuis le plus haut point de son vol. */
+  get hauteurDeChute(): number {
+    return this.sommet - this.corps.y
+  }
+
   /** Avance d'un pas de 1/120 s. */
   pas(): void {
+    const { auSol } = this.corps
     this.prendreLaMain()
     const suivant = this.actuel.avancer(this, PAS)
     if (suivant) this.lancer(trouver(suivant))
     if (!this.actuel.bas) this.corps.seRelever(this.terrain)
+    this.suivreLeVol(auSol)
     this.temps += PAS
     this.depuisDebut += PAS
     this.depuisReception += PAS
@@ -108,10 +118,11 @@ export class Jeu {
 
   /** Un appui sur Espace : il reste valable un court instant, le temps de toucher le sol. */
   demanderSaut(): void {
+    this.appuiNeuf = true
     this.sautDemande = Math.max(PAS, this.reglages.saut.tolAvant)
   }
 
-  /** Un appui sur Maj : au sol il fait glisser, juste avant de le toucher il fait rouler. */
+  /** Un appui sur Maj : il reste valable un court instant, lui aussi. */
   demanderGlisse(): void {
     this.glisseDemandee = Math.max(PAS, this.reglages.glisse.tolerance)
   }
@@ -122,6 +133,9 @@ export class Jeu {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
     this.sautDemande = this.glisseDemandee = 0
+    this.appuiNeuf = false
+    this.tempsEnLAir = 0
+    this.sommet = y
     this.tempsDepuisLeBord = this.depuisReception = Infinity
     this.lancer(course)
     this.signaler({ nom: 'retour' })
@@ -136,6 +150,18 @@ export class Jeu {
     const nouveaux = this.evenements
     if (nouveaux.length > 0) this.evenements = []
     return nouveaux
+  }
+
+  /** `partaitDuSol` : il touchait le sol au début de ce pas. */
+  private suivreLeVol(partaitDuSol: boolean): void {
+    const { auSol, y } = this.corps
+    if (auSol) return
+    if (partaitDuSol) {
+      this.tempsEnLAir = 0
+      this.sommet = y
+    }
+    this.tempsEnLAir += PAS
+    this.sommet = Math.max(this.sommet, y)
   }
 
   /** Un mouvement plus haut dans la table peut interrompre celui en cours. */

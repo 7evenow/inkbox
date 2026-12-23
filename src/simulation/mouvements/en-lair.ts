@@ -6,7 +6,7 @@ import { vaRouler } from './roulade'
 const PIVOT_EN_LAIR = 9
 /** Sans direction demandée, la vitesse s'use un peu dans l'air. */
 const FROTTEMENT = 0.9
-/** Autour du sommet, sous cette vitesse verticale, il flotte si Espace est gardé. */
+/** Autour du sommet, sous cette vitesse verticale, un saut porté flotte. */
 const FLOTTEMENT = 2.3
 
 /** Espace vient d'être pressé, et il touche le sol ou vient de quitter un bord. Sous un plafond bas, il attend. */
@@ -22,18 +22,19 @@ export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void 
   corps.vy = impulsion + elan
   corps.quitterLeSol()
   jeu.sautDemande = 0
+  jeu.appuiNeuf = false
   jeu.tempsDepuisLeBord = Infinity
   jeu.signaler({ nom: 'saut', genre, bonds: jeu.bonds })
 }
 
-/** Le vol d'un saut : plus haut si Espace est gardé, et un peu suspendu au sommet. `coupe` : ce qui freine la montée sinon. */
-export function monter(jeu: Jeu, dt: number, coupe = jeu.reglages.saut.appuiCourt): string | null {
-  const { corps, ordres } = jeu
+/** Le vol d'un saut. `porte` : il va au bout de sa montée, un peu suspendu au sommet. Sinon, elle est coupée court. */
+export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
+  const { corps } = jeu
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
   let gravite: number
-  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (ordres.sautGarde ? 0 : coupe)
-  else gravite = ordres.sautGarde ? regles.sommet : regles.chute
+  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (porte ? 0 : regles.appuiCourt)
+  else gravite = porte ? regles.sommet : regles.chute
   const choc = corps.voler(jeu.terrain, gravite, regles.chuteMax, dt)
   if (choc !== null) return seRecevoir(jeu, choc)
   return corps.vy < -FLOTTEMENT ? 'chute' : null
@@ -67,6 +68,6 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
 export function seRecevoir(jeu: Jeu, choc: number): string {
   jeu.choc = choc
   jeu.depuisReception = 0
-  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, choc) })
+  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, jeu.hauteurDeChute) })
   return 'course'
 }

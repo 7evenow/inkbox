@@ -1,6 +1,6 @@
 import { borner } from '../../commun/maths'
 import type { Jeu } from '../jeu'
-import { ecartDemande, relancer, suivreLeSol, virer } from './au-sol'
+import { relancer, suivreLeSol, veutRebrousser, virer } from './au-sol'
 import type { Mouvement } from './contrat'
 
 /** Il faut courir pour se laisser glisser. En dessous de cette vitesse, la glissade s'arrête. */
@@ -18,7 +18,7 @@ export const glissade: Mouvement = {
   peutCommencer(jeu) {
     const { corps, ordres } = jeu
     if (!corps.auSol || corps.vitesse < VITESSE_DE_GLISSE) return false
-    // Après une petite chute, Maj encore gardé prolonge la glissade.
+    // Maj gardé en l'air : il se reçoit en glissant.
     return jeu.glisseDemandee > 0 || (ordres.glisseGarde && jeu.vientDeSeRecevoir)
   },
 
@@ -41,7 +41,7 @@ export const glissade: Mouvement = {
     const vitesse = libre ? glisser(jeu, dt) : Math.max(SOUS_UN_PLAFOND, glisser(jeu, dt))
     corps.filer(direction, vitesse)
 
-    const lache = !ordres.glisseGarde || ecartDemande(jeu) > reglages.course.angleDemiTour
+    const lache = !ordres.glisseGarde || veutRebrousser(jeu)
     const fini = vitesse < VITESSE_DE_GLISSE || (lache && jeu.depuisDebut >= regles.dureeMin)
     return suivreLeSol(jeu, dt) ?? (libre && fini ? 'course' : null)
   },

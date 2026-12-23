@@ -139,7 +139,7 @@ describe('glisser', () => {
     robot.jeu.demanderSaut()
     robot.jusqua(() => !robot.corps.auSol, 1)
     expect(robot.corps.z).toBeGreaterThan(33)
-    expect(robot.jeu.mouvement).toBe('saut long')
+    expect(robot.jeu.mouvement).toBe('saut')
   })
 
   it('prend de la vitesse dans une descente et en perd dans une montée', () => {
@@ -167,19 +167,18 @@ describe('glisser', () => {
   })
 })
 
-describe('le saut long', () => {
-  it('va plus loin et moins haut qu’un saut, et sort plus vite', () => {
+describe('sauter pendant une glissade', () => {
+  it('fait un saut comme les autres, sans perdre de vitesse', () => {
     const normal = lance().sauter(1)
     const robot = glisser(lance(), true)
     robot.jouer(0.2)
-    const long = robot.sauter(1)
-    expect(long.hauteur).toBeLessThan(normal.hauteur * 0.85)
-    expect(long.longueur).toBeGreaterThan(normal.longueur * 0.95)
-    expect(robot.corps.vitesse).toBeGreaterThan(14)
-    expect(dernier(robot, 'saut')?.genre).toBe('long')
+    const avant = robot.corps.vitesse
+    const saut = robot.sauter(1)
+    expect(saut.hauteur).toBeCloseTo(normal.hauteur, 1)
+    expect(robot.corps.vitesse).toBeCloseTo(avant, 1)
   })
 
-  it('part encore juste après avoir glissé dans le vide', () => {
+  it('compte encore juste après avoir glissé dans le vide', () => {
     const robot = plateforme(5)
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => robot.corps.z > 9)
@@ -188,71 +187,116 @@ describe('le saut long', () => {
     robot.jouer(0.08)
     robot.jeu.demanderSaut()
     robot.pas()
-    expect(robot.jeu.mouvement).toBe('saut long')
+    expect(robot.jeu.mouvement).toBe('saut')
   })
 })
 
 describe('rouler', () => {
-  /** Saute, et appuie sur Maj juste avant de toucher le sol. */
-  function retomber(): Robot {
-    const robot = lance()
-    robot.jeu.demanderSaut()
-    robot.jeu.ordres.sautGarde = true
-    const { corps } = robot
-    robot.jusqua(() => corps.vy < 0 && corps.y < 1)
-    glisser(robot, false)
-    robot.jusqua(() => corps.auSol)
-    return robot.jouer(0.02)
-  }
-
-  /** Court dans le vide depuis cette hauteur, avec Maj gardé tout du long ou pas du tout. */
-  function tomber(hauteur: number, garde: boolean): Robot {
+  /** Court dans le vide depuis cette hauteur, et s'arrête juste après avoir touché le sol. */
+  function tomber(hauteur: number, enLAir: (robot: Robot) => void = () => {}): Robot {
     const robot = plateforme(hauteur)
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => !robot.corps.auSol)
-    if (garde) glisser(robot, true)
+    enLAir(robot)
     robot.jusqua(() => robot.corps.auSol)
     return robot.jouer(0.02)
   }
 
-  it('rend 10 % de vitesse si Maj est pressé juste avant le sol', () => {
-    const robot = retomber()
+  it('arrive tout seul quand il tombe d’assez haut', () => {
+    expect(tomber(3).jeu.mouvement).toBe('roulade')
+    expect(tomber(2).jeu.mouvement).toBe('course')
+  })
+
+  it('n’arrive pas après un saut ordinaire', () => {
+    const robot = lance()
+    robot.sauter(1)
+    robot.jouer(0.02)
+    expect(robot.jeu.mouvement).toBe('course')
+  })
+
+  it('arrive aussi après un long vol, même sans tomber de haut', () => {
+    const robot = new Robot()
+    robot.reglages.glisse.hauteurRoulade = 12
+    robot.jeu.demanderSaut()
+    robot.jeu.ordres.sautGarde = true
+    robot.jouer(0.8)
+    robot.jeu.diriger(0, 1)
+    robot.jeu.ordres.sautGarde = false
+    robot.pas()
+    expect(robot.jusqua(() => robot.corps.auSol)).toBeGreaterThan(1.2)
+    robot.jouer(0.02)
     expect(robot.jeu.mouvement).toBe('roulade')
-    expect(robot.corps.vitesse).toBeCloseTo(12.2 * 1.1, 1)
-    expect(dernier(robot, 'roulade')?.nette).toBe(true)
+  })
+
+  it('rend 10 % de vitesse, puis il court', () => {
+    const robot = plateforme(3)
+    robot.jeu.diriger(0, 1)
+    robot.jusqua(() => !robot.corps.auSol)
+    const avant = robot.corps.vitesse
+    robot.jusqua(() => robot.jeu.mouvement === 'roulade')
+    expect(robot.corps.vitesse).toBeCloseTo(avant * 1.1, 1)
     robot.jouer(0.5)
     expect(robot.jeu.mouvement).toBe('course')
-    expect(robot.corps.vitesse).toBeGreaterThan(12.8)
+    expect(robot.corps.vitesse).toBeGreaterThan(avant)
   })
 
-  it('roule sans gagner de vitesse si Maj est gardé depuis trop longtemps', () => {
-    const robot = tomber(2.4, true)
+  it('laisse la place à une glissade si Maj est gardé, ou pressé juste avant le sol', () => {
+    expect(tomber(5, (robot) => glisser(robot, true)).jeu.mouvement).toBe('glissade')
+    const auDernierMoment = tomber(5, (robot) => {
+      robot.jusqua(() => robot.corps.y < 1)
+      glisser(robot, false)
+    })
+    expect(auDernierMoment.jeu.mouvement).toBe('glissade')
+  })
+
+  it('enchaîne sur une glissade si Maj est pressé pendant qu’il roule', () => {
+    const robot = tomber(3)
+    robot.jouer(0.1)
+    glisser(robot, true).jouer(0.1)
     expect(robot.jeu.mouvement).toBe('roulade')
-    expect(robot.corps.vitesse).toBeCloseTo(tomber(2.4, false).corps.vitesse, 0)
-    expect(dernier(robot, 'roulade')?.nette).toBe(false)
+    robot.jouer(0.3)
+    expect(robot.jeu.mouvement).toBe('glissade')
   })
 
-  it('roule tout seul après une grande chute, et court simplement après une petite', () => {
-    expect(tomber(6, false).jeu.mouvement).toBe('roulade')
-    expect(tomber(1.5, false).jeu.mouvement).toBe('course')
+  it('n’arrive pas s’il retombe sur place', () => {
+    const robot = new Robot()
+    robot.sauter(0.8)
+    robot.jouer(0.02)
+    expect(robot.jeu.hauteurDeChute).toBeGreaterThan(4)
+    expect(robot.jeu.mouvement).toBe('course')
+  })
+
+  it('finit presque à l’arrêt si plus rien n’est demandé', () => {
+    const robot = tomber(3, ({ jeu }) => jeu.diriger(0, 0))
+    expect(robot.jeu.mouvement).toBe('roulade')
+    const depart = robot.corps.z
+    robot.jusqua(() => robot.jeu.mouvement === 'course')
+    expect(robot.corps.vitesse).toBeLessThan(2)
+    expect(robot.corps.z - depart).toBeLessThan(3)
+  })
+
+  it('ne s’impose pas quand il veut repartir dans l’autre sens', () => {
+    const robot = tomber(5, (enLAir) => {
+      enLAir.jusqua(() => enLAir.corps.y < 1)
+      enLAir.jeu.diriger(0, -1)
+    })
+    expect(robot.corps.vz).toBeGreaterThan(5)
+    expect(robot.jeu.mouvement).toBe('demi-tour')
   })
 
   it('n’empêche pas de sauter', () => {
-    const robot = retomber()
+    const robot = tomber(3)
     robot.jeu.demanderSaut()
     robot.pas()
     expect(robot.jeu.mouvement).toBe('saut')
   })
 
   it('continue en glissade si elle finit sous un plafond trop bas', () => {
-    const robot = new Robot({ ...terrainVague(poutre(14, 1.25, 12)), depart: { x: 0, y: 3, z: 0, cap: 0 } })
+    const robot = new Robot({ ...terrainVague(poutre(14, 1.25, 12)), depart: { x: 0, y: 3, z: 2, cap: 0 } })
     robot.corps.vz = 8
-    robot.corps.y = 3
     robot.corps.quitterLeSol()
     robot.jeu.diriger(0, 1)
-    robot.jouer(0.25)
-    glisser(robot, false)
-    robot.jusqua(() => robot.corps.auSol)
+    robot.jusqua(() => robot.jeu.mouvement === 'roulade', 1)
     robot.jusqua(() => robot.jeu.mouvement === 'glissade', 1)
     robot.jusqua(() => robot.jeu.mouvement === 'course', 4)
     expect(robot.corps.z).toBeGreaterThan(20)
@@ -284,49 +328,97 @@ describe('enchaîner les bonds', () => {
 })
 
 describe('le super saut', () => {
-  /** Garde Maj à l'arrêt pendant une durée, puis saute. */
-  function charger(duree: number): Robot {
-    const robot = new Robot()
-    glisser(robot, true).jouer(duree)
-    return robot
+  /** À l'arrêt, garde Espace pendant cette durée. */
+  function charger(duree: number, robot = new Robot()): Robot {
+    robot.jeu.demanderSaut()
+    robot.jeu.ordres.sautGarde = true
+    return robot.jouer(duree)
   }
 
-  it('monte à près de 5 mètres après s’être accroupi', () => {
-    const robot = charger(0.9)
+  it('se prépare tant qu’Espace est gardé à l’arrêt, et part quand il est lâché', () => {
+    const robot = charger(2)
     expect(robot.jeu.mouvement).toBe('accroupi')
-    const saut = robot.sauter(2)
-    expect(saut.hauteur).toBeGreaterThan(4.6)
-    expect(saut.hauteur).toBeLessThan(5.3)
+    robot.jeu.ordres.sautGarde = false
+    robot.pas()
+    expect(robot.corps.auSol).toBe(false)
     expect(dernier(robot, 'saut')?.genre).toBe('super')
   })
 
-  it('monte moins haut s’il n’a pas eu le temps de se ramasser', () => {
-    const [court, long] = [charger(0.3).sauter(2).hauteur, charger(0.6).sauter(2).hauteur]
-    expect(court).toBeGreaterThan(2.1)
-    expect(long).toBeGreaterThan(court + 0.8)
+  it('monte à près de 5 mètres', () => {
+    const { hauteur } = new Robot().sauter(0.8)
+    expect(hauteur).toBeGreaterThan(4.6)
+    expect(hauteur).toBeLessThan(5.3)
   })
 
-  it('laisse le temps de prendre une direction avant de sauter', () => {
-    const robot = charger(0.9)
-    robot.jeu.diriger(0, 1)
-    robot.jouer(0.12)
-    const saut = robot.sauter(2)
-    expect(saut.hauteur).toBeGreaterThan(4.6)
-    expect(saut.longueur).toBeGreaterThan(8)
+  it('monte d’autant plus haut qu’Espace est gardé longtemps, à partir d’un saut ordinaire', () => {
+    const hauteurs = [0, 0.1, 0.25, 0.4, 0.6].map((duree) => new Robot().sauter(duree).hauteur)
+    expect(hauteurs[0]).toBeCloseTo(1.9, 1)
+    expect(hauteurs[1]).toBeLessThan(2.3)
+    for (let i = 1; i < hauteurs.length; i++) expect(hauteurs[i]).toBeGreaterThan(hauteurs[i - 1]!)
   })
 
-  it('se perd s’il se relève sans sauter', () => {
-    const robot = charger(0.9)
-    robot.jeu.ordres.glisseGarde = false
-    robot.jouer(0.4)
-    expect(robot.sauter(2).hauteur).toBeLessThan(2)
-  })
-
-  it('n’empêche jamais de repartir : une direction suffit, même avec Maj gardé', () => {
+  it('part vers la direction demandée pendant qu’il se prépare', () => {
     const robot = charger(0.5)
+    robot.jeu.diriger(1, 0)
+    robot.jouer(0.3)
+    expect(robot.jeu.mouvement).toBe('accroupi')
+    expect(robot.corps.vitesse).toBe(0)
+    expect(robot.corps.cap).toBeCloseTo(Math.PI / 2)
+    robot.jeu.ordres.sautGarde = false
+    robot.jusqua(() => !robot.corps.auSol)
+    robot.jusqua(() => robot.corps.auSol)
+    expect(robot.corps.x).toBeGreaterThan(9)
+  })
+
+  it('ne retient pas un départ en courant : une direction juste après Espace le fait sauter tout de suite', () => {
+    const robot = charger(0.08)
     robot.jeu.diriger(0, 1)
-    robot.jouer(0.4)
+    robot.pas()
+    expect(robot.jeu.mouvement).toBe('saut')
+  })
+
+  it('se prépare dès la réception si Espace a été pressé en l’air', () => {
+    const robot = new Robot()
+    robot.sauter(0)
+    robot.jeu.demanderSaut()
+    robot.jusqua(() => !robot.corps.auSol)
+    robot.jouer(0.2)
+    charger(0, robot)
+    robot.jusqua(() => robot.corps.auSol)
+    robot.jouer(0.02)
+    expect(robot.jeu.mouvement).toBe('accroupi')
+  })
+
+  it('se prépare dès qu’il ralentit sans direction, et finit de s’arrêter', () => {
+    const robot = lance()
+    robot.jeu.diriger(0, 0)
+    robot.jusqua(() => robot.corps.vitesse < 4)
+    charger(0.3, robot)
+    expect(robot.jeu.mouvement).toBe('accroupi')
+    expect(robot.corps.vitesse).toBe(0)
+  })
+
+  it('attend un peu si Espace est resté appuyé depuis le saut d’avant', () => {
+    /** Saute, retombe à l'arrêt, et lâche Espace après cette durée au sol. */
+    const retomber = (duree: number): Robot => {
+      const robot = new Robot()
+      robot.jeu.diriger(0, 1)
+      charger(0.1, robot)
+      robot.jeu.diriger(0, 0)
+      robot.jusqua(() => robot.corps.auSol)
+      robot.jouer(duree)
+      robot.jeu.ordres.sautGarde = false
+      return robot.jouer(0.05)
+    }
+    expect(retomber(0.25).corps.auSol).toBe(true)
+    expect(retomber(0.6).corps.auSol).toBe(false)
+  })
+
+  it('ne dépend plus de Maj, qui ne fait rien à l’arrêt', () => {
+    const robot = glisser(new Robot(), true).jouer(0.9)
     expect(robot.jeu.mouvement).toBe('course')
+    robot.jeu.diriger(0, 1)
+    robot.jouer(0.5)
     expect(robot.corps.vitesse).toBeGreaterThan(8)
   })
 })

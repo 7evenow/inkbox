@@ -22,8 +22,8 @@ export class Vue {
   demande = 0
   /** Le nom du mouvement en cours. */
   mouvement = 'course'
-  /** Il se fait petit : en glissade, en roulade ou accroupi. */
-  bas = false
+  /** De combien il se fait petit : 1 en glissade ou en roulade. Accroupi, autant que sa force. */
+  bas = 0
   /** De 0 à 1 : la force qu'il a ramassée, accroupi. */
   charge = 0
   /** Mètres gagnés par mètre parcouru, dans le sens de la course. */
@@ -65,8 +65,9 @@ export class Vue {
     this.force = ordres.force
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
-    this.bas = corps.auSol && corps.bas
     this.charge = jeu.charge
+    if (!corps.auSol || !corps.bas) this.bas = 0
+    else this.bas = jeu.mouvement === 'accroupi' ? jeu.charge : 1
     this.montee = corps.auSol && corps.vitesse > 0.1 ? corps.vy / corps.vitesse : 0
     this.prevoir(jeu)
   }
@@ -81,6 +82,6 @@ export class Vue {
     const gravite = jeu.reglages.saut.chute
     const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
     this.avantLeSol = (choc + this.vy) / gravite
-    this.vaRouler = vaRouler(jeu, choc, this.avantLeSol)
+    this.vaRouler = vaRouler(jeu, jeu.sommet - sol.hauteur, this.avantLeSol)
   }
 }

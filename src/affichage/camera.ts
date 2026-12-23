@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { angleCourt, borner, lisser, palier, Ressort } from '../commun/maths'
+import { angleCourt, borner, lisser, melanger, palier, Ressort } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
@@ -109,7 +109,7 @@ export class Camera {
     this.z.avancer(vue.z, regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, elle anticipe pour ne pas se laisser distancer.
     const chute = vue.auSol ? 0 : palier(9, 16, -vue.vy)
-    this.hauteur = lisser(this.hauteur, vue.bas ? regles.hauteurBasse : regles.hauteur, 9, dt)
+    this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(vue.y + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur)
 

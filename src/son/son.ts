@@ -38,8 +38,7 @@ export class Son {
     switch (evenement.nom) {
       case 'saut':
         this.appui(0.8)
-        if (evenement.genre === 'long') atelier.souffle({ de: 420, vers: 2300, duree: 0.34, force: 0.6, finesse: 0.8 })
-        else atelier.souffle({ de: 480, vers: 1300, duree: 0.2, force: 0.45 })
+        atelier.souffle({ de: 480, vers: 1300, duree: 0.2, force: 0.45 })
         if (evenement.genre === 'super') {
           atelier.note({ de: 120, vers: 480, duree: 0.34, force: 0.26 })
           atelier.souffle({ de: 300, vers: 2600, duree: 0.42, force: 0.6, finesse: 0.7 })
@@ -58,14 +57,10 @@ export class Son {
         break
       case 'roulade':
         // Le dos, puis les pieds : deux chocs sourds dans un froissement de tissu.
-        for (const [retard, force] of [[0.02, 0.9], [0.15, 0.6], [0.33, 0.8]] as const) {
+        for (const [retard, force] of [[0.02, 0.9], [0.14, 0.6], [0.27, 0.8]] as const) {
           atelier.souffle({ de: 600, vers: 170, duree: 0.11, force, filtre: 'lowpass', retard })
         }
-        atelier.souffle({ de: 1700, vers: 1000, duree: 0.42, force: 0.3, finesse: 0.6 })
-        if (evenement.nette) {
-          atelier.note({ de: enHertz(3), duree: 0.18, force: 0.12, onde: 'triangle' })
-          atelier.note({ de: enHertz(5), duree: 0.3, force: 0.12, onde: 'triangle', retard: 0.07 })
-        }
+        atelier.souffle({ de: 1700, vers: 1000, duree: 0.34, force: 0.3, finesse: 0.6 })
         break
       case 'retour':
         atelier.note({ de: 300, vers: 460, duree: 0.1, force: 0.1, onde: 'triangle' })

@@ -3,10 +3,17 @@ import type { Jeu } from '../jeu'
 
 /** Sous cette vitesse, il part tout de suite dans la direction demandée : ni courbe, ni demi-tour. */
 export const PETITE_VITESSE = 2
+/** Sans direction demandée, sous cette vitesse, il est en train de s'arrêter. */
+const PRESQUE_ARRETE = 4.5
 /** Vitesse à laquelle le regard rejoint la direction de la course, en radians par seconde. */
 const PIVOT = 26
 /** Perte d'élan quand il ralentit ou s'arrête, en secondes. */
 const PERTE_ELAN = 0.6
+
+/** Il est arrêté, ou presque, et le joueur ne demande pas à avancer. */
+export function surPlace({ corps, ordres }: Jeu): boolean {
+  return corps.auSol && ordres.force === 0 && corps.vitesse < PRESQUE_ARRETE
+}
 
 /** Tourne le regard vers une direction, au plus vite. */
 export function pivoter({ corps }: Jeu, direction: number, dt: number): void {
@@ -32,6 +39,11 @@ export function virer(jeu: Jeu, rotation: number, dt: number): number {
 export function ecartDemande({ corps, ordres }: Jeu): number {
   if (ordres.force === 0) return 0
   return (Math.abs(angleCourt(Math.atan2(ordres.x, ordres.z) - corps.direction)) * 180) / Math.PI
+}
+
+/** Il veut repartir dans l'autre sens. */
+export function veutRebrousser(jeu: Jeu): boolean {
+  return ecartDemande(jeu) > jeu.reglages.course.angleDemiTour
 }
 
 /** Le lance à cette vitesse, sans dépasser la vitesse maximale. Ne le ralentit jamais. */

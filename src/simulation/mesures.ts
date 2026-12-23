@@ -1,7 +1,7 @@
 import { PAS, type Jeu } from './jeu'
 
 /** Les mouvements qui comptent comme un saut. */
-const SAUTS = ['saut', 'saut long']
+const SAUTS = ['saut', 'saut chargé']
 /** Un point de la trace tous les 6 pas, soit 20 par seconde. */
 const ECART_TRACE = 6
 

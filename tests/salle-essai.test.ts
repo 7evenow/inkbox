@@ -86,11 +86,13 @@ describe('la salle d’essai', () => {
       let bloque = 0
       robot.jouer(40, (temps) => {
         const pas = Math.round(temps * 120)
-        const { x, y, z, vx, vy, vz, vitesse, retard } = robot.corps
+        const { x, y, z, vx, vy, vz, vitesse, retard, murX, murZ } = robot.corps
         if (pas % 45 === 0) {
-          // Arrêté dans un coin, il se tourne vers le milieu de la salle.
-          angle = bloque > 90 ? Math.atan2(-x, 6 - z) : angle + (tirage() - 0.5) * 3.4
-          robot.jeu.diriger(Math.sin(angle), Math.cos(angle))
+          // Arrêté contre un mur, il lui tourne le dos.
+          angle = bloque > 90 ? Math.atan2(murX, murZ) : angle + (tirage() - 0.5) * 3.4
+          // De temps en temps, il s'arrête : c'est là qu'il peut charger un super saut.
+          const force = tirage() < 0.15 ? 0 : 1
+          robot.jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
         if (tirage() < 0.02) robot.jeu.demanderSaut()
         if (tirage() < 0.02) robot.jeu.demanderGlisse()
@@ -103,8 +105,8 @@ describe('la salle d’essai', () => {
         expect(z).toBeLessThan(36)
         expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(20)
-        // Coincé : plus d'une seconde et demie sans avancer, même vers le milieu.
-        bloque = vitesse < 0.3 ? bloque + 1 : 0
+        // Coincé : plus d'une seconde et demie sans avancer, même en tournant le dos au mur.
+        bloque = vitesse < 0.3 && robot.jeu.ordres.force > 0 ? bloque + 1 : 0
         expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
       })
     }

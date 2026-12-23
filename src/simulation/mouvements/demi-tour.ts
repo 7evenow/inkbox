@@ -1,4 +1,4 @@
-import { ecartDemande, freiner, PETITE_VITESSE, pivoter, suivreLeSol } from './au-sol'
+import { ecartDemande, freiner, PETITE_VITESSE, pivoter, suivreLeSol, veutRebrousser } from './au-sol'
 import type { Mouvement } from './contrat'
 
 /** Il ne freine plus si la demande revient à moins de cet angle de sa course, en degrés. */
@@ -10,8 +10,7 @@ const ANTICIPATION = 0.06
 export const demiTour: Mouvement = {
   nom: 'demi-tour',
 
-  peutCommencer: (jeu) =>
-    jeu.corps.auSol && jeu.corps.vitesse > PETITE_VITESSE && ecartDemande(jeu) > jeu.reglages.course.angleDemiTour,
+  peutCommencer: (jeu) => jeu.corps.auSol && jeu.corps.vitesse > PETITE_VITESSE && veutRebrousser(jeu),
 
   commencer() {},
 

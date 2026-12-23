@@ -92,7 +92,6 @@ export class Poussiere {
       case 'saut': {
         const bonds = Math.min(4, evenement.bonds)
         if (evenement.genre === 'super') this.couronne(vue, 9, 3.4, 0.25, 0.55)
-        else if (evenement.genre === 'long') this.trainee(vue, 4, 0.18, 0.36)
         else this.couronne(vue, 3 + bonds, 0.9 + 0.3 * bonds, 0.1 + 0.02 * bonds, 0.3)
         break
       }
