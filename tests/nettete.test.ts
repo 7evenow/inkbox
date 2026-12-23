@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { Nettete } from '../src/affichage/nettete'
+
+/** Fait vivre des images dont la durée dépend de la finesse, et renvoie la finesse finale. */
+function jouer(nettete: Nettete, duree: (valeur: number) => number, images = 2000): number {
+  for (let i = 0; i < images; i++) nettete.suivre(duree(nettete.valeur))
+  return nettete.valeur
+}
+
+describe('la finesse du dessin', () => {
+  it('reste au plus net quand l’appareil suit', () => {
+    expect(jouer(new Nettete(2, 1e9), () => 1 / 60)).toBe(2)
+  })
+
+  it('baisse jusqu’à retrouver une image fluide', () => {
+    // Un appareil qui passe son temps à calculer des pixels : 30 images par seconde au plus net.
+    const duree = (valeur: number) => (1 / 30) * (valeur / 2) ** 2
+    const valeur = jouer(new Nettete(2, 1e9), duree)
+    expect(valeur).toBeLessThan(2)
+    expect(1 / duree(valeur)).toBeGreaterThan(48)
+  })
+
+  it('ne se dégrade pas pour rien sur un écran à 30 images par seconde', () => {
+    expect(jouer(new Nettete(1.5, 1e9), () => 1 / 30)).toBe(1.5)
+  })
+
+  it('ne tient pas compte d’une pause', () => {
+    expect(jouer(new Nettete(1, 1e9), () => 3)).toBe(1)
+  })
+
+  it('plafonne le nombre de pixels sur un grand écran', () => {
+    const nettete = new Nettete(2, 4_000_000)
+    expect(nettete.pour(1000, 500)).toBe(2)
+    expect(nettete.pour(4000, 2000) ** 2 * 4000 * 2000).toBeCloseTo(4_000_000)
+  })
+})

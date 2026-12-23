@@ -1,0 +1,30 @@
+import type { Matiere } from '../ville/elements'
+
+/** Une couleur telle qu'on la voit à l'écran, de 0 à 255. */
+export type Couleur = readonly [number, number, number]
+
+/** Les couleurs du doc de passation. */
+const VIOLET: Couleur = [166, 142, 232]
+const CORAIL: Couleur = [255, 107, 66]
+const JAUNE: Couleur = [255, 204, 84]
+/** La teinte de l'air : l'horizon, et les immeubles qui s'y fondent. */
+export const AIR: Couleur = [214, 233, 244]
+
+/** Chaque matière a deux tons nets : au soleil, et à l'ombre. */
+export const TONS: Record<Matiere, { clair: Couleur; ombre: Couleur }> = {
+  sol: { clair: [222, 217, 230], ombre: [160, 150, 208] },
+  mur: { clair: [252, 250, 244], ombre: [198, 190, 234] },
+  beton: { clair: [229, 225, 234], ombre: [176, 167, 214] },
+  corail: { clair: CORAIL, ombre: [196, 66, 74] },
+  jaune: { clair: JAUNE, ombre: [214, 146, 84] },
+  violet: { clair: VIOLET, ombre: [112, 88, 190] },
+  encre: { clair: [52, 46, 68], ombre: [28, 24, 38] },
+  immeuble: { clair: [246, 244, 243], ombre: [196, 189, 232] },
+  grillage: { clair: [70, 62, 104], ombre: [70, 62, 104] },
+}
+
+export const MATIERES = Object.keys(TONS) as Matiere[]
+
+export const numeroDeMatiere = (matiere: Matiere): number => MATIERES.indexOf(matiere)
+
+export const enUnites = (couleur: Couleur): [number, number, number] => [couleur[0] / 255, couleur[1] / 255, couleur[2] / 255]
