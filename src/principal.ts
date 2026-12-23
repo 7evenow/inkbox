@@ -1,0 +1,148 @@
+import './interface/style.css'
+import { CADRAGE_DE_JEU } from './affichage/camera'
+import { Nettete } from './affichage/nettete'
+import { Perso } from './affichage/perso'
+import { Trace } from './affichage/trace'
+import { type Action, Commandes } from './commandes/commandes'
+import { Accueil } from './interface/accueil'
+import { trouver } from './interface/elements'
+import { reprendre } from './interface/memoire'
+import { Panneau } from './interface/panneau'
+import { Releve } from './interface/releve'
+import { Partie } from './partie'
+import { reglagesDeDepart } from './reglages'
+import { salleEssai } from './ville/salle-essai'
+
+/** Au-delà, la page était en pause : on ne rattrape pas ce temps. */
+const IMAGE_LA_PLUS_LONGUE = 0.1
+/** Un téléphone dessine moins de pixels qu'un ordinateur. */
+const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
+
+/** L'appui sur Échap qui a libéré la souris ne doit pas refermer le panneau qu'il vient d'ouvrir. */
+const MEME_APPUI = 300
+
+const tactile = matchMedia('(pointer: coarse)').matches
+const calme = matchMedia('(prefers-reduced-motion: reduce)').matches
+const accueil = new Accueil()
+
+lancer().catch((erreur: unknown) => {
+  console.error(erreur)
+  accueil.echouer('Le jeu n’a pas pu se charger.')
+})
+
+async function lancer(): Promise<void> {
+  const reglages = reglagesDeDepart()
+  reprendre(reglages)
+  const [perso] = await Promise.all([
+    Perso.charger(),
+    // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
+    document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
+  ])
+
+  const toile = trouver<HTMLCanvasElement>('#toile')
+  const partie = new Partie(toile, salleEssai(), perso, reglages, { legere: tactile })
+  const { camera, jeu, mesures, vue } = partie
+  const trace = new Trace(partie.rendu)
+  const releve = new Releve()
+  const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
+  let enJeu = false
+
+  const panneau = new Panneau(
+    reglages,
+    [
+      { groupe: 'perso', nom: 'Transformé', lire: () => perso.tenue.noir, changer: (noir) => perso.habiller({ noir }) },
+      { groupe: 'perso', nom: 'Capuche', touche: 'H', lire: () => perso.tenue.capuche, changer: (capuche) => perso.habiller({ capuche }) },
+    ],
+    (ouvert) => {
+      // Un bouton cliqué ne doit pas garder Espace pour lui.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      commandes.souris.libre = ouvert
+      if (ouvert) commandes.souris.relacher()
+      else commandes.souris.capturer()
+      installer()
+    },
+  )
+
+  const commandes = new Commandes({ scene: toile, boutonSaut: trouver('#sauter'), manche: trouver('#manche') }, agir)
+  trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
+  // Échap libère d'abord la souris, et certains navigateurs ne disent rien d'autre : c'est là que le panneau s'ouvre.
+  let perdue = -Infinity
+  commandes.souris.quandPerdue = () => {
+    if (!enJeu) return
+    perdue = performance.now()
+    panneau.ouvrir()
+  }
+
+  function agir(action: Action): boolean {
+    if (!enJeu) return false
+    if (action === 'saut') jeu.demanderSaut()
+    else if (action === 'retour') jeu.revenir()
+    else if (action === 'capuche') {
+      perso.habiller({ capuche: !perso.tenue.capuche })
+      panneau.relire()
+    } else if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
+    return true
+  }
+
+  /** Met la page dans son état du moment, et place le perso au milieu de ce qui reste visible. */
+  function installer(): void {
+    const { classList, style } = document.documentElement
+    const couvert = !enJeu ? accueil.racine : panneau.ouvert ? panneau.racine : null
+    const largeur = couvert?.offsetWidth ?? 0
+    const hauteur = couvert?.offsetHeight ?? 0
+    const enBas = largeur >= innerWidth
+    const x = enBas ? 0 : largeur / 2 / innerWidth
+    const y = enBas ? hauteur / 2 / innerHeight : 0
+    classList.toggle('a-l-accueil', !enJeu)
+    classList.toggle('en-jeu', enJeu && !panneau.ouvert)
+    classList.toggle('regle', enJeu && panneau.ouvert)
+    style.setProperty('--pris-droite', panneau.ouvert && !enBas ? `${largeur}px` : '0px')
+    style.setProperty('--pris-bas', panneau.ouvert && enBas ? `${hauteur}px` : '0px')
+    trouver('#ouvrir').setAttribute('aria-expanded', String(panneau.ouvert))
+    if (enJeu) camera.cadrage = { ...CADRAGE_DE_JEU, x: -x, y }
+    // À l'accueil, il se présente de face, vu d'un peu plus bas. En buste quand la place manque.
+    else camera.cadrage = { tour: 0.55 - Math.PI, hausse: -0.2, x, ...(enBas ? { zoom: 0.4, y } : { zoom: 0.56, y: 0.1 }) }
+  }
+
+  function redimensionner(): void {
+    partie.redimensionner(innerWidth, innerHeight, nettete.pour(innerWidth, innerHeight))
+    installer()
+  }
+
+  let avant = performance.now()
+  function image(maintenant: number): void {
+    requestAnimationFrame(image)
+    const dtReel = (maintenant - avant) / 1000
+    const dt = Math.min(Math.max(dtReel, 0), IMAGE_LA_PLUS_LONGUE)
+    avant = maintenant
+
+    const demande = commandes.lire(dt, reglages.camera.souris)
+    if (!enJeu) {
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false })
+      if (!calme) camera.regarder(dt * 0.12, 0)
+    }
+    partie.avancer(dt, demande)
+    if (panneau.ouvert) {
+      trace.montrer(mesures.dernier)
+      releve.montrer(vue.vitesse, mesures.dernier, dtReel)
+    } else trace.montrer(null)
+    // Changer de finesse efface l'image : toujours avant de dessiner.
+    if (nettete.suivre(dtReel)) redimensionner()
+    partie.dessiner()
+  }
+
+  // Pendant le développement, la partie se manipule aussi depuis la console du navigateur.
+  if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete } })
+
+  addEventListener('resize', redimensionner)
+  redimensionner()
+  requestAnimationFrame(image)
+
+  accueil.proposer(() => {
+    enJeu = true
+    camera.passerDerriere(vue.cap)
+    commandes.souris.libre = false
+    commandes.souris.capturer()
+    installer()
+  })
+}

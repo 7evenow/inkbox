@@ -1,0 +1,86 @@
+import { Camera } from './affichage/camera'
+import { Gestes } from './affichage/gestes'
+import type { Perso } from './affichage/perso'
+import { Rendu } from './affichage/rendu'
+import { Vue } from './affichage/vue'
+import type { Demande } from './commandes/commandes'
+import type { Reglages } from './reglages'
+import { Horloge } from './simulation/horloge'
+import { Jeu } from './simulation/jeu'
+import { Mesures } from './simulation/mesures'
+import type { Ville } from './ville/elements'
+
+/**
+ * Relie le jeu à ce qui le commande et à ce qui le montre.
+ * Tout va dans un seul sens : la demande du joueur, puis le jeu, puis l'image.
+ */
+export class Partie {
+  readonly jeu: Jeu
+  readonly mesures = new Mesures()
+  readonly vue = new Vue()
+  readonly camera: Camera
+  readonly gestes: Gestes
+  readonly rendu: Rendu
+  private readonly horloge = new Horloge()
+  private temps = 0
+
+  constructor(
+    toile: HTMLCanvasElement,
+    ville: Ville,
+    readonly perso: Perso,
+    readonly reglages: Reglages,
+    options: { legere: boolean },
+  ) {
+    this.jeu = new Jeu(ville, reglages)
+    this.camera = new Camera(this.jeu.terrain)
+    this.gestes = new Gestes(perso)
+    this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
+  }
+
+  /** `nettete` : pixels calculés par pixel de la page. */
+  redimensionner(largeur: number, hauteur: number, nettete: number): void {
+    this.rendu.redimensionner(largeur, hauteur, nettete)
+    this.camera.oeil.aspect = largeur / hauteur
+  }
+
+  /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
+  avancer(dt: number, demande: Demande): void {
+    const { jeu, vue, camera, gestes, reglages, perso } = this
+    const dtJeu = (dt * reglages.temps.vitesse) / 100
+
+    camera.regarder(demande.lacet, demande.tangage)
+    const devantX = Math.sin(camera.lacet)
+    const devantZ = Math.cos(camera.lacet)
+    jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
+    jeu.ordres.sautGarde = demande.sautGarde
+
+    const part = this.horloge.avancer(dtJeu, () => {
+      vue.retenir(jeu)
+      jeu.pas()
+      this.mesures.suivre(jeu)
+    })
+    vue.placer(jeu, part)
+
+    for (const evenement of jeu.relever()) {
+      if (evenement.nom === 'retour') {
+        vue.retenir(jeu)
+        vue.placer(jeu, 1)
+        camera.poser(vue, reglages)
+        this.mesures.oublier()
+      }
+      gestes.reagir(evenement, vue)
+    }
+
+    gestes.avancer(vue, reglages, dtJeu)
+    perso.place.position.set(vue.x, vue.y, vue.z)
+    perso.place.rotation.y = vue.cap
+    perso.place.updateMatrixWorld(true)
+    camera.cadrer(dt)
+    camera.avancer(vue, reglages, dtJeu)
+    this.temps += dtJeu
+  }
+
+  dessiner(): void {
+    this.rendu.dessiner(this.camera.oeil, this.reglages, this.temps)
+  }
+}

@@ -1,0 +1,825 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+:root {
+  color-scheme: light;
+  --encre: #17141f;
+  --papier: #fffdf6;
+  --creme: #f3eee0;
+  --violet: #a68ee8;
+  --lilas: #e6defa;
+  --corail: #ff6b42;
+  --ciel: #8fd4eb;
+  --discret: #655e75;
+  --trait: 2.5px;
+  --titre: 'Dela Gothic One', Impact, sans-serif;
+  /* Place prise par le panneau ouvert, au bord de l'écran. */
+  --pris-droite: 0px;
+  --pris-bas: 0px;
+  --bord: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--ciel);
+  color: var(--encre);
+  font: 500 15px/1.4 'Space Grotesk Variable', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  padding: 0 0.4em;
+  border: 2px solid currentColor;
+  border-bottom-width: 4px;
+  border-radius: 5px;
+  font: 600 0.8em/1.5 'Space Grotesk Variable', system-ui, sans-serif;
+  text-align: center;
+}
+
+/* Le jeu */
+
+#jeu,
+#toile {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#toile {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.en-jeu #toile {
+  cursor: none;
+}
+
+#ouvrir {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: var(--bord);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: var(--trait) solid var(--encre);
+  border-radius: 6px;
+  background: var(--papier);
+  font-weight: 600;
+}
+
+#ouvrir:hover {
+  background: var(--lilas);
+}
+
+#ouvrir svg {
+  width: 22px;
+}
+
+#ouvrir circle {
+  fill: var(--corail);
+}
+
+#ouvrir[aria-expanded='true'],
+.a-l-accueil :is(#ouvrir, #sauter, #releve) {
+  visibility: hidden;
+}
+
+#sauter,
+#manche {
+  display: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#sauter {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 8px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)));
+  width: 92px;
+  height: 92px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--corail);
+  font: 18px/1 var(--titre);
+  touch-action: none;
+}
+
+#sauter:active {
+  transform: scale(0.93);
+}
+
+#manche {
+  position: absolute;
+  top: -58px;
+  left: -58px;
+  width: 116px;
+  height: 116px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: rgb(255 253 246 / 0.4);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#manche.visible {
+  opacity: 1;
+}
+
+#manche i {
+  position: absolute;
+  inset: 29px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--papier);
+}
+
+@media (pointer: coarse) {
+  #sauter,
+  #manche {
+    display: block;
+  }
+
+  #ouvrir kbd {
+    display: none;
+  }
+}
+
+/* Les mesures : un lettrage à l'encre, cerné de papier, posé sur l'image. */
+
+#releve {
+  position: absolute;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: var(--bord);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 5px var(--papier);
+  paint-order: stroke fill;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.regle #releve {
+  opacity: 1;
+}
+
+#releve .vitesse {
+  font-size: 18px;
+}
+
+#releve b {
+  font: 46px/1 var(--titre);
+  -webkit-text-stroke-width: 8px;
+}
+
+/* Le panneau de réglages */
+
+#panneau {
+  --large: min(348px, 46vw);
+  position: fixed;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--large) + env(safe-area-inset-right));
+  padding-right: env(safe-area-inset-right);
+  border-left: 3px solid var(--encre);
+  background: var(--papier);
+  /* Tout à fait opaque, il fait disparaître un morceau du jeu dans certains navigateurs. */
+  opacity: 0.999;
+  transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+#panneau[inert] {
+  transform: translateX(102%);
+  visibility: hidden;
+  transition: transform 160ms ease-in, visibility 0s 160ms;
+}
+
+#panneau header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 6px 4px 18px;
+}
+
+#panneau h2 {
+  font: 25px/1.2 var(--titre);
+}
+
+.fermer {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+}
+
+.fermer:hover {
+  background: var(--lilas);
+}
+
+.fermer svg {
+  width: 22px;
+}
+
+[role='tablist'] {
+  display: flex;
+  padding: 0 10px;
+  border-bottom: var(--trait) solid var(--encre);
+}
+
+[role='tab'] {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 5px;
+  border-radius: 6px 6px 0 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+[role='tab']:hover {
+  background: var(--lilas);
+}
+
+[role='tab'][aria-selected='true'] {
+  background: var(--encre);
+  color: var(--papier);
+}
+
+[role='tab'].change::after {
+  position: absolute;
+  top: 5px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--encre);
+  border-radius: 50%;
+  background: var(--corail);
+  content: '';
+}
+
+.defile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.defile,
+.liste {
+  overscroll-behavior: contain;
+  scrollbar-color: var(--violet) transparent;
+  scrollbar-width: thin;
+}
+
+.liste {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 18px 12px;
+  overflow-y: auto;
+}
+
+.ligne {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: 6px;
+  padding: 6px 0 8px;
+}
+
+.ligne + .ligne {
+  border-top: 1px solid var(--lilas);
+}
+
+.ligne label {
+  font-weight: 600;
+}
+
+.ligne output {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ligne.change output {
+  background: var(--violet);
+  font-weight: 700;
+}
+
+.ligne p {
+  grid-column: 1 / -1;
+  color: var(--discret);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.remettre {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  margin: -2px 0;
+  border-radius: 5px;
+  visibility: hidden;
+}
+
+.ligne.change .remettre {
+  visibility: visible;
+}
+
+.remettre:hover {
+  background: var(--lilas);
+}
+
+.remettre svg {
+  width: 18px;
+}
+
+/* Le curseur : une ligne d'encre, une encoche à la valeur de départ, un bouton corail. */
+
+.rail {
+  --bouton: 20px;
+  position: relative;
+  grid-column: 1 / -1;
+  height: 24px;
+}
+
+.rail::before {
+  position: absolute;
+  top: 4px;
+  left: calc(var(--bouton) / 2 + (100% - var(--bouton)) * var(--depart) - 1.25px);
+  width: 2.5px;
+  height: 16px;
+  background: var(--encre);
+  content: '';
+}
+
+.rail input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  touch-action: pan-y;
+}
+
+.rail input::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 2px solid var(--encre);
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--violet) calc(var(--part) * 100%), var(--creme) 0);
+}
+
+.rail input::-moz-range-track {
+  height: 4px;
+  border: 2px solid var(--encre);
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--violet) calc(var(--part) * 100%), var(--creme) 0);
+}
+
+.rail input::-webkit-slider-thumb {
+  width: var(--bouton);
+  height: var(--bouton);
+  margin-top: calc((4px - var(--bouton)) / 2);
+  border: var(--trait) solid var(--encre);
+  border-radius: 50%;
+  background: var(--corail);
+  -webkit-appearance: none;
+}
+
+.rail input::-moz-range-thumb {
+  width: calc(var(--bouton) - 5px);
+  height: calc(var(--bouton) - 5px);
+  border: var(--trait) solid var(--encre);
+  border-radius: 50%;
+  background: var(--corail);
+}
+
+.rail input:focus-visible {
+  outline-offset: 0;
+  border-radius: 6px;
+}
+
+.interrupteur {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  border-bottom: 1px solid var(--lilas);
+  font-weight: 600;
+  text-align: left;
+}
+
+.interrupteur kbd {
+  margin-left: 6px;
+}
+
+.interrupteur i {
+  width: 46px;
+  height: 26px;
+  padding: 2px;
+  border: var(--trait) solid var(--encre);
+  border-radius: 13px;
+  background: var(--creme);
+}
+
+.interrupteur i::before {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--encre);
+  content: '';
+  transition: transform 120ms;
+}
+
+.interrupteur[aria-checked='true'] i {
+  background: var(--corail);
+}
+
+.interrupteur[aria-checked='true'] i::before {
+  transform: translateX(20px);
+}
+
+#panneau footer {
+  padding: 4px 18px max(12px, env(safe-area-inset-bottom));
+  border-top: var(--trait) solid var(--encre);
+  background: var(--creme);
+}
+
+.fin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border-top: 1px solid var(--lilas);
+}
+
+.bilan {
+  flex: 1;
+  font-weight: 600;
+}
+
+.fin button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 11px;
+  border: 2px solid var(--encre);
+  border-radius: 6px;
+  background: var(--papier);
+  font-weight: 600;
+}
+
+.fin button:hover {
+  background: var(--lilas);
+}
+
+.fin svg {
+  width: 18px;
+}
+
+#copie {
+  width: 100%;
+  padding: 8px;
+  border: 2px solid var(--encre);
+  border-radius: 6px;
+  background: var(--papier);
+  font-size: 16px;
+  resize: none;
+}
+
+/* L'accueil : une case de manga, coupée en biais, posée devant le jeu. */
+
+#accueil {
+  --biais: 92px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: max(410px, 45vw);
+  background: var(--encre);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--biais)) 100%, 0 100%);
+  transition: transform 260ms cubic-bezier(0.6, 0, 0.9, 0.4), visibility 0s 260ms;
+}
+
+#accueil.parti {
+  transform: translateX(-102%);
+  visibility: hidden;
+}
+
+.planche {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  padding: 20px calc(var(--biais) + 18px) 20px max(5vw, env(safe-area-inset-left) + 24px);
+  overflow: hidden auto;
+  background: var(--papier);
+  clip-path: polygon(0 0, calc(100% - 7px) 0, calc(100% - var(--biais) - 7px) 100%, 0 100%);
+}
+
+#accueil h1 {
+  font: clamp(46px, min(6.7vw, 17vh), 116px) / 1 var(--titre);
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+#accueil h1 svg {
+  width: 0.86em;
+  margin: 0 0.03em -0.085em 0.05em;
+  overflow: visible;
+  fill: var(--encre);
+  stroke: none;
+}
+
+#accueil h1 .yeux {
+  fill: var(--papier);
+}
+
+.lieu {
+  align-self: flex-start;
+  margin: 0.5em 0 0 -4px;
+  padding: 0.16em 0.6em 0.22em;
+  background: var(--violet);
+  font: 21px/1.3 var(--titre);
+  transform: rotate(-2deg);
+}
+
+.resume {
+  max-width: 25em;
+  margin-top: 16px;
+  font-size: 17px;
+}
+
+.depart {
+  display: flex;
+  align-items: center;
+  min-height: 66px;
+  margin: 18px 0 20px;
+}
+
+#jouer {
+  min-height: 60px;
+  padding: 0 40px 3px;
+  border: 3px solid var(--encre);
+  border-radius: 8px;
+  background: var(--corail);
+  font: 25px/1 var(--titre);
+}
+
+#jouer:hover {
+  background: #ff8462;
+}
+
+#jouer:active {
+  transform: translateY(2px);
+}
+
+.chargement {
+  position: relative;
+  width: min(260px, 100%);
+  height: 22px;
+  overflow: hidden;
+  border: 3px solid var(--encre);
+  border-radius: 6px;
+}
+
+.chargement::before {
+  /* D'une rayure à la suivante. */
+  --pas: 31px;
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--pas)) 0 0;
+  background: repeating-linear-gradient(115deg, var(--violet) 0 14px, var(--creme) 0 calc(var(--pas) * sin(115deg)));
+  animation: defiler 0.6s linear infinite;
+}
+
+@keyframes defiler {
+  to {
+    transform: translateX(calc(-1 * var(--pas)));
+  }
+}
+
+.panne button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--trait) solid var(--encre);
+  border-radius: 6px;
+  background: var(--corail);
+  font-weight: 700;
+}
+
+.commandes {
+  display: grid;
+  gap: 9px;
+}
+
+.commandes div {
+  display: grid;
+  grid-template-columns: 7.6em 1fr;
+  align-items: baseline;
+}
+
+.commandes dt {
+  font-weight: 700;
+}
+
+.commandes kbd + kbd {
+  margin-left: 3px;
+}
+
+.commandes dd {
+  color: var(--discret);
+}
+
+.aux-doigts {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .au-clavier {
+    display: none;
+  }
+
+  .aux-doigts {
+    display: grid;
+  }
+
+  .rail {
+    --bouton: 26px;
+    height: 38px;
+  }
+
+  .rail::before {
+    top: 8px;
+    height: 22px;
+  }
+
+  .remettre {
+    width: 44px;
+    height: 32px;
+    margin: -6px 0;
+  }
+
+  .fin button {
+    min-height: 44px;
+  }
+}
+
+/* Peu de hauteur : le bas du panneau défile avec la liste, pour laisser la place aux réglages. */
+
+@media (max-height: 460px), (max-aspect-ratio: 4/5) {
+  .defile {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .liste {
+    overflow: visible;
+  }
+}
+
+@media (max-height: 460px) {
+  .resume {
+    display: none;
+  }
+
+  .depart {
+    margin: 8px 0 10px;
+  }
+
+  .commandes {
+    gap: 4px;
+  }
+}
+
+/* Écran en hauteur : les panneaux passent en bas, le jeu reste visible au-dessus. */
+
+@media (max-aspect-ratio: 4/5) {
+  #panneau {
+    inset: auto 0 0;
+    width: 100%;
+    height: 48%;
+    border-top: 3px solid var(--encre);
+    border-left: 0;
+  }
+
+  #panneau[inert] {
+    transform: translateY(102%);
+  }
+
+  /* Le titre laisse sa place aux groupes ; il reste lu par les lecteurs d'écran. */
+  #panneau h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  #panneau header {
+    position: absolute;
+    top: 0;
+    right: 4px;
+    padding: 0;
+  }
+
+  [role='tablist'] {
+    padding: 4px 50px 0 6px;
+  }
+
+  .regle #releve {
+    top: max(14px, env(safe-area-inset-top));
+    bottom: auto;
+  }
+
+  #accueil {
+    --biais: 40px;
+    inset: auto 0 0;
+    width: 100%;
+    clip-path: polygon(0 var(--biais), 100% 0, 100% 100%, 0 100%);
+  }
+
+  #accueil.parti {
+    transform: translateY(102%);
+  }
+
+  .planche {
+    height: auto;
+    padding: calc(var(--biais) + 16px) 24px max(22px, env(safe-area-inset-bottom));
+    clip-path: polygon(0 calc(var(--biais) + 7px), 100% 7px, 100% 100%, 0 100%);
+  }
+
+  #accueil h1 {
+    font-size: min(17vw, 104px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #panneau,
+  #panneau[inert],
+  #accueil {
+    transition: none;
+  }
+
+  .chargement::before {
+    animation: none;
+  }
+}

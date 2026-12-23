@@ -1,0 +1,68 @@
+import type { Action, Agir } from './commandes'
+
+/** Les touches se lisent par leur place : ZQSD sur un clavier français, WASD sur un clavier anglais. */
+const DIRECTIONS: Record<string, readonly [number, number]> = {
+  KeyW: [0, 1],
+  KeyS: [0, -1],
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
+
+const ACTIONS: Record<string, Action> = {
+  Space: 'saut',
+  Tab: 'menu',
+  Escape: 'menu',
+  KeyR: 'retour',
+  KeyH: 'capuche',
+}
+
+export class Clavier {
+  private readonly enfoncees = new Set<string>()
+
+  constructor(agir: Agir) {
+    addEventListener('keydown', (evenement) => {
+      const { code } = evenement
+      if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return
+      // Maj et Tab ensemble : entrer dans le panneau sans la souris.
+      if (code === 'Tab' && evenement.shiftKey) return
+      if (pourLePanneau(evenement)) return
+      const action = ACTIONS[code]
+      if (!action && !(code in DIRECTIONS)) return
+      const nouvelle = !evenement.repeat && !this.enfoncees.has(code)
+      if (action && nouvelle && !agir(action)) return
+      this.enfoncees.add(code)
+      evenement.preventDefault()
+    })
+    addEventListener('keyup', ({ code }) => this.enfoncees.delete(code))
+    // Une touche relâchée hors de la page ne prévient pas : on repart de zéro.
+    addEventListener('blur', () => this.enfoncees.clear())
+  }
+
+  get x(): number {
+    return this.somme(0)
+  }
+
+  get y(): number {
+    return this.somme(1)
+  }
+
+  get sautGarde(): boolean {
+    return this.enfoncees.has('Space')
+  }
+
+  private somme(axe: 0 | 1): number {
+    let somme = 0
+    for (const [code, direction] of Object.entries(DIRECTIONS)) if (this.enfoncees.has(code)) somme += direction[axe]
+    return Math.max(-1, Math.min(1, somme))
+  }
+}
+
+/** Un curseur ou un bouton choisi au clavier garde ses propres touches : flèches, Espace et Tab. */
+function pourLePanneau({ code, target }: KeyboardEvent): boolean {
+  if (code === 'Escape' || !(target instanceof HTMLElement) || !target.matches('input, button, textarea')) return false
+  return target.matches('textarea') || code === 'Tab' || code === 'Space' || code.startsWith('Arrow')
+}

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr" class="a-l-accueil">
+<head>
+<meta charset="utf-8">
+<title>Inkbox</title>
+<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Première version jouable : une salle d'essai sur un toit, où l'on court et saute en 3D. Un panneau change les réglages de la course, du saut, de la caméra et du dessin pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fffdf6">
+<link rel="icon" href="./icone.svg" type="image/svg+xml">
+</head>
+<body>
+
+<main id="jeu">
+  <canvas id="toile" aria-label="Le jeu : une salle d'essai sur un toit"></canvas>
+  <div id="manche" aria-hidden="true"><i></i></div>
+  <button id="sauter" type="button">Saut</button>
+  <button id="ouvrir" type="button" aria-controls="panneau" aria-expanded="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+    Réglages <kbd>Tab</kbd>
+  </button>
+  <section id="releve" aria-label="Mesures">
+    <p class="vitesse"><b data-mesure="vitesse">0,0</b> m/s</p>
+    <p>Dernier saut : <span data-mesure="saut">saute pour le mesurer</span></p>
+    <p data-mesure="images"></p>
+  </section>
+</main>
+
+<aside id="panneau" aria-label="Réglages" inert>
+  <header>
+    <h2>Réglages</h2>
+    <button class="fermer" type="button" aria-label="Fermer les réglages">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+    </button>
+  </header>
+  <div role="tablist" aria-label="Groupes de réglages"></div>
+  <div class="defile">
+    <div class="liste"></div>
+    <footer>
+      <div class="temps"></div>
+      <div class="fin">
+        <p class="bilan" role="status"></p>
+        <button id="copier" type="button">Copier</button>
+        <button id="remettre" type="button"></button>
+      </div>
+      <textarea id="copie" readonly hidden rows="4" aria-label="Tes réglages, à copier"></textarea>
+    </footer>
+  </div>
+</aside>
+
+<section id="accueil" aria-label="Accueil">
+  <div class="planche">
+    <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
+    <p class="lieu">Salle d’essai</p>
+    <p class="resume">Cours, saute, et change les réglages pendant que tu joues.</p>
+    <div class="depart">
+      <div class="chargement" role="progressbar" aria-label="Chargement"></div>
+      <button id="jouer" type="button" hidden>Jouer</button>
+      <p class="panne" role="alert" hidden><span></span> <button type="button">Réessayer</button></p>
+    </div>
+    <dl class="commandes au-clavier">
+      <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Courir</dd></div>
+      <div><dt>Souris</dt><dd>Regarder</dd></div>
+      <div><dt><kbd>Espace</kbd></dt><dd>Sauter, plus haut si tu le gardes</dd></div>
+      <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
+      <div><dt><kbd>R</kbd></dt><dd>Revenir au départ</dd></div>
+      <div><dt><kbd>H</kbd></dt><dd>Capuche</dd></div>
+    </dl>
+    <dl class="commandes aux-doigts">
+      <div><dt>Pouce gauche</dt><dd>Courir</dd></div>
+      <div><dt>Pouce droit</dt><dd>Regarder</dd></div>
+      <div><dt>Bouton Saut</dt><dd>Plus haut si tu le gardes</dd></div>
+    </dl>
+  </div>
+</section>
+
+<script type="module" src="./src/principal.ts"></script>
+</body>
+</html>
