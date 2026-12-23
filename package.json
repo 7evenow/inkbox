@@ -1,0 +1,35 @@
+{
+  "name": "inkbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bac à sable de parkour en solo, dans le navigateur, dessiné à l'encre.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "verifier": "npm run types && npm run test && npm run build",
+    "alleger-perso": "node outils/alleger-perso.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "@fontsource/dela-gothic-one": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/node": "22.20.8",
+    "@types/three": "0.187.0",
+    "meshoptimizer": "1.3.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
