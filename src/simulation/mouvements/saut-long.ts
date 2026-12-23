@@ -3,6 +3,9 @@ import type { Mouvement } from './contrat'
 import { decoller, monter, peutSauter } from './en-lair'
 import { glissade } from './glissade'
 
+/** Un appui bref le raccourcit moins qu'un saut ordinaire : c'est la longueur qu'on cherche. */
+const COUPE = 0.3
+
 /** Espace pendant une glissade : plus bas, plus tendu, plus rapide. */
 export const sautLong: Mouvement = {
   nom: 'saut long',
@@ -21,5 +24,5 @@ export const sautLong: Mouvement = {
     decoller(jeu, reglages.glisse.sautLong, 'long')
   },
 
-  avancer: monter,
+  avancer: (jeu, dt) => monter(jeu, dt, jeu.reglages.saut.appuiCourt * COUPE),
 }

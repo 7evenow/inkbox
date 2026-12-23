@@ -26,13 +26,13 @@ export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void 
   jeu.signaler({ nom: 'saut', genre, bonds: jeu.bonds })
 }
 
-/** Le vol d'un saut : plus haut si Espace est gardé, et un peu suspendu au sommet. */
-export function monter(jeu: Jeu, dt: number): string | null {
+/** Le vol d'un saut : plus haut si Espace est gardé, et un peu suspendu au sommet. `coupe` : ce qui freine la montée sinon. */
+export function monter(jeu: Jeu, dt: number, coupe = jeu.reglages.saut.appuiCourt): string | null {
   const { corps, ordres } = jeu
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
   let gravite: number
-  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (ordres.sautGarde ? 0 : regles.appuiCourt)
+  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (ordres.sautGarde ? 0 : coupe)
   else gravite = ordres.sautGarde ? regles.sommet : regles.chute
   const choc = corps.voler(jeu.terrain, gravite, regles.chuteMax, dt)
   if (choc !== null) return seRecevoir(jeu, choc)
