@@ -2,8 +2,8 @@ import { melanger, palier } from '../../commun/maths'
 import type { Mouvement } from './contrat'
 import { dirigerEnLair, seRecevoir } from './en-lair'
 
-/** Les jets partent quand il retombe déjà à cette vitesse, assez loin du sol : garder Espace pour un grand saut à plat ne change rien. */
-const [RETOMBE, HAUTEUR_MIN] = [5.5, 1.3]
+/** Plus près du sol, les jets ne partent pas. */
+const HAUTEUR_MIN = 1.3
 /** À la fin, les jets faiblissent pendant ce temps, en secondes, jusqu'à cette vitesse de descente. */
 const [FAIBLIT, FAIBLE] = [0.35, 9]
 /** Vers là où il pousse, ils le portent en avant, en m/s². */
@@ -16,9 +16,10 @@ export const planer: Mouvement = {
   nom: 'planer',
 
   peutCommencer(jeu) {
-    const { corps, ordres } = jeu
+    const { corps, ordres, reglages } = jeu
     if (corps.auSol || !ordres.sautGarde || ordres.glisseGarde || jeu.jets <= 0 || jeu.sautDemande > 0) return false
-    return corps.vy < -RETOMBE && jeu.hauteurDuSol() > HAUTEUR_MIN
+    // Juste après le sommet du saut. Lâcher Espace avant laisse le saut tel quel.
+    return corps.vy < -reglages.planer.depart && jeu.hauteurDuSol() > HAUTEUR_MIN
   },
 
   commencer(jeu) {

@@ -59,14 +59,14 @@ export class Robot {
     return temps
   }
 
-  /** Saute en gardant Espace pendant `appui` secondes, et attend de retomber. */
+  /** Saute en gardant Espace pendant `appui` secondes, au plus jusqu'au sommet pour ne pas planer, et attend de retomber. */
   sauter(appui: number) {
     this.jeu.demanderSaut()
     this.jeu.ordres.sautGarde = true
     const precedent = this.mesures.dernier
     let temps = 0
     while (this.mesures.dernier === precedent) {
-      if (temps >= appui) this.jeu.ordres.sautGarde = false
+      if (temps >= appui || this.corps.vy < -2.3) this.jeu.ordres.sautGarde = false
       if (temps > 10) throw new Error('Il ne retombe pas')
       this.pas()
       temps += PAS

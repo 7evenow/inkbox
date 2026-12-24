@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Robot } from './robots'
+import { Robot, terrainVague } from './robots'
 
 /** En l'air à cette hauteur, il avance, Espace gardé ou non. */
 function enLAir(hauteur: number, garde = true): Robot {
@@ -60,17 +60,59 @@ describe('planer', () => {
     expect(mouvement(robot)).toBe('course')
   })
 
-  it('un grand saut à plat reste le même, Espace gardé jusqu’au bout', () => {
+  /** Il court, saute, et garde Espace. */
+  function saute(): Robot {
     const robot = new Robot()
     robot.jeu.diriger(0, 1)
     robot.jouer(1.5)
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
     robot.pas()
+    return robot
+  }
+
+  it('dès le premier saut, sans toucher au second', () => {
+    const robot = saute()
+    robot.jusqua(() => mouvement(robot) === 'planer', 0.8)
+    expect(robot.corps.y).toBeGreaterThan(1.3)
+    expect(robot.jeu.sautsEnLAir).toBe(1)
+    // En planant, son second saut lui reste, et il replane après.
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(mouvement(robot)).toBe('second saut')
+    robot.jusqua(() => mouvement(robot) === 'planer', 1.2)
+  })
+
+  it('un grand saut reste le même s’il lâche Espace au sommet', () => {
+    const robot = saute()
     robot.jusqua(() => {
+      if (robot.corps.vy <= 0) robot.jeu.ordres.sautGarde = false
       expect(mouvement(robot)).not.toBe('planer')
       return robot.corps.auSol
     })
+  })
+
+  it('ses jets reviennent avec le second saut : au sol et à chaque prise', () => {
+    const mur = { forme: 'boite', x: 0, y: 0, z: 40, largeur: 30, hauteur: 30, profondeur: 2, matiere: 'mur' } as const
+    const robot = new Robot(terrainVague(mur))
+    robot.jeu.diriger(0, 1)
+    robot.corps.y = 14
+    robot.corps.quitterLeSol()
+    robot.jeu.ordres.sautGarde = true
+    let rendus = 0
+    let avant = { sauts: 0, jets: 0 }
+    robot.jouer(8, (temps) => {
+      const { sautsEnLAir: sauts, jets } = robot.jeu
+      const plein = jets === robot.reglages.planer.duree
+      if (sauts > avant.sauts) {
+        rendus++
+        expect(plein).toBe(true)
+      }
+      if (jets > avant.jets) expect(sauts).toBe(robot.reglages.saut.enLAir)
+      avant = { sauts, jets }
+      if (Math.round(temps * 120) % 100 === 60) robot.jeu.demanderSaut()
+    })
+    expect(rendus).toBeGreaterThan(1)
   })
 
   it('après un second saut gardé, il plane', () => {

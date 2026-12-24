@@ -38,7 +38,7 @@ export function faireLaBoucle(robot: Robot, nombre: number): Bilan {
     while (!fini()) {
       ordres()
       // Il lâche Espace en retombant : il saute, il ne plane pas.
-      if (corps.vy < -3) jeu.ordres.sautGarde = false
+      if (corps.vy < -2.3) jeu.ordres.sautGarde = false
       robot.pas()
       bilan.vus.add(jeu.mouvement)
       lent = Math.hypot(corps.vitesse, corps.vy) < ARRET && jeu.temps > 1 ? lent + 1 / 120 : 0

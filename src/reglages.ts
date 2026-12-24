@@ -92,7 +92,8 @@ export const FICHES = {
   planer: {
     titre: 'Planer',
     fiches: {
-      duree: fiche('Temps de vol', 1.6, [0, 10, 0.1], 's', 'Avec Espace gardé en l’air. Le sol et chaque prise le rendent. À 0 : il ne plane pas.'),
+      duree: fiche('Temps de vol', 1.6, [0, 10, 0.1], 's', 'Avec Espace gardé en l’air. Il revient avec le second saut. À 0 : il ne plane pas.'),
+      depart: fiche('Départ des jets', 2.6, [0.5, 15, 0.1], 'm/s', 'Vitesse de chute où ils partent. Plus bas : plus tôt après le sommet du saut.'),
       descente: fiche('Vitesse de descente', 2.2, [0, 10, 0.1], 'm/s', 'Plus bas : il plane plus loin.'),
       frein: fiche('Force des jets', 42, [10, 150, 1], 'm/s²', 'Plus haut : ils arrêtent sa chute plus vite.'),
       allure: fiche('Vitesse en avant', 10, [2, 25, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),

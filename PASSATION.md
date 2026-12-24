@@ -87,7 +87,8 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 
 **Planer (à faire valider)**
 - Sa demande du 24 décembre : « en l'air si on reste appuyer sur la touche de saut on plane grace a des jets d'encre depuis les mains qui color les mains et la manches un peu comme dans ma ref ». Image : `references/planer-jets.jpg` (couché en avant, bras en arrière, colonnes d'eau courbes avec des filets enroulés autour).
-- Choix de Claude : gratuit, 1,6 s, rendu par le sol et les prises. Il part quand il retombe à 5,5 m/s et à plus de 1,3 m du sol : un grand saut à plat, Espace gardé, reste celui qu'il a validé.
+- Corrigé à sa demande : il plane dès le premier saut, sans dépenser le second, et les jets reviennent en même temps que le second saut.
+- Choix de Claude : gratuit, 1,6 s. Les jets partent juste après le sommet (2,6 m/s de chute, réglable) et à plus de 1,3 m du sol. Lâcher Espace au sommet donne le saut normal. Dans les tests, les robots lâchent au sommet.
 - À savoir : en planant, on quitte la terrasse sans dash. Les tests des toits vérifient le dash sans planer.
 
 **Rail d'encre (à faire valider)**

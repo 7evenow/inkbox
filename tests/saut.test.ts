@@ -35,7 +35,9 @@ describe('sauter', () => {
     const robot = lance()
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
-    robot.jusqua(() => robot.corps.vy < 0 && robot.corps.y < 0.9)
+    robot.jusqua(() => robot.corps.vy < 0)
+    robot.jeu.ordres.sautGarde = false
+    robot.jusqua(() => robot.corps.y < 0.9)
     robot.jeu.demanderSaut()
     robot.jusqua(() => robot.corps.auSol, 0.2)
     robot.jouer(0.02)
@@ -161,7 +163,9 @@ describe('le second saut', () => {
 
   it('laisse la place au bond quand il est tout près du sol', () => {
     const robot = enLAir()
-    robot.jusqua(() => robot.corps.vy < 0 && robot.corps.y < 0.6)
+    robot.jusqua(() => robot.corps.vy < 0)
+    robot.jeu.ordres.sautGarde = false
+    robot.jusqua(() => robot.corps.y < 0.6)
     robot.jeu.demanderSaut()
     robot.jusqua(() => robot.corps.auSol, 0.2)
     robot.jouer(0.02)

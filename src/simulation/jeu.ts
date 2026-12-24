@@ -340,7 +340,7 @@ export class Jeu {
     this.sommet = Math.max(this.sommet, y)
   }
 
-  /** Les pieds au sol, il retrouve son second saut, et tous les murs lui servent à nouveau. */
+  /** Les pieds au sol, il retrouve son second saut et ses jets, et tous les murs lui servent à nouveau. */
   private toucherLeSol(): void {
     this.sautsEnLAir = this.reglages.saut.enLAir
     this.jets = this.reglages.planer.duree
@@ -385,7 +385,7 @@ export class Jeu {
     this.retrouverLeSecondSaut(mouvement)
   }
 
-  /** Un mur ne le rend pas deux fois de suite : sinon, il suffirait d'y revenir pour monter sans fin. */
+  /** Ses jets reviennent avec. Un mur ne le rend pas deux fois de suite : sinon, il suffirait d'y revenir pour monter sans fin. */
   private retrouverLeSecondSaut({ mur }: Mouvement): void {
     if (mur) {
       const orientation = { x: this.appui.nx, z: this.appui.nz }

@@ -108,6 +108,8 @@ describe('un obstacle à mi-hauteur', () => {
     robot.jusqua(() => 20 - robot.corps.z < 5)
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
+    robot.jeu.reglages.planer.duree = 0
+    robot.jeu.jets = 0
     robot.pas()
     const { suite } = raconter(robot, 0.65)
     expect(suite).toEqual(['saut', 'chute'])
