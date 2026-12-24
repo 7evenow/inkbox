@@ -15,8 +15,8 @@
 - Node 22. `npm install`, puis `npm run dev`.
 - `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
 - Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
-- Sources du perso : `sources-perso/` (scripts Blender en Python, `pouvoirs/perso.blend` et `pouvoirs/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/` et `pouvoirs/` prennent les autres modules dans le dossier du dessus.
-- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python construire_avec_pouvoirs.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail » et « Planer » en plus.
+- Sources du perso : `sources-perso/` (scripts Blender en Python, `combat/perso.blend` et `combat/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/`, `pouvoirs/` et `combat/` prennent les autres modules dans le dossier du dessus.
+- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python combat/construire_avec_combat.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail », « Planer » et les douze du combat en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
 - Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
 
@@ -42,21 +42,26 @@
 | 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
 | 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
 | 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
+| 5. Animations de combat | Sur la même branche, montrées en vidéo le 24 décembre, son avis est attendu. Rien n'est jouable |
 | 4. Manette refaite | Dans la PR 6, validée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
 
 Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
-## Nouvelle direction, en discussion (24 décembre)
+## Nouvelle direction : le combat (24 décembre)
 
 Théo : « l'idée du jeux evolue de mon coté le coté jett set radio est moins ce que je veux je voudrai presque ajouter du combat », puis « comme le combat dans le jeux spiderman sur ps5 mélanger a infamous ».
 
-Proposé par Claude, **rien n'est codé, son accord est attendu** :
+Il a dit oui à la proposition, avec une exigence : « il faut penser correctement au animation on doit garder le meme niveau de qualité pour ne pas faire cheap », et « on ne lésine pas sur les animations meme si le fichier deviens un peu lourd ».
+
 - Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
-- Première étape : trois mannequins d'encre dans la salle d'essai, trois coups enchaînés qui filent vers le plus proche, un coup gardé qui envoie en l'air, le fouet qui attrape. Ensuite, un par un : esquive, tirs d'encre, vrais ennemis.
+- **Fait : les animations, montrées en vidéo, son avis est attendu.** Douze animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), et celles de l'adversaire (encaisse, soulevé, emporté, écrasé). `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
+- **Prêt à l'image, pas encore branché au jeu** : le mannequin d'encre (`Perso.charger({ mannequin: true })`, puis `rendu.habiter`), le trait de pinceau d'un coup (`sillage.ts`), l'éclair à l'impact (`flash.ts`), et la gerbe d'encre orientée (`eclat.ts`).
+- La vidéo vient d'une scène écrite à l'avance (un brouillon, dans les fichiers du projet Claude, `combat/scene/`), pas du jeu. Ses choix, à reprendre dans le jeu : arrêt de 0,07 s quand ça touche, 0,12 à 0,14 s pour un gros coup, la caméra qui tremble un peu.
+- **Ensuite, s'il valide** : trois mannequins dans la salle d'essai, trois coups enchaînés qui filent vers le plus proche, un coup gardé qui envoie en l'air, le fouet qui attrape. Puis, un par un : esquive, tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail reste sur F et LT, le dash sur le clic droit et LB.
-- La glisse sur le décor et le score, proposés juste avant, sont mis de côté.
+- La glisse sur le décor et le score sont mis de côté.
 
 ## Commandes
 
@@ -158,7 +163,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
-3. Le combat, s'il dit oui (voir « Nouvelle direction »). Le style et le score passent après.
+3. Le combat : son avis sur les animations, puis le rendre jouable (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

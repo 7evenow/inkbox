@@ -23,7 +23,7 @@ import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures } from './peintures'
-import { NOMBRE_TEINTES, type Perso, uniformesFondu, uniformesPerso } from './perso'
+import { NOMBRE_TEINTES, type Perso, TEINTE_DES_YEUX, uniformesPerso } from './perso'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
 const HAUTEUR_DE_REFERENCE = 1080
@@ -65,7 +65,7 @@ export class Rendu {
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
-  private readonly ombrePerso = new CarteOmbre(1024, 2.6, 20)
+  private readonly ombrePerso = new CarteOmbre(2048, 5.2, 20)
   /** Le milieu des ombres nettes, et celui de la ville. */
   private readonly centre = new THREE.Vector3()
   private readonly milieu = new THREE.Vector3()
@@ -113,7 +113,7 @@ export class Rendu {
     const air = { uAir: { value: new THREE.Vector3(...enUnites(AIR)) } }
 
     this.ajouterLeDecor(ville, air)
-    this.ajouterLePerso()
+    this.habiter(perso)
 
     this.ciel = materiau(PLEIN_ECRAN, [LUMIERE, CIEL], { ...this.lumiere, ...air, uVersMonde: { value: this.versMonde }, uTemps: { value: 0 } }, { depthWrite: false })
     const ciel = new THREE.Mesh(pleinEcran(), this.ciel)
@@ -264,10 +264,11 @@ export class Rendu {
     }
   }
 
-  private ajouterLePerso(): void {
-    const { perso } = this
-    const defines = { MATIERES: NOMBRE_TEINTES }
-    const uniformes = { ...this.lumiere, ...uniformesPerso, ...uniformesFondu }
+  /** Fait entrer quelqu'un dans la ville. */
+  habiter(perso: Perso): void {
+    const { fondu } = perso
+    const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
+    const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
     const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, PERSO], uniformes, { defines, side: THREE.DoubleSide })
     // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.
     const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, PERSO], uniformes, {
@@ -278,8 +279,8 @@ export class Rendu {
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -3000,
     })
-    const traits = materiau(PERSO_SOMMETS, [ENCRE, FONDU, PERSO_ENCRE], uniformesFondu, { defines, side: THREE.DoubleSide })
-    const ombre = materiau(PERSO_SOMMETS, [FONDU, OMBRE_PERSO], uniformesFondu, { ...OPTIONS_OMBRE, defines, side: THREE.DoubleSide })
+    const traits = materiau(PERSO_SOMMETS, [ENCRE, FONDU, PERSO_ENCRE], fondu, { defines, side: THREE.DoubleSide })
+    const ombre = materiau(PERSO_SOMMETS, [FONDU, OMBRE_PERSO], fondu, { ...OPTIONS_OMBRE, defines, side: THREE.DoubleSide })
 
     const pleins = perso.objet(perso.pleins, aplats)
     const motifs = perso.objet(perso.motifs, aplatsMotifs)

@@ -20,6 +20,12 @@ export class Eclat {
   private readonly uniformes = { uImage: { value: 0 }, uForce: { value: 1 } }
   private readonly coups: { angle: number; ouvert: number; haut: number; penche: number; retard: number }[]
   private age = Infinity
+  private taille = 1
+  private duree = DUREE
+  /** La direction dans laquelle elle jaillit, et les deux autres : elle s'ouvre autour. */
+  private readonly haut = new THREE.Vector3(0, 1, 0)
+  private readonly cote = new THREE.Vector3(1, 0, 0)
+  private readonly avant = new THREE.Vector3(0, 0, 1)
 
   constructor(rendu: Rendu) {
     const tirage = hasard(41)
@@ -48,8 +54,16 @@ export class Eclat {
     peindreEnGerbe(rendu, this.forme, this.uniformes)
   }
 
-  jaillir(): void {
+  /** `sens` : la direction du choc. Vers le haut, si rien n'est précisé. */
+  jaillir(sens: Readonly<THREE.Vector3> = HAUT_DE_LA_VILLE, taille = 1, duree = DUREE): void {
     this.age = 0
+    this.duree = duree
+    this.taille = taille
+    this.haut.copy(sens).normalize()
+    this.cote.set(this.haut.z, 0, -this.haut.x)
+    if (this.cote.lengthSq() < 1e-4) this.cote.set(1, 0, 0)
+    this.cote.normalize()
+    this.avant.crossVectors(this.cote, this.haut)
   }
 
   effacer(): void {
@@ -57,14 +71,15 @@ export class Eclat {
     this.forme.setDrawRange(0, 0)
   }
 
-  /** `x`, `y`, `z` : le milieu du choc, au sol. */
+  /** `x`, `y`, `z` : le milieu du choc. */
   avancer(x: number, y: number, z: number, dt: number): void {
-    if (this.age > DUREE) return this.effacer()
+    if (this.age > this.duree) return this.effacer()
     this.age += dt
     this.uniformes.uImage.value = Math.floor(this.age * CADENCE)
+    const { cote, avant, haut: monte, taille } = this
     let k = 0
     this.coups.forEach(({ angle, ouvert, haut, penche, retard }, n) => {
-      const part = Math.max(0, this.age / DUREE - retard) / (1 - retard)
+      const part = Math.max(0, this.age / this.duree - retard) / (1 - retard)
       // Elle jaillit d'un coup, s'ouvre, puis retombe en séchant.
       const leve = HAUT * haut * Math.sin(Math.PI * Math.min(1, 0.1 + 0.9 * part ** 0.6))
       const ouvre = RAYON * (0.3 + 0.7 * palier(0, 0.5, part))
@@ -76,9 +91,10 @@ export class Eclat {
         for (let i = 0; i < TRAVERS; i++) {
           const u = i / (TRAVERS - 1)
           const loin = ouvre * (0.45 + 0.75 * u * u * penche * plein)
-          this.positions[k] = x + Math.sin(ici) * loin
-          this.positions[k + 1] = y + 0.02 + leve * plein * Math.sin(u * Math.PI * 0.62)
-          this.positions[k + 2] = z + Math.cos(ici) * loin
+          const [a1, a2, a3] = [Math.sin(ici) * loin * taille, Math.cos(ici) * loin * taille, (0.02 + leve * plein * Math.sin(u * Math.PI * 0.62)) * taille]
+          this.positions[k] = x + cote.x * a1 + avant.x * a2 + monte.x * a3
+          this.positions[k + 1] = y + cote.y * a1 + avant.y * a2 + monte.y * a3
+          this.positions[k + 2] = z + cote.z * a1 + avant.z * a2 + monte.z * a3
           this.traits[k] = n * 5.3 + s * ouvert * 2.2
           this.traits[k + 1] = u
           this.traits[k + 2] = 0.1 + 0.85 * part
@@ -91,3 +107,5 @@ export class Eclat {
     this.forme.attributes.trait!.needsUpdate = true
   }
 }
+
+const HAUT_DE_LA_VILLE = new THREE.Vector3(0, 1, 0)

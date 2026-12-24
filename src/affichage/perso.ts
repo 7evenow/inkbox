@@ -36,12 +36,12 @@ export const uniformesPerso = {
 /** Plus bas que le bout de ses doigts : rien n'est couvert. */
 export const SANS_ENCRE = -0.3
 /** Il fond dans l'encre : de 0 (ses couleurs) à 1 (tout noir), de 0 (entier) à 1 (disparu), et dans quel sens il s'étire. */
-export const uniformesFondu = {
+const fondu = () => ({
   uNoirceur: { value: 0 },
   uVide: { value: 0 },
   uSens: { value: new THREE.Vector3(0, 0, 1) },
   /** Le cœur de sa masse d'encre, à quel point il s'y est fondu, et la hauteur de ses pieds. */
-  uMasse: { value: new THREE.Vector4() },
+  uMasse: { value: new THREE.Vector4(0, 0, 0, 0) },
   uPieds: { value: 0 },
   /** L'encre de son pouvoir : jusqu'où elle grimpe sur son bras gauche et sur le droit, en mètres depuis le poignet. */
   uManche: { value: new THREE.Vector2(SANS_ENCRE, SANS_ENCRE) },
@@ -49,8 +49,14 @@ export const uniformesFondu = {
   /** La même, sur ses jambes : jusqu'à quelle hauteur, depuis la semelle. Et le sol sous lequel rien ne se voit, quand elles ont éclaté. */
   uJambes: { value: SANS_ENCRE },
   uSol: { value: -1e6 },
-}
+})
+export const uniformesFondu = fondu()
 export const NOMBRE_TEINTES = NOMS.length
+/** Sur un mannequin d'encre, seuls ses yeux ne sont pas noirs. */
+export const TEINTE_DES_YEUX = NOMS.indexOf('Blanc')
+
+/** Le seul motif que garde un mannequin : deux yeux blancs dans l'ombre de sa capuche. */
+const YEUX = 'Yeux_pointe_capuche'
 
 /** Ce qui change l'apparence du perso. */
 export interface Tenue {
@@ -66,6 +72,7 @@ export interface InfosGeste {
 }
 
 interface Piece {
+  nom: string
   /** Les formes auxquelles elle appartient. Vide : toujours visible. */
   formes: string[]
   /** Un motif posé sur une autre pièce : il se dessine après elle. */
@@ -81,6 +88,8 @@ export class Perso {
   readonly pleins: THREE.BufferGeometry
   readonly motifs: THREE.BufferGeometry
   readonly tenue: Tenue = { noir: false, capuche: false }
+  /** Ce qui le fait fondre dans l'encre. Le perso du joueur et ses effets partagent les mêmes valeurs. */
+  readonly fondu: ReturnType<typeof fondu>
   private enEncre = false
 
   private constructor(
@@ -90,15 +99,18 @@ export class Perso {
     private readonly squelette: THREE.Skeleton,
     private readonly pieces: Piece[],
     sommets: THREE.BufferGeometry,
+    /** Un adversaire : le même corps sous sa capuche, tout en encre. */
+    readonly mannequin: boolean,
   ) {
+    this.fondu = mannequin ? fondu() : uniformesFondu
     this.place.add(modele)
     const total = (motif: boolean) => pieces.reduce((somme, piece) => somme + (piece.motif === motif ? piece.triangles.length : 0), 0)
     this.pleins = avecTriangles(sommets, total(false))
     this.motifs = avecTriangles(sommets, total(true))
-    this.habiller({})
+    this.habiller(mannequin ? { noir: true, capuche: true } : {})
   }
 
-  static async charger(): Promise<Perso> {
+  static async charger({ mannequin = false } = {}): Promise<Perso> {
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await rapporter(), '')
     const maillages: THREE.SkinnedMesh[] = []
     let infos: Record<string, InfosGeste> = {}
@@ -115,7 +127,7 @@ export class Perso {
     }
     gltf.scene.updateMatrixWorld(true)
     sommets.setAttribute('membre', new THREE.BufferAttribute(mesurerLesMembres(sommets, premier.skeleton), 4))
-    return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, pieces, sommets)
+    return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, mannequin ? pieces.filter(({ nom, motif }) => !motif || nom === YEUX) : pieces, sommets, mannequin)
   }
 
   /** En encre, il prend sa forme transformée, sans changer de tenue. */
@@ -196,6 +208,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
     matiere.fill(matiereIci, debut, debut + p.count)
     numero.fill(numeroIci, debut, debut + p.count)
     pieces.push({
+      nom: maillage.name,
       formes: String(userData.formes ?? '').split('+').filter(Boolean),
       motif: userData.dessin === 1,
       couche: Number(userData.couche ?? 0),
