@@ -168,6 +168,7 @@ export class Gestes {
       case 'rebond':
       case 'lancer':
         this.vitesseTasse -= ETIREMENT.simple
+        this.depuisFigure = Infinity
         break
       case 'roulade':
         // La roulade avale le choc : il ne s'écrase pas, il tourne.

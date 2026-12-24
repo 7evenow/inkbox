@@ -13,6 +13,8 @@ const DELAI_RETOUR = 0.9
 const RAMPE_RETOUR = 1.1
 /** Distance gardée devant un mur. */
 const MARGE_MUR = 0.28
+/** Regard levé, elle est tout près du sol. Quand il y retombe d'un coup, elle garde au moins cette distance. */
+const MARGE_SOL = 0.1
 /** Pour garder tout l'écran dégagé, elle regarde en arrière par cinq rayons : écarts sur le côté, et en hauteur. */
 const LARGEUR = 0.2
 const ECARTS = [
@@ -79,6 +81,8 @@ export class Camera {
   /** Recul voulu, qui suit la vitesse, et recul permis par les murs : séparés pour ne pas trembler. */
   private recul = 0
   private permis = Infinity
+  /** Au-delà de ce recul, elle passerait sous le sol. */
+  private avantLeSol = Infinity
   /** De combien elle se décale autour de lui pour longer un mur. */
   private detour = 0
   /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
@@ -169,7 +173,7 @@ export class Camera {
     const dx = -Math.sin(autour) * cp
     const dz = -Math.cos(autour) * cp
     const libre = this.mesurerLeRecul(autour, dx, dy, dz)
-    this.permis = lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt)
+    this.permis = Math.min(this.avantLeSol, lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt))
     const distance = Math.max(DISTANCE_MIN, Math.min(this.recul, this.permis))
 
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
@@ -259,12 +263,15 @@ export class Camera {
     const cx = Math.cos(lacet)
     const cz = -Math.sin(lacet)
     let libre = this.recul
+    this.avantLeSol = Infinity
     for (const [cote, haut] of ECARTS) {
       const ox = this.cible.x + cx * cote
       const oy = this.cible.y + haut
       const oz = this.cible.z + cz * cote
       const impact = this.terrain.rayon(ox, oy, oz, dx, dy, dz, this.recul + MARGE_MUR, gene)
-      if (impact) libre = Math.min(libre, impact.distance - MARGE_MUR)
+      if (!impact) continue
+      libre = Math.min(libre, impact.distance - MARGE_MUR)
+      if (impact.ny > 0.5) this.avantLeSol = Math.min(this.avantLeSol, impact.distance - MARGE_SOL)
     }
     return Math.max(DISTANCE_MIN, libre)
   }

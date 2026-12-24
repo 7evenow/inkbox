@@ -6,8 +6,8 @@ import { grue } from './grue'
 /**
  * De toit en toit : trois immeubles au-dessus du vide, à gauche de la terrasse.
  *
- * Le dash va loin, mais ne fait jamais monter. Chaque toit est donc plus haut que celui d'avant, ou trop loin
- * pour un saut et deux dashs. Entre les deux, il y a toujours une prise, et chaque prise rend de l'encre.
+ * Avec le second saut et deux dashs bien dirigés, un bon joueur passe d'une traite. Entre deux toits, il y a
+ * toujours une prise : elle rend une goutte d'encre et le second saut, et c'est le chemin le plus sûr.
  */
 
 /** La rue, tout en bas. */
@@ -134,7 +134,7 @@ export function toits(): Partie & { reprises: Reprise[] } {
   ]
   return {
     elements: [
-      // Un muret avant le premier vide : il part toujours avec de l'encre.
+      // Un muret avant le premier vide, à franchir pour prendre son élan.
       ...bloc(20, AXE_SORTIE, 0.35, 0.9, SORTIE.a - SORTIE.de),
       ...[PREMIER, DEUXIEME, TROISIEME].flatMap(immeuble),
       ...grue({ x: X, mat: PREMIER.de - 6, bout: DEUXIEME.de + 4, rue: RUE }, BARRES),
