@@ -101,7 +101,8 @@ export class Menace {
     const [dx, dz] = [Math.sin(attaquant.cap), Math.cos(attaquant.cap)]
     const vers = Math.atan2(corps.x - attaquant.x, corps.z - attaquant.z)
     const touche = this.aPortee(jeu, attaquant, ATTEINT, PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
-    if (!touche || jeu.intouchable) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
+    // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
+    if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
     this.attendre(Math.max(this.attente, REPIT))
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
     jeu.encaisser(dx, dz)

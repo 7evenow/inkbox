@@ -36,13 +36,13 @@ Dernière mise à jour : 24 décembre 2026, 22 h 20.
 2. Les animations de l'esquive (ci-dessous). Les montrer en vidéo à Théo.
 3. De meilleurs coups de lame et de tentacules : pour Théo, les coups et la manière de se battre avec « ne sont pas top » pour l'instant. Leur allure, elle, est finalisée.
 
-**Claude « systèmes »** : le bug de l'esquive tout de suite ; puis, une fois les armes branchées, les touches, le contre, les enchaînements et le reste de la liste.
+**Claude « systèmes »** : une fois les armes branchées, les touches, le contre, les enchaînements et le reste de la liste.
 
 ### 1. L'esquive
 
 Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui va (« ça m'a l'air pas mal »).
 
-- **Bug (Claude « systèmes »)** : une esquive parfaite sur le côté peut quand même être touchée. Déclenchée 0,30 s avant le coup, direction gardée, 3 fois sur 10 dans une simulation. L'attaquant est figé 0,16 s (`SOUFFLE` dans `esquive.ts`), et son coup part après la fin de `intouchable`. Le coup d'un ennemi trompé ne doit jamais porter. Ajouter un test.
+- **Bug corrigé** (Claude « systèmes », `menace.ts`) : le coup d'un ennemi trompé par une esquive parfaite ne porte plus jamais.
 - **Pourquoi c'est brouillon** : ses jambes, la traînée, l'éclaboussure et l'ennemi sont noirs au même endroit ; il a la tête en bas dans les trois esquives ; en arrière, il cache l'ennemi ; la parfaite a le même geste que l'ordinaire.
 - **Esquive normale** : courte et nette. Un pas glissé très vif, le buste qui s'efface, toujours face à l'ennemi, jamais la tête en bas. Un seul trait de pinceau, violet ou blanc, sans éclaboussure ni flaque noire.
 - **Esquive parfaite** : le moment grandiose. Le salto, un très bref temps suspendu, son corps se fond en encre et le coup le traverse.

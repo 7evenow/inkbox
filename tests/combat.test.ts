@@ -277,6 +277,28 @@ describe('la défense', () => {
     if (z > 0) expect(Math.sin(robot.corps.cap - lui.cap)).toBeCloseTo(0, 0)
   })
 
+  it('après une esquive parfaite, le coup de celui qu’il a trompé ne porte jamais', () => {
+    const touches: string[] = []
+    for (const quand of [0.32, 0.3, 0.28, 0.25, 0.15, 0.05]) {
+      for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        for (const devant of [1.6, 2, 3, 4]) {
+          const robot = face([[2]])
+          provoquer(robot)
+          const lui = seul(robot)
+          robot.corps.placer(lui.x, 0, lui.z - devant, 0)
+          robot.jusqua(() => lui.avantLeCoup <= quand, 2)
+          // Il garde la direction : l'esquive finie, il court déjà quand le coup part.
+          robot.jeu.diriger(x, z)
+          robot.jeu.demanderGlisse()
+          robot.jusqua(() => lui.etat !== 'attaque', 1.5)
+          if (robot.jeu.relever().some((vu) => vu.nom === 'attaque' && vu.touche)) touches.push(`${quand} s, vers ${x} ${z}, à ${devant} m`)
+          expect(lui.etat).toBe('sonné')
+        }
+      }
+    }
+    expect(touches).toEqual([])
+  })
+
   it('en colère, il se couvre : le coup s’arrête sur ses bras', () => {
     const robot = calme([[2]])
     taper(robot, 1)
