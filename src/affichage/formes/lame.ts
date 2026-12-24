@@ -12,23 +12,28 @@ import { Traine } from './traine'
 
 /**
  * Le profil de la lame, vue à plat, en mètres : le long de l'avant-bras depuis le coude, puis vers le tranchant.
- * Un croissant : la corne remonte derrière l'épaule, le tranchant bombe, la pointe revient.
+ * Un croissant élancé : la corne monte derrière l'épaule, le tranchant bombe à peine, la pointe s'effile et revient.
  */
 const courbe = (points: readonly (readonly [number, number])[]) => new THREE.SplineCurve(points.map(([a, b]) => new THREE.Vector2(a, b)))
-const TRANCHANT = courbe([[-0.31, 0.24], [-0.2, 0.33], [-0.03, 0.38], [0.22, 0.38], [0.56, 0.31], [0.9, 0.14], [1.2, -0.16]])
-const DOS = courbe([[-0.31, 0.24], [-0.22, 0.13], [-0.1, 0.01], [0.1, -0.11], [0.44, -0.1], [0.82, -0.03], [1.2, -0.16]])
+const TRANCHANT = courbe([[-0.46, 0.15], [-0.3, 0.22], [-0.1, 0.25], [0.14, 0.25], [0.42, 0.215], [0.74, 0.11], [1.02, -0.05], [1.26, -0.27]])
+const DOS = courbe([[-0.46, 0.15], [-0.3, 0.155], [-0.15, 0.085], [0.02, -0.05], [0.28, -0.065], [0.58, -0.035], [0.94, -0.1], [1.26, -0.27]])
 /** Tranches le long de la lame, et la largeur du fil, en mètres. */
-const [TRANCHES, FIL] = [46, 0.085]
+const [TRANCHES, FIL] = [112, 0.036]
+/** Les crans du tranchant, près de l'épaule : où ils commencent et finissent, combien, et leur longueur. Un seul ergot au dos, au poignet. */
+const CRANS = { de: 0.13, a: 0.4, nombre: 3, long: 0.1 }
+const ERGOT = { de: 0.6, a: 0.68, nombre: 1, long: 0.06 }
+/** Combien un cran se couche vers la corne. */
+const CROCHET = 1.3
 /** En travers : la place entre le dos et le fil, et la part d'épaisseur. */
-const BOMBE = [[0, 0], [0.14, 0.75], [0.42, 1], [0.74, 0.86], [1, 0.62]] as const
+const BOMBE = [[0, 0], [0.12, 0.6], [0.36, 1], [0.7, 0.72], [1, 0.34]] as const
 /** Points d'une tranche : le corps et le fil, sur chaque face. */
 const FACE = BOMBE.length + 2
 const PAR_TRANCHE = FACE * 2
 /** Épaisse autour du bras, fine à la pointe, en mètres. */
-const [EPAISSE, FINE] = [0.075, 0.012]
+const [EPAISSE, FINE] = [0.05, 0.006]
 
-/** Les fibres qui montent de son épaule, s'enroulent autour de son bras et se fondent dans la lame. Puis les épines de la corne. */
-const [FIBRES, EPINES, ANNEAUX] = [12, 4, 24]
+/** Les fibres qui montent de son épaule, s'enroulent autour de son bras et se fondent dans la lame. */
+const [FIBRES, ANNEAUX] = [22, 24]
 const SUR_LE_BRAS = 8
 /** La pointe suit son bras avec ce retard, en secondes : la lame plie quand il frappe. */
 const RETARD = 0.022
@@ -71,10 +76,10 @@ export class Lame {
       fin: entre(0.45, 1),
       place: entre(0.12, 0.86),
       onde: entre(0, 6.3),
-      gros: entre(0.027, 0.046),
+      gros: entre(0.011, 0.026),
       face: n % 2 ? 1 : -1,
     }))
-    this.fibres = new Fibres(rendu, FIBRES + EPINES, ANNEAUX, (n) => n < FIBRES && n % 4 === 1)
+    this.fibres = new Fibres(rendu, FIBRES, ANNEAUX, (n) => n % 5 === 1)
     this.preparer(rendu)
   }
 
@@ -152,19 +157,20 @@ export class Lame {
       const part = t / (TRANCHES - 1)
       TRANCHANT.getPoint(part, FIL_ICI)
       DOS.getPoint(part, DOS_ICI)
+      const [pointu, ergot] = [cran(CRANS, part) * CRANS.long, cran(ERGOT, part) * ERGOT.long]
       // Elle sort de l'avant-bras : le milieu d'abord, puis la corne et la pointe.
       const sorti = borner(pousse * 1.7 - 1.15 * Math.abs(part - 0.42), 0, 1.12)
       const [axe, long] = [borner(DOS_ICI.x, -0.1, 0.2), melanger(0.25, 1, sorti)]
       const [fa, fb] = [melanger(axe, FIL_ICI.x, long * sorti), FIL_ICI.y * sorti]
       const [da, db] = [melanger(axe, DOS_ICI.x, long * sorti), DOS_ICI.y * sorti]
       const large = Math.hypot(fa - da, fb - db)
-      const corps = 1 - Math.min(0.42, FIL / Math.max(large, 1e-4))
+      const corps = 1 - Math.min(0.5, FIL / Math.max(large, 1e-4))
       const epais = melanger(EPAISSE, FINE, palier(0.3, 0.95, part)) * palier(0, 0.16, part) * palier(0, 0.4, sorti) * (part > 0.985 ? 0.2 : 1)
       for (let i = 0; i < PAR_TRANCHE; i++) {
         const k = i % FACE
         const cote = i < FACE ? 1 : -1
         const [u, e] = k < BOMBE.length ? [BOMBE[k]![0] * corps, BOMBE[k]![1]] : k === BOMBE.length ? [corps, BOMBE.at(-1)![1]] : [1, 0]
-        this.placer(melanger(da, fa, u), melanger(db, fb, u), cote * e * epais, ICI).toArray(this.positions, (t * PAR_TRANCHE + i) * 3)
+        this.placer(melanger(da, fa, u) - (pointu * u ** 4 + ergot * (1 - u) ** 4) * CROCHET * sorti, melanger(db, fb, u) + (pointu * u ** 3 - ergot * (1 - u) ** 3) * sorti, cote * e * epais, ICI).toArray(this.positions, (t * PAR_TRANCHE + i) * 3)
         if (t === TRANCHES - 1 && i === FACE - 1) this.pointe.copy(ICI)
         if (t === Math.floor(TRANCHES * 0.62) && i === FACE - 1) this.milieu.copy(ICI)
       }
@@ -191,7 +197,8 @@ export class Lame {
           // Autour de son bras, de l'épaule au coude.
           const s = a / SUR_LE_BRAS
           const ici = angle + tour * s + this.vrille * s * s
-          const large = 0.072 + 0.028 * Math.sin(Math.PI * s) + 0.008 * Math.sin(vie * 3 + onde + s * 5)
+          // Une sur deux passe dessous, contre l'os : on ne voit pas à travers.
+          const large = (n % 2 ? 0.03 : 0.06) + 0.018 * Math.sin(Math.PI * s) + 0.008 * Math.sin(vie * 3 + onde + s * 5)
           point.copy(EPAULE).addScaledVector(BRAS, s * 1.02 - 0.06).addScaledVector(Y, Math.cos(ici) * large).addScaledVector(Z, Math.sin(ici) * large)
           continue
         }
@@ -201,26 +208,20 @@ export class Lame {
         TRANCHANT.getPoint(part, FIL_ICI)
         DOS.getPoint(part, DOS_ICI)
         const u = borner(melanger(0.42, place, palier(0, 0.4, s)) + 0.1 * Math.sin(s * 7 + onde) * (1 - s * 0.5), 0.05, 0.8) * 0.82
-        const releve = melanger(0.085, FINE, palier(0.36, 0.9, part)) * Math.sin(Math.PI * (0.25 + 0.6 * u))
+        const releve = melanger(0.055, FINE, palier(0.36, 0.9, part)) * Math.sin(Math.PI * (0.25 + 0.6 * u))
         this.placer(melanger(DOS_ICI.x, FIL_ICI.x, u), melanger(DOS_ICI.y, FIL_ICI.y, u), face * releve, point)
       }
       const voulu = Math.min(1, pousse * 1.6)
-      this.fibres.poser(n, this.points, (s) => gros * voulu * (0.75 + 0.35 * Math.sin(s * 9 + onde)) * (1 - s ** 2.4) ** 0.8 * (s < 1 ? 1 : 0))
+      this.fibres.poser(n, this.points, (s) => gros * voulu * melanger(n % 2 ? 2.4 : 1.5, 1, palier(0.2, 0.45, s)) * (0.75 + 0.35 * Math.sin(s * 9 + onde)) * (1 - s ** 2.4) ** 0.8 * (s < 1 ? 1 : 0))
     })
-    for (let n = 0; n < EPINES; n++) this.planter(n, pousse)
     this.fibres.montrer(true)
   }
+}
 
-  /** Une épine : elle sort du tranchant, près de l'épaule, et se recourbe vers l'arrière. */
-  private planter(n: number, pousse: number): void {
-    TRANCHANT.getPoint(0.13 + 0.07 * n, FIL_ICI)
-    const long = (0.19 + 0.05 * Math.sin(n * 1.4 + 0.4)) * palier(0.6, 1, pousse)
-    this.points.forEach((point, a) => {
-      const s = a / (ANNEAUX - 1)
-      this.placer(FIL_ICI.x + 0.05 - long * (0.2 * s + 0.6 * s * s), FIL_ICI.y - 0.05 + (long + 0.05) * (1.1 * s - 0.3 * s * s), 0, point)
-    })
-    this.fibres.poser(FIBRES + n, this.points, (s) => 0.034 * Math.min(1, long * 9) * (1 - s) ** 0.8)
-  }
+/** Un cran : la pointe d'abord, crochetée vers la corne, puis une longue courbe qui rentre. De 0 à 1. */
+function cran({ de, a, nombre }: typeof CRANS, part: number): number {
+  const ou = ((part - de) / (a - de)) * nombre
+  return ou < 0 || ou >= nombre ? 0 : (1 - (ou % 1)) ** 2.6
 }
 
 /** L'angle pour aller d'une direction à l'autre autour d'un axe, en radians. */

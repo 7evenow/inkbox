@@ -28,28 +28,27 @@ void main() {
   if (dot(n, oeil) < 0.) n = -n;
   float s = vPlat.x, u = vPlat.y;
   if (vPlat.z > .5) {
-    // Le fil : clair, l'encre y bave depuis le corps par longues dents de pinceau, et des poils secs le rayent.
-    float dent = .06 + .34 * pow(grain(vec2(s * 26., 3.)), 2.5) + .1 * grain(vec2(s * 90., 9.));
-    vec3 teinte = u < dent ? NOIR : u < dent + .14 ? GRIS : PAPIER;
-    if (u > dent && grain(vec2(s * 5. + 2., u * 16.)) > .74) teinte = GRIS;
+    // Le fil : net et clair, un mince biseau gris, quelques entailles.
+    vec3 teinte = u < .2 + .18 * grain(vec2(s * 60., 3.)) ? GRIS : PAPIER;
     if (abs(s - uEclat - (u - .5) * .05) < .05) teinte = vec3(1.);
     couleur = vec4(teinte, 1.);
     return;
   }
-  // Le corps : des veines qui filent vers la pointe.
-  vec2 q = vec2(s * 5.5 - uCoule * .25, u * 5.);
-  q += (vec2(grain(q + 3.), grain(q + 11.)) - .5) * 1.3;
-  float g = grain(q), h = grain(q * vec2(1.4, 1.6) + 31.);
-  // De loin, une veine ne descend pas sous un pixel : elle resterait en pointillés.
-  vec2 fin = min(fwidth(vec2(g, h)) * .6, .024);
+  // Le corps : noir et calme. De longs filaments fins filent vers la pointe, plus vifs près du bras, comme si l'encre y battait.
+  vec2 q = vec2(s * 6. - uCoule * .3, u * 7. + 1.2 * grain(vec2(s * 5., 4.)));
+  q.y += (grain(q * vec2(1.3, .6) + 11.) - .5) * 1.6;
+  float h = grain(q * vec2(.8, 1.3) + 31.);
+  float vif = 1. - smoothstep(.35, .8, s);
+  // Un filament ne descend pas sous un pixel, sinon il pointille. Trop loin, il s'efface.
+  float pas = fwidth(h) * .8;
   vec3 teinte = NOIR;
-  if (abs(h - .55) < .045) teinte = SOMBRE;
-  if (abs(h - .55) < max(.014, fin.y)) teinte = VIOLET;
-  if (abs(g - .5) < max(.016, fin.x) * smoothstep(.0, .3, u)) teinte = PAPIER;
+  if (abs(h - .52) < .05 * vif) teinte = SOMBRE;
+  if (abs(h - .52) < max(.013, pas) * step(pas, .06) * step(.15, vif)) teinte = VIOLET;
+  // La lumière tient sur l'arête, en un trait de pinceau qui se vide.
   float reflet = dot(n, normalize(oeil + vec3(.25, 1.1, .2)));
-  // Mouillée : la lumière y glisse en longs coups de pinceau.
-  float poils = grain(vec2(s * 4. + 7., u * 22.));
-  if (reflet > .95 + .06 * poils) teinte = PAPIER;
-  else if (reflet > .9 + .1 * poils) teinte = mix(SOMBRE, VIOLET, step(.5, poils));
+  float arete = abs(u - .36 - .03 * grain(vec2(s * 9., 2.)));
+  float plein = grain(vec2(s * 11., 5.)) * smoothstep(.45, .8, reflet);
+  if (arete < .075 * plein) teinte = SOMBRE;
+  if (arete < .05 * plein - .012) teinte = PAPIER;
   couleur = vec4(teinte, 1.);
 }
