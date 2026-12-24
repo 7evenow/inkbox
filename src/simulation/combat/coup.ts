@@ -28,6 +28,8 @@ const [RECULE, REPOSE] = [3.4, 0.88]
 const SUR_PLACE = [GENOU, BALAYAGE]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
+/** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². */
+const CAMPE = 40
 
 /** Frapper : il file vers le mannequin le plus proche, et chaque coup appelle le suivant. */
 export const coup: Mouvement = {
@@ -45,19 +47,21 @@ export const coup: Mouvement = {
 
   commencer(jeu) {
     const { combat, corps } = jeu
-    const garde = veutLeSoulever(jeu)
+    const garde = combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu)
     const cible = combat.viser(jeu)
     const { x, y, z, vitesse } = corps
     const [ex, ez] = cible ? [cible.x - x, cible.z - z] : versOu(jeu)
     const loin = Math.hypot(ex, ez)
     const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
-    const choisi = combat.enchainement.choisir(jeu, cible, garde)
+    const choisi = combat.enchainement.choisir(jeu, cible, combat.style, garde)
     const distance = borner(loin, choisi.pres ?? choisi.distance, choisi.distance)
     const chemin = cible ? Math.hypot(Math.max(0, loin - distance), cible.y - y) : 0
     const approche = Math.max(choisi.duree * choisi.touche, chemin / jeu.reglages.combat.elan)
     combat.demande = 0
     if (garde) combat.depuisAppui = Infinity
-    combat.frappe = { coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, place: 0, touche: false, pare: false, arret: 0 }
+    combat.frappe = { coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, place: 0, touche: false, pare: false, arret: 0, charge: 0 }
+    if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
+    else combat.formes.sortir(jeu, true)
     combat.repose = false
     if (cible) prevenir(jeu, cible, choisi)
     // Il arrive de dos : l'animation part déjà tournée.
@@ -81,12 +85,14 @@ export const coup: Mouvement = {
       frappe.arret -= dt
       return null
     }
-    // La touche reste enfoncée : ce coup devient celui qui envoie en l'air.
-    if (veutLeSoulever(jeu)) return 'coup'
+    // La touche reste enfoncée : ce coup devient celui qui envoie en l'air, ou en appelle un lourd.
+    if (combat.veutLeSoulever(jeu)) return 'coup'
+    if (combat.veutAppuyerFort(jeu)) return frapper(jeu)
 
     const { coup: geste, cible } = frappe
     const { touche, duree } = geste
     if (!frappe.touche) {
+      if (retenir(jeu, dt)) return corps.auSol ? null : 'chute'
       const avant = frappe.place
       frappe.place = Math.min(touche, avant + (touche * dt) / frappe.approche)
       jeu.tournerVers(frappe.dx, frappe.dz, dt * (PIVOT / 18))
@@ -115,13 +121,27 @@ export const coup: Mouvement = {
 /** Sa cible voit venir le coup : elle se couvre, ou se fait attraper. */
 function prevenir(jeu: Jeu, cible: Mannequin, choisi: Coup): void {
   if (choisi === GENOU && cible.etat !== 'couvert') cible.saisir()
-  else if (choisi !== UPPERCUT && choisi !== COUDE && jeu.combat.menace.seCouvre(jeu, cible)) cible.seCouvrir()
+  else if (!choisi.casse && choisi !== COUDE && jeu.combat.menace.seCouvre(jeu, cible)) cible.seCouvrir()
 }
 
-/** Appui gardé au sol : l'uppercut. Il ne part qu'une fois par appui. */
-function veutLeSoulever({ combat, ordres, corps, reglages }: Jeu): boolean {
-  const { frappe, depuisAppui } = combat
-  return ordres.frappeGardee && corps.auSol && frappe.coup !== UPPERCUT && depuisAppui >= reglages.combat.garde && depuisAppui < Infinity
+/** Touche gardée, il retient son coup lourd, campé sur ses jambes, et suit sa cible. Vrai tant qu'il le retient. */
+function retenir(jeu: Jeu, dt: number): boolean {
+  const { combat, corps, terrain } = jeu
+  const { frappe } = combat
+  const { charge, ...lache } = frappe.coup
+  if (!charge || frappe.place < charge.a) return false
+  if (!combat.charger(jeu, dt)) {
+    // Lâché, il part pour de bon.
+    frappe.coup = frappe.charge >= 1 ? charge.plein : lache
+    return false
+  }
+  const { cible } = frappe
+  const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
+  if (cible && loin > 0.05) Object.assign(frappe, { dx: (cible.x - corps.x) / loin, dz: (cible.z - corps.z) / loin })
+  jeu.tournerVers(frappe.dx, frappe.dz, dt)
+  corps.filer(corps.direction, approcher(corps.vitesse, 0, CAMPE * dt))
+  corps.suivreLeSol(terrain, dt)
+  return true
 }
 
 /** Personne à portée : là où il pousse, sinon là où regarde le joueur. */
@@ -162,6 +182,7 @@ function toucher(jeu: Jeu): void {
   }
   if (!cible) {
     if (geste === UPPERCUT) corps.quitterLeSol()
+    if (geste.nom === 'Lame fendoir') jeu.signaler({ nom: 'sol fendu' })
     return
   }
   combat.repose = true
@@ -169,7 +190,6 @@ function toucher(jeu: Jeu): void {
   frappe.arret = (geste.arret * reglages.combat.arret) / 100
   frappe.pare = pareCeCoup(cible, geste)
   if (frappe.pare) combat.enchainement.recommencer()
-  else combat.formes.nourrir(jeu)
   porterA(jeu, cible, dx, dz)
   if (geste.zone) balayer(jeu, cible, geste.zone)
   corps.filer(Math.atan2(dx, dz), 0)
@@ -182,16 +202,16 @@ function toucher(jeu: Jeu): void {
   jeu.rendreLesSauts()
   jeu.sommet = corps.y
   jeu.tempsEnLAir = 0
-  if (frappe.pare) jeu.signaler({ nom: 'paré', casse: geste === UPPERCUT, dx, dz, coup: geste.nom })
+  if (frappe.pare) jeu.signaler({ nom: 'paré', casse: geste.casse === true, dx, dz, coup: geste.nom })
   else jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, dx, dz })
 }
 
-/** Sa garde arrête tout, sauf le coup gardé, qui l'ouvre, et une jambe au ras du sol. */
-const pareCeCoup = ({ etat }: Mannequin, geste: Coup): boolean => etat === 'couvert' && geste !== BALAYAGE
+/** Sa garde arrête tout, sauf une jambe au ras du sol et un coup chargé à fond. Un coup gardé l'ouvre. */
+const pareCeCoup = ({ etat }: Mannequin, geste: Coup): boolean => etat === 'couvert' && geste !== BALAYAGE && !geste.perce
 
 /** Le coup arrive sur lui dans cette direction : il le pare, ou l'encaisse. */
 function porterA({ combat: { frappe: { coup: geste, arret } }, reglages }: Jeu, mannequin: Mannequin, dx: number, dz: number): void {
-  if (pareCeCoup(mannequin, geste)) return mannequin.parer(dx, dz, arret, geste === UPPERCUT)
+  if (pareCeCoup(mannequin, geste)) return mannequin.parer(dx, dz, arret, geste.casse === true)
   const cote = geste.zone?.cote ?? 0
   const loin = Math.hypot(1, cote)
   mannequin.recevoir(geste.effet, (dx + dz * cote) / loin, (dz - dx * cote) / loin, arret, reglages.combat.suspension)

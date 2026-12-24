@@ -157,6 +157,8 @@ export const FICHES = {
       portee: fiche('Portée des coups', 8, [2, 20, 0.5], 'm', 'Il file jusqu’à un adversaire à cette distance.'),
       elan: fiche('Vitesse pour l’atteindre', 24, [8, 60, 1], 'm/s', 'Plus haut : il est sur lui plus vite.'),
       garde: fiche('Temps pour l’envoyer en l’air', 0.2, [0.1, 0.6, 0.01], 's', 'Touche gardée au moins ce temps-là.'),
+      lourd: fiche('Temps pour le coup lourd', 0.32, [0.1, 1, 0.01], 's', 'Touche de l’arme gardée au moins ce temps-là.'),
+      charge: fiche('Temps pour le charger à fond', 0.55, [0.1, 2, 0.05], 's', 'Toujours gardée : aucune garde ne l’arrête plus.'),
       suspension: fiche('Temps en l’air', 1.1, [0.3, 4, 0.1], 's', 'Avant qu’un adversaire soulevé retombe. Chaque coup le remet à zéro.'),
       arret: fiche('Arrêt à l’impact', 100, [0, 300, 5], '%', 'Plus haut : on sent plus le choc. À 0 : aucun.'),
       secousse: fiche('Secousse de l’image', 100, [0, 300, 5], '%', 'À chaque coup qui touche.'),
@@ -170,11 +172,9 @@ export const FICHES = {
     },
   },
   formes: {
-    titre: 'Formes',
+    titre: 'Armes',
     fiches: {
-      cout: fiche('Encre pour se transformer', 1, [0, 9, 1], '', 'En gouttes. Passer de la lame aux tentacules ne coûte rien.'),
-      duree: fiche('Durée d’une forme', 14, [0, 60, 1], 's', 'Ensuite, il redevient lui-même. À 0 : elle ne s’use jamais.'),
-      rendue: fiche('Rendue par un coup', 3, [0, 20, 0.5], 's', 'Chaque coup qui touche la fait durer.'),
+      duree: fiche('Arme dehors', 6, [0, 60, 1], 's', 'Après son dernier coup d’arme, elle rentre. À 0 : elle reste dehors.'),
     },
   },
   camera: {

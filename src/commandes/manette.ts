@@ -18,16 +18,18 @@ const GACHETTE = 0.2
 const BOUTONS = {
   saut: [0],
   glisse: [1],
-  dash: [4],
-  /** X, ou carré. */
+  /** X, ou carré : les coups rapides. Y, ou triangle : l'arme en main. */
   frappe: [2],
-  /** Y, ou triangle : il change de forme. */
-  forme: [3],
+  arme: [3],
+  /** LB : on change d'arme sans lâcher les boutons du pouce. */
+  changer: [4],
   /** RB. */
   fouet: [5],
-  /** RT et LT, celles qui se gardent longtemps. */
+  /** RT, celle qui se garde longtemps, et LT. */
   encre: [7],
-  rail: [6],
+  dash: [6],
+  /** Croix, partout sauf vers le haut. */
+  rail: [13, 14, 15],
   menu: [9],
   retour: [8],
   /** Croix, vers le haut. */
@@ -67,6 +69,10 @@ export class Manette {
 
   get frappeGardee(): boolean {
     return this.appuyes.has('frappe')
+  }
+
+  get armeGardee(): boolean {
+    return this.appuyes.has('arme')
   }
 
   lire(dt: number): this {

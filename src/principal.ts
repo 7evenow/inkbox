@@ -74,7 +74,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonForme: trouver('#transformer'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonArme: trouver('#armer'), boutonChanger: trouver('#changer'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -104,8 +104,11 @@ async function lancer(): Promise<void> {
       case 'frappe':
         jeu.demanderFrappe()
         break
-      case 'forme':
-        jeu.demanderForme()
+      case 'arme':
+        jeu.demanderFrappe('arme')
+        break
+      case 'changer':
+        jeu.changerDArme()
         break
       case 'rail':
         jeu.demanderRail()
@@ -164,14 +167,14 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
     // La réserve d'encre flotte à sa droite, à hauteur de poitrine.
     const { lacet } = camera
     const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
-    reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, vue.partDeForme, dt)
+    reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
     // La marque sur le mannequin ou le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
     const { fouet } = vue
     const tend = jeu.mouvement === 'fouet'

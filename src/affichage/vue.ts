@@ -59,6 +59,8 @@ export interface VueDeCoup {
   touche: boolean
   cible: number
   loin: number
+  /** Combien il l'a chargé, touche gardée : à 1, à fond. */
+  charge: number
 }
 
 /** Celui qui se prépare à le frapper, et s'il est temps d'esquiver. */
@@ -118,10 +120,9 @@ export class Vue {
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
-  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0 }
-  /** Sa forme, et de 0 à 1 l'encre qui lui reste. Null quand il est lui-même. */
+  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, charge: 0 }
+  /** L'arme sortie, ou lui-même. */
   forme: Forme = 'normale'
-  partDeForme: number | null = null
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
   esquive: Readonly<Esquive> = sansEsquive()
   placeDEsquive = 1
@@ -199,7 +200,6 @@ export class Vue {
     this.rail = jeu.rail
     this.vise = ['fouet', 'catapulte', 'attraper', 'lasso', 'écrasement'].includes(jeu.mouvement) ? null : this.viser(jeu)
     this.suivreLeCombat(jeu, part)
-    this.partDeForme = this.forme === 'normale' ? null : jeu.combat.formes.part(jeu)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge
@@ -224,13 +224,14 @@ export class Vue {
     const quelquUn = menace.reste < Infinity && !intouchable ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
-    const { coup, cible, touche, place, distance } = frappe
+    const { coup, cible, touche, place, distance, charge } = frappe
     this.frappe = {
       nom: coup.nom,
       place: melanger(frappe === this.avantFrappe ? this.avantPlace : 0, place, part),
       touche,
       cible: cible ? mannequins.indexOf(cible) : -1,
       loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,
+      charge,
     }
   }
 

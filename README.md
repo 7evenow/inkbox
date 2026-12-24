@@ -23,12 +23,13 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
 | Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
-| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
-| Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB |
+| Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
+| Attaque de l'arme ; gardé : coup lourd, qui part quand on lâche | Clic droit ou L | Bouton Arme | Y |
+| Changer d'arme : lame ou tentacules | A ou molette | Bouton Change | LB |
+| Dash, vers là où on regarde | F ou K | Bouton Dash | LT |
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB |
-| Changer de forme : lame, tentacules, puis lui-même | A | Bouton Forme | Y |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
-| Rail d'encre, tant qu'on le garde ; Espace pour en sauter | F | Bouton Rail | LT |
+| Rail d'encre, tant qu'on le garde ; Espace pour en sauter | V | Bouton Rail | Croix, bas ou côtés |
 | Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
@@ -77,14 +78,16 @@ Le combat. Les mannequins sont à gauche du départ :
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
-Ses formes. Une goutte pour se transformer ; passer de la lame aux tentacules ne coûte rien. Une forme dure 14 s, et chaque coup qui touche lui en rend 3 : la barre violette sous les gouttes le montre. Les touches pour frapper ne changent pas :
+Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : deux coups rapides, puis l'arme, et c'est elle qui finit.
 
-| Forme | Les deux premiers appuis | La fin |
-| --- | --- | --- |
-| Lame | Il fauche de droite à gauche, puis de gauche à droite, et touche tous ceux qui sont devant lui | Il l'abat sur l'adversaire. Entouré, il les envoie tous au loin |
-| Tentacules | Un coup de fouet large, puis une pique qui traverse. De loin, la pique part d'abord : 7 m, sans avancer | Il attrape l'adversaire, le soulève par-dessus lui et l'écrase au sol ; le choc emporte les voisins. Entouré, un coup de fouet les emporte tous |
+| Arme | Les deux premiers appuis | La fin | Touche gardée |
+| --- | --- | --- | --- |
+| Lame | Il fauche de droite à gauche, puis de gauche à droite, et touche tous ceux qui sont devant lui | Il l'abat sur l'adversaire. Entouré, il les envoie tous au loin | Il se ramasse, la lame en arrière, puis bondit et l'abat |
+| Tentacules | Un coup de fouet large, puis une pique qui traverse. De loin, la pique part d'abord : 7 m, sans avancer | Il attrape l'adversaire, le soulève par-dessus lui et l'écrase au sol ; le choc emporte les voisins. Entouré, un coup de fouet les emporte tous | Il l'attrape, même couvert, et le tient en l'air avant de l'écraser |
 
-Dès que ses mains servent à grimper, à se balancer ou à un autre pouvoir, la forme rentre dans sa manche, puis ressort.
+Le coup lourd : le premier coup part dès l'appui, le lourd vient ensuite si la touche reste gardée. Lâché tôt, il repousse et ouvre une garde. Chargé à fond (0,55 s, une note et un éclat le disent), aucune garde ne l'arrête et il emporte tout le monde. Une esquive l'annule, un coup reçu aussi, sauf quand les tentacules tiennent quelqu'un.
+
+Dès que ses mains servent à grimper, à se balancer ou à un autre pouvoir, l'arme rentre dans sa manche, puis ressort.
 
 Les pouvoirs. Le dash et le rail coûtent de l'encre :
 

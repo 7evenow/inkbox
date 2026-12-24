@@ -1,4 +1,4 @@
-import type { Agir } from './commandes'
+import type { Action, Agir } from './commandes'
 
 /** Radians par pixel de souris. */
 const VITESSE = 0.0024
@@ -10,11 +10,13 @@ const SILENCE = { demande: 400, capture: 80 }
 const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
-/** Les numéros des boutons. */
-const [GAUCHE, DROIT] = [0, 2]
+/** Ce que fait chaque bouton, par son numéro. */
+const BOUTONS: Partial<Record<number, 'frappe' | 'arme'>> = { 0: 'frappe', 2: 'arme' }
+/** Un coup de molette compte une fois : le temps mort avant le suivant, en millisecondes. */
+const MOLETTE = 250
 
 /**
- * Le regard à la souris, les coups au clic gauche, et le dash au clic droit. Un clic la capture ; si le navigateur refuse,
+ * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, et la molette pour en changer. Un clic la capture ; si le navigateur refuse,
  * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
@@ -28,8 +30,9 @@ export class Souris {
   private tangage = 0
   private auBord = 0
   private bouton = false
-  /** Le bouton gauche est gardé, et sert à frapper. */
-  private frappe = false
+  /** Les boutons gardés, qui servent à frapper. */
+  private readonly gardes = new Set<Action>()
+  private molette = -Infinity
   /** Ce clic ne fait que reprendre la souris, perdue un instant. Là où elle ne se capture jamais, chaque clic compte. */
   private dejaCapturee = false
   private reprend = false
@@ -46,18 +49,31 @@ export class Souris {
     })
     // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
     scene.addEventListener('mousedown', ({ button }) => {
-      if (button === DROIT) agir('dash')
-      if (button === GAUCHE && !this.libre && !this.reprend) this.frappe = agir('frappe')
+      const action = BOUTONS[button]
+      if (action && !this.libre && !this.reprend && agir(action)) this.gardes.add(action)
     })
     addEventListener('mouseup', ({ button }) => {
-      if (button === GAUCHE) this.frappe = false
+      const action = BOUTONS[button]
+      if (action) this.gardes.delete(action)
     })
     scene.addEventListener('contextmenu', (evenement) => evenement.preventDefault())
     // Ctrl sert à glisser : avec la molette, il agrandirait la page.
-    scene.addEventListener('wheel', (evenement) => evenement.ctrlKey && evenement.preventDefault(), { passive: false })
+    scene.addEventListener(
+      'wheel',
+      (evenement) => {
+        if (evenement.ctrlKey) evenement.preventDefault()
+        const { timeStamp } = evenement
+        if (this.libre || evenement.deltaY === 0) return
+        // Un pavé tactile en envoie des dizaines de suite : elles comptent ensemble.
+        if (timeStamp - this.molette > MOLETTE) agir('changer')
+        this.molette = timeStamp
+      },
+      { passive: false },
+    )
     addEventListener('pointerup', () => (this.bouton = false))
     addEventListener('blur', () => {
-      this.bouton = this.frappe = false
+      this.bouton = false
+      this.gardes.clear()
       this.auBord = 0
     })
     document.addEventListener('mouseleave', () => (this.auBord = 0))
@@ -75,7 +91,11 @@ export class Souris {
   }
 
   get frappeGardee(): boolean {
-    return this.frappe && !this.libre
+    return this.gardes.has('frappe') && !this.libre
+  }
+
+  get armeGardee(): boolean {
+    return this.gardes.has('arme') && !this.libre
   }
 
   /** Doit être appelée pendant un clic ou un appui. Un refus n'est pas une erreur. */

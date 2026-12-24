@@ -50,6 +50,8 @@ export class Lame {
   readonly milieu = new THREE.Vector3()
   /** Pendant un coup, l'axe autour duquel tourne son bras : à sa gauche, vers le haut, devant. */
   axe: THREE.Vector3 | null = null
+  /** Il retient un coup lourd : de 0 à 1, à fond. */
+  charge = 0
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array(TRANCHES * PAR_TRANCHE * 3)
   private readonly fibres: Fibres
@@ -57,7 +59,7 @@ export class Lame {
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
   private readonly traine = new Traine()
   private readonly os: Record<'torse' | 'epaule' | 'coude' | 'main', THREE.Object3D>
-  private readonly uniformes = { uEclat: { value: -1 }, uCoule: { value: 0 } }
+  private readonly uniformes = { uEclat: { value: -1 }, uCoule: { value: 0 }, uCharge: { value: 0 } }
   private readonly tourne = new THREE.Vector3()
   /** De quel côté est son corps, de -1 à 1 : la corne s'en écarte. */
   private dehors = 0
@@ -121,6 +123,7 @@ export class Lame {
     this.temps += dt
     this.uniformes.uEclat.value = eclat
     this.uniformes.uCoule.value += dt
+    this.uniformes.uCharge.value = Math.min(1, this.charge)
     this.orienter(dt)
     this.forger(pousse)
     this.tresser(pousse)

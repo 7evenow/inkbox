@@ -1,52 +1,54 @@
 import type { Jeu } from '../jeu'
 
+export type Arme = 'lame' | 'tentacules'
 /** Ce que devient son corps : lui-même, le bras droit en lame, ou les deux bras en tentacules. */
-export type Forme = 'normale' | 'lame' | 'tentacules'
-/** Chaque appui passe à la suivante. */
-const TOUR: readonly Forme[] = ['normale', 'lame', 'tentacules']
+export type Forme = 'normale' | Arme
 
-/** Sa forme du moment. Elle lui coûte de l'encre pour naître, s'use avec le temps, et chaque coup qui touche la nourrit. */
+/** L'arme qu'il a choisie, et celle qu'on voit. Elle sort quand il frappe avec, et rentre quand il frappe du poing, ou s'il ne s'en sert plus. */
 export class Formes {
+  arme: Arme = 'lame'
   actuelle: Forme = 'normale'
-  /** Temps avant qu'il ne redevienne lui-même, en secondes. */
+  /** Temps avant qu'elle ne rentre, en secondes. */
   private reste = 0
+  /** Il en a changé en plein coup : la nouvelle sort dès qu'il l'a fini. */
+  private attend = false
 
-  /** De 0 à 1 : l'encre qui reste à cette forme. */
-  part({ reglages: { formes } }: Jeu): number {
-    return formes.duree > 0 ? Math.min(1, this.reste / formes.duree) : 1
+  /** L'autre arme. Il ne coupe pas le coup en cours. */
+  changer(): void {
+    this.arme = this.arme === 'lame' ? 'tentacules' : 'lame'
+    this.attend = true
   }
 
-  /** D'une forme à l'autre, rien à payer : l'encre est déjà dehors. */
-  changer(jeu: Jeu): void {
-    const { duree, cout } = jeu.reglages.formes
-    if (this.actuelle === 'normale') {
-      if (jeu.encre.gouttes < cout) return jeu.signaler({ nom: 'à sec' })
-      jeu.encre.depenser(cout)
-      this.reste = duree
-    }
-    this.prendre(jeu, TOUR[(TOUR.indexOf(this.actuelle) + 1) % TOUR.length]!)
+  /** `enFrappant` : elle jaillit dans le mouvement même du coup. */
+  sortir(jeu: Jeu, enFrappant: boolean): void {
+    this.reste = jeu.reglages.formes.duree
+    this.prendre(jeu, this.arme, enFrappant)
   }
 
-  /** Il vient de toucher quelqu'un. */
-  nourrir({ reglages: { formes } }: Jeu): void {
-    this.reste = Math.min(formes.duree, this.reste + formes.rendue)
+  /** Il frappe des poings et des pieds : elle lui rend ses bras. */
+  rentrer(jeu: Jeu, enFrappant: boolean): void {
+    this.prendre(jeu, 'normale', enFrappant)
   }
 
   /** `frappe` : il finit d'abord son coup. */
   avancer(jeu: Jeu, frappe: boolean, dt: number): void {
-    if (this.actuelle === 'normale' || jeu.reglages.formes.duree === 0) return
     this.reste = Math.max(0, this.reste - dt)
-    if (this.reste === 0 && !frappe) this.prendre(jeu, 'normale')
+    if (frappe) return
+    if (this.attend) this.sortir(jeu, false)
+    else if (this.reste === 0 && jeu.reglages.formes.duree > 0) this.rentrer(jeu, false)
   }
 
   revenir(): void {
+    this.arme = 'lame'
     this.actuelle = 'normale'
     this.reste = 0
+    this.attend = false
   }
 
-  private prendre(jeu: Jeu, forme: Forme): void {
+  private prendre(jeu: Jeu, forme: Forme, enFrappant: boolean): void {
+    if (forme !== 'normale') this.attend = false
+    if (forme === this.actuelle) return
     this.actuelle = forme
-    jeu.combat.enchainement.changer(forme)
-    jeu.signaler({ nom: 'forme', forme })
+    jeu.signaler({ nom: 'forme', forme, enFrappant })
   }
 }

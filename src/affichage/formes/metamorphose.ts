@@ -53,6 +53,8 @@ export class Metamorphose {
   /** Elle vient d'être choisie, et n'est pas encore sortie. Et ses tentacules n'ont pas encore claqué au sol. */
   private neuve = false
   private levees = false
+  /** Son coup lourd vient d'être chargé à fond. */
+  private pleine = false
   private readonly cible: { vise: THREE.Vector3; debout: THREE.Vector3 } = { vise: new THREE.Vector3(), debout: new THREE.Vector3(0, 1, 0) }
 
   constructor(
@@ -70,6 +72,7 @@ export class Metamorphose {
 
   reagir(evenement: Evenement): void {
     if (evenement.nom === 'forme') this.neuve = evenement.forme !== 'normale'
+    else if (evenement.nom === 'chargé') this.pleine = true
     else if (evenement.nom === 'retour') this.effacer()
   }
 
@@ -100,8 +103,10 @@ export class Metamorphose {
     this.encrer(vue.forme, nom.includes('pousse'))
     this.lueur += dt * LUEUR.vite
     this.lame.axe = (vue.mouvement === 'coup' && AXES[vue.frappe.nom]) || null
+    this.lame.charge = vue.mouvement === 'coup' ? vue.frappe.charge : 0
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
     this.fouetter(vue, nom, place, dt)
+    if (this.pleine) this.luire(vue, camera)
     if (nom === 'Tentacules poussent' && place >= CLAQUENT && this.levees) this.claquer(vue, camera)
     for (const { eclat, ou } of this.eclats) eclat.avancer(ou.x, ou.y, ou.z, dt)
   }
@@ -139,6 +144,16 @@ export class Metamorphose {
       this.gouttes.eclater([ou.x, ou.y, ou.z], [SENS.x, SENS.y, SENS.z], 4, 10, y)
     }
     camera.secouer(0.35)
+  }
+
+  /** À fond : un éclat court sur le fil, et l'encre en trop gicle de son arme. */
+  private luire({ y }: Vue, camera: Camera): void {
+    this.pleine = false
+    this.lueur = LUEUR.depart
+    if (!this.prendre(OU, SENS)) return
+    this.eclabousser(OU, SENS, 0.5)
+    this.gouttes.eclater([OU.x, OU.y, OU.z], [0, 1, 0], 4, 12, y)
+    camera.secouer(0.4)
   }
 
   private claquer({ y }: Vue, camera: Camera): void {

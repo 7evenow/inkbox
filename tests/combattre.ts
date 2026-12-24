@@ -1,3 +1,4 @@
+import type { Attaque } from '../src/simulation/combat/combat'
 import type { Mannequin } from '../src/simulation/combat/mannequin'
 import type { Evenement } from '../src/simulation/jeu'
 import type { Element } from '../src/ville/elements'
@@ -19,11 +20,11 @@ export function calme(places: Parameters<typeof face>[0], ...elements: Element[]
 }
 
 /** Presse la touche, attend que le coup soit fini, et rend les coups donnés et ce qu'ils ont touché. */
-export function taper(robot: Robot, fois: number): { coups: string[]; touches: string[] } {
+export function taper(robot: Robot, fois: number, attaque: Attaque = 'rapide'): { coups: string[]; touches: string[] } {
   const { jeu } = robot
   const vus: Evenement[] = []
   for (let i = 0; i < fois; i++) {
-    jeu.demanderFrappe()
+    jeu.demanderFrappe(attaque)
     const avant = vus.length
     robot.jusqua(() => {
       vus.push(...jeu.relever())

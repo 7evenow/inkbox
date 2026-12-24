@@ -128,6 +128,11 @@ export class Son {
         }
         break
       case 'forme':
+        // En plein coup, le coup a déjà son bruit : à peine un froissement.
+        if (evenement.enFrappant) {
+          atelier.souffle(evenement.forme === 'normale' ? { de: 1800, vers: 400, duree: 0.1, force: 0.22, finesse: 0.8 } : { de: 700, vers: 3600, duree: 0.12, force: 0.36, finesse: 1 })
+          break
+        }
         // L'encre bout, puis la lame se tend d'un trait clair, ou les tentacules éclosent. Rentrées, elles s'aspirent.
         if (evenement.forme === 'normale') {
           atelier.souffle({ de: 2400, vers: 300, duree: 0.24, force: 0.5, finesse: 0.8 })
@@ -184,6 +189,15 @@ export class Son {
         atelier.note({ de: 90, vers: 44, duree: 0.34, force: 0.4 })
         atelier.note({ de: 990, vers: 1320, duree: 0.34, force: 0.15, onde: 'triangle', retard: 0.03 })
         atelier.souffle({ de: 4200, vers: 500, duree: 0.4, force: 0.55, finesse: 0.8 })
+        break
+      case 'chargé':
+        // Une note claire qui monte : il peut lâcher.
+        atelier.note({ de: 660, vers: 990, duree: 0.2, force: 0.16, onde: 'triangle' })
+        atelier.note({ de: 60, vers: 96, duree: 0.3, force: 0.34 })
+        break
+      case 'sol fendu':
+        atelier.note({ de: 150, vers: 38, duree: 0.22, force: 0.5 })
+        atelier.souffle({ de: 2400, vers: 500, duree: 0.2, force: 0.8, finesse: 0.7 })
         break
       case 'mannequin écrasé':
         // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.

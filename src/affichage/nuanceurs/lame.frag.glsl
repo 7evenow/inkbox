@@ -6,6 +6,7 @@ in vec3 vPlat;
 
 uniform float uEclat;  // où passe la lumière sur le fil, de 0 à 1
 uniform float uCoule;
+uniform float uCharge; // touche gardée : l'encre monte le long du fil, de 0 à 1
 
 out vec4 couleur;
 
@@ -30,6 +31,7 @@ void main() {
   if (vPlat.z > .5) {
     // Le fil : net et clair, un mince biseau gris, quelques entailles.
     vec3 teinte = u < .2 + .18 * grain(vec2(s * 60., 3.)) ? GRIS : PAPIER;
+    if (s < uCharge * 1.05) teinte = mix(teinte, uCharge < 1. ? VIOLET : vec3(.86, .8, 1.), .85);
     if (abs(s - uEclat - (u - .5) * .05) < .05) teinte = vec3(1.);
     couleur = vec4(teinte, 1.);
     return;

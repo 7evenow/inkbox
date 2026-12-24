@@ -6,13 +6,13 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 24 décembre 2026, 22 h 20.
+Dernière mise à jour : 24 décembre 2026, 23 h.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
 
-**D'abord, finir les changements d'arme** (lame et tentacules), en cours sur `claude/project-thread-deofin`. Ensuite, tout le monde repart d'une seule base commune.
+Les armes sont finies et les deux branches réunies : la base commune est `claude/project-thread-v05nbm`, en attendant l'accord de Théo pour `main`.
 
 Pour chaque relais (proposé) :
 
@@ -35,9 +35,8 @@ Pour chaque relais (proposé) :
 
 Dans cet ordre, quel que soit le Claude :
 
-1. **Finir les armes** (en cours sur `claude/project-thread-deofin`) : brancher la lame et les tentacules, au plus simple. Y / clic droit attaque avec l'arme en main, LB / touche A en change. Leur allure est finalisée ; leurs coups et la manière de se battre avec « ne sont pas top » pour l'instant.
-2. **Réunir les deux branches** sur une seule base, avec l'accord de Théo. `claude/project-thread-v05nbm` contient déjà `claude/project-thread-deofin` jusqu'à `b2bb740`.
-3. L'esquive, puis les touches (ci-dessous), puis la liste « Ensuite ».
+1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les coups des armes et la manière de se battre avec ne sont « pas top » pour l'instant : à enrichir.
+2. L'esquive (ci-dessous), puis la liste « Ensuite ».
 
 ### 1. L'esquive
 
@@ -54,21 +53,19 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 **Décidé** : deux boutons d'attaque, X rapide et Y arme. Y ne change donc pas de forme.
 
-**À essayer** (« peut-être ») : garder Y pour un coup lourd.
-
-**Proposé** pour le reste :
+**Codé, à essayer** : tout le tableau, et garder Y pour un coup lourd (« peut-être »). Choix de Claude, pas confirmés : les armes ne coûtent plus d'encre et n'ont plus de jauge ; un coup rapide fait rentrer l'arme ; le rail est sur V.
 
 | Intention | Manette | Clavier et souris |
 | --- | --- | --- |
 | Coups rapides ; gardé : envoyer en l'air (inchangé) | X / carré | Clic gauche |
-| Attaque de l'arme en main ; gardé environ 0,5 s : coup lourd | Y / triangle | Clic droit |
+| Attaque de l'arme en main ; gardé : coup lourd, qui part quand on lâche | Y / triangle | Clic droit |
 | Changer d'arme, même au milieu d'un combo | LB / L1 | A ou molette |
 | Fouet | RB / R1 | E |
 | Course d'encre (garder) | RT / R2 | Maj |
 | Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
 | Sauter ; gardé : planer | A / croix | Espace |
 | Dash, en attendant le deuxième perso | LT / L2 | F |
-| Rail d'encre, en attendant le deuxième perso | Croix directionnelle | À choisir |
+| Rail d'encre, en attendant le deuxième perso | Croix, bas ou côtés | V |
 
 - Un coup part dès l'appui ; garder prolonge et arme le même geste. Sinon, chaque coup normal aurait un retard.
 - X et Y se mélangent librement dans un même enchaînement.

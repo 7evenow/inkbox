@@ -39,7 +39,7 @@ const POITRINE = 1.15
 /** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
 /** Sa lame laisse un trait au moins aussi large. Le fendoir s'enfonce dans le sol. */
-const [LARGE_COMME_LA_LAME, DANS_LE_SOL] = [1.8, 'Lame fendoir']
+const [LARGE_COMME_LA_LAME, DANS_LE_SOL] = [1.8, 'Lame fendoir'] as const
 /** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
 const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 
@@ -86,6 +86,8 @@ export class EffetDesCoups {
   private readonly sillage: Sillage
   private readonly gerbes: { eclat: Eclat; ou: THREE.Vector3 }[]
   private gerbe = 0
+  /** Sa lame est tombée dans le vide. */
+  private fendu = false
   /** Il vient de toucher : l'éclair part de son poing, une fois sa pose choisie. */
   private choc: (Evenement & { nom: 'touché' }) | null = null
 
@@ -124,6 +126,10 @@ export class EffetDesCoups {
       case 'touché':
         this.choc = evenement
         camera.secouer(evenement.fort ? 1 : 0.4)
+        break
+      case 'sol fendu':
+        this.fendu = true
+        camera.secouer(1)
         break
       case 'paré': {
         // Ses bras arrêtent le coup : à peine quelques gouttes. Sa garde ouverte, son encre part de tous les côtés.
@@ -172,7 +178,9 @@ export class EffetDesCoups {
   /** À appeler une fois sa pose choisie. */
   avancer(vue: Vue, oeil: THREE.Camera, dt: number): void {
     if (this.choc) this.eclater(this.choc, vue)
+    if (this.fendu && this.suivre(DANS_LE_SOL)) this.fendreLeSol(vue)
     this.choc = null
+    this.fendu = false
     this.peindre(vue, dt)
     this.flash.avancer(oeil, dt)
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
@@ -218,13 +226,14 @@ export class EffetDesCoups {
     BOUT.addScaledVector(LONG, depasse)
   }
 
-  private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, { y, frappe, mannequins }: Vue): void {
+  private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
+    const { y, frappe, mannequins } = vue
     const [gauche, haut, devant] = DESSINS[coup].sens
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
     if (this.suivre(coup) && touche) {
-      if (coup === DANS_LE_SOL) this.fendreLeSol(y)
+      if (coup === DANS_LE_SOL) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }
     this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
@@ -234,9 +243,12 @@ export class EffetDesCoups {
     for (let i = 0; i < (fort ? 8 : 4); i++) this.gouttes.semer(ou, [SENS.x * 6, SENS.y * 5 + 1, SENS.z * 6], y)
   }
 
-  private fendreLeSol(sol: number): void {
-    this.jaillir(OU.set(BOUT.x, sol + 0.02, BOUT.z), EN_HAUT, 0.9)
-    this.gouttes.tacher([BOUT.x, sol + 0.02, BOUT.z], EN_L_AIR, 14)
+  /** Chargé à fond, tout le sol gicle. */
+  private fendreLeSol({ y: sol, frappe: { charge } }: Vue): void {
+    const plein = charge >= 1
+    this.jaillir(OU.set(BOUT.x, sol + 0.02, BOUT.z), EN_HAUT, plein ? 1.25 : 0.9)
+    this.gouttes.tacher([BOUT.x, sol + 0.02, BOUT.z], EN_L_AIR, plein ? 24 : 14)
+    if (plein) this.gouttes.eclater([BOUT.x, sol + 0.1, BOUT.z], EN_L_AIR, 7, 20, sol)
   }
 
   private jaillir(ou: THREE.Vector3, sens: THREE.Vector3, taille: number, duree?: number): void {

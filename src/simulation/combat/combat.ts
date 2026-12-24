@@ -1,10 +1,10 @@
 import { angleCourt } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
-import { type Coup, type Effet, SUITES } from './coups'
+import { type Coup, type Effet, SUITES, UPPERCUT } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Esquive, sansEsquive } from './esquive'
-import { Formes } from './formes'
+import { type Forme, Formes } from './formes'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
 
@@ -27,6 +27,11 @@ const AUTOUR = 1.9
 const HEURTE = 0.9
 const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 }
 const ARRET = 0.08
+/** Chargé à fond, il peut encore retenir son coup : en tout, tant de fois le temps de charge. */
+const RETENU = 2.2
+
+/** Les deux touches pour frapper : coups rapides, ou l'arme en main. */
+export type Attaque = 'rapide' | 'arme'
 
 /** Le coup en cours, et vers où il l'emmène. */
 export interface Frappe {
@@ -48,9 +53,11 @@ export interface Frappe {
   /** Sa cible a paré, ou ce coup vient d'ouvrir sa garde : elle reste au sol. */
   pare: boolean
   arret: number
+  /** Combien il l'a chargé, touche gardée : à 1, à fond. */
+  charge: number
 }
 
-const sansFrappe = (): Frappe => ({ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false, place: 1, touche: true, pare: false, arret: 0 })
+const sansFrappe = (): Frappe => ({ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false, place: 1, touche: true, pare: false, arret: 0, charge: 0 })
 
 /** Tout ce qui sert à se battre : les mannequins, le coup en cours, et celui qui vient après. */
 export class Combat {
@@ -60,8 +67,9 @@ export class Combat {
   prise: { cible: Mannequin; x: number; y: number; z: number } | null = null
   /** Celui sur qui il va jeter sa prise. Il part tourné vers `depuis`, et finit `vers` lui, en radians. La prise est à cet angle et à cette distance de lui. */
   tour: { autre: Mannequin | null; depuis: number; vers: number; angle: number; loin: number } = { autre: null, depuis: 0, vers: 0, angle: 0, loin: 0 }
-  /** Temps restant pendant lequel un appui compte encore, et temps depuis cet appui. */
+  /** Temps restant pendant lequel un appui compte encore, la touche pressée, et temps depuis cet appui. */
   demande = 0
+  attaque: Attaque = 'rapide'
   depuisAppui = Infinity
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
@@ -75,13 +83,50 @@ export class Combat {
     this.mannequins = places.map((place) => new Mannequin(place))
   }
 
-  demander(): void {
+  /** Ce avec quoi il frappe : ses poings, ou son arme. */
+  get style(): Forme {
+    return this.attaque === 'arme' ? this.formes.arme : 'normale'
+  }
+
+  /** La touche du dernier coup est encore enfoncée. */
+  appuie({ ordres }: Jeu): boolean {
+    return this.attaque === 'arme' ? ordres.armeGardee : ordres.frappeGardee
+  }
+
+  /** Coup rapide gardé au sol : l'uppercut. Il ne part qu'une fois par appui. */
+  veutLeSoulever(jeu: Jeu): boolean {
+    return this.attaque === 'rapide' && jeu.corps.auSol && this.frappe.coup !== UPPERCUT && this.garde(jeu, jeu.reglages.combat.garde)
+  }
+
+  /** Coup d'arme gardé au sol : une fois le premier porté, le lourd. */
+  veutAppuyerFort(jeu: Jeu): boolean {
+    return this.attaque === 'arme' && jeu.corps.auSol && this.frappe.touche && this.frappe.arret <= 0 && this.garde(jeu, jeu.reglages.combat.lourd)
+  }
+
+  /** Un appui gardé ne sert qu'une fois : `depuisAppui` devient alors infini. */
+  private garde(jeu: Jeu, temps: number): boolean {
+    return this.appuie(jeu) && this.depuisAppui >= temps && this.depuisAppui < Infinity
+  }
+
+  /** Il arme son coup, touche gardée. Vrai tant qu'il le retient. */
+  charger(jeu: Jeu, dt: number): boolean {
+    const { frappe } = this
+    if (!this.appuie(jeu) || frappe.charge >= RETENU) return false
+    const avant = frappe.charge
+    frappe.charge += dt / jeu.reglages.combat.charge
+    if (avant < 1 && frappe.charge >= 1) jeu.signaler({ nom: 'chargé' })
+    return true
+  }
+
+  demander(attaque: Attaque): void {
+    this.attaque = attaque
     this.demande = PATIENCE
     this.depuisAppui = 0
   }
 
   revenir(): void {
     this.demande = 0
+    this.attaque = 'rapide'
     this.depuisAppui = Infinity
     this.formes.revenir()
     this.enchainement.revenir()

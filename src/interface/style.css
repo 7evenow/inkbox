@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #transformer, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #armer, #changer, #releve) {
   visibility: hidden;
 }
 
@@ -143,7 +143,8 @@ kbd {
 #encrer,
 #railler,
 #frapper,
-#transformer,
+#armer,
+#changer,
 #manche {
   display: none;
   user-select: none;
@@ -250,19 +251,46 @@ kbd {
   touch-action: none;
 }
 
-/* Au-dessus de la frappe : ce qu'elle devient. Noir, comme la lame. */
-#transformer {
+/* Au-dessus de la frappe : l'autre attaque. Noir, comme la lame. */
+#armer {
   position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 164px);
+  right: calc(var(--pris-droite) + var(--bord) + 158px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 236px);
-  width: 66px;
-  height: 66px;
+  width: 78px;
+  height: 78px;
   border: 5px solid var(--corail);
   border-radius: 50%;
   background: var(--encre);
   color: var(--papier);
-  font: 13px/1 var(--titre);
+  font: 14px/1 var(--titre);
   touch-action: none;
+}
+
+/* À droite de l'arme, plus petit : il ne se garde pas. */
+#changer {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 92px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 256px);
+  width: 58px;
+  height: 58px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--papier);
+  font: 11px/1 var(--titre);
+  touch-action: none;
+}
+
+/* Téléphone couché : la colonne toucherait le bouton des réglages. L'arme passe à gauche de la frappe. */
+@media (max-height: 480px) {
+  #armer {
+    right: calc(var(--pris-droite) + var(--bord) + 254px);
+    bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 132px);
+  }
+
+  #changer {
+    right: calc(var(--pris-droite) + var(--bord) + 240px);
+    bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 66px);
+  }
 }
 
 /* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
@@ -293,7 +321,8 @@ kbd {
 
 /* Panneau ouvert, il n'y a plus la place : ils reviennent en le fermant. */
 .regle #frapper,
-.regle #transformer {
+.regle #armer,
+.regle #changer {
   display: none;
 }
 
@@ -304,7 +333,8 @@ kbd {
 #encrer:active,
 #railler:active,
 #frapper:active,
-#transformer:active {
+#armer:active,
+#changer:active {
   transform: scale(0.93);
 }
 
@@ -341,7 +371,8 @@ kbd {
   #encrer,
   #railler,
   #frapper,
-  #transformer,
+  #armer,
+  #changer,
   #manche {
     display: block;
   }
@@ -454,25 +485,6 @@ kbd {
 #reserve .pleine .reflet {
   stroke: var(--papier);
   stroke-width: 2.2;
-}
-
-/* Ce qui reste à sa lame ou à ses tentacules : un trait d'encre, sous les gouttes. */
-#reserve i {
-  width: 30px;
-  height: 7px;
-  margin-top: 3px;
-  border: 2px solid var(--encre);
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--violet) calc(var(--reste) * 100%), var(--papier) 0);
-  box-shadow: 0 0 0 2px var(--papier);
-}
-
-#reserve i.presque-vide {
-  background: linear-gradient(90deg, var(--corail) calc(var(--reste) * 100%), var(--papier) 0);
-}
-
-#reserve i[hidden] {
-  display: none;
 }
 
 .a-l-accueil #reserve {

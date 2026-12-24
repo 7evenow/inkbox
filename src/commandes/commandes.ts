@@ -4,7 +4,7 @@ import { Manette } from './manette'
 import { Souris } from './souris'
 
 /** Les gestes ponctuels, quelle que soit la commande qui les déclenche. */
-export type Action = 'saut' | 'glisse' | 'dash' | 'fouet' | 'encre' | 'rail' | 'frappe' | 'forme' | 'menu' | 'retour' | 'capuche' | 'son'
+export type Action = 'saut' | 'glisse' | 'dash' | 'fouet' | 'encre' | 'rail' | 'frappe' | 'arme' | 'changer' | 'menu' | 'retour' | 'capuche' | 'son'
 
 /** Exécute une action. Renvoie faux si le jeu n'en fait rien : la touche garde alors son rôle dans la page. */
 export type Agir = (action: Action) => boolean
@@ -20,6 +20,7 @@ export interface Demande {
   encreGardee: boolean
   railGarde: boolean
   frappeGardee: boolean
+  armeGardee: boolean
   /** Regard depuis la dernière image, en radians : vers la gauche, vers le haut de la caméra. */
   lacet: number
   tangage: number
@@ -36,7 +37,8 @@ export interface ElementsDeJeu {
   boutonEncre: HTMLElement
   boutonRail: HTMLElement
   boutonFrappe: HTMLElement
-  boutonForme: HTMLElement
+  boutonArme: HTMLElement
+  boutonChanger: HTMLElement
   manche: HTMLElement
 }
 
@@ -79,6 +81,7 @@ export class Commandes {
       encreGardee: sources.some((source) => source.encreGardee),
       railGarde: sources.some((source) => source.railGarde),
       frappeGardee: this.souris.frappeGardee || sources.some((source) => source.frappeGardee),
+      armeGardee: this.souris.armeGardee || sources.some((source) => source.armeGardee),
       lacet: regards.reduce((somme, regard) => somme + regard.lacet, 0) * sensibilite,
       tangage: regards.reduce((somme, regard) => somme + regard.tangage, 0) * sensibilite,
     }

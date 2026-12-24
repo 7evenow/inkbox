@@ -5,24 +5,17 @@ const CONTOUR = 'M12 2.5C12 2.5 3.5 12.6 3.5 17.6a8.5 8.5 0 0 0 17 0C20.5 12.6 1
 const REFLET = 'M8.4 17.2a3.9 3.9 0 0 0 2.4 4'
 /** Pleine, elle reste encore ce temps-là : on voit la dernière goutte arriver. En secondes. */
 const AU_REVOIR = 0.6
-/** Sous cette part, le trait de sa forme passe au corail. */
-const PRESQUE_VIDE = 0.25
 
 /** Sa réserve d'encre, en gouttes, juste à côté de lui. Pleine, elle se cache : il n'y a rien à surveiller. */
 export class Reserve {
   private readonly racine = trouver('#reserve')
   private readonly gouttes: SVGSVGElement[] = []
-  /** Ce qui reste à sa lame ou à ses tentacules : un trait qui se vide. */
-  private readonly trait = this.racine.appendChild(document.createElement('i'))
   private pleines = 0
   private depuisPlein = Infinity
 
-  /** `ou` : sa place dans la page, en pixels, ou null si elle ne se voit pas. `forme` : de 0 à 1, l'encre qui reste à sa forme, ou null s'il n'en a pas pris. */
-  montrer(pleines: number, total: number, ou: { x: number; y: number } | null, forme: number | null, dt: number): void {
-    this.trait.hidden = forme === null
-    if (forme !== null) this.trait.style.setProperty('--reste', forme.toFixed(3))
-    this.trait.classList.toggle('presque-vide', forme !== null && forme < PRESQUE_VIDE)
-    while (this.gouttes.length < total) this.gouttes.push(this.racine.insertBefore(dessinerUneGoutte(), this.trait))
+  /** `ou` : sa place dans la page, en pixels, ou null si elle ne se voit pas. */
+  montrer(pleines: number, total: number, ou: { x: number; y: number } | null, dt: number): void {
+    while (this.gouttes.length < total) this.gouttes.push(this.racine.appendChild(dessinerUneGoutte()))
     while (this.gouttes.length > total) this.gouttes.pop()!.remove()
     if (pleines !== this.pleines) {
       // Elles se vident par le haut, et se remplissent par le bas.
@@ -33,7 +26,7 @@ export class Reserve {
       this.pleines = pleines
     }
     this.depuisPlein = pleines < total ? 0 : this.depuisPlein + dt
-    const visible = ou !== null && (forme !== null || this.depuisPlein < AU_REVOIR)
+    const visible = ou !== null && this.depuisPlein < AU_REVOIR
     this.racine.classList.toggle('visible', visible)
     if (visible) this.racine.style.transform = `translate(${ou.x.toFixed(1)}px, ${ou.y.toFixed(1)}px) translateY(-50%)`
   }

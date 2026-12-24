@@ -440,9 +440,11 @@ describe('la boucle', () => {
         if (tirage() < 0.005 * part) jeu.demanderFouet()
         if (tirage() < 0.008 * part) jeu.demanderRail()
         if (tirage() < 0.01) jeu.demanderFrappe()
-        if (tirage() < 0.004) jeu.demanderForme()
+        if (tirage() < 0.01) jeu.demanderFrappe('arme')
+        if (tirage() < 0.004) jeu.changerDArme()
         if (tirage() < 0.008) jeu.demanderGlisse()
         jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
+        jeu.ordres.armeGardee = Math.sin(temps * 0.8 + numero * 6) > 0.3
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)
@@ -452,8 +454,8 @@ describe('la boucle', () => {
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
         const vitesse = Math.hypot(corps.vitesse, corps.vy)
-        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte.
-        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => jeu.mouvement !== 'barre' || !element.fin)
+        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte. Arrivé droit sur un poteau, il part de son milieu.
+        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => !['barre', 'poteau'].includes(jeu.mouvement) || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.

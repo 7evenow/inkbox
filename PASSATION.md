@@ -4,12 +4,13 @@
 
 ## Où reprendre
 
-- **Dernière version** : `main`. Tout y est fusionné depuis le 24 décembre (pull requests 1 à 8), jusqu'à l'esquive. La pull request 9 (bruit du vent retiré, combat au sol plus riche, lame et tentacules) attend qu'il dise de fusionner.
-- Partir de `main`, sur une nouvelle branche ou une branche remise à jour. Ne fusionner que si Théo le dit.
-- Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
+- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (24 décembre, 23 h). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite et les touches du combat. `main` attend l'accord de Théo.
+- Partir de cette branche tant qu'elle n'est pas fusionnée. Ne fusionner que si Théo le dit.
+- Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
+- **Fait en dernier** : X coups rapides, Y attaque d'arme, Y gardé coup lourd, LB change d'arme. À essayer par Théo. **Prochaine chose** : l'esquive, à montrer en images avant de la brancher.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
 - GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
-- L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur un autre compte et ne peut plus être mise à jour d'ici.
+- L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur l'autre compte de Théo : seul le Claude de ce compte peut la mettre à jour (à jour avec les touches du combat).
 
 ## Lancer, tester, publier
 
@@ -70,7 +71,8 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - projetés contre un mur, ils s'y écrasent et glissent jusqu'au sol. Lancés au fouet, ils renversent les autres.
   - Animations : `sources-perso/combat/animations_coups.py`. « Salto » est déjà le nom de la figure du second saut : le coup s'appelle « Salto marteau ».
 - **Fait, jouable, à essayer par lui : ses deux formes** (24 décembre). Aux tirs d'encre, il a préféré « un truc a la prototype » : « modifier des partie de sont corp pour gagner des abilite ou maniere de ce battre », avec « un bras lame comme ca, des tentacules pour la distance pour commencer » (deux images : le bras lame du jeu Prototype, et des bras en faisceaux de fibres qui fouettent, piquent et attrapent).
-  - Les règles : A au clavier, Y à la manette, bouton « Forme » au doigt, passe de lui-même à la lame, puis aux tentacules, puis à lui-même. Naître coûte une goutte, passer d'une forme à l'autre rien. Une forme dure 14 s, chaque coup qui touche lui en rend 3 ; la barre violette sous les gouttes le montre, corail à la fin. À zéro, il finit son coup avant de redevenir lui-même. Tout se règle dans « Formes ».
+  - Les règles (refaites avec les touches du combat) : clic droit ou Y frappe avec l'arme, A, la molette ou LB en change. Plus de prix ni de jauge : l'arme jaillit avec son coup, rentre au premier coup rapide ou au bout de 6 s. Un seul compte pour l'enchaînement, toutes touches confondues.
+  - **Coup lourd** : touche gardée 0,32 s une fois le premier coup porté. `charge` dans `coups.ts` dit où le geste s'arrête (les pieds au sol : plus loin dans l'animation, il flotterait) et ce qu'il devient à fond.
   - Les mêmes touches pour frapper. **Lame** : taille, revers, puis fendoir ; les deux premiers fauchent tous ceux qui sont devant ; entouré, le dernier revers les envoie tous au loin. **Tentacules** : fouet large puis pique, ou la pique d'abord si l'autre est à plus de 4,4 m (portée 7 m, sans avancer) ; pour finir, il l'attrape, le soulève par-dessus lui et l'écrase, et l'onde emporte les voisins ; entouré, un fouet les emporte tous. Uppercut, coups en l'air et esquive sont ceux du corps normal. Le lasso ne se joue pas dans une forme.
   - En parkour, ses jambes ne changent pas : seuls ses bras prennent la pose (« Lame en course », « Tentacules en course »). Dès que ses mains servent (barre, mur, fouet, dash, encre), la forme rentre dans la manche, puis ressort.
   - Son avis sur l'allure. Lame validée (« Ok la ça me plaît plus »), après « la lame est pas dans le bon sens », « l'épaule ce retourne », « Je trouve la lame trop grossière ». Tentacules acceptées pour l'instant : « On va dire d'accord pour l'instant vue que le système de combat va être aprofondie plus tard le visuel me plaît », après « asser mauvais » puis « trop long ou articuler bizarrement ça fais pas naturel ». Vidéos : `/mnt/project-files/combat/bras-lame-v4.mp4` et `tentacules-v4.mp4`.
@@ -86,11 +88,12 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Sauter, second saut ; gardé en l'air : planer ; gardé à l'arrêt : super saut | Espace | A / croix |
 | Glisser, lâcher prise ; en combat : esquiver | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
-| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
-| Rail d'encre (garder) | F | LT / L2 |
+| Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
+| Rail d'encre (garder) | V | Croix, bas ou côtés |
 | Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1 |
-| Changer de forme : lame, tentacules, lui-même | A | Y / triangle |
-| Dash, là où regarde le joueur | Clic droit ou K | LB / L1 |
+| Attaque de l'arme ; gardé : coup lourd | Clic droit ou L | Y / triangle |
+| Changer d'arme : lame ou tentacules | A ou molette | LB / L1 |
+| Dash, là où regarde le joueur | F ou K | LT / L2 |
 | Capuche | H | Croix haut |
 | Réglages, retour au départ | Tab, R | Start, Select |
 
@@ -159,7 +162,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
 - Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, ceux qui se bousculent), `enchainement.ts` (quel coup vient ensuite), `coup.ts`, `lasso.ts` et `attraper.ts` (trois mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, se couvre, attaque, vole, éclate, se reforme), `menace.ts` (qui attaque, et quand), `esquive.ts` et `encaisser.ts` (deux autres mouvements ; `intouchable` dans le contrat dit qu'aucun coup ne porte). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`, `signe.ts` (les traits autour de sa tête). Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
 - Un coup ajouté : son animation dans `animations_combat.py` ou `animations_coups.py`, sa ligne dans `coups.ts` de la simulation, et son dessin dans `DESSINS` de `affichage/coups.ts`.
-- Les formes, côté règles : `formes.ts` (laquelle, son prix, son usure), `coups-formes.ts` (leurs coups ; `zone` touche plusieurs adversaires, `pres` est la distance jusqu'à laquelle le coup porte sans qu'il recule), `ecrasement.ts` (attraper et écraser, un mouvement à part). `tests/combattre.ts` aide à essayer un combat sans écran.
+- Les formes, côté règles : `formes.ts` (laquelle est choisie, laquelle est sortie), `coups-formes.ts` (leurs coups ; `zone` touche plusieurs adversaires, `pres` est la distance jusqu'à laquelle le coup porte sans qu'il recule), `ecrasement.ts` (attraper et écraser, un mouvement à part). `tests/combattre.ts` aide à essayer un combat sans écran.
 - Les formes, à l'image : `src/affichage/formes/`. `metamorphose.ts` les fait pousser, rentrer et viser ; `lame.ts` ; `tentacules.ts`, `gestes.ts` (ce que veut le muscle à chaque pose : longueur, force, crochet, `front` qui se raidit de l'épaule au bout, `tourne` pour balayer, `accroche` pour tenir) et `muscle.ts` (26 maillons avec leur poids et leur élan, 240 fois par seconde quelle que soit la machine). Rien n'est dans le modèle : tout se dessine à chaque image à partir de ses os, et `uSansBras` cache le bras remplacé. `Calque`, dans `animations.ts`, pose une animation sur quelques os seulement. Les animations sont dans `animations_formes.py`.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
@@ -183,7 +186,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
+1. Longueur du rail : « ça va », il reste à 28 m.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre).
 3. Le combat : la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.

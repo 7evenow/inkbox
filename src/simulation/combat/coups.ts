@@ -49,6 +49,11 @@ export interface Coup {
   readonly arret: number
   readonly fort: boolean
   readonly effet: Effet
+  /** Il ouvre une garde. `perce` : aucune garde ne l'arrête. */
+  readonly casse?: true
+  readonly perce?: true
+  /** Tant que la touche est gardée, il reste armé à cette part du geste. Assez longtemps, il devient `plein`. */
+  readonly charge?: { readonly a: number; readonly plein: Coup }
   /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. */
   readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number }
 }
@@ -91,7 +96,7 @@ export const BALAYAGE: Coup = { ...coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0],
 export const LASSO = coup('Lasso', 1.16, 0.74, 0.86, [2.4, 0], 0, { genre: 'projette', plie: true, pousse: 17, monte: 0 })
 
 /** Touche gardée : il l'envoie en l'air, et monte avec lui. */
-export const UPPERCUT = coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false })
+export const UPPERCUT: Coup = { ...coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false }), casse: true }
 /** En l'air : trois autres. Le dernier l'écrase au sol. */
 export const EN_LAIR: readonly Coup[] = [
   coup('Air direct', 0.42, 0.3, 0.8, [1.12, -0.36], 0.06, { genre: 'suspend', plie: true, pousse: 1.4, monte: 0, tourne: false }),

@@ -39,10 +39,11 @@ export const lasso: Mouvement = {
     const [ex, ez] = [cible.x - corps.x, cible.z - corps.z]
     const depuis = Math.atan2(ex, ez)
     combat.demande = 0
+    combat.formes.rentrer(jeu, true)
     combat.enchainement.auFouet()
     combat.menace.reveiller(jeu)
     combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
-    combat.frappe = { ...{ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance, approche: 0, porte: false }, ...{ place: 0, touche: false, pare: false, arret: 0 } }
+    combat.frappe = { ...{ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance, approche: 0, porte: false }, ...{ place: 0, touche: false, pare: false, arret: 0, charge: 0 } }
     combat.tour = { autre, depuis, vers: angleCourt(Math.atan2(autre.x - corps.x, autre.z - corps.z) - depuis), angle: 0, loin: Math.hypot(ex, ez) }
     cible.vise = true
     corps.cap = depuis
@@ -87,9 +88,9 @@ export const frapper = (jeu: Jeu): string => (peutLeJeter(jeu) ? 'lasso' : peutL
 
 function peutLeJeter(jeu: Jeu): boolean {
   const { corps, combat, terrain } = jeu
-  if (combat.formes.actuelle !== 'normale' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
+  if (combat.style !== 'normale' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
   const cible = combat.viser(jeu)
-  if (!cible || !combat.enchainement.finit(cible) || Math.hypot(cible.x - corps.x, cible.z - corps.z) > PRES) return false
+  if (!cible || !combat.enchainement.finit(cible, 'normale') || Math.hypot(cible.x - corps.x, cible.z - corps.z) > PRES) return false
   return dansCetteSituation(jeu, cible) === null && unAutre(jeu, cible) !== null && laPlaceDeTourner(jeu)
 }
 
