@@ -15,20 +15,32 @@ import type { Vue } from './vue'
 
 /** Jusqu'où l'encre couvre le bras ou la jambe qui frappe, en mètres depuis le poignet, ou depuis la semelle. */
 const [SUR_LE_BRAS, SUR_LA_JAMBE] = [0.24, 0.5]
-/** Le trait part du bout du poing ou du pied : plus loin que l'os, en mètres. */
-const [POING, PIED] = [0.08, 0.02]
+/** Ce qui frappe : l'os au bout, celui d'où il part, et de combien le trait dépasse, en mètres. */
+const MEMBRES = {
+  main: ['main', 'avantbras', 0.08],
+  coude: ['avantbras', 'bras', 0.03],
+  pied: ['pied', 'mollet', 0.02],
+  genou: ['mollet', 'cuisse', 0.03],
+} as const
+type Membre = keyof typeof MEMBRES
+/** Ces coups se donnent des deux mains. */
+const DES_DEUX_MAINS: readonly NomDeCoup[] = ['Marteau', 'Genou', 'Repousse', 'Lasso']
+/** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
+const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
 
 /** Un coup le touche à cette hauteur, en mètres. */
 const POITRINE = 1.15
+/** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
+const [DEVANT_LUI, DOS] = [0.6, 0.21]
 /** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
 const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 
 /** À l'image, un coup : le membre qui frappe, de quand à quand il laisse son trait, la largeur du trait, et la direction du choc (à sa gauche, vers le haut, devant). */
 interface Dessin {
-  membre: 'main' | 'pied'
+  membre: Membre
   cote: 'G' | 'D'
   trait: readonly [debut: number, fin: number]
   large: number
@@ -39,6 +51,17 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Direct: { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   Crochet: { membre: 'main', cote: 'G', trait: [0.16, 0.42], large: 0.6, sens: [-0.7, 0.15, 1] },
   Retourne: { membre: 'pied', cote: 'D', trait: [0.24, 0.52], large: 1, sens: [-0.4, 0.15, 1] },
+  Revers: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0.7, 0.1, 1] },
+  Genou: { membre: 'genou', cote: 'D', trait: [0.22, 0.42], large: 0.8, sens: [0, 0.8, 0.7] },
+  Pied: { membre: 'pied', cote: 'D', trait: [0.26, 0.46], large: 1, sens: [0, 0.15, 1] },
+  'Genou saute': { membre: 'genou', cote: 'D', trait: [0.14, 0.42], large: 1, sens: [0, 0.3, 1] },
+  Coude: { membre: 'coude', cote: 'D', trait: [0.2, 0.52], large: 0.7, sens: [0.8, 0.1, 1] },
+  'Salto marteau': { membre: 'pied', cote: 'D', trait: [0.36, 0.62], large: 1, sens: [0, -1, 0.2] },
+  Appui: { membre: 'pied', cote: 'D', trait: [0.1, 0.38], large: 1, sens: [0, 0.1, 1] },
+  Repousse: { membre: 'main', cote: 'D', trait: [0.2, 0.38], large: 0.6, sens: [0, 0.1, 1] },
+  Balayage: { membre: 'pied', cote: 'D', trait: [0.28, 0.74], large: 1, sens: [0.8, 0.3, 0.4] },
+  // Son trait, c'est le fouet.
+  Lasso: { membre: 'main', cote: 'D', trait: [1, 1], large: 0, sens: [0, 0, 1] },
   Uppercut: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0, 1, 0.25] },
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
@@ -89,15 +112,39 @@ export class EffetDesCoups {
         this.choc = evenement
         camera.secouer(evenement.fort ? 1 : 0.4)
         break
+      case 'paré': {
+        // Ses bras arrêtent le coup : à peine quelques gouttes. Sa garde ouverte, son encre part de tous les côtés.
+        const { casse, dx, dz } = evenement
+        this.choc = casse ? { ...evenement, nom: 'touché', fort: true } : null
+        if (!casse) {
+          OU.set(x + dx * DEVANT_LUI, y + POITRINE, z + dz * DEVANT_LUI)
+          this.jaillir(OU, SENS.set(-dx, 0.3, -dz), 0.35, 0.24)
+          this.gouttes.eclater([OU.x, OU.y, OU.z], [-dx, 0.5, -dz], 2, 5, y)
+        }
+        camera.secouer(casse ? 1 : 0.2)
+        break
+      }
+      case 'mannequin heurté': {
+        const { dx, dz } = evenement
+        OU.set(evenement.x, evenement.y, evenement.z)
+        this.flash.jaillir(OU, SENS.set(dx, 0.2, dz), 0.8)
+        this.jaillir(OU, SENS, 0.75, DUREE_DE_GERBE)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [dx, 0.4, dz], 5, 16, y)
+        camera.secouer(0.9)
+        break
+      }
       case 'mannequin écrasé': {
-        const { mur, choc } = evenement
+        const { mur, choc, cap } = evenement
         const ici = evenement
+        const [nx, nz] = [Math.sin(cap), Math.cos(cap)]
         // Contre un mur, il éclate à hauteur de poitrine. Au sol, plus il arrive vite, plus ça gicle.
         const fort = mur || choc > 14
         const ou = OU.set(ici.x, ici.y + (mur ? 0.9 : 0.02), ici.z)
-        this.jaillir(ou, EN_HAUT, fort ? 1.7 : 1.1)
-        if (!mur) this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
-        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], [0, 1, 0], 4, 22, ici.y)
+        // Le mur garde la tache, et l'encre en jaillit.
+        this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1)
+        if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
+        else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
+        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], 4, 22, ici.y)
         camera.secouer(fort ? 0.9 : 0.3)
         break
       }
@@ -122,15 +169,14 @@ export class EffetDesCoups {
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'esquive') return this.peindreLEsquive(vue, dt)
-    if (mouvement !== 'coup') return this.sillage.avancer(null, LONG, 0, dt)
+    if (mouvement !== 'coup' && mouvement !== 'lasso') return this.sillage.avancer(null, LONG, 0, dt)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
-    // Le marteau se donne des deux mains.
-    if (membre === 'pied') this.jambes.couvrir(SUR_LA_JAMBE)
-    else for (const main of nom === 'Marteau' ? (['G', 'D'] as const) : [cote as Main]) this.manches.couvrir(main, SUR_LE_BRAS)
+    if (membre === 'pied' || membre === 'genou') this.jambes.couvrir(SUR_LA_JAMBE)
+    const mains: readonly Main[] = DES_DEUX_MAINS.includes(nom) ? ['G', 'D'] : membre === 'main' || membre === 'coude' ? [cote] : []
+    for (const main of mains) this.manches.couvrir(main, SUR_LE_BRAS)
     const trace = place > debut && place < fin
     if (trace) this.suivre(nom)
-    // Un direct file droit dans l'axe de son bras : son trait se voit de côté.
-    if (nom === 'Direct' || nom === 'Air direct') LONG.copy(EN_HAUT)
+    if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
     this.sillage.avancer(trace ? BOUT : null, LONG, large, dt)
   }
 
@@ -150,9 +196,9 @@ export class EffetDesCoups {
     this.prendre(membre, cote)
   }
 
-  private prendre(membre: 'main' | 'pied', cote: 'G' | 'D'): void {
-    const [racine, depasse] = membre === 'main' ? ['avantbras', POING] : ['mollet', PIED]
-    BOUT.setFromMatrixPosition(this.perso.os(membre + cote).matrixWorld)
+  private prendre(membre: Membre, cote: 'G' | 'D'): void {
+    const [bout, racine, depasse] = MEMBRES[membre]
+    BOUT.setFromMatrixPosition(this.perso.os(bout + cote).matrixWorld)
     LONG.setFromMatrixPosition(this.perso.os(racine + cote).matrixWorld).subVectors(BOUT, LONG).normalize()
     BOUT.addScaledVector(LONG, depasse)
   }

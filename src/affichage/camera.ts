@@ -67,7 +67,7 @@ const COUP_DU_RAIL = 0.4
 
 /** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
-const EN_COMBAT = ['coup', 'esquive', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'esquive', 'encaisser']
 
 /** Un coup fait trembler l'image : de combien, en mètres, et à quelle vitesse ça se calme. */
 const [TREMBLE, SE_CALME] = [0.075, 9]

@@ -19,7 +19,7 @@ export const encaisser: Mouvement = {
   commencer(jeu) {
     jeu.elan = jeu.bonds = jeu.verrou = 0
     jeu.combat.demande = 0
-    jeu.combat.depuisCoup = Infinity
+    jeu.combat.enchainement.depuis = Infinity
     jeu.corps.filer(jeu.corps.cap + Math.PI, POUSSE)
   },
 

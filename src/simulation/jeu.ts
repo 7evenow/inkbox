@@ -88,8 +88,12 @@ export type Evenement =
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
-  /** Un mannequin s'écrase au sol à cette vitesse, ou éclate contre un mur. */
-  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; mur: boolean; choc: number }
+  /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
+  | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
+  /** Lancé au fouet, un mannequin en renverse un autre. */
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
+  /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
+  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */

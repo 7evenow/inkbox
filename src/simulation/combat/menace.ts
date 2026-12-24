@@ -11,6 +11,8 @@ const [LOIN, A_SA_HAUTEUR] = [6, 1]
 const [ATTEINT, DEVANT, PAR_DESSOUS] = [1.75, 0.9, 1.1]
 /** Un temps mort qui varie de cette part : on ne peut pas compter dans sa tête. */
 const VARIE = 0.35
+/** Celui qui a paré tant de coups de suite riposte. */
+const RIPOSTE = 3
 /** Touché, il a au moins ce temps-là pour se reprendre, en secondes. */
 const REPIT = 1.6
 /** Esquiver sert dans un combat : quelqu'un debout, à cette distance. */
@@ -45,6 +47,11 @@ export class Menace {
     return this.colere > 0 && this.plusProche(jeu, AUTOUR) !== null
   }
 
+  /** En colère, celui qui voit venir le premier coup se couvre, une fois sur tant. Celui qui se prépare à frapper n'y pense pas. */
+  seCouvre({ reglages }: Jeu, cible: Mannequin): boolean {
+    return this.colere > 0 && cible.etat === 'garde' && this.tirage() * 100 < reglages.combat.parade
+  }
+
   /** L'adversaire debout le plus proche. */
   plusProche({ corps, combat }: Jeu, loin = Infinity): Mannequin | null {
     let choix: Mannequin | null = null
@@ -64,19 +71,26 @@ export class Menace {
     const { attaquant } = this
     if (attaquant?.tape) this.porter(jeu, attaquant)
     else if (attaquant && attaquant.avantLeCoup === Infinity) this.attaquant = null
-    else if (!attaquant && this.colere > 0 && this.attente <= 0) this.lancer(jeu)
+    else if (!attaquant && this.colere > 0) this.lancer(jeu)
   }
 
   private lancer(jeu: Jeu): void {
-    const { attaque, signe } = jeu.reglages.combat
-    if (attaque === 0 || !jeu.corps.auSol) return
+    if (jeu.reglages.combat.attaque === 0 || !jeu.corps.auSol) return
+    const las = jeu.combat.mannequins.find(({ etat, pares, arret }) => etat === 'couvert' && pares >= RIPOSTE && arret <= 0)
+    if (las) return this.designer(jeu, las)
+    if (this.attente > 0) return
     const prets = jeu.combat.mannequins.filter((mannequin) => mannequin.etat === 'garde' && this.aPortee(jeu, mannequin, LOIN, A_SA_HAUTEUR) && libre(jeu, mannequin))
     if (prets.length === 0) return
     // Plutôt un autre que celui qu'il frappe.
     const autres = prets.filter((mannequin) => mannequin !== jeu.combat.frappe.cible)
     const choix = autres.length > 0 ? autres : prets
-    this.attaquant = choix[Math.floor(this.tirage() * choix.length)]!
-    this.attaquant.attaquer(signe)
+    this.designer(jeu, choix[Math.floor(this.tirage() * choix.length)]!)
+  }
+
+  private designer(jeu: Jeu, attaquant: Mannequin): void {
+    const { attaque, signe } = jeu.reglages.combat
+    this.attaquant = attaquant
+    attaquant.attaquer(signe)
     this.attendre(attaque + signe)
     jeu.signaler({ nom: 'menace' })
   }

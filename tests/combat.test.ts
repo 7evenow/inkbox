@@ -13,6 +13,13 @@ function face(places: readonly (readonly [devant: number, gauche?: number])[], .
   return robot
 }
 
+/** Les mêmes, qui ne se défendent jamais. */
+function calme(places: Parameters<typeof face>[0], ...elements: Element[]): Robot {
+  const robot = face(places, ...elements)
+  Object.assign(robot.reglages.combat, { attaque: 0, parade: 0 })
+  return robot
+}
+
 /** Presse la touche, attend que le coup soit fini, et rend les coups donnés et ce qu'ils ont touché. */
 function taper(robot: Robot, fois: number): { coups: string[]; touches: string[] } {
   const { jeu } = robot
@@ -48,29 +55,80 @@ function soulever(robot: Robot): void {
 const seul = ({ jeu }: Robot): Mannequin => jeu.combat.mannequins[0]!
 
 describe('le combat', () => {
-  it('file vers le mannequin et enchaîne trois coups, le dernier l’envoie au loin', () => {
-    const robot = face([[5]])
-    const { coups, touches } = taper(robot, 3)
-    expect(coups).toEqual(['Direct', 'Crochet', 'Retourne'])
+  it('file vers le mannequin et enchaîne trois coups, puis le finit d’un salto', () => {
+    const robot = face([[3]])
+    const { coups, touches } = taper(robot, 4)
+    expect(coups).toEqual(['Direct', 'Crochet', 'Genou', 'Salto marteau'])
     expect(touches).toEqual(coups)
-    const parti = seul(robot).z
-    robot.jusqua(() => seul(robot).etat === 'écrasé', 2)
-    expect(seul(robot).z - parti).toBeGreaterThan(3)
+    expect(robot.jusqua(() => seul(robot).etat === 'écrasé', 2)).toBeLessThan(0.1)
   })
 
   it('l’atteint vite, même de loin, et s’arrête à portée de poing', () => {
     const robot = face([[6.5]])
     robot.jeu.demanderFrappe()
     expect(robot.jusqua(() => robot.jeu.combat.frappe.touche && robot.jeu.mouvement === 'coup', 1)).toBeLessThan(0.3)
-    expect(seul(robot).z - robot.corps.z).toBeCloseTo(1.23, 1)
+    expect(robot.jeu.combat.frappe.coup.nom).toBe('Genou saute')
+    expect(seul(robot).z - robot.corps.z).toBeCloseTo(0.83, 1)
   })
 
-  it('reprend au premier coup quand il a attendu', () => {
-    const robot = face([[2]])
-    robot.reglages.combat.attaque = 0
-    expect(taper(robot, 1).coups).toEqual(['Direct'])
+  it('quand il a attendu, il recommence avec une autre suite', () => {
+    const robot = calme([[2]])
+    expect(taper(robot, 2).coups).toEqual(['Direct', 'Crochet'])
     robot.jouer(1.5)
-    expect(taper(robot, 1).coups).toEqual(['Direct'])
+    expect(taper(robot, 3).coups).toEqual(['Direct', 'Revers', 'Pied'])
+  })
+
+  it('varie les fins', () => {
+    const robot = calme([[2]])
+    const fins = [1, 2, 3].map(() => {
+      const { touches } = taper(robot, 4)
+      robot.jusqua(() => seul(robot).etat === 'défait', 3)
+      robot.jusqua(() => seul(robot).etat === 'garde', 5)
+      robot.corps.placer(0, 0, 0, 0)
+      return touches[3]
+    })
+    expect(fins).toEqual(['Salto marteau', 'Retourne', 'Appui'])
+  })
+
+  it('frappe du coude celui qui est dans son dos', () => {
+    const robot = calme([[2], [-1.6]])
+    robot.jeu.diriger(0, -1)
+    robot.jeu.demanderFrappe()
+    robot.pas()
+    expect(robot.jeu.combat.frappe.coup.nom).toBe('Coude')
+    expect(robot.jeu.combat.frappe.cible).toBe(robot.jeu.combat.mannequins[1])
+    robot.jeu.diriger(0, 0)
+    robot.jusqua(() => robot.jeu.combat.mannequins[1]!.etat === 'encaisse', 1)
+  })
+
+  it('entouré, il finit par un balayage qui les fait tous tomber', () => {
+    const robot = calme([[2], [2.4, 1.3]])
+    expect(taper(robot, 4).touches[3]).toBe('Balayage')
+    expect(robot.jeu.combat.mannequins.map(({ etat }) => etat)).toEqual(['fauché', 'fauché'])
+    robot.jusqua(() => robot.jeu.combat.mannequins.every(({ etat }) => etat === 'écrasé'), 1)
+  })
+
+  it('un mur derrière l’autre : il l’y pousse, et l’autre glisse jusqu’au sol', () => {
+    const mur: Element = { forme: 'boite', x: 0, y: 0, z: 6.5, largeur: 8, hauteur: 4, profondeur: 1, matiere: 'mur' }
+    const robot = calme([[2]], mur)
+    expect(taper(robot, 4).touches[3]).toBe('Repousse')
+    robot.jusqua(() => seul(robot).etat === 'plaqué', 1)
+    robot.jusqua(() => seul(robot).etat === 'défait', 1.5)
+    expect(seul(robot).y).toBeCloseTo(0, 2)
+    expect(6 - seul(robot).z).toBeCloseTo(0.24, 1)
+  })
+
+  it('un autre plus loin : il finit au fouet, et les jette l’un sur l’autre', () => {
+    const robot = calme([[2], [2, 6]])
+    expect(taper(robot, 3).touches).toHaveLength(3)
+    robot.jeu.demanderFrappe()
+    robot.jusqua(() => robot.jeu.mouvement === 'lasso', 1)
+    const [lance, autre] = robot.jeu.combat.mannequins
+    robot.jusqua(() => lance!.lance, 1.2)
+    robot.jusqua(() => autre!.etat === 'projeté', 0.6)
+    robot.jusqua(() => robot.jeu.mouvement === 'course', 0.6)
+    robot.jusqua(() => lance!.etat === 'écrasé' || lance!.etat === 'défait', 1)
+    robot.jusqua(() => autre!.etat === 'écrasé' || autre!.etat === 'défait', 1)
   })
 
   it('touche gardée, l’envoie en l’air, l’y suit, et l’écrase au sol', () => {
@@ -138,7 +196,7 @@ describe('le combat', () => {
 
   it('défait, un mannequin se reforme à sa place', () => {
     const robot = face([[2]])
-    taper(robot, 3)
+    taper(robot, 4)
     robot.jusqua(() => seul(robot).etat === 'défait', 3)
     robot.jusqua(() => seul(robot).etat === 'garde', 5)
     expect([seul(robot).x, seul(robot).y, seul(robot).z]).toEqual([0, 0, 2])
@@ -219,6 +277,39 @@ describe('la défense', () => {
     if (z > 0) expect(Math.sin(robot.corps.cap - lui.cap)).toBeCloseTo(0, 0)
   })
 
+  it('en colère, il se couvre : le coup s’arrête sur ses bras', () => {
+    const robot = calme([[2]])
+    taper(robot, 1)
+    robot.jouer(1)
+    robot.reglages.combat.parade = 100
+    expect(taper(robot, 3).touches).toEqual([])
+    expect(seul(robot).etat).toBe('couvert')
+    expect(noms(robot)).not.toContain('mannequin écrasé')
+    robot.jouer(2)
+    expect(seul(robot).etat).toBe('garde')
+  })
+
+  it('à force de parer, il riposte', () => {
+    const robot = calme([[2]])
+    taper(robot, 1)
+    robot.jouer(1)
+    Object.assign(robot.reglages.combat, { parade: 100, attaque: 8 })
+    taper(robot, 3)
+    robot.jusqua(() => robot.jeu.combat.menace.attaquant === seul(robot), 0.5)
+  })
+
+  it('le coup gardé ouvre sa garde sans le soulever, et le suivant le finit', () => {
+    const robot = calme([[2]])
+    taper(robot, 1)
+    robot.jouer(1)
+    robot.reglages.combat.parade = 100
+    soulever(robot)
+    expect(seul(robot).etat).toBe('ouvert')
+    robot.jouer(0.3)
+    expect([seul(robot).y, robot.corps.y]).toEqual([0, 0])
+    expect(taper(robot, 1).touches).toEqual(['Salto marteau'])
+  })
+
   it('au dernier moment, l’autre reste sonné, et le coup suivant l’envoie au loin', () => {
     const robot = face([[2]])
     provoquer(robot)
@@ -226,7 +317,7 @@ describe('la défense', () => {
     robot.jeu.demanderGlisse()
     robot.jusqua(() => seul(robot).etat === 'sonné', 1)
     robot.jusqua(() => robot.jeu.mouvement === 'course', 1)
-    expect(taper(robot, 1).touches).toEqual(['Retourne'])
+    expect(taper(robot, 1).touches).toEqual(['Salto marteau'])
   })
 
   it('après une esquive parfaite, il vise celui qui est sonné, même si un autre est plus près', () => {
@@ -240,7 +331,6 @@ describe('la défense', () => {
     robot.jeu.demanderFrappe()
     robot.pas()
     expect(robot.jeu.combat.frappe.cible).toBe(attaquant)
-    expect(robot.jeu.combat.frappe.coup.nom).toBe('Retourne')
   })
 
   it('deux mannequins ne restent pas l’un dans l’autre', () => {

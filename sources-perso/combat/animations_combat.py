@@ -15,9 +15,16 @@ def plus(P, **r):
     return ajoute(P, **pose(r))
 
 
+# En garde, le pied gauche devant, bas sur ses jambes, prêt à repartir
+GARDE = pose(depl=[0, 10, -74], bassin=[12, 0, -20], dos=[8, 0, -4], torse=[10, 0, -14], tete=[-16, 0, 36], poing=1,
+             pasG=[70, 118, 68], planteG=[0, 10, 0], pasD=[84, -130, 82], planteD=[16, 34, 0],
+             brasG=[-52, 22, 10], coudeG=92, brasD=[-14, 24, 0], coudeD=122)
+
+
 def clips():
     """nom -> (fonction u → pose, durée en s, boucle ?, vent en m/s)"""
     C = {}
+    garde = GARDE
 
     def ajout(nom, duree, suite, boucle=False, vent=0, tendu=False):
         fn = cles(suite, boucle, duree, tendu)
@@ -25,11 +32,6 @@ def clips():
         C[nom] = fn, duree, boucle, vent
 
     # ---------------------------------------------------------------- au sol
-    # En garde, le pied gauche devant, bas sur ses jambes, prêt à repartir
-    garde = pose(depl=[0, 10, -74], bassin=[12, 0, -20], dos=[8, 0, -4], torse=[10, 0, -14], tete=[-16, 0, 36], poing=1,
-                 pasG=[70, 118, 68], planteG=[0, 10, 0], pasD=[84, -130, 82], planteD=[16, 34, 0],
-                 brasG=[-52, 22, 10], coudeG=92, brasD=[-14, 24, 0], coudeD=122)
-
     # Il attend son moment : il danse d'un pied sur l'autre, les épaules vivantes
     ajout("Garde", 1.1, [
         (0, garde),
