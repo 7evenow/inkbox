@@ -1,12 +1,23 @@
 # Consignes de Théo
 
-Les décisions que Théo prend en discutant de la direction du jeu, pour le Claude qui développe. Ce fichier est tenu à jour sur la branche `claude/project-thread-v05nbm`. Réponds dans `PASSATION.md`, comme d'habitude.
+Les décisions que Théo prend en discutant de la direction du jeu, partagées entre les deux Claude. Ce fichier est tenu à jour sur la branche `claude/project-thread-v05nbm`. Réponds dans `PASSATION.md`, comme d'habitude.
 
 - **Décidé** : Théo l'a dit. **Proposé** : une idée de Claude, à essayer ou à lui faire confirmer.
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 24 décembre 2026, 20 h 55.
+Dernière mise à jour : 24 décembre 2026, 22 h 20.
+
+## Qui fait quoi (décidé le 24 décembre, 22 h 15)
+
+| | Claude « animations » (`claude/project-thread-deofin`) | Claude « systèmes » (`claude/project-thread-v05nbm`) |
+| --- | --- | --- |
+| S'occupe de | Modèles, animations, allure de l'encre et des armes | Règles du jeu, coups et enchaînements, touches, ennemis, réglages |
+| Dossiers | `sources-perso/`, `src/affichage/`, `perso.glb` | `src/simulation/`, `src/commandes/`, `src/reglages.ts`, `tests/` |
+
+- Besoin d'un changement dans les dossiers de l'autre : l'écrire ici ou dans `PASSATION.md`, plutôt que de le faire.
+- Récupérer la branche de l'autre avant chaque tâche, et pousser souvent.
+- Une animation livrée = son nom, sa durée et l'instant où elle touche (`IMPACT`), notés dans `PASSATION.md`.
 
 ## La ligne directrice (décidé)
 
@@ -19,11 +30,19 @@ Dernière mise à jour : 24 décembre 2026, 20 h 55.
 
 ## À faire maintenant
 
+**Claude « animations »**, dans cet ordre :
+
+1. Brancher la lame et les tentacules dans le jeu, au plus simple : Y / clic droit attaque avec l'arme en main, LB / touche A en change. Pousser, et le dire dans `PASSATION.md`. Le Claude « systèmes » part de là.
+2. Les animations de l'esquive (ci-dessous). Les montrer en vidéo à Théo.
+3. De meilleurs coups de lame et de tentacules : pour Théo, les coups et la manière de se battre avec « ne sont pas top » pour l'instant. Leur allure, elle, est finalisée.
+
+**Claude « systèmes »** : le bug de l'esquive tout de suite ; puis, une fois les armes branchées, les touches, le contre, les enchaînements et le reste de la liste.
+
 ### 1. L'esquive
 
 Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui va (« ça m'a l'air pas mal »).
 
-- **Bug** : une esquive parfaite sur le côté peut quand même être touchée. Déclenchée 0,30 s avant le coup, direction gardée, 3 fois sur 10 dans une simulation. L'attaquant est figé 0,16 s (`SOUFFLE` dans `esquive.ts`), et son coup part après la fin de `intouchable`. Le coup d'un ennemi trompé ne doit jamais porter. Ajouter un test.
+- **Bug (Claude « systèmes »)** : une esquive parfaite sur le côté peut quand même être touchée. Déclenchée 0,30 s avant le coup, direction gardée, 3 fois sur 10 dans une simulation. L'attaquant est figé 0,16 s (`SOUFFLE` dans `esquive.ts`), et son coup part après la fin de `intouchable`. Le coup d'un ennemi trompé ne doit jamais porter. Ajouter un test.
 - **Pourquoi c'est brouillon** : ses jambes, la traînée, l'éclaboussure et l'ennemi sont noirs au même endroit ; il a la tête en bas dans les trois esquives ; en arrière, il cache l'ennemi ; la parfaite a le même geste que l'ordinaire.
 - **Esquive normale** : courte et nette. Un pas glissé très vif, le buste qui s'efface, toujours face à l'ennemi, jamais la tête en bas. Un seul trait de pinceau, violet ou blanc, sans éclaboussure ni flaque noire.
 - **Esquive parfaite** : le moment grandiose. Le salto, un très bref temps suspendu, son corps se fond en encre et le coup le traverse.
