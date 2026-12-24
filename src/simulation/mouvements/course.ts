@@ -1,12 +1,14 @@
-import { angleCourt, approcher, borner, enRadians, melanger, palier } from '../../commun/maths'
+import { angleCourt, approcher, borner, enRadians, melanger } from '../../commun/maths'
 import type { Jeu } from '../jeu'
-import { freiner, perdreElan, PETITE_VITESSE, pivoter, suivreLeSol } from './au-sol'
+import { freiner, perdreElan, PETITE_VITESSE, pivoter, routeVoulue, suivreLeSol } from './au-sol'
 import type { Mouvement } from './contrat'
 
 /** Gain de vitesse entre la croisière et la vitesse lancée, en m/s². */
 const POUSSEE_ELAN = 9
 /** Perte de vitesse quand le manche n'est plus poussé à fond, en m/s². */
 const RETENUE = 7
+/** Bien plus vite que sa course normale, il freine plus fort d'autant pour s'arrêter. */
+const FREINE_L_ENCRE = 2.2
 
 /** Courir, tourner, s'arrêter. */
 export const course: Mouvement = {
@@ -24,19 +26,9 @@ export const course: Mouvement = {
 }
 
 function courir(jeu: Jeu, dt: number): void {
-  const { corps, ordres } = jeu
+  const { corps } = jeu
   const regles = jeu.reglages.course
-  let { x, z, force } = ordres
-
-  // Contre un mur, il le longe au lieu de pousser dedans.
-  const versLeMur = corps.auMur ? -(x * corps.murX + z * corps.murZ) : 0
-  if (versLeMur > 0) {
-    x += corps.murX * versLeMur
-    z += corps.murZ * versLeMur
-    force *= palier(0.05, 0.6, Math.hypot(x, z))
-  }
-
-  const voulu = Math.hypot(x, z) > 1e-3 ? Math.atan2(x, z) : corps.cap
+  const { voulu, force } = routeVoulue(jeu)
   let vitesse = corps.vitesse
   let direction = vitesse > PETITE_VITESSE ? corps.direction : voulu
 
@@ -60,7 +52,9 @@ function courir(jeu: Jeu, dt: number): void {
     vitesse = Math.min(but, vitesse + poussee * dt)
   } else {
     // Au-dessus de sa vitesse lancée, il ralentit à peine. S'il en demande moins, il se range plus vite.
-    vitesse = Math.max(but, vitesse - (aFond ? regles.usure : RETENUE) * dt)
+    // Sorti de sa course d'encre, il revient plus vite à la sienne.
+    const usure = vitesse > regles.record ? jeu.reglages.pouvoirs.encreFrein : regles.usure
+    vitesse = Math.max(but, vitesse - (aFond ? usure : Math.max(usure, RETENUE)) * dt)
   }
 
   corps.filer(direction, vitesse)
@@ -69,5 +63,7 @@ function courir(jeu: Jeu, dt: number): void {
 
 function ralentir(jeu: Jeu, dt: number): void {
   // Les derniers mètres se freinent un peu plus fort : l'arrêt est net.
-  freiner(jeu, jeu.reglages.course.freinage * (jeu.corps.vitesse > 3 ? 1 : 1.25), dt)
+  const { freinage, record } = jeu.reglages.course
+  const { vitesse } = jeu.corps
+  freiner(jeu, freinage * (vitesse > record ? FREINE_L_ENCRE : vitesse > 3 ? 1 : 1.25), dt)
 }

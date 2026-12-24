@@ -1,0 +1,559 @@
+"""Animations du perso : poses clés, pieds calés au sol, et pièces souples qui suivent avec du retard.
+
+Repère : X vers la gauche du perso (côté G), -Y vers l'avant, Z vers le haut, en pixels du dessin, origine au sol.
+Une pose est un dictionnaire de réglages (voir NEUTRE). Angles en degrés :
+  membres = [tangage (négatif : vers l'avant), écart (positif : vers l'extérieur), tour (positif : vers l'extérieur)]
+  tronc   = [penché en avant, penché de côté, tour sur soi]
+"""
+import math
+
+import numpy as np
+from scipy.interpolate import CubicSpline, PchipInterpolator
+
+IPS = 60
+COTES = (("G", 1), ("D", -1))
+NEUTRE = {"depl": [0, 0, 0], "bassin": [0, 0, 0], "dos": [0, 0, 0], "torse": [0, 0, 0], "tete": [0, 0, 0], "sol": [0], "serre": [0]}
+for _c, _ in COTES:
+    NEUTRE |= {f"bras{_c}": [2, 7, 0], f"coude{_c}": [14], f"main{_c}": [0, 0, 0], f"poing{_c}": [.35], f"epaule{_c}": [0, 0],      # bras
+               f"cuisse{_c}": [0, 3, 0], f"genou{_c}": [6], f"pied{_c}": [0, 0, 0],                          # jambe libre
+               f"pas{_c}": [84, 0, 68], f"plante{_c}": [0, 9, 0], f"cale{_c}": [1],                          # jambe calée : cheville (côté, avant, haut)
+               f"aile{_c}": [0, 0, 0, 0]}                                                                    # lever, repli, lever du bout, repli du bout
+LIBRE = {"caleG": 0, "caleD": 0}
+
+
+# ------------------------------------------------------------------ rotations
+def rx(a):
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+
+
+def ry(a):
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+
+
+def rz(a):
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def unit(v):
+    return v / max(np.linalg.norm(v), 1e-9)
+
+
+def aligner(a, b):
+    """Plus petite rotation qui amène la direction a sur b."""
+    a, b = unit(a), unit(b)
+    v, c = np.cross(a, b), float(a @ b)
+    if c < -.9999:
+        return rx(180)
+    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + c)
+
+
+def quat(R):
+    from mathutils import Matrix
+    return np.array(Matrix(R.tolist()).to_quaternion())
+
+
+def melange(A, B, t):
+    from mathutils import Matrix
+    if t <= 0:
+        return A
+    if t >= 1:
+        return B
+    q = Matrix(A.tolist()).to_quaternion().slerp(Matrix(B.tolist()).to_quaternion(), t)
+    return np.array(q.to_matrix())
+
+
+# ------------------------------------------------------------------ poses et clips
+DOUBLES = ("bras", "coude", "main", "poing", "epaule", "cuisse", "genou", "pied", "pas", "plante", "cale", "aile")
+
+
+def pose(*bases, **r):
+    """Fusionne des poses ; un réglage sans côté (« bras ») vaut pour les deux, sauf si le côté est précisé (« brasG »)."""
+    P = {}
+    for b in (*bases, r):
+        P |= {k + c: v for k, v in b.items() if k in DOUBLES for c, _ in COTES}
+        P |= {k: v for k, v in b.items() if k not in DOUBLES}
+    return P
+
+
+def complet(P):
+    r = {}
+    for k, v in NEUTRE.items():
+        x = np.atleast_1d(np.array(P.get(k, v), float))
+        r[k] = np.r_[x, np.zeros(len(v) - len(x))]
+    return r
+
+
+def miroir(P):
+    r = {}
+    for k, v in P.items():
+        if k[-1] in "GD" and k[:-1] + "G" in NEUTRE:
+            r[k[:-1] + ("D" if k[-1] == "G" else "G")] = v
+        elif k in ("bassin", "dos", "torse", "tete"):
+            v = np.r_[np.array(v, float), np.zeros(3 - len(v))]
+            r[k] = v * [1, -1, -1]
+        elif k == "depl":
+            r[k] = np.array(v, float) * [-1, 1, 1]
+        else:
+            r[k] = v
+    return r
+
+
+RETARD = {"tete": .035, "mainG": .05, "mainD": .05, "coudeG": .025, "coudeD": .025, "torse": .012}
+
+
+def cles(suite, boucle, duree, tendu=False):
+    """Passe une courbe douce par les poses clés ; tête, coudes et mains suivent avec un léger retard."""
+    t = np.array([k for k, _ in suite], float)
+    P = [complet(p) for _, p in suite]
+    f = {}
+    for k in NEUTRE:
+        y = np.array([p[k] for p in P])
+        if boucle:
+            f[k] = CubicSpline(np.r_[t, t[0] + 1], np.vstack([y, y[:1]]), bc_type="periodic") if not tendu else \
+                PchipInterpolator(np.r_[t[-1] - 1, t, t[0] + 1, t[1] + 1], np.vstack([y[-1:], y, y[:2]]))
+        else:
+            f[k] = PchipInterpolator(t, y)
+
+    def fn(u):
+        r = {}
+        for k, g in f.items():
+            v = u - RETARD.get(k, 0) / duree
+            r[k] = np.array(g(v % 1 if boucle else min(1, max(0, v))))
+        return r
+    return fn
+
+
+def appui(avance, tangage):
+    """Cheville d'un pied posé : il pivote sur la pointe quand le talon se lève, sur le talon quand la pointe se lève."""
+    c, s = math.cos(math.radians(tangage)), math.sin(math.radians(tangage))
+    p = 95 if tangage > 0 else -50
+    return avance + p - p * c + 68 * s, 68 * c + p * s
+
+
+def foulee(depart, longueur, tenue, tangages, vol, cote):
+    """Trajet périodique d'une cheville : appui à vitesse constante (aucun glissement), puis retour en l'air."""
+    ta, pa = np.array(tangages).T
+    pit = PchipInterpolator(ta * tenue, pa)
+    n = 9
+    pts = []
+    for u in np.linspace(0, tenue, n):
+        a, h = appui(depart - longueur * u / tenue, float(pit(u)))
+        pts.append((u, a, h, float(pit(u)), cote[0]))
+    pts += [(u, a, h, p, cote[1]) for u, a, h, p in vol]
+    pts = np.array(pts)
+    c = CubicSpline(np.r_[pts[:, 0], 1], np.vstack([pts[:, 1:], pts[:1, 1:]]), bc_type="periodic")
+
+    def fn(u):
+        u %= 1
+        if u <= tenue:
+            p = float(pit(u))
+            a, h = appui(depart - longueur * u / tenue, p)
+            return np.array([a, h, p, c(u)[3]])
+        return np.array(c(u))
+    return fn
+
+
+def allure(f, bras, coude, corps, avance=0.0, souple=0.0):
+    """Marche et course : jambe G posée à u = 0, D à u = .5 ; bras opposés.
+    `souple` : l'épaule part d'abord, puis le bras, le coude, le poignet ; le poing dessine un huit au lieu d'un aller-retour."""
+    def fn(u):
+        P = complet(pose(**corps(u)))
+        for c, d in (("G", 0), ("D", .5)):
+            a, h, p, x = f(u + d)
+            P["pas" + c], P["plante" + c] = np.array([x, a, h]), np.array([p, 6, 0])
+
+            def onde(retard):
+                w = 2 * math.pi * (u + d + avance - retard)
+                return math.cos(w + .42 * souple * math.sin(w))       # reste un peu devant, fouette vers l'arrière
+            v = 2 * math.pi * (u + d + avance)
+            k = onde(.04)
+            P["bras" + c] = np.array(bras(k), float) + souple * np.array([0, 5 * math.cos(2 * v + .5), 9 * math.sin(v)])
+            P["coude" + c] = np.array([coude(onde(.09 + .05 * souple)) + 9 * souple * math.cos(2 * v - 1.1)], float)
+            P["main" + c] = np.array([(8 + 18 * souple) * onde(.2 + .04 * souple), 0, 8 * souple * math.sin(v - 1)])
+            P["epaule" + c] = souple * np.array([-13 * onde(-.02), 4 + 6 * math.cos(2 * v + .9)])
+        return P
+    return fn
+
+
+TAU = 2 * math.pi
+
+
+def marche():
+    f = foulee(118, 268, .6, [(0, -20), (.13, 0), (.55, 0), (.8, 18), (1, 46)],
+               [(.68, -112, 168, 58), (.8, 28, 128, 22), (.92, 138, 100, -16)], (56, 62))
+
+    def corps(u):
+        c, s = math.cos(TAU * u), math.sin(TAU * u)
+        return dict(depl=[13 * math.sin(TAU * (u + .02)), 4 * math.cos(2 * TAU * u), -17 - 11 * math.cos(2 * TAU * (u - .04))],
+                    bassin=[3, 4.5 * math.sin(TAU * (u + .03)), -9 * c], dos=[2, -3 * s, 6 * c],
+                    torse=[2 + 1.5 * math.cos(2 * TAU * (u - .1)), -4 * s, 12 * c], tete=[-3 + 3.5 * math.cos(2 * TAU * (u - .16)), 3 * s, -8 * c], poing=.55, serre=.2)
+    return allure(f, lambda k: [4 + 27 * k, 9, -6], lambda k: 26 - 15 * k, corps, 0, .4)
+
+
+def course(dur=.54, tenue=.27, avant=130, long=318, penche=1.0, haut=1.0, elan=1.0):
+    f = foulee(avant, long, tenue, [(0, -9), (.2, 0), (.5, 0), (.75, 20), (1, 48)],
+               [(tenue + .07, -224 * haut, 196, 78), (tenue + .2, -140, 268 * haut, 88), (tenue + .33, 26, 262 * haut, 52),
+                (tenue + .47, 168 * haut, 208, 4), (.92, 178 * haut, 118, -14)], (40, 50))
+    m = tenue * .45
+
+    def corps(u):
+        c, s = math.cos(TAU * (u + .06)), math.sin(TAU * u)
+        w = math.cos(2 * TAU * (u - m))
+        return dict(depl=[5 * s, 0, -14 - 23 * w], bassin=[9 * penche + 2 * w, 4 * s, -13 * c], dos=[7 * penche + 2 * w, -2 * s, 8 * c],
+                    torse=[7 * penche + 2.5 * math.cos(2 * TAU * (u - m - .05)), -3 * s, 18 * math.cos(TAU * (u + .02))],
+                    tete=[-17 * penche - 4 * math.cos(2 * TAU * (u - m - .08)), 2 * s, -12 * math.cos(TAU * (u - .01))], poing=.78, serre=.6, aile=[18, 62, 8, 30])
+    return allure(f, lambda k: [10 + 52 * elan * k, 25 + 5 * k, 7 - 13 * k], lambda k: 82 - 24 * k, corps, .1, 1.0)
+
+
+# Poses réutilisées
+DEBOUT = pose(depl=[-17, 0, -15], bassin=[0, -4.5, 6], dos=[1, 3, -2], torse=[2, 3.5, -5], tete=[2, -5, 3], brasG=[5, 9, -4], brasD=[-1, 12, -6], coudeG=16, coudeD=22,
+              pasG=[98, 26, 68], planteG=[0, 24, 0], pasD=[74, -10, 68], planteD=[0, 10, 0], poing=.42)
+ACCROUPI = pose(depl=[0, -26, -150], bassin=[26, 0, 0], dos=[14, 0, 0], torse=[12, 0, 0], tete=[-34, 0, 0], bras=[42, 16, 0], coude=28, pas=[88, 6, 68], plante=[0, 14, 0], poing=.7)
+GROUPE = pose(LIBRE, cuisse=[-126, 6, 0], genou=128, pied=[12], dos=[30], torse=[30], tete=[34], bras=[-58, 6, -8], coude=84, poing=.9)
+RECEPTION = pose(depl=[0, -30, -178], bassin=[34, 0, 0], dos=[16], torse=[12], tete=[-32], bras=[-34, 48, 0], coude=34, pas=[104, 10, 68], plante=[0, 22, 0], poing=.2)
+
+
+def ajoute(P, **r):
+    q = dict(P)
+    for k, v in r.items():
+        a, b = np.atleast_1d(np.array(q.get(k, NEUTRE[k]), float)), np.atleast_1d(np.array(v, float))
+        n = max(len(a), len(b))
+        q[k] = np.r_[a, np.zeros(n - len(a))] + np.r_[b, np.zeros(n - len(b))]
+    return q
+
+
+def clips():
+    """nom -> (fonction u → pose, durée en s, boucle ?, vitesse d'avance en m/s)"""
+    C = {}
+
+    def ajout(nom, duree, suite, boucle=False, vitesse=0, tendu=False):
+        C[nom] = suite if callable(suite) else cles(suite, boucle, duree, tendu), duree, boucle, vitesse
+    ech = 1.70 / 948
+    I = DEBOUT
+    # au repos il marque le rythme : hanches, épaules et tête ne tombent pas en même temps
+    ajout("Repos", 2.8, [(0, I), (.25, ajoute(I, depl=[1, 0, -8], torse=[2, 0, 1], tete=[5, 1, 0], brasG=[2, 1, 0], brasD=[2, 1, 0])),
+                         (.5, ajoute(I, depl=[2, 0, -1], torse=[-2, 0, 1], tete=[-2, 1, 2], brasG=[-1, 2, 0], brasD=[-1, 2, 0], coudeD=4)),
+                         (.75, ajoute(I, depl=[1, 0, -9], torse=[2, -1, 0], tete=[6, 0, 1], brasG=[2, 1, 0], brasD=[2, 1, 0]))], True)
+    pointe = dict(zip(("a", "h"), appui(-34, 32)))
+    B = pose(I, pasG=[92, pointe["a"], pointe["h"]], planteG=[32, 20, 0], depl=[-24, 0, -13])
+    ajout("Attente", 5.2, [(0, I), (.08, ajoute(I, tete=[0, 0, 22], torse=[0, 0, 6])), (.2, ajoute(I, tete=[-4, -4, 48], torse=[0, 0, 14], depl=[-3, 0, 0])),
+                           (.27, ajoute(I, tete=[-3, -4, 46], torse=[0, 0, 13], depl=[-3, 0, -2])), (.4, ajoute(B, tete=[2, 5, -46], torse=[0, 0, -10])),
+                           (.47, ajoute(B, tete=[0, 5, -44], torse=[0, 0, -9])),
+                           (.56, pose(B, depl=[-12, -14, -34], bassin=[6, 0, 0], dos=[8], torse=[10], tete=[14], bras=[-40, 14, -20], coude=86, pasG=[92, 0, 68], planteG=[0, 16, 0])),
+                           (.66, pose(I, depl=[0, 6, 2], bassin=[-6, 0, 0], dos=[-9], torse=[-12], tete=[-18, 0, 0], bras=[-172, 12, 0], coude=16, pas=[78, 0, 68], poing=.95)),
+                           (.77, pose(I, depl=[0, 6, 2], bassin=[-6, 0, 0], dos=[-9, 5, 0], torse=[-13, 9, 0], tete=[-18, 6, 0], bras=[-176, 14, 0], coude=10, pas=[78, 0, 68], poing=1)),
+                           (.88, pose(I, depl=[-10, 0, -28], torse=[9], tete=[11], bras=[-24, 26, 0], coude=30))], True, tendu=True)
+    ajout("Marche", .96, marche(), True, 268 / (.6 * .96) * ech)
+    ajout("Course", .54, course(), True, 318 / (.27 * .54) * ech)
+    ajout("Sprint", .42, course(.42, .25, 128, 332, 1.75, 1.1, 1.2), True, 332 / (.25 * .42) * ech)
+
+    # sauts : on se ramasse, on s'étire, on se groupe, on cherche le sol, on encaisse
+    envol = pose(LIBRE, depl=[0, 30, 30], bassin=[14], dos=[-4], torse=[-6], tete=[-12], brasG=[-150, 14, 0], brasD=[-128, 22, 0], coude=24, cuisseD=[22, 4, 0], genouD=16, piedD=[46],
+                 cuisseG=[-58, 4, 0], genouG=74, piedG=[24], poing=.5)
+    sommet = pose(LIBRE, depl=[0, 0, 330], bassin=[14, 0, -8], dos=[10], torse=[8, 0, 14], tete=[-16, 0, -6], brasG=[-58, 62, 0], brasD=[-20, 82, 0], coudeG=52, coudeD=40, cuisseG=[-104, 10, 0], genouG=106, piedG=[14],
+                  cuisseD=[-34, 8, 0], genouD=92, piedD=[34], poing=.3)
+    tombe = pose(LIBRE, depl=[0, -10, 150], bassin=[4], dos=[8], torse=[6], tete=[6], brasG=[-24, 104, 0], brasD=[-24, 98, 0], coude=26, cuisseG=[-44, 8, 0], genouG=38, piedG=[-4], cuisseD=[-16, 8, 0], genouD=30, piedD=[14], poing=.05)
+    touche = pose(depl=[0, -6, -34], bassin=[10], dos=[8], torse=[6], tete=[0], bras=[-16, 88, 0], coude=22, pas=[92, 8, 68], plante=[0, 14, 0], poing=.05)
+    fin = pose(I, depl=[-10, 0, -34], torse=[8], tete=[2], bras=[8, 20, 0], coude=24)
+    ajout("Saut", 1.25, [(0, I), (.15, ACCROUPI), (.2, ajoute(ACCROUPI, depl=[0, 0, -6])), (.3, envol), (.46, sommet), (.6, tombe), (.68, touche), (.76, RECEPTION), (.9, fin), (1, I)])
+    course0 = pose(depl=[0, 0, -34], bassin=[10, 0, -12], dos=[7, 0, 8], torse=[7, 0, 20], tete=[-18, 0, -14], brasG=[56, 16, 6], coudeG=94, brasD=[-48, 9, -30], coudeD=76, poing=1,
+                   pasG=[42, 118, 70], planteG=[-8, 6, 0], pasD=[50, -200, 210], planteD=[84, 6, 0], serre=.6)
+    ajout("Saut en course", .86, [(0, course0), (.1, pose(course0, depl=[0, 10, -58], pasG=[42, 0, 68], planteG=[0, 6, 0], pasD=[50, -40, 258], planteD=[70, 6, 0], brasG=[20, 16, 0], brasD=[-8, 12, 0])),
+                                  (.22, pose(LIBRE, depl=[0, 40, 70], bassin=[12, 0, 8], dos=[-2], torse=[0, 0, -16], tete=[-14, 0, 6], brasG=[-104, 20, 0], coudeG=58, brasD=[48, 34, 0], coudeD=50, cuisseG=[34, 4, 0], genouG=18, piedG=[48],
+                                             cuisseD=[-96, 4, 0], genouD=92, piedD=[8], poing=.7)),
+                                  (.44, pose(LIBRE, depl=[0, 20, 300], bassin=[14, 0, 10], dos=[6], torse=[6, 0, -18], tete=[-16, 0, 8], brasG=[-62, 58, 0], coudeG=30, brasD=[30, 78, 0], coudeD=30, cuisseG=[24, 6, 0], genouG=78, piedG=[40],
+                                             cuisseD=[-92, 6, 0], genouD=36, piedD=[0], poing=.25)),
+                                  (.68, pose(LIBRE, depl=[0, 0, 150], bassin=[8, 0, 12], dos=[8], torse=[8, 0, -20], tete=[-6, 0, 8], brasG=[-40, 72, 0], coudeG=36, brasD=[34, 70, 0], coudeD=44, cuisseG=[4, 6, 0], genouG=96, piedG=[34],
+                                             cuisseD=[-50, 4, 0], genouD=16, piedD=[-10], poing=.3)),
+                                  (.82, ajoute(miroir(course0), depl=[0, 0, -16])), (.91, pose(miroir(course0), depl=[0, -4, -86], torse=[16, 0, -10], pasD=[42, 10, 68], planteD=[0, 6, 0], pasG=[50, -120, 262], planteG=[88, 6, 0], brasD=[20, 26, 0], brasG=[-20, 26, 0])),
+                                  (1, pose(miroir(course0), depl=[0, 0, -40], pasD=[42, -110, 78], planteD=[24, 6, 0], pasG=[50, 90, 230], planteG=[30, 6, 0], brasD=[-20, 12, 0], brasG=[20, 12, 0]))], vitesse=4.4)
+    ajout("Chute", .7, [(0, pose(tombe, depl=[0, 0, 60])), (.25, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[-14, 12, 0], brasD=[10, -10, 0], cuisseG=[14, 0, 0], cuisseD=[-14, 0, 0], torse=[0, 4, 0])),
+                        (.5, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[12, 4, 0], brasD=[14, 2, 0], cuisseG=[4, 0, 0], cuisseD=[-4, 0, 0])),
+                        (.75, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[10, -12, 0], brasD=[-14, 12, 0], cuisseG=[-12, 0, 0], cuisseD=[12, 0, 0], torse=[0, -4, 0]))], True)
+    ajout("Atterrissage", .62, [(0, touche), (.2, RECEPTION), (.34, ajoute(RECEPTION, depl=[0, 0, -8])), (.72, fin), (1, I)])
+
+    def tourne(P, a, **r):
+        return ajoute(pose(P, **r), bassin=[a, 0, 0])
+    ajout("Salto", 1.2, [(0, I), (.14, ACCROUPI), (.19, ACCROUPI), (.29, pose(envol, depl=[0, 20, 70], bassin=[34], cuisseG=[-20, 4, 0], genouG=30, brasD=[-150, 14, 0])),
+                         (.38, tourne(GROUPE, 120, depl=[0, 0, 300])), (.48, tourne(GROUPE, 232, depl=[0, 0, 350])), (.57, tourne(GROUPE, 318, depl=[0, 0, 250])),
+                         (.655, tourne(touche, 350, depl=[0, -10, 10])), (.73, tourne(RECEPTION, 360)), (.88, tourne(fin, 360)), (1, tourne(I, 360))])
+    ajout("Salto arriere", 1.2, [(0, I), (.14, ACCROUPI), (.19, ACCROUPI), (.29, pose(envol, depl=[0, -10, 90], bassin=[-34], torse=[-14], tete=[-24], brasG=[-168, 10, 0], brasD=[-168, 10, 0], cuisseG=[8, 4, 0], genouG=20, piedG=[40])),
+                                 (.38, tourne(GROUPE, -122, depl=[0, 0, 310], tete=[-10])), (.48, tourne(GROUPE, -234, depl=[0, 0, 350], tete=[-14])), (.57, tourne(GROUPE, -312, depl=[0, 0, 240], tete=[0])),
+                                 (.655, tourne(touche, -354, depl=[0, 0, 0])), (.73, tourne(RECEPTION, -360)), (.88, tourne(fin, -360)), (1, tourne(I, -360))])
+    vr = pose(LIBRE, cuisseG=[-30, 2, 0], genouG=52, cuisseD=[-4, 2, 0], genouD=24, pied=[34], bras=[-52, 2, -44], coude=112, poing=1, tete=[4])
+    ajout("Vrille", 1.15, [(0, I), (.14, ajoute(ACCROUPI, torse=[0, 0, -34], dos=[0, 0, -12])), (.19, ajoute(ACCROUPI, torse=[0, 0, -38], dos=[0, 0, -14])),
+                           (.29, pose(envol, depl=[0, 10, 80], bassin=[4, 0, 60], torse=[0, 0, 30], brasG=[-90, 60, 0], brasD=[-90, 40, 0])),
+                           (.4, pose(vr, depl=[0, 0, 300], bassin=[-6, 14, 210], torse=[0, 0, 16], tete=[4, 0, 26])), (.5, pose(vr, depl=[0, 0, 330], bassin=[-6, 14, 390], tete=[4, 0, 26])),
+                           (.6, pose(vr, depl=[0, 0, 190], bassin=[0, 6, 580], tete=[4, 0, 20], bras=[-40, 50, 0], coude=60)), (.68, ajoute(touche, bassin=[0, 0, 690], tete=[0, 0, 12])),
+                           (.76, ajoute(RECEPTION, bassin=[0, 0, 720])), (.9, ajoute(fin, bassin=[0, 0, 720])), (1, ajoute(I, bassin=[0, 0, 720]))])
+
+    # au sol : le point le plus bas du corps est ramené sur le sol (« sol »)
+    boule = pose(GROUPE, sol=1, cuisse=[-128, 10, 0], genou=134, tete=[44], dos=[34], torse=[34], bras=[-66, 14, -14], coude=70)
+    plonge = pose(LIBRE, depl=[0, 120, -36], bassin=[74], dos=[4], torse=[2], tete=[-26], bras=[-168, 10, 0], coude=12, cuisseG=[2, 5, 0], genouG=22, cuisseD=[18, 5, 0], genouD=10, pied=[44], poing=0)
+    ajout("Roulade", 1.0, [(0, pose(depl=[0, 0, -52], bassin=[22], dos=[10], torse=[10], tete=[-14], brasG=[46, 22, 0], brasD=[20, 22, 0], coude=50, pasG=[64, 84, 68], pasD=[62, -110, 96], planteD=[24, 6, 0])),
+                           (.1, pose(depl=[0, 46, -128], bassin=[44], dos=[12], torse=[12], tete=[-34], bras=[-50, 18, 0], coude=34, pasG=[64, 20, 74], planteG=[8, 6, 0], pasD=[62, -190, 150], planteD=[60, 6, 0], poing=.2)),
+                           (.24, plonge), (.32, ajoute(plonge, depl=[0, 30, -40], bassin=[16, 0, 0], tete=[14, 0, 0])),
+                           (.42, pose(LIBRE, sol=1, depl=[0, 150, 0], bassin=[116], dos=[22], torse=[26], tete=[46], bras=[-140, 16, 0], coude=52, cuisse=[-50, 6, 0], genou=62, pied=[34], poing=0)),
+                           (.52, ajoute(boule, depl=[0, 130, 0], bassin=[186, 0, 8])), (.62, ajoute(boule, depl=[0, 96, 0], bassin=[250, 0, 8])), (.72, ajoute(boule, depl=[0, 60, 0], bassin=[314, 0, 2])),
+                           (.82, pose(ACCROUPI, depl=[0, 0, -190], bassin=[390], bras=[-50, 26, 0], coude=40, pasG=[80, 50, 68], pasD=[80, -10, 68])),
+                           (1, pose(depl=[0, 0, -40], bassin=[372], dos=[8], torse=[8], tete=[-16], brasG=[46, 24, 0], brasD=[-36, 22, 0], coude=86, poing=1, pasG=[60, 90, 68], pasD=[56, -110, 104], planteD=[28, 6, 0]))], vitesse=4.6)
+    gl = pose(LIBRE, sol=1, bassin=[-54, 0, 14], dos=[14], torse=[16, 0, 8], tete=[26, 0, -16], cuisseG=[-34, 4, 0], genouG=6, piedG=[-4], cuisseD=[-74, 12, 0], genouD=106, piedD=[18],
+              brasD=[52, 34, 0], coudeD=18, brasG=[-62, 46, 0], coudeG=34, poingG=.2, poingD=.1)
+    ajout("Glissade", .5, [(0, gl), (.25, ajoute(gl, brasG=[-7, 5, 0], torse=[2, 1, 0], tete=[2, 0, 0])), (.5, ajoute(gl, brasG=[2, -4, 0], torse=[0, 2, 0])), (.75, ajoute(gl, brasG=[7, 3, 0], torse=[2, -1, 0], tete=[-2, 0, 0]))], True, 4.4)
+    ajout("Frein", .5, [(0, pose(depl=[0, -56, -96], bassin=[-20, 0, 26], dos=[14, 0, -6], torse=[14, 0, -10], tete=[-8, 0, -12], brasG=[-44, 66, 0], brasD=[34, 62, 0], coudeG=30, coudeD=40, pasG=[80, 146, 78], planteG=[-14, 12, 0],
+                                 pasD=[96, -22, 68], planteD=[0, 44, 0], poing=.1)),
+                         (.5, pose(depl=[0, -58, -104], bassin=[-22, 0, 28], dos=[16, 0, -6], torse=[16, 0, -10], tete=[-8, 0, -12], brasG=[-54, 74, 0], brasD=[42, 54, 0], coudeG=24, coudeD=46, pasG=[80, 148, 78], planteG=[-14, 12, 0],
+                                   pasD=[96, -22, 68], planteD=[0, 44, 0], poing=.1))], True, 2.4)
+
+    # murs et obstacles
+    base = course(.46, .27, 118, 290, .7)
+
+    def mur(u):
+        """Mur à sa droite (côté D) : les pieds poussent dessus, le buste reste presque droit, un peu dégagé du mur."""
+        P = base(u)
+        s = math.sin(TAU * u)
+        P["bassin"], P["torse"], P["tete"] = P["bassin"] + [0, 5, 0], P["torse"] + [0, 2, 0], P["tete"] + [0, -5, 0]
+        P["depl"] = P["depl"] + [6, 0, 84]
+        P["brasD"], P["coudeD"], P["poingD"] = np.array([-34 + 12 * s, 50 + 4 * s, 4]), np.array([54. - 8 * s]), np.array([.05])
+        P["mainD"] = np.array([-20, 0, 0])
+        for c, x, rol in (("G", -50, -26), ("D", 66, 26)):
+            P["pas" + c] = P["pas" + c] + [0, 0, 80]
+            P["pas" + c][0] = x
+            P["plante" + c][2] = rol
+        return P
+    ajout("Mur", .46, mur, True, 4.2)
+    g1 = pose(LIBRE, depl=[0, 0, 20], bassin=[-2, 6, 8], dos=[4, 3, -4], torse=[4, 4, -10], tete=[-26, -6, 0], brasG=[-164, 14, 0], coudeG=14, brasD=[-104, 22, 0], coudeD=84, cuisseG=[-24, 14, 0], genouG=40, piedG=[-4],
+              cuisseD=[-108, 26, 0], genouD=108, piedD=[-14], poing=.6)
+    ajout("Grimpe", .72, [(0, g1), (.25, pose(LIBRE, depl=[0, 6, 52], bassin=[0], dos=[2], torse=[0], tete=[-26], bras=[-138, 20, 0], coude=48, cuisse=[-66, 20, 0], genou=74, pied=[-8], poing=.3)),
+                          (.5, miroir(g1)), (.75, pose(LIBRE, depl=[0, 6, 52], bassin=[0], dos=[2], torse=[0], tete=[-26], bras=[-138, 20, 0], coude=48, cuisse=[-66, 20, 0], genou=74, pied=[-8], poing=.3))], True)
+    ajout("Hisse", 1.05, [(0, pose(LIBRE, depl=[0, 0, 90], tete=[-28], bras=[-174, 10, 0], coude=8, cuisseG=[-30, 6, 0], genouG=50, cuisseD=[-6, 6, 0], genouD=26, pied=[26], poing=.8)),
+                          (.12, pose(LIBRE, depl=[0, 0, 74], tete=[-30], bras=[-176, 10, 0], coude=2, cuisseG=[-8, 6, 0], genouG=30, cuisseD=[8, 6, 0], genouD=34, pied=[30], poing=.8)),
+                          (.36, pose(LIBRE, depl=[0, 6, 280], bassin=[8], dos=[8], torse=[8], tete=[-24], bras=[-104, 22, 0], coude=112, cuisseG=[-86, 8, 0], genouG=94, cuisseD=[-22, 8, 0], genouD=58, pied=[14], poing=.5)),
+                          (.56, pose(LIBRE, depl=[0, 30, 442], bassin=[42], dos=[16], torse=[14], tete=[-46], bras=[-10, 22, 0], coude=10, cuisseG=[-112, 18, 0], genouG=112, cuisseD=[10, 8, 0], genouD=24, pied=[30], poing=0)),
+                          (.76, pose(LIBRE, depl=[0, 80, 420], bassin=[34], dos=[16], torse=[12], tete=[-30], bras=[-8, 26, 0], coude=34, cuisseG=[-116, 12, 0], genouG=128, piedG=[-20], cuisseD=[-60, 12, 0], genouD=112, piedD=[20], poing=.3)),
+                          (1, pose(LIBRE, depl=[0, 100, 510], bassin=[4], dos=[4], torse=[4], tete=[-4], bras=[6, 14, 0], coude=26, cuisse=[-6, 4, 0], genou=12, pied=[-4]))])
+    ajout("Passe", .62, [(0, pose(depl=[0, 0, -50], bassin=[18], dos=[10], torse=[10], tete=[-20], bras=[-54, 16, 0], coude=30, pasG=[60, 90, 68], pasD=[60, -120, 110], planteD=[34, 6, 0], poing=.2)),
+                         (.22, pose(LIBRE, depl=[0, 0, 90], bassin=[38, 16, -8], dos=[12, 6, 0], torse=[10, 8, -8], tete=[-34, -14, 0], brasD=[-46, 20, 0], coudeD=6, poingD=0, brasG=[-30, 66, 0], coudeG=40, cuisseG=[-64, 26, 0], genouG=66, cuisseD=[-30, 10, 0], genouD=70, pied=[24])),
+                         (.46, pose(LIBRE, depl=[-40, 0, 214], bassin=[22, 38, -18], dos=[8, 8, 0], torse=[8, 10, -10], tete=[-24, -30, 0], brasD=[4, 34, 0], coudeD=4, poingD=0, brasG=[-24, 88, 0], coudeG=36, cuisseG=[-104, 22, 0], genouG=34, cuisseD=[-96, 0, 0], genouD=92, pied=[22])),
+                         (.7, pose(LIBRE, depl=[-10, 0, 150], bassin=[2, 14, -6], dos=[8], torse=[8], tete=[-6, -8, 0], brasD=[42, 24, 0], coudeD=20, brasG=[-60, 40, 0], coudeG=50, cuisseG=[-80, 6, 0], genouG=34, piedG=[-4], cuisseD=[-44, 6, 0], genouD=74, piedD=[20])),
+                         (.86, pose(depl=[0, 0, -74], bassin=[20], dos=[10], torse=[10], tete=[-22], brasG=[34, 18, 0], brasD=[-40, 16, 0], coude=66, pasG=[64, 104, 68], pasD=[60, -130, 130], planteD=[50, 6, 0], poing=.8)),
+                         (1, pose(depl=[0, 0, -34], bassin=[14], dos=[8], torse=[8], tete=[-18], brasG=[44, 14, 0], brasD=[-50, 10, 0], coude=86, pasG=[56, 0, 68], pasD=[56, -90, 220], planteD=[70, 6, 0], poing=1))], vitesse=3.9)
+    ajout("Dash", .42, [(0, pose(LIBRE, depl=[0, 0, 30], bassin=[30], dos=[10], torse=[8], tete=[-30], bras=[20, 14, 0], coude=60, cuisseG=[-80, 4, 0], genouG=90, cuisseD=[10, 4, 0], genouD=50, pied=[20], poing=1)),
+                        (.25, pose(LIBRE, depl=[0, 60, 40], bassin=[62], dos=[8], torse=[4], tete=[-52], bras=[44, 18, 0], coude=8, cuisseG=[-70, 4, 0], genouG=106, piedG=[24], cuisseD=[18, 4, 0], genouD=20, piedD=[44], poing=.1)),
+                        (.7, pose(LIBRE, depl=[0, 50, 36], bassin=[58], dos=[8], torse=[4], tete=[-48], bras=[40, 22, 0], coude=10, cuisseG=[-62, 4, 0], genouG=100, piedG=[24], cuisseD=[14, 4, 0], genouD=26, piedD=[44], poing=.1)),
+                        (1, pose(LIBRE, depl=[0, 10, 20], bassin=[26], dos=[8], torse=[6], tete=[-26], bras=[10, 22, 0], coude=60, cuisseG=[-50, 4, 0], genouG=60, cuisseD=[-4, 4, 0], genouD=50, pied=[16], poing=.8))], vitesse=9)
+
+    # ailes : l'épaule de l'aile part, le bout traîne ; le corps remonte quand elles poussent
+    vol = pose(LIBRE, depl=[0, 0, 170], bassin=[24], dos=[4], torse=[-4], tete=[-24], bras=[24, 34, 0], coude=26, cuisseG=[-30, 5, 0], genouG=48, cuisseD=[-2, 5, 0], genouD=30, pied=[36], poing=.2)
+    ajout("Vol", .84, [(0, ajoute(pose(vol, aile=[34, 4, 0, 0]), depl=[0, 0, -16], torse=[-3, 0, 0])), (.2, ajoute(pose(vol, aile=[-18, -10, 34, 0]), torse=[4, 0, 0], brasG=[8, -6, 0], brasD=[8, -6, 0], depl=[0, 0, -10])),
+                       (.42, ajoute(pose(vol, aile=[-78, -14, 10, 0]), depl=[0, 0, 26], torse=[7, 0, 0], tete=[-4, 0, 0], brasG=[12, -12, 0], brasD=[12, -12, 0], cuisseG=[-8, 0, 0], cuisseD=[-8, 0, 0])),
+                       (.62, ajoute(pose(vol, aile=[-52, 20, -44, 16]), depl=[0, 0, 22], torse=[2, 0, 0], cuisseG=[4, 0, 0], cuisseD=[4, 0, 0])), (.82, pose(vol, aile=[4, 24, -46, 20]))], True, 5)
+    pl = pose(LIBRE, depl=[0, 0, 250], bassin=[72], dos=[-4], torse=[-8], tete=[-52], bras=[34, 40, 0], coude=10, cuisseG=[6, 6, 0], genouG=18, cuisseD=[0, 6, 0], genouD=30, pied=[44], poing=.05, aile=[-34, 2, -8, 4])
+    ajout("Plane", 2.0, [(0, pl), (.25, ajoute(pl, bassin=[0, 9, 0], depl=[0, 0, 10], aileG=[7, 0, 5, 0], aileD=[-5, 0, 3, 0], tete=[0, -5, 0])), (.5, ajoute(pl, bassin=[-3, 0, 0], depl=[0, 0, 16])),
+                         (.75, ajoute(pl, bassin=[0, -9, 0], depl=[0, 0, 8], aileG=[-5, 0, 3, 0], aileD=[7, 0, 5, 0], tete=[0, 5, 0]))], True, 7)
+
+    # attitude
+    sp = pose(depl=[-12, 0, -34], bassin=[2, 0, -14], dos=[4], torse=[4, 0, -20], tete=[-4, 4, 28], brasD=[-86, 8, 10], coudeD=14, poingD=.8, brasG=[4, 26, 0], coudeG=72, poingG=.7, pasG=[112, 40, 68], planteG=[0, 28, 0], pasD=[96, -40, 68], planteD=[0, 24, 0])
+    ajout("Spray", 1.5, [(0, sp), (.25, ajoute(sp, brasD=[-28, 6, 14], torse=[-3, 0, 12], depl=[8, 0, 8], coudeD=8)), (.5, ajoute(sp, brasD=[4, 18, 46], torse=[2, 3, 26], depl=[22, 0, -8], tete=[4, 0, -8])),
+                         (.75, ajoute(sp, brasD=[34, 2, 18], torse=[7, 0, 10], depl=[8, 0, -26], tete=[8, 0, 0], coudeD=4))], True)
+
+    def danse(sens):
+        a = pose(depl=[-26, 0, -58], bassin=[8, -7, 16], dos=[6, 4, -4], torse=[8, 5, -20], tete=[4, -6, 10], brasG=[-74, 20, -20], coudeG=100, brasD=[28, 30, 0], coudeD=84, poing=.95, pasG=[118, 34, 68], planteG=[0, 22, 0], pasD=[60, -14, 68], planteD=[0, 8, 0])
+        h, k = appui(20, 30)
+        b = pose(LIBRE, caleD=1, depl=[-34, 0, -8], bassin=[0, -5, 8], dos=[-2, 2, 0], torse=[-4, 4, -8], tete=[-12, -4, 4], brasG=[-40, 34, -10], coudeG=112, brasD=[-24, 26, 0], coudeD=104, poing=.95, cuisseG=[-78, 16, 0], genouG=84, piedG=[8], pasD=[66, -14, 68], planteD=[0, 8, 0])
+        return [a, b] if sens > 0 else [miroir(a), miroir(b)]
+    (a, b), (c, d) = danse(1), danse(-1)
+    ajout("Danse", 1.0, [(0, a), (.25, b), (.5, c), (.75, d)], True)
+    vi = pose(depl=[-10, 0, -20], bassin=[-4, 0, 0], dos=[-4], torse=[-6, 0, 10], tete=[-12, 5, 4], brasD=[-168, 14, 0], coudeD=14, poingD=1, brasG=[10, 44, 0], coudeG=104, poingG=.8, pasG=[112, 18, 68], planteG=[0, 24, 0], pasD=[84, -10, 68])
+    ajout("Victoire", 1.7, [(0, I), (.16, ajoute(ACCROUPI, depl=[0, 0, 50])), (.32, pose(LIBRE, depl=[0, 0, 170], bassin=[-6, 0, 0], torse=[-12], dos=[-6], tete=[-16], brasD=[-172, 10, 0], coudeD=6, brasG=[0, 50, 0], coudeG=90, cuisse=[-10, 12, 0], genou=[70], pied=[40], poing=1)),
+                            (.44, ajoute(vi, depl=[0, 0, -62], torse=[14, 0, 0], tete=[10, 0, 0], brasD=[30, 0, 0], coudeD=60)), (.54, vi), (.68, ajoute(vi, brasD=[10, 0, 0], coudeD=26, depl=[0, 0, -8])), (.8, vi), (1, I)])
+    x = pose(LIBRE, sol=1, bassin=[-14], dos=[8], torse=[8], tete=[6], cuisseG=[-88, 10, 0], genouG=84, piedG=[4], cuisseD=[-62, 14, 0], genouD=20, piedD=[-6], brasG=[34, 20, 0], coudeG=6, brasD=[-46, 14, -10], coudeD=36, poingG=0, poingD=.3)
+    ajout("Assis", 3.2, [(0, x), (.25, ajoute(x, torse=[2, 0, 0], tete=[4, 3, 10])), (.5, ajoute(x, tete=[-6, 0, 18], torse=[-1, 0, 3], piedD=[-14, 0, 0])), (.75, ajoute(x, torse=[2, 0, 0], tete=[2, -2, -10], piedD=[6, 0, 0]))], True)
+    return C
+
+
+# ------------------------------------------------------------------ squelette
+class Corps:
+    """Calcule la position des os pour une pose. `os_` : nom -> (parent, tête, queue) dans le repère du module."""
+
+    def __init__(self, os_, points=None, poids=None):
+        self.os = os_
+        self.dir = {k: unit(b - a) for k, (_, a, b) in os_.items()}
+        self.points, self.poids = points, poids
+        bas = np.array([0, 0, -1.])
+        self.bras = {c: (aligner(self.dir["bras." + c], bas), aligner(self.dir["avantbras." + c], bas)) for c, _ in COTES}
+        self.jambe = {c: (aligner(self.dir["cuisse." + c], bas), aligner(self.dir["mollet." + c], bas)) for c, _ in COTES}
+
+    def monde(self, L, base):
+        R, T = {}, {}
+        for n, (parent, a, _) in self.os.items():
+            l = L.get(n, np.eye(3))
+            if parent is None:
+                R[n], T[n] = l, a + base
+            else:
+                R[n] = R[parent] @ l
+                T[n] = T[parent] + R[parent] @ (a - self.os[parent][1])
+        return R, T
+
+    def poser(self, P):
+        L = {}
+        for n in ("bassin", "dos", "torse", "tete"):
+            x, y, z = P[n]
+            L[n] = rz(z) @ ry(y) @ rx(x)
+        base = np.array([P["depl"][0], -P["depl"][1], P["depl"][2]])
+        for c, s in COTES:
+            p, e, y = P["bras" + c]
+            A, B = self.bras[c]
+            W = rz(s * y) @ rx(p) @ ry(-s * e)                       # bras voulu, par rapport au torse
+            haut = np.clip((math.degrees(math.acos(np.clip((W @ [0, 0, -1.])[2] * -1, -1, 1))) - 30) / 150, 0, 1)
+            E = melange(np.eye(3), aligner(np.array([s * .55, 0, -.83]), unit(W @ [0, 0, -1.]) + np.array([s * .3, 0, 0])), .34 * haut)   # l'épaule accompagne le bras levé
+            av, ha = P["epaule" + c]
+            E = rz(-s * av) @ ry(-s * ha) @ E
+            L["epaule." + c] = E
+            L["bras." + c] = E.T @ W @ A
+            K = rx(-float(P["coude" + c][0]))
+            L["avantbras." + c] = A.T @ K @ B
+            mx, my, mz = P["main" + c]
+            L["main." + c] = B.T @ rz(s * mz) @ rx(mx) @ ry(-s * my) @ B
+            f = float(np.clip(P["poing" + c][0], 0, 1))
+            L["doigts." + c], L["bouts." + c], L["pouce." + c] = ry(s * 84 * f), ry(s * 88 * f), rx(38 * f) @ ry(-s * 8 * f)
+            al, ar, bl, br = P["aile" + c]
+            L["aile1." + c], L["aile2." + c] = rz(s * ar) @ ry(-s * al), rz(s * br) @ ry(-s * bl)
+        R, T = self.monde(L, base)
+        for c, s in COTES:
+            A, B = self.jambe[c]
+            p, e, y = P["cuisse" + c]
+            W = rz(s * y) @ rx(p) @ ry(-s * e)
+            K = rx(float(P["genou" + c][0]))
+            fx, fy, fz = P["pied" + c]
+            libre = W @ A, A.T @ K @ B, B.T @ rz(s * fy) @ rx(fx)
+            k = float(np.clip(P["cale" + c][0], 0, 1))
+            if k > 0:
+                calee = self.caler(P, c, s, R["bassin"], T["cuisse." + c])
+                libre = [melange(a, b, k * k * (3 - 2 * k)) for a, b in zip(libre, calee)]
+            L["cuisse." + c], L["mollet." + c], L["pied." + c] = libre
+            L["pointe." + c] = rx(-k * float(np.clip(P["plante" + c][0], 0, 42)))      # la semelle plie sur la pointe
+            # jambe pliée : la toile se resserre autour de l'os au lieu de garder la largeur du repos
+            f = math.degrees(math.acos(np.clip((np.trace(L["mollet." + c]) - 1) / 2, -1, 1)))
+            g = np.clip((f - 14) / 56, 0, 1)
+            g = max(g * g * (3 - 2 * g), float(P["serre"][0]))
+            for n, k in (("toile1.", 1 - .12 * g), ("toile2.", 1 - .24 * g), ("bas.", 1 - .22 * g)):
+                L.setdefault("ampleur", {})[n + c] = k
+                if n != "bas.":
+                    u = np.outer(self.dir[n + c], self.dir[n + c])
+                    L[n + c] = u + k * (np.eye(3) - u)
+        return L, base
+
+    def caler(self, P, c, s, Rb, H):
+        """Jambe pliée pour que la cheville tombe exactement où on la veut."""
+        x, a, h = P["pas" + c]
+        rep = self.os["pied." + c][1]
+        but = np.array([s * x, rep[1] - a, h])
+        l1 = np.linalg.norm(self.os["mollet." + c][1] - self.os["cuisse." + c][1])
+        l2 = np.linalg.norm(rep - self.os["mollet." + c][1])
+        pit, yaw, rol = P["plante" + c]
+        d = but - H
+        n = min(np.linalg.norm(d), (l1 + l2) * .9985)
+        d = unit(d)
+        vers = rz(s * (yaw * .8 + 4)) @ np.array([0, -1., 0]) @ np.eye(3)
+        vers = Rb @ np.array([0, -1., 0]) * .35 + vers * .65
+        v = unit(vers - d * (vers @ d))
+        ca = np.clip((l1 * l1 + n * n - l2 * l2) / (2 * l1 * n), -1, 1)
+        genou = d * ca + v * math.sqrt(1 - ca * ca)
+        d1, d2 = unit(genou), unit(d * n - genou * l1)
+        axe = unit(np.cross(v, d))                                    # charnière du genou
+
+        def cadre(dd):
+            ax = unit(axe - dd * (axe @ dd))
+            return np.stack([ax, np.cross(-dd, ax), -dd], 1)
+        A, B = self.jambe[c]
+        if axe[0] < 0:
+            axe = -axe
+        W1, W2 = cadre(d1) @ A, cadre(d2) @ B
+        F = rz(s * yaw) @ rx(pit) @ ry(-s * rol)
+        return Rb.T @ W1, W1.T @ W2, W2.T @ F
+
+    def bas(self, R, T):
+        """Hauteur du point le plus bas du corps."""
+        z = np.zeros(len(self.points))
+        for n, w in self.poids.items():
+            z += w * ((self.points - self.os[n][1]) @ R[n][2] + T[n][2])
+        return z.min()
+
+
+# ------------------------------------------------------------------ pièces souples
+# nom : (raideur, amortissement, angle maximal, prise au vent, poids)
+SOUPLES = {"arriere": (170, 13, 26, 1.1, .45), "cote.G": (190, 13, 17, .9, .35), "cote.D": (190, 13, 17, .9, .35), "frange": (260, 15, 10, 1.0, .25), "epi": (150, 8, 48, 1.4, .3),
+           "sac": (210, 13, 26, .5, .7), "manche.G": (300, 12, 10, .5, .5), "manche.D": (300, 12, 10, .5, .5), "capuchon": (130, 9, 30, 1.0, .6), "cordon.G": (110, 7, 60, .9, 1.0), "cordon.D": (104, 7, 60, .9, 1.0), "pan": (120, 7, 55, .8, .9),
+           "bas.G": (330, 17, 17, .5, .5), "bas.D": (330, 17, 17, .5, .5),
+           "meche1": (230, 11, 34, .9, .1), "meche2": (180, 9, 42, 1.1, .1), "meche3": (140, 8, 48, 1.2, .1), "meche4": (110, 7, 54, 1.4, .1)}
+PESANTEUR = 9.81 * 948 / 1.70
+
+
+def calculer(corps, clip):
+    """Toutes les images d'un clip : rotations locales par os et déplacement de la racine."""
+    fn, duree, boucle, vitesse = clip
+    n = round(duree * IPS)
+    images = []
+    for i in range(n + (0 if boucle else 1)):
+        P = fn(i / n)
+        L, base = corps.poser(P)
+        k = float(np.clip(P["sol"][0], 0, 1))
+        if k > 0:
+            R, T = corps.monde(L, base)
+            base = base - np.array([0, 0, k * corps.bas(R, T)])
+        elif base[2] < 260:                               # rien ne passe sous le sol : à l'impulsion, c'est le pied qui pousse le corps
+            R, T = corps.monde(L, base)
+            base = base + np.array([0, 0, max(0, -6 - corps.bas(R, T))])
+        images.append((L, base))
+    os_ = corps.os
+    etat = {}
+    tours = 4 if boucle else 1
+    h = 1 / IPS / 6
+    vent = np.array([0, 1., 0]) * min(vitesse, 7) * 620
+    sortie = [None] * len(images)
+    suite = [(0, None)] * (0 if boucle else 30) + [(i, k) for k in range(tours) for i in range(len(images))]
+    for i, k in suite:
+        L, base = dict(images[i][0]), images[i][1]
+        for nom, (raide, amorti, limite, prise, lourd) in SOUPLES.items():
+            if nom not in os_:
+                continue
+            chaine, p = [], os_[nom][0]
+            while p:
+                chaine.append(p)
+                p = os_[p][0]
+            R, T = np.eye(3), base.copy()
+            for q in reversed(chaine):
+                pp = os_[q][0]
+                T = T + (R @ (os_[q][1] - os_[pp][1]) if pp else os_[q][1])
+                R = R @ L.get(q, np.eye(3))
+            O = T + R @ (os_[nom][1] - os_[os_[nom][0]][1])
+            long = np.linalg.norm(os_[nom][2] - os_[nom][1])
+            D = R @ corps.dir[nom]
+            but = O + D * long
+            if nom not in etat:
+                etat[nom] = [but.copy(), np.zeros(3), but.copy()]
+            pos, vit, but0 = etat[nom]
+            pesant = (np.array([0, 0, -1.]) - R @ np.array([0, 0, -1.])) * PESANTEUR * lourd
+            w = vent * prise * (1 + .3 * math.sin(i * .9 + len(nom)) * (0 if boucle else 1))
+            for j in range(6):
+                b = but0 + (but - but0) * (j + 1) / 6
+                vit += ((b - pos) * raide + pesant + w) * h
+                vit *= math.exp(-amorti * h)
+                pos += vit * h
+            e = unit(pos - O)
+            ang = math.degrees(math.acos(np.clip(e @ D, -1, 1)))
+            if ang > limite:
+                e = melange(np.eye(3), aligner(D, e), limite / ang) @ D
+            pos[:] = O + e * long
+            etat[nom] = [pos, vit, but]
+            L[nom] = R.T @ aligner(D, e) @ R
+        if k is not None:
+            sortie[i] = (L, base)
+    if boucle:
+        sortie.append(sortie[0])
+    return sortie

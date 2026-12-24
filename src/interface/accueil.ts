@@ -7,6 +7,11 @@ export class Accueil {
   private readonly bouton = trouver<HTMLButtonElement>('#jouer')
   private readonly panne = trouver('.panne', this.racine)
 
+  constructor() {
+    // Une manette branchée, dès qu'on touche un de ses boutons : ses commandes remplacent celles du clavier.
+    addEventListener('gamepadconnected', () => this.racine.classList.add('a-la-manette'))
+  }
+
   /** Tout est prêt : attend que le joueur se lance. */
   proposer(jouer: () => void): void {
     this.barre.hidden = true

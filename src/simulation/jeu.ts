@@ -8,10 +8,10 @@ import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
-import { chercherUneAccroche } from './pouvoirs/accroche'
 import { sansTrait, type Trait } from './pouvoirs/dash'
+import { chercherUnBord } from './pouvoirs/bord'
 import { Encre } from './pouvoirs/encre'
-import { type Corde, sansCorde } from './pouvoirs/meche'
+import { type Fouet, sansFouet } from './pouvoirs/fouet'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
@@ -33,10 +33,12 @@ export interface Ordres {
   hausse: number
   sautGarde: boolean
   glisseGarde: boolean
-  mecheGardee: boolean
+  fouetGarde: boolean
+  encreGardee: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
+export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
@@ -56,8 +58,16 @@ export type Evenement =
   /** Une barre ou un poteau le lance. */
   | { nom: 'lancer' }
   | { nom: 'dash' }
-  /** Sa mèche se colle quelque part, puis se détache. Ou bien elle ne trouve rien à sa portée. */
-  | { nom: 'mèche'; genre: 'accrochée' | 'lâchée' | 'ratée' }
+  /** Il se change en encre pour courir, puis redevient lui-même. */
+  | { nom: 'course d’encre'; genre: 'départ' | 'mur' | 'envol' | 'fin' }
+  /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée. */
+  | { nom: 'fouet'; genre: GenreDeGrappin }
+  /** E gardé : il tend encore, cran après cran. `force` : de 0 à 1. */
+  | { nom: 'fouet tendu'; force: number }
+  /** Son fouet l'envoie vers le bord. `force` : de 0 à 1, combien il l'a tendu en plus. `duSol` : il avait les pieds par terre. */
+  | { nom: 'catapulte'; force: number; duSol: boolean }
+  /** Il repart d'un bord, plus haut et plus vite. */
+  | { nom: 'propulsion' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -69,7 +79,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, mecheGardee: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -77,7 +87,7 @@ export class Jeu {
   precedent = ''
   /** De 0 à 1 : monte en courant, et porte la vitesse de croisière jusqu'à la vitesse lancée. */
   elan = 0
-  /** Temps restant pendant lequel un appui sur Espace, ou sur Maj, compte encore. */
+  /** Temps restant pendant lequel un appui sur Espace, ou sur Ctrl, compte encore. */
   sautDemande = 0
   glisseDemandee = 0
   /** Le dernier appui sur Espace n'a encore fait aucun saut. */
@@ -85,9 +95,12 @@ export class Jeu {
   /** Le même temps pour le dash, et celui passé depuis le dernier. */
   dashDemande = 0
   depuisDash = Infinity
-  /** Le même temps pour la mèche. Tant que le bouton est gardé, elle cherche encore. */
-  mecheDemandee = 0
+  /** Le même temps pour le fouet, et celui passé depuis qu'il l'a mené quelque part. */
+  fouetDemande = 0
+  depuisRebord = Infinity
   readonly encre = new Encre()
+  /** Il court en encre. Il le reste en l'air, tant que Maj est gardé. */
+  liquide = false
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
   /** Temps depuis qu'il a touché le sol, et à quelle vitesse il l'a touché. */
@@ -107,8 +120,8 @@ export class Jeu {
   trajet: Trajet = sansTrajet()
   /** Le chemin de son dash. */
   trait: Trait = sansTrait()
-  /** La corde de sa mèche. */
-  readonly corde: Corde = sansCorde()
+  /** Son fouet, et le bord où il l'emmène. */
+  readonly fouet: Fouet = sansFouet()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
   murCouru: Face | null = null
   murGrimpe: Face | null = null
@@ -119,6 +132,8 @@ export class Jeu {
   /** La dernière barre ou le dernier poteau, et depuis combien de temps il l'a lâché. */
   priseLachee: object | null = null
   depuisLacher = Infinity
+  /** Temps passé sur un mur, en encre, sans rien demander. */
+  sansDirection = 0
   /** Temps restant pendant lequel il file droit, sans pouvoir se diriger. */
   verrou = 0
   private verrouMin = 0
@@ -152,7 +167,7 @@ export class Jeu {
     return this.sommet - this.corps.y
   }
 
-  /** Maj gardé : il lâche ce qu'il tient, et n'attrape plus rien. */
+  /** Ctrl gardé : il lâche ce qu'il tient, et n'attrape plus rien. */
   get lache(): boolean {
     return this.ordres.glisseGarde
   }
@@ -189,6 +204,7 @@ export class Jeu {
     const suivant = this.actuel.avancer(this, PAS)
     if (suivant) this.lancer(trouver(suivant))
     if (!this.actuel.bas) this.corps.seRelever(this.terrain)
+    this.suivreLEncre()
     this.suivreLeVol(auSol)
     this.laisserRevenirLEncre()
     this.temps += PAS
@@ -198,7 +214,8 @@ export class Jeu {
     this.sautDemande -= PAS
     this.glisseDemandee -= PAS
     this.dashDemande -= PAS
-    if (!this.ordres.mecheGardee) this.mecheDemandee -= PAS
+    this.fouetDemande -= PAS
+    this.depuisRebord += PAS
     this.depuisDash += PAS
     this.depuisLacher += PAS
     this.suivreLaReprise()
@@ -229,7 +246,7 @@ export class Jeu {
     this.sautDemande = Math.max(PAS, this.reglages.saut.tolAvant)
   }
 
-  /** Un appui sur Maj : il reste valable un court instant, lui aussi. */
+  /** Un appui sur Ctrl : il reste valable un court instant, lui aussi. */
   demanderGlisse(): void {
     this.glisseDemandee = Math.max(PAS, this.reglages.glisse.tolerance)
   }
@@ -240,10 +257,10 @@ export class Jeu {
     if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
   }
 
-  /** Un appui sur la mèche : elle part tout de suite, ou dès qu'il y a de quoi s'accrocher si le bouton reste gardé. */
-  demanderMeche(): void {
-    this.mecheDemandee = PATIENCE
-    if (chercherUneAccroche(this) === null) this.signaler({ nom: 'mèche', genre: 'ratée' })
+  /** Un appui sur le fouet : il part vers le bord que regarde le joueur, s'il y en a un. */
+  demanderFouet(): void {
+    this.fouetDemande = PATIENCE
+    if (chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
   }
 
   /** Remet le perso au départ. */
@@ -267,14 +284,15 @@ export class Jeu {
   private poser({ x, y, z, cap }: Place): void {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = this.dashDemande = this.mecheDemandee = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = this.fouetDemande = 0
     this.encre.remplir(this.reglages.pouvoirs.gouttes)
     this.appuiNeuf = false
     this.tempsEnLAir = 0
     this.sommet = y
-    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = Infinity
+    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = this.depuisRebord = Infinity
     this.priseLachee = null
     this.verrou = 0
+    this.liquide = false
     this.toucherLeSol()
     this.lancer(course)
     this.signaler({ nom: 'retour' })
@@ -307,6 +325,14 @@ export class Jeu {
     this.murCouru = this.murGrimpe = this.murDuSaut = null
     this.rebondit = false
     this.encre.toucherLeSol()
+  }
+
+  /** Il se change en encre en courant, et redevient lui-même dès que Maj est lâché, ou quand il s'arrête au sol. */
+  private suivreLEncre(): void {
+    const liquide = this.ordres.encreGardee && (this.actuel.encre === true || (this.liquide && !(this.corps.auSol && this.ordres.force === 0)))
+    if (liquide === this.liquide) return
+    this.liquide = liquide
+    this.signaler({ nom: 'course d’encre', genre: liquide ? 'départ' : 'fin' })
   }
 
   private suivreLeVerrou(): void {

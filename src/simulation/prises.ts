@@ -22,11 +22,28 @@ export interface PriseDroite {
   readonly nz: number
 }
 
+/** Le bord d'un toit, d'un mur ou d'un muret : son milieu, sa direction, la moitié de sa longueur, et le côté du vide. */
+export interface Arete extends PriseDeBarre {
+  readonly nx: number
+  readonly nz: number
+}
+
+/** Le bord d'un cylindre assez gros pour s'y tenir. */
+interface Rond {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly rayon: number
+}
+const RAYON_DEBOUT = 0.6
+
 /** Tout ce que la ville offre à ses mains, préparé pour les calculs. */
 export class Prises {
   readonly barres: PriseDeBarre[] = []
   readonly poteaux: PriseDroite[] = []
   readonly gouttieres: PriseDroite[] = []
+  readonly aretes: Arete[] = []
+  readonly ronds: Rond[] = []
 
   constructor(elements: readonly Element[]) {
     for (const element of elements) {
@@ -38,6 +55,25 @@ export class Prises {
         const liste = element.prise === 'poteau' ? this.poteaux : this.gouttieres
         liste.push({ x, z, bas: y, haut: y + element.hauteur, rayon: element.rayon, nx: Math.sin(cap), nz: Math.cos(cap) })
       }
+      if (!element.role && !element.fin) this.releverLesBords(element, cap)
+    }
+  }
+
+  private releverLesBords(element: Element, cap: number): void {
+    if (element.forme === 'barre') return
+    const { x, z, hauteur } = element
+    const y = element.y + hauteur
+    if (element.forme === 'cylindre') {
+      if (element.rayon >= RAYON_DEBOUT) this.ronds.push({ x, y, z, rayon: element.rayon })
+      return
+    }
+    // Une pente n'a qu'un bord : tout en haut.
+    const { largeur, profondeur } = element
+    for (const quart of element.forme === 'pente' ? [0] : [0, 1, 2, 3]) {
+      const angle = cap + (quart * Math.PI) / 2
+      const [nx, nz] = [Math.sin(angle), Math.cos(angle)]
+      const [recul, demi] = quart % 2 === 0 ? [profondeur / 2, largeur / 2] : [largeur / 2, profondeur / 2]
+      this.aretes.push({ x: x + nx * recul, y, z: z + nz * recul, axeX: nz, axeZ: -nx, demi, nx, nz })
     }
   }
 }

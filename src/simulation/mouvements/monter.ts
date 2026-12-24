@@ -1,5 +1,5 @@
 import { RAYON_PIEDS } from '../corps'
-import { suivreLeTrajet } from '../trajet'
+import { MONTEE_EN_ENCRE, suivreLeTrajet } from '../trajet'
 import type { Mouvement } from './contrat'
 import { peutEncorePlonger, tracerLaMontee } from './obstacles'
 
@@ -21,7 +21,7 @@ export const monter: Mouvement = {
     const { corps, terrain, trajet } = jeu
     if (peutEncorePlonger(jeu)) return 'saut de chat'
     jeu.garderLeSaut()
-    if (!suivreLeTrajet(corps, trajet, dt)) return null
+    if (!suivreLeTrajet(corps, trajet, dt, jeu.liquide ? MONTEE_EN_ENCRE : undefined)) return null
     const sol = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + 0.25)
     if (!sol || sol.hauteur < corps.y - 0.25) return 'chute'
     corps.prendrePied(sol)

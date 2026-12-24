@@ -37,6 +37,9 @@ export const uniformesFondu = {
   uNoirceur: { value: 0 },
   uVide: { value: 0 },
   uSens: { value: new THREE.Vector3(0, 0, 1) },
+  /** Le cœur de sa masse d'encre, à quel point il s'y est fondu, et la hauteur de ses pieds. */
+  uMasse: { value: new THREE.Vector4() },
+  uPieds: { value: 0 },
 }
 export const NOMBRE_TEINTES = NOMS.length
 
@@ -69,6 +72,7 @@ export class Perso {
   readonly pleins: THREE.BufferGeometry
   readonly motifs: THREE.BufferGeometry
   readonly tenue: Tenue = { noir: false, capuche: false }
+  private enEncre = false
 
   private constructor(
     readonly modele: THREE.Object3D,
@@ -103,11 +107,18 @@ export class Perso {
     return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, pieces, sommets)
   }
 
+  /** En encre, il prend sa forme transformée, sans changer de tenue. */
+  transformer(enEncre: boolean): void {
+    if (enEncre === this.enEncre) return
+    this.enEncre = enEncre
+    this.habiller({})
+  }
+
   /** Change de forme : seules les pièces de la tenue demandée restent visibles. */
   habiller(tenue: Partial<Tenue>): void {
     Object.assign(this.tenue, tenue)
     const { noir, capuche } = this.tenue
-    const actives = new Set([noir ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
+    const actives = new Set([noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
     remplir(this.pleins, visibles.filter((piece) => !piece.motif))
     remplir(

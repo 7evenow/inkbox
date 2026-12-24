@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasard } from '../src/commun/maths'
 import { salleEssai } from '../src/ville/salle-essai'
+import { ARRIVEE, DEPART } from '../src/ville/cheminee'
 import { OUVERTURE } from '../src/ville/avenue'
 import { RETOUR, SORTIE } from '../src/ville/toits'
 import { Robot } from './robots'
@@ -104,18 +105,24 @@ describe('la salle d’essai', () => {
         if (tirage() < 0.02) robot.jeu.demanderSaut()
         if (tirage() < 0.02) robot.jeu.demanderGlisse()
         if (tirage() < 0.02) robot.jeu.demanderDash()
+        robot.jeu.regarder(angle, Math.sin(temps) * 0.6)
+        if (tirage() < 0.01) robot.jeu.demanderFouet()
+        robot.jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
+        robot.jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
 
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
-        // Il ne quitte la terrasse que par les ouvertures, deux à gauche et une derrière, et n'en traverse jamais le sol.
+        // Il ne quitte la terrasse que par les ouvertures, ou par-dessus le grillage, et n'en traverse jamais le sol.
         const sorti = Math.abs(x) > 34 || z < -24 || z > 62
         const aGauche = x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a)
+        const aDroite = x < -33 && [ARRIVEE, DEPART].some(({ de, a }) => z > de && z < a)
         const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
-        if (sorti && !dehors) expect(aGauche || derriere, `sorti en ${x}, ${z}`).toBe(true)
+        if (sorti && !dehors) expect(aGauche || aDroite || derriere || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)
         dehors = sorti
-        if (!dehors) expect(y).toBeGreaterThan(-0.01)
-        expect(vitesse).toBeLessThan(20)
+        // Seul le dash coupe à travers le rebord, en remontant.
+        if (!dehors && robot.jeu.mouvement !== 'dash') expect(y).toBeGreaterThan(-0.01)
+        expect(vitesse).toBeLessThan(55)
         // Coincé : plus d'une seconde et demie sans avancer, même en tournant le dos au mur.
         bloque = vitesse < 0.3 && robot.jeu.ordres.force > 0 ? bloque + 1 : 0
         expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)

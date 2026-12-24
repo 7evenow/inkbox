@@ -135,7 +135,7 @@ describe('le dash', () => {
     robot.jusqua(() => robot.jeu.mouvement === 'course murale', 0.5)
   })
 
-  it('attrape une barre au passage ou juste après, sauf si Maj est gardé', () => {
+  it('attrape une barre au passage ou juste après, sauf si Ctrl est gardé', () => {
     for (let z = 1.8; z < 6.5; z += 0.4) {
       for (const hauteur of [-0.6, 0, 0.6]) {
         const robot = lance(10, 10, barreEn(z, 10 + 1.7 + hauteur))
@@ -320,7 +320,7 @@ describe('l’encre', () => {
 
   it('tout ce qui est du parkour en rend, et rien d’autre', () => {
     expect(MOUVEMENTS.filter(({ rend }) => rend).map(({ nom }) => nom).sort()).toEqual([
-      'appui mural', 'barre', 'contre le mur', 'course murale', 'franchir', 'gouttière', 'grimpe', 'hisser', 'monter', 'poteau', 'saut de chat', 'suspendu',
+      'appui mural', 'barre', 'contre le mur', 'course murale', 'franchir', 'gouttière', 'grimpe', 'hisser', 'monter', 'mur d’encre', 'poteau', 'saut de chat', 'suspendu',
     ])
   })
 })

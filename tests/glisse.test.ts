@@ -9,7 +9,7 @@ function lance(robot = new Robot(), duree = 2.2): Robot {
   return robot.jouer(duree)
 }
 
-/** Appuie sur Maj, et le garde ou non. */
+/** Appuie sur Ctrl, et le garde ou non. */
 function glisser(robot: Robot, garde: boolean): Robot {
   robot.jeu.demanderGlisse()
   robot.jeu.ordres.glisseGarde = garde
@@ -41,7 +41,7 @@ describe('glisser', () => {
     expect(robot.corps.vitesse).toBeCloseTo(avant * 1.12, 1)
   })
 
-  it('dure moins d’une demi-seconde si Maj est à peine touché, puis il court encore', () => {
+  it('dure moins d’une demi-seconde si Ctrl est à peine touché, puis il court encore', () => {
     const robot = glisser(lance(), false)
     robot.pas()
     expect(robot.jusqua(() => robot.jeu.mouvement === 'course')).toBeLessThan(0.45)
@@ -49,7 +49,7 @@ describe('glisser', () => {
     expect(robot.corps.vitesse).toBeGreaterThan(12.2)
   })
 
-  it('file de plus en plus lentement si Maj est gardé, puis il se relève et repart', () => {
+  it('file de plus en plus lentement si Ctrl est gardé, puis il se relève et repart', () => {
     const robot = glisser(lance(), true)
     const depart = robot.corps.z
     robot.pas()
@@ -71,7 +71,7 @@ describe('glisser', () => {
     expect(robot.corps.vitesse).toBeGreaterThan(12.2)
   })
 
-  it('compte même si Maj est pressé en même temps que le départ', () => {
+  it('compte même si Ctrl est pressé en même temps que le départ', () => {
     const robot = new Robot()
     robot.jeu.diriger(0, 1)
     glisser(robot, true).jouer(0.15)
@@ -241,7 +241,7 @@ describe('rouler', () => {
     expect(robot.corps.vitesse).toBeGreaterThan(avant)
   })
 
-  it('laisse la place à une glissade si Maj est gardé, ou pressé juste avant le sol', () => {
+  it('laisse la place à une glissade si Ctrl est gardé, ou pressé juste avant le sol', () => {
     expect(tomber(5, (robot) => glisser(robot, true)).jeu.mouvement).toBe('glissade')
     const auDernierMoment = tomber(5, (robot) => {
       robot.jusqua(() => robot.corps.y < 1)
@@ -250,7 +250,7 @@ describe('rouler', () => {
     expect(auDernierMoment.jeu.mouvement).toBe('glissade')
   })
 
-  it('enchaîne sur une glissade si Maj est pressé pendant qu’il roule', () => {
+  it('enchaîne sur une glissade si Ctrl est pressé pendant qu’il roule', () => {
     const robot = tomber(3)
     robot.jouer(0.1)
     glisser(robot, true).jouer(0.1)
@@ -414,7 +414,7 @@ describe('le super saut', () => {
     expect(retomber(0.6).corps.auSol).toBe(false)
   })
 
-  it('ne dépend plus de Maj, qui ne fait rien à l’arrêt', () => {
+  it('ne dépend plus de Ctrl, qui ne fait rien à l’arrêt', () => {
     const robot = glisser(new Robot(), true).jouer(0.9)
     expect(robot.jeu.mouvement).toBe('course')
     robot.jeu.diriger(0, 1)

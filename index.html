@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Inkbox</title>
-<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs, se lance de barre en barre, dashe de toit en toit et se balance entre les immeubles, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
+<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs, se change en encre pour monter les façades en courant, se lance de barre en barre, dashe de toit en toit et s'envole au fouet d'un bord à l'autre, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf6">
 <link rel="icon" href="./icone.svg" type="image/svg+xml">
@@ -13,10 +13,12 @@
 <main id="jeu">
   <canvas id="toile" aria-label="Le jeu : une salle d'essai sur un toit"></canvas>
   <div id="reserve" aria-hidden="true"></div>
+  <div class="visee" aria-hidden="true"><i></i><b></b></div>
   <div id="manche" aria-hidden="true"><i></i></div>
   <button id="glisser" type="button">Glisse</button>
   <button id="dasher" type="button">Dash</button>
-  <button id="accrocher" type="button">Mèche</button>
+  <button id="fouetter" type="button">Fouet</button>
+  <button id="encrer" type="button">Encre</button>
   <button id="sauter" type="button">Saut</button>
   <button id="ouvrir" type="button" aria-controls="panneau" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
@@ -55,7 +57,7 @@
   <div class="planche">
     <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
     <p class="lieu">Salle d’essai</p>
-    <p class="resume">Fonce sur les obstacles&nbsp;: il franchit, grimpe et s’accroche tout seul. Derrière toi, l’avenue de la mèche&nbsp;; à gauche, les toits.</p>
+    <p class="resume">Fonce sur les obstacles&nbsp;: il franchit, grimpe et s’accroche tout seul. À gauche, les toits&nbsp;; à droite, le fouet&nbsp;; derrière toi, l’avenue.</p>
     <div class="depart">
       <div class="chargement" role="progressbar" aria-label="Chargement"></div>
       <button id="jouer" type="button" hidden>Jouer</button>
@@ -65,20 +67,32 @@
       <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Courir</dd></div>
       <div><dt>Souris</dt><dd>Regarder</dd></div>
       <div><dt><kbd>Espace</kbd></dt><dd>Sauter, puis encore une fois en l’air. Gardé à l’arrêt&nbsp;: super saut</dd></div>
-      <div><dt><kbd>Maj</kbd> ou <kbd>C</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
+      <div><dt><kbd>Maj</kbd></dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
+      <div><dt><kbd>Ctrl</kbd> ou <kbd>C</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
       <div><dt><kbd>K</kbd> ou clic droit</dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
-      <div><dt><kbd>J</kbd> ou clic gauche</dt><dd>Mèche&nbsp;: garde pour te balancer, lâche pour partir lancé</dd></div>
+      <div><dt><kbd>E</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Espace en arrivant te propulse</dd></div>
       <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
       <div><dt><kbd>R</kbd></dt><dd>Revenir au départ</dd></div>
       <div><dt><kbd>H</kbd> <kbd>M</kbd></dt><dd>Capuche, son</dd></div>
+    </dl>
+    <dl class="commandes a-la-manette">
+      <div><dt>Manches</dt><dd>Courir à gauche, regarder à droite</dd></div>
+      <div><dt><kbd>A</kbd><kbd>✕</kbd></dt><dd>Sauter, puis encore une fois en l’air. Gardé à l’arrêt&nbsp;: super saut</dd></div>
+      <div><dt><kbd>RT</kbd><kbd>R2</kbd></dt><dd>Gardée&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
+      <div><dt><kbd>RB</kbd><kbd>R1</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Saut en arrivant te propulse</dd></div>
+      <div><dt><kbd>LB</kbd><kbd>L1</kbd></dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
+      <div><dt><kbd>B</kbd><kbd>○</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
+      <div><dt><kbd>Start</kbd></dt><dd>Réglages</dd></div>
+      <div><dt><kbd>Select</kbd></dt><dd>Revenir au départ</dd></div>
     </dl>
     <dl class="commandes aux-doigts">
       <div><dt>Pouce gauche</dt><dd>Courir</dd></div>
       <div><dt>Pouce droit</dt><dd>Regarder</dd></div>
       <div><dt>Bouton Saut</dt><dd>Une deuxième fois en l’air aussi. Gardé à l’arrêt&nbsp;: super saut</dd></div>
+      <div><dt>Bouton Encre</dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
       <div><dt>Bouton Glisse</dt><dd>Glisser, ou lâcher prise</dd></div>
       <div><dt>Bouton Dash</dt><dd>Là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
-      <div><dt>Bouton Mèche</dt><dd>Garde-le pour te balancer, lâche pour partir lancé</dd></div>
+      <div><dt>Bouton Fouet</dt><dd>Vers le bord marqué, gardé au sol pour partir plus fort. Saut en arrivant te propulse</dd></div>
     </dl>
   </div>
 </section>

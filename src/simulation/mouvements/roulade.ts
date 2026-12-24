@@ -12,11 +12,11 @@ const VIRAGE = 200
 /** S'il ne veut plus avancer, il s'arrête au bout de sa roulade. Son freinage le plus fort, en m/s². */
 const FREIN = 35
 
-/** Roulera-t-il en touchant le sol dans `delai` secondes, tombé de cette hauteur ? Avec Maj, il glisse à la place. */
+/** Roulera-t-il en touchant le sol dans `delai` secondes, tombé de cette hauteur ? Avec Ctrl, il glisse à la place. En encre, il continue de courir. */
 export function vaRouler(jeu: Jeu, hauteur: number, delai = 0): boolean {
   const { hauteurRoulade, airRoulade } = jeu.reglages.glisse
   const glisse = jeu.ordres.glisseGarde || jeu.glisseDemandee > delai
-  if (glisse || jeu.corps.vitesse < VITESSE_MIN || veutRebrousser(jeu)) return false
+  if (glisse || jeu.ordres.encreGardee || jeu.corps.vitesse < VITESSE_MIN || veutRebrousser(jeu)) return false
   return hauteur >= hauteurRoulade || jeu.tempsEnLAir + delai >= airRoulade
 }
 
@@ -40,7 +40,7 @@ export const roulade: Mouvement = {
     else freiner(jeu, Math.min(FREIN, corps.vitesse / Math.max(dt, reste)), dt)
     const suite = suivreLeSol(jeu, dt)
     if (suite || reste > 0) return suite
-    // Maj pressé entre-temps, ou un plafond trop bas : il continue en glissant.
+    // Ctrl pressé entre-temps, ou un plafond trop bas : il continue en glissant.
     const glisse = ordres.glisseGarde && corps.vitesse >= VITESSE_DE_GLISSE
     return glisse || !corps.peutSeRelever(jeu.terrain) ? 'glissade' : 'course'
   },

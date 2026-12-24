@@ -70,11 +70,11 @@ export const FICHES = {
     fiches: {
       gain: fiche('Vitesse gagnée en glissant', 12, [0, 60, 1], '%', 'Au début de la glissade.'),
       elan: fiche('Temps sans frottement', 0.45, [0, 3, 0.05], 's', 'Ensuite, le sol le ralentit.'),
-      frottement: fiche('Frottement', 9, [0, 40, 0.5], 'm/s²', 'Plus bas : il glisse plus loin si Maj est gardé.'),
-      dureeMin: fiche('Glissade la plus courte', 0.4, [0.1, 1.5, 0.05], 's', 'Quand Maj est à peine touché.'),
+      frottement: fiche('Frottement', 9, [0, 40, 0.5], 'm/s²', 'Plus bas : il glisse plus loin si Ctrl est gardé.'),
+      dureeMin: fiche('Glissade la plus courte', 0.4, [0.1, 1.5, 0.05], 's', 'Quand Ctrl est à peine touché.'),
       virage: fiche('Virage en glissant', 80, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec.'),
       pente: fiche('Élan des descentes', 20, [0, 60, 1], 'm/s²', 'Plus haut : les pentes le lancent.'),
-      tolerance: fiche('Tolérance avant le sol', 0.2, [0, 0.6, 0.01], 's', 'Maj pressé un peu trop tôt compte quand même.'),
+      tolerance: fiche('Tolérance avant le sol', 0.2, [0, 0.6, 0.01], 's', 'Ctrl pressé un peu trop tôt compte quand même.'),
       hauteurRoulade: fiche('Roulade : hauteur de chute', 2.4, [0.5, 12, 0.1], 'm', 'Tombé d’au moins cette hauteur, il roule.'),
       airRoulade: fiche('Roulade : temps en l’air', 1.2, [0.3, 4, 0.05], 's', 'Ou après un vol au moins aussi long.'),
       gainRoulade: fiche('Vitesse gagnée en roulant', 10, [0, 60, 1], '%', 'La chute le relance.'),
@@ -102,6 +102,10 @@ export const FICHES = {
   pouvoirs: {
     titre: 'Pouvoirs',
     fiches: {
+      encre: fiche('Course d’encre : vitesse', 21, [10, 40, 0.5], 'm/s', 'Avec Maj gardé, au sol comme sur les murs.'),
+      encreDepart: fiche('Course d’encre : départ', 65, [10, 200, 1], 'm/s²', 'Plus haut : il part plus sec.'),
+      encreVirage: fiche('Course d’encre : virage', 480, [60, 1500, 10], '°/s', 'Plus bas : de grandes courbes.'),
+      encreFrein: fiche('Course d’encre : sortie', 14, [0, 60, 1], 'm/s²', 'Maj lâché, il revient à sa course normale.'),
       gouttes: fiche('Réserve d’encre', 2, [1, 9, 1], '', 'En gouttes. Un dash en coûte une.'),
       retour: fiche('Encre : retour au sol', 1, [0, 5, 0.1], 's', 'Pour une goutte. À 0, il retrouve tout en se posant.'),
       rendue: fiche('Encre rendue', 1, [0, 3, 1], '', 'En gouttes, à chaque prise et à chaque obstacle.'),
@@ -116,12 +120,13 @@ export const FICHES = {
   grappins: {
     titre: 'Grappins',
     fiches: {
-      portee: fiche('Mèche : portée', 32, [8, 80, 1], 'm', 'Jusqu’où elle va se coller.'),
-      tirage: fiche('Mèche : tirage', 11, [0, 40, 0.5], 'm/s', 'Elle raccourcit à cette vitesse, et le tire vers le haut.'),
-      vitesse: fiche('Mèche : vitesse', 20, [8, 40, 0.5], 'm/s', 'Il accélère jusque-là en se balançant.'),
-      virage: fiche('Mèche : virage', 120, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec en se balançant.'),
-      elan: fiche('Mèche : élan au lâcher', 7, [0, 60, 1], '%', 'De vitesse en plus quand il la lâche.'),
-      envol: fiche('Mèche : envol au lâcher', 2.8, [0, 15, 0.1], 'm/s', 'Vers le haut, en plus.'),
+      fouet: fiche('Fouet : portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
+      traction: fiche('Fouet : vitesse', 27, [8, 60, 1], 'm/s', 'En moyenne : il part d’un coup, puis ralentit.'),
+      tendre: fiche('Fouet : temps pour tendre', 0.9, [0.1, 3, 0.05], 's', 'E gardé au sol, pour partir de toutes ses forces.'),
+      enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, il part en touchant le bord. Plus haut : plus facile.'),
+      enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
+      propulseHaut: fiche('Rebond : hauteur', 14, [5, 30, 0.5], 'm/s', 'Vers le haut, en repartant du bord.'),
+      propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
     },
   },
   camera: {

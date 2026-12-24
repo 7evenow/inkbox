@@ -21,6 +21,7 @@ export class Son {
   private atelier: Atelier | null = null
   private vent: ReturnType<Atelier['boucle']> | null = null
   private frottement: ReturnType<Atelier['boucle']> | null = null
+  private courant: ReturnType<Atelier['boucle']> | null = null
   /** Force donnée aux pas dans les réglages. */
   private pas = 1
   private mouvement = ''
@@ -33,6 +34,7 @@ export class Son {
     this.atelier = new Atelier(contexte)
     this.vent = this.atelier.boucle(0.7)
     this.frottement = this.atelier.boucle(0.9)
+    this.courant = this.atelier.boucle(3)
   }
 
   reagir(evenement: Evenement): void {
@@ -99,16 +101,47 @@ export class Son {
         atelier.note({ de: 74, vers: 38, duree: 0.22, force: 0.4 })
         atelier.note({ de: 980, vers: 210, duree: 0.13, force: 0.1, onde: 'triangle' })
         break
-      case 'mèche':
+      case 'fouet':
         if (evenement.genre === 'accrochée') {
-          // Elle file en sifflant, claque sur le mur, et se tend.
-          atelier.souffle({ de: 700, vers: 3800, duree: 0.1, force: 0.8, finesse: 0.9 })
-          atelier.souffle({ de: 1900, vers: 500, duree: 0.06, force: 0.7, finesse: 0.8, retard: 0.09 })
-          atelier.note({ de: 90, vers: 190, duree: 0.2, force: 0.24, retard: 0.09 })
-        } else if (evenement.genre === 'lâchée') {
-          atelier.note({ de: 260, vers: 620, duree: 0.09, force: 0.14 })
-          atelier.souffle({ de: 500, vers: 2300, duree: 0.34, force: 0.6, finesse: 0.7 })
-        } else atelier.souffle({ de: 700, vers: 1900, duree: 0.12, force: 0.4, finesse: 0.9 })
+          // Il claque sec sur le bord, puis l'élastique grince sous le coup de bras.
+          atelier.souffle({ de: 1200, vers: 5200, duree: 0.06, force: 0.8, finesse: 0.8 })
+          atelier.souffle({ de: 3000, vers: 700, duree: 0.05, force: 0.9, finesse: 0.8, retard: 0.06 })
+          atelier.note({ de: 120, vers: 250, duree: 0.13, force: 0.2, onde: 'triangle', retard: 0.08 })
+        } else if (evenement.genre === 'ratée') atelier.souffle({ de: 900, vers: 2600, duree: 0.1, force: 0.4, finesse: 0.9 })
+        break
+      case 'catapulte': {
+        // L'élastique lâche : une note qui rebondit, et l'air qui file. Plus il était tendu, plus ça tape.
+        const { force } = evenement
+        atelier.note({ de: 170 + 90 * force, vers: 520 + 260 * force, duree: 0.1, force: 0.26 + 0.12 * force })
+        atelier.note({ de: 430 + 200 * force, vers: 190, duree: 0.2, force: 0.16 + 0.1 * force, onde: 'triangle', retard: 0.07 })
+        atelier.souffle({ de: 420, vers: 2200 + 1200 * force, duree: 0.36 + 0.1 * force, force: 0.6 + 0.35 * force, finesse: 0.7 })
+        break
+      }
+      case 'fouet tendu':
+        atelier.note({ de: 130 + 190 * evenement.force, vers: 170 + 230 * evenement.force, duree: 0.12, force: 0.1 + 0.08 * evenement.force, onde: 'triangle' })
+        break
+      case 'propulsion':
+        // Un coup sourd, l'air qui s'ouvre, et une note claire : c'était le bon moment.
+        atelier.note({ de: 130, vers: 46, duree: 0.2, force: 0.44 })
+        atelier.souffle({ de: 340, vers: 3400, duree: 0.42, force: 0.9, finesse: 0.7 })
+        atelier.note({ de: 660, vers: 990, duree: 0.24, force: 0.16, onde: 'triangle' })
+        break
+      case 'course d’encre':
+        if (evenement.genre === 'fin') {
+          // L'encre retombe, et il reprend corps.
+          atelier.souffle({ de: 1900, vers: 380, duree: 0.2, force: 0.5, finesse: 0.8 })
+          atelier.note({ de: 420, vers: 170, duree: 0.12, force: 0.12 })
+        } else if (evenement.genre === 'mur') {
+          // Une éclaboussure à plat contre le mur.
+          atelier.souffle({ de: 2400, vers: 700, duree: 0.1, force: 0.8, finesse: 0.7 })
+          atelier.note({ de: 160, vers: 60, duree: 0.13, force: 0.32 })
+        } else if (evenement.genre === 'envol') atelier.souffle({ de: 700, vers: 3000, duree: 0.4, force: 0.75, finesse: 0.7 })
+        else {
+          // Il se liquéfie d'un coup, et file.
+          atelier.note({ de: 92, vers: 48, duree: 0.24, force: 0.36 })
+          atelier.note({ de: 240, vers: 760, duree: 0.12, force: 0.16 })
+          atelier.souffle({ de: 380, vers: 3200, duree: 0.34, force: 0.85, finesse: 0.7 })
+        }
         break
       case 'encre':
         // Une goutte tombe dans la réserve.
@@ -129,6 +162,15 @@ export class Son {
     this.appui(palier(0.5, 12, vitesse))
   }
 
+  /** La masse d'encre rebondit : un choc mou, puis ça gicle. */
+  eclabousser(force: number): void {
+    const { atelier } = this
+    if (!atelier || this.pas === 0) return
+    const dose = (0.3 + 0.7 * force) * this.pas
+    atelier.note({ de: atelier.entre(120, 145), vers: 52, duree: 0.1, force: 0.26 * dose })
+    atelier.souffle({ de: atelier.entre(1300, 1700), vers: 420, duree: 0.13, force: 0.5 * dose, finesse: 0.8 })
+  }
+
   /** À appeler à chaque image : le vent et le frottement suivent la vitesse. */
   suivre(vue: Vue, { son }: Reglages): void {
     const { atelier } = this
@@ -142,6 +184,10 @@ export class Son {
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
     this.frottement!(glisse * 0.42 + contreUnMur * 0.24, contreUnMur > 0 ? 700 : 900 + vue.vitesse * 110)
+
+    // L'encre qui file : un bouillonnement plus aigu quand il monte.
+    const coule = vue.liquide ? palier(3, 20, vitesse) : 0
+    this.courant!(coule * 0.3, 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()
     this.mouvement = vue.mouvement

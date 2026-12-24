@@ -65,7 +65,7 @@ export class Rendu {
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
-  private readonly ombrePerso = new CarteOmbre(1024, 1.7, 20)
+  private readonly ombrePerso = new CarteOmbre(1024, 2.6, 20)
   /** Le milieu des ombres nettes, et celui de la ville. */
   private readonly centre = new THREE.Vector3()
   private readonly milieu = new THREE.Vector3()
@@ -195,11 +195,12 @@ export class Rendu {
     webgl.render(this.sceneFinale, this.sansCamera)
   }
 
-  /** Ajoute un objet sans ombre, dessiné comme le décor si rien n'est précisé. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
-  ajouter({ aplats, encre } = this.decor): (forme: THREE.BufferGeometry | null) => void {
+  /** Ajoute un objet, dessiné comme le décor si rien n'est précisé, avec une `ombre` s'il le demande. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
+  ajouter({ aplats, encre, ombre = false }: DeuxPasses & { ombre?: boolean } = this.decor): (forme: THREE.BufferGeometry | null) => void {
     const objets = [
       { scene: this.scene, matiere: aplats },
       { scene: this.sceneEncre, matiere: encre },
+      ...(ombre ? [{ scene: this.scenePerso, matiere: materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE) }] : []),
     ].map(({ scene, matiere }) => {
       const objet = new THREE.Mesh(new THREE.BufferGeometry(), matiere)
       objet.frustumCulled = false
@@ -294,6 +295,7 @@ const SOLEIL_AVANT = new THREE.Vector3()
 
 /** Pour les ombres, seule la distance compte : rien à colorier. */
 const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
+const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
 const OMBRE_PERSO = 'in vec3 vPosition; out vec4 couleur; void main() { fondre(vPosition); couleur = vec4(1.); }'
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
 const TRANSPARENT: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false }

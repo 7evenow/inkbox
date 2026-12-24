@@ -167,7 +167,7 @@ describe('un rebord', () => {
     expect(robot.corps.y).toBe(3.4)
   })
 
-  it('se lâche avec Maj', () => {
+  it('se lâche avec Ctrl', () => {
     const robot = lance(8.8, 2.4, bloc(20, 3.4, 14))
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
@@ -427,11 +427,11 @@ describe('la boucle', () => {
         }
         if (tirage() < 0.025) jeu.demanderSaut()
         if (tirage() < 0.015) jeu.demanderDash()
-        const meche = Math.sin(temps * 0.9 + numero * 3) > 0.7
-        if (meche && !jeu.ordres.mecheGardee) jeu.demanderMeche()
-        jeu.ordres.mecheGardee = meche
+        if (tirage() < 0.005) jeu.demanderFouet()
+        jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
+        jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
         vus.add(jeu.mouvement)
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
@@ -440,9 +440,9 @@ describe('la boucle', () => {
         const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
-        // Il peut quitter la terrasse par l'ouverture, mais pas passer à travers son sol.
-        const sousLeSol = corps.y < -0.01 && corps.x < 34 && corps.z > -24
-        if (!(vitesse < 30) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
+        // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.
+        const sousLeSol = corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
+        if (!(vitesse < 75) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }
     expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])

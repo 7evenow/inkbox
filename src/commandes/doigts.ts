@@ -16,7 +16,7 @@ export class Doigts {
   private course: { doigt: number; x: number; y: number } | null = null
   private regard: { doigt: number; x: number; y: number } | null = null
 
-  constructor({ scene, boutonSaut, boutonGlisse, boutonDash, boutonMeche, manche }: ElementsDeJeu, agir: Agir) {
+  constructor({ scene, boutonSaut, boutonGlisse, boutonDash, boutonFouet, boutonEncre, manche }: ElementsDeJeu, agir: Agir) {
     const bouton = manche.firstElementChild as HTMLElement
 
     scene.addEventListener('pointerdown', (evenement) => {
@@ -59,8 +59,10 @@ export class Doigts {
     this.brancher(boutonSaut, 'saut', agir)
     this.brancher(boutonGlisse, 'glisse', agir)
     this.brancher(boutonDash, 'dash', agir)
-    this.brancher(boutonMeche, 'mèche', agir)
-    this.regarderDepuis(boutonMeche)
+    this.brancher(boutonFouet, 'fouet', agir)
+    this.regarderDepuis(boutonFouet)
+    this.brancher(boutonEncre, 'encre', agir)
+    this.regarderDepuis(boutonEncre)
   }
 
   get sautGarde(): boolean {
@@ -71,8 +73,12 @@ export class Doigts {
     return this.gardes.has('glisse')
   }
 
-  get mecheGardee(): boolean {
-    return this.gardes.has('mèche')
+  get encreGardee(): boolean {
+    return this.gardes.has('encre')
+  }
+
+  get fouetGarde(): boolean {
+    return this.gardes.has('fouet')
   }
 
   /** Le mouvement du regard depuis la dernière image. */

@@ -1,31 +1,62 @@
 import type { Action, Agir } from './commandes'
 
 const ZONE_MORTE = 0.16
+/** Un manche un peu usé ne va plus tout à fait au bout : il compte déjà pour poussé à fond. */
+const A_FOND = 0.92
 /** Vitesse du regard au manche droit, en radians par seconde. */
-const VITESSE_REGARD = 3.4
+const VITESSE_REGARD = 3.7
 
-/** Place de chaque bouton sur une manette classique. */
-const BOUTONS: readonly { numero: number; action: Action }[] = [
-  { numero: 0, action: 'saut' },
-  { numero: 1, action: 'glisse' },
-  { numero: 2, action: 'dash' },
-  { numero: 4, action: 'dash' },
-  { numero: 7, action: 'mèche' },
-  { numero: 9, action: 'menu' },
-  { numero: 13, action: 'retour' },
-]
+/** Au-delà de 1, le regard répond doucement au centre du manche, et vite au bord. */
+const DOUCEUR = 1.6
+/** Une gâchette compte dès qu'elle est enfoncée de cette part. */
+const GACHETTE = 0.2
+
+/**
+ * Les boutons d'une manette classique, par leur numéro. Tout ce qui se fait en regardant est sous les index :
+ * le pouce droit reste sur la caméra. Les boutons de droite le font aussi, pour ceux qui les préfèrent.
+ */
+const BOUTONS = {
+  saut: [0],
+  /** B, ou LT. */
+  glisse: [1, 6],
+  /** LB, ou X. */
+  dash: [4, 2],
+  /** RB, ou Y. */
+  fouet: [5, 3],
+  /** RT, la seule qui se garde longtemps. */
+  encre: [7],
+  menu: [9],
+  retour: [8],
+  /** Croix, vers le haut. */
+  capuche: [12],
+} as const satisfies Partial<Record<Action, readonly number[]>>
+type Bouton = keyof typeof BOUTONS
+const NOMS = Object.keys(BOUTONS) as Bouton[]
 
 /** Une manette, si elle est branchée. Elle ne prévient pas : on la lit à chaque image. */
 export class Manette {
   x = 0
   y = 0
-  sautGarde = false
-  glisseGarde = false
-  mecheGardee = false
   regard = { lacet: 0, tangage: 0 }
-  private readonly appuyes = new Set<number>()
+  private readonly appuyes = new Set<Bouton>()
 
   constructor(private readonly agir: Agir) {}
+
+  get sautGarde(): boolean {
+    return this.appuyes.has('saut')
+  }
+
+  get glisseGarde(): boolean {
+    return this.appuyes.has('glisse')
+  }
+
+  get fouetGarde(): boolean {
+    return this.appuyes.has('fouet')
+  }
+
+  get encreGardee(): boolean {
+    return this.appuyes.has('encre')
+  }
 
   lire(dt: number): this {
     const manette = manettes().find((candidate) => candidate?.connected && candidate.mapping === 'standard')
@@ -33,20 +64,20 @@ export class Manette {
     const [dx, dy] = horsZoneMorte(manette?.axes[2], manette?.axes[3])
     this.x = gx
     this.y = -gy
-    this.regard = { lacet: -dx * Math.abs(dx) * VITESSE_REGARD * dt, tangage: dy * Math.abs(dy) * VITESSE_REGARD * 0.7 * dt }
-    this.sautGarde = manette?.buttons[0]?.pressed ?? false
-    this.glisseGarde = manette?.buttons[1]?.pressed ?? false
-    this.mecheGardee = manette?.buttons[7]?.pressed ?? false
-    for (const { numero, action } of BOUTONS) {
-      if (!manette?.buttons[numero]?.pressed) this.appuyes.delete(numero)
-      else if (!this.appuyes.has(numero)) {
-        this.appuyes.add(numero)
-        this.agir(action)
+    const vif = Math.hypot(dx, dy) ** (DOUCEUR - 1) * VITESSE_REGARD * dt
+    this.regard = { lacet: -dx * vif, tangage: dy * vif * 0.7 }
+    for (const nom of NOMS) {
+      if (!BOUTONS[nom].some((numero) => estEnfonce(manette?.buttons[numero]))) this.appuyes.delete(nom)
+      else if (!this.appuyes.has(nom)) {
+        this.appuyes.add(nom)
+        this.agir(nom)
       }
     }
     return this
   }
 }
+
+const estEnfonce = (bouton?: GamepadButton): boolean => bouton !== undefined && (bouton.pressed || bouton.value > GACHETTE)
 
 function manettes(): readonly (Gamepad | null)[] {
   try {
@@ -61,6 +92,6 @@ function manettes(): readonly (Gamepad | null)[] {
 function horsZoneMorte(x = 0, y = 0): [number, number] {
   const longueur = Math.hypot(x, y)
   if (longueur < ZONE_MORTE) return [0, 0]
-  const utile = Math.min(1, (longueur - ZONE_MORTE) / (1 - ZONE_MORTE)) / longueur
+  const utile = Math.min(1, (longueur - ZONE_MORTE) / (A_FOND - ZONE_MORTE)) / longueur
   return [x * utile, y * utile]
 }

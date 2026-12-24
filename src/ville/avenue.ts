@@ -3,9 +3,9 @@ import { climatiseur, fleche, immeuble, mot, type Partie } from './formes'
 import { RUE } from './toits'
 
 /**
- * L'avenue de la mèche : derrière la terrasse, un couloir de grands immeubles au-dessus du vide.
+ * L'avenue : derrière la terrasse, un couloir de grands immeubles au-dessus du vide, avec des bords à toutes les hauteurs.
+ * Au bout, une tour à gravir : d'en haut, il replonge.
  *
- * Un premier vide se passe en un balancier, le second en deux ou trois. Au bout, une tour à gravir : d'en haut, il replonge.
  * Elle part du bord de la terrasse, vers -z : `de` et `a` sont des distances depuis ce bord.
  */
 
@@ -15,7 +15,7 @@ export const OUVERTURE = { de: -6, a: 6 }
 /** Du milieu de l'avenue à ses façades. */
 export const DEMI_LARGEUR = 10
 const PROFONDEUR = 15
-/** Au bout de sa mèche, il passe parfois plus bas que les toits : il peut descendre jusque-là. */
+/** Entre deux immeubles, il passe parfois plus bas que les toits : il peut descendre jusque-là. */
 const FOND = -18
 
 interface Bloc {
@@ -29,7 +29,7 @@ export const PREMIERE: Bloc = { de: 30, a: 46, haut: 0 }
 export const SECONDE: Bloc = { de: 106, a: 122, haut: 0 }
 export const TOUR: Bloc = { de: 138, a: 154, haut: 34 }
 
-/** Les immeubles où la mèche s'accroche. `cote` : 1 vers x positif, -1 de l'autre côté. */
+/** Les immeubles qui la bordent. `cote` : 1 vers x positif, -1 de l'autre côté. */
 const FACADES: readonly (Bloc & { cote: 1 | -1 })[] = [
   { cote: 1, de: 3, a: 31, haut: 25 },
   { cote: -1, de: 5, a: 33, haut: 31 },
@@ -44,14 +44,14 @@ export const enZ = (distance: number): number => BORD - distance
 
 const dresser = (x: number, largeur: number, { de, a, haut }: Bloc): Element[] => immeuble([x, RUE, enZ((de + a) / 2)], [largeur, haut - RUE, a - de])
 
-/** Rien d'autre ne doit pousser ici : il se balance dans l'avenue, et tout autour. */
+/** Rien d'autre ne doit pousser ici : il vole dans l'avenue, et tout autour. */
 export function dansLAvenue(x: number, z: number): boolean {
   const marge = 34
   return Math.abs(x) < DEMI_LARGEUR + PROFONDEUR + marge && z < BORD && z > enZ(TOUR.a) - marge
 }
 
 const mots = (): Peinture[] => [
-  mot('LA MÈCHE', 0, 0, BORD + 6.6, 1.2, 180),
+  mot("L'AVENUE", 0, 0, BORD + 6.6, 1.2, 180),
   fleche(0, 0, BORD + 4.6, 180, 1.8),
   mot('30 m', 0, 0, BORD + 2.2, 1.6, 180, 'corail'),
   fleche(0, PREMIERE.haut, enZ(PREMIERE.de + 4), 180),

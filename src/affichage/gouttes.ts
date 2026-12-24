@@ -71,6 +71,10 @@ export class Gouttes {
   /** Second saut : il prend appui sur une flaque d'encre, qui s'écrase sous ses pieds. */
   reagir(evenement: Evenement, { x, y, z }: Vue): void {
     if (evenement.nom === 'retour') this.effacer()
+    if (evenement.nom === 'propulsion') {
+      this.tacher([x, y - 0.1, z], [0, 1, 0], 14, 0.6)
+      this.eclater([x, y, z], [0, 1, 0], 3, 14, -Infinity)
+    }
     if (evenement.nom !== 'second saut') return
     this.tacher([x, y, z], [0, 1, 0], 11, 0.34)
     this.eclater([x, y, z], [0, -1, 0], 2, 9, -Infinity)
@@ -98,6 +102,15 @@ export class Gouttes {
         tache: null,
       })
     }
+  }
+
+  /** Une goutte se détache de ce point, avec cette vitesse. */
+  semer([x, y, z]: Point, [vx, vy, vz]: Point, sol: number): void {
+    const [ex, ey, ez] = [this.entre(-1, 1), this.entre(-1, 1), this.entre(-1, 1)]
+    this.lancer({
+      ...{ x: x + ex * 0.2, y: y + ey * 0.35, z: z + ez * 0.2, vx: vx + ex * 1.8, vy: vy + ey * 1.4 + 1, vz: vz + ez * 1.8 },
+      ...{ taille: this.entre(0.02, 0.065), duree: this.entre(0.3, 0.55), sol, tache: null },
+    })
   }
 
   /** L'encre éclabousse une surface autour d'un point. `normale` : la direction vers laquelle cette surface est tournée. */

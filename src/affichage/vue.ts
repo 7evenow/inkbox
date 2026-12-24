@@ -3,7 +3,8 @@ import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
 import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
-import { type Corde, sansCorde } from '../simulation/pouvoirs/meche'
+import { type Bord, chercherUnBord } from '../simulation/pouvoirs/bord'
+import { type Fouet, sansFouet } from '../simulation/pouvoirs/fouet'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -62,12 +63,15 @@ export class Vue {
   /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
   faitDuTrait = 0
-  /** La corde de sa mèche, tant qu'il s'y balance. */
-  corde: Readonly<Corde> = sansCorde()
+  /** Son fouet, tant qu'il l'emmène quelque part, et le bord qu'il attraperait d'ici. */
+  fouet: Readonly<Fouet> = sansFouet()
+  bordVise: Readonly<Bord> | null = null
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
   /** Il court sur un mur, le long ou vers le haut. */
   surUnMur = false
+  /** Il court en encre, ou vole sur cet élan. */
+  liquide = false
   /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
   murProche: FaceDeMur | null = null
 
@@ -111,14 +115,16 @@ export class Vue {
     this.force = ordres.force
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
-    this.surUnMur = jeu.mouvement === 'course murale' || jeu.mouvement === 'grimpe'
+    this.surUnMur = ['course murale', 'grimpe', 'mur d’encre'].includes(jeu.mouvement)
+    this.liquide = jeu.liquide
     const manque = (1 - part) * PAS
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
     this.trait = jeu.trait
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
-    this.corde = jeu.corde
+    this.fouet = jeu.fouet
+    this.bordVise = jeu.mouvement === 'fouet' || jeu.mouvement === 'catapulte' ? null : chercherUnBord(jeu)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge

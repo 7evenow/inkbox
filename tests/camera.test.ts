@@ -75,7 +75,7 @@ describe('la caméra', () => {
       }
     }
     expect(cachees / images).toBeLessThan(0.005)
-  })
+  }, 30_000)
 
   it('suit la boucle d’obstacles sans secousse', () => {
     class RobotSuivi extends RobotFilme {

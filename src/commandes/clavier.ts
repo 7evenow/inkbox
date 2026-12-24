@@ -14,10 +14,12 @@ const DIRECTIONS: Record<string, readonly [number, number]> = {
 
 const ACTIONS: Record<string, Action> = {
   Space: 'saut',
-  ShiftLeft: 'glisse',
-  ShiftRight: 'glisse',
+  ControlLeft: 'glisse',
+  ControlRight: 'glisse',
   KeyC: 'glisse',
-  KeyJ: 'mèche',
+  KeyE: 'fouet',
+  ShiftLeft: 'encre',
+  ShiftRight: 'encre',
   Tab: 'menu',
   Escape: 'menu',
 }
@@ -38,7 +40,8 @@ export class Clavier {
   constructor(agir: Agir) {
     addEventListener('keydown', (evenement) => {
       const { code } = evenement
-      if (evenement.ctrlKey || evenement.metaKey || evenement.altKey) return
+      if (evenement.metaKey || evenement.altKey) return
+      if (evenement.ctrlKey && this.estUnRaccourci(evenement)) return
       // Maj et Tab ensemble : entrer dans le panneau sans la souris, s'il est ouvert.
       if (code === 'Tab' && evenement.shiftKey && this.libre) return
       if (pourLePanneau(evenement)) return
@@ -52,6 +55,10 @@ export class Clavier {
     addEventListener('keyup', ({ code }) => this.enfoncees.delete(code))
     // Une touche relâchée hors de la page ne prévient pas : on repart de zéro.
     addEventListener('blur', () => this.enfoncees.clear())
+    // Le navigateur garde Ctrl et W pour lui : s'il ferme la page pendant une glissade, il demande d'abord.
+    addEventListener('beforeunload', (evenement) => {
+      if (this.ctrl && !this.libre) evenement.preventDefault()
+    })
   }
 
   get x(): number {
@@ -67,11 +74,31 @@ export class Clavier {
   }
 
   get glisseGarde(): boolean {
-    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight') || this.enfoncees.has('KeyC')
+    return this.ctrl || this.enfoncees.has('KeyC')
   }
 
-  get mecheGardee(): boolean {
-    return this.enfoncees.has('KeyJ')
+  get fouetGarde(): boolean {
+    return this.enfoncees.has('KeyE')
+  }
+
+  get encreGardee(): boolean {
+    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight')
+  }
+
+  private get ctrl(): boolean {
+    return this.enfoncees.has('ControlLeft') || this.enfoncees.has('ControlRight')
+  }
+
+  /**
+   * Ctrl sert à glisser. En jeu, Ctrl et une lettre n'enregistrent ni n'impriment donc plus la page.
+   * Panneau ouvert, ses raccourcis reviennent, sauf sur les touches pour courir et sauter.
+   */
+  private estUnRaccourci(evenement: KeyboardEvent): boolean {
+    const { code } = evenement
+    if (code in DIRECTIONS || code === 'Space' || code.startsWith('Control')) return false
+    if (this.libre) return true
+    if (/^(Key|Digit|Numpad)/.test(code)) evenement.preventDefault()
+    return false
   }
 
   private somme(axe: 0 | 1): number {
