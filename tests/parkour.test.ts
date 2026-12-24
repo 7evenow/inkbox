@@ -412,29 +412,36 @@ describe('la boucle', () => {
   it('résiste à des robots lâchés n’importe où, qui attrapent tout ce qui passe', () => {
     const ville = salleEssai()
     const vus = new Set<string>()
-    for (let numero = 1; numero <= 80; numero++) {
+    for (let numero = 1; numero <= 100; numero++) {
+      // Les vingt derniers cherchent la bagarre : ils partent au milieu des mannequins, et ne font presque que frapper.
+      const bagarreur = numero > 80
       const robot = new Robot(ville)
       const { jeu, corps } = robot
       const tirage = hasard(numero * 31)
       const x = [0, 15, 4][numero % 3]! + (tirage() - 0.5) * [6, 3, 50][numero % 3]!
       const z = tirage() * 78 - 20
-      corps.placer(x, jeu.terrain.sol(x, z, 0.2, 30)!.hauteur, z, 0)
+      if (bagarreur) corps.placer(4 + tirage() * 5, 0, -12 + tirage() * 5, 0)
+      else corps.placer(x, jeu.terrain.sol(x, z, 0.2, 30)!.hauteur, z, 0)
       let immobile = 0
       robot.jouer(30, (temps) => {
         // Le plus souvent, il suit la boucle.
-        if (Math.round(temps * 120) % 60 === 0) {
+        if (bagarreur) {
+          if (Math.round(temps * 120) % 60 === 0) jeu.diriger(0, 0)
+          if (tirage() < 0.05) jeu.demanderFrappe()
+        } else if (Math.round(temps * 120) % 60 === 0) {
           const [versX, versZ] = corps.x > 7 ? [15 - corps.x, -8] : [-corps.x, 8]
           const angle = tirage() < 0.6 ? Math.atan2(versX, versZ) : tirage() * 6.3
           const force = tirage() < 0.3 ? 0 : 1
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
-        if (tirage() < 0.025) jeu.demanderSaut()
-        if (tirage() < 0.015) jeu.demanderDash()
-        if (tirage() < 0.005) jeu.demanderFouet()
-        if (tirage() < 0.008) jeu.demanderRail()
+        const part = bagarreur ? 0.05 : 1
+        if (tirage() < 0.025 * part) jeu.demanderSaut()
+        if (tirage() < 0.015 * part) jeu.demanderDash()
+        if (tirage() < 0.005 * part) jeu.demanderFouet()
+        if (tirage() < 0.008 * part) jeu.demanderRail()
         if (tirage() < 0.01) jeu.demanderFrappe()
         if (tirage() < 0.008) jeu.demanderGlisse()
-        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > 0.2
+        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)

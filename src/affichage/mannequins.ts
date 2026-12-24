@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { lisser, palier } from '../commun/maths'
-import { ENCAISSE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
+import { ENCAISSE, FAUCHE, OUVERT, PLAQUE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
 import type { Evenement } from '../simulation/jeu'
 import { Animations, cote } from './animations'
 import type { Perso } from './perso'
@@ -28,7 +28,15 @@ const GESTES: Readonly<Record<string, number>> = {
   Souleve: 0.04,
   Emporte: 0.035,
   Ecrase: 0.05,
+  Bloque: 0.09,
+  'Bloque touche': 0.02,
+  'Garde cassee': 0.03,
+  Fauche: 0.03,
+  Plaque: 0.03,
 }
+
+/** Un coup paré le secoue pendant ce temps, en secondes. Le perso lui tient la tête : il est plié, comme à cet endroit de « Garde cassee ». */
+const [PARE, PLIE] = [0.34, 0.62]
 
 /** Il laisse un trait derrière son poing entre ces deux moments de son attaque, de cette largeur. */
 const [TRACE, LARGE] = [[0.52, 0.76], 0.9]
@@ -126,6 +134,11 @@ export class Mannequins {
     piste.but = 1
     if (etat === 'encaisse') piste.place = Math.min(1, depuis / ENCAISSE)
     else if (etat === 'attaque') piste.place = mannequin.place
+    else if (nom === 'Bloque touche') piste.place = Math.min(1, mannequin.depuisPare / PARE)
+    else if (etat === 'ouvert') piste.place = Math.min(1, depuis / OUVERT)
+    else if (etat === 'saisi') piste.place = PLIE
+    else if (nom === 'Fauche') piste.place = Math.min(1, depuis / FAUCHE)
+    else if (nom === 'Plaque') piste.place = etat === 'défait' ? 1 : Math.min(1, depuis / PLAQUE)
     else if (nom === 'Ecrase') piste.place = Math.min(1, piste.place + dt / piste.duree)
     else piste.boucler(dt)
   }
@@ -133,12 +146,21 @@ export class Mannequins {
 
 const [POING, BRAS] = [new THREE.Vector3(), new THREE.Vector3()]
 
-function gesteDe({ etat, miroir, plie, auSol }: VueDeMannequin): string {
+function gesteDe({ etat, miroir, plie, auSol, contreUnMur, depuisPare }: VueDeMannequin): string {
   switch (etat) {
     case 'encaisse':
       return cote('Encaisse', miroir)
     case 'attaque':
       return 'Attaque'
+    case 'couvert':
+      return depuisPare < PARE ? 'Bloque touche' : 'Bloque'
+    case 'ouvert':
+    case 'saisi':
+      return 'Garde cassee'
+    case 'fauché':
+      return 'Fauche'
+    case 'plaqué':
+      return 'Plaque'
     case 'sonné':
       return 'Sonne'
     case 'suspendu':
@@ -148,8 +170,9 @@ function gesteDe({ etat, miroir, plie, auSol }: VueDeMannequin): string {
       return 'Emporte'
     case 'écrasé':
       return 'Ecrase'
-    // Éclaté contre un mur, il se défait dans la pose où il volait.
+    // Il se défait dans la pose où il était : contre un mur, au sol, ou en plein vol.
     case 'défait':
+      if (contreUnMur) return 'Plaque'
       return auSol ? 'Ecrase' : 'Emporte'
     default:
       return 'Garde'

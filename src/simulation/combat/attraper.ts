@@ -3,6 +3,7 @@ import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { sansFouet } from '../pouvoirs/fouet'
 import { libre } from './combat'
+import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
 /** Le fouet atteint le mannequin, puis le tire jusqu'à lui. En secondes. */
@@ -86,7 +87,7 @@ export const attraper: Mouvement = {
     enrouler(jeu, cible)
     if (part < 1) return null
     // Un coup déjà demandé part aussitôt.
-    return combat.demande > 0 ? 'coup' : corps.auSol ? 'course' : 'chute'
+    return combat.demande > 0 ? frapper(jeu) : corps.auSol ? 'course' : 'chute'
   },
 }
 

@@ -2,6 +2,7 @@ import { attraper } from '../combat/attraper'
 import { coup } from '../combat/coup'
 import { encaisser } from '../combat/encaisser'
 import { esquive } from '../combat/esquive'
+import { lasso } from '../combat/lasso'
 import { catapulte, propulsion } from '../pouvoirs/catapulte'
 import { courseDEncre, murDEncre } from '../pouvoirs/course-encre'
 import { dash } from '../pouvoirs/dash'
@@ -41,6 +42,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   encaisser,
   dash,
   esquive,
+  lasso,
   coup,
   attraper,
   propulsion,

@@ -11,6 +11,9 @@ const PREMIERE_NOTE = 330
 /** Le métal résonne sur deux notes à la fois : une barre creuse, un poteau plus gros, une gouttière mince. */
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
+/** Ces coups brassent plus d'air. */
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau']
+
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
 /** Le bruit de ce que fait le perso. Il écoute le jeu et ne le change jamais. */
@@ -114,7 +117,7 @@ export class Son {
         break
       case 'coup':
         // Le poing ou la jambe fend l'air.
-        atelier.souffle({ de: 700, vers: evenement.coup === 'Retourne' || evenement.coup === 'Marteau' ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
+        atelier.souffle({ de: 700, vers: GRANDS_GESTES.includes(evenement.coup) ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
         break
       case 'touché': {
         // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
@@ -124,6 +127,19 @@ export class Son {
         atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })
         break
       }
+      case 'paré':
+        // Mat et court : le coup s'arrête sur ses bras. Sa garde ouverte craque, puis l'encre gicle.
+        atelier.note({ de: 260, vers: 130, duree: 0.07, force: 0.32, onde: 'triangle' })
+        atelier.souffle({ de: 900, vers: 500, duree: 0.05, force: 0.7, finesse: 0.6 })
+        if (!evenement.casse) break
+        atelier.note({ de: 180, vers: 40, duree: 0.26, force: 0.55 })
+        atelier.souffle({ de: 4200, vers: 900, duree: 0.12, force: 1, finesse: 0.6, retard: 0.02 })
+        atelier.souffle({ de: 1700, vers: 380, duree: 0.32, force: 0.6, finesse: 0.8, retard: 0.05 })
+        break
+      case 'mannequin heurté':
+        atelier.note({ de: 190, vers: 44, duree: 0.2, force: 0.5 })
+        atelier.souffle({ de: 2400, vers: 420, duree: 0.2, force: 0.9, finesse: 0.7 })
+        break
       case 'menace':
         // Un frisson : deux notes tendues qui montent.
         atelier.note({ de: 740, vers: 1180, duree: 0.13, force: 0.11, onde: 'triangle' })

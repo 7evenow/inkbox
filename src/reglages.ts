@@ -163,6 +163,7 @@ export const FICHES = {
       fouet: fiche('Fouet : portée sur eux', 16, [4, 40, 1], 'm', 'Pour en ramener un devant toi.'),
       attaque: fiche('Temps entre deux attaques', 1.8, [0, 8, 0.1], 's', 'Une fois frappés, ils se défendent. À 0 : jamais.'),
       signe: fiche('Temps pour réagir', 0.75, [0.3, 2, 0.05], 's', 'Entre le signe et le coup.'),
+      parade: fiche('Ils se couvrent', 25, [0, 100, 5], '%', 'Une fois frappés. Le coup gardé ouvre leur garde.'),
       esquive: fiche('Longueur de l’esquive', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou B, près d’un adversaire.'),
       parfaite: fiche('Esquive parfaite', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup : l’adversaire en reste sonné.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),

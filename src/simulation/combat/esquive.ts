@@ -1,6 +1,7 @@
 import { angleCourt } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
+import { frapper } from './lasso'
 
 /** Durée de chaque esquive, en secondes, comme dans animations_combat.py. */
 const DUREES = { cote: 0.54, arriere: 0.6, avant: 0.68 } as const
@@ -54,7 +55,7 @@ export const esquive: Mouvement = {
     const { menace } = combat
     jeu.glisseDemandee = 0
     jeu.verrou = 0
-    combat.depuisCoup = Infinity
+    combat.enchainement.depuis = Infinity
     const parfaite = menace.reste <= reglages.combat.parfaite
     if (parfaite) {
       menace.attaquant!.trompe = true
@@ -84,7 +85,7 @@ export const esquive: Mouvement = {
     if (!corps.auSol && genre !== 'avant') return 'chute'
 
     if (esquive.place < ENCHAINE || !corps.auSol) return esquive.place >= 1 ? 'chute' : null
-    if (combat.demande > 0) return 'coup'
+    if (combat.demande > 0) return frapper(jeu)
     if (jeu.glisseDemandee > 0 && combat.menace.enCombat(jeu)) return 'esquive'
     if (jeu.sautDemande > 0 && jeu.appuiNeuf) return 'saut'
     if (esquive.place < (ordres.force > 0 ? REPART : 1)) return null

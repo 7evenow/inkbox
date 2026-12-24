@@ -1,13 +1,42 @@
 import { angleCourt, borner, enRadians } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
-import type { Terrain } from '../terrain'
+import type { Mur, Terrain } from '../terrain'
 import type { Effet } from './coups'
 
-export type EtatDeMannequin = 'garde' | 'encaisse' | 'attaque' | 'sonné' | 'tenu' | 'suspendu' | 'projeté' | 'écrasé' | 'défait' | 'revient'
+export type EtatDeMannequin =
+  | 'garde'
+  | 'encaisse'
+  | 'attaque'
+  /** Les bras devant lui : les coups ne lui font rien. Puis on lui a ouvert sa garde. */
+  | 'couvert'
+  | 'ouvert'
+  | 'sonné'
+  /** Le perso lui tient la tête. */
+  | 'saisi'
+  | 'tenu'
+  | 'suspendu'
+  | 'projeté'
+  /** Ses jambes sont parties : il tombe. Contre un mur, il y reste collé et glisse jusqu'en bas. */
+  | 'fauché'
+  | 'plaqué'
+  | 'écrasé'
+  | 'défait'
+  | 'revient'
 
 /** Un coup le fait reculer, puis il se remet en garde. En secondes. */
 export const ENCAISSE = 0.5
+/** Il reste couvert ce temps-là après le dernier coup paré. Sa garde ouverte, il est à découvert pendant ce temps. En secondes. */
+const COUVERT = 1.4
+export const OUVERT = 1.3
+/** Il lâche prise tout seul après ce temps. */
+const SAISI = 0.6
+/** Fauché, il touche le sol après ce temps. Plaqué contre un mur, il y glisse pendant ce temps, à cette vitesse au plus. */
+export const FAUCHE = 0.46
+export const PLAQUE = 1
+const GLISSE = 4
+/** Son dos touche le mur quand son milieu en est à cette distance. Il n'y reste que si le sol n'est pas plus bas que ça. En mètres. */
+const [EPAISSEUR, SOL_PROCHE] = [0.24, 2.5]
 /** Écrasé, il reste au sol ce temps-là avant de se défaire en encre, et se reforme en ce temps. */
 const AU_SOL = 0.75
 export const REVIENT = 0.7
@@ -18,6 +47,8 @@ export const SE_REPREND = 0.5
 const [ELAN, BOND, ALLONGE] = [0.15, 3.4, 1.2]
 /** Trompé par une esquive parfaite, il titube pendant ce temps. */
 const TITUBE = 1.8
+/** Combien de temps il reste ainsi, sans rien d'autre pour l'en sortir. */
+const DUREES = { couvert: COUVERT, ouvert: OUVERT, sonné: TITUBE, saisi: SAISI } as const
 /** Il rejoint sa place en l'air avec cette vivacité, et sa poussée s'use à cette vitesse. */
 const [MONTEE, USURE] = [9, 6]
 const GRAVITE = 24
@@ -66,6 +97,13 @@ export class Mannequin {
   /** Le temps que met son coup à partir, et s'il porte à ce pas. */
   prepare = 0
   tape = false
+  /** Défait contre un mur : il se défait dans cette pose. */
+  contreUnMur = false
+  /** Lancé au bout du fouet : ceux qu'il heurte partent avec lui. */
+  lance = false
+  /** Temps depuis le dernier coup paré, et combien il en a paré depuis qu'il se couvre. */
+  depuisPare = Infinity
+  pares = 0
   /** Le perso a esquivé au dernier moment : son coup va l'emporter. */
   trompe = false
   /** Un coup part vers lui : il lui fait face. */
@@ -87,7 +125,12 @@ export class Mannequin {
   }
 
   get surSesPieds(): boolean {
-    return this.etat === 'garde' || this.etat === 'encaisse' || this.etat === 'attaque' || this.etat === 'sonné'
+    return ['garde', 'encaisse', 'attaque', 'couvert', 'ouvert', 'sonné', 'saisi'].includes(this.etat)
+  }
+
+  /** Le prochain coup peut le finir. */
+  get sansDefense(): boolean {
+    return this.etat === 'sonné' || this.etat === 'ouvert'
   }
 
   get enLAir(): boolean {
@@ -106,10 +149,33 @@ export class Mannequin {
     this.passer('attaque')
   }
 
+  /** Un coup part vers lui : il lève sa garde. */
+  seCouvrir(): void {
+    this.depuisPare = Infinity
+    this.pares = 0
+    this.passer('couvert')
+  }
+
+  /** Il arrête le coup, et recule à peine. Le coup gardé, lui, ouvre sa garde. */
+  parer(dx: number, dz: number, arret: number, casse: boolean): void {
+    this.arret = arret
+    this.vx = dx * 1.6
+    this.vz = dz * 1.6
+    this.cap = Math.atan2(-dx, -dz)
+    this.depuisPare = 0
+    this.pares++
+    this.passer(casse ? 'ouvert' : 'couvert')
+  }
+
+  /** Le perso lui attrape la tête. */
+  saisir(): void {
+    if (this.surSesPieds) this.passer('saisi')
+  }
+
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, trompe: false, depuisTour: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, trompe: false, contreUnMur: false, lance: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
@@ -125,6 +191,7 @@ export class Mannequin {
       this.miroir = effet.miroir
       return this.passer('encaisse')
     }
+    if (effet.genre === 'fauche') return this.passer('fauché')
     this.plie = effet.plie
     if (effet.genre === 'projette') {
       this.vy = effet.monte
@@ -132,6 +199,12 @@ export class Mannequin {
     }
     if (effet.tourne) this.depuisTour = 0
     this.suspendre(this.y + effet.monte, suspension)
+  }
+
+  /** Le fouet le lâche à toute vitesse. */
+  lancer(vx: number, vy: number, vz: number): void {
+    Object.assign(this, { vx, vy, vz, plie: true, lance: true })
+    this.passer('projeté')
   }
 
   /** Il reste en l'air à cette hauteur, pendant ce temps. */
@@ -169,6 +242,7 @@ export class Mannequin {
     }
     this.depuis += dt
     this.depuisTour += dt
+    this.depuisPare += dt
     switch (this.etat) {
       case 'garde':
       case 'encaisse':
@@ -184,8 +258,12 @@ export class Mannequin {
         this.glisser(terrain, dt)
         this.suivreLeSol(terrain)
         return false
+      case 'couvert':
+      case 'saisi':
+      case 'ouvert':
       case 'sonné':
-        if (this.depuis >= TITUBE) this.passer('garde')
+        if (this.etat === 'couvert') this.regarder(perso, dt)
+        if (this.depuis >= DUREES[this.etat]) this.passer('garde')
         this.laisserPasser(perso)
         this.freiner(dt)
         this.glisser(terrain, dt)
@@ -203,6 +281,18 @@ export class Mannequin {
         return false
       case 'projeté':
         return this.voler(terrain, fond, dt)
+      case 'fauché':
+        this.freiner(dt)
+        this.glisser(terrain, dt)
+        if (this.depuis < FAUCHE) return false
+        this.choc = 6
+        this.passer('écrasé')
+        return true
+      case 'plaqué':
+        this.vy = Math.max(-GLISSE, this.vy - GRAVITE * dt)
+        this.y = Math.max(terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)?.hauteur ?? -Infinity, this.y + this.vy * dt)
+        if (this.depuis >= PLAQUE) this.passer('défait')
+        return false
       case 'écrasé':
         this.freiner(dt)
         this.glisser(terrain, dt)
@@ -225,6 +315,7 @@ export class Mannequin {
     // Défait, il garde ce qu'il avait : écrasé au sol, ou éclaté contre un mur.
     if (etat !== 'défait') this.auSol = !this.enLAir
     this.depuis = 0
+    if (etat === 'plaqué') this.contreUnMur = true
   }
 
   /** Il suit le perso des yeux, puis s'élance là où il était à cet instant : après, bouger suffit pour l'éviter. */
@@ -280,11 +371,24 @@ export class Mannequin {
     if (pose) this.y = sol.hauteur
     // Projeté contre un mur, il y éclate.
     if (!pose && !(mur && vite > 5)) return false
+    this.lance = false
     this.choc = Math.hypot(vite, this.vy)
     this.vx *= 0.8
     this.vz *= 0.8
-    this.passer(pose ? 'écrasé' : 'défait')
+    if (pose) this.passer('écrasé')
+    else this.sePlaquer(terrain, mur!)
     return true
+  }
+
+  /** Le dos contre le mur, il glisse jusqu'au sol. S'il n'y a que le vide en dessous, il se défait sur place. */
+  private sePlaquer(terrain: Terrain, mur: Mur): void {
+    const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)
+    this.cap = Math.atan2(mur.x, mur.z)
+    this.vx = this.vy = this.vz = 0
+    if (!sol || this.y - sol.hauteur > SOL_PROCHE) return this.passer('défait')
+    this.x -= mur.x * (RAYON - EPAISSEUR)
+    this.z -= mur.z * (RAYON - EPAISSEUR)
+    this.passer('plaqué')
   }
 
   private freiner(dt: number): void {
@@ -293,15 +397,15 @@ export class Mannequin {
     this.vz *= reste
   }
 
-  /** Avance à plat, et sort des murs. Renvoie vrai s'il en a touché un. */
-  private glisser(terrain: Terrain, dt: number): boolean {
+  /** Avance à plat, et sort des murs. Renvoie celui qu'il a touché. */
+  private glisser(terrain: Terrain, dt: number): Mur | null {
     this.x += this.vx * dt
     this.z += this.vz * dt
     const mur = terrain.mur(this.x, this.z, RAYON, this.y + MARCHE, this.y + HAUTEUR)
-    if (!mur) return false
+    if (!mur) return null
     this.x += mur.x * mur.profondeur
     this.z += mur.z * mur.profondeur
-    return true
+    return mur
   }
 
   private suivreLeSol(terrain: Terrain): void {

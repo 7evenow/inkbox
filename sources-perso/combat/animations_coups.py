@@ -6,7 +6,7 @@ from animations import LIBRE, cles, pose
 from animations_combat import GARDE, plus
 
 # Où chaque coup touche, de 0 à 1 dans son animation. « Lasso » : quand il lâche celui qu'il fait tourner.
-IMPACT = {"Revers": .36, "Genou": .38, "Pied": .4, "Talon": .46, "Genou saute": .4, "Coude": .42, "Balayage": .46, "Repousse": .36, "Appui": .36, "Lasso": .74}
+IMPACT = {"Revers": .36, "Genou": .38, "Pied": .4, "Salto marteau": .54, "Genou saute": .4, "Coude": .42, "Balayage": .46, "Repousse": .36, "Appui": .36, "Lasso": .74}
 
 
 def clips():
@@ -104,22 +104,22 @@ def clips():
         (1, plus(GARDE, bassin=[0, 0, 360], planteG=[0, 360, 0]))], vent=8)
 
     # ---------------------------------------------------------------- pour finir
-    # Coup de talon : la jambe monte à la verticale, et s'abat comme une hache
-    haut = pose(LIBRE, depl=[0, 40, 30], bassin=[-22, 0, 14], dos=[2], torse=[14, 0, -6], tete=[2, 0, -8], poing=1, cuisseD=[-158, 2, 0], genouD=4, piedD=[-12], cuisseG=[12, 6, 0], genouG=6, piedG=[44],
-                brasG=[-30, 70, 0], coudeG=30, brasD=[26, 64, 0], coudeD=24)
-    abat = pose(LIBRE, depl=[0, 90, 0], bassin=[18, 0, 10], dos=[14], torse=[20, 0, -6], tete=[-34, 0, -4], poing=1, cuisseD=[-92, 2, 0], genouD=3, piedD=[-4], cuisseG=[24, 6, 0], genouG=22, piedG=[46],
-                brasG=[10, 60, 0], coudeG=40, brasD=[40, 50, 0], coudeD=30)
-    ajout("Talon", .82, [
+    # Salto marteau : un salto avant, et à la sortie la jambe droite s'abat tendue, avec toute la vitesse du tour
+    frappe = pose(LIBRE, depl=[0, 110, 262], bassin=[318, 0, 6], dos=[10], torse=[14, 0, -6], tete=[22, 0, 0], poing=1, cuisseD=[-46, 0, 0], genouD=2, piedD=[-16], cuisseG=[-46, 14, 0], genouG=116, piedG=[34],
+                  brasG=[-16, 76, 0], coudeG=24, brasD=[30, 70, 0], coudeD=20)
+    ajout("Salto marteau", .94, [
         (0, GARDE),
-        (.16, pose(depl=[0, 40, -164], bassin=[20, 0, -14], dos=[10], torse=[12, 0, -8], tete=[-30, 0, 20], poing=1, pasG=[70, 120, 68], pasD=[84, -90, 90], planteD=[30, 20, 0], brasG=[20, 40, 0], coudeG=60, brasD=[30, 40, 0], coudeD=60)),
-        (.36, haut),
-        (.42, plus(haut, depl=[0, 6, 6], cuisseD=[-6, 0, 0])),
-        (.5, abat),
-        (.6, pose(depl=[0, 200, -196], bassin=[34, 0, 14], dos=[16], torse=[18, 0, 0], tete=[-44, 0, -10], poing=1, pasG=[80, -60, 100], planteG=[36, 20, 0], pasD=[66, 290, 68], planteD=[0, 10, 0],
-                  brasG=[34, 56, 0], coudeG=40, brasD=[44, 48, 0], coudeD=30)),
-        (.76, pose(depl=[0, 190, -170], bassin=[28, 0, 10], dos=[12], torse=[14], tete=[-38, 0, -6], poing=1, pasG=[80, -60, 96], planteG=[34, 20, 0], pasD=[66, 290, 68], planteD=[0, 10, 0],
-                   brasG=[10, 50, 0], coudeG=60, brasD=[20, 44, 0], coudeD=60)),
-        (1, plus(GARDE, depl=[0, 120, 0], pasG=[0, 120, 0], pasD=[0, 120, 0]))], vent=9)
+        (.13, pose(depl=[0, 40, -214], bassin=[36, 0, -10], dos=[16], torse=[18, 0, -6], tete=[-46, 0, 14], poing=.6, pasG=[72, 110, 68], pasD=[78, -70, 82], planteD=[20, 20, 0], bras=[54, 24, 0], coude=24)),
+        (.24, pose(LIBRE, depl=[0, 60, 110], bassin=[30, 0, 0], dos=[-4], torse=[-6], tete=[-20], poing=.6, bras=[-168, 14, 0], coude=16, cuisseG=[-8, 4, 0], genouG=16, cuisseD=[18, 4, 0], genouD=28, pied=[52])),
+        (.36, pose(LIBRE, depl=[0, 80, 372], bassin=[142, 0, 0], dos=[26], torse=[30], tete=[24], poing=.9, bras=[-66, 16, 0], coude=84, cuisse=[-118, 5, 0], genou=122, pied=[34])),
+        (.46, pose(LIBRE, depl=[0, 100, 380], bassin=[242, 0, 4], dos=[18], torse=[20], tete=[26], poing=1, bras=[-40, 50, 0], coude=50, cuisseD=[-58, 0, 0], genouD=14, piedD=[-6], cuisseG=[-104, 10, 0], genouG=126, piedG=[32])),
+        (.54, frappe),
+        (.6, plus(frappe, depl=[0, 14, -190], bassin=[34, 0, 0], tete=[-20, 0, 0], cuisseD=[-4, 0, 0], cuisseG=[24, 0, 0])),
+        (.68, pose(depl=[0, 130, -258], bassin=[398, 0, 10], dos=[18], torse=[20, 0, 4], tete=[-52, 0, -10], poing=1, pasD=[72, 260, 68], pasG=[84, -110, 104], planteG=[38, 22, 0],
+                   brasG=[40, 60, 0], coudeG=30, brasD=[50, 54, 0], coudeD=24)),
+        (.82, pose(depl=[0, 130, -214], bassin=[390, 0, 8], dos=[14], torse=[16], tete=[-44, 0, -6], poing=1, pasD=[72, 260, 68], pasG=[84, -110, 100], planteG=[36, 22, 0],
+                   brasG=[14, 52, 0], coudeG=56, brasD=[24, 46, 0], coudeD=56)),
+        (1, plus(GARDE, bassin=[360, 0, 0], depl=[0, 80, 0], pasG=[0, 80, 0], pasD=[0, 80, 0]))], vent=9)
 
     # Un mur derrière l'autre : les deux paumes, avec tout son poids. Il y reste collé
     paumes = pose(depl=[0, 200, -140], bassin=[26, 0, 0], dos=[8], torse=[12], tete=[-38], poing=-.5, pasG=[70, 300, 68], planteG=[0, 4, 0], pasD=[70, -120, 118], planteD=[48, 12, 0],

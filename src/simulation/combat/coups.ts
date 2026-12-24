@@ -1,4 +1,21 @@
-export type NomDeCoup = 'Direct' | 'Crochet' | 'Retourne' | 'Uppercut' | 'Air direct' | 'Air pied' | 'Marteau'
+export type NomDeCoup =
+  | 'Direct'
+  | 'Crochet'
+  | 'Revers'
+  | 'Genou'
+  | 'Pied'
+  | 'Genou saute'
+  | 'Coude'
+  | 'Retourne'
+  | 'Salto marteau'
+  | 'Appui'
+  | 'Repousse'
+  | 'Balayage'
+  | 'Lasso'
+  | 'Uppercut'
+  | 'Air direct'
+  | 'Air pied'
+  | 'Marteau'
 
 /** Ce qu'un coup fait à celui qui le reçoit. `pousse` et `monte` : sa vitesse, loin du perso et vers le haut, en m/s. */
 export type Effet =
@@ -8,10 +25,12 @@ export type Effet =
   | { genre: 'suspend'; plie: boolean; pousse: number; monte: number; tourne: boolean }
   /** Il est projeté, et éclate en touchant le sol ou un mur. */
   | { genre: 'projette'; plie: boolean; pousse: number; monte: number }
+  /** Ses jambes partent : il tombe à plat dos. */
+  | { genre: 'fauche'; pousse: number }
 
 export interface Coup {
   readonly nom: NomDeCoup
-  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py. */
+  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py et animations_coups.py. */
   readonly duree: number
   readonly touche: number
   /** À partir de là, le coup suivant peut partir. */
@@ -29,18 +48,46 @@ const coup = (nom: NomDeCoup, duree: number, touche: number, suite: number, [dis
   ...{ nom, duree, touche, suite, distance, dessus, arret, effet },
   fort: arret > 0.1,
 })
+const recule = (pousse: number, miroir = false): Effet => ({ genre: 'encaisse', miroir, pousse })
 
-/** Au sol : trois coups, chacun prend l'élan du précédent. Le dernier l'envoie au loin. */
-export const AU_SOL: readonly Coup[] = [
-  coup('Direct', 0.46, 0.3, 0.8, [1.23, 0], 0.06, { genre: 'encaisse', miroir: false, pousse: 1.6 }),
-  coup('Crochet', 0.5, 0.32, 0.8, [0.99, 0], 0.06, { genre: 'encaisse', miroir: true, pousse: 1.6 }),
-  coup('Retourne', 0.74, 0.4, 0.84, [1.13, 0], 0.12, { genre: 'projette', plie: true, pousse: 11, monte: 4.6 }),
+const DIRECT = coup('Direct', 0.46, 0.3, 0.8, [1.23, 0], 0.06, recule(1.6))
+const CROCHET = coup('Crochet', 0.5, 0.32, 0.8, [0.99, 0], 0.06, recule(1.6, true))
+const REVERS = coup('Revers', 0.5, 0.36, 0.76, [0.94, 0], 0.06, recule(1.6, true))
+/** Il lui attrape la tête, et la ramène sur son genou. */
+export const GENOU = coup('Genou', 0.54, 0.38, 0.78, [0.68, 0], 0.09, recule(2.4))
+const PIED = coup('Pied', 0.58, 0.4, 0.8, [0.86, 0], 0.08, recule(4))
+
+/** Au sol, trois coups, puis une fin. À chaque fois une autre suite. */
+export const SUITES: readonly (readonly Coup[])[] = [
+  [DIRECT, CROCHET, GENOU],
+  [DIRECT, REVERS, PIED],
+  [CROCHET, REVERS, GENOU],
+  [REVERS, CROCHET, PIED],
 ]
+/** Le premier coup, quand l'autre est loin, ou dans son dos. */
+export const GENOU_SAUTE = coup('Genou saute', 0.62, 0.4, 0.84, [0.83, 0], 0.11, recule(3.2))
+export const COUDE = coup('Coude', 0.56, 0.42, 0.8, [1.05, 0], 0.11, recule(1.6))
+
+/** Pour finir, chacun son tour. */
+export const APPUI = coup('Appui', 0.86, 0.36, 0.9, [0.91, 0], 0.11, { genre: 'projette', plie: true, pousse: 10, monte: 3.4 })
+export const FINS: readonly Coup[] = [
+  coup('Salto marteau', 0.94, 0.54, 0.84, [1.25, 0], 0.15, { genre: 'projette', plie: false, pousse: 0.8, monte: -14 }),
+  coup('Retourne', 0.74, 0.4, 0.84, [1.13, 0], 0.12, { genre: 'projette', plie: true, pousse: 11, monte: 4.6 }),
+  APPUI,
+]
+/** Pour finir, quand un mur est derrière l'autre, quand ils sont plusieurs autour de lui, et avec le fouet. */
+export const REPOUSSE = coup('Repousse', 0.66, 0.36, 0.88, [1.3, 0], 0.11, { genre: 'projette', plie: true, pousse: 12, monte: 2.4 })
+export const BALAYAGE = coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0], 0.12, { genre: 'fauche', pousse: 2.2 })
+export const LASSO = coup('Lasso', 1.16, 0.74, 0.86, [2.4, 0], 0, { genre: 'projette', plie: true, pousse: 17, monte: 0 })
+
 /** Touche gardée : il l'envoie en l'air, et monte avec lui. */
-export const UPPERCUT: Coup = coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false })
+export const UPPERCUT = coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false })
 /** En l'air : trois autres. Le dernier l'écrase au sol. */
 export const EN_LAIR: readonly Coup[] = [
   coup('Air direct', 0.42, 0.3, 0.8, [1.12, -0.36], 0.06, { genre: 'suspend', plie: true, pousse: 1.4, monte: 0, tourne: false }),
   coup('Air pied', 0.56, 0.4, 0.84, [0.94, -0.22], 0.07, { genre: 'suspend', plie: false, pousse: 1.5, monte: 0.25, tourne: true }),
   coup('Marteau', 0.6, 0.42, 0.74, [0.68, 0.65], 0.14, { genre: 'projette', plie: false, pousse: 2.5, monte: -19 }),
 ]
+
+/** Tous, pour leur donner une image. */
+export const COUPS: readonly Coup[] = [...new Set([...SUITES.flat(), GENOU_SAUTE, COUDE, ...FINS, REPOUSSE, BALAYAGE, LASSO, UPPERCUT, ...EN_LAIR])]

@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le combat**, deuxième étape : trois mannequins d'encre qui se défendent, et l'esquive. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le combat**, troisième étape : une quinzaine de coups, choisis selon la situation, et trois mannequins d'encre qui se couvrent et ripostent. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -65,14 +65,16 @@ Le combat. Les mannequins sont à gauche du départ :
 
 | Coup | Quand | Ce que ça donne |
 | --- | --- | --- |
-| Trois coups au sol | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Le troisième l'envoie au loin |
-| Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui |
+| Trois coups au sol, puis une fin | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Les coups changent à chaque fois. Le quatrième appui le finit |
+| Genou sauté, coude | Le même appui | Le jeu les choisit : l'adversaire est loin, ou dans son dos |
+| La fin | Le quatrième appui | Un salto coup de pied marteau, un coup de pied retourné, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
+| Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
 | Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
 | Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
-| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant l'envoie au loin |
+| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant le finit |
 
-Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se défendent, un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
+Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
 Les pouvoirs. Le dash et le rail coûtent de l'encre :
 

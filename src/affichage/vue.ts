@@ -45,6 +45,8 @@ export interface VueDeMannequin {
   plie: boolean
   /** Il touche ou touchait le sol quand il s'est défait. */
   auSol: boolean
+  contreUnMur: boolean
+  depuisPare: number
 }
 
 /** Le coup qu'il donne : où en est son geste, de 0 à 1, et la distance qui le sépare de sa cible. */
@@ -188,7 +190,7 @@ export class Vue {
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
     this.fouet = jeu.fouet
     this.rail = jeu.rail
-    this.vise = ['fouet', 'catapulte', 'attraper'].includes(jeu.mouvement) ? null : this.viser(jeu)
+    this.vise = ['fouet', 'catapulte', 'attraper', 'lasso'].includes(jeu.mouvement) ? null : this.viser(jeu)
     this.suivreLeCombat(jeu, part)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
@@ -223,14 +225,14 @@ export class Vue {
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: { x: number; y: number; z: number; cap: number }, part: number): VueDeMannequin {
-    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, miroir, plie, auSol } = mannequin
+    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, miroir, plie, auSol, contreUnMur, depuisPare } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       x: melanger(avant.x, x, part),
       y: melanger(avant.y, y, part),
       z: melanger(avant.z, z, part),
       cap: avant.cap + angleCourt(cap - avant.cap) * part,
-      ...{ etat, depuis, place, depuisTour, arret, miroir, plie, auSol },
+      ...{ etat, depuis, place, depuisTour, arret, miroir, plie, auSol, contreUnMur, depuisPare },
     }
   }
 
