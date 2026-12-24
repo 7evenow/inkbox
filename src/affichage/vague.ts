@@ -74,7 +74,7 @@ export class Vague {
     const age = a / (LONG - 1)
     const fait = chemin.retrouver(age * DUREE)
     const { ici, haut: dessus, cote: gauche } = chemin
-    const { haut: monte, ecrase } = rebond.retrouver(age * DUREE)
+    const { haut: monte, ecrase } = rebond.retrouver(age * DUREE, chemin.longueur - fait)
     const allure = palier(4, 18, chemin.longueur - fait + 14 * (1 - age))
     // Elle se lève vite, puis retombe. Là où la masse a touché, elle gicle plus haut et plus large.
     const leve = palier(0.02, 0.5, age) * (1 - 0.55 * palier(0.55, 1, age))

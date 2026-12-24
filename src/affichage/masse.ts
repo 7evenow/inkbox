@@ -53,7 +53,7 @@ const SERPENTE = 0.34
 /** Dans les airs, ses traînées suivent sa vitesse, jusque-là. */
 const VENT = 7
 /** Chaque goutte est tenue par un ressort : sa vivacité, et ce qui l'amortit. Moins de 1 : elle ballotte. */
-const [VIVE, AMORTI] = [30, 0.5]
+const [VIVE, AMORTI] = [23, 0.36]
 /** Il fond en commençant par les pieds. */
 const DECALAGE = 0.35
 const PAS = 1 / 120
@@ -99,7 +99,7 @@ export class Masse {
     if (force === 0) return this.effacer()
     const { temps } = chemin
     const allure = Math.max(6, chemin.allure)
-    const { ecrase } = rebond.retrouver(0)
+    const { ecrase } = rebond.retrouver(0, 0)
     const long = ecrase > 0 ? 1 - 0.3 * ecrase : 1 - ALLONGE * ecrase
     VENT_ICI.copy(elan).clampLength(0, VENT)
 
@@ -158,7 +158,7 @@ export class Masse {
   private dansLaMasse([recul, cote, haut]: readonly [number, number, number, number], chemin: Chemin, rebond: Rebond, sens: THREE.Vector3, allure: number, long: number, n: number): THREE.Vector3 {
     const depuis = Math.max(0, recul * long) / allure
     chemin.retrouver(depuis)
-    const { haut: monte, ecrase } = rebond.retrouver(depuis)
+    const { haut: monte, ecrase } = rebond.retrouver(depuis, Math.max(0, recul))
     const [large, plat] = ecrase > 0 ? [1 + ETALE * ecrase, 1 - APLATIE * ecrase] : [1 + AFFINE * ecrase, 1 + AFFINE * ecrase]
     // Elle tourne et ondule sur elle-même en avançant.
     const vague = SERPENTE * palier(-0.2, 1.6, recul) * Math.sin(chemin.temps * 13 - recul * 2.1)
@@ -166,7 +166,7 @@ export class Masse {
     const [x, y] = [cote * Math.cos(tour) - haut * Math.sin(tour), haut * Math.cos(tour) + cote * Math.sin(tour)]
     return PLACE.copy(chemin.ici)
       .addScaledVector(chemin.cote, x * large + vague)
-      .addScaledVector(chemin.haut, monte + (POSEE + y) * plat)
+      .addScaledVector(chemin.haut, monte * (1 - 0.35 * palier(1.5, 4, recul)) + (POSEE + y) * plat)
       .addScaledVector(sens, Math.max(0, -recul) * long)
   }
 }
