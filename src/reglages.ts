@@ -70,11 +70,11 @@ export const FICHES = {
     fiches: {
       gain: fiche('Vitesse gagnée en glissant', 12, [0, 60, 1], '%', 'Au début de la glissade.'),
       elan: fiche('Temps sans frottement', 0.45, [0, 3, 0.05], 's', 'Ensuite, le sol le ralentit.'),
-      frottement: fiche('Frottement', 9, [0, 40, 0.5], 'm/s²', 'Plus bas : il glisse plus loin si Maj est gardé.'),
-      dureeMin: fiche('Glissade la plus courte', 0.4, [0.1, 1.5, 0.05], 's', 'Quand Maj est à peine touché.'),
+      frottement: fiche('Frottement', 9, [0, 40, 0.5], 'm/s²', 'Plus bas : il glisse plus loin si Ctrl est gardé.'),
+      dureeMin: fiche('Glissade la plus courte', 0.4, [0.1, 1.5, 0.05], 's', 'Quand Ctrl est à peine touché.'),
       virage: fiche('Virage en glissant', 80, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec.'),
       pente: fiche('Élan des descentes', 20, [0, 60, 1], 'm/s²', 'Plus haut : les pentes le lancent.'),
-      tolerance: fiche('Tolérance avant le sol', 0.2, [0, 0.6, 0.01], 's', 'Maj pressé un peu trop tôt compte quand même.'),
+      tolerance: fiche('Tolérance avant le sol', 0.2, [0, 0.6, 0.01], 's', 'Ctrl pressé un peu trop tôt compte quand même.'),
       hauteurRoulade: fiche('Roulade : hauteur de chute', 2.4, [0.5, 12, 0.1], 'm', 'Tombé d’au moins cette hauteur, il roule.'),
       airRoulade: fiche('Roulade : temps en l’air', 1.2, [0.3, 4, 0.05], 's', 'Ou après un vol au moins aussi long.'),
       gainRoulade: fiche('Vitesse gagnée en roulant', 10, [0, 60, 1], '%', 'La chute le relance.'),
@@ -116,12 +116,6 @@ export const FICHES = {
   grappins: {
     titre: 'Grappins',
     fiches: {
-      portee: fiche('Mèche : portée', 32, [8, 80, 1], 'm', 'Jusqu’où elle va se coller.'),
-      tirage: fiche('Mèche : tirage', 11, [0, 40, 0.5], 'm/s', 'Elle raccourcit à cette vitesse, et le tire vers le haut.'),
-      vitesse: fiche('Mèche : vitesse', 20, [8, 40, 0.5], 'm/s', 'Il accélère jusque-là en se balançant.'),
-      virage: fiche('Mèche : virage', 120, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec en se balançant.'),
-      elan: fiche('Mèche : élan au lâcher', 7, [0, 60, 1], '%', 'De vitesse en plus quand il la lâche.'),
-      envol: fiche('Mèche : envol au lâcher', 2.8, [0, 15, 0.1], 'm/s', 'Vers le haut, en plus.'),
       fouet: fiche('Fouet : portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
       traction: fiche('Fouet : vitesse', 27, [8, 60, 1], 'm/s', 'En moyenne : il part d’un coup, puis ralentit.'),
       tendre: fiche('Fouet : temps pour tendre', 0.9, [0.1, 3, 0.05], 's', 'E gardé au sol, pour partir de toutes ses forces.'),

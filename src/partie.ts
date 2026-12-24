@@ -1,5 +1,5 @@
 import { Camera } from './affichage/camera'
-import { CordeDEncre, FOUET, MECHE } from './affichage/corde'
+import { CordeDEncre } from './affichage/corde'
 import { EffetDuDash } from './affichage/dash'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
@@ -29,7 +29,7 @@ export class Partie {
   readonly poussiere: Poussiere
   readonly gouttes: Gouttes
   readonly dash: EffetDuDash
-  readonly cordes: CordeDEncre[]
+  readonly corde: CordeDEncre
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
   quandArrive: (evenement: Evenement) => void = () => {}
@@ -50,7 +50,7 @@ export class Partie {
     this.poussiere = new Poussiere(this.rendu)
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
-    this.cordes = [MECHE, FOUET].map((modele) => new CordeDEncre(modele, this.rendu, perso, this.gouttes))
+    this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -61,7 +61,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, cordes, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -71,7 +71,6 @@ export class Partie {
     jeu.regarder(camera.lacet, camera.hausse)
     jeu.ordres.sautGarde = demande.sautGarde
     jeu.ordres.glisseGarde = demande.glisseGarde
-    jeu.ordres.mecheGardee = demande.mecheGardee
     jeu.ordres.fouetGarde = demande.fouetGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
@@ -92,7 +91,7 @@ export class Partie {
       poussiere.reagir(evenement, vue)
       gouttes.reagir(evenement, vue)
       dash.reagir(evenement, vue, camera)
-      for (const corde of cordes) corde.reagir(evenement, vue)
+      corde.reagir(evenement, vue)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -101,7 +100,7 @@ export class Partie {
     perso.place.rotation.y = vue.cap
     dash.avancer(vue, reglages, dtJeu)
     gestes.avancer(vue, reglages, dtJeu)
-    for (const corde of cordes) corde.avancer(vue, dtJeu)
+    corde.avancer(vue, dtJeu)
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)
       son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)

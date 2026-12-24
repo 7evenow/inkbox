@@ -7,10 +7,14 @@ import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
 
-/** Sa finesse : anneaux de sa tête à sa main, puis de sa main au mur, et points par anneau. */
-const DANS_LES_MAINS = 9
-const ANNEAUX = 44
+/** Sa finesse : anneaux de sa main au bord, et points par anneau. Il est plus fin sur les premiers. */
+const ANNEAUX = 36
+const A_LA_MAIN = 4
 const COTES = 6
+/** Après les numéros des mots. */
+const NUMERO = 49_401
+/** Rien à accrocher : il claque dans l'air jusque-là, devant lui et au-dessus. */
+const DANS_LE_VIDE = { devant: 8, haut: 1.6 }
 /** Son épaisseur, et celle de l'encre qui s'étale sur le mur, en mètres. */
 const [RAYON, PIED] = [0.05, 0.24]
 /** Elle met ce temps à atteindre le mur, puis à revenir, en secondes. */
@@ -24,34 +28,14 @@ const [AFFINE, EPAISSIT, VIBRE, MOLLE] = [0.5, 0.7, 0.035, 0.32]
 /** Vivacité avec laquelle il se tend et se détend. */
 const TENSION = 30
 
+/** De 0 à 1 : au repos, ou tendu à fond. */
 function tensionDuFouet({ fouet: { coup, charge } }: Vue): number {
   return melanger(0.5 * coup, 1, charge)
 }
 
-/** Ce qui change de la mèche au fouet. */
-interface Modele {
-  nom: 'mèche' | 'fouet'
-  /** Après les numéros des mots. */
-  numero: number
-  /** La mèche part de sa tête, et passe par sa main. Le fouet n'en sort que de la main. */
-  deLaTete: boolean
-  /** Rien à accrocher : elle fouette l'air jusque-là, devant lui et au-dessus. */
-  vide: { devant: number; haut: number }
-  /** Ce qu'elle tient, et de quel côté elle est partie. Sans direction, ce n'est pas une surface à tacher. */
-  lire(vue: Vue): { x: number; y: number; z: number; nx: number; ny: number; nz: number; cote: number }
-  /** Tendue comme un élastique, elle saute du bord dès qu'elle lâche. */
-  claque: boolean
-  /** De -1 à 1 : molle, au repos, tendue à fond. */
-  tension(vue: Vue): number
-}
-
-export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde, claque: false, tension: () => 0 }
-export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }), claque: true, tension: tensionDuFouet }
-
-/** Une corde d'encre : elle jaillit, ondule, se colle, puis revient en claquant. */
+/** Son fouet à l'image, une corde d'encre : elle jaillit de sa main, se colle, se tend, puis revient en claquant. */
 export class CordeDEncre {
   private readonly forme: FormeVive
-  private readonly racine: THREE.Object3D
   private readonly mains: Record<'G' | 'D', THREE.Object3D>
   private etat: 'cachée' | 'tenue' | 'revient' = 'cachée'
   private age = 0
@@ -62,12 +46,10 @@ export class CordeDEncre {
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
 
   constructor(
-    private readonly modele: Modele,
     rendu: Rendu,
     perso: Perso,
     private readonly gouttes: Gouttes,
   ) {
-    this.racine = perso.os('meche2')
     this.mains = { G: perso.os('mainG'), D: perso.os('mainD') }
     const triangles: number[] = []
     for (let a = 0; a < ANNEAUX - 1; a++) {
@@ -76,34 +58,34 @@ export class CordeDEncre {
         triangles.push(i, j + COTES, j, i, i + COTES, j + COTES)
       }
     }
-    this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: modele.numero }))
+    this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
   }
 
   reagir(evenement: Evenement, vue: Vue): void {
     if (evenement.nom === 'retour') this.etat = 'cachée'
-    if (evenement.nom === this.modele.nom) this.partir(evenement.genre, vue)
+    if (evenement.nom === 'fouet') this.partir(evenement.genre, vue)
   }
 
   private partir(genre: GenreDeGrappin, vue: Vue): void {
     if (genre === 'lâchée') return
-    const { x, y, z, cap } = vue
+    const { x, y, z, cap, fouet } = vue
     this.age = 0
     if (genre === 'accrochée') {
-      const tenu = this.modele.lire(vue)
       this.etat = 'tenue'
-      this.gauche = tenu.cote > 0
-      this.bout.set(tenu.x, tenu.y, tenu.z)
-      if (Math.hypot(tenu.nx, tenu.ny, tenu.nz) > 0) this.gouttes.tacher([tenu.x, tenu.y, tenu.z], [tenu.nx, tenu.ny, tenu.nz], 12, 1.3)
+      this.gauche = fouet.cote > 0
+      this.bout.set(fouet.x, fouet.y, fouet.z)
+      // Une barre ou un poteau sont trop minces pour la tache.
+      if (fouet.genre === 'bord') this.gouttes.tacher([fouet.x, fouet.y, fouet.z], [fouet.nx, 0, fouet.nz], 12, 1.3)
     } else if (this.etat === 'cachée') {
       this.etat = 'revient'
-      const { devant, haut } = this.modele.vide
+      const { devant, haut } = DANS_LE_VIDE
       this.bout.set(x + Math.sin(cap) * devant, y + 1.5 + haut, z + Math.cos(cap) * devant)
     }
   }
 
   /** À appeler une fois sa pose choisie : elle part de sa main. */
   avancer(vue: Vue, dt: number): void {
-    if (this.etat === 'tenue' && vue.mouvement !== this.modele.nom) {
+    if (this.etat === 'tenue' && vue.mouvement !== 'fouet') {
       this.etat = 'revient'
       this.age = 0
       const { x, y, z } = this.bout
@@ -112,7 +94,7 @@ export class CordeDEncre {
     this.age += dt
     if (this.etat === 'revient' && this.age > RETOUR) this.etat = 'cachée'
     if (this.etat === 'cachée') return this.forme.montrer(0)
-    this.tension = lisser(this.tension, this.etat === 'tenue' ? this.modele.tension(vue) : -0.5, TENSION, dt)
+    this.tension = lisser(this.tension, this.etat === 'tenue' ? tensionDuFouet(vue) : -0.5, TENSION, dt)
     this.tracer()
     this.epaissir()
     this.forme.montrer((ANNEAUX - 1) * COTES * 2, true)
@@ -123,28 +105,15 @@ export class CordeDEncre {
     const { points, bout, age } = this
     const tenue = this.etat === 'tenue'
     MAIN.setFromMatrixPosition(this.mains[this.gauche ? 'G' : 'D'].matrixWorld)
-    TETE.copy(MAIN)
-    if (this.modele.deLaTete) {
-      TETE.setFromMatrixPosition(this.racine.matrixWorld)
-      // Dès qu'il la lâche, elle ne passe plus par sa main.
-      MAIN.lerp(TETE, tenue ? 0 : palier(0, RETOUR * 0.4, age))
-    }
-    const lachee = this.modele.claque ? Math.max(0, 1 - age / RETOUR) ** 2.5 : 1 - palier(0, RETOUR, age)
-    const sortie = tenue ? palier(0, ALLER, age) : lachee
+    // Tendue comme un élastique, elle saute du bord dès qu'elle lâche.
+    const sortie = tenue ? palier(0, ALLER, age) : Math.max(0, 1 - age / RETOUR) ** 2.5
     BOUT.copy(MAIN).lerp(bout, sortie)
     const longueur = MAIN.distanceTo(BOUT)
     enTravers(MAIN, BOUT)
     const onde = tenue ? ONDE_ALLER * Math.exp(-age * 11) : ONDE_RETOUR * palier(0, RETOUR * 0.6, age) * sortie
     for (let a = 0; a < ANNEAUX; a++) {
       const point = points[a]!
-      if (a < DANS_LES_MAINS) {
-        // Elle retombe un peu entre sa tête et sa main.
-        const s = a / DANS_LES_MAINS
-        point.lerpVectors(TETE, MAIN, s)
-        if (this.modele.deLaTete) point.y -= Math.sin(s * Math.PI) * 0.06
-        continue
-      }
-      const s = (a - DANS_LES_MAINS) / (ANNEAUX - 1 - DANS_LES_MAINS)
+      const s = a / (ANNEAUX - 1)
       const ventre = Math.sin(Math.PI * s) * Math.min(1, longueur / 6)
       const force = (onde + (tenue ? MOLLE * Math.max(0, -this.tension) : 0)) * ventre
       point.lerpVectors(MAIN, BOUT, s)
@@ -163,7 +132,7 @@ export class CordeDEncre {
       enTravers(points[Math.max(0, a - 1)]!, points[Math.min(ANNEAUX - 1, a + 1)]!)
       const reste = (ANNEAUX - 1 - a) / (ANNEAUX - 1)
       // Fine à la racine, elle finit en pointe, ou s'étale sur ce qu'elle tient.
-      const fine = RAYON * elastique * melanger(0.6, 1, Math.min(1, a / DANS_LES_MAINS)) * (colle > 0 ? 1 : Math.min(1, reste * 6))
+      const fine = RAYON * elastique * melanger(0.6, 1, Math.min(1, a / A_LA_MAIN)) * (colle > 0 ? 1 : Math.min(1, reste * 6))
       const rayon = fine + (PIED - RAYON) * colle * Math.max(0, 1 - reste * 22) ** 2
       for (let c = 0; c < COTES; c++) {
         const angle = (c / COTES) * Math.PI * 2
@@ -177,7 +146,7 @@ export class CordeDEncre {
 }
 
 const vecteur = () => new THREE.Vector3()
-const [TETE, MAIN, BOUT, SENS, COTE, DESSUS, N] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
+const [MAIN, BOUT, SENS, COTE, DESSUS, N] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
 
 /** Deux directions en travers du chemin d'un point à l'autre. */
 function enTravers(de: THREE.Vector3, vers: THREE.Vector3): void {

@@ -9,7 +9,7 @@ import { RETOUR, RUE, SORTIE, toits } from './toits'
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
  * Une boucle d'obstacles au milieu, et des mesures autour : les hauteurs et les vides y sont écrits en mètres.
- * Autour, chacun derrière son ouverture, trois terrains à part : les toits voisins, à gauche, l'avenue de la mèche, derrière, et la cheminée du fouet, à droite.
+ * Autour, chacun derrière son ouverture, trois terrains à part : les toits voisins, à gauche, l'avenue, derrière, et la cheminée du fouet, à droite.
  *
  * Au départ on regarde vers +z. x positif est à gauche.
  */

@@ -4,6 +4,7 @@ import type { Mouvement } from '../mouvements/contrat'
 import { monter, seRecevoir } from '../mouvements/en-lair'
 import { poteau } from '../mouvements/poteau'
 import { secondSaut } from '../mouvements/second-saut'
+import type { Fouet } from './fouet'
 
 /** Il part d'un coup, puis l'air le freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
 const FREIN = 1
@@ -28,6 +29,11 @@ const [PATIENCE, BLOQUE] = [0.1, 0.35]
 const PLUS_FORT = 0.3
 /** Propulsé sans direction, il monte surtout. */
 const SANS_DIRECTION = 0.4
+
+/** Pente de son arrivée : au-dessus il monte vers le bord, en dessous il plonge dessus. En radians. */
+const [PAR_DESSOUS, PAR_DESSUS] = [0.55, -0.16]
+/** À plat, il file le long du bord plutôt que vers lui : le cosinus de l'angle, au plus. */
+const EN_TRAVERS = 0.72
 
 /** Ce qu'il attrape en arrivant. */
 const PRISES = { barre, poteau }
@@ -62,6 +68,7 @@ export const catapulte: Mouvement = {
     corps.vy = monte(ey, pese, duree)
     Object.assign(fouet, { duree, frein, pese, reste: duree, fait: 0, bloque: 0, pret: false })
     Object.assign(fouet, { pousseX: ordres.x * ordres.force, pousseZ: ordres.z * ordres.force })
+    Object.assign(fouet, commentIlArrive(jeu, ex, fouet.piedsY - corps.y, ez))
     jeu.tempsDepuisLeBord = Infinity
     jeu.signaler({ nom: 'catapulte', force: fouet.charge, duSol: auSol })
   },
@@ -105,6 +112,17 @@ export const catapulte: Mouvement = {
     fouet.bloque = avance < prevu * BLOQUE ? fouet.bloque + dt : 0
     return fouet.bloque > PATIENCE ? 'chute' : null
   },
+}
+
+/** Selon l'angle de son arrivée, il repartira du bord avec les mains, en plongeant, d'une main sur le côté, ou avec les pieds. */
+function commentIlArrive({ fouet: { genre, nx, nz } }: Jeu, ex: number, ey: number, ez: number): Pick<Fouet, 'elan' | 'aGauche'> {
+  const loin = Math.hypot(ex, ez)
+  const pente = Math.atan2(ey, loin)
+  const aGauche = ez * nx - ex * nz < 0
+  if (genre === 'barre' || pente > PAR_DESSOUS) return { elan: 'mains', aGauche }
+  if (genre === 'poteau') return { elan: 'cote', aGauche }
+  if (pente < PAR_DESSUS) return { elan: 'ange', aGauche }
+  return { elan: Math.abs(ex * nx + ez * nz) < loin * EN_TRAVERS ? 'cote' : 'pieds', aGauche }
 }
 
 /** Sa vitesse vers le haut en partant, pour être `haut` plus haut au bout de ce temps malgré ce qu'il pèse. */
@@ -186,7 +204,7 @@ export const propulsion: Mouvement = {
     jeu.appuiNeuf = false
     jeu.verrou = 0
     jeu.sautsEnLAir = reglages.saut.enLAir
-    jeu.signaler({ nom: 'propulsion' })
+    jeu.signaler({ nom: 'propulsion', elan: jeu.fouet.elan })
   },
 
   avancer: (jeu, dt) => monter(jeu, dt, true) ?? 'envol',

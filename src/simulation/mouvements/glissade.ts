@@ -10,7 +10,7 @@ const ENTREE = 8.4
 /** Sous un plafond trop bas pour se relever, il avance toujours : il ne reste jamais coincé. */
 const SOUS_UN_PLAFOND = 4
 
-/** Maj en courant : il file au ras du sol, et passe sous les obstacles. */
+/** Ctrl en courant : il file au ras du sol, et passe sous les obstacles. */
 export const glissade: Mouvement = {
   nom: 'glissade',
   bas: true,
@@ -18,7 +18,7 @@ export const glissade: Mouvement = {
   peutCommencer(jeu) {
     const { corps, ordres } = jeu
     if (!corps.auSol || corps.vitesse < VITESSE_DE_GLISSE) return false
-    // Maj gardé en l'air : il se reçoit en glissant.
+    // Ctrl gardé en l'air : il se reçoit en glissant.
     return jeu.glisseDemandee > 0 || (ordres.glisseGarde && jeu.vientDeSeRecevoir)
   },
 

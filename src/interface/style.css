@@ -132,14 +132,13 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #accrocher, #fouetter, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #releve) {
   visibility: hidden;
 }
 
 #sauter,
 #glisser,
 #dasher,
-#accrocher,
 #fouetter,
 #manche {
   display: none;
@@ -189,21 +188,6 @@ kbd {
   touch-action: none;
 }
 
-/* Tout en haut, contre le bord : le pouce y reste posé pendant qu'il se balance. */
-#accrocher {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) - 6px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 124px);
-  width: 78px;
-  height: 78px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--encre);
-  color: var(--papier);
-  font: 15px/1 var(--titre);
-  touch-action: none;
-}
-
 /* À gauche du dash. Jaune : c'est lui qui montre la marque. */
 #fouetter {
   position: absolute;
@@ -229,11 +213,6 @@ kbd {
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
 }
 
-.regle #accrocher {
-  right: calc(var(--pris-droite) + var(--bord) + 15px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 276px);
-}
-
 .regle #fouetter {
   right: calc(var(--pris-droite) + var(--bord) + 101px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
@@ -242,7 +221,6 @@ kbd {
 #sauter:active,
 #glisser:active,
 #dasher:active,
-#accrocher:active,
 #fouetter:active {
   transform: scale(0.93);
 }
@@ -276,7 +254,6 @@ kbd {
   #sauter,
   #glisser,
   #dasher,
-  #accrocher,
   #fouetter,
   #manche {
     display: block;

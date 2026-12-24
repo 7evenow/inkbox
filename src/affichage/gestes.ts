@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
+import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, type Piste } from './animations'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
@@ -237,13 +238,11 @@ export class Gestes {
     this.phase = retombe === 'G' ? 0.14 : 0.64
   }
 
-  /** À une barre ou à sa mèche, le corps tourne d'un bloc autour d'un point. Contre un mur, il s'en rapproche. */
+  /** Autour d'une barre, le corps tourne d'un bloc. Contre un mur, il s'en rapproche. */
   private basculer(dt: number): void {
-    const { bascule, roulis, pivot, versLaGauche } = this.parkour
-    const { rotation, position } = this.bascule
-    rotation.set(bascule, 0, -roulis)
-    position.set(0, -pivot, 0).applyEuler(rotation)
-    position.y += pivot
+    const { bascule, versLaGauche } = this.parkour
+    this.bascule.rotation.x = bascule
+    this.bascule.position.set(0, CENTRE * (1 - Math.cos(bascule)), -CENTRE * Math.sin(bascule))
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 

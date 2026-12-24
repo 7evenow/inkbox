@@ -8,12 +8,10 @@ import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
-import { chercherUneAccroche } from './pouvoirs/accroche'
 import { sansTrait, type Trait } from './pouvoirs/dash'
 import { chercherUnBord } from './pouvoirs/bord'
 import { Encre } from './pouvoirs/encre'
 import { type Fouet, sansFouet } from './pouvoirs/fouet'
-import { type Corde, sansCorde } from './pouvoirs/meche'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
@@ -35,12 +33,13 @@ export interface Ordres {
   hausse: number
   sautGarde: boolean
   glisseGarde: boolean
-  mecheGardee: boolean
   fouetGarde: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
 export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée'
+/** Ce qui le propulse du bord : ses pieds, ses deux mains, un saut de l'ange, ou une main en passant sur le côté. */
+export type GenreDElan = 'pieds' | 'mains' | 'ange' | 'cote'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
@@ -60,16 +59,14 @@ export type Evenement =
   /** Une barre ou un poteau le lance. */
   | { nom: 'lancer' }
   | { nom: 'dash' }
-  /** Sa mèche se colle quelque part, puis se détache. Ou bien elle ne trouve rien à sa portée. */
-  | { nom: 'mèche'; genre: GenreDeGrappin }
-  /** Pareil pour son fouet. */
+  /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée. */
   | { nom: 'fouet'; genre: GenreDeGrappin }
   /** E gardé : il tend encore, cran après cran. `force` : de 0 à 1. */
   | { nom: 'fouet tendu'; force: number }
   /** Son fouet l'envoie vers le bord. `force` : de 0 à 1, combien il l'a tendu en plus. `duSol` : il avait les pieds par terre. */
   | { nom: 'catapulte'; force: number; duSol: boolean }
   /** Il repart d'un bord, plus haut et plus vite. */
-  | { nom: 'propulsion' }
+  | { nom: 'propulsion'; elan: GenreDElan }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -81,7 +78,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, mecheGardee: false, fouetGarde: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -89,7 +86,7 @@ export class Jeu {
   precedent = ''
   /** De 0 à 1 : monte en courant, et porte la vitesse de croisière jusqu'à la vitesse lancée. */
   elan = 0
-  /** Temps restant pendant lequel un appui sur Espace, ou sur Maj, compte encore. */
+  /** Temps restant pendant lequel un appui sur Espace, ou sur Ctrl, compte encore. */
   sautDemande = 0
   glisseDemandee = 0
   /** Le dernier appui sur Espace n'a encore fait aucun saut. */
@@ -97,8 +94,6 @@ export class Jeu {
   /** Le même temps pour le dash, et celui passé depuis le dernier. */
   dashDemande = 0
   depuisDash = Infinity
-  /** Le même temps pour la mèche. Tant que le bouton est gardé, elle cherche encore. */
-  mecheDemandee = 0
   /** Le même temps pour le fouet, et celui passé depuis qu'il l'a mené quelque part. */
   fouetDemande = 0
   depuisRebord = Infinity
@@ -122,8 +117,6 @@ export class Jeu {
   trajet: Trajet = sansTrajet()
   /** Le chemin de son dash. */
   trait: Trait = sansTrait()
-  /** La corde de sa mèche. */
-  readonly corde: Corde = sansCorde()
   /** Son fouet, et le bord où il l'emmène. */
   readonly fouet: Fouet = sansFouet()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
@@ -169,7 +162,7 @@ export class Jeu {
     return this.sommet - this.corps.y
   }
 
-  /** Maj gardé : il lâche ce qu'il tient, et n'attrape plus rien. */
+  /** Ctrl gardé : il lâche ce qu'il tient, et n'attrape plus rien. */
   get lache(): boolean {
     return this.ordres.glisseGarde
   }
@@ -215,7 +208,6 @@ export class Jeu {
     this.sautDemande -= PAS
     this.glisseDemandee -= PAS
     this.dashDemande -= PAS
-    if (!this.ordres.mecheGardee) this.mecheDemandee -= PAS
     this.fouetDemande -= PAS
     this.depuisRebord += PAS
     this.depuisDash += PAS
@@ -248,7 +240,7 @@ export class Jeu {
     this.sautDemande = Math.max(PAS, this.reglages.saut.tolAvant)
   }
 
-  /** Un appui sur Maj : il reste valable un court instant, lui aussi. */
+  /** Un appui sur Ctrl : il reste valable un court instant, lui aussi. */
   demanderGlisse(): void {
     this.glisseDemandee = Math.max(PAS, this.reglages.glisse.tolerance)
   }
@@ -257,12 +249,6 @@ export class Jeu {
   demanderDash(): void {
     this.dashDemande = PATIENCE
     if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
-  }
-
-  /** Un appui sur la mèche : elle part tout de suite, ou dès qu'il y a de quoi s'accrocher si le bouton reste gardé. */
-  demanderMeche(): void {
-    this.mecheDemandee = PATIENCE
-    if (chercherUneAccroche(this) === null) this.signaler({ nom: 'mèche', genre: 'ratée' })
   }
 
   /** Un appui sur le fouet : il part vers le bord que regarde le joueur, s'il y en a un. */
@@ -292,7 +278,7 @@ export class Jeu {
   private poser({ x, y, z, cap }: Place): void {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = this.dashDemande = this.mecheDemandee = this.fouetDemande = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = this.fouetDemande = 0
     this.encre.remplir(this.reglages.pouvoirs.gouttes)
     this.appuiNeuf = false
     this.tempsEnLAir = 0

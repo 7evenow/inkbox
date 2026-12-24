@@ -167,7 +167,7 @@ describe('un rebord', () => {
     expect(robot.corps.y).toBe(3.4)
   })
 
-  it('se lâche avec Maj', () => {
+  it('se lâche avec Ctrl', () => {
     const robot = lance(8.8, 2.4, bloc(20, 3.4, 14))
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
@@ -428,9 +428,6 @@ describe('la boucle', () => {
         if (tirage() < 0.025) jeu.demanderSaut()
         if (tirage() < 0.015) jeu.demanderDash()
         if (tirage() < 0.005) jeu.demanderFouet()
-        const meche = Math.sin(temps * 0.9 + numero * 3) > 0.7
-        if (meche && !jeu.ordres.mecheGardee) jeu.demanderMeche()
-        jeu.ordres.mecheGardee = meche
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85

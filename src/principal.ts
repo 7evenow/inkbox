@@ -74,7 +74,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonMeche: trouver('#accrocher'), boutonFouet: trouver('#fouetter'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -91,7 +91,6 @@ async function lancer(): Promise<void> {
     if (action === 'saut') jeu.demanderSaut()
     else if (action === 'glisse') jeu.demanderGlisse()
     else if (action === 'dash') jeu.demanderDash()
-    else if (action === 'mèche') jeu.demanderMeche()
     else if (action === 'fouet') jeu.demanderFouet()
     else if (action === 'retour') jeu.revenir()
     else if (action === 'capuche') {
@@ -138,7 +137,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, mecheGardee: false, fouetGarde: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)

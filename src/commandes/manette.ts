@@ -11,7 +11,6 @@ const BOUTONS: readonly { numero: number; action: Action }[] = [
   { numero: 2, action: 'dash' },
   { numero: 3, action: 'fouet' },
   { numero: 4, action: 'dash' },
-  { numero: 7, action: 'mèche' },
   { numero: 9, action: 'menu' },
   { numero: 13, action: 'retour' },
 ]
@@ -22,7 +21,6 @@ export class Manette {
   y = 0
   sautGarde = false
   glisseGarde = false
-  mecheGardee = false
   fouetGarde = false
   regard = { lacet: 0, tangage: 0 }
   private readonly appuyes = new Set<number>()
@@ -38,7 +36,6 @@ export class Manette {
     this.regard = { lacet: -dx * Math.abs(dx) * VITESSE_REGARD * dt, tangage: dy * Math.abs(dy) * VITESSE_REGARD * 0.7 * dt }
     this.sautGarde = manette?.buttons[0]?.pressed ?? false
     this.glisseGarde = manette?.buttons[1]?.pressed ?? false
-    this.mecheGardee = manette?.buttons[7]?.pressed ?? false
     this.fouetGarde = manette?.buttons[3]?.pressed ?? false
     for (const { numero, action } of BOUTONS) {
       if (!manette?.buttons[numero]?.pressed) this.appuyes.delete(numero)

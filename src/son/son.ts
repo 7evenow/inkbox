@@ -99,17 +99,6 @@ export class Son {
         atelier.note({ de: 74, vers: 38, duree: 0.22, force: 0.4 })
         atelier.note({ de: 980, vers: 210, duree: 0.13, force: 0.1, onde: 'triangle' })
         break
-      case 'mèche':
-        if (evenement.genre === 'accrochée') {
-          // Elle file en sifflant, claque sur le mur, et se tend.
-          atelier.souffle({ de: 700, vers: 3800, duree: 0.1, force: 0.8, finesse: 0.9 })
-          atelier.souffle({ de: 1900, vers: 500, duree: 0.06, force: 0.7, finesse: 0.8, retard: 0.09 })
-          atelier.note({ de: 90, vers: 190, duree: 0.2, force: 0.24, retard: 0.09 })
-        } else if (evenement.genre === 'lâchée') {
-          atelier.note({ de: 260, vers: 620, duree: 0.09, force: 0.14 })
-          atelier.souffle({ de: 500, vers: 2300, duree: 0.34, force: 0.6, finesse: 0.7 })
-        } else atelier.souffle({ de: 700, vers: 1900, duree: 0.12, force: 0.4, finesse: 0.9 })
-        break
       case 'fouet':
         if (evenement.genre === 'accrochée') {
           // Il claque sec sur le bord, puis l'élastique grince sous le coup de bras.

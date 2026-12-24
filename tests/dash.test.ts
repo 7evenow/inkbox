@@ -135,7 +135,7 @@ describe('le dash', () => {
     robot.jusqua(() => robot.jeu.mouvement === 'course murale', 0.5)
   })
 
-  it('attrape une barre au passage ou juste après, sauf si Maj est gardé', () => {
+  it('attrape une barre au passage ou juste après, sauf si Ctrl est gardé', () => {
     for (let z = 1.8; z < 6.5; z += 0.4) {
       for (const hauteur of [-0.6, 0, 0.6]) {
         const robot = lance(10, 10, barreEn(z, 10 + 1.7 + hauteur))
