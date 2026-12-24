@@ -1,12 +1,10 @@
 import * as THREE from 'three'
-import { borner, enRadians } from '../commun/maths'
+import { enRadians } from '../commun/maths'
 import type { Element, Ville } from '../ville/elements'
 import { numeroDeMatiere } from './palette'
 
 /** Largeur visée pour une travée de fenêtres, en mètres. */
 const TRAVEE = 3.3
-/** À partir de cette distance, les immeubles se fondent dans l'air. */
-const DEBUT_DE_LA_BRUME = 70
 
 type Point = readonly [number, number, number]
 
@@ -19,16 +17,14 @@ class Ebauche {
   private readonly triangles: number[] = []
   private matiere = 0
   private numero = 0
-  private loin = 0
   private origine: Point = [0, 0, 0]
   private cos = 1
   private sin = 0
 
-  commencer(element: Element, numero: number, loin: number): void {
+  commencer(element: Element, numero: number): void {
     const cap = enRadians(element.cap ?? 0)
     this.matiere = numeroDeMatiere(element.matiere)
     this.numero = numero
-    this.loin = loin
     this.origine = [element.x, element.y, element.z]
     this.cos = Math.cos(cap)
     this.sin = Math.sin(cap)
@@ -39,7 +35,7 @@ class Ebauche {
     this.positions.push(origine[0] + x * cos + z * sin, origine[1] + y, origine[2] - x * sin + z * cos)
     this.normales.push(nx * cos + nz * sin, ny, -nx * sin + nz * cos)
     this.surfaces.push(u, v)
-    this.details.push(this.matiere, this.numero, fenetres, this.loin)
+    this.details.push(this.matiere, this.numero, fenetres, origine[0], origine[2], 1)
     return this.positions.length / 3 - 1
   }
 
@@ -73,10 +69,11 @@ class Ebauche {
     geometrie.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
     geometrie.setAttribute('normal', new THREE.Float32BufferAttribute(this.normales, 3))
     geometrie.setAttribute('surface', new THREE.Float32BufferAttribute(this.surfaces, 2))
-    const details = new THREE.InterleavedBuffer(new Float32Array(this.details), 4)
-    for (const [i, nom] of ['matiere', 'numero', 'fenetres', 'loin'].entries()) {
+    const details = new THREE.InterleavedBuffer(new Float32Array(this.details), 6)
+    for (const [i, nom] of ['matiere', 'numero', 'fenetres'].entries()) {
       geometrie.setAttribute(nom, new THREE.InterleavedBufferAttribute(details, 1, i))
     }
+    geometrie.setAttribute('loin', new THREE.InterleavedBufferAttribute(details, 3, 3))
     geometrie.setIndex(this.triangles)
     return geometrie
   }
@@ -164,30 +161,22 @@ export function construireGrillage(ville: Ville): THREE.BufferGeometry {
   ville.elements.forEach((element, i) => {
     if (element.matiere !== 'grillage' || element.forme !== 'boite') return
     const { largeur, hauteur, profondeur } = element
-    ebauche.commencer(element, i + 1, 0)
+    ebauche.commencer(element, i + 1)
     if (largeur > profondeur) ebauche.face([-largeur / 2, 0, 0], [1, 0, 0], HAUT, largeur, hauteur)
     else ebauche.face([0, 0, -profondeur / 2], [0, 0, 1], HAUT, profondeur, hauteur)
   })
   return ebauche.terminer()
 }
 
-/** Construit la forme de toute la ville à partir de sa liste d'éléments. */
-export function construireDecor({ elements, depart }: Ville): THREE.BufferGeometry {
-  return dessinerElements(elements, 1, (element) => {
-    const distance = Math.hypot(element.x - depart.x, element.z - depart.z)
-    return borner((distance - DEBUT_DE_LA_BRUME) / 260, 0, 0.72)
-  })
-}
-
 /**
  * Réunit des éléments en une seule forme. Chacun reçoit un numéro, à partir de `premier` :
- * un trait à l'encre sépare deux numéros différents. `loin` dit combien il se fond dans l'air.
+ * un trait à l'encre sépare deux numéros différents.
  */
-export function dessinerElements(elements: readonly Element[], premier: number, loin: (element: Element) => number): THREE.BufferGeometry {
+export function construireDecor(elements: readonly Element[], premier = 1): THREE.BufferGeometry {
   const ebauche = new Ebauche()
   elements.forEach((element, i) => {
     if (element.role === 'invisible' || element.role === 'limite' || element.matiere === 'grillage') return
-    ebauche.commencer(element, premier + i, loin(element))
+    ebauche.commencer(element, premier + i)
     if (element.forme === 'boite') dessinerBoite(ebauche, element)
     else if (element.forme === 'pente') dessinerPente(ebauche, element)
     else if (element.forme === 'cylindre') dessinerCylindre(ebauche, element)

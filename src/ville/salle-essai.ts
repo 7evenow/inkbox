@@ -1,4 +1,5 @@
 import { hasard } from '../commun/maths'
+import { avenue, dansLAvenue, OUVERTURE } from './avenue'
 import { boucle } from './boucle'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
@@ -7,7 +8,7 @@ import { RETOUR, RUE, SORTIE, toits } from './toits'
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
  * Une boucle d'obstacles au milieu, et des mesures autour : les hauteurs et les vides y sont écrits en mètres.
- * Derrière à gauche, une ouverture mène aux toits voisins.
+ * Autour, chacun derrière son ouverture, deux terrains à part : les toits voisins, à gauche, et l'avenue de la mèche, derrière.
  *
  * Au départ on regarde vers +z. x positif est à gauche.
  */
@@ -121,7 +122,7 @@ function pistes(): Partie {
   return { elements, peintures }
 }
 
-/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. À gauche, il s'ouvre sur les toits voisins. */
+/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. Il s'ouvre à gauche sur les toits, et derrière sur l'avenue. */
 function contour(): Partie {
   const elements: Element[] = []
   const epais = 0.5
@@ -149,11 +150,17 @@ function contour(): Partie {
     elements.push(boite([x, 1.12, z], [0.02, haut, longueur - epais], 'grillage', enPlus))
     elements.push(boite([x, 1.12 + haut, z], [0.08, 0.08, longueur - epais + 0.2], 'encre', enPlus))
   }
-  for (const z of [ARRIERE - epais / 2, AVANT + epais / 2]) {
-    muret(0, z, 2 * DEMI_X, epais)
-    for (let x = -DEMI_X + 6.8; x < DEMI_X; x += 6.8) piquet(x, z)
-    elements.push(boite([0, 1.12, z], [2 * DEMI_X, haut, 0.02], 'grillage', enPlus))
-    elements.push(boite([0, 1.12 + haut, z], [2 * DEMI_X + 0.6, 0.08, 0.08], 'encre', enPlus))
+  for (const { z, de, a, arret } of [
+    { z: ARRIERE - epais / 2, de: -DEMI_X, a: OUVERTURE.de, arret: haut },
+    { z: ARRIERE - epais / 2, de: OUVERTURE.a, a: DEMI_X, arret: haut },
+    { z: AVANT + epais / 2, de: -DEMI_X, a: DEMI_X, arret: undefined },
+  ]) {
+    const [x, longueur] = [(de + a) / 2, a - de]
+    muret(x, z, longueur, epais, arret)
+    const travees = Math.round(longueur / 6.8)
+    for (let i = 0; i <= travees; i++) piquet(de + (i * longueur) / travees, z)
+    elements.push(boite([x, 1.12, z], [longueur, haut, 0.02], 'grillage', enPlus))
+    elements.push(boite([x, 1.12 + haut, z], [longueur + 0.6, 0.08, 0.08], 'encre', enPlus))
   }
 
   elements.push(boite([0, 0, FRESQUE_Z], [44, 9, EPAIS_FRESQUE], 'mur'))
@@ -189,21 +196,24 @@ function horizon(): Element[] {
       const x = Math.sin(angle) * recul
       const z = MILIEU_Z + Math.cos(angle) * recul
       const cap = Math.round(tirage() * 3) * 90 + (tirage() - 0.5) * 16
-      elements.push(boite([x, RUE, z], [largeur, sommet - RUE, profondeur], 'immeuble', { cap, role: 'decor' }))
-      elements.push(boite([x, sommet, z], [largeur + 0.8, 0.9, profondeur + 0.8], 'mur', { cap, role: 'decor' }))
+      const maison: Element[] = [
+        boite([x, RUE, z], [largeur, sommet - RUE, profondeur], 'immeuble', { cap, role: 'decor' }),
+        boite([x, sommet, z], [largeur + 0.8, 0.9, profondeur + 0.8], 'mur', { cap, role: 'decor' }),
+      ]
       if (tirage() < 0.55) {
         const reste = Math.min(largeur, profondeur) * 0.22
-        elements.push(boite([x + (tirage() - 0.5) * reste, sommet + 0.9, z + (tirage() - 0.5) * reste], [5, 2.6 + tirage() * 2, 4], 'mur', { cap, role: 'decor' }))
+        maison.push(boite([x + (tirage() - 0.5) * reste, sommet + 0.9, z + (tirage() - 0.5) * reste], [5, 2.6 + tirage() * 2, 4], 'mur', { cap, role: 'decor' }))
       }
-      if (tirage() < 0.3) elements.push(cylindre([x + 3, sommet + 0.9, z - 2], 1.6, 3.4, tirage() < 0.5 ? 'corail' : 'mur', { role: 'decor' }))
+      if (tirage() < 0.3) maison.push(cylindre([x + 3, sommet + 0.9, z - 2], 1.6, 3.4, tirage() < 0.5 ? 'corail' : 'mur', { role: 'decor' }))
+      if (!dansLAvenue(x, z)) elements.push(...maison)
     }
   }
   return elements
 }
 
 export function salleEssai(): Ville {
-  const voisins = toits()
-  const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), voisins]
+  const terrains = [toits(), avenue()]
+  const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
   return {
     nom: 'Salle d’essai',
     elements: [
@@ -215,7 +225,8 @@ export function salleEssai(): Ville {
     ],
     peintures: parties.flatMap((partie) => partie.peintures),
     depart: { x: 0, y: 0, z: -14, cap: 0 },
-    reprises: voisins.reprises,
+    reprises: terrains.flatMap(({ reprises }) => reprises),
     fond: -9,
+    brume: -9,
   }
 }

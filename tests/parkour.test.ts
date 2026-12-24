@@ -427,6 +427,9 @@ describe('la boucle', () => {
         }
         if (tirage() < 0.025) jeu.demanderSaut()
         if (tirage() < 0.015) jeu.demanderDash()
+        const meche = Math.sin(temps * 0.9 + numero * 3) > 0.7
+        if (meche && !jeu.ordres.mecheGardee) jeu.demanderMeche()
+        jeu.ordres.mecheGardee = meche
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
         vus.add(jeu.mouvement)

@@ -1,6 +1,6 @@
 import { enRadians } from '../commun/maths'
 import type { Element, Peinture, Reprise } from './elements'
-import { bloc, boite, climatiseur, fleche, mot, type Partie, reservoir } from './formes'
+import { bloc, boite, climatiseur, fleche, immeuble, mot, type Partie, reservoir } from './formes'
 import { grue } from './grue'
 
 /**
@@ -20,29 +20,12 @@ export const BORD = X - LARGEUR / 2
 export const PREMIER = { haut: 4.4, de: -27, a: -13 }
 export const DEUXIEME = { haut: 7.9, de: 13.5, a: 23.5 }
 export const TROISIEME = { haut: 10.9, de: 50.5, a: 62 }
-type Toit = typeof PREMIER
 
 /** Le passage ouvert dans le bord de la terrasse, puis celui par où il revient, en z. */
 export const SORTIE = { de: -24, a: -19 }
 export const RETOUR = { de: 50, a: 62 }
 export const AXE_SORTIE = (SORTIE.de + SORTIE.a) / 2
 export const AXE_RETOUR = (RETOUR.de + RETOUR.a) / 2
-
-/** Un immeuble : des fenêtres, un toit dallé, et un rebord corail à attraper. */
-function immeuble({ haut, de, a }: Toit): Element[] {
-  const [epais, rebord] = [0.16, 0.4]
-  const [z, profondeur] = [(de + a) / 2, a - de]
-  const bord = (dx: number, dz: number, l: number, p: number) => boite([X + dx, haut - epais, z + dz], [l, epais, p], 'corail')
-  const [cx, cz] = [(LARGEUR - rebord) / 2 + 0.04, (profondeur - rebord) / 2 + 0.04]
-  return [
-    boite([X, RUE, z], [LARGEUR, haut - epais - RUE, profondeur], 'immeuble'),
-    boite([X, haut - epais, z], [LARGEUR - 2 * rebord + 0.08, epais, profondeur - 2 * rebord + 0.08], 'sol'),
-    bord(-cx, 0, rebord, profondeur + 0.08),
-    bord(cx, 0, rebord, profondeur + 0.08),
-    bord(0, -cz, LARGEUR - 2 * rebord + 0.08, rebord),
-    bord(0, cz, LARGEUR - 2 * rebord + 0.08, rebord),
-  ]
-}
 
 /** Les deux barres qui pendent à la grue, au-dessus du premier vide. */
 const BARRES = [
@@ -107,8 +90,8 @@ const mobilier = (): Element[] => [
 
 /** Ce qui est peint sur chaque toit : les mêmes mots que dans la boucle. */
 const mots = (): Peinture[] => [
-  mot('LES TOITS', 7, 0, AXE_SORTIE + 1.4, 0.8, 90),
-  fleche(13, 0, AXE_SORTIE + 0.6, 90, 2),
+  mot('LES TOITS', 9.6, 0, AXE_SORTIE + 1.4, 0.8, 90),
+  fleche(14.4, 0, AXE_SORTIE + 0.6, 90, 2),
   mot('ESPACE', 31, 0, AXE_SORTIE, 0.7, 90, 'corail'),
 
   fleche(X - 2.6, PREMIER.haut, AXE_SORTIE, 45),
@@ -136,7 +119,7 @@ export function toits(): Partie & { reprises: Reprise[] } {
     elements: [
       // Un muret avant le premier vide, à franchir pour prendre son élan.
       ...bloc(20, AXE_SORTIE, 0.35, 0.9, SORTIE.a - SORTIE.de),
-      ...[PREMIER, DEUXIEME, TROISIEME].flatMap(immeuble),
+      ...[PREMIER, DEUXIEME, TROISIEME].flatMap(({ haut, de, a }) => immeuble([X, RUE, (de + a) / 2], [LARGEUR, haut - RUE, a - de])),
       ...grue({ x: X, mat: PREMIER.de - 6, bout: DEUXIEME.de + 4, rue: RUE }, BARRES),
       ...mobilier(),
       ...parties.flatMap((partie) => partie.elements),

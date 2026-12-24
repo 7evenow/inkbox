@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasard } from '../src/commun/maths'
 import { salleEssai } from '../src/ville/salle-essai'
+import { OUVERTURE } from '../src/ville/avenue'
 import { RETOUR, SORTIE } from '../src/ville/toits'
 import { Robot } from './robots'
 
@@ -107,9 +108,11 @@ describe('la salle d’essai', () => {
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
 
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
-        // Il ne quitte la terrasse que par les deux ouvertures à gauche, et n'en traverse jamais le sol.
+        // Il ne quitte la terrasse que par les ouvertures, deux à gauche et une derrière, et n'en traverse jamais le sol.
         const sorti = Math.abs(x) > 34 || z < -24 || z > 62
-        if (sorti && !dehors) expect(x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a), `sorti en ${x}, ${z}`).toBe(true)
+        const aGauche = x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a)
+        const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
+        if (sorti && !dehors) expect(aGauche || derriere, `sorti en ${x}, ${z}`).toBe(true)
         dehors = sorti
         if (!dehors) expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(20)

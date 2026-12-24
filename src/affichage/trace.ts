@@ -1,5 +1,5 @@
 import type { ReleveDeSaut } from '../simulation/mesures'
-import { dessinerElements } from './decor'
+import { construireDecor } from './decor'
 import type { Rendu } from './rendu'
 
 const PASTILLE = { forme: 'cylindre', rayon: 0.055, hauteur: 0.05, matiere: 'corail' } as const
@@ -18,7 +18,7 @@ export class Trace {
   montrer(saut: ReleveDeSaut | null): void {
     if (saut === this.montre) return
     this.montre = saut
-    this.poser(saut && dessinerElements(pastilles(saut.trace), PREMIER_NUMERO, () => 0))
+    this.poser(saut && construireDecor(pastilles(saut.trace), PREMIER_NUMERO))
   }
 }
 

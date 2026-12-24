@@ -113,6 +113,17 @@ export const FICHES = {
       traverse: fiche('Dash : murs traversés', 3.6, [0, 10, 0.1], 'm', 'Un mur plus épais l’arrête.'),
     },
   },
+  grappins: {
+    titre: 'Grappins',
+    fiches: {
+      portee: fiche('Mèche : portée', 32, [8, 80, 1], 'm', 'Jusqu’où elle va se coller.'),
+      tirage: fiche('Mèche : tirage', 11, [0, 40, 0.5], 'm/s', 'Elle raccourcit à cette vitesse, et le tire vers le haut.'),
+      vitesse: fiche('Mèche : vitesse', 20, [8, 40, 0.5], 'm/s', 'Il accélère jusque-là en se balançant.'),
+      virage: fiche('Mèche : virage', 120, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec en se balançant.'),
+      elan: fiche('Mèche : élan au lâcher', 7, [0, 60, 1], '%', 'De vitesse en plus quand il la lâche.'),
+      envol: fiche('Mèche : envol au lâcher', 2.8, [0, 15, 0.1], 'm/s', 'Vers le haut, en plus.'),
+    },
+  },
   camera: {
     titre: 'Caméra',
     fiches: {

@@ -6,8 +6,8 @@ uniform float uPoints;                // écart entre deux points de trame, en p
 uniform mat4 uVersDecor;              // de la ville à chaque carte d'ombre
 uniform mat4 uVersLoin;
 uniform mat4 uVersPerso;
-uniform sampler2DShadow uOmbreDecor;  // le terrain, en détail
-uniform sampler2DShadow uOmbreLoin;   // les immeubles autour
+uniform sampler2DShadow uOmbreDecor;  // le décor autour de lui, en détail
+uniform sampler2DShadow uOmbreLoin;   // toute la ville
 uniform sampler2DShadow uOmbrePerso;  // le perso, qui bouge
 
 float hacher(vec2 p) {

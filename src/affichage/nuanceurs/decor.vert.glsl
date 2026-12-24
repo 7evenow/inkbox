@@ -2,7 +2,7 @@ in vec2 surface;   // position sur la face, en mètres
 in float matiere;
 in float numero;
 in float fenetres; // largeur d'une travée de fenêtres, ou 0
-in float loin;     // de 0 (tout près) à 1 (noyé dans l'air)
+in vec3 loin;      // milieu de l'élément, vu d'en haut, et 1 s'il se fond dans l'air avec la distance
 
 out vec3 vPosition;
 out vec3 vNormale;
@@ -12,6 +12,11 @@ flat out float vNumero;
 flat out float vFenetres;
 flat out float vLoin;
 
+/** Un élément garde la même teinte partout : c'est la distance de son milieu qui compte. */
+float brumeDeLoin() {
+  return loin.z * clamp((distance(loin.xy, cameraPosition.xz) - 80.) / 260., 0., .72);
+}
+
 void main() {
   vPosition = position;
   vNormale = normal;
@@ -19,6 +24,6 @@ void main() {
   vMatiere = int(matiere);
   vNumero = numero;
   vFenetres = fenetres;
-  vLoin = loin;
+  vLoin = brumeDeLoin();
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
 }

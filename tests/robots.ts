@@ -15,6 +15,7 @@ export function terrainVague(...elements: Element[]): Ville {
     peintures: [],
     depart: { x: 0, y: 0, z: 0, cap: 0 },
     fond: -30,
+    brume: -30,
   }
 }
 

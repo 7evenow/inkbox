@@ -21,17 +21,17 @@ export class FormeVive {
     this.positions = new Float32Array(sommets * 3)
     this.normales = new Float32Array(sommets * 3)
     const surfaces = new Float32Array(sommets * 2)
-    const details = new Float32Array(sommets * 4)
+    const details = new Float32Array(sommets * 3)
     for (let i = 0; i < sommets; i++) {
       const { matiere, numero, surface = [0, 0] } = detail(i)
       surfaces.set(surface, i * 2)
-      details.set([numeroDeMatiere(matiere), numero, 0, 0], i * 4)
+      details.set([numeroDeMatiere(matiere), numero, 0], i * 3)
     }
     this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
     this.forme.setAttribute('normal', new THREE.BufferAttribute(this.normales, 3).setUsage(THREE.DynamicDrawUsage))
     this.forme.setAttribute('surface', new THREE.BufferAttribute(surfaces, 2))
-    const groupe = new THREE.InterleavedBuffer(details, 4)
-    for (const [i, nom] of ['matiere', 'numero', 'fenetres', 'loin'].entries()) {
+    const groupe = new THREE.InterleavedBuffer(details, 3)
+    for (const [i, nom] of ['matiere', 'numero', 'fenetres'].entries()) {
       this.forme.setAttribute(nom, new THREE.InterleavedBufferAttribute(groupe, 1, i))
     }
     this.forme.setIndex(triangles)
