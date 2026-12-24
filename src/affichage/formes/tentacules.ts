@@ -64,14 +64,21 @@ export class Tentacules {
   }
 
   effacer(): void {
+    this.geste.pousse = 0
     this.muscle.effacer()
     this.fibres.montrer(false)
   }
 
-  /** `animation` : son nom, et où elle en est, de 0 à 1. `sol` : la hauteur du sol sous lui. */
-  avancer(animation: string, u: number, cible: Cible | null, sol: number, dt: number): void {
+  /** De 0 à 1 : combien elles ont remplacé son bras. */
+  get sorties(): number {
+    return this.geste.pousse
+  }
+
+  /** `animation` : son nom, et où elle en est, de 0 à 1. Sans geste à elles, elles se tiennent en garde. `sol` : la hauteur du sol sous lui. `pousse` : de 0, son bras, à 1. */
+  avancer(animation: string, u: number, cible: Cible | null, sol: number, pousse: number, dt: number): void {
     const { geste } = this
-    LECTURES[animation]![this.cote](u, geste)
+    ;(LECTURES[animation] ?? LECTURES['Garde tentacules']!)[this.cote](u, geste)
+    geste.pousse *= pousse
     if (geste.pousse <= 0) return this.effacer()
     this.temps += dt
     const [epaule, main] = this.os.map((os, i) => PLACES[i]!.setFromMatrixPosition(os.matrixWorld)) as [THREE.Vector3, THREE.Vector3]

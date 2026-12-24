@@ -65,11 +65,18 @@ export class Mannequins {
     this.sillage = new Sillage(rendu)
     this.corps = Array.from({ length: nombre }, (_, n) => {
       const jumeau = perso.dedoubler()
+      // Il se couche en arrière dans le sens où il est tourné.
+      jumeau.place.rotation.order = 'YXZ'
       const animations = new Animations(jumeau, Object.keys(GESTES), {})
       // Ils ne respirent pas tous ensemble.
       animations.piste('Garde').place = (n * 0.37) % 1
       return { perso: jumeau, animations, montrer: rendu.habiter(jumeau), geste: 'Garde', temps: n }
     })
+  }
+
+  /** Le corps de l'un d'eux, pour viser ses os. */
+  corpsDe(n: number): Perso {
+    return this.corps[n]!.perso
   }
 
   reagir(evenement: Evenement): void {
@@ -104,7 +111,7 @@ export class Mannequins {
 
   private animer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
     const { perso, animations } = corps
-    const { x, y, z, cap, etat, depuis, depuisTour, arret } = mannequin
+    const { x, y, z, cap, etat, depuis, depuisTour, arret, penche } = mannequin
     corps.temps += dt
     const fige = arret > 0
     if (!fige) this.jouer(corps, mannequin, dt)
@@ -114,7 +121,7 @@ export class Mannequins {
     // Un coup de pied lui fait faire un tour complet, vif au départ.
     const tour = depuisTour < UN_TOUR ? 2 * Math.PI * (1 - depuisTour / UN_TOUR) ** 2.2 : 0
     perso.place.position.set(x + Math.cos(cap) * secoue, y, z - Math.sin(cap) * secoue)
-    perso.place.rotation.y = cap + tour
+    perso.place.rotation.set(penche, cap + tour, 0)
     perso.place.updateMatrixWorld(true)
 
     const { uVide, uCoule, uMenace } = perso.fondu

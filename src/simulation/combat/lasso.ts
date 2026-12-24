@@ -4,6 +4,7 @@ import type { Mouvement } from '../mouvements/contrat'
 import { sansFouet } from '../pouvoirs/fouet'
 import { libre } from './combat'
 import { LASSO } from './coups'
+import { peutLEcraser } from './ecrasement'
 import { dansCetteSituation } from './enchainement'
 import type { Mannequin } from './mannequin'
 
@@ -41,7 +42,7 @@ export const lasso: Mouvement = {
     combat.enchainement.auFouet()
     combat.menace.reveiller(jeu)
     combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
-    combat.frappe = { ...{ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, approche: 0, porte: false }, ...{ place: 0, touche: false, pare: false, arret: 0 } }
+    combat.frappe = { ...{ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance, approche: 0, porte: false }, ...{ place: 0, touche: false, pare: false, arret: 0 } }
     combat.tour = { autre, depuis, vers: angleCourt(Math.atan2(autre.x - corps.x, autre.z - corps.z) - depuis), angle: 0, loin: Math.hypot(ex, ez) }
     cible.vise = true
     corps.cap = depuis
@@ -81,12 +82,12 @@ export const lasso: Mouvement = {
   },
 }
 
-/** Le mouvement qui répond à la touche : un coup, ou une fin au fouet. */
-export const frapper = (jeu: Jeu): string => (peutLeJeter(jeu) ? 'lasso' : 'coup')
+/** Le mouvement qui répond à la touche : un coup, ou une fin au fouet ou au tentacule. */
+export const frapper = (jeu: Jeu): string => (peutLeJeter(jeu) ? 'lasso' : peutLEcraser(jeu) ? 'écrasement' : 'coup')
 
 function peutLeJeter(jeu: Jeu): boolean {
   const { corps, combat, terrain } = jeu
-  if (!corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
+  if (combat.formes.actuelle !== 'normale' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
   const cible = combat.viser(jeu)
   if (!cible || !combat.enchainement.finit(cible) || Math.hypot(cible.x - corps.x, cible.z - corps.z) > PRES) return false
   return dansCetteSituation(jeu, cible) === null && unAutre(jeu, cible) !== null && laPlaceDeTourner(jeu)

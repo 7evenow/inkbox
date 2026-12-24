@@ -3,6 +3,7 @@ import { CordeDEncre } from './affichage/corde'
 import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
+import { Metamorphose } from './affichage/formes/metamorphose'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
 import { JambesDEncre } from './affichage/jambes'
@@ -46,6 +47,7 @@ export class Partie {
   readonly coups: EffetDesCoups
   readonly signe: Signe
   readonly mannequins: Mannequins
+  readonly metamorphose: Metamorphose
   private readonly manches = new Manches()
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
@@ -73,7 +75,8 @@ export class Partie {
     this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
     this.jambes = new JambesDEncre(this.rendu, perso, this.gouttes)
     this.jets = new JetsDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
-    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes)
+    this.metamorphose = new Metamorphose(this.rendu, perso, this.mannequins, this.gouttes, this.manches, this.jeu.terrain)
+    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes, this.metamorphose)
     this.signe = new Signe(this.rendu, perso)
   }
 
@@ -85,7 +88,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, metamorphose, manches, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -124,6 +127,7 @@ export class Partie {
       rail.reagir(evenement, vue)
       jambes.reagir(evenement, vue)
       jets.reagir(evenement)
+      metamorphose.reagir(evenement)
       coups.reagir(evenement, vue, camera)
       mannequins.reagir(evenement)
       son.reagir(evenement)
@@ -142,6 +146,7 @@ export class Partie {
     jambes.couler(dtJeu)
     rail.avancer(vue, gestes.mainDevant, dtJeu)
     jets.avancer(vue, camera.oeil.position, dtJeu)
+    metamorphose.avancer(vue, gestes, camera, dtJeu)
     coups.avancer(vue, camera.oeil, dtJeu)
     signe.avancer(vue, camera.oeil, dtJeu)
     manches.avancer(dtJeu)

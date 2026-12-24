@@ -21,8 +21,10 @@ const BOUTONS = {
   dash: [4],
   /** X, ou carré. */
   frappe: [2],
-  /** RB, ou Y. */
-  fouet: [5, 3],
+  /** Y, ou triangle : il change de forme. */
+  forme: [3],
+  /** RB. */
+  fouet: [5],
   /** RT et LT, celles qui se gardent longtemps. */
   encre: [7],
   rail: [6],

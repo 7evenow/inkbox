@@ -440,6 +440,7 @@ describe('la boucle', () => {
         if (tirage() < 0.005 * part) jeu.demanderFouet()
         if (tirage() < 0.008 * part) jeu.demanderRail()
         if (tirage() < 0.01) jeu.demanderFrappe()
+        if (tirage() < 0.004) jeu.demanderForme()
         if (tirage() < 0.008) jeu.demanderGlisse()
         jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3

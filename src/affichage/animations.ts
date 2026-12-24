@@ -158,6 +158,29 @@ export class Animations {
   }
 }
 
+/** Une animation posée par-dessus les autres, mais seulement sur quelques os. */
+export class Calque {
+  readonly duree: number
+  private readonly courbes: { os: THREE.Object3D; lecture: ReturnType<typeof lecteur> }[]
+
+  constructor(perso: Perso, nom: string, choisir: (os: string) => boolean) {
+    const animation = perso.animations.find(({ name }) => name === nom)
+    if (!animation) throw new Error(`Animation introuvable : ${nom}`)
+    this.duree = animation.duration
+    this.courbes = animation.tracks.flatMap((trace) => {
+      const [os = '', propriete] = trace.name.split('.')
+      return propriete === 'quaternion' && choisir(os) ? [{ os: perso.os(os), lecture: lecteur(trace) }] : []
+    })
+  }
+
+  /** À appeler une fois la pose écrite. `place` et `part` : de 0 à 1. */
+  poser(place: number, part: number): void {
+    for (const { os, lecture } of this.courbes) os.quaternion.slerp(TOUR.fromArray(lecture.evaluate(place * this.duree) as number[]), part)
+  }
+}
+
+const TOUR = new THREE.Quaternion()
+
 /** Lit les valeurs entre deux clés. Three.js sait le faire, mais ses types ne le disent pas. */
 const lecteur = (piste: THREE.KeyframeTrack) =>
   (piste as unknown as { createInterpolant(): { evaluate(temps: number): ArrayLike<number> } }).createInterpolant()

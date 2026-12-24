@@ -2,11 +2,13 @@ import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { COUPS } from '../simulation/combat/coups'
+import { COUPS_DE_FORMES } from '../simulation/combat/coups-formes'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
+import type { Forme } from '../simulation/combat/formes'
 import type { Evenement } from '../simulation/jeu'
 import { CENTRE } from '../simulation/mouvements/barre'
-import { Animations, cote, type Piste } from './animations'
+import { Animations, Calque, cote, type Piste } from './animations'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
 import { Posture } from './posture'
@@ -77,9 +79,16 @@ const [FONDU_DE_COUP, SANS_FONDU] = [0.045, 0.005]
 const ESQUIVES: Record<GenreDEsquive, string> = { cote: 'Esquive', arriere: 'Esquive arriere', avant: 'Esquive avant' }
 const TOUCHE = 'Encaisse'
 /** Les mouvements du combat : l'animation y fait tout, son élan ne le penche pas. */
-const EN_COMBAT = ['coup', 'lasso', 'esquive', 'encaisser']
-/** Sa cible est loin : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. */
-const [PRES, LOIN] = [2.5, 4.5]
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
+/** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. */
+const [PRES, LOIN] = [1.5, 3.5]
+/** Ce que fait son corps dans chaque forme : quand elle pousse, à l'arrêt, puis en courant, où seuls ses bras changent. */
+const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: RegExp }>> = {
+  lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)D$/ },
+  tentacules: { pousse: 'Tentacules poussent', garde: 'Garde tentacules', enCourse: 'Tentacules en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)[GD]$/ },
+}
+/** Ses bras prennent cette pose, puis la quittent, à cette vivacité. */
+const CHANGE_DE_BRAS = 14
 /** Après un coup, à l'arrêt, il reste en garde ce temps-là, puis se détend. En secondes. */
 const [EN_GARDE, SE_DETEND] = [1.8, 2.5]
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
@@ -139,6 +148,13 @@ export class Gestes {
   /** De 0 à 1 : il tient une prise ou suit un mur, son élan ne le penche plus. */
   private tenu = 0
 
+  /** Sa forme pousse, à l'arrêt : l'animation, et où elle en est. */
+  private pousse: { nom: string; place: number } | null = null
+  /** Ses bras en courant, dans chaque forme : leur animation, où elle en est, et sa part. */
+  private readonly calques: { forme: string; calque: Calque; place: number; part: number }[]
+  private occupees = false
+  private geste = { nom: 'Repos', place: 0 }
+
   /** De combien il penche, à sa gauche et vers l'avant. */
   private roulis = 0
   private tangage = 0
@@ -160,9 +176,10 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...COUPS.map(({ nom }) => nom), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...COUPS_DE_FORMES].map(({ nom }) => nom), ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
+    this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, calque: new Calque(perso, enCourse, (os) => bras.test(os)), place: 0, part: 0 }))
     this.regard = [
       { nom: 'torse', part: 0.45 },
       { nom: 'tete', part: 0.55 },
@@ -213,6 +230,10 @@ export class Gestes {
         this.droitier = !this.droitier
         this.vitesseTasse += 2.2
         break
+      case 'forme':
+        // À l'arrêt, tout son corps s'y met. En mouvement, elle pousse sans le ralentir.
+        this.pousse = evenement.forme !== 'normale' && this.arrete(vue) ? { nom: FORMES[evenement.forme]!.pousse, place: 0 } : null
+        break
       case 'attaque':
         if (evenement.touche) this.sonne = !this.sonne
         break
@@ -231,6 +252,7 @@ export class Gestes {
         this.piste('Roulade').place = ROULADE.contact
         break
       case 'retour':
+        this.pousse = null
         this.tasse = 0.16
         this.vitesseTasse = 0
         this.avantCap = vue.cap
@@ -241,6 +263,16 @@ export class Gestes {
   /** La main qu'il tend devant lui sur le rail. */
   get mainDevant(): 'G' | 'D' {
     return this.droitier ? 'D' : 'G'
+  }
+
+  /** Ses mains servent à autre chose : sa lame ou ses tentacules lui rendent ses bras. */
+  get mainsOccupees(): boolean {
+    return this.occupees
+  }
+
+  /** Le geste que suivent sa lame ou ses tentacules, et où il en est, de 0 à 1. */
+  get enCours(): Readonly<{ nom: string; place: number }> {
+    return this.geste
   }
 
   /** Vrai si un pied vient de se poser, à cette image. */
@@ -262,6 +294,9 @@ export class Gestes {
     this.immobile = vue.mouvement === 'course' && vue.vitesse < 0.1 && vue.force === 0 ? this.immobile + dt : 0
     this.pret = vue.mouvement === 'accroupi' && vue.charge >= 1 ? this.pret + dt : 0
     const enParkour = this.parkour.montrer(vue, reglages, dt)
+    this.occupees = enParkour || vue.liquide || ['planer', 'rail', 'dash'].includes(vue.mouvement)
+    this.geste = { nom: '', place: 0 }
+    if (!this.arrete(vue)) this.pousse = null
     // Toute sa force ramassée, il tremble.
     const tremble = this.pret > 0 ? 1 : this.parkour.effort ** 2
     this.corps.position.x = Math.sin(vue.depuisDebut * 85) * 0.012 * tremble
@@ -270,7 +305,7 @@ export class Gestes {
     this.depuisCoup = seBat ? 0 : this.depuisCoup + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (vue.mouvement === 'coup') this.frapper(vue)
-    else if (vue.mouvement === 'lasso') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
+    else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
     else if (vue.mouvement === 'esquive') this.tenirLeGeste(cote(ESQUIVES[vue.esquive.genre], vue.esquive.miroir), vue.placeDEsquive)
     else if (vue.mouvement === 'encaisser') this.tenirLeGeste(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))
     else if (enParkour) this.suivreLeParkour()
@@ -288,6 +323,7 @@ export class Gestes {
     this.tenu = lisser(this.tenu, enParkour || seBat || vue.mouvement === 'mur d’encre' ? 1 : 0, 14, dt)
     const retourne = vue.mouvement === 'coup' && vue.frappe.nom === 'Coude'
     this.animations.poser(retourne ? SANS_FONDU : seBat ? FONDU_DE_COUP : reglages.perso.fondu, dt)
+    this.porterSaForme(vue, seBat || this.occupees, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
     this.posture.avancer(vue, dt)
@@ -368,10 +404,41 @@ export class Gestes {
 
     this.animations.remplacer('Garde', palier(SE_DETEND, EN_GARDE, this.depuisCoup) * palier(2.4, 0.4, vitesse))
     this.piste('Garde').boucler(dt)
-    this.attendre()
+    this.tenirSaForme(vue, dt)
+    this.attendre(vue)
     this.seRelever(vue, dt)
     this.seRefaire()
     this.sortirDuBas(vue, dt)
+  }
+
+  private arrete({ mouvement, auSol, vitesse, force }: Vue): boolean {
+    return mouvement === 'course' && auSol && vitesse < 0.5 && force === 0
+  }
+
+  /** À l'arrêt, le poids de sa lame ou de ses tentacules change toute sa posture. */
+  private tenirSaForme(vue: Vue, dt: number): void {
+    const forme = FORMES[vue.forme]
+    if (!forme) return
+    this.animations.remplacer(forme.garde, palier(2.4, 0.4, vue.vitesse))
+    this.piste(forme.garde).boucler(dt)
+    this.geste = { nom: forme.garde, place: this.piste(forme.garde).place }
+    if (!this.pousse) return
+    const piste = this.piste(this.pousse.nom)
+    piste.place = this.pousse.place
+    this.geste = { ...this.pousse }
+    this.animations.remplacer(this.pousse.nom, 1)
+    this.pousse.place += dt / piste.duree
+    if (this.pousse.place >= 1) this.pousse = null
+  }
+
+  /** En mouvement, ses jambes courent, sautent ou tournent comme d'habitude : seuls ses bras portent sa forme. */
+  private porterSaForme({ forme, auSol, vitesse, mouvement }: Vue, pris: boolean, dt: number): void {
+    const enMouvement = auSol && mouvement === 'course' ? palier(0.4, 2.4, vitesse) : 1
+    for (const calque of this.calques) {
+      calque.part = lisser(calque.part, calque.forme === forme && !pris ? enMouvement : 0, CHANGE_DE_BRAS, dt)
+      calque.place = (calque.place + dt / calque.calque.duree) % 1
+      if (calque.part > 0.01) calque.calque.poser(calque.place, calque.part)
+    }
   }
 
   /** Il se jette en avant, à plat, les bras derrière lui. */
@@ -397,6 +464,7 @@ export class Gestes {
     const piste = this.piste(nom)
     piste.but = 1
     piste.place = place
+    this.geste = { nom, place }
     this.vole = false
     this.phase = 0.6
     this.depuisReception = this.depuisDemiTour = this.depuisBas = this.depuisFigure = Infinity
@@ -472,8 +540,8 @@ export class Gestes {
   }
 
   /** Au bout d'un moment sans bouger, il s'impatiente, puis se remet au repos. */
-  private attendre(): void {
-    if (this.immobile < PATIENCE) return
+  private attendre({ forme }: Vue): void {
+    if (this.immobile < PATIENCE || forme !== 'normale') return
     const attente = this.piste('Attente')
     const depuis = (this.immobile - PATIENCE) % (PATIENCE + attente.duree)
     if (depuis > attente.duree) return
