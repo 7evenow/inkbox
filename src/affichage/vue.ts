@@ -1,10 +1,13 @@
 import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
+import { chercherQuelquUn } from '../simulation/combat/attraper'
+import type { NomDeCoup } from '../simulation/combat/coups'
+import type { EtatDeMannequin, Mannequin } from '../simulation/combat/mannequin'
 import type { Jeu } from '../simulation/jeu'
 import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
 import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
-import { type Bord, chercherUnBord } from '../simulation/pouvoirs/bord'
+import { chercherUnBord } from '../simulation/pouvoirs/bord'
 import { type Fouet, sansFouet } from '../simulation/pouvoirs/fouet'
 import { type Rail, sansRail } from '../simulation/pouvoirs/rail'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
@@ -24,6 +27,33 @@ export interface FaceDeMur {
   nx: number
   nz: number
 }
+
+/** Un mannequin, à l'instant de l'image. */
+export interface VueDeMannequin {
+  x: number
+  y: number
+  z: number
+  cap: number
+  etat: EtatDeMannequin
+  depuis: number
+  depuisTour: number
+  arret: number
+  miroir: boolean
+  plie: boolean
+  /** Il touche ou touchait le sol quand il s'est défait. */
+  auSol: boolean
+}
+
+/** Le coup qu'il donne : où en est son geste, de 0 à 1, et la distance qui le sépare de sa cible. */
+export interface VueDeCoup {
+  nom: NomDeCoup
+  place: number
+  touche: boolean
+  loin: number
+}
+
+/** La poitrine d'un mannequin, que vise son fouet. */
+const POITRINE = 1
 
 /**
  * Ce que l'image montre du jeu. Le jeu avance par pas réguliers ;
@@ -65,9 +95,13 @@ export class Vue {
   /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
   faitDuTrait = 0
-  /** Son fouet, tant qu'il l'emmène quelque part, et le bord qu'il attraperait d'ici. */
+  /** Son fouet, tant qu'il l'emmène quelque part, et ce qu'il attraperait d'ici : un mannequin, sinon un bord. */
   fouet: Readonly<Fouet> = sansFouet()
-  bordVise: Readonly<Bord> | null = null
+  vise: { x: number; y: number; z: number } | null = null
+  /** Les mannequins, celui que tient son fouet, et son coup. */
+  mannequins: readonly VueDeMannequin[] = []
+  prise: VueDeMannequin | null = null
+  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, loin: 0 }
   /** Le rail d'encre qu'il trace, tant qu'il glisse dessus. */
   rail: Readonly<Rail> = sansRail()
   /** La barre vers laquelle il vole. */
@@ -89,9 +123,12 @@ export class Vue {
   private avantFait = 0
   private avantTrait: Readonly<Trait> = this.trait
   private avantFaitDuTrait = 0
+  private avantMannequins: { x: number; y: number; z: number; cap: number }[] = []
+  private avantPlace = 0
+  private avantFrappe: Jeu['combat']['frappe'] | null = null
 
   /** À appeler avant chaque pas de calcul. */
-  retenir({ corps, trajet, trait }: Jeu): void {
+  retenir({ corps, trajet, trait, combat }: Jeu): void {
     this.avantX = corps.x
     this.avantY = corps.y + corps.retard
     this.avantZ = corps.z
@@ -102,6 +139,9 @@ export class Vue {
     this.avantFait = trajet.fait
     this.avantTrait = trait
     this.avantFaitDuTrait = trait.fait
+    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap }) => ({ x, y, z, cap }))
+    this.avantFrappe = combat.frappe
+    this.avantPlace = combat.frappe.place
   }
 
   /** `part` : où tombe l'image entre les deux derniers pas, de 0 à 1. */
@@ -129,7 +169,8 @@ export class Vue {
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
     this.fouet = jeu.fouet
     this.rail = jeu.rail
-    this.bordVise = jeu.mouvement === 'fouet' || jeu.mouvement === 'catapulte' ? null : chercherUnBord(jeu)
+    this.vise = ['fouet', 'catapulte', 'attraper'].includes(jeu.mouvement) ? null : this.viser(jeu)
+    this.suivreLeCombat(jeu, part)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge
@@ -139,6 +180,34 @@ export class Vue {
     this.prevoir(jeu)
     this.barreVisee = corps.auSol ? null : this.chercherUneBarre(jeu)
     this.murProche = this.chercherUnMur(jeu)
+  }
+
+  private viser(jeu: Jeu): { x: number; y: number; z: number } | null {
+    const quelquUn = chercherQuelquUn(jeu)
+    return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
+  }
+
+  private suivreLeCombat({ combat: { mannequins, frappe, prise }, corps }: Jeu, part: number): void {
+    this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
+    this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
+    const { coup, cible, touche, place } = frappe
+    this.frappe = {
+      nom: coup.nom,
+      place: melanger(frappe === this.avantFrappe ? this.avantPlace : 0, place, part),
+      touche,
+      loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) : 0,
+    }
+  }
+
+  private placerUnMannequin(mannequin: Mannequin, avant: { x: number; y: number; z: number; cap: number }, part: number): VueDeMannequin {
+    const { x, y, z, cap, etat, depuis, depuisTour, arret, miroir, plie, auSol } = mannequin
+    return {
+      x: melanger(avant.x, x, part),
+      y: melanger(avant.y, y, part),
+      z: melanger(avant.z, z, part),
+      cap: avant.cap + angleCourt(cap - avant.cap) * part,
+      ...{ etat, depuis, depuisTour, arret, miroir, plie, auSol },
+    }
   }
 
   private chercherUnMur({ terrain }: Jeu): FaceDeMur | null {

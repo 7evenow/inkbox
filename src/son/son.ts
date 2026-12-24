@@ -116,6 +116,23 @@ export class Son {
         atelier.note({ de: 74, vers: 38, duree: 0.22, force: 0.4 })
         atelier.note({ de: 980, vers: 210, duree: 0.13, force: 0.1, onde: 'triangle' })
         break
+      case 'coup':
+        // Le poing ou la jambe fend l'air.
+        atelier.souffle({ de: 700, vers: evenement.coup === 'Retourne' || evenement.coup === 'Marteau' ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
+        break
+      case 'touché': {
+        // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
+        const { fort } = evenement
+        atelier.note({ de: fort ? 170 : 220, vers: fort ? 38 : 70, duree: fort ? 0.24 : 0.1, force: fort ? 0.55 : 0.36 })
+        atelier.souffle({ de: atelier.entre(2600, 3400), vers: 700, duree: fort ? 0.09 : 0.06, force: fort ? 1 : 0.8, finesse: 0.7 })
+        atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })
+        break
+      }
+      case 'mannequin écrasé':
+        // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.
+        atelier.note({ de: 110, vers: 36, duree: 0.22, force: 0.45 })
+        atelier.souffle({ de: 2200, vers: 320, duree: 0.34, force: 0.8, finesse: 0.7 })
+        break
       case 'fouet':
         if (evenement.genre === 'accrochée') {
           // Il claque sec sur le bord, puis l'élastique grince sous le coup de bras.

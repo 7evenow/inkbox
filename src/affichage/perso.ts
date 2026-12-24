@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { mesurerLesMembres } from './membres'
 import { type Couleur, enUnites } from './palette'
 
@@ -98,7 +99,7 @@ export class Perso {
     readonly infos: Record<string, InfosGeste>,
     private readonly squelette: THREE.Skeleton,
     private readonly pieces: Piece[],
-    sommets: THREE.BufferGeometry,
+    private readonly sommets: THREE.BufferGeometry,
     /** Un adversaire : le même corps sous sa capuche, tout en encre. */
     readonly mannequin: boolean,
   ) {
@@ -110,7 +111,7 @@ export class Perso {
     this.habiller(mannequin ? { noir: true, capuche: true } : {})
   }
 
-  static async charger({ mannequin = false } = {}): Promise<Perso> {
+  static async charger(): Promise<Perso> {
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await rapporter(), '')
     const maillages: THREE.SkinnedMesh[] = []
     let infos: Record<string, InfosGeste> = {}
@@ -127,7 +128,15 @@ export class Perso {
     }
     gltf.scene.updateMatrixWorld(true)
     sommets.setAttribute('membre', new THREE.BufferAttribute(mesurerLesMembres(sommets, premier.skeleton), 4))
-    return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, mannequin ? pieces.filter(({ nom, motif }) => !motif || nom === YEUX) : pieces, sommets, mannequin)
+    return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, pieces, sommets, false)
+  }
+
+  /** Un mannequin d'encre : le même corps, avec son propre squelette. À appeler tant que le perso est au repos. */
+  dedoubler(): Perso {
+    const modele = clone(this.modele)
+    const os = this.squelette.bones.map(({ name }) => modele.getObjectByName(name) as THREE.Bone)
+    const pieces = this.pieces.filter(({ nom, motif }) => !motif || nom === YEUX)
+    return new Perso(modele, this.animations, this.infos, new THREE.Skeleton(os, this.squelette.boneInverses), pieces, this.sommets, true)
   }
 
   /** En encre, il prend sa forme transformée, sans changer de tenue. */

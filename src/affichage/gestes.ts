@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { AU_SOL, EN_LAIR, UPPERCUT } from '../simulation/combat/coups'
 import type { Evenement } from '../simulation/jeu'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, cote, type Piste } from './animations'
@@ -68,6 +69,13 @@ const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
 const SUR_LE_RAIL = 'Rail'
 /** Il plane couché en avant, un genou ramené, les bras en arrière : ses mains poussent l'encre. */
 const EN_PLANANT = 'Planer'
+/** Les coups, comme dans la simulation. Il y entre d'un coup : ce fondu, en secondes. */
+const COUPS = [...AU_SOL, UPPERCUT, ...EN_LAIR].map(({ nom }) => nom)
+const FONDU_DE_COUP = 0.045
+/** Sa cible est loin : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. */
+const [PRES, LOIN] = [2.5, 4.5]
+/** Après un coup, à l'arrêt, il reste en garde ce temps-là, puis se détend. En secondes. */
+const [EN_GARDE, SE_DETEND] = [1.8, 2.5]
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -105,6 +113,8 @@ export class Gestes {
   private depuisDemiTour = Infinity
   /** Temps depuis la sortie d'un dash. */
   private depuisDash = Infinity
+  /** Temps depuis son dernier coup. */
+  private depuisCoup = Infinity
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
@@ -142,7 +152,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...COUPS, EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
@@ -245,7 +255,9 @@ export class Gestes {
     const tremble = this.pret > 0 ? 1 : this.parkour.effort ** 2
     this.corps.position.x = Math.sin(vue.depuisDebut * 85) * 0.012 * tremble
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
+    this.depuisCoup = vue.mouvement === 'coup' ? 0 : this.depuisCoup + dt
     if (vue.mouvement === 'dash') this.filer()
+    else if (vue.mouvement === 'coup') this.frapper(vue)
     else if (enParkour) this.suivreLeParkour()
     else if (vue.mouvement === 'rail') this.tenirLaPose(cote(SUR_LE_RAIL, this.droitier), 0.6, dt)
     else if (vue.mouvement === 'planer') this.tenirLaPose(EN_PLANANT, 0.1, dt)
@@ -258,8 +270,8 @@ export class Gestes {
     if (!enParkour) this.sortirDuDash(dt)
     this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
-    this.tenu = lisser(this.tenu, enParkour || vue.mouvement === 'mur d’encre' ? 1 : 0, 14, dt)
-    this.animations.poser(reglages.perso.fondu, dt)
+    this.tenu = lisser(this.tenu, enParkour || vue.mouvement === 'coup' || vue.mouvement === 'mur d’encre' ? 1 : 0, 14, dt)
+    this.animations.poser(vue.mouvement === 'coup' ? FONDU_DE_COUP : reglages.perso.fondu, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
     this.posture.avancer(vue, dt)
@@ -338,6 +350,8 @@ export class Gestes {
     else if (vue.force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
     this.piste('Frein').boucler(dt)
 
+    this.animations.remplacer('Garde', palier(SE_DETEND, EN_GARDE, this.depuisCoup) * palier(2.4, 0.4, vitesse))
+    this.piste('Garde').boucler(dt)
     this.attendre()
     this.seRelever(vue, dt)
     this.seRefaire()
@@ -352,6 +366,20 @@ export class Gestes {
     this.vole = false
     this.phase = 0.6
     this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+  }
+
+  /** Le jeu dit où en est son geste : il touche à l'image exacte où le coup porte. */
+  private frapper({ frappe: { nom, place, touche, loin } }: Vue): void {
+    const piste = this.piste(nom)
+    piste.but = 1
+    piste.place = place
+    if (!touche) {
+      this.piste('Dash').place = DASH.plat
+      this.animations.remplacer('Dash', palier(PRES, LOIN, loin))
+    }
+    this.vole = false
+    this.phase = 0.6
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = this.depuisFigure = Infinity
   }
 
   /** Il ramène ses jambes sous lui, déjà en train de courir ou de voler. */

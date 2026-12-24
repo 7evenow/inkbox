@@ -1,0 +1,131 @@
+import { angleCourt } from '../../commun/maths'
+import type { Place } from '../../ville/elements'
+import type { Jeu } from '../jeu'
+import { AU_SOL, type Coup, EN_LAIR, UPPERCUT } from './coups'
+import { Mannequin } from './mannequin'
+
+/** Un appui trop tôt attend la fin du coup en cours. Dans un autre mouvement, il attend au plus ce temps-là, en secondes. */
+const PATIENCE = 0.2
+/** Après un coup, l'enchaînement continue si le suivant part avant ce temps. */
+const ENCHAINE = 0.55
+/** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
+const [TORSE, ECART_MAX] = [1, 5]
+/** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, comme plus près. */
+const [DE_TRAVERS, LE_MEME] = [3, 3]
+/** Il pousse le manche ailleurs : ceux qui sont à plus que cet angle ne l'intéressent pas, sauf s'ils sont contre lui. */
+const [AILLEURS, CONTRE_LUI] = [1.1, 1.6]
+/** Au-dessus de cette hauteur, sa cible se frappe en l'air. */
+const EN_HAUT = 0.7
+
+/** Le coup en cours, et vers où il l'emmène. */
+export interface Frappe {
+  coup: Coup
+  cible: Mannequin | null
+  /** Sa direction. */
+  dx: number
+  dz: number
+  /** La hauteur d'où il est parti, puis celle où il a touché. */
+  y: number
+  /** Le temps qu'il met à l'atteindre, et où en est son geste, de 0 à 1. */
+  approche: number
+  /** Il n'avait pas encore frappé dans le vide depuis le sol : l'air le porte. */
+  porte: boolean
+  place: number
+  touche: boolean
+  arret: number
+}
+
+const sansFrappe = (): Frappe => ({ coup: AU_SOL[0]!, cible: null, dx: 0, dz: 1, y: 0, approche: 0, porte: false, place: 1, touche: true, arret: 0 })
+
+/** Tout ce qui sert à se battre : les mannequins, le coup en cours, et celui qui vient après. */
+export class Combat {
+  readonly mannequins: readonly Mannequin[]
+  frappe = sansFrappe()
+  /** Celui que son fouet ramène, et d'où il l'a arraché. */
+  prise: { cible: Mannequin; x: number; y: number; z: number } | null = null
+  /** Temps restant pendant lequel un appui compte encore, et temps depuis cet appui. */
+  demande = 0
+  depuisAppui = Infinity
+  /** Temps depuis la fin du dernier coup, et combien il en a enchaîné. */
+  depuisCoup = Infinity
+  /** Il a touché le sol ou quelqu'un depuis son dernier coup dans le vide. */
+  repose = true
+  private rang = 0
+  private suite: readonly Coup[] = AU_SOL
+
+  constructor(places: readonly Place[] = []) {
+    this.mannequins = places.map((place) => new Mannequin(place))
+  }
+
+  demander(): void {
+    this.demande = PATIENCE
+    this.depuisAppui = 0
+  }
+
+  revenir(): void {
+    this.demande = this.rang = 0
+    this.depuisAppui = this.depuisCoup = Infinity
+    this.frappe = sansFrappe()
+    this.prise = null
+    for (const mannequin of this.mannequins) mannequin.revenir()
+  }
+
+  avancer(jeu: Jeu, dt: number): void {
+    if (jeu.mouvement !== 'coup') this.demande -= dt
+    this.depuisAppui += dt
+    this.depuisCoup += dt
+    if (jeu.corps.auSol) this.repose = true
+    const { retour } = jeu.reglages.combat
+    this.mannequins.forEach((mannequin) => {
+      if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, retour, dt)) {
+        const { x, y, z, etat, choc } = mannequin
+        jeu.signaler({ nom: 'mannequin écrasé', x, y, z, mur: etat === 'défait', choc })
+      }
+    })
+  }
+
+  /** Choisit le coup à donner à cette cible, et le garde en mémoire pour l'enchaînement. */
+  choisir(jeu: Jeu, cible: Mannequin | null, garde: boolean): Coup {
+    if (garde) {
+      this.rang = 0
+      return UPPERCUT
+    }
+    const enLAir = cible ? cible.enLAir && cible.y - (jeu.terrain.sol(cible.x, cible.z, 0.2, cible.y + 0.2)?.hauteur ?? -Infinity) > EN_HAUT : !jeu.corps.auSol
+    const suite = enLAir ? EN_LAIR : AU_SOL
+    if (suite !== this.suite || this.depuisCoup > ENCHAINE) this.rang = 0
+    this.suite = suite
+    const coup = suite[this.rang]!
+    this.rang = (this.rang + 1) % suite.length
+    return coup
+  }
+
+  /** Le mannequin vers lequel il se jette : le plus proche, là où il pousse, sinon là où regarde le joueur. */
+  viser(jeu: Jeu): Mannequin | null {
+    const { corps, ordres, reglages } = jeu
+    const pousse = ordres.force > 0.2
+    const vers = pousse ? Math.atan2(ordres.x, ordres.z) : (ordres.regard ?? corps.cap)
+    let choix: Mannequin | null = null
+    let meilleure = Infinity
+    for (const mannequin of this.mannequins) {
+      if (!mannequin.debout) continue
+      const [ex, ey, ez] = [mannequin.x - corps.x, mannequin.y - corps.y, mannequin.z - corps.z]
+      const loin = Math.hypot(ex, ez)
+      if (Math.hypot(ex, ey, ez) > reglages.combat.portee || Math.abs(ey) > ECART_MAX) continue
+      const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
+      if (pousse && angle > AILLEURS && loin > CONTRE_LUI) continue
+      const meme = !pousse && mannequin === this.frappe.cible && this.depuisCoup < ENCHAINE
+      const note = loin + angle * DE_TRAVERS - (meme ? LE_MEME : 0)
+      if (note >= meilleure || !libre(jeu, mannequin)) continue
+      choix = mannequin
+      meilleure = note
+    }
+    return choix
+  }
+}
+
+/** Rien entre lui et ce mannequin. */
+export function libre({ corps, terrain }: Jeu, { x, y, z }: Mannequin): boolean {
+  const [ex, ey, ez] = [x - corps.x, y - corps.y, z - corps.z]
+  const loin = Math.hypot(ex, ey, ez)
+  return loin < 0.1 || terrain.rayon(corps.x, corps.y + TORSE, corps.z, ex / loin, ey / loin, ez / loin, loin) === null
+}

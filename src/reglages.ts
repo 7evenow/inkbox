@@ -151,6 +151,19 @@ export const FICHES = {
       propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
     },
   },
+  combat: {
+    titre: 'Combat',
+    fiches: {
+      portee: fiche('Portée des coups', 8, [2, 20, 0.5], 'm', 'Il file jusqu’à un adversaire à cette distance.'),
+      elan: fiche('Vitesse pour l’atteindre', 24, [8, 60, 1], 'm/s', 'Plus haut : il est sur lui plus vite.'),
+      garde: fiche('Temps pour l’envoyer en l’air', 0.2, [0.1, 0.6, 0.01], 's', 'Touche gardée au moins ce temps-là.'),
+      suspension: fiche('Temps en l’air', 1.1, [0.3, 4, 0.1], 's', 'Avant qu’un adversaire soulevé retombe. Chaque coup le remet à zéro.'),
+      arret: fiche('Arrêt à l’impact', 100, [0, 300, 5], '%', 'Plus haut : on sent plus le choc. À 0 : aucun.'),
+      secousse: fiche('Secousse de l’image', 100, [0, 300, 5], '%', 'À chaque coup qui touche.'),
+      fouet: fiche('Fouet : portée sur eux', 16, [4, 40, 1], 'm', 'Pour en ramener un devant toi.'),
+      retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
+    },
+  },
   camera: {
     titre: 'Caméra',
     fiches: {

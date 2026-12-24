@@ -213,6 +213,13 @@ function horizon(): Element[] {
   return elements
 }
 
+/** Trois mannequins d'encre, devant lui sur sa gauche au départ, avec de la place tout autour. */
+const MANNEQUINS = [
+  { x: 5, y: 0, z: -8.5, cap: 220 },
+  { x: 8.5, y: 0, z: -8, cap: 230 },
+  { x: 7.5, y: 0, z: -11.5, cap: 250 },
+]
+
 export function salleEssai(): Ville {
   const terrains = [toits(), avenue(), cheminee()]
   const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
@@ -227,6 +234,7 @@ export function salleEssai(): Ville {
     ],
     peintures: parties.flatMap((partie) => partie.peintures),
     depart: { x: 0, y: 0, z: -14, cap: 0 },
+    mannequins: MANNEQUINS,
     reprises: terrains.flatMap(({ reprises }) => reprises),
     fond: -9,
     brume: -9,

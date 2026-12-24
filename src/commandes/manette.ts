@@ -13,13 +13,14 @@ const GACHETTE = 0.2
 
 /**
  * Les boutons d'une manette classique, par leur numéro. Tout ce qui se fait en regardant est sous les index :
- * le pouce droit reste sur la caméra. Les boutons de droite le font aussi, pour ceux qui les préfèrent.
+ * le pouce droit reste sur la caméra. Les coups, eux, se donnent du pouce, comme dans tous les jeux de combat.
  */
 const BOUTONS = {
   saut: [0],
   glisse: [1],
-  /** LB, ou X. */
-  dash: [4, 2],
+  dash: [4],
+  /** X, ou carré. */
+  frappe: [2],
   /** RB, ou Y. */
   fouet: [5, 3],
   /** RT et LT, celles qui se gardent longtemps. */
@@ -60,6 +61,10 @@ export class Manette {
 
   get railGarde(): boolean {
     return this.appuyes.has('rail')
+  }
+
+  get frappeGardee(): boolean {
+    return this.appuyes.has('frappe')
   }
 
   lire(dt: number): this {

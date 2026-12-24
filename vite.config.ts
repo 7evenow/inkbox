@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     target: 'es2022',
     // three.js et le perso dépassent chacun le seuil d'alerte par défaut.
-    chunkSizeWarningLimit: 1600,
+    chunkSizeWarningLimit: 2400,
   },
   test: {
     include: ['tests/**/*.test.ts'],

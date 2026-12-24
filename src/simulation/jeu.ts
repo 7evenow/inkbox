@@ -2,6 +2,9 @@ import type { Reglages } from '../reglages'
 import type { Place, Ville } from '../ville/elements'
 import { angleCourt, borner, enRadians } from '../commun/maths'
 import { hauteurLibre } from './abords'
+import { chercherQuelquUn } from './combat/attraper'
+import { Combat } from './combat/combat'
+import type { NomDeCoup } from './combat/coups'
 import { Corps } from './corps'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
@@ -37,6 +40,7 @@ export interface Ordres {
   fouetGarde: boolean
   encreGardee: boolean
   railGarde: boolean
+  frappeGardee: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -76,6 +80,11 @@ export type Evenement =
   | { nom: 'rail'; genre: 'départ' | 'fin' }
   /** Des jets d'encre partent de ses mains et le portent, puis s'arrêtent. */
   | { nom: 'planer'; genre: 'départ' | 'fin' }
+  /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. */
+  | { nom: 'coup'; coup: NomDeCoup }
+  | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
+  /** Un mannequin s'écrase au sol à cette vitesse, ou éclate contre un mur. */
+  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; mur: boolean; choc: number }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -87,7 +96,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -109,6 +118,8 @@ export class Jeu {
   /** Le même temps pour le rail. */
   railDemande = 0
   readonly encre = new Encre()
+  /** Les mannequins, et ses coups. */
+  readonly combat: Combat
   /** Il court en encre. Il le reste en l'air, tant que Maj est gardé. */
   liquide = false
   /** Temps depuis qu'il a quitté un bord sans sauter. */
@@ -163,12 +174,18 @@ export class Jeu {
   ) {
     this.terrain = new Terrain(ville.elements)
     this.prises = new Prises(ville.elements)
+    this.combat = new Combat(ville.mannequins)
     this.reprise = ville.depart
     this.revenir()
   }
 
   get mouvement(): string {
     return this.actuel.nom
+  }
+
+  /** Il tient une prise, ou un pouvoir l'emporte. */
+  get tient(): boolean {
+    return this.actuel.tient === true
   }
 
   /** Vrai pendant le premier pas au sol après un vol. */
@@ -221,6 +238,7 @@ export class Jeu {
     this.suivreLEncre()
     this.suivreLeVol(auSol)
     this.laisserRevenirLEncre()
+    this.combat.avancer(this, PAS)
     this.temps += PAS
     this.depuisDebut += PAS
     this.depuisReception += PAS
@@ -275,7 +293,12 @@ export class Jeu {
   /** Un appui sur le fouet : il part vers le bord que regarde le joueur, s'il y en a un. */
   demanderFouet(): void {
     this.fouetDemande = PATIENCE
-    if (chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
+    if (chercherQuelquUn(this) === null && chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
+  }
+
+  /** Un appui pour frapper : il attend la fin du coup en cours. Gardé, il envoie en l'air. */
+  demanderFrappe(): void {
+    this.combat.demander()
   }
 
   /** Un appui sur le rail : il part tout de suite, là où regarde le joueur, et dure tant que la touche est gardée. */
@@ -293,6 +316,7 @@ export class Jeu {
   /** Remet le perso au départ. */
   revenir(): void {
     this.reprise = this.ville.depart
+    this.combat.revenir()
     this.poser(this.reprise)
   }
 
@@ -357,7 +381,7 @@ export class Jeu {
 
   /** Il se change en encre en courant, et redevient lui-même dès que Maj est lâché, ou quand il s'arrête au sol. */
   private suivreLEncre(): void {
-    const liquide = this.ordres.encreGardee && (this.actuel.encre === true || (this.liquide && !(this.corps.auSol && this.ordres.force === 0)))
+    const liquide = this.ordres.encreGardee && !this.actuel.sec && (this.actuel.encre === true || (this.liquide && !(this.corps.auSol && this.ordres.force === 0)))
     if (liquide === this.liquide) return
     this.liquide = liquide
     this.signaler({ nom: 'course d’encre', genre: liquide ? 'départ' : 'fin' })

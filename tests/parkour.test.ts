@@ -412,7 +412,7 @@ describe('la boucle', () => {
   it('résiste à des robots lâchés n’importe où, qui attrapent tout ce qui passe', () => {
     const ville = salleEssai()
     const vus = new Set<string>()
-    for (let numero = 1; numero <= 40; numero++) {
+    for (let numero = 1; numero <= 80; numero++) {
       const robot = new Robot(ville)
       const { jeu, corps } = robot
       const tirage = hasard(numero * 31)
@@ -432,6 +432,8 @@ describe('la boucle', () => {
         if (tirage() < 0.015) jeu.demanderDash()
         if (tirage() < 0.005) jeu.demanderFouet()
         if (tirage() < 0.008) jeu.demanderRail()
+        if (tirage() < 0.01) jeu.demanderFrappe()
+        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > 0.2
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)

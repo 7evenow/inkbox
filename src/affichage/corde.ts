@@ -25,6 +25,9 @@ const [ONDE_ALLER, ONDE_RETOUR] = [0.55, 0.9]
 /** Un élastique : tendu, il s'affine et vibre. Détendu, il s'épaissit et ondule. */
 const [AFFINE, EPAISSIT, VIBRE, MOLLE] = [0.5, 0.7, 0.035, 0.32]
 
+/** Elle s'enroule autour d'un mannequin à cette hauteur. */
+const POITRINE = 1
+
 /** Vivacité avec laquelle il se tend et se détend. */
 const TENSION = 30
 
@@ -85,12 +88,14 @@ export class CordeDEncre {
 
   /** À appeler une fois sa pose choisie : elle part de sa main. */
   avancer(vue: Vue, dt: number): void {
-    if (this.etat === 'tenue' && vue.mouvement !== 'fouet') {
+    if (this.etat === 'tenue' && vue.mouvement !== 'fouet' && !vue.prise) {
       this.etat = 'revient'
       this.age = 0
       const { x, y, z } = this.bout
       this.gouttes.eclater([x, y, z], [0, -1, 0], 1, 7, -Infinity)
     }
+    // Enroulée autour d'un mannequin, elle le suit.
+    if (vue.prise) this.bout.set(vue.prise.x, vue.prise.y + POITRINE, vue.prise.z)
     this.age += dt
     if (this.etat === 'revient' && this.age > RETOUR) this.etat = 'cachée'
     if (this.etat === 'cachée') return this.forme.montrer(0)

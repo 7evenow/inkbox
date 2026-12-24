@@ -16,6 +16,8 @@ const [JAMBES, ENFONCE] = [1.15, 0.62]
 const [ECLATE, REPREND] = [0.06, 0.3]
 /** Sauvé par un pouvoir, elles se refont d'un coup. Puis ses couleurs redescendent jusqu'à ses pieds. */
 const [D_UN_COUP, SECHE] = [0.16, 0.4]
+/** Quand il frappe du pied, l'encre grimpe à cette vitesse, puis redescend, en m/s. */
+const [GRIMPE, REDESCEND] = [6, 1.6]
 /** Temps entre deux gouttes qu'il laisse derrière lui. */
 const TRACE = 0.07
 
@@ -54,6 +56,9 @@ export class JambesDEncre {
   private readonly ici = new THREE.Vector3()
   /** De 0 à 1 : ce qu'il reste de la flaque. */
   private flaque = 0
+  /** Un coup de pied les couvre d'encre jusque-là, en mètres depuis la semelle. */
+  private voulue = SANS_ENCRE
+  private couverte = SANS_ENCRE
 
   constructor(
     rendu: Rendu,
@@ -93,6 +98,11 @@ export class JambesDEncre {
     this.gouttes.eclater([x + vx * 0.03, y + 0.25, z + vz * 0.03], [0, 1, 0], 4.5, 18, y)
   }
 
+  /** `hauteur` : en mètres depuis la semelle. À redire à chaque image. */
+  couvrir(hauteur: number): void {
+    this.voulue = hauteur
+  }
+
   /** À appeler avant de choisir sa pose. */
   avancer(vue: Vue, { chute }: Reglages, dt: number): void {
     const { uJambes, uSol } = uniformesFondu
@@ -103,7 +113,9 @@ export class JambesDEncre {
     this.depuisRefaites = brisees || this.manque > 0 ? 0 : this.depuisRefaites + dt
     this.enfonce = ENFONCE * this.manque
     uSol.value = this.manque > 0 && vue.auSol ? vue.y : -1e6
-    uJambes.value = this.depuisRefaites < SECHE ? melanger(JAMBES, SANS_ENCRE, this.depuisRefaites / SECHE) : SANS_ENCRE
+    this.couverte = approcher(this.couverte, this.voulue, (this.voulue > this.couverte ? GRIMPE : REDESCEND) * dt)
+    this.voulue = SANS_ENCRE
+    uJambes.value = this.depuisRefaites < SECHE ? melanger(JAMBES, SANS_ENCRE, this.depuisRefaites / SECHE) : this.couverte
     this.suivre(vue, brisees, dt)
     this.eclat.avancer(this.ici.x, this.ici.y, this.ici.z, dt)
   }

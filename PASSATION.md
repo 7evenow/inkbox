@@ -4,7 +4,7 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail, les jambes d'encre et le vol plané en plus (pull request 7). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail, les jambes d'encre, le vol plané et le combat en plus (pull request 7). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
 - Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
@@ -42,7 +42,8 @@
 | 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
 | 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
 | 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
-| 5. Animations de combat | Sur la même branche, montrées en vidéo le 24 décembre, son avis est attendu. Rien n'est jouable |
+| 5. Animations de combat | Sur la même branche, montrées en vidéo : « c'est trop bien » |
+| 5. Combat, première étape | Sur la même branche. Jouable dans la salle d'essai, son avis est attendu |
 | 4. Manette refaite | Dans la PR 6, validée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
@@ -56,11 +57,10 @@ Théo : « l'idée du jeux evolue de mon coté le coté jett set radio est moins
 Il a dit oui à la proposition, avec une exigence : « il faut penser correctement au animation on doit garder le meme niveau de qualité pour ne pas faire cheap », et « on ne lésine pas sur les animations meme si le fichier deviens un peu lourd ».
 
 - Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
-- **Fait : les animations, montrées en vidéo, son avis est attendu.** Douze animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), et celles de l'adversaire (encaisse, soulevé, emporté, écrasé). `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
-- **Prêt à l'image, pas encore branché au jeu** : le mannequin d'encre (`Perso.charger({ mannequin: true })`, puis `rendu.habiter`), le trait de pinceau d'un coup (`sillage.ts`), l'éclair à l'impact (`flash.ts`), et la gerbe d'encre orientée (`eclat.ts`).
-- La vidéo vient d'une scène écrite à l'avance (un brouillon, dans les fichiers du projet Claude, `combat/scene/`), pas du jeu. Ses choix, à reprendre dans le jeu : arrêt de 0,07 s quand ça touche, 0,12 à 0,14 s pour un gros coup, la caméra qui tremble un peu.
-- **Ensuite, s'il valide** : trois mannequins dans la salle d'essai, trois coups enchaînés qui filent vers le plus proche, un coup gardé qui envoie en l'air, le fouet qui attrape. Puis, un par un : esquive, tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
-- Touches : frapper sur le clic gauche et X / carré ; le rail reste sur F et LT, le dash sur le clic droit et LB.
+- **Validé : les animations** (« c'est trop bien », sur une vidéo). Douze animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), et celles de l'adversaire (encaisse, soulevé, emporté, écrasé). `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
+- **Fait, à faire valider : la première étape jouable** (24 décembre). Trois mannequins d'encre à gauche du départ, qui ne se défendent pas et se reforment. Un appui le jette sur le plus proche (8 m), ou sur celui vers lequel il pousse ; trois coups s'enchaînent, le dernier l'envoie au loin. Touche gardée 0,2 s : il l'envoie en l'air et monte avec lui, puis trois autres coups, le dernier l'écrase au sol. Le fouet sur un mannequin le ramène devant lui (16 m). Un saut ou un dash coupe un coup qui a touché, et toucher rend le second saut. Tout se règle dans « Combat ».
+- **Ensuite, un par un** : esquive avec un signe avant l'attaque, tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
+- Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
 
 ## Commandes
@@ -70,9 +70,10 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Sauter, second saut ; gardé en l'air : planer ; gardé à l'arrêt : super saut | Espace | A / croix |
 | Glisser, lâcher prise | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
-| Rail d'encre (garder) | Clic gauche ou F | LT / L2 |
-| Fouet (gardé au sol : tend plus fort) | E | RB / R1, Y |
-| Dash, là où regarde le joueur | Clic droit ou K | LB / L1, X |
+| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
+| Rail d'encre (garder) | F | LT / L2 |
+| Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1, Y |
+| Dash, là où regarde le joueur | Clic droit ou K | LB / L1 |
 | Capuche | H | Croix haut |
 | Réglages, retour au départ | Tab, R | Start, Select |
 
@@ -139,6 +140,8 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Des robots jouent sans écran dans `tests/`.
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/ruban.glsl`, partagé avec les jets), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
+- Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, l'enchaînement), `coup.ts` et `attraper.ts` (deux mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, vole, éclate, se reforme). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`. Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
+- Un coup ajouté : son animation dans `animations_combat.py`, sa ligne dans `coups.ts` de la simulation, et son dessin dans `DESSINS` de `affichage/coups.ts`.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
 - L'encre qui part d'une main : `bras.ts` donne le creux de sa main et la direction de son bras. Main et manche noires : `manches.ts`. Chaque pouvoir appelle `couvrir` à chaque image ; le dessin est dans `nuanceurs/fondu.glsl`, à partir des mesures de `membres.ts`.
@@ -163,7 +166,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
-3. Le combat : son avis sur les animations, puis le rendre jouable (voir « Nouvelle direction »). Le style et le score passent après.
+3. Le combat : son avis sur la première étape jouable, puis l'esquive et la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

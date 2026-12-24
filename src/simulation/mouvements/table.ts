@@ -1,3 +1,5 @@
+import { attraper } from '../combat/attraper'
+import { coup } from '../combat/coup'
 import { catapulte, propulsion } from '../pouvoirs/catapulte'
 import { courseDEncre, murDEncre } from '../pouvoirs/course-encre'
 import { dash } from '../pouvoirs/dash'
@@ -35,6 +37,8 @@ import { suspendu } from './suspendu'
  */
 export const MOUVEMENTS: readonly Mouvement[] = [
   dash,
+  coup,
+  attraper,
   propulsion,
   fouet,
   rail,

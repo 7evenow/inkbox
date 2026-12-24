@@ -31,6 +31,8 @@ const HAUTEUR_DE_REFERENCE = 1080
 const DEMI_TRAIT = 1.15
 /** Les ombres nettes couvrent cette distance autour de lui. Elles se recentrent quand il s'est éloigné de tant de leur milieu. En mètres. */
 const [OMBRES_NETTES, RECENTRER] = [72, 20]
+/** L'ombre du perso couvre cette distance autour de lui : seul, et quand il y a quelqu'un d'autre. */
+const [SEUL, ENTOURE] = [2.6, 15]
 /** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
 const EPAISSEUR_DE_LA_BRUME = 32
 /** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
@@ -63,9 +65,11 @@ export class Rendu {
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   })
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  /** Quelqu'un d'autre est tout près de lui : son ombre se dessine aussi. */
+  entoure = false
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
-  private readonly ombrePerso = new CarteOmbre(2048, 5.2, 20)
+  private readonly ombrePerso = new CarteOmbre(2048, SEUL, 20)
   /** Le milieu des ombres nettes, et celui de la ville. */
   private readonly centre = new THREE.Vector3()
   private readonly milieu = new THREE.Vector3()
@@ -178,6 +182,7 @@ export class Rendu {
 
     this.eclairer(dessin.soleil, dessin.hauteurSoleil)
     const { place } = this.perso
+    this.ombrePerso.couvrir(this.entoure ? ENTOURE : SEUL)
     this.ombrePerso.rendre(webgl, this.scenePerso, CENTRE_PERSO.copy(place.position).setY(place.position.y + 0.85), this.soleil)
 
     webgl.setRenderTarget(this.encre)
@@ -264,8 +269,8 @@ export class Rendu {
     }
   }
 
-  /** Fait entrer quelqu'un dans la ville. */
-  habiter(perso: Perso): void {
+  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher. */
+  habiter(perso: Perso): (visible: boolean) => void {
     const { fondu } = perso
     const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
     const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
@@ -285,9 +290,13 @@ export class Rendu {
     const pleins = perso.objet(perso.pleins, aplats)
     const motifs = perso.objet(perso.motifs, aplatsMotifs)
     motifs.renderOrder = ORDRE.motif
+    const [trace, projete] = [perso.objet(perso.pleins, traits), perso.objet(perso.pleins, ombre)]
     this.scene.add(pleins, motifs)
-    this.sceneEncre.add(perso.objet(perso.pleins, traits))
-    this.scenePerso.add(perso.objet(perso.pleins, ombre))
+    this.sceneEncre.add(trace)
+    this.scenePerso.add(projete)
+    return (visible) => {
+      for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
+    }
   }
 }
 

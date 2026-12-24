@@ -170,6 +170,7 @@ export class GestesDeParkour {
         this.seBalancer(vue)
         return true
       case 'fouet':
+      case 'attraper':
       case 'catapulte':
         this.tirer(vue)
         return true
