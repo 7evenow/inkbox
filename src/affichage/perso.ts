@@ -32,6 +32,8 @@ export const uniformesPerso = {
   uOmbre: { value: NOMS.map((nom) => new THREE.Vector3(...enUnites(TEINTES[nom]!.ombre))) },
   uReglage: { value: NOMS.map((nom) => new THREE.Vector2(TEINTES[nom]!.debut ?? DEBUT_OMBRE, TEINTES[nom]!.lisere ?? 0)) },
 }
+/** Plus bas que le bout de ses doigts : rien n'est couvert. */
+export const SANS_ENCRE = -0.3
 /** Il fond dans l'encre : de 0 (ses couleurs) à 1 (tout noir), de 0 (entier) à 1 (disparu), et dans quel sens il s'étire. */
 export const uniformesFondu = {
   uNoirceur: { value: 0 },
@@ -40,6 +42,9 @@ export const uniformesFondu = {
   /** Le cœur de sa masse d'encre, à quel point il s'y est fondu, et la hauteur de ses pieds. */
   uMasse: { value: new THREE.Vector4() },
   uPieds: { value: 0 },
+  /** L'encre de son pouvoir : jusqu'où elle grimpe sur son bras gauche et sur le droit, en mètres depuis le poignet. */
+  uManche: { value: new THREE.Vector2(SANS_ENCRE, SANS_ENCRE) },
+  uCoule: { value: 0 },
 }
 export const NOMBRE_TEINTES = NOMS.length
 
@@ -104,6 +109,8 @@ export class Perso {
       maillage.removeFromParent()
       maillage.geometry.dispose()
     }
+    gltf.scene.updateMatrixWorld(true)
+    sommets.setAttribute('bras', new THREE.BufferAttribute(mesurerLesBras(sommets, premier.skeleton), 4))
     return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, pieces, sommets)
   }
 
@@ -201,6 +208,41 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   sommets.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1))
   sommets.setAttribute('numero', new THREE.BufferAttribute(numero, 1))
   return { sommets, pieces }
+}
+
+/** Les os d'un bras, de la manche au bout des doigts. */
+const OS_DU_BRAS = ['bras', 'manche', 'avantbras', 'main', 'doigts', 'bouts', 'pouce']
+/** Pour les reconnaître, le bras droit est compté 10 m plus loin, et le reste du corps bien au-delà. */
+const [BRAS_DROIT, AILLEURS] = [10, 100]
+
+/** Pour chaque sommet, au repos : sa place, et sa distance au poignet, positive vers le coude. */
+function mesurerLesBras(sommets: THREE.BufferGeometry, squelette: THREE.Skeleton): Float32Array {
+  const [position, os, poids] = [sommets.getAttribute('position'), sommets.getAttribute('skinIndex'), sommets.getAttribute('skinWeight')]
+  const mesures = new Float32Array(position.count * 4)
+  const passages = squelette.bones.map((un, i) => new THREE.Matrix4().multiplyMatrices(un.matrixWorld, squelette.boneInverses[i]!))
+  const cotes = (['G', 'D'] as const).map((cote) => {
+    const placeDe = (nom: string) => new THREE.Vector3().setFromMatrixPosition(squelette.bones.find(({ name }) => name === nom + cote)!.matrixWorld)
+    const poignet = placeDe('main')
+    return {
+      siens: new Set(squelette.bones.flatMap(({ name }, i) => (OS_DU_BRAS.some((nom) => name === nom + cote) ? [i] : []))),
+      poignet,
+      versLeCoude: placeDe('avantbras').sub(poignet).normalize(),
+      debut: cote === 'G' ? 0 : BRAS_DROIT,
+    }
+  })
+  const [point, place, part] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  for (let i = 0; i < position.count; i++) {
+    point.fromBufferAttribute(position, i)
+    place.set(0, 0, 0)
+    for (let k = 0; k < 4; k++) {
+      const force = poids.getComponent(i, k)
+      if (force > 0) place.addScaledVector(part.copy(point).applyMatrix4(passages[os.getComponent(i, k)]!), force)
+    }
+    const bras = cotes.find(({ siens }) => [0, 1, 2, 3].reduce((somme, k) => somme + (siens.has(os.getComponent(i, k)) ? poids.getComponent(i, k) : 0), 0) > 0.5)
+    const loin = bras ? bras.debut + part.copy(place).sub(bras.poignet).dot(bras.versLeCoude) : AILLEURS
+    mesures.set([place.x, place.y, place.z, loin], i * 4)
+  }
+  return mesures
 }
 
 /**

@@ -3,9 +3,10 @@ import { palier } from '../commun/maths'
 import type { Chemin } from './chemin'
 import { materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
+import PINCEAU from './nuanceurs/pinceau.glsl?raw'
 import ENCRE_DE_LA_VAGUE from './nuanceurs/vague-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/vague.frag.glsl?raw'
-import PINCEAU from './nuanceurs/vague.glsl?raw'
+import VAGUE from './nuanceurs/vague.glsl?raw'
 import SOMMETS from './nuanceurs/vague.vert.glsl?raw'
 import type { Rebond } from './rebond'
 import type { Rendu } from './rendu'
@@ -50,8 +51,8 @@ export class Vague {
     this.effacer()
     const options = { side: THREE.DoubleSide }
     rendu.ajouter({
-      aplats: materiau(SOMMETS, [PINCEAU, COULEURS], this.uniformes, options),
-      encre: materiau(SOMMETS, [ENCRE, PINCEAU, ENCRE_DE_LA_VAGUE], this.uniformes, options),
+      aplats: materiau(SOMMETS, [PINCEAU, VAGUE, COULEURS], this.uniformes, options),
+      encre: materiau(SOMMETS, [ENCRE, PINCEAU, VAGUE, ENCRE_DE_LA_VAGUE], this.uniformes, options),
     })(this.forme)
   }
 

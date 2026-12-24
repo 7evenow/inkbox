@@ -13,13 +13,14 @@ out vec4 couleur;
 void main() {
   fondre(vPosition);
   vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1. : -1.);
+  bool noir = surSaMain();
   float l = dot(n, uSoleil);
   float debut = uReglage[vMatiere].x;
   float soleil = smoothstep(debut, debut + .03, l);
   soleil *= ensoleillement(vPosition, n);
   // Un liseré clair détache les pièces sombres du décor.
   float bord = 1. - abs(dot(n, normalize(vVersOeil)));
-  float lisere = smoothstep(.66, .72, bord) * step(.12, l) * uReglage[vMatiere].y;
-  vec3 teinte = mix(uOmbre[vMatiere], uClair[vMatiere], soleil) + lisere * vec3(.24, .19, .36);
+  float lisere = smoothstep(.66, .72, bord) * step(.12, l) * (noir ? 1. : uReglage[vMatiere].y);
+  vec3 teinte = (noir ? mix(vec3(.02, .016, .031), vec3(.085, .07, .115), soleil) : mix(uOmbre[vMatiere], uClair[vMatiere], soleil)) + lisere * vec3(.24, .19, .36);
   couleur = vec4(encrer(teinte, vPosition), 1.);
 }

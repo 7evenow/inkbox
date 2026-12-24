@@ -57,7 +57,7 @@ export class Partie {
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
     this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
-    this.rail = new RailDEncre(this.rendu, this.gouttes, this.jeu.terrain)
+    this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.jeu.terrain)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -113,7 +113,7 @@ export class Partie {
     gestes.avancer(vue, reglages, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
-    rail.avancer(vue, dtJeu)
+    rail.avancer(vue, gestes.mainDevant, dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)

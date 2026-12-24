@@ -64,7 +64,7 @@ const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 const DASH = { plat: 0.5, duree: 0.24 }
 /** La course d'encre : ses jambes vont plus vite. */
 const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
-/** Sur son rail d'encre, il se tient de profil comme sur une planche, et se penche dans les virages. */
+/** Sur son rail d'encre, il se tient de profil comme sur une planche, une main tendue vers l'encre, et se penche dans les virages. */
 const SUR_LE_RAIL = 'Rail'
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
@@ -204,6 +204,11 @@ export class Gestes {
         this.avantCap = vue.cap
         this.avantVx = this.avantVz = 0
     }
+  }
+
+  /** La main qu'il tend devant lui sur le rail. */
+  get mainDevant(): 'G' | 'D' {
+    return this.droitier ? 'D' : 'G'
   }
 
   /** Vrai si un pied vient de se poser, à cette image. */

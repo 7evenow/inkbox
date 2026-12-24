@@ -39,7 +39,7 @@
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
 | 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
 | 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
-| 4. Rail d'encre | Première version jouable, sur `claude/project-thread-deofin`. Il a dit « on pourrai tenter le raille d'encre voir si il s'integre toujours bien au gameplay » : avis attendu |
+| 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Avis attendu |
 | 4. Manette refaite | Dans la PR 6, validée |
 
 Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
@@ -79,7 +79,9 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 - En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
 - Image de référence : `references/course-encre-pinceau.png`.
 
-**Rail d'encre (choix de Claude, à faire valider)**
+**Rail d'encre (à faire valider)**
+- Demandé par Théo : il tend la main, l'encre en part, sa main et le bas de sa manche deviennent noirs « comme si ca grimpait sur la manche », pas toute la manche. L'encre de sa main doit être « subtile » et « stylée », jamais grossière.
+- Essais écartés : un gros tube, des filets qui filent droit devant (son corps les cache), une boucle trop large (de dos, on dirait une raquette). Gardé : quatre filets fins qui tombent en arc du côté de sa main et reviennent sous lui.
 - On garde la touche : le rail se dessine là où regarde le joueur, et il glisse dessus de profil. Une goutte pour 28 m, pour laisser sa place au parkour.
 - LT servait aussi à glisser : il est passé au rail, la glissade reste sur B.
 - Un rail quitté fond : on ne peut pas remonter dessus.
@@ -107,7 +109,9 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 - Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
-- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et `src/affichage/rail.ts` (le trait). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
+- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/rail.glsl`), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
+- Main et manche noires : `uManche` dans `perso.ts` (hauteur de l'encre depuis le poignet, main gauche puis droite), dessiné dans `nuanceurs/fondu.glsl`. Utilisable par les prochains pouvoirs.
+- Les traits de pinceau communs à la vague et au rail sont dans `nuanceurs/pinceau.glsl`.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
 
 ## Pièges connus
@@ -126,7 +130,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Avis de Théo sur le rail d'encre : s'intègre-t-il bien au parkour, est-il trop long ou trop court ?
+1. Avis de Théo sur la deuxième version du rail d'encre : l'allure, puis la longueur. Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
 3. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.

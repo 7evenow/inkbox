@@ -66,13 +66,13 @@ def clips():
     C["Course encre"] = allure(f, lambda k: [74 + 13 * k, 24 + 7 * k, 4 - 8 * k], lambda k: 16 - 10 * k, corps, .1, 1.0), .42, True, 372 / (.22 * .42) * (1.70 / 948)
 
     # ---------------------------------------------------------------- le rail d'encre : de profil comme sur une planche, un pied devant l'autre, bas sur ses jambes. Le jeu a le miroir.
-    # Il cherche son équilibre avec les bras : 0 il se tasse, .5 il se redresse un peu.
-    rail = dict(pasG=[6, 150, 68], planteG=[0, -52, 0], pasD=[6, -165, 68], planteD=[0, 74, 0], serre=[0], bassin=[10, 0, -50], tete=[-6, 0, 52])
+    # La main de devant est tendue, paume ouverte : l'encre en jaillit, et la fait trembler. L'autre bras garde l'équilibre derrière lui.
+    rail = dict(pasG=[6, 150, 68], planteG=[0, -52, 0], pasD=[6, -165, 68], planteD=[0, 74, 0], serre=[0], bassin=[10, 0, -38], tete=[-4, 0, 40], coudeG=8, poingG=0, epauleG=[0, 10], poingD=.15)
     ajout("Rail", 1.1, [
-        (0, pose(rail, depl=[0, -16, -178], dos=[14, 0, -6], torse=[14, 4, -8], brasG=[-26, 74, 0], coudeG=26, brasD=[16, 92, 0], coudeD=34, poing=.08, main=[-14, 0, 0])),
-        (.27, pose(rail, depl=[0, -6, -164], dos=[12, 3, -5], torse=[10, 5, -5], brasG=[-22, 92, 0], coudeG=20, brasD=[10, 74, 0], coudeD=40, poing=.08, main=[-8, 0, 0])),
-        (.5, pose(rail, depl=[0, -10, -152], dos=[11, 0, -6], torse=[10, -2, -8], brasG=[-24, 84, 0], coudeG=24, brasD=[14, 80, 0], coudeD=30, poing=.08, main=[-12, 0, 0])),
-        (.76, pose(rail, depl=[0, -20, -166], dos=[13, -3, -7], torse=[12, -5, -11], brasG=[-28, 66, 0], coudeG=30, brasD=[18, 102, 0], coudeD=26, poing=.08, main=[-16, 0, 0]))], boucle=True, vent=12)
+        (0, pose(rail, depl=[0, -8, -178], dos=[12, 0, -4], torse=[10, 2, -5], brasG=[-8, 88, 0], mainG=[0, 62, 0], brasD=[26, 72, 0], coudeD=40)),
+        (.27, pose(rail, depl=[0, 0, -166], dos=[11, 2, -3], torse=[9, 3, -3], brasG=[-11, 92, 0], mainG=[4, 56, 0], brasD=[20, 62, 0], coudeD=48)),
+        (.5, pose(rail, depl=[0, -4, -156], dos=[10, 0, -4], torse=[8, 0, -5], brasG=[-7, 90, 0], mainG=[-3, 64, 0], brasD=[24, 66, 0], coudeD=38)),
+        (.76, pose(rail, depl=[0, -10, -168], dos=[12, -2, -5], torse=[10, -1, -7], brasG=[-10, 86, 0], mainG=[2, 58, 0], brasD=[30, 80, 0], coudeD=34))], boucle=True, vent=12)
     return C
 
 
