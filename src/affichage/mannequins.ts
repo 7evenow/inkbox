@@ -1,9 +1,11 @@
-import { palier } from '../commun/maths'
-import { ENCAISSE, REVIENT, UN_TOUR } from '../simulation/combat/mannequin'
+import * as THREE from 'three'
+import { lisser, palier } from '../commun/maths'
+import { ENCAISSE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
 import type { Evenement } from '../simulation/jeu'
 import { Animations, cote } from './animations'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'
+import { Sillage } from './sillage'
 import type { Vue, VueDeMannequin } from './vue'
 
 /** Au-delà de cette distance, on ne les dessine plus, en mètres. */
@@ -19,12 +21,19 @@ const [TREMBLE, VITE] = [0.022, 260]
 /** Le fondu vers chaque geste, en secondes : un choc se voit tout de suite. */
 const GESTES: Readonly<Record<string, number>> = {
   Garde: 0.16,
+  Attaque: 0.1,
+  Sonne: 0.12,
   Encaisse: 0.03,
   [cote('Encaisse', true)]: 0.03,
   Souleve: 0.04,
   Emporte: 0.035,
   Ecrase: 0.05,
 }
+
+/** Il laisse un trait derrière son poing entre ces deux moments de son attaque, de cette largeur. */
+const [TRACE, LARGE] = [[0.52, 0.76], 0.9]
+/** Son encre rougit à cette vitesse quand il se prépare, et se calme de même. */
+const ROUGIT = 14
 
 /** Un mannequin à l'image : son corps, ses gestes, et le temps qu'il a passé dans l'encre. */
 interface Corps {
@@ -39,10 +48,13 @@ interface Corps {
 export class Mannequins {
   private readonly corps: Corps[]
   private readonly rendu: Rendu
+  /** Un seul attaque à la fois : un seul trait suffit. */
+  private readonly sillage: Sillage
 
   /** À créer avant les gestes du perso : ils partent de son corps au repos. */
   constructor(rendu: Rendu, perso: Perso, nombre: number) {
     this.rendu = rendu
+    this.sillage = new Sillage(rendu)
     this.corps = Array.from({ length: nombre }, (_, n) => {
       const jumeau = perso.dedoubler()
       const animations = new Animations(jumeau, Object.keys(GESTES), {})
@@ -54,6 +66,7 @@ export class Mannequins {
 
   reagir(evenement: Evenement): void {
     if (evenement.nom !== 'retour') return
+    this.sillage.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
   }
 
@@ -68,6 +81,17 @@ export class Mannequins {
       corps.montrer(visible)
       if (visible) this.animer(corps, mannequin, dt)
     })
+    const frappe = mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1])
+    this.tracer(frappe < 0 ? null : this.corps[frappe]!.perso, dt)
+  }
+
+  /** Le poing qui s'abat laisse un coup de pinceau, comme ceux du perso. */
+  private tracer(perso: Perso | null, dt: number): void {
+    if (perso) {
+      POING.setFromMatrixPosition(perso.os('mainD').matrixWorld)
+      BRAS.setFromMatrixPosition(perso.os('avantbrasD').matrixWorld).subVectors(POING, BRAS).normalize()
+    }
+    this.sillage.avancer(perso && POING, BRAS, LARGE, dt)
   }
 
   private animer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
@@ -85,7 +109,8 @@ export class Mannequins {
     perso.place.rotation.y = cap + tour
     perso.place.updateMatrixWorld(true)
 
-    const { uVide, uCoule } = perso.fondu
+    const { uVide, uCoule, uMenace } = perso.fondu
+    uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)
     uCoule.value += dt * COULE
     uVide.value = etat === 'défait' ? palier(0, SE_DEFAIT, depuis) : etat === 'revient' ? palier(REVIENT, 0, depuis) : 0
   }
@@ -100,15 +125,22 @@ export class Mannequins {
     animations.vider()
     piste.but = 1
     if (etat === 'encaisse') piste.place = Math.min(1, depuis / ENCAISSE)
+    else if (etat === 'attaque') piste.place = mannequin.place
     else if (nom === 'Ecrase') piste.place = Math.min(1, piste.place + dt / piste.duree)
     else piste.boucler(dt)
   }
 }
 
+const [POING, BRAS] = [new THREE.Vector3(), new THREE.Vector3()]
+
 function gesteDe({ etat, miroir, plie, auSol }: VueDeMannequin): string {
   switch (etat) {
     case 'encaisse':
       return cote('Encaisse', miroir)
+    case 'attaque':
+      return 'Attaque'
+    case 'sonné':
+      return 'Sonne'
     case 'suspendu':
     case 'projeté':
       return plie ? 'Emporte' : 'Souleve'

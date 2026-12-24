@@ -18,6 +18,8 @@ export interface Mouvement {
   readonly mur?: true
   /** Il y redevient lui-même, même si Maj reste gardé. */
   readonly sec?: true
+  /** Aucun coup ne le touche. */
+  readonly intouchable?: true
   /** Il s'y change en encre, avec Maj. */
   readonly encre?: true
   peutCommencer(jeu: Jeu): boolean

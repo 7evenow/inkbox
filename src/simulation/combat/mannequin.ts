@@ -4,13 +4,20 @@ import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Terrain } from '../terrain'
 import type { Effet } from './coups'
 
-export type EtatDeMannequin = 'garde' | 'encaisse' | 'tenu' | 'suspendu' | 'projeté' | 'écrasé' | 'défait' | 'revient'
+export type EtatDeMannequin = 'garde' | 'encaisse' | 'attaque' | 'sonné' | 'tenu' | 'suspendu' | 'projeté' | 'écrasé' | 'défait' | 'revient'
 
 /** Un coup le fait reculer, puis il se remet en garde. En secondes. */
 export const ENCAISSE = 0.5
 /** Écrasé, il reste au sol ce temps-là avant de se défaire en encre, et se reforme en ce temps. */
 const AU_SOL = 0.75
 export const REVIENT = 0.7
+/** Son attaque : où elle touche dans son animation, comme `IMPACT` dans animations_combat.py, et le temps qu'il met ensuite à se reprendre. */
+export const TOUCHE = 0.65
+export const SE_REPREND = 0.5
+/** Il s'élance à la fin de sa préparation, pendant ce temps, sur cette distance au plus, et vise à cette distance du perso. */
+const [ELAN, BOND, ALLONGE] = [0.15, 3.4, 1.2]
+/** Trompé par une esquive parfaite, il titube pendant ce temps. */
+const TITUBE = 1.8
 /** Il rejoint sa place en l'air avec cette vivacité, et sa poussée s'use à cette vitesse. */
 const [MONTEE, USURE] = [9, 6]
 const GRAVITE = 24
@@ -33,7 +40,7 @@ export interface Vis {
   readonly z: number
 }
 
-/** Un adversaire d'encre pour s'entraîner. Il encaisse, vole, éclate, puis se reforme à sa place. Il ne frappe pas. */
+/** Un adversaire d'encre pour s'entraîner. Il encaisse, vole, éclate, puis se reforme à sa place. Provoqué, il se défend : `Menace` décide quand. */
 export class Mannequin {
   x = 0
   y = 0
@@ -56,11 +63,19 @@ export class Mannequin {
   arret = 0
   /** À quelle vitesse il vient de s'écraser, en m/s. */
   choc = 0
+  /** Le temps que met son coup à partir, et s'il porte à ce pas. */
+  prepare = 0
+  tape = false
+  /** Le perso a esquivé au dernier moment : son coup va l'emporter. */
+  trompe = false
   /** Un coup part vers lui : il lui fait face. */
   vise = false
   /** Suspendu : à cette hauteur, et pendant ce temps. */
   private hauteur = 0
   private reste = 0
+  /** Vers où il va s'élancer. */
+  private elanX = 0
+  private elanZ = 0
 
   constructor(private readonly depart: Place) {
     this.revenir()
@@ -68,17 +83,33 @@ export class Mannequin {
 
   /** Il peut être touché. */
   get debout(): boolean {
-    return this.etat === 'garde' || this.etat === 'encaisse' || this.enLAir
+    return this.surSesPieds || this.enLAir
+  }
+
+  get surSesPieds(): boolean {
+    return this.etat === 'garde' || this.etat === 'encaisse' || this.etat === 'attaque' || this.etat === 'sonné'
   }
 
   get enLAir(): boolean {
     return this.etat === 'suspendu' || this.etat === 'projeté'
   }
 
+  /** Le temps avant que son coup porte. Infini s'il n'attaque pas, ou s'il a déjà frappé. */
+  get avantLeCoup(): number {
+    return this.etat === 'attaque' && this.depuis < this.prepare ? this.prepare - this.depuis : Infinity
+  }
+
+  /** Il se prépare à frapper, pendant ce temps. */
+  attaquer(prepare: number): void {
+    this.prepare = prepare
+    this.trompe = false
+    this.passer('attaque')
+  }
+
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, depuisTour: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, trompe: false, depuisTour: Infinity })
     this.passer('garde')
   }
 
@@ -131,6 +162,7 @@ export class Mannequin {
 
   /** Avance d'un pas. Renvoie vrai s'il vient de s'écraser. `retour` : au bout de combien de temps il se reforme. */
   avancer(terrain: Terrain, perso: Vis, fond: number, retour: number, dt: number): boolean {
+    this.tape = false
     if (this.arret > 0) {
       this.arret -= dt
       return false
@@ -142,6 +174,18 @@ export class Mannequin {
       case 'encaisse':
         this.regarder(perso, dt)
         if (this.etat === 'encaisse' && this.depuis >= ENCAISSE) this.passer('garde')
+        this.laisserPasser(perso)
+        this.freiner(dt)
+        this.glisser(terrain, dt)
+        this.suivreLeSol(terrain)
+        return false
+      case 'attaque':
+        this.frapper(perso, dt)
+        this.glisser(terrain, dt)
+        this.suivreLeSol(terrain)
+        return false
+      case 'sonné':
+        if (this.depuis >= TITUBE) this.passer('garde')
         this.laisserPasser(perso)
         this.freiner(dt)
         this.glisser(terrain, dt)
@@ -183,11 +227,32 @@ export class Mannequin {
     this.depuis = 0
   }
 
-  private regarder({ x, z }: Vis, dt: number): void {
+  /** Il suit le perso des yeux, puis s'élance là où il était à cet instant : après, bouger suffit pour l'éviter. */
+  private frapper(perso: Vis, dt: number): void {
+    const { depuis, prepare } = this
+    if (depuis < prepare - ELAN) {
+      this.regarder(perso, dt, PIVOT)
+      const loin = Math.hypot(perso.x - this.x, perso.z - this.z)
+      const vite = borner(loin - ALLONGE, 0, BOND) / ELAN
+      this.elanX = Math.sin(this.cap) * vite
+      this.elanZ = Math.cos(this.cap) * vite
+      this.vx = this.vz = 0
+    } else if (depuis < prepare) {
+      this.vx = this.elanX
+      this.vz = this.elanZ
+    } else {
+      this.tape = depuis - dt < prepare
+      if (this.tape) this.vx = this.vz = 0
+      if (this.trompe && depuis >= prepare + 0.12) this.passer('sonné')
+      else if (depuis >= prepare + SE_REPREND) this.passer('garde')
+    }
+  }
+
+  private regarder({ x, z }: Vis, dt: number, vivacite = this.vise ? PIVOT : SUIT): void {
     const [ex, ez] = [x - this.x, z - this.z]
     const loin = Math.hypot(ex, ez)
     if (loin > ATTENTIF || loin < 0.05) return
-    const vif = (this.vise ? PIVOT : SUIT) * dt
+    const vif = vivacite * dt
     this.cap += borner(angleCourt(Math.atan2(ex, ez) - this.cap), -vif, vif)
   }
 

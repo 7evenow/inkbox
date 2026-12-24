@@ -80,6 +80,11 @@ export type Evenement =
   | { nom: 'rail'; genre: 'départ' | 'fin' }
   /** Des jets d'encre partent de ses mains et le portent, puis s'arrêtent. */
   | { nom: 'planer'; genre: 'départ' | 'fin' }
+  /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
+  | { nom: 'menace' }
+  | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
+  /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné. */
+  | { nom: 'esquive'; parfaite: boolean }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
@@ -181,6 +186,11 @@ export class Jeu {
 
   get mouvement(): string {
     return this.actuel.nom
+  }
+
+  /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
+  get intouchable(): boolean {
+    return this.actuel.intouchable === true || this.liquide
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -299,6 +309,12 @@ export class Jeu {
   /** Un appui pour frapper : il attend la fin du coup en cours. Gardé, il envoie en l'air. */
   demanderFrappe(): void {
     this.combat.demander()
+  }
+
+  /** Un coup le touche, dans cette direction : il lui fait face, et recule. */
+  encaisser(dx: number, dz: number): void {
+    this.corps.cap = Math.atan2(-dx, -dz)
+    this.lancer(trouver('encaisser'))
   }
 
   /** Un appui sur le rail : il part tout de suite, là où regarde le joueur, et dure tant que la touche est gardée. */

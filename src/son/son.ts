@@ -128,6 +128,26 @@ export class Son {
         atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })
         break
       }
+      case 'menace':
+        // Un frisson : deux notes tendues qui montent.
+        atelier.note({ de: 740, vers: 1180, duree: 0.13, force: 0.11, onde: 'triangle' })
+        atelier.note({ de: 880, vers: 1420, duree: 0.16, force: 0.1, onde: 'triangle', retard: 0.08 })
+        atelier.souffle({ de: 1800, vers: 4200, duree: 0.22, force: 0.25, finesse: 0.9 })
+        break
+      case 'attaque':
+        atelier.souffle({ de: 520, vers: 1900, duree: 0.16, force: 0.5, finesse: 0.8 })
+        if (!evenement.touche) break
+        atelier.note({ de: 150, vers: 42, duree: 0.2, force: 0.5 })
+        atelier.souffle({ de: 1900, vers: 420, duree: 0.14, force: 0.9, finesse: 0.7 })
+        break
+      case 'esquive':
+        // Un froissement qui tourne. Au bon moment, l'air se creuse et une note claire s'ouvre.
+        atelier.souffle({ de: 520, vers: 2300, duree: 0.3, force: 0.6, finesse: 0.7 })
+        if (!evenement.parfaite) break
+        atelier.note({ de: 90, vers: 44, duree: 0.34, force: 0.4 })
+        atelier.note({ de: 990, vers: 1320, duree: 0.34, force: 0.15, onde: 'triangle', retard: 0.03 })
+        atelier.souffle({ de: 4200, vers: 500, duree: 0.4, force: 0.55, finesse: 0.8 })
+        break
       case 'mannequin écrasé':
         // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.
         atelier.note({ de: 110, vers: 36, duree: 0.22, force: 0.45 })

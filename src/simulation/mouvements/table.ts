@@ -1,5 +1,7 @@
 import { attraper } from '../combat/attraper'
 import { coup } from '../combat/coup'
+import { encaisser } from '../combat/encaisser'
+import { esquive } from '../combat/esquive'
 import { catapulte, propulsion } from '../pouvoirs/catapulte'
 import { courseDEncre, murDEncre } from '../pouvoirs/course-encre'
 import { dash } from '../pouvoirs/dash'
@@ -36,7 +38,9 @@ import { suspendu } from './suspendu'
  * À chaque pas, le premier qui peut commencer prend la main sur ceux d'en dessous.
  */
 export const MOUVEMENTS: readonly Mouvement[] = [
+  encaisser,
   dash,
+  esquive,
   coup,
   attraper,
   propulsion,

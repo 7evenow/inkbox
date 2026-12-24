@@ -51,6 +51,7 @@ export const attraper: Mouvement = {
     const cible = chercherQuelquUn(jeu)!
     combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
     cible.vise = true
+    combat.menace.reveiller(jeu)
     const versLaGauche = (cible.x - corps.x) * Math.cos(corps.cap) - (cible.z - corps.z) * Math.sin(corps.cap)
     Object.assign(fouet, sansFouet(), { genre: 'poteau', cote: versLaGauche > 0 ? 1 : -1 })
     enrouler(jeu, cible)

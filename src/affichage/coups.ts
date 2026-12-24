@@ -21,6 +21,11 @@ const [POING, PIED] = [0.08, 0.02]
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
 
+/** Un coup le touche à cette hauteur, en mètres. */
+const POITRINE = 1.15
+/** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
+const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
+
 /** À l'image, un coup : le membre qui frappe, de quand à quand il laisse son trait, la largeur du trait, et la direction du choc (à sa gauche, vers le haut, devant). */
 interface Dessin {
   membre: 'main' | 'pied'
@@ -61,20 +66,38 @@ export class EffetDesCoups {
     this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
-  reagir(evenement: Evenement, camera: Camera): void {
+  reagir(evenement: Evenement, { x, y, z }: Vue, camera: Camera): void {
     switch (evenement.nom) {
+      case 'attaque': {
+        if (!evenement.touche) break
+        const { dx, dz } = evenement
+        SENS.set(dx, 0.1, dz)
+        OU.set(x - dx * 0.25, y + POITRINE, z - dz * 0.25)
+        this.flash.jaillir(OU, SENS, 0.8)
+        this.jaillir(OU, SENS, 0.7, DUREE_DE_GERBE)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [dx, 0.1, dz], 5, 12, y)
+        camera.secouer(1)
+        break
+      }
+      case 'esquive':
+        // Il pousse sur le sol : son encre y gicle. Au bon moment, elle éclate tout autour de lui.
+        this.gouttes.tacher([x, y + 0.02, z], EN_L_AIR, evenement.parfaite ? 14 : 7, evenement.parfaite ? 0.7 : 0.35)
+        this.gouttes.eclater([x, y + 0.1, z], EN_L_AIR, evenement.parfaite ? 4 : 2, evenement.parfaite ? 18 : 8, y)
+        if (evenement.parfaite) this.jaillir(OU.set(x, y + 0.02, z), EN_HAUT, 0.7)
+        break
       case 'touché':
         this.choc = evenement
         camera.secouer(evenement.fort ? 1 : 0.4)
         break
       case 'mannequin écrasé': {
-        const { x, y, z, mur, choc } = evenement
+        const { mur, choc } = evenement
+        const ici = evenement
         // Contre un mur, il éclate à hauteur de poitrine. Au sol, plus il arrive vite, plus ça gicle.
         const fort = mur || choc > 14
-        const ou = OU.set(x, y + (mur ? 0.9 : 0.02), z)
+        const ou = OU.set(ici.x, ici.y + (mur ? 0.9 : 0.02), ici.z)
         this.jaillir(ou, EN_HAUT, fort ? 1.7 : 1.1)
-        if (!mur) this.gouttes.tacher([x, ou.y, z], [0, 1, 0], 16)
-        this.gouttes.eclater([x, y + (mur ? 1 : 0.2), z], [0, 1, 0], 4, 22, y)
+        if (!mur) this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
+        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], [0, 1, 0], 4, 22, ici.y)
         camera.secouer(fort ? 0.9 : 0.3)
         break
       }
@@ -96,7 +119,9 @@ export class EffetDesCoups {
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
-  private peindre({ mouvement, frappe: { nom, place } }: Vue, dt: number): void {
+  private peindre(vue: Vue, dt: number): void {
+    const { mouvement, frappe: { nom, place } } = vue
+    if (mouvement === 'esquive') return this.peindreLEsquive(vue, dt)
     if (mouvement !== 'coup') return this.sillage.avancer(null, LONG, 0, dt)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     // Le marteau se donne des deux mains.
@@ -109,9 +134,23 @@ export class EffetDesCoups {
     this.sillage.avancer(trace ? BOUT : null, LONG, large, dt)
   }
 
+  /** Ses mains et ses jambes se couvrent d'encre, et un pied dessine toute sa figure. */
+  private peindreLEsquive({ placeDEsquive: place, esquive: { miroir } }: Vue, dt: number): void {
+    this.manches.couvrir('G', SUR_LE_BRAS)
+    this.manches.couvrir('D', SUR_LE_BRAS)
+    this.jambes.couvrir(SUR_LA_JAMBE)
+    const trace = place > ESQUIVE[0]! && place < ESQUIVE[1]!
+    if (trace) this.prendre('pied', miroir ? 'D' : 'G')
+    this.sillage.avancer(trace ? BOUT : null, LONG, LARGE, dt)
+  }
+
   /** Le bout du membre qui frappe, et sa direction. */
   private suivre(nom: NomDeCoup): void {
     const { membre, cote } = DESSINS[nom]
+    this.prendre(membre, cote)
+  }
+
+  private prendre(membre: 'main' | 'pied', cote: 'G' | 'D'): void {
     const [racine, depasse] = membre === 'main' ? ['avantbras', POING] : ['mollet', PIED]
     BOUT.setFromMatrixPosition(this.perso.os(membre + cote).matrixWorld)
     LONG.setFromMatrixPosition(this.perso.os(racine + cote).matrixWorld).subVectors(BOUT, LONG).normalize()
@@ -140,3 +179,4 @@ export class EffetDesCoups {
 const vecteur = () => new THREE.Vector3()
 const [BOUT, LONG, SENS, OU] = [vecteur(), vecteur(), vecteur(), vecteur()]
 const EN_HAUT = new THREE.Vector3(0, 1, 0)
+const EN_L_AIR = [0, 1, 0] as const

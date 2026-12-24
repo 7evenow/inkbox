@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le combat**, première étape : trois mannequins d'encre pour s'entraîner. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le combat**, deuxième étape : trois mannequins d'encre qui se défendent, et l'esquive. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -22,7 +22,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Sauter, plus haut si on garde ; se lancer d'un mur, d'une barre ou d'un poteau | Espace | Bouton Saut | A |
 | Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
-| Glisser en courant, lâcher une prise | Ctrl ou C | Bouton Glisse | B |
+| Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
 | Frapper ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
 | Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB |
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
@@ -69,8 +69,10 @@ Le combat. Les mannequins sont à gauche du départ :
 | Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui |
 | Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
+| Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
+| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant l'envoie au loin |
 
-Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut.
+Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se défendent, un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
 Les pouvoirs. Le dash et le rail coûtent de l'encre :
 
@@ -131,7 +133,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
 4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre, le rail d'encre et le vol plané.
-5. **Le combat** : trois mannequins d'encre, puis l'esquive et de vrais adversaires.
+5. **Le combat** : trois mannequins d'encre, l'esquive, puis de vrais adversaires.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.

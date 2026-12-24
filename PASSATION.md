@@ -43,7 +43,8 @@
 | 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
 | 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
 | 5. Animations de combat | Sur la même branche, montrées en vidéo : « c'est trop bien » |
-| 5. Combat, première étape | Sur la même branche. Jouable dans la salle d'essai, son avis est attendu |
+| 5. Combat, première étape | Sur la même branche. « ok c'est une tres bonne base » |
+| 5. Combat, deuxième étape : l'esquive | Sur la même branche. Jouable, son avis est attendu |
 | 4. Manette refaite | Dans la PR 6, validée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
@@ -57,9 +58,10 @@ Théo : « l'idée du jeux evolue de mon coté le coté jett set radio est moins
 Il a dit oui à la proposition, avec une exigence : « il faut penser correctement au animation on doit garder le meme niveau de qualité pour ne pas faire cheap », et « on ne lésine pas sur les animations meme si le fichier deviens un peu lourd ».
 
 - Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
-- **Validé : les animations** (« c'est trop bien », sur une vidéo). Douze animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), et celles de l'adversaire (encaisse, soulevé, emporté, écrasé). `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
-- **Fait, à faire valider : la première étape jouable** (24 décembre). Trois mannequins d'encre à gauche du départ, qui ne se défendent pas et se reforment. Un appui le jette sur le plus proche (8 m), ou sur celui vers lequel il pousse ; trois coups s'enchaînent, le dernier l'envoie au loin. Touche gardée 0,2 s : il l'envoie en l'air et monte avec lui, puis trois autres coups, le dernier l'écrase au sol. Le fouet sur un mannequin le ramène devant lui (16 m). Un saut ou un dash coupe un coup qui a touché, et toucher rend le second saut. Tout se règle dans « Combat ».
-- **Ensuite, un par un** : esquive avec un signe avant l'attaque, tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
+- **Validé : les animations** (« c'est trop bien », sur une vidéo). Dix-sept animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), celles de l'adversaire (encaisse, soulevé, emporté, écrasé), puis, pour l'esquive et pas encore vues par lui, l'attaque, le vertige et trois esquives. `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
+- **Validé : la première étape jouable** (« ok c'est une tres bonne base »). Trois mannequins d'encre à gauche du départ, qui se reforment. Un appui le jette sur le plus proche (8 m), ou sur celui vers lequel il pousse ; trois coups s'enchaînent, le dernier l'envoie au loin. Touche gardée 0,2 s : il l'envoie en l'air et monte avec lui, puis trois autres coups, le dernier l'écrase au sol. Le fouet sur un mannequin le ramène devant lui (16 m). Un saut ou un dash coupe un coup qui a touché, et toucher rend le second saut. Tout se règle dans « Combat ».
+- **Fait, à faire valider : l'esquive** (24 décembre). Une fois frappés, les mannequins se défendent, un à la fois, puis se calment après 9 s sans coup. 0,75 s avant leur coup, des traits vibrent autour de la tête du perso, plus longs du côté du danger, et l'encre de l'attaquant rougit ; les traits passent au jaune à 0,32 s. Près d'un adversaire en colère, Ctrl / B esquive au lieu de glisser : en arrière sans direction, une roue sur le côté, ou par-dessus lui en poussant vers lui. Dans le jaune, l'esquive est parfaite : l'attaquant reste sonné 1,8 s, et le coup suivant le vise et l'envoie tout de suite au loin. Esquive, dash et course d'encre ne se font pas toucher. Touché, le perso recule et perd son enchaînement : il n'y a pas encore de vie.
+- **Ensuite, un par un** : tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
 
@@ -68,7 +70,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Action | Clavier et souris | Manette |
 | --- | --- | --- |
 | Sauter, second saut ; gardé en l'air : planer ; gardé à l'arrêt : super saut | Espace | A / croix |
-| Glisser, lâcher prise | Ctrl ou C | B / rond |
+| Glisser, lâcher prise ; en combat : esquiver | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
 | Frapper ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
 | Rail d'encre (garder) | F | LT / L2 |
@@ -140,7 +142,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Des robots jouent sans écran dans `tests/`.
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/ruban.glsl`, partagé avec les jets), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
-- Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, l'enchaînement), `coup.ts` et `attraper.ts` (deux mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, vole, éclate, se reforme). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`. Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
+- Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, l'enchaînement), `coup.ts` et `attraper.ts` (deux mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, attaque, vole, éclate, se reforme), `menace.ts` (qui attaque, et quand), `esquive.ts` et `encaisser.ts` (deux autres mouvements ; `intouchable` dans le contrat dit qu'aucun coup ne porte). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`, `signe.ts` (les traits autour de sa tête). Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
 - Un coup ajouté : son animation dans `animations_combat.py`, sa ligne dans `coups.ts` de la simulation, et son dessin dans `DESSINS` de `affichage/coups.ts`.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
@@ -166,7 +168,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
-3. Le combat : son avis sur la première étape jouable, puis l'esquive et la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
+3. Le combat : son avis sur l'esquive, puis la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

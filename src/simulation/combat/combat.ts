@@ -2,18 +2,23 @@ import { angleCourt } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { AU_SOL, type Coup, EN_LAIR, UPPERCUT } from './coups'
+import { type Esquive, sansEsquive } from './esquive'
 import { Mannequin } from './mannequin'
+import { Menace } from './menace'
 
-/** Un appui trop tôt attend la fin du coup en cours. Dans un autre mouvement, il attend au plus ce temps-là, en secondes. */
+/** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
+const ATTENDENT = ['coup', 'esquive', 'encaisser']
 const PATIENCE = 0.2
 /** Après un coup, l'enchaînement continue si le suivant part avant ce temps. */
 const ENCHAINE = 0.55
 /** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
 const [TORSE, ECART_MAX] = [1, 5]
-/** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, comme plus près. */
-const [DE_TRAVERS, LE_MEME] = [3, 3]
+/** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, ou qu'il vient de tromper, comme plus près. */
+const [DE_TRAVERS, LE_MEME, SONNE] = [3, 3, 5]
 /** Il pousse le manche ailleurs : ceux qui sont à plus que cet angle ne l'intéressent pas, sauf s'ils sont contre lui. */
 const [AILLEURS, CONTRE_LUI] = [1.1, 1.6]
+/** L'écart que deux mannequins gardent entre eux, en mètres. */
+const ENTRE_EUX = 1.1
 /** Au-dessus de cette hauteur, sa cible se frappe en l'air. */
 const EN_HAUT = 0.7
 
@@ -48,6 +53,9 @@ export class Combat {
   depuisAppui = Infinity
   /** Temps depuis la fin du dernier coup, et combien il en a enchaîné. */
   depuisCoup = Infinity
+  /** Son esquive en cours, ou la dernière, et qui l'attaque. */
+  esquive: Esquive = sansEsquive()
+  readonly menace = new Menace()
   /** Il a touché le sol ou quelqu'un depuis son dernier coup dans le vide. */
   repose = true
   private rang = 0
@@ -67,11 +75,13 @@ export class Combat {
     this.depuisAppui = this.depuisCoup = Infinity
     this.frappe = sansFrappe()
     this.prise = null
+    this.esquive = sansEsquive()
+    this.menace.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
   }
 
   avancer(jeu: Jeu, dt: number): void {
-    if (jeu.mouvement !== 'coup') this.demande -= dt
+    if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
     this.depuisCoup += dt
     if (jeu.corps.auSol) this.repose = true
@@ -80,6 +90,24 @@ export class Combat {
       if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, retour, dt)) {
         const { x, y, z, etat, choc } = mannequin
         jeu.signaler({ nom: 'mannequin écrasé', x, y, z, mur: etat === 'défait', choc })
+      }
+    })
+    this.ecarter()
+    this.menace.avancer(jeu, dt)
+  }
+
+  /** Deux mannequins debout ne se tiennent pas au même endroit : ils se poussent, chacun de la moitié. */
+  private ecarter(): void {
+    this.mannequins.forEach((un, n) => {
+      for (const autre of this.mannequins.slice(n + 1)) {
+        const [ex, ez] = [autre.x - un.x, autre.z - un.z]
+        const loin = Math.hypot(ex, ez)
+        if (loin >= ENTRE_EUX || loin < 0.01 || !un.surSesPieds || !autre.surSesPieds) continue
+        const pousse = (0.12 * (ENTRE_EUX - loin)) / loin
+        un.x -= ex * pousse
+        un.z -= ez * pousse
+        autre.x += ex * pousse
+        autre.z += ez * pousse
       }
     })
   }
@@ -94,6 +122,8 @@ export class Combat {
     const suite = enLAir ? EN_LAIR : AU_SOL
     if (suite !== this.suite || this.depuisCoup > ENCHAINE) this.rang = 0
     this.suite = suite
+    // Sonné, il n'a plus de garde : le coup le plus fort passe tout de suite.
+    if (cible?.etat === 'sonné' && !enLAir) this.rang = suite.length - 1
     const coup = suite[this.rang]!
     this.rang = (this.rang + 1) % suite.length
     return coup
@@ -114,7 +144,7 @@ export class Combat {
       const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
       if (pousse && angle > AILLEURS && loin > CONTRE_LUI) continue
       const meme = !pousse && mannequin === this.frappe.cible && this.depuisCoup < ENCHAINE
-      const note = loin + angle * DE_TRAVERS - (meme ? LE_MEME : 0)
+      const note = loin + angle * DE_TRAVERS - (mannequin.etat === 'sonné' ? SONNE : meme ? LE_MEME : 0)
       if (note >= meilleure || !libre(jeu, mannequin)) continue
       choix = mannequin
       meilleure = note

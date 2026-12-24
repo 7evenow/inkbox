@@ -50,6 +50,8 @@ const fondu = () => ({
   /** La même, sur ses jambes : jusqu'à quelle hauteur, depuis la semelle. Et le sol sous lequel rien ne se voit, quand elles ont éclaté. */
   uJambes: { value: SANS_ENCRE },
   uSol: { value: -1e6 },
+  /** Un mannequin se prépare à frapper, de 0 à 1 : son encre rougit. */
+  uMenace: { value: 0 },
 })
 export const uniformesFondu = fondu()
 export const NOMBRE_TEINTES = NOMS.length

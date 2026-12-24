@@ -425,7 +425,7 @@ describe('la boucle', () => {
         if (Math.round(temps * 120) % 60 === 0) {
           const [versX, versZ] = corps.x > 7 ? [15 - corps.x, -8] : [-corps.x, 8]
           const angle = tirage() < 0.6 ? Math.atan2(versX, versZ) : tirage() * 6.3
-          const force = tirage() < 0.2 ? 0 : 1
+          const force = tirage() < 0.3 ? 0 : 1
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
         if (tirage() < 0.025) jeu.demanderSaut()
@@ -433,6 +433,7 @@ describe('la boucle', () => {
         if (tirage() < 0.005) jeu.demanderFouet()
         if (tirage() < 0.008) jeu.demanderRail()
         if (tirage() < 0.01) jeu.demanderFrappe()
+        if (tirage() < 0.008) jeu.demanderGlisse()
         jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > 0.2
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5

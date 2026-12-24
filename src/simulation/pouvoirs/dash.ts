@@ -86,6 +86,7 @@ export const dash: Mouvement = {
   tient: true,
   bas: true,
   coupe: true,
+  intouchable: true,
 
   peutCommencer: (jeu) => jeu.dashDemande > 0 && jeu.encre.gouttes >= 1 && jeu.depuisDash >= jeu.reglages.pouvoirs.attente && tracer(jeu, jeu.mouvement) !== null,
 

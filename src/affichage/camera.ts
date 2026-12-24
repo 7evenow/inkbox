@@ -65,8 +65,9 @@ const [PASSE_DESSOUS, DE_COTE, COUP_DE_L_ENCRE] = [0.72, 0.5, 0.55]
 /** Sur son rail, le champ s'ouvre un peu aussi. */
 const COUP_DU_RAIL = 0.4
 
-/** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après son dernier coup : on voit autour de lui. */
+/** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
+const EN_COMBAT = ['coup', 'esquive', 'encaisser']
 
 /** Un coup fait trembler l'image : de combien, en mètres, et à quelle vitesse ça se calme. */
 const [TREMBLE, SE_CALME] = [0.075, 9]
@@ -189,7 +190,7 @@ export class Camera {
 
     const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide || vue.mouvement === 'rail' ? vue.vy : 0)
     this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
-    this.depuisCoup = vue.mouvement === 'coup' ? 0 : this.depuisCoup + dt
+    this.depuisCoup = vue.menace || EN_COMBAT.includes(vue.mouvement) ? 0 : this.depuisCoup + dt
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (this.depuisCoup < SE_BAT ? RECULE * this.cadre.zoom : 0), 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)

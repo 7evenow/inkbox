@@ -148,6 +148,7 @@ function toucher(jeu: Jeu): void {
     return
   }
   combat.repose = true
+  combat.menace.reveiller(jeu)
   frappe.arret = (geste.arret * reglages.combat.arret) / 100
   cible.recevoir(geste.effet, dx, dz, frappe.arret, reglages.combat.suspension)
   corps.filer(Math.atan2(dx, dz), 0)
