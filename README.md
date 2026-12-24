@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le parkour**. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le dash et le second saut**. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -20,8 +20,10 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Courir | ZQSD ou flèches | Pouce gauche | Manche gauche |
 | Regarder | Souris | Pouce droit | Manche droit |
 | Sauter, plus haut si on garde ; se lancer d'un mur, d'une barre ou d'un poteau | Espace | Bouton Saut | A |
+| Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
 | Glisser en courant, lâcher une prise | Maj ou C | Bouton Glisse | B |
+| Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | X ou LB |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Croix, bas |
 | Capuche | H | | |
@@ -33,6 +35,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | --- | --- | --- |
 | Glissade | Maj en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
 | Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
+| Second saut | Espace en l'air, une fois par vol | Un salto vers la direction demandée. Le sol et chaque prise le rendent |
 | Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
 | Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
 | Demi-tour | Repartir dans l'autre sens en pleine course | Il freine, puis repart |
@@ -52,6 +55,14 @@ Le parkour part tout seul, en courant ou en sautant vers ce qu'on veut attraper 
 | Poteau | Sauter à côté | Il tourne autour ; Espace le lance dans la direction demandée |
 | Gouttière | Courir ou sauter vers elle | Il y grimpe |
 
+Les pouvoirs coûtent de l'encre :
+
+| Pouvoir | Prix | Ce que ça donne |
+| --- | --- | --- |
+| Dash | Une goutte | 5 m tout droit, au sol, en l'air ou depuis un mur. Il monte ou plonge si le joueur regarde vers le haut ou vers le bas. Il traverse ce qui fait moins de 3,6 m d'épaisseur, arrête une chute, attrape les barres et les poteaux au passage |
+
+La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
+
 ## Changer les réglages
 
 Toutes les valeurs du jeu sont dans [`src/reglages.ts`](src/reglages.ts), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ce fichier : ajouter une ligne ajoute un curseur.
@@ -65,11 +76,11 @@ src/
   reglages.ts     toutes les valeurs, nommées
   partie.ts       relie les commandes, le jeu et l'image
   commandes/      clavier, souris, doigts, manette
-  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement
+  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash
   son/            les bruitages, calculés sans aucun fichier
-  interface/      accueil, panneau de réglages, mesures
+  interface/      accueil, panneau de réglages, mesures, réserve d'encre
 tests/            des robots qui jouent sans écran
 outils/           préparation du perso
 ```
@@ -96,8 +107,8 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Le style** : saltos, figures et enchaînements.
-5. **Les pouvoirs** : dash, mèche, rail d'encre, flaque, ralenti, ailes.
+4. **Les pouvoirs**, un par un : le dash d'abord, puis mèche, rail d'encre, flaque, ralenti, ailes.
+5. **Le style** : figures et enchaînements.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.

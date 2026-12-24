@@ -1,3 +1,5 @@
+import type { Agir } from './commandes'
+
 /** Radians par pixel de souris. */
 const VITESSE = 0.0024
 /** Un à-coup plus grand vient du navigateur, pas de la main. */
@@ -8,8 +10,11 @@ const SILENCE = { demande: 400, capture: 80 }
 const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
+/** Le numéro du bouton droit. */
+const DROIT = 2
+
 /**
- * Le regard à la souris. Un clic la capture ; si le navigateur refuse, elle guide quand même le regard,
+ * Le regard à la souris, et le dash au clic droit. Un clic la capture ; si le navigateur refuse, elle guide quand même le regard,
  * et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
@@ -24,11 +29,18 @@ export class Souris {
   private auBord = 0
   private bouton = false
 
-  constructor(private readonly scene: HTMLElement) {
+  constructor(
+    private readonly scene: HTMLElement,
+    agir: Agir,
+  ) {
     scene.addEventListener('pointerdown', (evenement) => {
       if (evenement.pointerType !== 'mouse') return
       this.bouton = true
       if (!this.libre) this.capturer()
+    })
+    // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
+    scene.addEventListener('mousedown', ({ button }) => {
+      if (button === DROIT) agir('dash')
     })
     scene.addEventListener('contextmenu', (evenement) => evenement.preventDefault())
     addEventListener('pointerup', () => (this.bouton = false))

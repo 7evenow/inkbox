@@ -378,12 +378,11 @@ describe('le super saut', () => {
     expect(robot.jeu.mouvement).toBe('saut')
   })
 
-  it('se prépare dès la réception si Espace a été pressé en l’air', () => {
+  it('se prépare dès la réception si Espace a été pressé juste avant', () => {
     const robot = new Robot()
     robot.sauter(0)
     robot.jeu.demanderSaut()
-    robot.jusqua(() => !robot.corps.auSol)
-    robot.jouer(0.2)
+    robot.jusqua(() => robot.corps.vy < 0 && robot.corps.y < 0.5)
     charger(0, robot)
     robot.jusqua(() => robot.corps.auSol)
     robot.jouer(0.02)

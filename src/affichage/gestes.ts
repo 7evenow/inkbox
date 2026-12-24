@@ -29,6 +29,23 @@ const SAUTS = {
 type NomDeSaut = keyof typeof SAUTS
 
 /**
+ * Les figures du second saut. Il y entre déjà ramassé (`debut`), et en sort à l'endroit, les jambes vers le sol (`fin`).
+ * Entre `envol` et `touche`, l'animation le ferait monter toute seule.
+ */
+const FIGURES = {
+  Salto: { envol: 0.19, debut: 0.26, fin: 0.655, touche: 0.73 },
+  'Salto arriere': { envol: 0.19, debut: 0.26, fin: 0.655, touche: 0.73 },
+  Vrille: { envol: 0.19, debut: 0.26, fin: 0.68, touche: 0.76 },
+  'Vrille (miroir)': { envol: 0.19, debut: 0.26, fin: 0.68, touche: 0.76 },
+} as const
+type NomDeFigure = keyof typeof FIGURES
+/** Il a fini de tourner après ce temps, en secondes, et reprend sa pose de vol. */
+const TOUR_COMPLET = 0.46
+/** Un changement de direction plus grand que ça, en radians, se fait en vrille. À l'arrêt, il part en arrière. */
+const VIRAGE = 0.9
+const SUR_PLACE = 1.5
+
+/**
  * Les moments clés de la roulade : il plonge, ses mains touchent, ses pieds se posent devant lui et la course le reprend.
  * La fin sert à sortir d'une glissade : il est accroupi, puis il repart, le pied gauche devant.
  */
@@ -42,6 +59,8 @@ const COMPRESSION = 0.17
 /** De combien il s'étire en quittant le sol. */
 const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 
+/** Dans l'animation du dash : le moment où il est à plat. Et le temps qu'il met à se redresser en sortant, en secondes. */
+const DASH = { plat: 0.5, duree: 0.24 }
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -71,8 +90,13 @@ export class Gestes {
   private pose = false
   private saut: NomDeSaut = 'Saut'
   private vole = false
+  private figure: NomDeFigure = 'Salto'
+  /** Temps depuis le début de sa figure. */
+  private depuisFigure = Infinity
   private depuisReception = Infinity
   private depuisDemiTour = Infinity
+  /** Temps depuis la sortie d'un dash. */
+  private depuisDash = Infinity
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
@@ -105,8 +129,8 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...Object.keys(SAUTS), ...DU_PARKOUR]
-    this.animations = new Animations(perso, noms, SAUTS)
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
       { nom: 'torse', part: 0.45 },
@@ -121,6 +145,11 @@ export class Gestes {
       case 'saut':
         this.quitterLeSol(vue, 0)
         this.vitesseTasse -= ETIREMENT[evenement.genre]
+        break
+      case 'second saut':
+        this.quitterLeSol(vue, 0.5)
+        this.vitesseTasse -= ETIREMENT.simple
+        this.commencerUneFigure(vue, evenement.tour)
         break
       case 'reception':
         this.depuisReception = 0
@@ -139,6 +168,7 @@ export class Gestes {
       case 'rebond':
       case 'lancer':
         this.vitesseTasse -= ETIREMENT.simple
+        this.depuisFigure = Infinity
         break
       case 'roulade':
         // La roulade avale le choc : il ne s'écrase pas, il tourne.
@@ -168,12 +198,15 @@ export class Gestes {
     this.pret = vue.mouvement === 'accroupi' && vue.charge >= 1 ? this.pret + dt : 0
     this.corps.position.x = this.pret > 0 ? Math.sin(this.pret * 85) * 0.012 : 0
     const enParkour = this.parkour.montrer(vue, reglages, dt)
-    if (enParkour) this.suivreLeParkour()
+    this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
+    if (vue.mouvement === 'dash') this.filer()
+    else if (enParkour) this.suivreLeParkour()
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
     else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
     else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
+    if (!enParkour) this.sortirDuDash(dt)
     this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
     this.tenu = lisser(this.tenu, enParkour ? 1 : 0, 14, dt)
@@ -242,6 +275,24 @@ export class Gestes {
     this.attendre()
     this.seRelever(vue, dt)
     this.sortirDuBas(vue, dt)
+  }
+
+  /** Il se jette en avant, à plat, les bras derrière lui. */
+  private filer(): void {
+    const piste = this.piste('Dash')
+    piste.but = 1
+    piste.place = DASH.plat
+    this.vole = false
+    this.phase = 0.6
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+  }
+
+  /** Il ramène ses jambes sous lui, déjà en train de courir ou de voler. */
+  private sortirDuDash(dt: number): void {
+    if (this.depuisDash === 0 || this.depuisDash > DASH.duree) return
+    const piste = this.piste('Dash')
+    piste.place = Math.min(1, piste.place + ((1 - DASH.plat) * dt) / DASH.duree)
+    this.animations.remplacer('Dash', palier(DASH.duree, 0.04, this.depuisDash))
   }
 
   /** Assis au ras du sol, une jambe devant. */
@@ -318,7 +369,7 @@ export class Gestes {
   /** `depart` : où commencer entre l'envol (0) et le sommet (1). */
   private quitterLeSol(vue: Vue, depart: number): void {
     this.vole = true
-    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = this.depuisFigure = Infinity
     if (vue.vitesse < SAUT_COURU || this.ramasse) this.saut = 'Saut'
     // Il part du pied qui touche le sol à ce moment-là.
     else this.saut = this.phase < 0.42 || this.phase > 0.92 ? 'Saut en course' : 'Saut en course (miroir)'
@@ -344,12 +395,29 @@ export class Gestes {
     this.piste('Chute').but = longue
     this.piste('Chute').boucler(dt)
     this.parkour.voler(vue, dt, (1 - longue) * (1 - prepare))
+    this.tourner(dt)
 
     // S'il va rouler, il se jette en avant, les mains devant.
     if (vue.vaRouler) {
       this.piste('Roulade').place = melanger(ROULADE.plongeon, ROULADE.contact, palier(PLONGEON * 0.6, 0, vue.avantLeSol))
       this.animations.remplacer('Roulade', palier(PLONGEON, PLONGEON * 0.5, vue.avantLeSol))
     }
+  }
+
+  /** Tout droit, un salto. S'il change de direction, une vrille du même côté. `tour` : positif vers sa gauche. */
+  private commencerUneFigure(vue: Vue, tour: number): void {
+    if (Math.abs(tour) > VIRAGE) this.figure = tour > 0 ? 'Vrille' : 'Vrille (miroir)'
+    else this.figure = vue.vitesse < SUR_PLACE ? 'Salto arriere' : 'Salto'
+    this.depuisFigure = 0
+  }
+
+  private tourner(dt: number): void {
+    const fait = this.depuisFigure / TOUR_COMPLET
+    if (fait > 1.08) return
+    const { debut, fin } = FIGURES[this.figure]
+    this.piste(this.figure).place = melanger(debut, fin, Math.min(1, fait))
+    this.animations.remplacer(this.figure, palier(1.08, 0.78, fait))
+    this.depuisFigure += dt
   }
 
   /** Il penche du côté où il accélère, au départ, au freinage et dans les virages, et il regarde où il va. */

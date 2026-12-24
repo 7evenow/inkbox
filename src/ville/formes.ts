@@ -80,6 +80,18 @@ export function gouttiere(x: number, z: number, hauteur: number, cap: number): E
   return elements
 }
 
+/** Un climatiseur posé sur un toit. */
+export const climatiseur = (x: number, y: number, z: number, cap = 0): Element[] => [
+  boite([x, y, z], [2.2, 1.25, 1.5], 'beton', { cap }),
+  cylindre([x, y + 1.25, z], 0.55, 0.12, 'encre'),
+]
+
+/** Un réservoir d'eau sur pilotis. */
+export function reservoir(x: number, y: number, z: number): Element[] {
+  const pieds = [-1.2, 1.2].flatMap((dx) => [-1.2, 1.2].map((dz) => cylindre([x + dx, y, z + dz], 0.12, 3.2, 'encre', { fin: true })))
+  return [...pieds, boite([x, y + 3.2, z], [3.6, 0.2, 3.6], 'encre'), cylindre([x, y + 3.4, z], 1.7, 2.6, 'mur'), cylindre([x, y + 6, z], 1.9, 0.3, 'corail')]
+}
+
 /** Un mot peint au sol. `cap` : la direction dans laquelle on le lit en courant. */
 export const mot = (texte: string, x: number, y: number, z: number, taille: number, cap: number, matiere: Matiere = 'encre'): Peinture => ({
   motif: 'texte',

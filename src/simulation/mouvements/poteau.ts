@@ -26,6 +26,7 @@ const OUBLI = 0.7
 export const poteau: Mouvement = {
   nom: 'poteau',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => poteauAPortee(jeu) !== null,
 

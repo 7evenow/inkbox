@@ -4,7 +4,7 @@ import { Manette } from './manette'
 import { Souris } from './souris'
 
 /** Les gestes ponctuels, quelle que soit la commande qui les déclenche. */
-export type Action = 'saut' | 'glisse' | 'menu' | 'retour' | 'capuche' | 'son'
+export type Action = 'saut' | 'glisse' | 'dash' | 'menu' | 'retour' | 'capuche' | 'son'
 
 /** Exécute une action. Renvoie faux si le jeu n'en fait rien : la touche garde alors son rôle dans la page. */
 export type Agir = (action: Action) => boolean
@@ -27,6 +27,7 @@ export interface ElementsDeJeu {
   /** Les boutons ronds du téléphone. */
   boutonSaut: HTMLElement
   boutonGlisse: HTMLElement
+  boutonDash: HTMLElement
   manche: HTMLElement
 }
 
@@ -39,7 +40,7 @@ export class Commandes {
 
   constructor(elements: ElementsDeJeu, agir: Agir) {
     this.clavier = new Clavier(agir)
-    this.souris = new Souris(elements.scene)
+    this.souris = new Souris(elements.scene, agir)
     this.doigts = new Doigts(elements, agir)
     this.manette = new Manette(agir)
   }

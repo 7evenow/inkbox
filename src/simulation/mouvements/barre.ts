@@ -29,6 +29,7 @@ const OUBLI = 0.7
 export const barre: Mouvement = {
   nom: 'barre',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => barreAPortee(jeu) !== null,
 
@@ -36,7 +37,7 @@ export const barre: Mouvement = {
     const { corps, appui } = jeu
     const prise = barreAPortee(jeu)!
     jeu.priseLachee = prise
-    const { x, y, z } = pointDePrise(jeu, prise)
+    const { x, y, z } = pointDePrise(corps, prise)
     appui.x = x
     appui.y = y
     appui.z = z
@@ -94,19 +95,22 @@ function balancer({ appui }: Jeu, dt: number): void {
   if (Math.abs(appui.angle) > Math.PI) appui.angle -= Math.sign(appui.angle) * 2 * Math.PI
 }
 
-function pointDePrise({ corps }: Jeu, { x, y, z, axeX, axeZ, demi }: PriseDeBarre) {
-  const leLong = borner((corps.x - x) * axeX + (corps.z - z) * axeZ, 0.25 - demi, demi - 0.25)
+/** Le point de la barre le plus proche de lui, sans aller jusqu'au bout. */
+function pointDePrise(lui: { x: number; z: number }, { x, y, z, axeX, axeZ, demi }: PriseDeBarre) {
+  const leLong = borner((lui.x - x) * axeX + (lui.z - z) * axeZ, 0.25 - demi, demi - 0.25)
   return { x: x + axeX * leLong, y, z: z + axeZ * leLong }
 }
 
-function barreAPortee(jeu: Jeu): PriseDeBarre | null {
+/** La barre qu'il peut attraper. `dans` : s'il continue tout droit pendant ce temps, en secondes. */
+export function barreAPortee(jeu: Jeu, dans = 0): PriseDeBarre | null {
   const { corps, prises, reglages } = jeu
   if (corps.auSol || jeu.lache) return null
+  const lui = { x: corps.x + corps.vx * dans, y: corps.y + corps.vy * dans, z: corps.z + corps.vz * dans }
   for (const prise of prises.barres) {
     if (prise === jeu.priseLachee && jeu.depuisLacher < OUBLI) continue
-    const { x, y, z } = pointDePrise(jeu, prise)
-    const auDessus = y - corps.y - CENTRE
-    if (auDessus > SOUS_LA_BARRE && Math.hypot(x - corps.x, auDessus, z - corps.z) < BRAS + reglages.parkour.allonge) return prise
+    const { x, y, z } = pointDePrise(lui, prise)
+    const auDessus = y - lui.y - CENTRE
+    if (auDessus > SOUS_LA_BARRE && Math.hypot(x - lui.x, auDessus, z - lui.z) < BRAS + reglages.parkour.allonge) return prise
   }
   return null
 }

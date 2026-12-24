@@ -7,6 +7,7 @@ import { peutEncorePlonger, tracerLaMontee } from './obstacles'
 export const monter: Mouvement = {
   nom: 'monter',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => !(jeu.corps.auSol && jeu.sautDemande > 0) && tracerLaMontee(jeu) !== null,
 

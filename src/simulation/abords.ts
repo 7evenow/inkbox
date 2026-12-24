@@ -121,12 +121,17 @@ export function chercherRebord(terrain: Terrain, corps: Corps, dx: number, dz: n
   if (!mur || estMince(mur.solide)) return null
   const { x: nx, z: nz } = mur
   const ecart = RAYON + portee - mur.profondeur
+  // Il est dessous : c'est un plafond, pas un mur.
+  if (ecart < 0) return null
   // Un point de l'arête, juste en face de lui.
   const bx = x - nx * ecart
   const bz = z - nz * ecart
   const sol = terrain.sol(bx - nx * DERRIERE, bz - nz * DERRIERE, 0.02, y + max)
   if (!sol || sol.hauteur <= y + min) return null
   const dessus = sol.hauteur
+  // Entre deux blocs collés, il n'y a pas de bord : le dessus continue vers lui.
+  const pied = terrain.sol(bx + nx * DERRIERE, bz + nz * DERRIERE, 0.02, dessus)
+  if (pied && pied.hauteur > dessus - MARCHE) return null
   if (terrain.mur(bx - nx * 0.1, bz - nz * 0.1, 0.08, dessus + 0.05, dessus + PLACE_DES_MAINS)) return null
   const recul = RAYON + DERRIERE
   return { x: bx, y: dessus, z: bz, nx, nz, libre: degage(terrain, bx - nx * recul, bz - nz * recul, dessus + 0.15, corps.debout - 0.15) }

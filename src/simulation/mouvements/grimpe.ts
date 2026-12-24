@@ -11,8 +11,6 @@ const PORTEE = 0.08
 const AVANCE = 0.02
 /** Au sol, il faut arriver avec cet élan. En l'air, il suffit de pousser vers le mur. */
 const ELAN_MIN = 3
-/** Ce que ses mains atteignent en grimpant. */
-const ALLONGE = 2.25
 /** Sa vitesse de montée : forte au départ, puis elle s'épuise. */
 const DEPART = 8.8
 const FIN = 1.2
@@ -25,6 +23,8 @@ const portee = (vitesse: number): number => PORTEE + vitesse * AVANCE
 export const grimpe: Mouvement = {
   nom: 'grimpe',
   tient: true,
+  rend: true,
+  mur: true,
 
   peutCommencer: (jeu) => murAGrimper(jeu) !== null,
 
@@ -58,7 +58,7 @@ export const grimpe: Mouvement = {
     corps.voler(terrain, 0, reglages.saut.chuteMax, dt)
     jeu.tournerVers(-nx, -nz, dt)
     if (corps.vy < montee) return 'chute'
-    if (rebordVoulu(jeu, ALLONGE)) return 'hisser'
+    if (rebordVoulu(jeu)) return 'hisser'
     return chercherMur(terrain, corps, portee(appui.allure) + 0.1) ? null : 'chute'
   },
 }
@@ -68,5 +68,5 @@ function murAGrimper(jeu: Jeu): Mur | null {
   if (ordres.force === 0 || jeu.lache || (corps.auSol && jeu.sautDemande > 0)) return null
   const mur = chercherMur(terrain, corps, portee(corps.vitesse), (nx, nz) => pousseVers(jeu, nx, nz) > DE_FACE)
   if (!mur || mur.coin || memeFace(jeu, jeu.murGrimpe, mur)) return null
-  return vaVers(jeu, mur.x, mur.z) > (corps.auSol ? ELAN_MIN : 0) ? mur : null
+  return vaVers(jeu, mur.x, mur.z) > (corps.auSol ? ELAN_MIN : -0.1) ? mur : null
 }

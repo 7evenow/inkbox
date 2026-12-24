@@ -47,7 +47,7 @@ const APRES_LA_BARRE: Points = [[-8, 1], [-3, 0.65], [1.5, 0.35], [6, 0]]
 
 /** Les poses du parkour. Le jeu place le corps ; ici on choisit l'instant montré, et où vont les mains. */
 export class GestesDeParkour {
-  /** Inclinaison du corps autour de son centre, vers l'avant : il suit son balancier. */
+  /** Inclinaison du corps autour de son centre, vers l'avant : il suit son balancier, ou la pente de son dash. */
   bascule = 0
   /** De combien il se rapproche d'un mur, à sa gauche. */
   versLaGauche = 0
@@ -87,6 +87,7 @@ export class GestesDeParkour {
         this.lancer(null)
         break
       case 'saut':
+      case 'second saut':
       case 'reception':
       case 'retour':
         this.lancer(null)
@@ -98,7 +99,9 @@ export class GestesDeParkour {
     this.versLaGauche = 0
     this.piedPose = false
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
-    this.bascule = vue.mouvement === 'barre' ? this.ecartDeBascule - vue.angle : this.bascule * Math.exp(-REDRESSE * dt)
+    if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
+    else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
+    else this.bascule *= Math.exp(-REDRESSE * dt)
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
     return aLui

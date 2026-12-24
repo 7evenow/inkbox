@@ -11,6 +11,7 @@ uniform vec2 uReglage[MATIERES];  // où commence l'ombre, et force du liseré
 out vec4 couleur;
 
 void main() {
+  fondre(vPosition);
   vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1. : -1.);
   float l = dot(n, uSoleil);
   float debut = uReglage[vMatiere].x;
@@ -19,5 +20,6 @@ void main() {
   // Un liseré clair détache les pièces sombres du décor.
   float bord = 1. - abs(dot(n, normalize(vVersOeil)));
   float lisere = smoothstep(.66, .72, bord) * step(.12, l) * uReglage[vMatiere].y;
-  couleur = vec4(mix(uOmbre[vMatiere], uClair[vMatiere], soleil) + lisere * vec3(.24, .19, .36), 1.);
+  vec3 teinte = mix(uOmbre[vMatiere], uClair[vMatiere], soleil) + lisere * vec3(.24, .19, .36);
+  couleur = vec4(encrer(teinte, vPosition), 1.);
 }

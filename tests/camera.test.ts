@@ -121,6 +121,22 @@ describe('la caméra', () => {
     }
   })
 
+  it('regard levé, ne passe pas sous le sol quand il retombe', () => {
+    const robot = new RobotFilme(terrainVague())
+    const { camera, jeu } = robot
+    jeu.diriger(0, 1)
+    jeu.ordres.sautGarde = true
+    let plusBas = Infinity
+    for (let i = 0; i < 400; i++) {
+      camera.regarder(0, -1)
+      // Un saut, puis un second en l'air : il retombe de plus de trois mètres.
+      if (i % 80 === 0 || i % 80 === 25) jeu.demanderSaut()
+      robot.image()
+      plusBas = Math.min(plusBas, camera.oeil.position.y)
+    }
+    expect(plusBas).toBeGreaterThan(0.03)
+  })
+
   it('ne se balance pas avec lui, pendu à une barre', () => {
     const robot = new RobotFilme(terrainVague({ forme: 'barre', x: 0, y: 3, z: 6, longueur: 6, rayon: 0.05, matiere: 'encre' }))
     robot.jeu.diriger(0, 1)

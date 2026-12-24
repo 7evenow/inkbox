@@ -1,19 +1,23 @@
 import type { Reglages } from '../reglages'
-import type { Ville } from '../ville/elements'
+import type { Place, Ville } from '../ville/elements'
 import { angleCourt, borner, enRadians } from '../commun/maths'
 import { hauteurLibre } from './abords'
 import { Corps } from './corps'
 import { PAS } from './horloge'
-import type { Face } from './mouvements/au-mur'
+import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
+import { sansTrait, type Trait } from './pouvoirs/dash'
+import { Encre } from './pouvoirs/encre'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
 
 /** Vitesse à laquelle il se tourne vers ce qu'il attrape, en radians par seconde. */
 const PIVOT = 18
+/** Un appui sur le dash reste valable ce temps-là, en secondes : de quoi en enchaîner deux. */
+const PATIENCE = 0.2
 
 /** Ce que le joueur demande, quelle que soit la commande : clavier, doigts ou manette. */
 export interface Ordres {
@@ -22,6 +26,9 @@ export interface Ordres {
   z: number
   /** De 0 (rien) à 1 (à fond). */
   force: number
+  /** Où regarde le joueur, en radians, et de combien il lève les yeux, ou les baisse. Null : nulle part en particulier. */
+  regard: number | null
+  hausse: number
   sautGarde: boolean
   glisseGarde: boolean
 }
@@ -39,10 +46,17 @@ export type Evenement =
   | { nom: 'roulade' }
   | { nom: 'obstacle'; genre: 'franchi' | 'plongeon' | 'monte' }
   | { nom: 'prise'; genre: GenreDePrise }
+  /** Il saute encore, en l'air. `tour` : de combien il change de direction, en radians, positif vers sa gauche. */
+  | { nom: 'second saut'; tour: number }
   /** Il repousse un mur des pieds. */
   | { nom: 'rebond' }
   /** Une barre ou un poteau le lance. */
   | { nom: 'lancer' }
+  | { nom: 'dash' }
+  /** Le sol ou une prise lui a rendu de l'encre. */
+  | { nom: 'encre' }
+  /** Il demande un pouvoir, et n'a plus d'encre. */
+  | { nom: 'à sec' }
   | { nom: 'retour' }
 
 /** Tout l'état de la partie. Il avance seul : ni image, ni son, ni écran. */
@@ -50,7 +64,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, sautGarde: false, glisseGarde: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -63,6 +77,10 @@ export class Jeu {
   glisseDemandee = 0
   /** Le dernier appui sur Espace n'a encore fait aucun saut. */
   appuiNeuf = false
+  /** Le même temps pour le dash, et celui passé depuis le dernier. */
+  dashDemande = 0
+  depuisDash = Infinity
+  readonly encre = new Encre()
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
   /** Temps depuis qu'il a touché le sol, et à quelle vitesse il l'a touché. */
@@ -73,14 +91,20 @@ export class Jeu {
   sommet = 0
   /** Sauts enchaînés sans attendre au sol. */
   bonds = 0
+  /** Sauts qu'il peut encore faire en l'air. */
+  sautsEnLAir = 0
   /** De 0 à 1 : la force ramassée tant qu'Espace est gardé à l'arrêt. */
   charge = 0
   /** Ce qu'il touche ou tient, et le chemin qu'il suit au-dessus d'un obstacle. */
   readonly appui = sansAppui()
   trajet: Trajet = sansTrajet()
+  /** Le chemin de son dash. */
+  trait: Trait = sansTrait()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
   murCouru: Face | null = null
   murGrimpe: Face | null = null
+  /** Le dernier mur qui lui a rendu son second saut. */
+  private murDuSaut: Face | null = null
   /** Il a repoussé un mur, et n'a rien touché depuis. */
   rebondit = false
   /** La dernière barre ou le dernier poteau, et depuis combien de temps il l'a lâché. */
@@ -89,6 +113,8 @@ export class Jeu {
   /** Temps restant pendant lequel il file droit, sans pouvoir se diriger. */
   verrou = 0
   private verrouMin = 0
+  /** Là où il réapparaît s'il tombe dans le vide. */
+  private reprise: Place
   private readonly directionVerrouillee = { x: 0, z: 0 }
   private actuel: Mouvement = course
   private evenements: Evenement[] = []
@@ -99,6 +125,7 @@ export class Jeu {
   ) {
     this.terrain = new Terrain(ville.elements)
     this.prises = new Prises(ville.elements)
+    this.reprise = ville.depart
     this.revenir()
   }
 
@@ -154,14 +181,18 @@ export class Jeu {
     if (suivant) this.lancer(trouver(suivant))
     if (!this.actuel.bas) this.corps.seRelever(this.terrain)
     this.suivreLeVol(auSol)
+    this.laisserRevenirLEncre()
     this.temps += PAS
     this.depuisDebut += PAS
     this.depuisReception += PAS
     this.tempsDepuisLeBord += PAS
     this.sautDemande -= PAS
     this.glisseDemandee -= PAS
+    this.dashDemande -= PAS
+    this.depuisDash += PAS
     this.depuisLacher += PAS
-    if (this.corps.y < this.ville.fond) this.revenir()
+    this.suivreLaReprise()
+    if (this.corps.y < this.ville.fond) this.poser(this.reprise)
   }
 
   /** Direction demandée. Une longueur sous 0,05 ne compte pas, au-dessus de 1 elle compte pour 1. */
@@ -176,6 +207,12 @@ export class Jeu {
     this.ordres.force = Math.min(1, longueur)
   }
 
+  /** Où regarde le joueur. `hausse` : 0 droit devant, positif vers le haut. En radians. */
+  regarder(direction: number, hausse: number): void {
+    this.ordres.regard = direction
+    this.ordres.hausse = hausse
+  }
+
   /** Un appui sur Espace : il reste valable un court instant, le temps de toucher le sol. */
   demanderSaut(): void {
     this.appuiNeuf = true
@@ -187,21 +224,16 @@ export class Jeu {
     this.glisseDemandee = Math.max(PAS, this.reglages.glisse.tolerance)
   }
 
+  /** Un appui sur le dash : il attend un instant, lui aussi. Il part tout de suite, sauf s'il en finit un autre. */
+  demanderDash(): void {
+    this.dashDemande = PATIENCE
+    if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
+  }
+
   /** Remet le perso au départ. */
   revenir(): void {
-    const { x, y, z, cap } = this.ville.depart
-    this.corps.placer(x, y, z, enRadians(cap))
-    this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = 0
-    this.appuiNeuf = false
-    this.tempsEnLAir = 0
-    this.sommet = y
-    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = Infinity
-    this.priseLachee = null
-    this.verrou = 0
-    this.oublierLesMurs()
-    this.lancer(course)
-    this.signaler({ nom: 'retour' })
+    this.reprise = this.ville.depart
+    this.poser(this.reprise)
   }
 
   signaler(evenement: Evenement): void {
@@ -215,10 +247,36 @@ export class Jeu {
     return nouveaux
   }
 
+  /** Le pose à l'arrêt quelque part, comme neuf. */
+  private poser({ x, y, z, cap }: Place): void {
+    this.corps.placer(x, y, z, enRadians(cap))
+    this.elan = this.charge = this.bonds = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = 0
+    this.encre.remplir(this.reglages.pouvoirs.gouttes)
+    this.appuiNeuf = false
+    this.tempsEnLAir = 0
+    this.sommet = y
+    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = Infinity
+    this.priseLachee = null
+    this.verrou = 0
+    this.toucherLeSol()
+    this.lancer(course)
+    this.signaler({ nom: 'retour' })
+  }
+
+  /** Debout près d'une reprise, il la garde pour sa prochaine chute. */
+  private suivreLaReprise(): void {
+    const { x, y, z, auSol } = this.corps
+    if (!auSol) return
+    for (const reprise of this.ville.reprises ?? []) {
+      if (Math.abs(y - reprise.y) < 1.5 && Math.hypot(x - reprise.x, z - reprise.z) < reprise.rayon) this.reprise = reprise
+    }
+  }
+
   /** `partaitDuSol` : il touchait le sol au début de ce pas. */
   private suivreLeVol(partaitDuSol: boolean): void {
     const { auSol, y } = this.corps
-    if (auSol) return this.oublierLesMurs()
+    if (auSol) return this.toucherLeSol()
     if (partaitDuSol || this.actuel.tient) {
       this.tempsEnLAir = 0
       this.sommet = y
@@ -227,24 +285,26 @@ export class Jeu {
     this.sommet = Math.max(this.sommet, y)
   }
 
-  private oublierLesMurs(): void {
-    this.murCouru = this.murGrimpe = null
+  /** Les pieds au sol, il retrouve son second saut, et tous les murs lui servent à nouveau. */
+  private toucherLeSol(): void {
+    this.sautsEnLAir = this.reglages.saut.enLAir
+    this.murCouru = this.murGrimpe = this.murDuSaut = null
     this.rebondit = false
+    this.encre.toucherLeSol()
   }
 
   private suivreLeVerrou(): void {
     if (this.verrou <= 0) return
     this.verrou -= PAS
     const { x, z, force } = this.ordres
-    const garde = force > 0 ? x * this.directionVerrouillee.x + z * this.directionVerrouillee.z > 0.7 : false
+    const garde = force === 0 || x * this.directionVerrouillee.x + z * this.directionVerrouillee.z > 0.7
     if (this.verrou <= this.verrouMin && !garde) this.verrou = 0
   }
 
-  /** Un mouvement plus haut dans la table peut interrompre celui en cours, sauf s'il tient quelque chose. */
+  /** Un mouvement plus haut dans la table peut interrompre celui en cours. S'il tient quelque chose, seul un pouvoir le peut. */
   private prendreLaMain(): void {
-    if (this.actuel.tient) return
     for (const mouvement of MOUVEMENTS) {
-      if (mouvement === this.actuel) return
+      if (mouvement === this.actuel || (this.actuel.tient && !mouvement.coupe)) return
       if (mouvement.peutCommencer(this)) return this.lancer(mouvement)
     }
   }
@@ -255,6 +315,29 @@ export class Jeu {
     this.depuisDebut = 0
     if (mouvement.bas) this.corps.seBaisser()
     mouvement.commencer(this)
+    if (!mouvement.rend) return
+    this.reprendreDeLEncre()
+    this.retrouverLeSecondSaut(mouvement)
+  }
+
+  /** Un mur ne le rend pas deux fois de suite : sinon, il suffirait d'y revenir pour monter sans fin. */
+  private retrouverLeSecondSaut({ mur }: Mouvement): void {
+    if (mur) {
+      const orientation = { x: this.appui.nx, z: this.appui.nz }
+      if (memeFace(this, this.murDuSaut, orientation)) return
+      this.murDuSaut = faceDe(this, orientation)
+    }
+    this.sautsEnLAir = this.reglages.saut.enLAir
+  }
+
+  private laisserRevenirLEncre(): void {
+    const { gouttes, retour } = this.reglages.pouvoirs
+    if (this.encre.revenir(PAS, this.corps.auSol, retour, gouttes)) this.signaler({ nom: 'encre' })
+  }
+
+  private reprendreDeLEncre(): void {
+    const { gouttes, rendue } = this.reglages.pouvoirs
+    if (this.encre.gagner(rendue, gouttes, this.corps)) this.signaler({ nom: 'encre' })
   }
 }
 

@@ -5,7 +5,7 @@ import type { Sol, Terrain } from './terrain'
 export const RAYON = 0.32
 /** Sa hauteur debout, et quand il se fait petit pour passer sous un obstacle. */
 const DEBOUT = 1.7
-const BAISSE = 1.15
+export const BAISSE = 1.15
 /** Hauteur de ses mains au-dessus de ses pieds, les bras levés. */
 export const MAINS_LEVEES = 1.82
 /** Largeur de ses appuis : il tient encore au bord d'une plateforme. */
@@ -124,12 +124,13 @@ export class Corps {
         this.y = plafond - this.hauteur
         this.vy = 0
       }
-      return null
     }
 
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, depart + MARCHE_EN_LAIR)
-    if (!sol || sol.hauteur < this.y) return null
-    const choc = -this.vy
+    // Sur une rampe, le sol peut le rattraper pendant qu'il monte encore.
+    const montee = sol ? Math.max(0, sol.penteX * this.vx + sol.penteZ * this.vz) : 0
+    if (!sol || sol.hauteur < this.y || this.vy > montee) return null
+    const choc = Math.max(0, -this.vy)
     this.retard -= Math.max(0, sol.hauteur - depart)
     this.prendrePied(sol)
     return choc
@@ -154,6 +155,11 @@ export class Corps {
   tenir(x: number, y: number, z: number, dx: number, dy: number, dz: number, dt: number): void {
     const reste = Math.exp(-CALAGE * dt)
     this.porter(x + (this.x + dx - x) * reste, y + (this.y + dy - y) * reste, z + (this.z + dz - z) * reste, dt)
+  }
+
+  /** Trop près d'un mur, il s'en écarte d'un coup. */
+  sortirDesMurs(terrain: Terrain): void {
+    this.glisser(terrain, 0, 0, MARCHE_EN_LAIR)
   }
 
   prendrePied({ hauteur, penteX, penteZ }: Sol): void {

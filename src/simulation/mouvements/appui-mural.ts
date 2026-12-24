@@ -19,6 +19,8 @@ const ELOIGNEMENT = 0.12
 /** Espace contre un mur, en l'air : il le repousse des pieds et repart de l'autre côté. */
 export const appuiMural: Mouvement = {
   nom: 'appui mural',
+  rend: true,
+  mur: true,
 
   peutCommencer: (jeu) =>
     jeu.sautDemande > 0 && !jeu.corps.auSol && jeu.tempsDepuisLeBord > jeu.reglages.saut.tolApres && murARepousser(jeu) !== null,

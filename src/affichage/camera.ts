@@ -13,6 +13,8 @@ const DELAI_RETOUR = 0.9
 const RAMPE_RETOUR = 1.1
 /** Distance gardée devant un mur. */
 const MARGE_MUR = 0.28
+/** Regard levé, elle est tout près du sol. Quand il y retombe d'un coup, elle garde au moins cette distance. */
+const MARGE_SOL = 0.1
 /** Pour garder tout l'écran dégagé, elle regarde en arrière par cinq rayons : écarts sur le côté, et en hauteur. */
 const LARGEUR = 0.2
 const ECARTS = [
@@ -54,6 +56,9 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
+/** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
+const COUP_DU_DASH = 10
+
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
 const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
@@ -76,11 +81,14 @@ export class Camera {
   /** Recul voulu, qui suit la vitesse, et recul permis par les murs : séparés pour ne pas trembler. */
   private recul = 0
   private permis = Infinity
+  /** Au-delà de ce recul, elle passerait sous le sol. */
+  private avantLeSol = Infinity
   /** De combien elle se décale autour de lui pour longer un mur. */
   private detour = 0
   /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
   private hauteur = 1.4
   private champ = 62
+  private coup = 0
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
@@ -97,6 +105,11 @@ export class Camera {
     this.depuisRegard = 0
   }
 
+  /** De combien le joueur lève les yeux, en radians : 0 au repos, négatif quand il regarde ses pieds. */
+  get hausse(): number {
+    return TANGAGE_REPOS - this.tangage
+  }
+
   /** Se place d'un coup derrière lui, après un retour au départ. */
   poser(vue: Vue, reglages: Reglages): void {
     this.lacet = vue.cap
@@ -105,7 +118,7 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = 0
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
@@ -160,12 +173,14 @@ export class Camera {
     const dx = -Math.sin(autour) * cp
     const dz = -Math.cos(autour) * cp
     const libre = this.mesurerLeRecul(autour, dx, dy, dz)
-    this.permis = lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt)
+    this.permis = Math.min(this.avantLeSol, lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt))
     const distance = Math.max(DISTANCE_MIN, Math.min(this.recul, this.permis))
 
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
-    this.oeil.fov = this.champ
+    const dashe = vue.mouvement === 'dash'
+    this.coup = lisser(this.coup, dashe ? 1 : 0, dashe ? 24 : 6, dt)
+    this.oeil.fov = this.champ + COUP_DU_DASH * this.coup
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)
     const { position } = this.oeil
@@ -173,6 +188,12 @@ export class Camera {
     // Décalée, elle regarde toujours là où le joueur la tourne : c'est lui qui bouge dans l'image.
     this.oeil.lookAt(position.x + Math.sin(lacet) * cp, position.y - dy, position.z + Math.cos(lacet) * cp)
     this.oeil.updateMatrixWorld()
+  }
+
+  /** La place d'un point de la ville dans l'image, de 0 à 1 depuis le coin en haut à gauche. Null s'il est derrière elle. */
+  situer(x: number, y: number, z: number): { x: number; y: number } | null {
+    POINT.set(x, y, z).project(this.oeil)
+    return POINT.z < 1 ? { x: (POINT.x + 1) / 2, y: (1 - POINT.y) / 2 } : null
   }
 
   private get portrait(): boolean {
@@ -242,13 +263,18 @@ export class Camera {
     const cx = Math.cos(lacet)
     const cz = -Math.sin(lacet)
     let libre = this.recul
+    this.avantLeSol = Infinity
     for (const [cote, haut] of ECARTS) {
       const ox = this.cible.x + cx * cote
       const oy = this.cible.y + haut
       const oz = this.cible.z + cz * cote
       const impact = this.terrain.rayon(ox, oy, oz, dx, dy, dz, this.recul + MARGE_MUR, gene)
-      if (impact) libre = Math.min(libre, impact.distance - MARGE_MUR)
+      if (!impact) continue
+      libre = Math.min(libre, impact.distance - MARGE_MUR)
+      if (impact.ny > 0.5) this.avantLeSol = Math.min(this.avantLeSol, impact.distance - MARGE_SOL)
     }
     return Math.max(DISTANCE_MIN, libre)
   }
 }
+
+const POINT = new THREE.Vector3()
