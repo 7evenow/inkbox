@@ -13,6 +13,15 @@ const DELAI_RETOUR = 0.9
 const RAMPE_RETOUR = 1.1
 /** Distance gardée devant un mur. */
 const MARGE_MUR = 0.28
+/** Pour garder tout l'écran dégagé, elle regarde en arrière par cinq rayons : écarts sur le côté, et en hauteur. */
+const LARGEUR = 0.2
+const ECARTS = [
+  [0, 0],
+  [LARGEUR, 0.12],
+  [-LARGEUR, 0.12],
+  [LARGEUR, -0.12],
+  [-LARGEUR, -0.12],
+] as const
 /** Le long d'un mur, elle s'en tient à cette distance, et se décale au plus de cet angle autour de lui. */
 const ECART_DU_MUR = 0.5
 const DETOUR = 0.6
@@ -228,7 +237,7 @@ export class Camera {
     return Math.sign(az * mur.nx - ax * mur.nz) * angle * palier(2 * DETOUR, DETOUR, angle)
   }
 
-  /** Jusqu'où reculer sans entrer dans un mur : cinq rayons, pour garder tout l'écran dégagé. */
+  /** Jusqu'où reculer sans entrer dans un mur. */
   private mesurerLeRecul(lacet: number, dx: number, dy: number, dz: number): number {
     const cx = Math.cos(lacet)
     const cz = -Math.sin(lacet)
@@ -243,12 +252,3 @@ export class Camera {
     return Math.max(DISTANCE_MIN, libre)
   }
 }
-
-const LARGEUR = 0.2
-const ECARTS = [
-  [0, 0],
-  [LARGEUR, 0.12],
-  [-LARGEUR, 0.12],
-  [LARGEUR, -0.12],
-  [-LARGEUR, -0.12],
-] as const

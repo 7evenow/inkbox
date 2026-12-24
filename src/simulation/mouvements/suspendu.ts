@@ -45,5 +45,5 @@ function rebordDevant(jeu: Jeu): Rebord | null {
   if (!rebord) return null
   // S'il demande à aller ailleurs, il passe son chemin.
   if (ordres.force > 0 && pousseVers(jeu, rebord.nx, rebord.nz) < 0.4) return null
-  return jeu.hauteurDuSol() > DECOLLE ? { ...rebord } : null
+  return jeu.hauteurDuSol() > DECOLLE ? rebord : null
 }
