@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { hasard, palier } from '../commun/maths'
+import { hasard } from '../commun/maths'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
@@ -7,10 +7,8 @@ import type { Vue } from './vue'
 
 /** Les poils du pinceau : leur place à sa gauche, leur demi-largeur, et le temps qu'ils mettent à sécher, en secondes. */
 const POILS = [
-  { cote: -0.3, large: 0.03, seche: 0.5 },
-  { cote: -0.13, large: 0.06, seche: 0.85 },
-  { cote: 0.08, large: 0.045, seche: 0.7 },
-  { cote: 0.27, large: 0.035, seche: 0.45 },
+  { cote: 0, large: 0.17, seche: 0.4, matiere: 'violet', haut: 0 },
+  { cote: 0, large: 0.1, seche: 0.37, matiere: 'encre', haut: 0.015 },
 ] as const
 const SECHE = Math.max(...POILS.map(({ seche }) => seche))
 /** Un bout de trait tous les tant de mètres, et combien de bouts en même temps. */
@@ -48,7 +46,7 @@ export class Pinceau {
     const triangles: number[] = []
     for (let i = 0; i < BOUTS * POILS.length; i++) triangles.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2)
     this.forme = new FormeVive(rendu, BOUTS * POILS.length * 4, triangles, (sommet) => ({
-      matiere: 'encre',
+      matiere: POILS[Math.floor(sommet / 4) % POILS.length]!.matiere,
       numero: PREMIER_NUMERO + (Math.floor(sommet / 4) % POILS.length),
     }))
   }
@@ -105,7 +103,7 @@ export class Pinceau {
     // Il reprend là où le précédent finit. Un trait neuf commence en pointe.
     POILS.forEach((_, p) => {
       bout.grain[p * 2] = avant ? avant.grain[p * 2 + 1]! : 0
-      bout.grain[p * 2 + 1] = 0.45 + 0.8 * this.tirage()
+      bout.grain[p * 2 + 1] = 0.88 + 0.24 * this.tirage()
     })
     this.enCours = bout
     return bout
@@ -117,13 +115,13 @@ export class Pinceau {
     const long = SENS.length()
     if (long > 1e-4) SENS.divideScalar(long)
     COTE.crossVectors(SENS, normale)
-    POILS.forEach(({ cote, large, seche }, p) => {
-      const plein = long > 1e-4 ? 1 - palier(0.15, 1, age / seche) : 0
+    POILS.forEach(({ cote, large, seche, haut }, p) => {
+      const plein = long > 1e-4 ? Math.max(0, 1 - age / seche) ** 0.7 : 0
       let place = (rang * POILS.length + p) * 12
       for (const bout of [0, 1]) {
         for (const bord of [-1, 1]) {
           const ecart = cote + bord * large * plein * grain[p * 2 + bout]!
-          POINT.copy(bout === 0 ? de : a).addScaledVector(COTE, ecart).toArray(positions, place)
+          POINT.copy(bout === 0 ? de : a).addScaledVector(COTE, ecart).addScaledVector(normale, haut).toArray(positions, place)
           normale.toArray(normales, place)
           place += 3
         }

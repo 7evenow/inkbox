@@ -5,7 +5,7 @@ import type { Gouttes } from './gouttes'
 import { type Perso, uniformesFondu } from './perso'
 import { Pinceau } from './pinceau'
 import type { Rendu } from './rendu'
-import { Rubans } from './rubans'
+import { Coulee, DES_MAINS, DES_PIEDS, DU_CORPS } from './coulee'
 import type { Vue } from './vue'
 
 /** Il se change en encre en ce temps-là, puis ses couleurs reviennent. En secondes. */
@@ -15,20 +15,24 @@ const RYTHME = 0.05
 /** Le milieu de son corps, au-dessus de ses pieds, et son écart avec le mur, de là où le jeu le place. */
 const [MILIEU, DU_MUR] = [0.9, 0.34]
 
-/** La course d'encre à l'image : son corps se liquéfie, s'effile en rubans, et ses pas laissent un trait de pinceau. */
+/** La course d'encre à l'image : il prend sa forme d'ombre, s'étire derrière lui, et il laisse un trait de pinceau. */
 export class EffetDeLaCourse {
-  private readonly rubans: Rubans
+  private readonly coulee: Coulee
+  private readonly pieds: Coulee[]
   private readonly pinceau: Pinceau
   /** De 0 à 1 : à quel point il est en encre. */
   private force = 0
   private attente = 0
+  /** Deux allures à l'essai : ses jambes fondent en une coulée, ou il court en entier. */
+  allure: 'coulée' | 'coureur' = 'coulée'
 
   constructor(
     rendu: Rendu,
     private readonly perso: Perso,
     private readonly gouttes: Gouttes,
   ) {
-    this.rubans = new Rubans(rendu, perso)
+    this.coulee = new Coulee(rendu, perso, 'bassin', DU_CORPS, 0.4, 0)
+    this.pieds = ['piedG', 'piedD', 'mainG', 'mainD'].map((nom, i) => new Coulee(rendu, perso, nom, i < 2 ? DES_PIEDS : DES_MAINS, 0, i + 1))
     this.pinceau = new Pinceau(rendu)
   }
 
@@ -55,17 +59,26 @@ export class EffetDeLaCourse {
   /** À appeler une fois sa pose choisie : l'encre part de son corps. */
   avancer(vue: Vue, dt: number): void {
     this.force = approcher(this.force, vue.liquide ? 1 : 0, dt / (vue.liquide ? NOIRCIT : REVIENT))
-    const { uNoirceur, uCourant, uSens, uMilieu } = uniformesFondu
+    const { uCourant, uSens, uMilieu, uCoule, uEtire, uTemps } = uniformesFondu
     uCourant.value = palier(0, 1, this.force)
-    // Le dash l'a peut-être déjà noirci plus que ça.
-    uNoirceur.value = Math.max(uNoirceur.value, palier(0, 0.8, this.force))
+    uCoule.value = this.allure === 'coulée' ? uCourant.value : 0
+    uTemps.value += dt
+    this.perso.transformer(this.force > 0.5)
     const { vx, vy, vz } = vue
     const allure = Math.hypot(vx, vy, vz)
     if (this.force > 0) {
       uMilieu.value.setFromMatrixPosition(this.perso.os('dos').matrixWorld)
-      if (vue.mouvement !== 'dash' && allure > 1) uSens.value.lerp(SENS.set(vx / allure, vy / allure, vz / allure), 1 - Math.exp(-25 * dt)).normalize()
+      if (vue.mouvement !== 'dash' && allure > 1) {
+        SENS.set(vx / allure, vy / allure, vz / allure)
+        if (uSens.value.dot(SENS) < 0) uSens.value.copy(SENS)
+        else uSens.value.lerp(SENS, 1 - Math.exp(-25 * dt)).normalize()
+      }
     }
-    this.rubans.avancer(this.force, dt)
+    uEtire.value = (this.allure === 'coulée' ? 0.2 : 0.35) * uCourant.value * palier(4, 18, allure)
+    DESSUS.set(0, 1, 0)
+    if (vue.mouvement === 'mur d’encre') DESSUS.set(vue.appui.nx, 0, vue.appui.nz)
+    for (const pied of this.pieds) pied.avancer(this.allure === 'coureur' ? this.force : 0, DESSUS, dt)
+    this.coulee.avancer(this.allure === 'coulée' ? this.force : 0, DESSUS, dt)
     this.pinceau.avancer(vue, dt)
     this.goutter(vue, allure, dt)
   }
@@ -81,9 +94,10 @@ export class EffetDeLaCourse {
 
   private effacer(): void {
     this.force = 0
-    this.rubans.effacer()
+    this.coulee.effacer()
     this.pinceau.effacer()
   }
 }
 
 const SENS = new THREE.Vector3()
+const DESSUS = new THREE.Vector3()

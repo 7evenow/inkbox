@@ -22,6 +22,4 @@ void main() {
   float lisere = smoothstep(.66, .72, bord) * step(.12, l) * uReglage[vMatiere].y;
   vec3 teinte = mix(uOmbre[vMatiere], uClair[vMatiere], soleil) + lisere * vec3(.24, .19, .36);
   couleur = vec4(encrer(teinte, vPosition), 1.);
-  // En encre, un bord violet le garde lisible, même devant une façade sombre.
-  couleur.rgb = mix(couleur.rgb, vec3(.65, .53, .98), uCourant * smoothstep(.5, .56, bord));
 }

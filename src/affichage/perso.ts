@@ -26,6 +26,7 @@ const TEINTES: Record<string, { clair: Couleur; ombre: Couleur; debut?: number; 
 }
 const NOMS = Object.keys(TEINTES)
 const DEBUT_OMBRE = 0.06
+const DES_JAMBES = /^(cuisse|mollet|bas[DG]|pied|pointe|toile)/
 
 export const uniformesPerso = {
   uClair: { value: NOMS.map((nom) => new THREE.Vector3(...enUnites(TEINTES[nom]!.clair))) },
@@ -40,6 +41,9 @@ export const uniformesFondu = {
   /** Il court en encre : de 0 à 1, et le milieu de son corps. */
   uCourant: { value: 0 },
   uMilieu: { value: new THREE.Vector3() },
+  uCoule: { value: 0 },
+  uEtire: { value: 0 },
+  uTemps: { value: 0 },
 }
 export const NOMBRE_TEINTES = NOMS.length
 
@@ -72,6 +76,7 @@ export class Perso {
   readonly pleins: THREE.BufferGeometry
   readonly motifs: THREE.BufferGeometry
   readonly tenue: Tenue = { noir: false, capuche: false }
+  private enOmbre = false
 
   private constructor(
     readonly modele: THREE.Object3D,
@@ -98,7 +103,7 @@ export class Perso {
     })
     const premier = maillages[0]
     if (!premier) throw new Error('Le fichier du perso est vide')
-    const { sommets, pieces } = reunir(maillages)
+    const { sommets, pieces } = reunir(maillages, premier.skeleton)
     for (const maillage of maillages) {
       maillage.removeFromParent()
       maillage.geometry.dispose()
@@ -109,7 +114,8 @@ export class Perso {
   /** Change de forme : seules les pièces de la tenue demandée restent visibles. */
   habiller(tenue: Partial<Tenue>): void {
     Object.assign(this.tenue, tenue)
-    const { noir, capuche } = this.tenue
+    const noir = this.tenue.noir || this.enOmbre
+    const capuche = this.tenue.capuche || this.enOmbre
     const actives = new Set([noir ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
     remplir(this.pleins, visibles.filter((piece) => !piece.motif))
@@ -117,6 +123,13 @@ export class Perso {
       this.motifs,
       visibles.filter((piece) => piece.motif).sort((a, b) => a.couche - b.couche),
     )
+  }
+
+  /** Il prend sa forme d'ombre, capuche mise, puis retrouve sa tenue. */
+  transformer(enOmbre: boolean): void {
+    if (enOmbre === this.enOmbre) return
+    this.enOmbre = enOmbre
+    this.habiller({})
   }
 
   /** Un objet à dessiner, qui suit le squelette. Chaque passe de dessin a le sien. */
@@ -145,7 +158,7 @@ async function rapporter(): Promise<ArrayBuffer> {
 }
 
 /** Réunit les 72 pièces du modèle : une seule liste de sommets, et les triangles de chacune. */
-function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
+function reunir(maillages: THREE.SkinnedMesh[], { bones }: THREE.Skeleton): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
   const total = maillages.reduce((somme, { geometry }) => somme + geometry.getAttribute('position').count, 0)
   const position = new Float32Array(total * 3)
   const normale = new Float32Array(total * 3)
@@ -153,6 +166,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   const poids = new Float32Array(total * 4)
   const matiere = new Uint8Array(total)
   const numero = new Uint16Array(total)
+  const jambe = new Float32Array(total)
   const pieces: Piece[] = []
   let debut = 0
 
@@ -173,6 +187,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
       os.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], k * 4)
       const somme = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) || 1
       poids.set([w.getX(i) / somme, w.getY(i) / somme, w.getZ(i) / somme, w.getW(i) / somme], k * 4)
+      for (let c = 0; c < 4; c++) if (DES_JAMBES.test(bones[os[k * 4 + c]!]!.name)) jambe[k]! += poids[k * 4 + c]!
     }
     matiere.fill(matiereIci, debut, debut + p.count)
     numero.fill(numeroIci, debut, debut + p.count)
@@ -192,6 +207,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   sommets.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4))
   sommets.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1))
   sommets.setAttribute('numero', new THREE.BufferAttribute(numero, 1))
+  sommets.setAttribute('jambe', new THREE.BufferAttribute(jambe, 1))
   return { sommets, pieces }
 }
 
