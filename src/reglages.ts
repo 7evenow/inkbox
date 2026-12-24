@@ -79,6 +79,24 @@ export const FICHES = {
       dureeRoulade: fiche('Durée de la roulade', 0.36, [0.2, 1.2, 0.01], 's', 'Plus bas : il se relève plus vite.'),
     },
   },
+  parkour: {
+    titre: 'Parkour',
+    fiches: {
+      franchir: fiche('Hauteur à franchir', 1.6, [0.5, 2, 0.05], 'm', 'Plus haut que ça, il se hisse.'),
+      allure: fiche('Vitesse gardée au minimum', 7.6, [3, 14, 0.1], 'm/s', 'Un obstacle ou un mur le relance à cette vitesse.'),
+      hisser: fiche('Vitesse pour se hisser', 100, [40, 250, 5], '%', 'Plus haut : il est plus vite sur le toit.'),
+      grimpe: fiche('Hauteur grimpée', 3, [0, 8, 0.1], 'm', 'En courant droit dans un mur.'),
+      descente: fiche('Descente contre un mur', 3.2, [0, 15, 0.1], 'm/s', 'Quand il freine contre lui.'),
+      dureeMur: fiche('Durée d’une course murale', 1.9, [0.3, 6, 0.1], 's', 'Ensuite, il retombe.'),
+      poidsMur: fiche('Poids en course murale', 5, [0, 30, 0.5], 'm/s²', 'Plus bas : il court plus à plat.'),
+      rebondHaut: fiche('Appui mural : hauteur', 8.8, [3, 20, 0.1], 'm/s', 'Quand il repousse un mur.'),
+      rebondLoin: fiche('Appui mural : distance', 6.7, [2, 16, 0.1], 'm/s', 'De combien il s’écarte du mur.'),
+      allonge: fiche('Allonge pour les barres', 0.34, [0, 2, 0.02], 'm', 'En plus de ses bras : il les attrape de plus loin.'),
+      lancer: fiche('Élan en quittant une barre', 6.8, [2, 16, 0.1], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
+      poteau: fiche('Vitesse autour d’un poteau', 100, [30, 250, 5], '%', 'Plus haut : il tourne plus vite.'),
+      gouttiere: fiche('Vitesse sur une gouttière', 5.6, [1, 15, 0.1], 'm/s', 'En montant.'),
+    },
+  },
   camera: {
     titre: 'Caméra',
     fiches: {

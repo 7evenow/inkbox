@@ -1,23 +1,27 @@
 import { melanger, palier } from '../commun/maths'
-import type { Terrain } from './terrain'
+import type { Sol, Terrain } from './terrain'
 
 /** Largeur du perso face aux murs. */
-const RAYON = 0.32
+export const RAYON = 0.32
 /** Sa hauteur debout, et quand il se fait petit pour passer sous un obstacle. */
 const DEBOUT = 1.7
 const BAISSE = 1.15
+/** Hauteur de ses mains au-dessus de ses pieds, les bras levés. */
+export const MAINS_LEVEES = 1.82
 /** Largeur de ses appuis : il tient encore au bord d'une plateforme. */
-const RAYON_PIEDS = 0.2
+export const RAYON_PIEDS = 0.2
 /** Un obstacle plus bas se monte en courant, sans y penser. */
-const MARCHE = 0.45
+export const MARCHE = 0.45
 /** En l'air, il attrape encore le haut d'un obstacle raté de peu. */
-const MARCHE_EN_LAIR = 0.25
+export const MARCHE_EN_LAIR = 0.25
 /** De combien le sol peut descendre d'un coup sans qu'il décolle. */
 const RECOLLEMENT = 0.25
 /** À cette distance d'un mur, il le touche. */
 const PEAU = 0.03
 /** Avance maximale entre deux contrôles des murs : il ne peut pas en traverser un. */
 const AVANCE_MAX = RAYON / 2
+/** Vitesse à laquelle il rejoint la prise qu'il vient d'attraper, par seconde. */
+const CALAGE = 14
 /** Vitesse à laquelle l'image rattrape une marche montée d'un coup. */
 const RATTRAPAGE = 20
 
@@ -32,6 +36,7 @@ export class Corps {
   /** Direction du regard, en radians : 0 regarde vers +z. */
   cap = 0
   auSol = true
+  readonly debout = DEBOUT
   hauteur = DEBOUT
   /** Mètres gagnés par mètre parcouru, vers +x et vers +z. */
   penteX = 0
@@ -126,12 +131,37 @@ export class Corps {
     if (!sol || sol.hauteur < this.y) return null
     const choc = -this.vy
     this.retard -= Math.max(0, sol.hauteur - depart)
-    this.y = sol.hauteur
-    this.penteX = sol.penteX
-    this.penteZ = sol.penteZ
+    this.prendrePied(sol)
+    return choc
+  }
+
+  /** Un mouvement le porte jusqu'à ce point, sans contrôle des murs. Sa vitesse est celle de ce déplacement. */
+  porter(x: number, y: number, z: number, dt: number): void {
+    this.vx = (x - this.x) / dt
+    this.vy = (y - this.y) / dt
+    this.vz = (z - this.z) / dt
+    this.x = x
+    this.y = y
+    this.z = z
+    this.auMur = false
+    this.rattraper(dt)
+  }
+
+  /**
+   * Il tient une prise : sa place est là, et vient de bouger de `dx, dy, dz` pendant ce pas.
+   * S'il n'y est pas encore tout à fait, l'écart s'efface en douceur.
+   */
+  tenir(x: number, y: number, z: number, dx: number, dy: number, dz: number, dt: number): void {
+    const reste = Math.exp(-CALAGE * dt)
+    this.porter(x + (this.x + dx - x) * reste, y + (this.y + dy - y) * reste, z + (this.z + dz - z) * reste, dt)
+  }
+
+  prendrePied({ hauteur, penteX, penteZ }: Sol): void {
+    this.y = hauteur
+    this.penteX = penteX
+    this.penteZ = penteZ
     this.vy = 0
     this.auSol = true
-    return choc
   }
 
   quitterLeSol(): void {

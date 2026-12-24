@@ -87,15 +87,16 @@ describe('glisser', () => {
     expect(robot.corps.vitesse).toBeGreaterThan(13)
   })
 
-  it('passe sous un obstacle où il se cogne debout', () => {
-    const debout = lance(new Robot(terrainVague(poutre(30, 1.25))), 5)
-    expect(debout.corps.z).toBeLessThan(30)
+  it('passe sous un obstacle trop bas pour lui debout', () => {
+    const debout = lance(new Robot(terrainVague(poutre(30, 1.25))), 1)
+    debout.jusqua(() => debout.corps.z > 30)
+    expect(debout.corps.y).toBeGreaterThan(1)
 
     const robot = new Robot(terrainVague(poutre(30, 1.25)))
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => robot.corps.z > 27)
     const avant = robot.corps.vitesse
-    glisser(robot, false).jouer(0.6)
+    glisser(robot, false).jouer(0.6, () => expect(robot.corps.y).toBe(0))
     expect(robot.corps.z).toBeGreaterThan(32)
     expect(robot.corps.vitesse).toBeGreaterThan(avant * 0.98)
   })
@@ -133,7 +134,7 @@ describe('glisser', () => {
   it('garde un saut demandé sous un obstacle, et saute à la sortie', () => {
     const robot = new Robot(terrainVague(poutre(30, 1.25, 6)))
     robot.jeu.diriger(0, 1)
-    robot.jusqua(() => robot.corps.z > 26)
+    robot.jusqua(() => robot.corps.z > 25)
     glisser(robot, true)
     robot.jusqua(() => robot.corps.z > 28)
     robot.jeu.demanderSaut()

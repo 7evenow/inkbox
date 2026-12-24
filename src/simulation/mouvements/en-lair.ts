@@ -1,4 +1,5 @@
 import { angleCourt, borner } from '../../commun/maths'
+import type { Reglages } from '../../reglages'
 import type { GenreDeSaut, Jeu } from '../jeu'
 import { vaRouler } from './roulade'
 
@@ -32,18 +33,22 @@ export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
   const { corps } = jeu
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
-  let gravite: number
-  if (corps.vy > FLOTTEMENT) gravite = regles.montee + (porte ? 0 : regles.appuiCourt)
-  else gravite = porte ? regles.sommet : regles.chute
-  const choc = corps.voler(jeu.terrain, gravite, regles.chuteMax, dt)
+  const choc = corps.voler(jeu.terrain, graviteEnVol(regles, corps.vy, porte), regles.chuteMax, dt)
   if (choc !== null) return seRecevoir(jeu, choc)
   return corps.vy < -FLOTTEMENT ? 'chute' : null
+}
+
+export function graviteEnVol(regles: Reglages['saut'], vy: number, porte: boolean): number {
+  if (vy > FLOTTEMENT) return regles.montee + (porte ? 0 : regles.appuiCourt)
+  return porte ? regles.sommet : regles.chute
 }
 
 /** Corrige la trajectoire en l'air, sans faire perdre la vitesse déjà prise. */
 export function dirigerEnLair(jeu: Jeu, dt: number): void {
   const { corps, ordres } = jeu
-  if (ordres.force > 0) {
+  if (jeu.verrou > 0) {
+    // Il vient d'être lancé : il file droit.
+  } else if (ordres.force > 0) {
     const but = Math.max(corps.vitesse, jeu.reglages.course.croisiere * ordres.force)
     const ex = ordres.x * but - corps.vx
     const ez = ordres.z * but - corps.vz

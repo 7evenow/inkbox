@@ -8,7 +8,7 @@ const mur = (plus: Partial<Element> = {}): Element =>
 
 describe('les murs', () => {
   it('l’arrêtent, même à une vitesse folle', () => {
-    const robot = new Robot(terrainVague(mur()))
+    const robot = new Robot(terrainVague(mur({ role: 'limite' })))
     robot.reglages.course.croisiere = robot.reglages.course.lancee = 60
     robot.jeu.diriger(0, 1)
     robot.jouer(3)
@@ -71,8 +71,8 @@ describe('les marches et les pentes', () => {
     expect(robot.corps.auSol).toBe(true)
   })
 
-  it('est arrêté par une marche trop haute', () => {
-    const robot = new Robot(terrainVague(mur({ hauteur: 0.6 })))
+  it('est arrêté par une marche trop haute, au bord du terrain', () => {
+    const robot = new Robot(terrainVague(mur({ hauteur: 0.6, role: 'limite' })))
     robot.jeu.diriger(0, 1)
     robot.jouer(2)
     expect(robot.corps.y).toBe(0)

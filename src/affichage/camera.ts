@@ -33,7 +33,7 @@ export const CADRAGE_DE_JEU: Readonly<Cadrage> = { tour: 0, hausse: 0, zoom: 1, 
 const REACTION_CADRAGE = 7
 
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
-const gene = (solide: Solide): boolean => !solide.element.fin && solide.element.role !== 'invisible'
+const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
 /** Suit le perso sans à-coup : des ressorts sans rebond, et jamais dans un mur. */
 export class Camera {

@@ -82,7 +82,7 @@ export class Rendu {
     toile.addEventListener('webglcontextrestored', () => this.soleil.set(0, 0, 0))
 
     const legere = precision === 'legere'
-    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, 48, 90)
+    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, 57, 100)
     this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, 250, 400)
     const sol = ville.elements[0]!
     this.centre = new THREE.Vector3(sol.x, 0, sol.z)

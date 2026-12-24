@@ -13,11 +13,11 @@ function robotEn(x: number, y: number, z: number, vers: [number, number], duree 
 }
 
 describe('la salle d’essai', () => {
-  it('se traverse tout droit depuis le départ, par le tremplin', () => {
-    const robot = new Robot(salleEssai())
-    robot.jeu.diriger(0, 1)
-    robot.jusqua(() => robot.corps.y > 1.5)
-    robot.jusqua(() => robot.corps.z > 30)
+  it('laisse décoller du tremplin, au bout de la piste graduée', () => {
+    const robot = robotEn(7.4, 0, -12, [0, 1])
+    robot.jusqua(() => robot.corps.y > 1.5, 4)
+    robot.jusqua(() => !robot.corps.auSol, 1)
+    expect(robot.corps.vy).toBeGreaterThan(2)
   })
 
   it('laisse monter l’escalier en courant', () => {
@@ -68,14 +68,18 @@ describe('la salle d’essai', () => {
   })
 
   it('passe sous les barres en glissant, pas debout', () => {
-    const debout = robotEn(-15, 0, -5, [0, 1], 3)
-    expect(debout.corps.z).toBeLessThan(2)
+    const debout = robotEn(-15, 0, -8, [0, 1])
+    debout.jusqua(() => debout.corps.z > 2)
+    expect(debout.corps.y).toBeGreaterThan(1)
 
     const robot = robotEn(-15, 0, -8, [0, 1])
-    robot.jusqua(() => robot.corps.z > 0)
+    robot.jusqua(() => robot.corps.z > -1.5)
     robot.jeu.demanderGlisse()
     robot.jeu.ordres.glisseGarde = true
-    robot.jusqua(() => robot.corps.z > 7.5, 2)
+    while (robot.corps.z < 7.5) {
+      robot.pas()
+      expect(robot.corps.y).toBe(0)
+    }
   })
 
   it('résiste à des robots qui courent, sautent et glissent n’importe comment', () => {
@@ -102,7 +106,7 @@ describe('la salle d’essai', () => {
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
         expect(Math.abs(x)).toBeLessThan(34)
         expect(z).toBeGreaterThan(-24)
-        expect(z).toBeLessThan(36)
+        expect(z).toBeLessThan(62)
         expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(20)
         // Coincé : plus d'une seconde et demie sans avancer, même en tournant le dos au mur.

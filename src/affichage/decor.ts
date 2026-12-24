@@ -137,6 +137,27 @@ function dessinerCylindre(ebauche: Ebauche, element: Extract<Element, { forme: '
   }
 }
 
+function dessinerBarre(ebauche: Ebauche, { longueur, rayon }: Extract<Element, { forme: 'barre' }>): void {
+  const cotes = 14
+  const bouts = [-longueur / 2, longueur / 2] as const
+  const tour = (i: number): [number, number] => [Math.sin((i / cotes) * Math.PI * 2), Math.cos((i / cotes) * Math.PI * 2)]
+  for (let i = 0; i < cotes; i++) {
+    const coins = [i, i + 1].flatMap((j) => {
+      const [s, c] = tour(j)
+      return bouts.map((x) => ebauche.sommet([x, s * rayon, c * rayon], [0, s, c], x, (j / cotes) * Math.PI * 2 * rayon))
+    }) as [number, number, number, number]
+    ebauche.triangle(coins[0], coins[1], coins[3])
+    ebauche.triangle(coins[0], coins[3], coins[2])
+    for (const x of bouts) {
+      const normale: Point = [Math.sign(x), 0, 0]
+      const [a, b] = [tour(i), tour(i + 1)].map(([s, c]) => ebauche.sommet([x, s * rayon, c * rayon], normale, c * rayon, s * rayon)) as [number, number]
+      const centre = ebauche.sommet([x, 0, 0], normale, 0, 0)
+      if (x > 0) ebauche.triangle(centre, b, a)
+      else ebauche.triangle(centre, a, b)
+    }
+  }
+}
+
 /** Le grillage est ajouré : il se dessine à part, après tout le reste. */
 export function construireGrillage(ville: Ville): THREE.BufferGeometry {
   const ebauche = new Ebauche()
@@ -165,11 +186,12 @@ export function construireDecor({ elements, depart }: Ville): THREE.BufferGeomet
 export function dessinerElements(elements: readonly Element[], premier: number, loin: (element: Element) => number): THREE.BufferGeometry {
   const ebauche = new Ebauche()
   elements.forEach((element, i) => {
-    if (element.role === 'invisible' || element.matiere === 'grillage') return
+    if (element.role === 'invisible' || element.role === 'limite' || element.matiere === 'grillage') return
     ebauche.commencer(element, premier + i, loin(element))
     if (element.forme === 'boite') dessinerBoite(ebauche, element)
     else if (element.forme === 'pente') dessinerPente(ebauche, element)
-    else dessinerCylindre(ebauche, element)
+    else if (element.forme === 'cylindre') dessinerCylindre(ebauche, element)
+    else dessinerBarre(ebauche, element)
   })
   return ebauche.terminer()
 }

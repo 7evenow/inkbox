@@ -1,14 +1,20 @@
 import type { Reglages } from '../reglages'
 import type { Ville } from '../ville/elements'
-import { enRadians } from '../commun/maths'
+import { angleCourt, borner, enRadians } from '../commun/maths'
+import { hauteurLibre } from './abords'
 import { Corps } from './corps'
+import type { Face } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
+import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
+import { sansTrajet, type Trajet } from './trajet'
 
 /** Le jeu calcule toujours 120 pas par seconde, quel que soit l'écran. */
 export const PAS = 1 / 120
+/** Vitesse à laquelle il se tourne vers ce qu'il attrape, en radians par seconde. */
+const PIVOT = 18
 
 /** Ce que le joueur demande, quelle que soit la commande : clavier, doigts ou manette. */
 export interface Ordres {
@@ -22,6 +28,7 @@ export interface Ordres {
 }
 
 export type GenreDeSaut = 'simple' | 'super'
+export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
 export type Evenement =
@@ -31,12 +38,19 @@ export type Evenement =
   | { nom: 'reception'; choc: number; amortie: boolean }
   | { nom: 'glissade' }
   | { nom: 'roulade' }
+  | { nom: 'obstacle'; genre: 'franchi' | 'plongeon' | 'monte' }
+  | { nom: 'prise'; genre: GenreDePrise }
+  /** Il repousse un mur des pieds. */
+  | { nom: 'rebond' }
+  /** Une barre ou un poteau le lance. */
+  | { nom: 'lancer' }
   | { nom: 'retour' }
 
 /** Tout l'état de la partie. Il avance seul : ni image, ni son, ni écran. */
 export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
+  readonly prises: Prises
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, sautGarde: false, glisseGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
@@ -62,6 +76,21 @@ export class Jeu {
   bonds = 0
   /** De 0 à 1 : la force ramassée tant qu'Espace est gardé à l'arrêt. */
   charge = 0
+  /** Ce qu'il touche ou tient, et le chemin qu'il suit au-dessus d'un obstacle. */
+  readonly appui = sansAppui()
+  trajet: Trajet = sansTrajet()
+  /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
+  murCouru: Face | null = null
+  murGrimpe: Face | null = null
+  /** Il a repoussé un mur, et n'a rien touché depuis. */
+  rebondit = false
+  /** La dernière barre ou le dernier poteau, et depuis combien de temps il l'a lâché. */
+  priseLachee: object | null = null
+  depuisLacher = Infinity
+  /** Temps restant pendant lequel il file droit, sans pouvoir se diriger. */
+  verrou = 0
+  private verrouMin = 0
+  private readonly directionVerrouillee = { x: 0, z: 0 }
   private actuel: Mouvement = course
   private evenements: Evenement[] = []
 
@@ -70,6 +99,7 @@ export class Jeu {
     readonly reglages: Reglages,
   ) {
     this.terrain = new Terrain(ville.elements)
+    this.prises = new Prises(ville.elements)
     this.revenir()
   }
 
@@ -87,9 +117,39 @@ export class Jeu {
     return this.sommet - this.corps.y
   }
 
+  /** Maj gardé : il lâche ce qu'il tient, et n'attrape plus rien. */
+  get lache(): boolean {
+    return this.ordres.glisseGarde
+  }
+
+  /** De combien il est au-dessus du sol. */
+  hauteurDuSol(): number {
+    return hauteurLibre(this.terrain, this.corps)
+  }
+
+  /** Tourne son regard vers une direction. */
+  tournerVers(x: number, z: number, dt: number): void {
+    const { corps } = this
+    corps.cap += borner(angleCourt(Math.atan2(x, z) - corps.cap), -PIVOT * dt, PIVOT * dt)
+  }
+
+  /** Un appui sur Espace pendant un mouvement qu'on ne coupe pas : il attend la fin. */
+  garderLeSaut(): void {
+    if (this.sautDemande > 0) this.sautDemande = Math.max(this.sautDemande, 3 * PAS)
+  }
+
+  /** Il file droit, au moins `min` secondes. Ensuite, demander une autre direction suffit à reprendre la main. */
+  verrouiller(min: number, max: number): void {
+    this.verrou = max
+    this.verrouMin = max - min
+    this.directionVerrouillee.x = this.ordres.force > 0 ? this.ordres.x : 0
+    this.directionVerrouillee.z = this.ordres.force > 0 ? this.ordres.z : 0
+  }
+
   /** Avance d'un pas de 1/120 s. */
   pas(): void {
     const { auSol } = this.corps
+    this.suivreLeVerrou()
     this.prendreLaMain()
     const suivant = this.actuel.avancer(this, PAS)
     if (suivant) this.lancer(trouver(suivant))
@@ -101,6 +161,7 @@ export class Jeu {
     this.tempsDepuisLeBord += PAS
     this.sautDemande -= PAS
     this.glisseDemandee -= PAS
+    this.depuisLacher += PAS
     if (this.corps.y < this.ville.fond) this.revenir()
   }
 
@@ -136,7 +197,10 @@ export class Jeu {
     this.appuiNeuf = false
     this.tempsEnLAir = 0
     this.sommet = y
-    this.tempsDepuisLeBord = this.depuisReception = Infinity
+    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = Infinity
+    this.priseLachee = null
+    this.verrou = 0
+    this.oublierLesMurs()
     this.lancer(course)
     this.signaler({ nom: 'retour' })
   }
@@ -155,8 +219,8 @@ export class Jeu {
   /** `partaitDuSol` : il touchait le sol au début de ce pas. */
   private suivreLeVol(partaitDuSol: boolean): void {
     const { auSol, y } = this.corps
-    if (auSol) return
-    if (partaitDuSol) {
+    if (auSol) return this.oublierLesMurs()
+    if (partaitDuSol || this.actuel.tient) {
       this.tempsEnLAir = 0
       this.sommet = y
     }
@@ -164,8 +228,22 @@ export class Jeu {
     this.sommet = Math.max(this.sommet, y)
   }
 
-  /** Un mouvement plus haut dans la table peut interrompre celui en cours. */
+  private oublierLesMurs(): void {
+    this.murCouru = this.murGrimpe = null
+    this.rebondit = false
+  }
+
+  private suivreLeVerrou(): void {
+    if (this.verrou <= 0) return
+    this.verrou -= PAS
+    const { x, z, force } = this.ordres
+    const garde = force > 0 ? x * this.directionVerrouillee.x + z * this.directionVerrouillee.z > 0.7 : false
+    if (this.verrou <= this.verrouMin && !garde) this.verrou = 0
+  }
+
+  /** Un mouvement plus haut dans la table peut interrompre celui en cours, sauf s'il tient quelque chose. */
   private prendreLaMain(): void {
+    if (this.actuel.tient) return
     for (const mouvement of MOUVEMENTS) {
       if (mouvement === this.actuel) return
       if (mouvement.peutCommencer(this)) return this.lancer(mouvement)
