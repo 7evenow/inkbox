@@ -104,6 +104,15 @@ export class Gouttes {
     }
   }
 
+  /** Une goutte se détache de ce point, avec cette vitesse. */
+  semer([x, y, z]: Point, [vx, vy, vz]: Point, sol: number): void {
+    const [ex, ey, ez] = [this.entre(-1, 1), this.entre(-1, 1), this.entre(-1, 1)]
+    this.lancer({
+      ...{ x: x + ex * 0.2, y: y + ey * 0.35, z: z + ez * 0.2, vx: vx + ex * 1.8, vy: vy + ey * 1.4 + 1, vz: vz + ez * 1.8 },
+      ...{ taille: this.entre(0.02, 0.065), duree: this.entre(0.3, 0.55), sol, tache: null },
+    })
+  }
+
   /** L'encre éclabousse une surface autour d'un point. `normale` : la direction vers laquelle cette surface est tournée. */
   tacher([x, y, z]: Point, normale: Point, nombre: number, duree = SECHAGE): void {
     const [cote, haut] = enTravers(normale)

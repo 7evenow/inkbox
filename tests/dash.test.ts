@@ -320,7 +320,7 @@ describe('l’encre', () => {
 
   it('tout ce qui est du parkour en rend, et rien d’autre', () => {
     expect(MOUVEMENTS.filter(({ rend }) => rend).map(({ nom }) => nom).sort()).toEqual([
-      'appui mural', 'barre', 'contre le mur', 'course murale', 'franchir', 'gouttière', 'grimpe', 'hisser', 'monter', 'poteau', 'saut de chat', 'suspendu',
+      'appui mural', 'barre', 'contre le mur', 'course murale', 'franchir', 'gouttière', 'grimpe', 'hisser', 'monter', 'mur d’encre', 'poteau', 'saut de chat', 'suspendu',
     ])
   })
 })

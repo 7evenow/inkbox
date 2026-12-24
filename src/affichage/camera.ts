@@ -59,6 +59,9 @@ const SOUS_LA_BARRE = 1.6
 /** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
 const COUP_DU_DASH = 10
 
+/** Quand il court en encre droit vers le haut, elle passe sous lui et un peu de côté, de ces angles : on voit où il va, et ses jambes. Son élan ouvre un peu le champ. */
+const [PASSE_DESSOUS, DE_COTE, COUP_DE_L_ENCRE] = [0.72, 0.5, 0.55]
+
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
 const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
@@ -89,6 +92,10 @@ export class Camera {
   private hauteur = 1.4
   private champ = 62
   private coup = 0
+  /** De 0 à 1 : à quel point elle le suit vers le haut d'une façade. */
+  private versLeHaut = 0
+  /** Le côté d'où elle regarde le mur : 1 ou -1. Elle garde celui où elle était. */
+  private cote = 1
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
@@ -154,19 +161,22 @@ export class Camera {
     this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
-    const emporte = vue.mouvement === 'catapulte'
+    const surLeMur = vue.mouvement === 'mur d’encre'
+    const emporte = vue.mouvement === 'catapulte' || surLeMur || (vue.liquide && vue.vy > 4)
     const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
 
-    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ)
+    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide ? vue.vy : 0)
+    this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse), 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
-    const lacet = this.lacet + this.cadre.tour
-    const tangage = this.tangage + this.cadre.hausse + PLONGEE * coince
+    if (surLeMur && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
+    const lacet = this.lacet + this.cadre.tour + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
+    const tangage = borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
     const cp = Math.cos(tangage)
     const dy = Math.sin(tangage)
     this.detour = lisser(this.detour, this.longerLeMur(lacet, cp, dy), 20, dt)
@@ -182,7 +192,7 @@ export class Camera {
     const dashe = vue.mouvement === 'dash'
     // Tant qu'il tend son fouet, l'image se resserre. Elle s'ouvre quand il part.
     const tendu = vue.mouvement === 'fouet' ? vue.fouet.charge : 0
-    this.coup = lisser(this.coup, dashe ? 1 : -tendu, dashe ? 24 : 6, dt)
+    this.coup = lisser(this.coup, dashe ? 1 : vue.liquide ? COUP_DE_L_ENCRE : -tendu, dashe ? 24 : 6, dt)
     this.oeil.fov = this.champ + COUP_DU_DASH * this.coup
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)

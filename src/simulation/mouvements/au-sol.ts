@@ -1,4 +1,4 @@
-import { angleCourt, approcher, borner, enRadians } from '../../commun/maths'
+import { angleCourt, approcher, borner, enRadians, palier } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 
 /** Sous cette vitesse, il part tout de suite dans la direction demandée : ni courbe, ni demi-tour. */
@@ -13,6 +13,18 @@ const PERTE_ELAN = 0.6
 /** Il est arrêté, ou presque, et le joueur ne demande pas à avancer. */
 export function surPlace({ corps, ordres }: Jeu): boolean {
   return corps.auSol && ordres.force === 0 && corps.vitesse < PRESQUE_ARRETE
+}
+
+/** La direction demandée, en radians, et avec quelle force. Contre un mur, il le longe au lieu de pousser dedans. */
+export function routeVoulue({ corps, ordres }: Jeu): { voulu: number; force: number } {
+  let { x, z, force } = ordres
+  const versLeMur = corps.auMur ? -(x * corps.murX + z * corps.murZ) : 0
+  if (versLeMur > 0) {
+    x += corps.murX * versLeMur
+    z += corps.murZ * versLeMur
+    force *= palier(0.05, 0.6, Math.hypot(x, z))
+  }
+  return { voulu: Math.hypot(x, z) > 1e-3 ? Math.atan2(x, z) : corps.cap, force }
 }
 
 /** Tourne le regard vers une direction, au plus vite. */

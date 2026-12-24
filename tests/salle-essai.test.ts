@@ -110,6 +110,7 @@ describe('la salle d’essai', () => {
         robot.jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
+        robot.jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
 
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
         // Il ne quitte la terrasse que par les ouvertures, ou par-dessus le grillage, et n'en traverse jamais le sol.

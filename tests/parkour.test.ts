@@ -431,6 +431,7 @@ describe('la boucle', () => {
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
+        jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
         vus.add(jeu.mouvement)
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`

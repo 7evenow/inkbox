@@ -4,7 +4,6 @@ import type { Mouvement } from '../mouvements/contrat'
 import { monter, seRecevoir } from '../mouvements/en-lair'
 import { poteau } from '../mouvements/poteau'
 import { secondSaut } from '../mouvements/second-saut'
-import type { Fouet } from './fouet'
 
 /** Il part d'un coup, puis l'air le freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
 const FREIN = 1
@@ -29,11 +28,6 @@ const [PATIENCE, BLOQUE] = [0.1, 0.35]
 const PLUS_FORT = 0.3
 /** Propulsé sans direction, il monte surtout. */
 const SANS_DIRECTION = 0.4
-
-/** Pente de son arrivée : au-dessus il monte vers le bord, en dessous il plonge dessus. En radians. */
-const [PAR_DESSOUS, PAR_DESSUS] = [0.55, -0.16]
-/** À plat, il file le long du bord plutôt que vers lui : le cosinus de l'angle, au plus. */
-const EN_TRAVERS = 0.72
 
 /** Ce qu'il attrape en arrivant. */
 const PRISES = { barre, poteau }
@@ -68,7 +62,6 @@ export const catapulte: Mouvement = {
     corps.vy = monte(ey, pese, duree)
     Object.assign(fouet, { duree, frein, pese, reste: duree, fait: 0, bloque: 0, pret: false })
     Object.assign(fouet, { pousseX: ordres.x * ordres.force, pousseZ: ordres.z * ordres.force })
-    Object.assign(fouet, commentIlArrive(jeu, ex, fouet.piedsY - corps.y, ez))
     jeu.tempsDepuisLeBord = Infinity
     jeu.signaler({ nom: 'catapulte', force: fouet.charge, duSol: auSol })
   },
@@ -77,8 +70,8 @@ export const catapulte: Mouvement = {
     const { corps, fouet, terrain, reglages } = jeu
     const { duree, frein, pese } = fouet
     if (jeu.lache || pousseAilleurs(jeu)) return reprendreLaMain(jeu)
-    // Près du bord, Espace l'en fera repartir. Avant, c'est un saut comme un autre.
-    if (jeu.appuiNeuf && fouet.reste < reglages.grappins.fenetre / 2) {
+    // En approchant du bord, Espace est retenu : il en repartira en le touchant. Avant, c'est un saut comme un autre.
+    if (jeu.appuiNeuf && fouet.reste < reglages.grappins.enAvance) {
       fouet.pret = true
       jeu.appuiNeuf = false
       jeu.sautDemande = 0
@@ -112,17 +105,6 @@ export const catapulte: Mouvement = {
     fouet.bloque = avance < prevu * BLOQUE ? fouet.bloque + dt : 0
     return fouet.bloque > PATIENCE ? 'chute' : null
   },
-}
-
-/** Selon l'angle de son arrivée, il repartira du bord avec les mains, en plongeant, d'une main sur le côté, ou avec les pieds. */
-function commentIlArrive({ fouet: { genre, nx, nz } }: Jeu, ex: number, ey: number, ez: number): Pick<Fouet, 'elan' | 'aGauche'> {
-  const loin = Math.hypot(ex, ez)
-  const pente = Math.atan2(ey, loin)
-  const aGauche = ez * nx - ex * nz < 0
-  if (genre === 'barre' || pente > PAR_DESSOUS) return { elan: 'mains', aGauche }
-  if (genre === 'poteau') return { elan: 'cote', aGauche }
-  if (pente < PAR_DESSUS) return { elan: 'ange', aGauche }
-  return { elan: Math.abs(ex * nx + ez * nz) < loin * EN_TRAVERS ? 'cote' : 'pieds', aGauche }
 }
 
 /** Sa vitesse vers le haut en partant, pour être `haut` plus haut au bout de ce temps malgré ce qu'il pèse. */
@@ -183,12 +165,12 @@ function arriver(jeu: Jeu, choc: number | null): string {
   return corps.vy > 0 ? 'envol' : 'chute'
 }
 
-/** Espace au bon moment, juste avant ou juste après être arrivé : il repart du bord, plus haut et plus vite. */
+/** Espace au bon moment, un peu avant ou juste après être arrivé : il repart du bord, plus haut et plus vite. */
 export const propulsion: Mouvement = {
   nom: 'propulsion',
   coupe: true,
 
-  peutCommencer: (jeu) => jeu.appuiNeuf && jeu.sautDemande > 0 && jeu.depuisRebord < jeu.reglages.grappins.fenetre / 2,
+  peutCommencer: (jeu) => jeu.appuiNeuf && jeu.sautDemande > 0 && jeu.depuisRebord < jeu.reglages.grappins.enRetard,
 
   commencer(jeu) {
     const { corps, ordres, reglages } = jeu
@@ -204,7 +186,7 @@ export const propulsion: Mouvement = {
     jeu.appuiNeuf = false
     jeu.verrou = 0
     jeu.sautsEnLAir = reglages.saut.enLAir
-    jeu.signaler({ nom: 'propulsion', elan: jeu.fouet.elan })
+    jeu.signaler({ nom: 'propulsion' })
   },
 
   avancer: (jeu, dt) => monter(jeu, dt, true) ?? 'envol',

@@ -102,6 +102,10 @@ export const FICHES = {
   pouvoirs: {
     titre: 'Pouvoirs',
     fiches: {
+      encre: fiche('Course d’encre : vitesse', 21, [10, 40, 0.5], 'm/s', 'Avec Maj gardé, au sol comme sur les murs.'),
+      encreDepart: fiche('Course d’encre : départ', 65, [10, 200, 1], 'm/s²', 'Plus haut : il part plus sec.'),
+      encreVirage: fiche('Course d’encre : virage', 480, [60, 1500, 10], '°/s', 'Plus bas : de grandes courbes.'),
+      encreFrein: fiche('Course d’encre : sortie', 14, [0, 60, 1], 'm/s²', 'Maj lâché, il revient à sa course normale.'),
       gouttes: fiche('Réserve d’encre', 2, [1, 9, 1], '', 'En gouttes. Un dash en coûte une.'),
       retour: fiche('Encre : retour au sol', 1, [0, 5, 0.1], 's', 'Pour une goutte. À 0, il retrouve tout en se posant.'),
       rendue: fiche('Encre rendue', 1, [0, 3, 1], '', 'En gouttes, à chaque prise et à chaque obstacle.'),
@@ -119,7 +123,8 @@ export const FICHES = {
       fouet: fiche('Fouet : portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
       traction: fiche('Fouet : vitesse', 27, [8, 60, 1], 'm/s', 'En moyenne : il part d’un coup, puis ralentit.'),
       tendre: fiche('Fouet : temps pour tendre', 0.9, [0.1, 3, 0.05], 's', 'E gardé au sol, pour partir de toutes ses forces.'),
-      fenetre: fiche('Rebond : tolérance', 0.3, [0.05, 1, 0.01], 's', 'Autour de l’arrivée. Plus haut : plus facile.'),
+      enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, il part en touchant le bord. Plus haut : plus facile.'),
+      enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
       propulseHaut: fiche('Rebond : hauteur', 14, [5, 30, 0.5], 'm/s', 'Vers le haut, en repartant du bord.'),
       propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
     },

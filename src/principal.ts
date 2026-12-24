@@ -74,7 +74,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -137,7 +137,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
@@ -149,12 +149,12 @@ async function lancer(): Promise<void> {
     const { fouet } = vue
     const tend = jeu.mouvement === 'fouet'
     const vole = jeu.mouvement === 'catapulte'
-    const bonMoment = reglages.grappins.fenetre / 2
-    const arrive = !tend && !vole && jeu.depuisRebord < bonMoment
+    const { enAvance, enRetard } = reglages.grappins
+    const arrive = !tend && !vole && jeu.depuisRebord < enRetard
     const but = tend || vole || arrive ? fouet : vue.bordVise
     const ou = but && camera.situer(but.x, but.y, but.z)
     const reste = arrive ? 0 : vole ? fouet.reste : null
-    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, bonMoment, tend ? fouet.charge : 0)
+    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, enAvance, tend ? fouet.charge : 0, vole && fouet.pret)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(vue.vitesse, mesures.dernier, dtReel)

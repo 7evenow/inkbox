@@ -70,6 +70,8 @@ export class Vue {
   barreVisee: PriseDeBarre | null = null
   /** Il court sur un mur, le long ou vers le haut. */
   surUnMur = false
+  /** Il court en encre, ou vole sur cet élan. */
+  liquide = false
   /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
   murProche: FaceDeMur | null = null
 
@@ -113,7 +115,8 @@ export class Vue {
     this.force = ordres.force
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
-    this.surUnMur = jeu.mouvement === 'course murale' || jeu.mouvement === 'grimpe'
+    this.surUnMur = ['course murale', 'grimpe', 'mur d’encre'].includes(jeu.mouvement)
+    this.liquide = jeu.liquide
     const manque = (1 - part) * PAS
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
     this.appui = jeu.appui

@@ -6,6 +6,7 @@ import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, type Piste } from './animations'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
+import { Posture } from './posture'
 import type { InfosGeste, Perso } from './perso'
 import type { Vue } from './vue'
 
@@ -61,6 +62,8 @@ const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 
 /** Dans l'animation du dash : le moment où il est à plat. Et le temps qu'il met à se redresser en sortant, en secondes. */
 const DASH = { plat: 0.5, duree: 0.24 }
+/** La course d'encre : ses jambes vont plus vite, puis ralentissent quand il s'envole. */
+const EN_ENCRE = { nom: 'Course encre', cadence: 1.45, enLAir: 0.4 }
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -79,6 +82,7 @@ export class Gestes {
   private readonly animations: Animations
   private readonly parkour: GestesDeParkour
   private readonly mains: Mains
+  private readonly posture = new Posture()
   private readonly infos: Record<string, InfosGeste>
   private readonly bascule = new THREE.Group()
   private readonly inclinaison = new THREE.Group()
@@ -129,7 +133,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', EN_ENCRE.nom, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
@@ -211,6 +215,7 @@ export class Gestes {
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (enParkour) this.suivreLeParkour()
+    else if (vue.liquide && vue.mouvement !== 'glissade') this.couler(vue, reglages, dt)
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
     else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
@@ -219,13 +224,14 @@ export class Gestes {
     if (!enParkour) this.sortirDuDash(dt)
     this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
-    this.tenu = lisser(this.tenu, enParkour ? 1 : 0, 14, dt)
+    this.tenu = lisser(this.tenu, enParkour || vue.mouvement === 'mur d’encre' ? 1 : 0, 14, dt)
     this.animations.poser(reglages.perso.fondu, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
+    this.posture.avancer(vue, dt)
     this.basculer(dt)
     this.bascule.parent!.updateMatrixWorld(true)
-    this.mains.avancer(vue.murProche, dt)
+    this.mains.avancer(vue.liquide ? null : vue.murProche, dt)
   }
 
   /** Le parkour a choisi la pose : la course reprendra du pied sur lequel il retombe. */
@@ -241,9 +247,29 @@ export class Gestes {
   /** Autour d'une barre, le corps tourne d'un bloc. Contre un mur, il s'en rapproche. */
   private basculer(dt: number): void {
     const { bascule, versLaGauche } = this.parkour
-    this.bascule.rotation.x = bascule
-    this.bascule.position.set(0, CENTRE * (1 - Math.cos(bascule)), -CENTRE * Math.sin(bascule))
+    const { quaternion, position } = this.bascule
+    // Tout tourne autour du milieu de son corps, qui reste où il est.
+    quaternion.setFromAxisAngle(A_GAUCHE, bascule).premultiply(this.posture.tour)
+    position.set(0, -CENTRE, 0).applyQuaternion(quaternion).add(this.posture.place)
+    position.y += CENTRE
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
+  }
+
+  /** En encre, il court couché sur sa vitesse, au sol, sur un mur et jusque dans les airs. */
+  private couler(vue: Vue, reglages: Reglages, dt: number): void {
+    const { nom, cadence, enLAir } = EN_ENCRE
+    const piste = this.piste(nom)
+    const porte = vue.auSol || vue.surUnMur
+    this.vole = false
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+    const rythme = porte ? Math.min(reglages.perso.cadence, Math.hypot(vue.vitesse, vue.vy) / this.infos[nom]!.vitesse) : enLAir
+    const avant = this.phase
+    this.phase = (avant + (cadence * rythme * dt) / piste.duree) % 1
+    this.pose = porte && Math.floor(avant * 2) !== Math.floor(this.phase * 2)
+    piste.but = 1
+    piste.place = this.phase
+    // Un second saut garde sa figure.
+    if (!porte) this.tourner(dt)
   }
 
   private courir(vue: Vue, reglages: Reglages, dt: number): void {
@@ -486,3 +512,5 @@ export class Gestes {
     return this.animations.piste(nom)
   }
 }
+
+const A_GAUCHE = new THREE.Vector3(1, 0, 0)

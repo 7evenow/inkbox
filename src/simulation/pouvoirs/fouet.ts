@@ -1,6 +1,6 @@
 import { approcher, palier } from '../../commun/maths'
 import { MARCHE, MARCHE_EN_LAIR, RAYON } from '../corps'
-import type { GenreDElan, Jeu } from '../jeu'
+import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { type Bord, chercherUnBord } from './bord'
 
@@ -36,15 +36,12 @@ export interface Fouet extends Bord {
   pousseZ: number
   /** Espace est tombé au bon moment : il repartira du bord. */
   pret: boolean
-  /** Comment il en repartirait, selon l'angle de son arrivée. `aGauche` : il longe un bord qui est à sa gauche. */
-  elan: GenreDElan
-  aGauche: boolean
 }
 
 export const sansFouet = (): Fouet => ({
   ...{ genre: 'bord', x: 0, y: 0, z: 0, nx: 0, nz: 1, piedsX: 0, piedsY: 0, piedsZ: 0 },
   ...{ cote: 1, coup: 0, charge: 0, fait: 0, reste: Infinity, duree: 1, frein: 1, pese: 0 },
-  ...{ bloque: 0, pousseX: 0, pousseZ: 0, pret: false, elan: 'pieds', aGauche: true },
+  ...{ bloque: 0, pousseX: 0, pousseZ: 0, pret: false },
 })
 
 /**

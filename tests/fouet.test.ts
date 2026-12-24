@@ -66,8 +66,8 @@ describe('le fouet', () => {
     }
   })
 
-  it('Espace au bon moment le propulse, juste avant comme juste après', () => {
-    for (const reste of [0.12, 0.03, null]) {
+  it('Espace au bon moment le propulse, un peu avant comme juste après', () => {
+    for (const reste of [0.36, 0.12, 0.03, null]) {
       const robot = devant(8, 0.55, immeuble(12, 9))
       const { corps, jeu } = robot
       fouetter(robot)
@@ -75,7 +75,7 @@ describe('le fouet', () => {
       else {
         partir(robot)
         robot.jusqua(() => jeu.mouvement !== 'catapulte')
-        robot.jouer(0.07)
+        robot.jouer(0.15)
         jeu.demanderSaut()
       }
       robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'propulsion'), 1)
@@ -84,35 +84,6 @@ describe('le fouet', () => {
       robot.jusqua(() => corps.vy <= 0, 3)
       expect(corps.y - depart).toBeGreaterThan(3.5)
       expect(jeu.sautsEnLAir).toBe(1)
-    }
-  })
-
-  it('repart du bord autrement selon l’angle : les pieds, les mains, un saut de l’ange, ou une main sur le côté', () => {
-    const [bord, haut] = [6, 12]
-    const departs = [
-      { x: 0, y: 9, z: -8, elan: 'pieds' },
-      { x: 0, y: 2, z: -2, elan: 'mains' },
-      { x: 0, y: 20, z: -8, elan: 'ange' },
-      { x: 9, y: 11, z: 3.5, elan: 'cote', aGauche: true },
-      { x: -9, y: 11, z: 3.5, elan: 'cote', aGauche: false },
-    ]
-    for (const { x, y, z, elan, aGauche } of departs) {
-      const robot = devant(0, 0, immeuble(bord, haut))
-      const { corps, jeu } = robot
-      const vers = Math.atan2(-x, bord - z)
-      corps.placer(x, y, z, vers)
-      corps.quitterLeSol()
-      jeu.diriger(Math.sin(vers), Math.cos(vers))
-      jeu.regarder(vers, Math.atan2(haut - y - 1.4, Math.hypot(x, bord - z)))
-      fouetter(robot)
-      partir(robot)
-      presserA(robot, 0.05)
-      const vus = () => jeu.relever().find(({ nom }) => nom === 'propulsion')
-      let vu = vus()
-      robot.jusqua(() => (vu = vus()) !== undefined, 1)
-      expect(vu, `depuis ${x}, ${y}, ${z}`).toEqual({ nom: 'propulsion', elan })
-      if (aGauche !== undefined) expect(jeu.fouet.aGauche).toBe(aGauche)
-      expect(corps.vy).toBeGreaterThan(10)
     }
   })
 

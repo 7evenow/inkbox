@@ -73,6 +73,8 @@ export class Poussiere {
   }
 
   reagir(evenement: Evenement, vue: Vue): void {
+    // En encre, il éclabousse à la place.
+    if (vue.liquide && ['saut', 'second saut', 'reception'].includes(evenement.nom)) return
     switch (evenement.nom) {
       case 'saut': {
         const bonds = Math.min(4, evenement.bonds)
@@ -112,6 +114,8 @@ export class Poussiere {
 
   /** Un pied vient de se poser. */
   poserUnPied(vue: Vue): void {
+    // En encre, ses pas éclaboussent au lieu de soulever de la poussière.
+    if (vue.liquide) return
     if (vue.surUnMur) this.surLeMur(vue, 1, 0.5, 0.085, 0.22)
     else if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
   }

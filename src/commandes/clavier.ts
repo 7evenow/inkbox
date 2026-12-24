@@ -18,6 +18,8 @@ const ACTIONS: Record<string, Action> = {
   ControlRight: 'glisse',
   KeyC: 'glisse',
   KeyE: 'fouet',
+  ShiftLeft: 'encre',
+  ShiftRight: 'encre',
   Tab: 'menu',
   Escape: 'menu',
 }
@@ -79,6 +81,10 @@ export class Clavier {
     return this.enfoncees.has('KeyE')
   }
 
+  get encreGardee(): boolean {
+    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight')
+  }
+
   private get ctrl(): boolean {
     return this.enfoncees.has('ControlLeft') || this.enfoncees.has('ControlRight')
   }
@@ -91,7 +97,7 @@ export class Clavier {
     const { code } = evenement
     if (code in DIRECTIONS || code === 'Space' || code.startsWith('Control')) return false
     if (this.libre) return true
-    if (/^(Key|Digit|Numpad)/.test(code) && !evenement.shiftKey) evenement.preventDefault()
+    if (/^(Key|Digit|Numpad)/.test(code)) evenement.preventDefault()
     return false
   }
 

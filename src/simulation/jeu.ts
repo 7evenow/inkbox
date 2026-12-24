@@ -34,12 +34,11 @@ export interface Ordres {
   sautGarde: boolean
   glisseGarde: boolean
   fouetGarde: boolean
+  encreGardee: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
 export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée'
-/** Ce qui le propulse du bord : ses pieds, ses deux mains, un saut de l'ange, ou une main en passant sur le côté. */
-export type GenreDElan = 'pieds' | 'mains' | 'ange' | 'cote'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
@@ -59,6 +58,8 @@ export type Evenement =
   /** Une barre ou un poteau le lance. */
   | { nom: 'lancer' }
   | { nom: 'dash' }
+  /** Il se change en encre pour courir, puis redevient lui-même. */
+  | { nom: 'course d’encre'; genre: 'départ' | 'mur' | 'envol' | 'fin' }
   /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée. */
   | { nom: 'fouet'; genre: GenreDeGrappin }
   /** E gardé : il tend encore, cran après cran. `force` : de 0 à 1. */
@@ -66,7 +67,7 @@ export type Evenement =
   /** Son fouet l'envoie vers le bord. `force` : de 0 à 1, combien il l'a tendu en plus. `duSol` : il avait les pieds par terre. */
   | { nom: 'catapulte'; force: number; duSol: boolean }
   /** Il repart d'un bord, plus haut et plus vite. */
-  | { nom: 'propulsion'; elan: GenreDElan }
+  | { nom: 'propulsion' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -78,7 +79,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -98,6 +99,8 @@ export class Jeu {
   fouetDemande = 0
   depuisRebord = Infinity
   readonly encre = new Encre()
+  /** Il court en encre. Il le reste en l'air, tant que Maj est gardé. */
+  liquide = false
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
   /** Temps depuis qu'il a touché le sol, et à quelle vitesse il l'a touché. */
@@ -129,6 +132,8 @@ export class Jeu {
   /** La dernière barre ou le dernier poteau, et depuis combien de temps il l'a lâché. */
   priseLachee: object | null = null
   depuisLacher = Infinity
+  /** Temps passé sur un mur, en encre, sans rien demander. */
+  sansDirection = 0
   /** Temps restant pendant lequel il file droit, sans pouvoir se diriger. */
   verrou = 0
   private verrouMin = 0
@@ -199,6 +204,7 @@ export class Jeu {
     const suivant = this.actuel.avancer(this, PAS)
     if (suivant) this.lancer(trouver(suivant))
     if (!this.actuel.bas) this.corps.seRelever(this.terrain)
+    this.suivreLEncre()
     this.suivreLeVol(auSol)
     this.laisserRevenirLEncre()
     this.temps += PAS
@@ -286,6 +292,7 @@ export class Jeu {
     this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = this.depuisRebord = Infinity
     this.priseLachee = null
     this.verrou = 0
+    this.liquide = false
     this.toucherLeSol()
     this.lancer(course)
     this.signaler({ nom: 'retour' })
@@ -318,6 +325,14 @@ export class Jeu {
     this.murCouru = this.murGrimpe = this.murDuSaut = null
     this.rebondit = false
     this.encre.toucherLeSol()
+  }
+
+  /** Il se change en encre en courant, et redevient lui-même dès que Maj est lâché, ou quand il s'arrête au sol. */
+  private suivreLEncre(): void {
+    const liquide = this.ordres.encreGardee && (this.actuel.encre === true || (this.liquide && !(this.corps.auSol && this.ordres.force === 0)))
+    if (liquide === this.liquide) return
+    this.liquide = liquide
+    this.signaler({ nom: 'course d’encre', genre: liquide ? 'départ' : 'fin' })
   }
 
   private suivreLeVerrou(): void {

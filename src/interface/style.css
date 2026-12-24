@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #releve) {
   visibility: hidden;
 }
 
@@ -140,6 +140,7 @@ kbd {
 #glisser,
 #dasher,
 #fouetter,
+#encrer,
 #manche {
   display: none;
   user-select: none;
@@ -202,6 +203,21 @@ kbd {
   touch-action: none;
 }
 
+/* Au-dessus du saut, à droite du dash. Noir, comme l'encre qu'il devient : on le garde sous le pouce en regardant autour. */
+#encrer {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) - 8px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 126px);
+  width: 74px;
+  height: 74px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--encre);
+  color: var(--papier);
+  font: 14px/1 var(--titre);
+  touch-action: none;
+}
+
 /* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
@@ -218,10 +234,16 @@ kbd {
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
 }
 
+.regle #encrer {
+  right: calc(var(--pris-droite) + var(--bord) + 101px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
+}
+
 #sauter:active,
 #glisser:active,
 #dasher:active,
-#fouetter:active {
+#fouetter:active,
+#encrer:active {
   transform: scale(0.93);
 }
 
@@ -255,6 +277,7 @@ kbd {
   #glisser,
   #dasher,
   #fouetter,
+  #encrer,
   #manche {
     display: block;
   }
@@ -313,6 +336,10 @@ kbd {
 
 .visee.maintenant b {
   border-color: var(--jaune);
+}
+
+.visee.retenu b {
+  background: rgb(255 207 58 / 0.55);
 }
 
 .a-l-accueil .visee {
@@ -869,7 +896,8 @@ kbd {
   color: var(--discret);
 }
 
-.aux-doigts {
+.aux-doigts,
+dl.a-la-manette {
   display: none;
 }
 
@@ -947,6 +975,14 @@ kbd {
     row-gap: 4px;
     line-height: 1.3;
   }
+}
+
+#accueil.a-la-manette dl.commandes {
+  display: none;
+}
+
+#accueil.a-la-manette dl.a-la-manette {
+  display: grid;
 }
 
 /* Écran en hauteur : les panneaux passent en bas, le jeu reste visible au-dessus. */

@@ -4,7 +4,7 @@ import { Manette } from './manette'
 import { Souris } from './souris'
 
 /** Les gestes ponctuels, quelle que soit la commande qui les déclenche. */
-export type Action = 'saut' | 'glisse' | 'dash' | 'fouet' | 'menu' | 'retour' | 'capuche' | 'son'
+export type Action = 'saut' | 'glisse' | 'dash' | 'fouet' | 'encre' | 'menu' | 'retour' | 'capuche' | 'son'
 
 /** Exécute une action. Renvoie faux si le jeu n'en fait rien : la touche garde alors son rôle dans la page. */
 export type Agir = (action: Action) => boolean
@@ -17,6 +17,7 @@ export interface Demande {
   sautGarde: boolean
   glisseGarde: boolean
   fouetGarde: boolean
+  encreGardee: boolean
   /** Regard depuis la dernière image, en radians : vers la gauche, vers le haut de la caméra. */
   lacet: number
   tangage: number
@@ -30,6 +31,7 @@ export interface ElementsDeJeu {
   boutonGlisse: HTMLElement
   boutonDash: HTMLElement
   boutonFouet: HTMLElement
+  boutonEncre: HTMLElement
   manche: HTMLElement
 }
 
@@ -69,6 +71,7 @@ export class Commandes {
       sautGarde: sources.some((source) => source.sautGarde),
       glisseGarde: sources.some((source) => source.glisseGarde),
       fouetGarde: sources.some((source) => source.fouetGarde),
+      encreGardee: sources.some((source) => source.encreGardee),
       lacet: regards.reduce((somme, regard) => somme + regard.lacet, 0) * sensibilite,
       tangage: regards.reduce((somme, regard) => somme + regard.tangage, 0) * sensibilite,
     }

@@ -21,6 +21,7 @@ export class Son {
   private atelier: Atelier | null = null
   private vent: ReturnType<Atelier['boucle']> | null = null
   private frottement: ReturnType<Atelier['boucle']> | null = null
+  private courant: ReturnType<Atelier['boucle']> | null = null
   /** Force donnée aux pas dans les réglages. */
   private pas = 1
   private mouvement = ''
@@ -33,6 +34,7 @@ export class Son {
     this.atelier = new Atelier(contexte)
     this.vent = this.atelier.boucle(0.7)
     this.frottement = this.atelier.boucle(0.9)
+    this.courant = this.atelier.boucle(3)
   }
 
   reagir(evenement: Evenement): void {
@@ -124,6 +126,23 @@ export class Son {
         atelier.souffle({ de: 340, vers: 3400, duree: 0.42, force: 0.9, finesse: 0.7 })
         atelier.note({ de: 660, vers: 990, duree: 0.24, force: 0.16, onde: 'triangle' })
         break
+      case 'course d’encre':
+        if (evenement.genre === 'fin') {
+          // L'encre retombe, et il reprend corps.
+          atelier.souffle({ de: 1900, vers: 380, duree: 0.2, force: 0.5, finesse: 0.8 })
+          atelier.note({ de: 420, vers: 170, duree: 0.12, force: 0.12 })
+        } else if (evenement.genre === 'mur') {
+          // Une éclaboussure à plat contre le mur.
+          atelier.souffle({ de: 2400, vers: 700, duree: 0.1, force: 0.8, finesse: 0.7 })
+          atelier.note({ de: 160, vers: 60, duree: 0.13, force: 0.32 })
+        } else if (evenement.genre === 'envol') atelier.souffle({ de: 700, vers: 3000, duree: 0.4, force: 0.75, finesse: 0.7 })
+        else {
+          // Il se liquéfie d'un coup, et file.
+          atelier.note({ de: 92, vers: 48, duree: 0.24, force: 0.36 })
+          atelier.note({ de: 240, vers: 760, duree: 0.12, force: 0.16 })
+          atelier.souffle({ de: 380, vers: 3200, duree: 0.34, force: 0.85, finesse: 0.7 })
+        }
+        break
       case 'encre':
         // Une goutte tombe dans la réserve.
         atelier.note({ de: 520, vers: 1180, duree: 0.07, force: 0.16 })
@@ -156,6 +175,10 @@ export class Son {
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
     this.frottement!(glisse * 0.42 + contreUnMur * 0.24, contreUnMur > 0 ? 700 : 900 + vue.vitesse * 110)
+
+    // L'encre qui file : un bouillonnement plus aigu quand il monte.
+    const coule = vue.liquide ? palier(3, 20, vitesse) : 0
+    this.courant!(coule * 0.3, 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()
     this.mouvement = vue.mouvement

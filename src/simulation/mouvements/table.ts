@@ -1,4 +1,5 @@
 import { catapulte, propulsion } from '../pouvoirs/catapulte'
+import { courseDEncre, murDEncre } from '../pouvoirs/course-encre'
 import { dash } from '../pouvoirs/dash'
 import { fouet } from '../pouvoirs/fouet'
 import { accroupi } from './accroupi'
@@ -37,6 +38,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   sautDeChat,
   franchir,
   monter,
+  murDEncre,
   hisser,
   barre,
   poteau,
@@ -54,6 +56,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   roulade,
   glissade,
   accroupi,
+  courseDEncre,
   demiTour,
   course,
 ]

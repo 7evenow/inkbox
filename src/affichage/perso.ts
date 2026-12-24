@@ -37,6 +37,9 @@ export const uniformesFondu = {
   uNoirceur: { value: 0 },
   uVide: { value: 0 },
   uSens: { value: new THREE.Vector3(0, 0, 1) },
+  /** Il court en encre : de 0 à 1, et le milieu de son corps. */
+  uCourant: { value: 0 },
+  uMilieu: { value: new THREE.Vector3() },
 }
 export const NOMBRE_TEINTES = NOMS.length
 

@@ -1,4 +1,4 @@
-import { suivreLeTrajet } from '../trajet'
+import { MONTEE_EN_ENCRE, suivreLeTrajet } from '../trajet'
 import type { Mouvement } from './contrat'
 import { tracerLePlongeon } from './obstacles'
 
@@ -21,8 +21,9 @@ export const sautDeChat: Mouvement = {
     jeu.signaler({ nom: 'obstacle', genre: 'plongeon' })
   },
 
-  avancer({ corps, trajet }, dt) {
-    if (!suivreLeTrajet(corps, trajet, dt)) return null
+  avancer(jeu, dt) {
+    const { corps, trajet } = jeu
+    if (!suivreLeTrajet(corps, trajet, dt, jeu.liquide ? MONTEE_EN_ENCRE : undefined)) return null
     corps.vy = DETENTE
     return 'envol'
   },
