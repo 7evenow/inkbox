@@ -69,7 +69,11 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - les mannequins en colère se couvrent une fois sur quatre (« Ils se couvrent » dans « Combat »). Le coup gardé ouvre leur garde, et le coup suivant finit. Au bout de trois coups parés, ils ripostent : une esquive parfaite marche donc aussi ;
   - projetés contre un mur, ils s'y écrasent et glissent jusqu'au sol. Lancés au fouet, ils renversent les autres.
   - Animations : `sources-perso/combat/animations_coups.py`. « Salto » est déjà le nom de la figure du second saut : le coup s'appelle « Salto marteau ».
-- **Ensuite, un par un** (Théo a dit oui aux deux premiers) : tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
+- **En cours : ses deux formes** (24 décembre). Aux tirs d'encre, il a préféré « un truc a la prototype » : « modifier des partie de sont corp pour gagner des abilite ou maniere de ce battre ». Puis, avec deux images : « un bras lame comme ca, des tentacules pour la distance pour commencer ». Références : le bras lame du jeu Prototype (grand croissant, fil clair, chairs tressées, épines) et des bras changés en faisceaux de fibres qui fouettent, piquent et attrapent.
+  - Fait : l'allure des deux formes (`src/affichage/formes/`) et dix animations (`sources-perso/combat/animations_formes.py`), montrées en vidéo (`/mnt/project-files/combat/animations-formes-v1.mp4`). Pas encore branché dans le jeu, ni dans `perso.glb` : on attend son avis.
+  - Rien n'est dans le modèle : la lame et les fibres se dessinent à chaque image à partir de ses os, et suivent son bras avec du retard (`traine.ts`). C'est ce retard qui fait plier la lame et claquer les tentacules. `uSansBras` cache le bras qu'elles remplacent.
+  - Proposé, à confirmer dans le jeu : une touche pour changer de forme (A au clavier, Y à la manette), les mêmes touches pour frapper, une forme consomme de l'encre et frapper en rend.
+- **Ensuite** : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
 

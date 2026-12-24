@@ -28,11 +28,14 @@ float filet(vec3 p) {
   return filetFixe(q);
 }
 
+in vec4 vMembre;
+uniform vec2 uSansBras;  // jusqu'où chaque bras a laissé place à une forme d'encre, en mètres depuis le poignet : le gauche, le droit
 uniform float uSol;  // sous ses jambes éclatées, rien ne se voit
 
 /** Troue ce qui a déjà disparu. */
 void fondre(vec3 p) {
   if (p.y < uSol) discard;
+  if (vMembre.w < 15. && (vMembre.w > 5. ? vMembre.w - 10. < uSansBras.y : vMembre.w < uSansBras.x)) discard;
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
 }
 
@@ -43,7 +46,6 @@ vec3 encrer(vec3 teinte, vec3 p) {
   return mix(teinte, vec3(.085, .07, .115), smoothstep(tache - .08, tache + .08, uNoirceur * 1.16 - .08));
 }
 
-in vec4 vMembre;
 uniform vec2 uManche;   // jusqu'où l'encre est montée sur chaque bras, en mètres depuis le poignet : le gauche, le droit
 uniform float uJambes;  // la même chose sur ses jambes, en mètres depuis la semelle
 uniform float uCoule;   // le temps, pour qu'elle vive
