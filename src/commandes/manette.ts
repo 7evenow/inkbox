@@ -23,6 +23,7 @@ export class Manette {
   sautGarde = false
   glisseGarde = false
   mecheGardee = false
+  fouetGarde = false
   regard = { lacet: 0, tangage: 0 }
   private readonly appuyes = new Set<number>()
 
@@ -38,6 +39,7 @@ export class Manette {
     this.sautGarde = manette?.buttons[0]?.pressed ?? false
     this.glisseGarde = manette?.buttons[1]?.pressed ?? false
     this.mecheGardee = manette?.buttons[7]?.pressed ?? false
+    this.fouetGarde = manette?.buttons[3]?.pressed ?? false
     for (const { numero, action } of BOUTONS) {
       if (!manette?.buttons[numero]?.pressed) this.appuyes.delete(numero)
       else if (!this.appuyes.has(numero)) {

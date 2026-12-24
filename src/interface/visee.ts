@@ -13,14 +13,16 @@ export class Visee {
   /**
    * `ou` : sa place dans la page, en pixels, ou null si elle ne se voit pas.
    * `reste` : le temps avant d'arriver sur le bord, ou null s'il n'est pas parti. `avant` : à partir de quand Espace compte.
+   * `charge` : de 0 à 1, combien il tend son fouet. L'anneau s'ouvre, puis se referme pendant le vol.
    */
-  montrer(ou: { x: number; y: number } | null, reste: number | null, avant: number): void {
+  montrer(ou: { x: number; y: number } | null, reste: number | null, avant: number, charge: number): void {
     const { classList, style } = this.racine
     classList.toggle('visible', ou !== null)
-    classList.toggle('file', reste !== null)
+    classList.toggle('file', reste !== null || charge > 0)
     classList.toggle('maintenant', reste !== null && reste < avant)
     if (ou) style.transform = `translate(${ou.x.toFixed(1)}px, ${ou.y.toFixed(1)}px)`
-    if (reste !== null) this.anneau.style.inset = `${-Math.min(LARGE_MAX, RAYON + reste * PAR_SECONDE).toFixed(1)}px`
+    const rayon = reste !== null ? RAYON + reste * PAR_SECONDE : RAYON + (LARGE_MAX - RAYON) * charge
+    this.anneau.style.inset = `${-Math.min(LARGE_MAX, rayon).toFixed(1)}px`
   }
 
   /** Il est reparti au bon moment : elle éclate là où elle était, pendant que la vraie passe au bord suivant. */

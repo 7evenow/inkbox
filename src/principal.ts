@@ -138,7 +138,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, mecheGardee: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, mecheGardee: false, fouetGarde: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
@@ -147,9 +147,14 @@ async function lancer(): Promise<void> {
     const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
     reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
     // La marque sur le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
-    const but = jeu.mouvement === 'fouet' || jeu.depuisRebord < reglages.grappins.fenetre / 2 ? vue.fouet : vue.bordVise
+    const { fouet } = vue
+    const tient = jeu.mouvement === 'fouet'
+    const bonMoment = reglages.grappins.fenetre / 2
+    const arrive = !tient && jeu.depuisRebord < bonMoment
+    const but = tient || arrive ? fouet : vue.bordVise
     const ou = but && camera.situer(but.x, but.y, but.z)
-    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, but === vue.fouet ? (jeu.mouvement === 'fouet' ? vue.fouet.reste : 0) : null, reglages.grappins.fenetre / 2)
+    const reste = arrive ? 0 : tient && fouet.etape === 'file' ? fouet.reste : null
+    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, bonMoment, tient && reste === null ? fouet.charge : 0)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(vue.vitesse, mesures.dernier, dtReel)

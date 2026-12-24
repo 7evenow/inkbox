@@ -62,6 +62,7 @@ export class Doigts {
     this.brancher(boutonMeche, 'mèche', agir)
     this.brancher(boutonFouet, 'fouet', agir)
     this.regarderDepuis(boutonMeche)
+    this.regarderDepuis(boutonFouet)
   }
 
   get sautGarde(): boolean {
@@ -74,6 +75,10 @@ export class Doigts {
 
   get mecheGardee(): boolean {
     return this.gardes.has('mèche')
+  }
+
+  get fouetGarde(): boolean {
+    return this.gardes.has('fouet')
   }
 
   /** Le mouvement du regard depuis la dernière image. */

@@ -158,8 +158,9 @@ export class Camera {
     this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), 15, dt)
     this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
-    // Dans les grandes chutes, elle anticipe pour ne pas se laisser distancer.
-    const chute = vue.auSol ? 0 : palier(9, 16, -vue.vy)
+    // Dans les grandes chutes, ou emportée par le fouet avec lui, elle anticipe pour ne pas se laisser distancer.
+    const emporte = vue.mouvement === 'fouet' && vue.fouet.etape === 'file'
+    const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
@@ -185,7 +186,9 @@ export class Camera {
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
     const dashe = vue.mouvement === 'dash'
-    this.coup = lisser(this.coup, dashe ? 1 : 0, dashe ? 24 : 6, dt)
+    // Tant qu'il tend son fouet, l'image se resserre. Elle s'ouvre quand il part.
+    const tendu = vue.mouvement === 'fouet' && vue.fouet.etape === 'tendu' ? vue.fouet.charge : 0
+    this.coup = lisser(this.coup, dashe ? 1 : -tendu, dashe ? 24 : 6, dt)
     this.oeil.fov = this.champ + COUP_DU_DASH * this.coup
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)

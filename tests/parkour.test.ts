@@ -431,6 +431,7 @@ describe('la boucle', () => {
         const meche = Math.sin(temps * 0.9 + numero * 3) > 0.7
         if (meche && !jeu.ordres.mecheGardee) jeu.demanderMeche()
         jeu.ordres.mecheGardee = meche
+        jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
         vus.add(jeu.mouvement)
@@ -443,7 +444,7 @@ describe('la boucle', () => {
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.
         const sousLeSol = corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
-        if (!(vitesse < 45) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
+        if (!(vitesse < 60) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }
     expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])

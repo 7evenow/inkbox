@@ -9,7 +9,7 @@ import { CHERCHE, type Vue } from './vue'
 
 /** Les animations du parkour. Celles qui ont un côté existent aussi en miroir. */
 const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache', 'Propulsion']
-const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Balancier', 'Pendu', 'Traction']
+const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Balancier', 'Pendu', 'Tendre', "Tendre en l'air", 'Catapulte']
 export const DU_PARKOUR = [...SEULES, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
 
 /** Plus bas que ça, il enjambe l'obstacle sans y poser la main. */
@@ -32,8 +32,10 @@ const [PENDU, EN_BALANCE] = [0.15, 0.4]
 const [SUIT_LA_CORDE, FOUETTE] = [11, 13]
 /** Vitesse à laquelle il s'aligne sur la barre qu'il attrape, puis se redresse après l'avoir lâchée. */
 const [ALIGNE, REDRESSE, REDRESSE_AU_SOL] = [14, 6, 16]
-/** Tiré par son fouet, son corps s'aligne à cette vitesse, tant qu'il est plus loin que ça. */
-const [SUIT_LE_FOUET, TOUT_PRES] = [16, 2]
+/** Emporté par son fouet, il se jette en avant dans le sens de son vol, puis se redresse avant d'arriver. */
+const [SUIT_LE_FOUET, SE_JETTE] = [20, 0.62]
+/** Dans « Tendre » : le coup de bras est donné à ce moment-là. Le reste le montre qui tend toujours plus. */
+const COUP_DE_BRAS = 0.4
 /** Propulsé, il est déjà en train de pousser. Puis il s'ouvre, et se rassemble en ce temps-là, en secondes. */
 const PROPULSE = { debut: 0.1, duree: 0.85 }
 
@@ -69,6 +71,8 @@ export class GestesDeParkour {
   versLaGauche = 0
   /** Un pied vient de se poser sur un mur. */
   piedPose = false
+  /** De 0 à 1 : la force qu'il met à tendre son fouet. */
+  effort = 0
   /** Le pied sur lequel il retombe. */
   retombe: Cote = 'D'
   private miroir = false
@@ -128,9 +132,10 @@ export class GestesDeParkour {
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
     if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
     else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
-    else if (vue.mouvement === 'fouet') this.filerVersLeBord(vue, dt)
+    else if (vue.mouvement === 'fouet' && vue.fouet.etape === 'file') this.filerVersLeBord(vue, dt)
     else if (vue.mouvement !== 'mèche') this.bascule *= Math.exp(-(vue.auSol ? REDRESSE_AU_SOL : REDRESSE) * dt)
     this.suivreLaCorde(vue, dt)
+    this.effort = vue.mouvement === 'fouet' && vue.fouet.etape === 'tendu' ? vue.fouet.charge : 0
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
     return aLui
@@ -186,7 +191,7 @@ export class GestesDeParkour {
         this.fouetter(vue, dt)
         return true
       case 'fouet':
-        this.seul(cote('Traction', vue.fouet.cote < 0)).boucler(dt)
+        this.tirer(vue)
         return true
       case 'poteau':
         this.tourner(vue, dt)
@@ -301,11 +306,15 @@ export class GestesDeParkour {
     this.roulis = lisser(this.roulis, borner(penche, -0.6, 0.6), SUIT_LA_CORDE, dt)
   }
 
-  /** Il file de tout son long vers ce que tient son fouet. */
-  private filerVersLeBord({ fouet, cap, x, y, z }: Vue, dt: number): void {
-    const [ex, ey, ez] = [fouet.x - x, fouet.y - y - CENTRE, fouet.z - z]
-    if (Math.hypot(ex, ey, ez) < TOUT_PRES) return
-    this.bascule = lisser(this.bascule, Math.atan2(ex * Math.sin(cap) + ez * Math.cos(cap), ey), SUIT_LE_FOUET, dt)
+  /** Un coup de bras, puis il tend de tout son poids. Quand l'élastique lâche, il est arraché, la poitrine d'abord. */
+  private tirer({ auSol, fouet: { etape, cote: sens, coup, charge, fait } }: Vue): void {
+    const nom = etape === 'file' ? 'Catapulte' : auSol ? 'Tendre' : "Tendre en l'air"
+    this.retombe = sens > 0 ? 'D' : 'G'
+    this.seul(cote(nom, sens < 0)).place = nom === 'Catapulte' ? fait : nom === 'Tendre' ? melanger(coup * COUP_DE_BRAS, 1, charge) : coup
+  }
+
+  private filerVersLeBord({ fouet: { fait }, vitesse, vy }: Vue, dt: number): void {
+    this.bascule = lisser(this.bascule, Math.atan2(vitesse, vy) * SE_JETTE * (1 - palier(0.25, 0.85, fait)), SUIT_LE_FOUET, dt)
   }
 
   /** Ramassé derrière, grand ouvert en bas, les jambes jetées devant : son corps suit le balancier. */

@@ -72,6 +72,7 @@ export class Partie {
     jeu.ordres.sautGarde = demande.sautGarde
     jeu.ordres.glisseGarde = demande.glisseGarde
     jeu.ordres.mecheGardee = demande.mecheGardee
+    jeu.ordres.fouetGarde = demande.fouetGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)

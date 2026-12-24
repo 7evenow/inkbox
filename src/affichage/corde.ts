@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { melanger, palier } from '../commun/maths'
+import { lisser, melanger, palier } from '../commun/maths'
 import type { Evenement, GenreDeGrappin } from '../simulation/jeu'
 import { FormeVive } from './forme-vive'
 import type { Gouttes } from './gouttes'
@@ -18,6 +18,16 @@ const [ALLER, RETOUR] = [0.09, 0.2]
 /** En partant, elle ondule, puis se tend. En revenant, elle claque. */
 const [ONDE_ALLER, ONDE_RETOUR] = [0.55, 0.9]
 
+/** Un élastique : tendu, il s'affine et vibre. Détendu, il s'épaissit et ondule. */
+const [AFFINE, EPAISSIT, VIBRE, MOLLE] = [0.5, 0.7, 0.035, 0.32]
+
+/** Vivacité avec laquelle il se tend et se détend. */
+const TENSION = 30
+
+function tensionDuFouet({ fouet: { etape, coup, charge, fait } }: Vue): number {
+  return etape === 'tendu' ? melanger(0.5 * coup, 1, charge) : -palier(0, 0.5, fait)
+}
+
 /** Ce qui change de la mèche au fouet. */
 interface Modele {
   nom: 'mèche' | 'fouet'
@@ -29,10 +39,12 @@ interface Modele {
   vide: { devant: number; haut: number }
   /** Ce qu'elle tient, et de quel côté elle est partie. Sans direction, ce n'est pas une surface à tacher. */
   lire(vue: Vue): { x: number; y: number; z: number; nx: number; ny: number; nz: number; cote: number }
+  /** De -1 à 1 : molle, au repos, tendue à fond. */
+  tension(vue: Vue): number
 }
 
-export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde }
-export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }) }
+export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde, tension: () => 0 }
+export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }), tension: tensionDuFouet }
 
 /** Une corde d'encre : elle jaillit, ondule, se colle, puis revient en claquant. */
 export class CordeDEncre {
@@ -44,6 +56,7 @@ export class CordeDEncre {
   private gauche = true
   /** Là où elle est collée. */
   private readonly bout = new THREE.Vector3()
+  private tension = 0
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
 
   constructor(
@@ -97,6 +110,7 @@ export class CordeDEncre {
     this.age += dt
     if (this.etat === 'revient' && this.age > RETOUR) this.etat = 'cachée'
     if (this.etat === 'cachée') return this.forme.montrer(0)
+    this.tension = lisser(this.tension, this.etat === 'tenue' ? this.modele.tension(vue) : -0.5, TENSION, dt)
     this.tracer()
     this.epaissir()
     this.forme.montrer((ANNEAUX - 1) * COTES * 2, true)
@@ -128,10 +142,11 @@ export class CordeDEncre {
         continue
       }
       const s = (a - DANS_LES_MAINS) / (ANNEAUX - 1 - DANS_LES_MAINS)
-      const force = onde * Math.sin(Math.PI * s) * Math.min(1, longueur / 6)
+      const ventre = Math.sin(Math.PI * s) * Math.min(1, longueur / 6)
+      const force = (onde + (tenue ? MOLLE * Math.max(0, -this.tension) : 0)) * ventre
       point.lerpVectors(MAIN, BOUT, s)
       point.addScaledVector(COTE, Math.sin(s * 15 - age * 42) * force)
-      point.addScaledVector(DESSUS, Math.cos(s * 12 - age * 36) * force)
+      point.addScaledVector(DESSUS, Math.cos(s * 12 - age * 36) * force + Math.sin(age * 190) * VIBRE * Math.max(0, this.tension) * ventre)
     }
   }
 
@@ -139,12 +154,13 @@ export class CordeDEncre {
     const { points } = this
     const { positions, normales } = this.forme
     const colle = this.etat === 'tenue' ? palier(ALLER * 0.7, ALLER * 1.4, this.age) : 0
+    const elastique = 1 - AFFINE * Math.max(0, this.tension) + EPAISSIT * Math.max(0, -this.tension)
     let place = 0
     points.forEach((point, a) => {
       enTravers(points[Math.max(0, a - 1)]!, points[Math.min(ANNEAUX - 1, a + 1)]!)
       const reste = (ANNEAUX - 1 - a) / (ANNEAUX - 1)
       // Fine à la racine, elle finit en pointe, ou s'étale sur ce qu'elle tient.
-      const fine = RAYON * melanger(0.6, 1, Math.min(1, a / DANS_LES_MAINS)) * (colle > 0 ? 1 : Math.min(1, reste * 6))
+      const fine = RAYON * elastique * melanger(0.6, 1, Math.min(1, a / DANS_LES_MAINS)) * (colle > 0 ? 1 : Math.min(1, reste * 6))
       const rayon = fine + (PIED - RAYON) * colle * Math.max(0, 1 - reste * 22) ** 2
       for (let c = 0; c < COTES; c++) {
         const angle = (c / COTES) * Math.PI * 2

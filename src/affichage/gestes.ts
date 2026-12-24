@@ -164,6 +164,10 @@ export class Gestes {
       case 'glissade':
         this.vitesseTasse += 1.5
         break
+      case 'catapulte':
+        this.vitesseTasse -= melanger(ETIREMENT.simple, 1.5 * ETIREMENT.super, evenement.force)
+        this.depuisFigure = Infinity
+        break
       case 'propulsion':
         this.vitesseTasse -= ETIREMENT.super
         this.depuisFigure = Infinity
@@ -199,8 +203,10 @@ export class Gestes {
     this.depuisReception += dt
     this.immobile = vue.mouvement === 'course' && vue.vitesse < 0.1 && vue.force === 0 ? this.immobile + dt : 0
     this.pret = vue.mouvement === 'accroupi' && vue.charge >= 1 ? this.pret + dt : 0
-    this.corps.position.x = this.pret > 0 ? Math.sin(this.pret * 85) * 0.012 : 0
     const enParkour = this.parkour.montrer(vue, reglages, dt)
+    // Toute sa force ramassée, il tremble.
+    const tremble = this.pret > 0 ? 1 : this.parkour.effort ** 2
+    this.corps.position.x = Math.sin(vue.depuisDebut * 85) * 0.012 * tremble
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (enParkour) this.suivreLeParkour()

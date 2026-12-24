@@ -85,6 +85,9 @@ export class Poussiere {
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break
       }
+      case 'catapulte':
+        if (evenement.duSol) this.couronne(vue, 5 + Math.round(5 * evenement.force), 1.8 + 1.8 * evenement.force, 0.15 + 0.1 * evenement.force, 0.4)
+        break
       case 'second saut':
         this.couronne(vue, 6, 2.6, 0.13, 0.3)
         break
@@ -118,6 +121,7 @@ export class Poussiere {
     if (this.attente === 0) {
       if (vue.mouvement === 'glissade' && vue.vitesse > 2) this.trainee(vue, 1, 0.14, 0.34)
       else if (vue.mouvement === 'demi-tour') this.freinage(vue)
+      else if (vue.mouvement === 'fouet' && vue.auSol && vue.vitesse > 0.8) this.trainee(vue, 1, 0.09, 0.26)
       else if (vue.mouvement === 'contre le mur') this.racler(vue)
       this.attente = RYTHME
     }

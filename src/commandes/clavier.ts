@@ -75,6 +75,10 @@ export class Clavier {
     return this.enfoncees.has('KeyJ')
   }
 
+  get fouetGarde(): boolean {
+    return this.enfoncees.has('KeyE')
+  }
+
   private somme(axe: 0 | 1): number {
     let somme = 0
     for (const [code, direction] of Object.entries(DIRECTIONS)) if (this.enfoncees.has(code)) somme += direction[axe]

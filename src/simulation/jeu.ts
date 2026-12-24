@@ -36,6 +36,7 @@ export interface Ordres {
   sautGarde: boolean
   glisseGarde: boolean
   mecheGardee: boolean
+  fouetGarde: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -63,6 +64,10 @@ export type Evenement =
   | { nom: 'mèche'; genre: GenreDeGrappin }
   /** Pareil pour son fouet. */
   | { nom: 'fouet'; genre: GenreDeGrappin }
+  /** E gardé : il tend encore, cran après cran. `force` : de 0 à 1. */
+  | { nom: 'fouet tendu'; force: number }
+  /** Son fouet l'envoie vers le bord. `force` : de 0 à 1, combien il l'a tendu en plus. `duSol` : il avait les pieds par terre. */
+  | { nom: 'catapulte'; force: number; duSol: boolean }
   /** Il repart d'un bord, plus haut et plus vite. */
   | { nom: 'propulsion' }
   /** Le sol ou une prise lui a rendu de l'encre. */
@@ -76,7 +81,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, mecheGardee: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, mecheGardee: false, fouetGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0

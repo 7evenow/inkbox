@@ -63,7 +63,7 @@ Les pouvoirs. Seul le dash coûte de l'encre pour l'instant :
 | --- | --- | --- |
 | Dash | Une goutte | 5 m tout droit, au sol, en l'air ou depuis un mur. Il monte ou plonge si le joueur regarde vers le haut ou vers le bas. Il traverse ce qui fait moins de 3,6 m d'épaisseur, arrête une chute, attrape les barres et les poteaux au passage |
 | Mèche | Gratuit | Elle s'accroche toute seule en hauteur, il se balance ; lâcher le lance |
-| Fouet | Gratuit | Il part de sa main, s'enroule sur le bord que regarde le joueur, à 32 m au plus, et le tire dessus. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
+| Fouet | Gratuit | Il part de sa main et s'enroule sur le bord que regarde le joueur, à 32 m au plus. Un coup de bras, et l'élastique l'envoie dessus en cloche. Au sol, E gardé tend encore : il part plus fort et va plus loin. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
 

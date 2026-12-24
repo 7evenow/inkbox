@@ -112,11 +112,22 @@ export class Son {
         break
       case 'fouet':
         if (evenement.genre === 'accrochée') {
-          // Il claque sec, puis tire d'un coup.
+          // Il claque sec sur le bord, puis l'élastique grince sous le coup de bras.
           atelier.souffle({ de: 1200, vers: 5200, duree: 0.06, force: 0.8, finesse: 0.8 })
           atelier.souffle({ de: 3000, vers: 700, duree: 0.05, force: 0.9, finesse: 0.8, retard: 0.06 })
-          atelier.souffle({ de: 380, vers: 1700, duree: 0.34, force: 0.55, finesse: 0.7, retard: 0.08 })
+          atelier.note({ de: 120, vers: 250, duree: 0.13, force: 0.2, onde: 'triangle', retard: 0.08 })
         } else if (evenement.genre === 'ratée') atelier.souffle({ de: 900, vers: 2600, duree: 0.1, force: 0.4, finesse: 0.9 })
+        break
+      case 'catapulte': {
+        // L'élastique lâche : une note qui rebondit, et l'air qui file. Plus il était tendu, plus ça tape.
+        const { force } = evenement
+        atelier.note({ de: 170 + 90 * force, vers: 520 + 260 * force, duree: 0.1, force: 0.26 + 0.12 * force })
+        atelier.note({ de: 430 + 200 * force, vers: 190, duree: 0.2, force: 0.16 + 0.1 * force, onde: 'triangle', retard: 0.07 })
+        atelier.souffle({ de: 420, vers: 2200 + 1200 * force, duree: 0.36 + 0.1 * force, force: 0.6 + 0.35 * force, finesse: 0.7 })
+        break
+      }
+      case 'fouet tendu':
+        atelier.note({ de: 130 + 190 * evenement.force, vers: 170 + 230 * evenement.force, duree: 0.12, force: 0.1 + 0.08 * evenement.force, onde: 'triangle' })
         break
       case 'propulsion':
         // Un coup sourd, l'air qui s'ouvre, et une note claire : c'était le bon moment.
