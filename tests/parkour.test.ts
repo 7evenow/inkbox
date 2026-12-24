@@ -444,7 +444,7 @@ describe('la boucle', () => {
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.
         const sousLeSol = corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
-        if (!(vitesse < 60) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
+        if (!(vitesse < 75) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }
     expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])

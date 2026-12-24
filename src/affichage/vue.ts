@@ -125,7 +125,7 @@ export class Vue {
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
     this.corde = jeu.corde
     this.fouet = jeu.fouet
-    this.bordVise = jeu.mouvement === 'fouet' ? null : chercherUnBord(jeu)
+    this.bordVise = jeu.mouvement === 'fouet' || jeu.mouvement === 'catapulte' ? null : chercherUnBord(jeu)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge

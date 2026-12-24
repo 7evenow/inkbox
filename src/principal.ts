@@ -148,13 +148,14 @@ async function lancer(): Promise<void> {
     reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
     // La marque sur le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
     const { fouet } = vue
-    const tient = jeu.mouvement === 'fouet'
+    const tend = jeu.mouvement === 'fouet'
+    const vole = jeu.mouvement === 'catapulte'
     const bonMoment = reglages.grappins.fenetre / 2
-    const arrive = !tient && jeu.depuisRebord < bonMoment
-    const but = tient || arrive ? fouet : vue.bordVise
+    const arrive = !tend && !vole && jeu.depuisRebord < bonMoment
+    const but = tend || vole || arrive ? fouet : vue.bordVise
     const ou = but && camera.situer(but.x, but.y, but.z)
-    const reste = arrive ? 0 : tient && fouet.etape === 'file' ? fouet.reste : null
-    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, bonMoment, tient && reste === null ? fouet.charge : 0)
+    const reste = arrive ? 0 : vole ? fouet.reste : null
+    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, bonMoment, tend ? fouet.charge : 0)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(vue.vitesse, mesures.dernier, dtReel)

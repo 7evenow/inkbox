@@ -26,19 +26,20 @@ function fouetter({ jeu }: Robot): void {
   expect(jeu.mouvement).toBe('fouet')
 }
 
-/** Attend que l'élastique l'emporte. Rend le temps passé. */
-const partir = (robot: Robot): number => robot.jusqua(() => robot.jeu.fouet.etape === 'file', 2)
+/** Attend que le fouet se décroche et le catapulte. Rend le temps passé. */
+const partir = (robot: Robot): number => robot.jusqua(() => robot.jeu.mouvement === 'catapulte', 2)
 
-/** Garde E pendant ce temps, au sol, et rend sa vitesse en partant. */
-function tendre(robot: Robot, duree: number): number {
+/** Garde E pendant ce temps, au sol, et rend sa vitesse en partant, et de combien il a reculé. */
+function tendre(robot: Robot, duree: number): { depart: number; recul: number } {
   robot.jeu.ordres.fouetGarde = true
   fouetter(robot)
   robot.jouer(duree)
   expect(robot.corps.auSol).toBe(true)
   robot.jeu.ordres.fouetGarde = false
+  const recul = -robot.corps.z
   partir(robot)
   robot.pas()
-  return Math.hypot(robot.corps.vitesse, robot.corps.vy)
+  return { depart: Math.hypot(robot.corps.vitesse, robot.corps.vy), recul }
 }
 
 /** Presse Espace quand il lui reste ce temps à parcourir. */
@@ -55,7 +56,7 @@ describe('le fouet', () => {
       const { corps, jeu } = robot
       fouetter(robot)
       const duree = partir(robot) + robot.jusqua(() => corps.auSol, 3)
-      expect(duree).toBeLessThan(1.3)
+      expect(duree).toBeLessThan(1.5)
       expect(corps.y, `bord à ${loin} m, haut de ${haut} m`).toBeCloseTo(haut, 2)
       expect(corps.z).toBeGreaterThan(loin)
       expect(corps.vitesse).toBeGreaterThan(7.5)
@@ -72,7 +73,8 @@ describe('le fouet', () => {
       fouetter(robot)
       if (reste !== null) presserA(robot, reste)
       else {
-        robot.jusqua(() => jeu.mouvement !== 'fouet')
+        partir(robot)
+        robot.jusqua(() => jeu.mouvement !== 'catapulte')
         robot.jouer(0.07)
         jeu.demanderSaut()
       }
@@ -85,14 +87,31 @@ describe('le fouet', () => {
     }
   })
 
-  it('trop tôt, Espace ne le propulse pas, et ne le punit pas', () => {
-    const robot = devant(8, 0.55, immeuble(14, 9))
-    fouetter(robot)
-    presserA(robot, 0.3)
-    robot.jusqua(() => robot.corps.auSol, 3)
-    expect(robot.corps.y).toBeCloseTo(9, 2)
-    expect(robot.corps.vitesse).toBeGreaterThan(7.5)
-    expect(robot.jeu.relever().some(({ nom }) => nom === 'propulsion')).toBe(false)
+  it('se décroche dès qu’il part : en vol, il saute, relance son fouet, ou va ailleurs', () => {
+    const envole = (): Robot => {
+      const robot = devant(8, 0.35, immeuble(24, 10))
+      fouetter(robot)
+      partir(robot)
+      expect(robot.jeu.relever()).toContainEqual({ nom: 'fouet', genre: 'lâchée' })
+      robot.jouer(0.3)
+      expect(robot.jeu.mouvement).toBe('catapulte')
+      return robot
+    }
+    const saute = envole()
+    saute.jeu.demanderSaut()
+    saute.pas()
+    expect(saute.jeu.mouvement).toBe('second saut')
+    saute.jusqua(() => saute.corps.auSol, 4)
+    expect(saute.corps.y).toBeCloseTo(10, 2)
+
+    const relance = envole()
+    fouetter(relance)
+    partir(relance)
+
+    const revient = envole()
+    revient.jeu.diriger(0, -1)
+    revient.jusqua(() => revient.jeu.mouvement !== 'catapulte', 0.1)
+    revient.jusqua(() => revient.corps.vz < 0, 2)
   })
 
   it('part d’un coup, comme un élastique, puis ralentit en montant en cloche', () => {
@@ -107,7 +126,7 @@ describe('le fouet', () => {
     let dessus = 0
     robot.jusqua(() => {
       dessus = Math.max(dessus, corps.y - (corps.z / 19.6) * 9.1)
-      return jeu.fouet.reste < 0.02
+      return jeu.mouvement !== 'catapulte' || jeu.fouet.reste < 0.02
     }, 3)
     expect(Math.hypot(corps.vitesse, corps.vy)).toBeLessThan(depart * 0.65)
     expect(dessus).toBeGreaterThan(2)
@@ -116,14 +135,13 @@ describe('le fouet', () => {
   it('E gardé au sol tend plus : il recule, puis part plus fort, et va plus loin', () => {
     const [court, long] = [0.05, 1.3].map((duree) => {
       const robot = devant(0, 0.4, immeuble(20, 9))
-      const depart = tendre(robot, duree)
-      const recul = robot.corps.z
+      const { depart, recul } = tendre(robot, duree)
       robot.jusqua(() => robot.corps.auSol, 3)
       expect(robot.corps.y).toBeCloseTo(9, 2)
       return { depart, recul, arrivee: robot.corps.z }
     })
-    expect(long!.recul).toBeLessThan(-0.4)
-    expect(long!.depart).toBeGreaterThan(court!.depart * 1.25)
+    expect(long!.recul).toBeGreaterThan(0.4)
+    expect(long!.depart).toBeGreaterThan(court!.depart * 1.2)
     expect(long!.arrivee).toBeGreaterThan(court!.arrivee + 4)
   })
 

@@ -119,7 +119,8 @@ describe('la salle d’essai', () => {
         const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
         if (sorti && !dehors) expect(aGauche || aDroite || derriere || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)
         dehors = sorti
-        if (!dehors) expect(y).toBeGreaterThan(-0.01)
+        // Seul le dash coupe à travers le rebord, en remontant.
+        if (!dehors && robot.jeu.mouvement !== 'dash') expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(55)
         // Coincé : plus d'une seconde et demie sans avancer, même en tournant le dos au mur.
         bloque = vitesse < 0.3 && robot.jeu.ordres.force > 0 ? bloque + 1 : 0

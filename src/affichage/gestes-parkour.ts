@@ -32,7 +32,7 @@ const [PENDU, EN_BALANCE] = [0.15, 0.4]
 const [SUIT_LA_CORDE, FOUETTE] = [11, 13]
 /** Vitesse à laquelle il s'aligne sur la barre qu'il attrape, puis se redresse après l'avoir lâchée. */
 const [ALIGNE, REDRESSE, REDRESSE_AU_SOL] = [14, 6, 16]
-/** Emporté par son fouet, il se jette en avant dans le sens de son vol, puis se redresse avant d'arriver. */
+/** Catapulté par son fouet, il se jette en avant dans le sens de son vol, puis se redresse avant d'arriver. */
 const [SUIT_LE_FOUET, SE_JETTE] = [20, 0.62]
 /** Dans « Tendre » : le coup de bras est donné à ce moment-là. Le reste le montre qui tend toujours plus. */
 const COUP_DE_BRAS = 0.4
@@ -132,10 +132,10 @@ export class GestesDeParkour {
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
     if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
     else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
-    else if (vue.mouvement === 'fouet' && vue.fouet.etape === 'file') this.filerVersLeBord(vue, dt)
+    else if (vue.mouvement === 'catapulte') this.filerVersLeBord(vue, dt)
     else if (vue.mouvement !== 'mèche') this.bascule *= Math.exp(-(vue.auSol ? REDRESSE_AU_SOL : REDRESSE) * dt)
     this.suivreLaCorde(vue, dt)
-    this.effort = vue.mouvement === 'fouet' && vue.fouet.etape === 'tendu' ? vue.fouet.charge : 0
+    this.effort = vue.mouvement === 'fouet' ? vue.fouet.charge : 0
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
     return aLui
@@ -191,6 +191,7 @@ export class GestesDeParkour {
         this.fouetter(vue, dt)
         return true
       case 'fouet':
+      case 'catapulte':
         this.tirer(vue)
         return true
       case 'poteau':
@@ -306,9 +307,9 @@ export class GestesDeParkour {
     this.roulis = lisser(this.roulis, borner(penche, -0.6, 0.6), SUIT_LA_CORDE, dt)
   }
 
-  /** Un coup de bras, puis il tend de tout son poids. Quand l'élastique lâche, il est arraché, la poitrine d'abord. */
-  private tirer({ auSol, fouet: { etape, cote: sens, coup, charge, fait } }: Vue): void {
-    const nom = etape === 'file' ? 'Catapulte' : auSol ? 'Tendre' : "Tendre en l'air"
+  /** Un coup de bras, puis il tend de tout son poids. Quand le fouet se décroche, il est arraché, la poitrine d'abord. */
+  private tirer({ mouvement, auSol, fouet: { cote: sens, coup, charge, fait } }: Vue): void {
+    const nom = mouvement === 'catapulte' ? 'Catapulte' : auSol ? 'Tendre' : "Tendre en l'air"
     this.retombe = sens > 0 ? 'D' : 'G'
     this.seul(cote(nom, sens < 0)).place = nom === 'Catapulte' ? fait : nom === 'Tendre' ? melanger(coup * COUP_DE_BRAS, 1, charge) : coup
   }

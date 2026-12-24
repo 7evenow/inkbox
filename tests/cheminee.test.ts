@@ -30,7 +30,8 @@ function rejoindre(robot: Robot, [x, y, z]: Point, rebond: boolean): number {
       }
       return false
     }
-    if (jeu.mouvement === 'fouet') {
+    if (jeu.mouvement === 'fouet') return false
+    if (jeu.mouvement === 'catapulte') {
       if (rebond && jeu.fouet.reste < 0.08) jeu.demanderSaut()
       return false
     }

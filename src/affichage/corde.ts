@@ -24,8 +24,8 @@ const [AFFINE, EPAISSIT, VIBRE, MOLLE] = [0.5, 0.7, 0.035, 0.32]
 /** Vivacité avec laquelle il se tend et se détend. */
 const TENSION = 30
 
-function tensionDuFouet({ fouet: { etape, coup, charge, fait } }: Vue): number {
-  return etape === 'tendu' ? melanger(0.5 * coup, 1, charge) : -palier(0, 0.5, fait)
+function tensionDuFouet({ fouet: { coup, charge } }: Vue): number {
+  return melanger(0.5 * coup, 1, charge)
 }
 
 /** Ce qui change de la mèche au fouet. */
@@ -39,12 +39,14 @@ interface Modele {
   vide: { devant: number; haut: number }
   /** Ce qu'elle tient, et de quel côté elle est partie. Sans direction, ce n'est pas une surface à tacher. */
   lire(vue: Vue): { x: number; y: number; z: number; nx: number; ny: number; nz: number; cote: number }
+  /** Tendue comme un élastique, elle saute du bord dès qu'elle lâche. */
+  claque: boolean
   /** De -1 à 1 : molle, au repos, tendue à fond. */
   tension(vue: Vue): number
 }
 
-export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde, tension: () => 0 }
-export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }), tension: tensionDuFouet }
+export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde, claque: false, tension: () => 0 }
+export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }), claque: true, tension: tensionDuFouet }
 
 /** Une corde d'encre : elle jaillit, ondule, se colle, puis revient en claquant. */
 export class CordeDEncre {
@@ -127,7 +129,8 @@ export class CordeDEncre {
       // Dès qu'il la lâche, elle ne passe plus par sa main.
       MAIN.lerp(TETE, tenue ? 0 : palier(0, RETOUR * 0.4, age))
     }
-    const sortie = tenue ? palier(0, ALLER, age) : 1 - palier(0, RETOUR, age)
+    const lachee = this.modele.claque ? Math.max(0, 1 - age / RETOUR) ** 2.5 : 1 - palier(0, RETOUR, age)
+    const sortie = tenue ? palier(0, ALLER, age) : lachee
     BOUT.copy(MAIN).lerp(bout, sortie)
     const longueur = MAIN.distanceTo(BOUT)
     enTravers(MAIN, BOUT)
