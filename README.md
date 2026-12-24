@@ -27,7 +27,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
 | Rail d'encre, tant qu'on le garde ; Espace pour en sauter | Clic gauche ou F | Bouton Rail | LT |
-| Planer, tant qu'on le garde en retombant | Espace | Bouton Saut | A |
+| Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
 | Capuche | H | | Croix, haut |
@@ -68,7 +68,7 @@ Les pouvoirs. Le dash et le rail coûtent de l'encre :
 | Fouet | Gratuit | Il part de sa main et s'enroule sur le bord que regarde le joueur, à 32 m au plus. Un coup de bras, le fouet se décroche, et il s'envole vers le bord sur son élan : en route, il peut sauter, dasher, relancer son fouet ou aller ailleurs. Au sol, E gardé tend encore : il part plus fort et va plus loin. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
 | Course d'encre | Gratuit | Tant que Maj est gardé, il fond en une masse d'encre liquide qui rebondit sur le sol, et file à 21 m/s. Dès qu'il vole ou s'accroche, il retrouve son corps, transformé, avec de l'encre qui tourne autour de lui. En fonçant dans un mur, ou en le longeant, il court dessus : le long, en biais ou droit vers le haut, sans fin. En haut, il s'envole sur son élan et reste en encre jusqu'à ce que Maj soit lâché. Espace le fait sauter du mur, Ctrl le fait lâcher |
 | Rail d'encre | Une goutte | Tant que la touche est gardée, l'encre part de sa main tendue et dessine un rail là où regarde le joueur ; il glisse dessus : 28 m au plus, à 16 m/s. Il ralentit en montant et accélère en descendant ; une chute devient de la vitesse. Le rail passe par-dessus les obstacles bas et longe les murs. Au bout, ou dès que la touche est lâchée, il garde son élan. Espace le fait sauter du rail, et son second saut lui est rendu |
-| Planer | Gratuit, 1,6 s | Espace gardé en l'air, dès le premier saut : juste après le sommet, des jets d'encre partent de ses mains, freinent sa chute et le portent à 10 m/s. Le temps de vol revient avec le second saut, au sol et à chaque prise. Lâcher Espace au sommet : un saut normal |
+| Planer | Gratuit, 1,6 s | Espace gardé en l'air : des jets d'encre partent de ses mains, freinent sa chute et le portent à 10 m/s. Repris en l'air, un appui gardé (plus de 0,14 s) fait planer sans dépenser le second saut ; un appui bref fait le second saut. Le temps de vol revient toujours avec le second saut : au sol, à chaque prise, avec le fouet et le rail |
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
 

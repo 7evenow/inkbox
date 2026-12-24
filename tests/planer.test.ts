@@ -77,9 +77,10 @@ describe('planer', () => {
     expect(robot.corps.y).toBeGreaterThan(1.3)
     expect(robot.jeu.sautsEnLAir).toBe(1)
     // En planant, son second saut lui reste, et il replane après.
-    robot.jeu.demanderSaut()
+    robot.presser()
     robot.pas()
     expect(mouvement(robot)).toBe('second saut')
+    robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => mouvement(robot) === 'planer', 1.2)
   })
 
@@ -92,37 +93,68 @@ describe('planer', () => {
     })
   })
 
-  it('ses jets reviennent avec le second saut : au sol et à chaque prise', () => {
-    const mur = { forme: 'boite', x: 0, y: 0, z: 40, largeur: 30, hauteur: 30, profondeur: 2, matiere: 'mur' } as const
-    const robot = new Robot(terrainVague(mur))
-    robot.jeu.diriger(0, 1)
-    robot.corps.y = 14
-    robot.corps.quitterLeSol()
+  /** Il saute d'un appui bref, puis rappuie en l'air et garde. */
+  function rappuie(attente: number): Robot {
+    const robot = saute().jouer(0.08)
+    robot.jeu.ordres.sautGarde = false
+    robot.jouer(attente)
+    robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
-    let rendus = 0
-    let avant = { sauts: 0, jets: 0 }
-    robot.jouer(8, (temps) => {
-      const { sautsEnLAir: sauts, jets } = robot.jeu
-      const plein = jets === robot.reglages.planer.duree
-      if (sauts > avant.sauts) {
-        rendus++
-        expect(plein).toBe(true)
-      }
-      if (jets > avant.jets) expect(sauts).toBe(robot.reglages.saut.enLAir)
-      avant = { sauts, jets }
-      if (Math.round(temps * 120) % 100 === 60) robot.jeu.demanderSaut()
-    })
-    expect(rendus).toBeGreaterThan(1)
+    return robot
+  }
+
+  it('Espace repris en l’air et gardé : il plane, et son second saut lui reste', () => {
+    for (const attente of [0.02, 0.08, 0.15, 0.25]) {
+      const robot = rappuie(attente)
+      robot.jusqua(() => {
+        expect(mouvement(robot)).not.toBe('second saut')
+        return mouvement(robot) === 'planer'
+      }, 0.16)
+      expect(robot.jeu.sautsEnLAir).toBe(1)
+      // Au ras du sol, un appui bref attend plutôt le rebond.
+      if (attente > 0.2) continue
+      robot.presser()
+      robot.pas()
+      expect(mouvement(robot)).toBe('second saut')
+    }
   })
 
-  it('après un second saut gardé, il plane', () => {
-    const robot = new Robot()
-    robot.jeu.diriger(0, 1)
-    robot.jouer(1.5)
-    robot.jeu.demanderSaut()
-    robot.jeu.ordres.sautGarde = true
-    robot.jouer(0.35)
-    robot.jeu.demanderSaut()
-    robot.jusqua(() => mouvement(robot) === 'planer', 1.2)
+  it('Espace repris en l’air d’un appui bref : un second saut, pas de jets', () => {
+    const robot = rappuie(0.2)
+    robot.jouer(0.08)
+    robot.jeu.ordres.sautGarde = false
+    robot.pas()
+    expect(mouvement(robot)).toBe('second saut')
+    robot.jusqua(() => {
+      expect(mouvement(robot)).not.toBe('planer')
+      return robot.corps.auSol
+    })
+  })
+
+  it('le sol, le fouet et le rail rendent les jets et le second saut ensemble', () => {
+    const vide = (robot: Robot) => Object.assign(robot.jeu, { jets: 0, sautsEnLAir: 0 })
+    const plein = ({ jeu, reglages }: Robot) => expect([jeu.jets, jeu.sautsEnLAir]).toEqual([reglages.planer.duree, 1])
+
+    const sol = enLAir(3)
+    vide(sol)
+    sol.jusqua(() => sol.corps.auSol)
+    plein(sol)
+
+    const mur = new Robot(terrainVague({ forme: 'boite', x: 0, y: 0, z: 20, largeur: 30, hauteur: 30, profondeur: 2, matiere: 'mur' }))
+    mur.jeu.diriger(0, 1)
+    mur.jusqua(() => mur.corps.z > 16)
+    mur.presser()
+    mur.pas()
+    vide(mur)
+    mur.jusqua(() => mouvement(mur) === 'grimpe', 1)
+    plein(mur)
+
+    const rail = enLAir(6, false)
+    vide(rail)
+    rail.jeu.ordres.railGarde = true
+    rail.jeu.demanderRail()
+    rail.pas()
+    expect(mouvement(rail)).toBe('rail')
+    plein(rail)
   })
 })

@@ -257,7 +257,8 @@ describe('un grand mur', () => {
         let pas = 0
         let haut = 0
         robot.jouer(4, () => {
-          if (++pas % rythme === 0 && !robot.corps.auSol) robot.jeu.demanderSaut()
+          // Arrivé plus haut que le toit, il s'y pose.
+          if (++pas % rythme === 0 && !robot.corps.auSol && robot.corps.y < 9) robot.jeu.demanderSaut()
           haut = Math.max(haut, robot.corps.auSol ? robot.corps.y : 0)
         })
         expect(haut, `écart ${largeur} m, un appui tous les ${rythme} pas`).toBe(9)
@@ -272,7 +273,7 @@ describe('un grand mur', () => {
       const { haut } = raconter(robot, 15, () => {
         if (++pas % rythme === 0) robot.jeu.demanderSaut()
       })
-      expect(haut, `un appui tous les ${rythme} pas`).toBeLessThan(7)
+      expect(haut, `un appui tous les ${rythme} pas`).toBeLessThan(9)
     }
   })
 })
@@ -433,7 +434,7 @@ describe('la boucle', () => {
         if (tirage() < 0.008) jeu.demanderRail()
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
-        jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
+        jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
         jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
         vus.add(jeu.mouvement)

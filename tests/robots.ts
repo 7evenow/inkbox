@@ -38,6 +38,12 @@ export class Robot {
     this.mesures.suivre(this.jeu)
   }
 
+  /** Un appui bref sur Espace. Gardé en l'air, il planerait. */
+  presser(): void {
+    this.jeu.demanderSaut()
+    this.jeu.ordres.sautGarde = false
+  }
+
   /** Joue pendant une durée, en secondes. `ordres` est appelé avant chaque pas. */
   jouer(duree: number, ordres: (temps: number) => void = () => {}): this {
     const pas = Math.round(duree / PAS)

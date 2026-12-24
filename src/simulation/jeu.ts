@@ -284,6 +284,12 @@ export class Jeu {
     if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
   }
 
+  /** Il peut à nouveau sauter en l'air et planer : les deux reviennent toujours ensemble. */
+  rendreLesSauts(): void {
+    this.sautsEnLAir = this.reglages.saut.enLAir
+    this.jets = this.reglages.planer.duree
+  }
+
   /** Remet le perso au départ. */
   revenir(): void {
     this.reprise = this.ville.depart
@@ -342,8 +348,7 @@ export class Jeu {
 
   /** Les pieds au sol, il retrouve son second saut et ses jets, et tous les murs lui servent à nouveau. */
   private toucherLeSol(): void {
-    this.sautsEnLAir = this.reglages.saut.enLAir
-    this.jets = this.reglages.planer.duree
+    this.rendreLesSauts()
     this.murCouru = this.murGrimpe = this.murDuSaut = null
     this.rebondit = false
     this.encre.toucherLeSol()
@@ -385,15 +390,14 @@ export class Jeu {
     this.retrouverLeSecondSaut(mouvement)
   }
 
-  /** Ses jets reviennent avec. Un mur ne le rend pas deux fois de suite : sinon, il suffirait d'y revenir pour monter sans fin. */
+  /** Un mur ne le rend pas deux fois de suite : sinon, il suffirait d'y revenir pour monter sans fin. */
   private retrouverLeSecondSaut({ mur }: Mouvement): void {
     if (mur) {
       const orientation = { x: this.appui.nx, z: this.appui.nz }
       if (memeFace(this, this.murDuSaut, orientation)) return
       this.murDuSaut = faceDe(this, orientation)
     }
-    this.sautsEnLAir = this.reglages.saut.enLAir
-    this.jets = this.reglages.planer.duree
+    this.rendreLesSauts()
   }
 
   private laisserRevenirLEncre(): void {

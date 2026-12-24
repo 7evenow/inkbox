@@ -48,6 +48,7 @@ describe('tomber de trop haut', () => {
     const robot = tomber(12, ({ corps, jeu }) => {
       if (fait || corps.y > 5) return
       fait = true
+      jeu.ordres.sautGarde = false
       jeu.demanderSaut()
     })
     expect(fait).toBe(true)

@@ -73,7 +73,7 @@ export const rail: Mouvement = {
     jeu.bonds = 0
     jeu.elan = 1
     jeu.murCouru = jeu.murGrimpe = null
-    jeu.sautsEnLAir = reglages.saut.enLAir
+    jeu.rendreLesSauts()
     if (jeu.precedent === barre.nom || jeu.precedent === poteau.nom) jeu.depuisLacher = 0
     corps.quitterLeSol()
     jeu.signaler({ nom: 'rail', genre: 'départ' })

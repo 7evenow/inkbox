@@ -1,7 +1,7 @@
 import type { Jeu } from '../jeu'
 import { barre } from '../mouvements/barre'
 import type { Mouvement } from '../mouvements/contrat'
-import { monter, seRecevoir } from '../mouvements/en-lair'
+import { appuiPourPlaner, monter, seRecevoir } from '../mouvements/en-lair'
 import { poteau } from '../mouvements/poteau'
 import { secondSaut } from '../mouvements/second-saut'
 
@@ -78,6 +78,9 @@ export const catapulte: Mouvement = {
     } else if (secondSaut.peutCommencer(jeu)) {
       reprendreLaMain(jeu)
       return 'second saut'
+    } else if (jeu.sautDemande <= 0 && appuiPourPlaner(jeu)) {
+      reprendreLaMain(jeu)
+      return 'planer'
     }
 
     // Le frein de l'air, compté au milieu du pas : il arrive exactement là où il faut.
@@ -185,7 +188,7 @@ export const propulsion: Mouvement = {
     jeu.sautDemande = 0
     jeu.appuiNeuf = false
     jeu.verrou = 0
-    jeu.sautsEnLAir = reglages.saut.enLAir
+    jeu.rendreLesSauts()
     jeu.signaler({ nom: 'propulsion' })
   },
 

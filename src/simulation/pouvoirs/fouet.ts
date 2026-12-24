@@ -72,7 +72,7 @@ export const fouet: Mouvement = {
     jeu.verrou = 0
     jeu.priseLachee = null
     jeu.murCouru = jeu.murGrimpe = null
-    jeu.sautsEnLAir = jeu.reglages.saut.enLAir
+    jeu.rendreLesSauts()
     jeu.signaler({ nom: 'fouet', genre: 'accrochée' })
   },
 

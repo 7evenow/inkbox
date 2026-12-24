@@ -10,11 +10,20 @@ const PIVOT_EN_LAIR = 9
 const FROTTEMENT = 0.9
 /** Autour du sommet, sous cette vitesse verticale, un saut porté flotte. */
 const FLOTTEMENT = 2.3
+/** Un appui gardé en l'air le fait planer, sauf s'il est déjà plus près du sol que ça sans monter à cette vitesse. */
+const [RAS_DU_SOL, MONTE] = [0.2, 2]
 
 /** Espace vient d'être pressé, et il touche le sol ou vient de quitter un bord. Sous un plafond bas, il attend. */
 export function peutSauter({ corps, terrain, reglages, sautDemande, tempsDepuisLeBord }: Jeu): boolean {
   const auBord = tempsDepuisLeBord <= reglages.saut.tolApres
   return sautDemande > 0 && (corps.auSol || auBord) && corps.peutSeRelever(terrain)
+}
+
+/** Espace pressé en l'air et encore enfoncé : un appui bref sera un second saut, un appui gardé le fait planer. */
+export function appuiPourPlaner(jeu: Jeu): boolean {
+  const { corps, ordres } = jeu
+  if (!jeu.appuiNeuf || !ordres.sautGarde || ordres.glisseGarde || corps.auSol || jeu.jets <= 0) return false
+  return corps.vy > MONTE || jeu.hauteurDuSol() > RAS_DU_SOL
 }
 
 /** Quitte le sol. Sauter sur une montée porte plus haut. */
@@ -32,6 +41,7 @@ export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void 
 /** Le vol d'un saut. `porte` : il va au bout de sa montée, un peu suspendu au sommet. Sinon, elle est coupée court. */
 export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
   const { corps } = jeu
+  if (jeu.sautDemande <= 0 && appuiPourPlaner(jeu)) return 'planer'
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
   const choc = corps.voler(jeu.terrain, graviteEnVol(regles, corps.vy, porte), regles.chuteMax, dt)
