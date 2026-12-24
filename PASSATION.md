@@ -48,6 +48,16 @@ Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« n
 
 Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
+## Nouvelle direction, en discussion (24 décembre)
+
+Théo : « l'idée du jeux evolue de mon coté le coté jett set radio est moins ce que je veux je voudrai presque ajouter du combat », puis « comme le combat dans le jeux spiderman sur ps5 mélanger a infamous ».
+
+Proposé par Claude, **rien n'est codé, son accord est attendu** :
+- Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
+- Première étape : trois mannequins d'encre dans la salle d'essai, trois coups enchaînés qui filent vers le plus proche, un coup gardé qui envoie en l'air, le fouet qui attrape. Ensuite, un par un : esquive, tirs d'encre, vrais ennemis.
+- Touches : frapper sur le clic gauche et X / carré ; le rail reste sur F et LT, le dash sur le clic droit et LB.
+- La glisse sur le décor et le score, proposés juste avant, sont mis de côté.
+
 ## Commandes
 
 | Action | Clavier et souris | Manette |
@@ -148,7 +158,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
-3. Lui demander s'il veut passer au style : les pouvoirs sont tous validés.
+3. Le combat, s'il dit oui (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.
