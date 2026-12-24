@@ -23,7 +23,8 @@ export function lancer(jeu: Jeu, dx: number, dz: number, vitesse: number, vyLibr
   corps.vx = dx * (visee?.vitesse ?? vitesse)
   corps.vz = dz * (visee?.vitesse ?? vitesse)
   corps.vy = visee?.vy ?? vyLibre
-  if (visee) jeu.verrouiller(visee.duree, visee.duree)
+  // Il file droit sur elle, tant qu'il ne demande pas à aller ailleurs.
+  if (visee) jeu.verrouiller(0, visee.duree)
   jeu.sautDemande = 0
   jeu.appuiNeuf = false
   jeu.signaler({ nom: 'lancer' })

@@ -27,6 +27,7 @@ export const courseMurale: Mouvement = {
   nom: 'course murale',
   tient: true,
   rend: true,
+  mur: true,
 
   peutCommencer: (jeu) => murALonger(jeu) !== null,
 

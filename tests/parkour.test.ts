@@ -437,7 +437,9 @@ describe('la boucle', () => {
         const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
-        if (!(vitesse < 30) || auMur || immobile > 120 || (corps.x < 34 && corps.y < -0.01)) throw new Error(nom)
+        // Il peut quitter la terrasse par l'ouverture, mais pas passer à travers son sol.
+        const sousLeSol = corps.y < -0.01 && corps.x < 34 && corps.z > -24
+        if (!(vitesse < 30) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }
     expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])

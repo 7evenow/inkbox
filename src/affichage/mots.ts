@@ -29,12 +29,16 @@ const LETTRES = [
   { texte: 'H', x: 652, y: 146, taille: 116, angle: -0.06 },
 ] as const
 
-interface Mot {
+/** Vers où regarde le joueur, et de combien il baisse les yeux, en radians. */
+export interface Regard {
+  readonly lacet: number
+  readonly tangage: number
+}
+
+interface Mot extends Regard {
   x: number
   y: number
   z: number
-  /** Direction de celui qui le lit. */
-  lacet: number
   /** 1 s'il est à droite du chemin, -1 à gauche. */
   cote: number
   age: number
@@ -63,9 +67,9 @@ export class Mots {
     })(this.forme)
   }
 
-  /** `cote` : 1 pour l'écrire à droite de ce point, -1 à gauche. */
-  crier(x: number, y: number, z: number, lacet: number, cote: number): void {
-    this.mots.unshift({ x, y, z, lacet: lacet + (this.tirage() - 0.5) * 0.2, cote, age: 0 })
+  /** Il est tourné vers le joueur. `cote` : 1 pour l'écrire à droite de ce point, -1 à gauche. */
+  crier(x: number, y: number, z: number, { lacet, tangage }: Regard, cote: number): void {
+    this.mots.unshift({ x, y, z, lacet: lacet + (this.tirage() - 0.5) * 0.2, tangage, cote, age: 0 })
     this.mots.length = Math.min(this.mots.length, PLACES)
   }
 
@@ -84,20 +88,22 @@ export class Mots {
     this.forme.setDrawRange(0, this.mots.length * 6)
   }
 
-  private poser({ x, y, z, lacet, cote, age }: Mot, rang: number, echelle: number): void {
+  private poser({ x, y, z, lacet, tangage, cote, age }: Mot, rang: number, echelle: number): void {
     // Il claque un peu trop grand, se pose, puis disparaît d'un coup.
     const pop = palier(0, 0.07, age) * (1 + 0.22 * (1 - palier(0.06, 0.15, age))) * (1 - palier(DUREE - 0.09, DUREE, age))
     const haut = HAUTEUR * echelle * pop
     const large = (haut * TOILE.largeur) / TOILE.hauteur
     const [droiteX, droiteZ] = [-Math.cos(lacet), Math.sin(lacet)]
+    const [devant, dessus] = [Math.sin(tangage), Math.cos(tangage)]
     const [c, s] = [Math.cos(PENTE * cote), Math.sin(PENTE * cote)]
     // Le bord le plus proche du chemin ne bouge pas : il grandit vers l'extérieur.
     const milieu = (cote * large) / 2
     for (const [i, [u, v]] of COINS.entries()) {
       const [a, b] = [(u - 0.5) * large, (v - 0.5) * haut]
       const [lateral, hauteur] = [milieu + a * c - b * s, a * s + b * c]
-      this.positions.setXYZ(rang * 4 + i, x + droiteX * lateral, y + hauteur, z + droiteZ * lateral)
-      this.normales.setXYZ(rang * 4 + i, -Math.sin(lacet), 0, -Math.cos(lacet))
+      const avance = hauteur * devant
+      this.positions.setXYZ(rang * 4 + i, x + droiteX * lateral + Math.sin(lacet) * avance, y + hauteur * dessus, z + droiteZ * lateral + Math.cos(lacet) * avance)
+      this.normales.setXYZ(rang * 4 + i, -Math.sin(lacet) * dessus, devant, -Math.cos(lacet) * dessus)
     }
   }
 }

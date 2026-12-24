@@ -50,7 +50,7 @@ export const hisser: Mouvement = {
     let avance = borner(devant - but, -AVANCE_MIN * dt, Math.max(AVANCE_MIN, appui.allure) * dt)
     // Ce qui dépasse sous le rebord l'arrête : il monte d'abord.
     const [x, z] = [corps.x - nx * avance, corps.z - nz * avance]
-    if (appui.y - y > BASCULE && terrain.mur(x, z, RAYON * 0.9, y + MARCHE_EN_LAIR, y + corps.hauteur)) avance = 0
+    if (avance > 0 && appui.y - y > BASCULE && terrain.mur(x, z, RAYON * 0.9, y + MARCHE_EN_LAIR, y + corps.hauteur)) avance = 0
     corps.porter(corps.x - nx * avance, y, corps.z - nz * avance, dt)
     jeu.tournerVers(-nx, -nz, dt)
     if (y < appui.y || Math.abs(devant - avance - but) > 0.01) return null

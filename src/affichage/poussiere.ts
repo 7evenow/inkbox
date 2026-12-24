@@ -85,6 +85,9 @@ export class Poussiere {
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break
       }
+      case 'second saut':
+        this.couronne(vue, 6, 2.6, 0.13, 0.3)
+        break
       case 'glissade':
       case 'roulade':
         this.trainee(vue, 3, 0.17, 0.36)

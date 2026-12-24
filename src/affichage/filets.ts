@@ -1,5 +1,5 @@
-import { borner, hasard, melanger, palier } from '../commun/maths'
-import { hauteurA, type Trait } from '../simulation/pouvoirs/dash'
+import { hasard, melanger, palier } from '../commun/maths'
+import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
 import type { Matiere } from '../ville/elements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
@@ -22,7 +22,7 @@ const MATIERES: readonly Matiere[] = ['encre', 'encre', 'violet', 'encre', 'encr
 
 /** Un coup de pinceau, parallèle à son chemin. */
 interface Filet {
-  /** Écart avec le chemin : à sa gauche, et au-dessus du milieu de son corps. */
+  /** Écart avec le chemin que suit le milieu de son corps : à sa gauche, et au-dessus. */
   cote: number
   haut: number
   epais: number
@@ -99,7 +99,9 @@ export class Filets {
 
   private poser({ trait, age, fait }: Passage, { cote, haut, epais, avance, retard, phase }: Filet, numero: number): void {
     const { positions, normales } = this.forme
-    const { x, z, dx, dz, longueur } = trait
+    const { x, z, dx, dz, pente, longueur } = trait
+    // En travers de son chemin, vers le haut.
+    const [hx, hy, hz] = [-dx * Math.sin(pente), Math.cos(pente), -dz * Math.sin(pente)]
     const tete = Math.max(0, fait + avance * palier(0, 0.08, age))
     const queue = Math.min(tete, (longueur + avance) * palier(retard, retard + 0.24, age))
     const gros = epais * (1 - palier(0.2, DUREE, age)) * Math.min(1, (tete - queue) / 0.4)
@@ -111,16 +113,22 @@ export class Filets {
       // En arrière, ils s'ouvrent : vus de derrière, ils filent tous vers lui.
       const ouvert = 1 + 0.45 * (1 - s)
       const lateral = cote * ouvert + Math.sin(d * 2.3 + phase) * onde
-      const y = hauteurA(trait, borner(d, 0, longueur)) + MILIEU + haut * (1 + 0.2 * (1 - s)) + Math.cos(d * 1.9 + phase) * onde
+      const dessus = haut * (1 + 0.2 * (1 - s)) + Math.cos(d * 1.9 + phase) * onde
+      // Leur pointe dépasse un peu le bout du chemin.
+      const trop = Math.max(0, d - longueur)
+      const avance = avanceA(trait, d) + trop * Math.cos(pente)
+      const px = x + dx * avance + dz * lateral + hx * dessus
+      const py = hauteurA(trait, d) + trop * Math.sin(pente) + MILIEU + hy * dessus
+      const pz = z + dz * avance - dx * lateral + hz * dessus
       // Un coup de pinceau : il part en pointe, gonfle, et finit en pointe devant.
       const rayon = gros * Math.min(1, 1.9 * s ** 0.7) * Math.sqrt(Math.max(0, 1 - s))
       for (let c = 0; c < COTES; c++) {
         const angle = (c / COTES) * Math.PI * 2
         const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
-        const [nx, ny, nz] = [dz * sin, cos, -dx * sin]
-        positions[place] = x + dx * d + dz * lateral + nx * rayon
-        positions[place + 1] = y + ny * rayon
-        positions[place + 2] = z + dz * d - dx * lateral + nz * rayon
+        const [nx, ny, nz] = [dz * sin + hx * cos, hy * cos, -dx * sin + hz * cos]
+        positions[place] = px + nx * rayon
+        positions[place + 1] = py + ny * rayon
+        positions[place + 2] = pz + nz * rayon
         normales[place] = nx
         normales[place + 1] = ny
         normales[place + 2] = nz

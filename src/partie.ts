@@ -1,6 +1,7 @@
 import { Camera } from './affichage/camera'
 import { EffetDuDash } from './affichage/dash'
 import { Gestes } from './affichage/gestes'
+import { Gouttes } from './affichage/gouttes'
 import type { Perso } from './affichage/perso'
 import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
@@ -25,6 +26,7 @@ export class Partie {
   readonly gestes: Gestes
   readonly rendu: Rendu
   readonly poussiere: Poussiere
+  readonly gouttes: Gouttes
   readonly dash: EffetDuDash
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
@@ -44,7 +46,8 @@ export class Partie {
     this.gestes = new Gestes(perso)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
     this.poussiere = new Poussiere(this.rendu)
-    this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain)
+    this.gouttes = new Gouttes(this.rendu)
+    this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -55,13 +58,14 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, dash, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
     const devantX = Math.sin(camera.lacet)
     const devantZ = Math.cos(camera.lacet)
     jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
+    jeu.regarder(camera.lacet, camera.hausse)
     jeu.ordres.sautGarde = demande.sautGarde
     jeu.ordres.glisseGarde = demande.glisseGarde
 
@@ -81,7 +85,8 @@ export class Partie {
       }
       gestes.reagir(evenement, vue)
       poussiere.reagir(evenement, vue)
-      dash.reagir(evenement, vue, camera.lacet)
+      gouttes.reagir(evenement, vue)
+      dash.reagir(evenement, vue, camera)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -95,6 +100,7 @@ export class Partie {
       son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
     }
     poussiere.avancer(vue, reglages, dtJeu)
+    gouttes.avancer(dtJeu)
     son.suivre(vue, reglages)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)

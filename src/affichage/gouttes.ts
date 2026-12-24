@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
+import type { Evenement } from '../simulation/jeu'
 import type { Matiere } from '../ville/elements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
+import type { Vue } from './vue'
 
 /** Gouttes visibles en même temps. */
 const PLACES = 48
@@ -18,6 +20,13 @@ const SECHAGE = 0.9
 const MATIERES: readonly Matiere[] = ['encre', 'encre', 'encre', 'violet']
 
 type Point = readonly [number, number, number]
+
+/** Deux directions en travers d'une autre : la première à plat, vers sa gauche. */
+function enTravers([x, y, z]: Point): [Point, Point] {
+  const plat = Math.hypot(x, z)
+  if (plat < 0.01) return [[1, 0, 0], [0, 0, 1]]
+  return [[z / plat, 0, -x / plat], [(-x * y) / plat, plat, (-z * y) / plat]]
+}
 
 /** `taille` à 0 : sa place est libre. */
 interface Goutte {
@@ -59,21 +68,30 @@ export class Gouttes {
     boule.dispose()
   }
 
-  /** Un anneau de gouttes autour d'un point, en travers de la direction `(dx, dz)`. `avant` : leur vitesse dans cette direction. */
-  eclater([x, y, z]: Point, dx: number, dz: number, avant: number, nombre: number, sol: number): void {
+  /** Second saut : il prend appui sur une flaque d'encre, qui s'écrase sous ses pieds. */
+  reagir(evenement: Evenement, { x, y, z }: Vue): void {
+    if (evenement.nom === 'retour') this.effacer()
+    if (evenement.nom !== 'second saut') return
+    this.tacher([x, y, z], [0, 1, 0], 11, 0.34)
+    this.eclater([x, y, z], [0, -1, 0], 2, 9, -Infinity)
+  }
+
+  /** Un anneau de gouttes autour d'un point, en travers d'une direction. `avant` : leur vitesse dans cette direction. */
+  eclater([x, y, z]: Point, sens: Point, avant: number, nombre: number, sol: number): void {
+    const [cote, haut] = enTravers(sens)
     const depart = this.tirage() * 6.3
     for (let i = 0; i < nombre; i++) {
       const angle = depart + ((i + this.entre(-0.3, 0.3)) / nombre) * Math.PI * 2
-      const [cote, haut] = [Math.sin(angle), Math.cos(angle)]
+      const autour = (axe: 0 | 1 | 2, large: number, long: number) => cote[axe] * Math.sin(angle) * large + haut[axe] * Math.cos(angle) * long
       const elan = this.entre(1.6, 4.6)
       const devant = avant * this.entre(0.4, 1.1)
       this.lancer({
-        x: x + dz * cote * 0.2,
-        y: y + haut * 0.4,
-        z: z - dx * cote * 0.2,
-        vx: dx * devant + dz * cote * elan,
-        vy: haut * elan + 1.4,
-        vz: dz * devant - dx * cote * elan,
+        x: x + autour(0, 0.2, 0.4),
+        y: y + autour(1, 0.2, 0.4),
+        z: z + autour(2, 0.2, 0.4),
+        vx: sens[0] * devant + autour(0, elan, elan),
+        vy: sens[1] * devant + autour(1, elan, elan) + 1.4,
+        vz: sens[2] * devant + autour(2, elan, elan),
         taille: this.entre(0.025, 0.075),
         duree: this.entre(0.35, 0.6),
         sol,
@@ -82,15 +100,25 @@ export class Gouttes {
     }
   }
 
-  /** Il traverse un mur : l'encre éclabousse la face, autour du point où il passe. */
-  tacher([x, y, z]: Point, normale: Point, nombre: number): void {
-    const [nx, , nz] = normale
+  /** L'encre éclabousse une surface autour d'un point. `normale` : la direction vers laquelle cette surface est tournée. */
+  tacher([x, y, z]: Point, normale: Point, nombre: number, duree = SECHAGE): void {
+    const [cote, haut] = enTravers(normale)
     for (let i = 0; i < nombre; i++) {
       const angle = ((i + this.entre(-0.35, 0.35)) / nombre) * Math.PI * 2
       const loin = i % 3 === 0 ? this.entre(0.05, 0.25) : this.entre(0.35, 0.95)
-      const [cote, haut] = [Math.sin(angle) * loin, Math.cos(angle) * loin]
-      const taille = this.entre(0.05, 0.13) * (loin < 0.3 ? 1.9 : 1)
-      this.lancer({ x: x - nz * cote, y: y + haut, z: z + nx * cote, vx: 0, vy: 0, vz: 0, taille, duree: SECHAGE * this.entre(0.8, 1.2), sol: -Infinity, tache: normale })
+      const [a, b] = [Math.sin(angle) * loin, Math.cos(angle) * loin]
+      this.lancer({
+        x: x + cote[0] * a + haut[0] * b,
+        y: y + cote[1] * a + haut[1] * b,
+        z: z + cote[2] * a + haut[2] * b,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        taille: this.entre(0.05, 0.13) * (loin < 0.3 ? 1.9 : 1),
+        duree: duree * this.entre(0.8, 1.2),
+        sol: -Infinity,
+        tache: normale,
+      })
     }
   }
 

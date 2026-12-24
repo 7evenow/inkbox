@@ -24,6 +24,7 @@ export const grimpe: Mouvement = {
   nom: 'grimpe',
   tient: true,
   rend: true,
+  mur: true,
 
   peutCommencer: (jeu) => murAGrimper(jeu) !== null,
 
@@ -67,5 +68,5 @@ function murAGrimper(jeu: Jeu): Mur | null {
   if (ordres.force === 0 || jeu.lache || (corps.auSol && jeu.sautDemande > 0)) return null
   const mur = chercherMur(terrain, corps, portee(corps.vitesse), (nx, nz) => pousseVers(jeu, nx, nz) > DE_FACE)
   if (!mur || mur.coin || memeFace(jeu, jeu.murGrimpe, mur)) return null
-  return vaVers(jeu, mur.x, mur.z) > (corps.auSol ? ELAN_MIN : 0) ? mur : null
+  return vaVers(jeu, mur.x, mur.z) > (corps.auSol ? ELAN_MIN : -0.1) ? mur : null
 }

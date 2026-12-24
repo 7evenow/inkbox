@@ -42,17 +42,6 @@ describe('sauter', () => {
     expect(robot.jeu.mouvement).toBe('saut')
   })
 
-  it('oublie un appui bien trop tôt', () => {
-    const robot = lance()
-    robot.jeu.demanderSaut()
-    robot.jeu.ordres.sautGarde = true
-    robot.jouer(0.3)
-    robot.jeu.demanderSaut()
-    robot.jusqua(() => robot.corps.auSol)
-    robot.jouer(0.05)
-    expect(robot.jeu.mouvement).toBe('course')
-  })
-
   const plateforme = () =>
     new Robot({
       ...terrainVague({ forme: 'boite', x: 0, y: 0, z: 0, largeur: 6, hauteur: 5, profondeur: 20, matiere: 'mur' }),
@@ -69,16 +58,6 @@ describe('sauter', () => {
     expect(robot.corps.vy).toBeGreaterThan(5)
   })
 
-  it('ne saute pas dans le vide longtemps après le bord', () => {
-    const robot = plateforme()
-    robot.jeu.diriger(0, 1)
-    robot.jusqua(() => !robot.corps.auSol)
-    robot.jouer(0.2)
-    robot.jeu.demanderSaut()
-    robot.jouer(0.05)
-    expect(robot.corps.vy).toBeLessThan(0)
-  })
-
   it('tombe à une vitesse limitée', () => {
     const robot = new Robot({ ...terrainVague(), depart: { x: 0, y: 200, z: 0, cap: 0 } })
     robot.jouer(3)
@@ -93,5 +72,134 @@ describe('sauter', () => {
     robot.jeu.diriger(1, 0)
     robot.jouer(0.4)
     expect(robot.corps.vx).toBeGreaterThan(5)
+  })
+})
+
+describe('le second saut', () => {
+  /** Un robot au milieu de son premier saut. */
+  function enLAir(): Robot {
+    const robot = lance()
+    robot.jeu.demanderSaut()
+    robot.jeu.ordres.sautGarde = true
+    robot.jouer(0.35)
+    robot.jeu.relever()
+    return robot
+  }
+  const sauts = (robot: Robot) => robot.jeu.relever().filter(({ nom }) => nom === 'second saut').length
+
+  it('repart vers le haut, une seule fois par vol', () => {
+    const robot = enLAir()
+    const { y } = robot.corps
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(robot.jeu.mouvement).toBe('second saut')
+    expect(robot.corps.vy).toBeGreaterThan(8.5)
+    robot.jusqua(() => robot.corps.vy < 0)
+    expect(robot.corps.y).toBeGreaterThan(y + 1)
+    expect(sauts(robot)).toBe(1)
+
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(robot.corps.vy).toBeLessThan(0)
+    expect(sauts(robot)).toBe(0)
+  })
+
+  it('monte moins haut si Espace est à peine touché', () => {
+    const monter = (garde: boolean): number => {
+      const robot = enLAir()
+      const { y } = robot.corps
+      robot.jeu.demanderSaut()
+      robot.pas()
+      robot.jeu.ordres.sautGarde = garde
+      robot.jusqua(() => robot.corps.vy < 0)
+      return robot.corps.y - y
+    }
+    expect(monter(true)).toBeGreaterThan(monter(false) + 0.4)
+  })
+
+  it('repart où il pousse, même dans l’autre sens, sans perdre de vitesse', () => {
+    for (const [x, z] of [[1, 0], [0, -1], [-1, 0], [0, 1]] as const) {
+      const robot = enLAir()
+      const avant = robot.corps.vitesse
+      robot.jeu.diriger(x, z)
+      robot.jeu.demanderSaut()
+      robot.pas()
+      expect(robot.corps.vx).toBeCloseTo(x * avant, 0)
+      expect(robot.corps.vz).toBeCloseTo(z * avant, 0)
+    }
+    // Sans élan, il prend quand même une bonne allure.
+    const lent = new Robot({ ...terrainVague(), depart: { x: 0, y: 40, z: 0, cap: 0 } })
+    lent.jouer(0.3)
+    lent.jeu.diriger(1, 0)
+    lent.jeu.demanderSaut()
+    lent.pas()
+    expect(lent.corps.vx).toBeGreaterThan(5.5)
+  })
+
+  it('sans direction, il monte et garde son élan', () => {
+    const robot = enLAir()
+    robot.jeu.diriger(0, 0)
+    const { vz } = robot.corps
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(robot.corps.vz).toBeCloseTo(vz, 0)
+  })
+
+  it('revient en touchant le sol', () => {
+    const robot = enLAir()
+    robot.jeu.demanderSaut()
+    robot.pas()
+    robot.jusqua(() => robot.corps.auSol)
+    robot.jouer(0.5)
+    robot.jeu.demanderSaut()
+    robot.jouer(0.35)
+    robot.jeu.relever()
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(sauts(robot)).toBe(1)
+  })
+
+  it('laisse la place au bond quand il est tout près du sol', () => {
+    const robot = enLAir()
+    robot.jusqua(() => robot.corps.vy < 0 && robot.corps.y < 0.6)
+    robot.jeu.demanderSaut()
+    robot.jusqua(() => robot.corps.auSol, 0.2)
+    robot.jouer(0.02)
+    expect(robot.jeu.mouvement).toBe('saut')
+    expect(robot.jeu.bonds).toBe(1)
+    expect(sauts(robot)).toBe(0)
+  })
+
+  it('marche aussi en tombant d’un toit', () => {
+    const robot = new Robot({ ...terrainVague(), depart: { x: 0, y: 40, z: 0, cap: 0 } })
+    robot.jouer(0.8)
+    expect(robot.corps.vy).toBeLessThan(-10)
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(robot.corps.vy).toBeGreaterThan(8)
+  })
+
+  it('un seul mur ne suffit pas pour monter sans fin', () => {
+    const robot = new Robot(terrainVague({ forme: 'boite', x: 0, y: 0, z: 6, largeur: 60, hauteur: 80, profondeur: 4, matiere: 'mur' }))
+    robot.jeu.diriger(0, 1)
+    robot.jeu.ordres.sautGarde = true
+    let sommet = 0
+    robot.jouer(12, (temps) => {
+      if (Math.round(temps * 120) % 25 === 0) robot.jeu.demanderSaut()
+      sommet = Math.max(sommet, robot.corps.y)
+    })
+    expect(sommet).toBeLessThan(14)
+  })
+
+  it('se retire dans les réglages', () => {
+    const robot = new Robot()
+    robot.reglages.saut.enLAir = 0
+    robot.jeu.revenir()
+    robot.jeu.demanderSaut()
+    robot.jouer(0.35)
+    robot.jeu.relever()
+    robot.jeu.demanderSaut()
+    robot.pas()
+    expect(sauts(robot)).toBe(0)
   })
 })

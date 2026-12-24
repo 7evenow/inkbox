@@ -157,6 +157,11 @@ export class Corps {
     this.porter(x + (this.x + dx - x) * reste, y + (this.y + dy - y) * reste, z + (this.z + dz - z) * reste, dt)
   }
 
+  /** Trop près d'un mur, il s'en écarte d'un coup. */
+  sortirDesMurs(terrain: Terrain): void {
+    this.glisser(terrain, 0, 0, MARCHE_EN_LAIR)
+  }
+
   prendrePied({ hauteur, penteX, penteZ }: Sol): void {
     this.y = hauteur
     this.penteX = penteX

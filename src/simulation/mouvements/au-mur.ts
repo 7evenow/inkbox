@@ -19,6 +19,9 @@ export const DECOLLE = 0.5
 /** Deux faces tournées presque du même côté sont peut-être le même mur : c'est le cosinus de l'angle entre elles. */
 const MEME_SENS = 0.9
 
+/** La direction vers laquelle un mur est tourné. */
+type Orientation = Pick<Mur, 'x' | 'z'>
+
 /** Un mur dont il s'est déjà servi : il ne resservira pas tant qu'il n'a rien touché d'autre. */
 export interface Face {
   nx: number
@@ -34,9 +37,9 @@ export const pousseVers = ({ ordres }: Jeu, nx: number, nz: number): number =>
 /** Sa vitesse vers un mur. */
 export const vaVers = ({ corps }: Jeu, nx: number, nz: number): number => -(corps.vx * nx + corps.vz * nz)
 
-export const faceDe = ({ corps }: Jeu, { x, z }: Mur): Face => ({ nx: x, nz: z, distance: corps.x * x + corps.z * z })
+export const faceDe = ({ corps }: Jeu, { x, z }: Orientation): Face => ({ nx: x, nz: z, distance: corps.x * x + corps.z * z })
 
-export function memeFace(jeu: Jeu, face: Face | null, mur: Mur): boolean {
+export function memeFace(jeu: Jeu, face: Face | null, mur: Orientation): boolean {
   if (!face) return false
   const { nx, nz, distance } = faceDe(jeu, mur)
   return nx * face.nx + nz * face.nz > MEME_SENS && Math.abs(distance - face.distance) < 0.8

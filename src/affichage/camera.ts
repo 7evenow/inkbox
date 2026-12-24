@@ -101,6 +101,11 @@ export class Camera {
     this.depuisRegard = 0
   }
 
+  /** De combien le joueur lève les yeux, en radians : 0 au repos, négatif quand il regarde ses pieds. */
+  get hausse(): number {
+    return TANGAGE_REPOS - this.tangage
+  }
+
   /** Se place d'un coup derrière lui, après un retour au départ. */
   poser(vue: Vue, reglages: Reglages): void {
     this.lacet = vue.cap

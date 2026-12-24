@@ -58,8 +58,9 @@ export class Vue {
   /** Le chemin qu'il suit au-dessus d'un obstacle, et ce qu'il en a déjà parcouru. */
   trajet: Readonly<Trajet> = sansTrajet()
   fait = 0
-  /** Le chemin de son dash, ou du dernier. */
+  /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
+  faitDuTrait = 0
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
   /** Il court sur un mur, le long ou vers le haut. */
@@ -75,9 +76,11 @@ export class Vue {
   private avantVz = 0
   private avantTrajet: Readonly<Trajet> = this.trajet
   private avantFait = 0
+  private avantTrait: Readonly<Trait> = this.trait
+  private avantFaitDuTrait = 0
 
   /** À appeler avant chaque pas de calcul. */
-  retenir({ corps, trajet }: Jeu): void {
+  retenir({ corps, trajet, trait }: Jeu): void {
     this.avantX = corps.x
     this.avantY = corps.y + corps.retard
     this.avantZ = corps.z
@@ -86,6 +89,8 @@ export class Vue {
     this.avantVz = corps.vz
     this.avantTrajet = trajet
     this.avantFait = trajet.fait
+    this.avantTrait = trait
+    this.avantFaitDuTrait = trait.fait
   }
 
   /** `part` : où tombe l'image entre les deux derniers pas, de 0 à 1. */
@@ -109,6 +114,7 @@ export class Vue {
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
     this.trait = jeu.trait
+    this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge

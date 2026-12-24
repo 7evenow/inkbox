@@ -42,7 +42,7 @@ describe('le dash', () => {
     }
   })
 
-  it('ne fait jamais monter : il reste à plat, et rend l’élan qu’il avait vers le haut', () => {
+  it('regard droit, il reste à plat, et rend l’élan qu’il avait vers le haut', () => {
     const robot = lance(10, 0)
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
@@ -152,18 +152,135 @@ describe('le dash', () => {
   })
 })
 
+describe('le dash suit le regard', () => {
+  /** Dashe en levant les yeux de `hausse` radians. Renvoie ce qu'il a gagné en hauteur. */
+  const dasherVers = (robot: Robot, hausse: number, lacet = 0): number => {
+    const { y } = robot.corps
+    robot.jeu.regarder(lacet, hausse)
+    dasher(robot)
+    return robot.corps.y - y
+  }
+  const dansUnSolide = ({ jeu, corps }: Robot) => jeu.terrain.mur(corps.x, corps.z, 0.15, corps.y + 0.56, corps.y + 0.9) !== null
+
+  it('part là où regarde le joueur, s’il ne pousse nulle part', () => {
+    const robot = lance(0, 0)
+    robot.jeu.diriger(0, 0)
+    dasherVers(robot, 0, Math.PI / 2)
+    expect(robot.corps.x).toBeCloseTo(5, 1)
+    expect(robot.corps.z).toBeCloseTo(0, 1)
+  })
+
+  it('monte de plus en plus quand le joueur lève les yeux', () => {
+    const gains = [0, 0.2, 0.25, 0.4, 0.6, 0.8].map((hausse) => dasherVers(lance(10, 0), hausse))
+    expect(gains[0]).toBe(0)
+    expect(gains[1]).toBe(0)
+    expect(gains[2]).toBeGreaterThan(1.2)
+    expect(gains[3]).toBeGreaterThan(gains[2]! + 1)
+    expect(gains[4]).toBeCloseTo(5 * Math.sin((55 * Math.PI) / 180), 1)
+    expect(gains[5]).toBeCloseTo(gains[4]!)
+  })
+
+  it('en ressort avec de l’élan vers le haut, et file moins vite devant', () => {
+    const robot = lance(10, 0)
+    dasherVers(robot, 0.8)
+    expect(robot.corps.vy).toBeCloseTo(9, 0)
+    expect(robot.corps.vitesse).toBeCloseTo(6.6, 1)
+    expect(robot.jeu.mouvement).toBe('envol')
+  })
+
+  it('plonge quand le joueur regarde en bas, mais seulement en l’air', () => {
+    expect(dasherVers(lance(10, 0), -1)).toBe(0)
+    const robot = lance(10, 30)
+    expect(dasherVers(robot, -1)).toBeCloseTo(-4.1, 1)
+    expect(robot.corps.vy).toBeLessThan(-12)
+    // Il ne plonge pas pour un regard à peine baissé.
+    expect(dasherVers(lance(10, 30), -0.4)).toBeCloseTo(0, 1)
+  })
+
+  it('un plongeon qui finit au sol devient de la vitesse', () => {
+    const robot = lance(14, 2)
+    dasherVers(robot, -1)
+    expect(robot.corps.auSol).toBe(true)
+    expect(robot.corps.vitesse).toBeCloseTo(14, 0)
+    expect(robot.jeu.mouvement).toBe('course')
+  })
+
+  it('monte le long d’un mur trop épais, puis y grimpe, ou passe par-dessus', () => {
+    const haut = lance(10, 0, mur(2, 8, 20))
+    expect(dasherVers(haut, 0.8)).toBeGreaterThan(3)
+    expect(haut.corps.z).toBeLessThan(2)
+    haut.jouer(0.1)
+    expect(haut.jeu.mouvement).toBe('grimpe')
+
+    const bas = lance(10, 0, mur(2, 8, 2.6))
+    dasherVers(bas, 0.8)
+    expect(bas.corps.y).toBeGreaterThan(2.6)
+    expect(bas.corps.z).toBeGreaterThan(2)
+  })
+
+  it('traverse un plancher mince, et glisse sous un plancher épais', () => {
+    const plancher = (y: number, hauteur: number): Boite => ({ forme: 'boite', x: 0, y, z: 0, largeur: 40, hauteur, profondeur: 40, matiere: 'mur' })
+    const mince = lance(6, 0, plancher(3, 0.3))
+    dasherVers(mince, 0.8)
+    expect(mince.corps.y).toBeGreaterThan(3.2)
+    const epais = lance(6, 0, plancher(3, 9))
+    dasherVers(epais, 0.8)
+    expect(epais.corps.y).toBeLessThan(2.2)
+    expect(epais.corps.z).toBeGreaterThan(3)
+  })
+
+  it('ne finit jamais dans un solide', () => {
+    for (const hausse of [0.3, 0.5, 0.8, -0.6, -1.1]) {
+      for (let z = 0.6; z < 6; z += 0.45) {
+        for (const epaisseur of [0.3, 1.5, 3.4, 9]) {
+          for (const [bas, hauteur] of [[0, 2], [0, 14], [2.5, 0.4], [3, 6]] as const) {
+            // Un petit sol : cette ville se construit des centaines de fois.
+            const sol: Boite = { forme: 'boite', x: 0, y: -1, z: 0, largeur: 60, hauteur: 1, profondeur: 60, matiere: 'sol' }
+            const robot = new Robot({ ...terrainVague(), elements: [sol, mur(z, epaisseur, hauteur, { y: bas })] })
+            if (hausse < 0) {
+              robot.corps.placer(0, 6, 0, 0)
+              robot.corps.quitterLeSol()
+            }
+            robot.corps.vz = 10
+            robot.jeu.diriger(0, 1)
+            robot.jeu.regarder(0, hausse)
+            robot.jeu.demanderDash()
+            robot.pas()
+            if (robot.jeu.mouvement === 'dash') robot.jusqua(() => robot.jeu.mouvement !== 'dash')
+            expect(dansUnSolide(robot), `regard ${hausse}, bloc à ${z.toFixed(1)} m, épais de ${epaisseur} m, de ${bas} m à ${bas + hauteur} m`).toBe(false)
+          }
+        }
+      }
+    }
+  })
+})
+
 describe('l’encre', () => {
-  it('s’épuise en deux dashs, et ne revient ni en courant ni en attendant', () => {
+  it('s’épuise en deux dashs, et revient toute seule au sol, une goutte par seconde', () => {
     const robot = lance(0, 0)
     dasher(robot)
     robot.jouer(0.1)
     dasher(robot)
     robot.jeu.relever()
-    robot.jouer(4)
     robot.jeu.demanderDash()
-    robot.jouer(0.1)
+    robot.jouer(0.3)
     expect(robot.jeu.mouvement).toBe('course')
     expect(robot.jeu.relever().map(({ nom }) => nom)).toContain('à sec')
+    robot.jouer(0.8)
+    expect(robot.jeu.encre.gouttes).toBe(1)
+    robot.jouer(1)
+    expect(robot.jeu.encre.gouttes).toBe(2)
+  })
+
+  it('attend qu’il se pose pour revenir, puis revient d’un coup s’il est resté longtemps en l’air', () => {
+    const robot = lance(0, 30)
+    robot.jeu.encre.depenser(2)
+    robot.jouer(1.2)
+    expect(robot.corps.auSol).toBe(false)
+    expect(robot.jeu.encre.gouttes).toBe(0)
+    robot.jusqua(() => robot.corps.auSol)
+    robot.jouer(0.05)
+    expect(robot.jeu.encre.gouttes).toBeGreaterThanOrEqual(1)
   })
 
   it('un appui pendant un dash attend la fin : les deux s’enchaînent', () => {
@@ -178,6 +295,7 @@ describe('l’encre', () => {
 
   it('revient à chaque obstacle franchi, une goutte à la fois', () => {
     const robot = lance(10, 0, mur(8, 0.4, 0.9), mur(18, 0.4, 0.9), mur(28, 0.4, 0.9))
+    robot.reglages.pouvoirs.retour = 5
     robot.jeu.encre.depenser(2)
     robot.jusqua(() => robot.corps.z > 12)
     expect(robot.jeu.encre.gouttes).toBe(1)
@@ -187,12 +305,17 @@ describe('l’encre', () => {
   })
 
   it('ne se gagne pas en rebondissant sans fin au même endroit', () => {
-    const robot = lance(0, 12, barreEn(0, 14.4), barreEn(1.4, 14.4))
-    robot.jeu.encre.depenser(2)
+    const robot = lance(5, 12.7, barreEn(1.2, 14.4), barreEn(3, 14.4))
+    const { jeu, corps } = robot
+    jeu.encre.depenser(2)
     robot.jouer(3, () => {
-      if (robot.jeu.mouvement === 'barre' && robot.jeu.sautDemande <= 0) robot.jeu.demanderSaut()
+      if (jeu.mouvement !== 'barre') return
+      jeu.diriger(0, corps.z < 2.1 ? 1 : -1)
+      if (jeu.sautDemande <= 0) jeu.demanderSaut()
     })
-    expect(robot.jeu.encre.gouttes).toBeLessThanOrEqual(1)
+    expect(jeu.relever().filter(({ nom }) => nom === 'prise').length).toBeGreaterThan(3)
+    expect(corps.y).toBeGreaterThan(10)
+    expect(jeu.encre.gouttes).toBe(1)
   })
 
   it('tout ce qui est du parkour en rend, et rien d’autre', () => {

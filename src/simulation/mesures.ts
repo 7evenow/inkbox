@@ -3,7 +3,7 @@ import type { Jeu } from './jeu'
 
 /** Les mouvements qui comptent comme un saut, et ceux qui le prolongent jusqu'au sol. */
 const SAUTS = ['saut', 'saut chargé']
-const EN_VOL = [...SAUTS, 'chute']
+const EN_VOL = [...SAUTS, 'second saut', 'chute']
 /** Un point de la trace tous les 6 pas, soit 20 par seconde. */
 const ECART_TRACE = 6
 

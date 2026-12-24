@@ -13,6 +13,7 @@ export const contreLeMur: Mouvement = {
   nom: 'contre le mur',
   tient: true,
   rend: true,
+  mur: true,
 
   peutCommencer: (jeu) => murProche(jeu) !== null,
 

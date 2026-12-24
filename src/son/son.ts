@@ -48,6 +48,12 @@ export class Son {
         }
         if (evenement.bonds > 0) atelier.note({ de: enHertz(evenement.bonds - 1), duree: 0.24, force: 0.13, onde: 'triangle' })
         break
+      case 'second saut':
+        // L'encre claque sous ses pieds, et l'air tourne avec lui.
+        atelier.note({ de: 210, vers: 560, duree: 0.13, force: 0.22 })
+        atelier.souffle({ de: 1700, vers: 600, duree: 0.07, force: 0.6, finesse: 0.8 })
+        atelier.souffle({ de: 420, vers: 2100, duree: 0.3, force: 0.55, finesse: 0.7 })
+        break
       case 'reception': {
         const force = palier(2, 18, evenement.choc) * (evenement.amortie ? 0.3 : 1)
         atelier.note({ de: 150, vers: 50, duree: 0.09 + 0.1 * force, force: 0.12 + 0.36 * force })

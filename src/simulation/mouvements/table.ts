@@ -20,6 +20,7 @@ import { roulade } from './roulade'
 import { saut } from './saut'
 import { sautCharge } from './saut-charge'
 import { sautDeChat } from './saut-de-chat'
+import { secondSaut } from './second-saut'
 import { suspendu } from './suspendu'
 
 /**
@@ -36,6 +37,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   poteau,
   gouttiere,
   suspendu,
+  secondSaut,
   appuiMural,
   courseMurale,
   grimpe,

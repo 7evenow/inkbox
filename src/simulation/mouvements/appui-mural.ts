@@ -20,6 +20,7 @@ const ELOIGNEMENT = 0.12
 export const appuiMural: Mouvement = {
   nom: 'appui mural',
   rend: true,
+  mur: true,
 
   peutCommencer: (jeu) =>
     jeu.sautDemande > 0 && !jeu.corps.auSol && jeu.tempsDepuisLeBord > jeu.reglages.saut.tolApres && murARepousser(jeu) !== null,
