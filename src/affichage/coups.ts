@@ -26,8 +26,7 @@ const MEMBRES = {
   forme: ['main', 'avantbras', 0.08],
 } as const
 type Membre = keyof typeof MEMBRES
-/** Ces coups se donnent des deux mains. */
-const DES_DEUX_MAINS: readonly NomDeCoup[] = ['Marteau', 'Genou', 'Repousse', 'Lasso']
+const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
 const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse', 'Lame ruee']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
@@ -46,7 +45,8 @@ const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 /** À l'image, un coup : le membre qui frappe, de quand à quand il laisse son trait, la largeur du trait, et la direction du choc (à sa gauche, vers le haut, devant). */
 interface Dessin {
   membre: Membre
-  cote: 'G' | 'D'
+  /** `GD` : des deux côtés. */
+  cote: 'G' | 'D' | 'GD'
   trait: readonly [debut: number, fin: number]
   large: number
   sens: readonly [gauche: number, haut: number, devant: number]
@@ -63,14 +63,14 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Coude: { membre: 'coude', cote: 'D', trait: [0.2, 0.52], large: 0.7, sens: [0.8, 0.1, 1] },
   'Salto marteau': { membre: 'pied', cote: 'D', trait: [0.36, 0.62], large: 1, sens: [0, -1, 0.2] },
   Appui: { membre: 'pied', cote: 'D', trait: [0.1, 0.38], large: 1, sens: [0, 0.1, 1] },
-  Repousse: { membre: 'main', cote: 'D', trait: [0.2, 0.38], large: 0.6, sens: [0, 0.1, 1] },
+  Repousse: { membre: 'main', cote: 'GD', trait: [0.2, 0.38], large: 0.6, sens: [0, 0.1, 1] },
   Balayage: { membre: 'pied', cote: 'D', trait: [0.28, 0.74], large: 1, sens: [0.8, 0.3, 0.4] },
   // Son trait, c'est le fouet.
-  Lasso: { membre: 'main', cote: 'D', trait: [1, 1], large: 0, sens: [0, 0, 1] },
+  Lasso: { membre: 'main', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 0, 1] },
   Uppercut: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0, 1, 0.25] },
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
-  Marteau: { membre: 'main', cote: 'D', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
+  Marteau: { membre: 'main', cote: 'GD', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
   'Lame taille': { membre: 'forme', cote: 'D', trait: [0.24, 0.62], large: 2.6, sens: [0.8, 0.1, 0.7] },
   'Lame revers': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 2.6, sens: [-0.8, 0.5, 0.8] },
   'Lame ruee': { membre: 'forme', cote: 'D', trait: [0.3, 0.5], large: 1.2, sens: [0, 0.1, 1] },
@@ -80,12 +80,15 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Lame air taille': { membre: 'forme', cote: 'D', trait: [0.18, 0.56], large: 2.6, sens: [0.4, 1, 0.5] },
   'Lame air vrille': { membre: 'forme', cote: 'D', trait: [0.18, 0.7], large: 2.6, sens: [-0.9, 0.3, 0.5] },
   'Lame plongeon': { membre: 'forme', cote: 'D', trait: [0.32, 0.62], large: 2.6, sens: [0, -1, 0.2] },
-  Fouette: { membre: 'forme', cote: 'D', trait: [0.4, 0.66], large: 0.32, sens: [1, 0.35, 0.3] },
-  Pique: { membre: 'forme', cote: 'D', trait: [0.36, 0.44], large: 0.32, sens: [0, 0.15, 1] },
-  Ciseaux: { membre: 'forme', cote: 'D', trait: [0.38, 0.62], large: 0.32, sens: [0, 0.2, 1] },
-  Toupie: { membre: 'forme', cote: 'D', trait: [0.24, 0.74], large: 0.4, sens: [0.9, 0.4, 0.4] },
-  'Air fouet': { membre: 'forme', cote: 'D', trait: [0.24, 0.5], large: 0.32, sens: [0, -0.4, 1] },
-  'Air ciseaux': { membre: 'forme', cote: 'D', trait: [0.28, 0.56], large: 0.32, sens: [0, 0.4, 1] },
+  Fouette: { membre: 'forme', cote: 'D', trait: [0.22, 0.46], large: 0.4, sens: [1, 0.35, 0.3] },
+  'Fouette revers': { membre: 'forme', cote: 'G', trait: [0.21, 0.45], large: 0.4, sens: [-1, 0.35, 0.3] },
+  Claque: { membre: 'forme', cote: 'GD', trait: [0.26, 0.46], large: 0.4, sens: [0, -1, 0.4] },
+  Mitraille: { membre: 'forme', cote: 'GD', trait: [0.1, 0.62], large: 0.2, sens: [0, 0.15, 1] },
+  Pique: { membre: 'forme', cote: 'D', trait: [0.25, 0.34], large: 0.32, sens: [0, 0.15, 1] },
+  Ciseaux: { membre: 'forme', cote: 'GD', trait: [0.27, 0.5], large: 0.4, sens: [0, 0.2, 1] },
+  Toupie: { membre: 'forme', cote: 'GD', trait: [0.2, 0.7], large: 0.4, sens: [0.9, 0.4, 0.4] },
+  'Air fouet': { membre: 'forme', cote: 'D', trait: [0.24, 0.5], large: 0.4, sens: [0, -0.4, 1] },
+  'Air ciseaux': { membre: 'forme', cote: 'GD', trait: [0.28, 0.56], large: 0.4, sens: [0, 0.4, 1] },
   Massue: { membre: 'forme', cote: 'D', trait: [0.36, 0.62], large: 0.6, sens: [0, -1, 0.2] },
   // C'est celui qu'il tient qui laisse une trace.
   Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
@@ -94,7 +97,7 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
 /** Un trait de pinceau suit le poing ou le pied qui frappe. Quand il touche : un éclair, une gerbe d'encre, et l'image qui tremble. */
 export class EffetDesCoups {
   private readonly flash: Flash
-  private readonly sillage: Sillage
+  private readonly sillages: Readonly<Record<Main, Sillage>>
   private readonly gerbes: { eclat: Eclat; ou: THREE.Vector3 }[]
   private gerbe = 0
   /** Sa lame est tombée dans le vide. */
@@ -111,7 +114,7 @@ export class EffetDesCoups {
     private readonly metamorphose: Metamorphose,
   ) {
     this.flash = new Flash(rendu)
-    this.sillage = new Sillage(rendu)
+    this.sillages = { G: new Sillage(rendu), D: new Sillage(rendu) }
     this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
@@ -181,7 +184,7 @@ export class EffetDesCoups {
       case 'retour':
         this.choc = null
         this.flash.effacer()
-        this.sillage.effacer()
+        for (const main of MAINS) this.sillages[main].effacer()
         for (const { eclat } of this.gerbes) eclat.effacer()
     }
   }
@@ -189,7 +192,7 @@ export class EffetDesCoups {
   /** À appeler une fois sa pose choisie. */
   avancer(vue: Vue, oeil: THREE.Camera, dt: number): void {
     if (this.choc) this.eclater(this.choc, vue)
-    if (this.fendu && this.suivre(DANS_LE_SOL)) this.fendreLeSol(vue)
+    if (this.fendu && this.suivre(DANS_LE_SOL, 'D')) this.fendreLeSol(vue)
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)
@@ -201,15 +204,17 @@ export class EffetDesCoups {
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'esquive') return this.peindreLEsquive(vue, dt)
-    if (!['coup', 'lasso', 'écrasement'].includes(mouvement)) return this.sillage.avancer(null, LONG, 0, dt)
+    const frappe = ['coup', 'lasso', 'écrasement'].includes(mouvement)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
-    if (membre === 'pied' || membre === 'genou') this.jambes.couvrir(SUR_LA_JAMBE)
-    const mains: readonly Main[] = DES_DEUX_MAINS.includes(nom) ? ['G', 'D'] : membre === 'main' || membre === 'coude' ? [cote] : []
-    for (const main of mains) this.manches.couvrir(main, SUR_LE_BRAS)
-    const trace = place > debut && place < fin
-    const enLame = trace && this.suivre(nom) && vue.forme === 'lame'
-    if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
-    this.sillage.avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt)
+    if (frappe && (membre === 'pied' || membre === 'genou')) this.jambes.couvrir(SUR_LA_JAMBE)
+    for (const main of MAINS) {
+      const sert = frappe && cote.includes(main)
+      if (sert && (membre === 'main' || membre === 'coude')) this.manches.couvrir(main, SUR_LE_BRAS)
+      const trace = sert && place > debut && place < fin
+      const enLame = trace && this.suivre(nom, main) && vue.forme === 'lame'
+      if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
+      this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt)
+    }
   }
 
   /** Ses mains et ses jambes se couvrent d'encre, et un pied dessine toute sa figure. */
@@ -217,16 +222,19 @@ export class EffetDesCoups {
     this.manches.couvrir('G', SUR_LE_BRAS)
     this.manches.couvrir('D', SUR_LE_BRAS)
     this.jambes.couvrir(SUR_LA_JAMBE)
-    const trace = place > ESQUIVE[0]! && place < ESQUIVE[1]!
-    if (trace) this.prendre('pied', miroir ? 'D' : 'G')
-    this.sillage.avancer(trace ? BOUT : null, LONG, LARGE, dt)
+    const pied = miroir ? 'D' : 'G'
+    for (const main of MAINS) {
+      const trace = main === pied && place > ESQUIVE[0]! && place < ESQUIVE[1]!
+      if (trace) this.prendre('pied', pied)
+      this.sillages[main].avancer(trace ? BOUT : null, LONG, LARGE, dt)
+    }
   }
 
-  /** Le bout du membre qui frappe, et sa direction. Vrai si c'est sa lame ou ses tentacules. */
-  private suivre(nom: NomDeCoup): boolean {
-    const { membre, cote } = DESSINS[nom]
-    if ((membre === 'forme' || (membre === 'main' && cote === 'D')) && this.metamorphose.prendre(BOUT, LONG)) return true
-    this.prendre(membre, cote)
+  /** Le bout du membre qui frappe de ce côté, et sa direction. Vrai si c'est sa lame ou ses tentacules. */
+  private suivre(nom: NomDeCoup, main: Main): boolean {
+    const { membre } = DESSINS[nom]
+    if ((membre === 'forme' || (membre === 'main' && main === 'D')) && this.metamorphose.prendre(BOUT, LONG, main)) return true
+    this.prendre(membre, main)
     return false
   }
 
@@ -239,11 +247,11 @@ export class EffetDesCoups {
 
   private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
     const { y, frappe, mannequins } = vue
-    const [gauche, haut, devant] = DESSINS[coup].sens
+    const { cote, sens: [gauche, haut, devant] } = DESSINS[coup]
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
-    if (this.suivre(coup) && touche) {
+    if (this.suivre(coup, cote === 'G' ? 'G' : 'D') && touche) {
       if (coup === DANS_LE_SOL) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }

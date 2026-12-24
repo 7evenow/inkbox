@@ -13,7 +13,7 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame fendoir', 'Lame moisson', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue']
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame fendoir', 'Lame moisson', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque']
 const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
 const AU_TENTACULE: readonly string[] = TOUS_AUX_TENTACULES.map(({ nom }) => nom)
 

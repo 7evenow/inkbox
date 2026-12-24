@@ -52,6 +52,9 @@ export interface VueDeMannequin {
   penche: number
 }
 
+/** Quand il enchaîne, son geste commence déjà à cette part de son élan : il va droit d'un coup à l'autre, sans revenir en garde. */
+const DEJA_ARME = 0.4
+
 /** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
 export interface VueDeCoup {
   nom: NomDeCoup
@@ -224,10 +227,11 @@ export class Vue {
     const quelquUn = menace.reste < Infinity && !intouchable ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
-    const { coup, cible, touche, place, distance, charge } = frappe
+    const { coup, cible, touche, distance, charge, lie } = frappe
+    const place = melanger(frappe === this.avantFrappe ? this.avantPlace : 0, frappe.place, part)
     this.frappe = {
       nom: coup.nom,
-      place: melanger(frappe === this.avantFrappe ? this.avantPlace : 0, place, part),
+      place: lie && place < coup.touche ? melanger(DEJA_ARME * coup.touche, coup.touche, place / coup.touche) : place,
       touche,
       cible: cible ? mannequins.indexOf(cible) : -1,
       loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,

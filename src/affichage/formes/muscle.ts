@@ -25,6 +25,9 @@ export interface Effort {
   /** Raidi, il balaie : de combien il est tourné à côté de ce qu'il vise, à l'épaule puis au bout, en degrés. + à gauche. Le bout traîne. */
   tourne: number
   tourneBout: number
+  /** Il balaie aussi de haut en bas : de combien il est levé au-dessus de ce qu'il vise, à l'épaule puis au bout, en degrés. 180 : dans son dos. */
+  leve: number
+  leveBout: number
   /** De 0 à 1 : son bout est accroché à ce qu'il vise. Le reste pend et tire comme une corde. */
   accroche: number
 }
@@ -83,7 +86,7 @@ export class Muscle {
     })
   }
 
-  private pas({ long, raide, poids, plie, crochet, front, tourne, tourneBout, accroche }: Effort, vise: THREE.Vector3 | null, sol: number): void {
+  private pas({ long, raide, poids, plie, crochet, front, tourne, tourneBout, leve, leveBout, accroche }: Effort, vise: THREE.Vector3 | null, sol: number): void {
     const { points, avant, base, sens } = this
     const maillon = long / (MAILLONS - 1)
     this.temps += PAS
@@ -107,6 +110,7 @@ export class Muscle {
     if (AXE.lengthSq() < 1e-4) AXE.set(1, 0, 0)
     AXE.normalize()
     DIR.copy(sens)
+    if (vise) TRAVERS.set(base.z - vise.z, 0, vise.x - base.x).normalize()
     for (let i = 1; i < MAILLONS; i++) {
       const s = i / (MAILLONS - 1)
       const point = points[i]!
@@ -122,8 +126,8 @@ export class Muscle {
       // Raidi : l'épaule d'abord, puis de proche en proche. Au-delà du front, il traîne encore derrière.
       const tendu = palier(s - 0.12, s + 0.1, front * 1.12)
       if (tendu <= 0) continue
-      const angle = enRadians(melanger(tourne, tourneBout, s))
-      ECART.subVectors(vise, base).multiplyScalar(s).applyAxisAngle(HAUT, angle).add(base).sub(point).multiplyScalar(tendu * (1 - Math.exp(-TENDU * PAS)))
+      const [angle, haut] = [enRadians(melanger(tourne, tourneBout, s)), enRadians(melanger(leve, leveBout, s))]
+      ECART.subVectors(vise, base).multiplyScalar(s).applyAxisAngle(TRAVERS, haut).applyAxisAngle(HAUT, angle).add(base).sub(point).multiplyScalar(tendu * (1 - Math.exp(-TENDU * PAS)))
       point.add(ECART)
       // Il y va porté par le muscle, pas lancé : il ne garde qu'un peu de cette vitesse.
       avant[i]!.addScaledVector(ECART, 0.8)
@@ -164,4 +168,4 @@ export class Muscle {
 
 const HAUT = new THREE.Vector3(0, 1, 0)
 const vecteur = () => new THREE.Vector3()
-const [ELAN, DEPART, SENS_AVANT, ECART, AXE, DIR, BUT] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
+const [ELAN, DEPART, SENS_AVANT, ECART, AXE, TRAVERS, DIR, BUT] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]

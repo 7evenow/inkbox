@@ -26,6 +26,9 @@ export type NomDeCoup =
   | 'Lame air vrille'
   | 'Lame plongeon'
   | 'Fouette'
+  | 'Fouette revers'
+  | 'Claque'
+  | 'Mitraille'
   | 'Pique'
   | 'Ciseaux'
   | 'Toupie'
@@ -65,13 +68,25 @@ export interface Coup {
   readonly perce?: true
   /** Tant que la touche est gardée, il reste armé à cette part du geste. Assez longtemps, il devient `plein`. */
   readonly charge?: { readonly a: number; readonly plein: Coup }
+  /** Une rafale : il touche encore, à ces parts du geste. Chaque fois avec son propre effet. */
+  readonly encore?: readonly Encore[]
   /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. */
   readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number }
 }
 
+/** Un arrêt plus long que ça : c'est un coup fort. En secondes. */
+export const FORT = 0.1
+
+/** Un des coups d'une rafale, après le premier. */
+export interface Encore {
+  readonly a: number
+  readonly arret: number
+  readonly effet: Effet
+}
+
 export const coup = (nom: NomDeCoup, duree: number, touche: number, suite: number, [distance, dessus]: readonly [number, number], arret: number, effet: Effet): Coup => ({
   ...{ nom, duree, touche, suite, distance, dessus, arret, effet },
-  fort: arret > 0.1,
+  fort: arret > FORT,
 })
 export const recule = (pousse: number, miroir = false): Effet => ({ genre: 'encaisse', miroir, pousse })
 

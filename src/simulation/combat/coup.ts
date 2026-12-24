@@ -3,8 +3,8 @@ import { MARCHE, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
-import { libre } from './combat'
-import { APPUI, BALAYAGE, COUDE, type Coup, GENOU, type NomDeCoup, UPPERCUT } from './coups'
+import { libre, nouvelleFrappe } from './combat'
+import { APPUI, BALAYAGE, COUDE, type Coup, type Effet, FORT, GENOU, type NomDeCoup, UPPERCUT } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
@@ -28,6 +28,8 @@ const [RECULE, REPOSE] = [3.4, 0.88]
 const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Toupie']
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
+/** Il enchaîne si le coup d'avant a fini il y a moins de ce temps, en secondes. */
+const LIE = 0.05
 /** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². */
 const CAMPE = 40
 
@@ -59,7 +61,9 @@ export const coup: Mouvement = {
     const approche = Math.max(choisi.duree * choisi.touche, chemin / jeu.reglages.combat.elan)
     combat.demande = 0
     if (garde) combat.depuisAppui = Infinity
-    combat.frappe = { coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, place: 0, touche: false, pare: false, arret: 0, charge: 0 }
+    // Un coup lourd, lui, prend le temps de s'armer.
+    const lie = combat.enchainement.depuis < LIE && !choisi.charge
+    combat.frappe = nouvelleFrappe({ coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, lie })
     if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
     else combat.formes.sortir(jeu, true)
     combat.repose = false
@@ -104,6 +108,7 @@ export const coup: Mouvement = {
     }
 
     frappe.place = Math.min(1, frappe.place + dt / duree)
+    retoucher(jeu)
     const fini = frappe.place >= geste.suite
     if (combat.demande > 0 && fini) return frapper(jeu)
     // Dès que le coup a porté, un saut le relance où il veut.
@@ -206,26 +211,41 @@ function toucher(jeu: Jeu): void {
   else jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, dx, dz })
 }
 
+/** Une rafale touche encore et encore, tant que sa cible est là. */
+function retoucher(jeu: Jeu): void {
+  const { combat, corps, reglages } = jeu
+  const { frappe } = combat
+  const { coup: geste, cible, dx, dz } = frappe
+  const suivant = geste.encore?.[frappe.encore]
+  if (!suivant || frappe.place < suivant.a) return
+  frappe.encore++
+  if (!cible || frappe.pare || !cible.debout || Math.hypot(cible.x - corps.x, cible.z - corps.z) > frappe.distance + MANQUE) return
+  frappe.arret = (suivant.arret * reglages.combat.arret) / 100
+  porterA(jeu, cible, dx, dz, suivant.effet)
+  if (geste.zone) balayer(jeu, cible, geste.zone, suivant.effet)
+  jeu.signaler({ nom: 'touché', coup: geste.nom, fort: suivant.arret > FORT, dx, dz })
+}
+
 /** Sa garde arrête tout, sauf une jambe au ras du sol et un coup chargé à fond. Un coup gardé l'ouvre. */
 const pareCeCoup = ({ etat }: Mannequin, geste: Coup): boolean => etat === 'couvert' && geste !== BALAYAGE && !geste.perce
 
 /** Le coup arrive sur lui dans cette direction : il le pare, ou l'encaisse. */
-function porterA({ combat: { frappe: { coup: geste, arret } }, reglages }: Jeu, mannequin: Mannequin, dx: number, dz: number): void {
+function porterA({ combat: { frappe: { coup: geste, arret } }, reglages }: Jeu, mannequin: Mannequin, dx: number, dz: number, effet: Effet = geste.effet): void {
   if (pareCeCoup(mannequin, geste)) return mannequin.parer(dx, dz, arret, geste.casse === true)
   const cote = geste.zone?.cote ?? 0
   const loin = Math.hypot(1, cote)
-  mannequin.recevoir(geste.effet, (dx + dz * cote) / loin, (dz - dx * cote) / loin, arret, reglages.combat.suspension)
+  mannequin.recevoir(effet, (dx + dz * cote) / loin, (dz - dx * cote) / loin, arret, reglages.combat.suspension)
 }
 
 /** Un grand geste touche aussi les autres. */
-function balayer(jeu: Jeu, cible: Mannequin, { rayon, angle }: NonNullable<Coup['zone']>): void {
+function balayer(jeu: Jeu, cible: Mannequin, { rayon, angle }: NonNullable<Coup['zone']>, effet?: Effet): void {
   const { combat, corps } = jeu
   const devant = Math.atan2(combat.frappe.dx, combat.frappe.dz)
   for (const autre of combat.mannequins) {
     const [ex, ez] = [autre.x - corps.x, autre.z - corps.z]
     const loin = Math.hypot(ex, ez) || 1
     if (autre === cible || !autre.surSesPieds || loin > rayon || Math.abs(autre.y - corps.y) > 1 || Math.abs(angleCourt(Math.atan2(ex, ez) - devant)) > angle || !libre(jeu, autre)) continue
-    porterA(jeu, autre, ex / loin, ez / loin)
+    porterA(jeu, autre, ex / loin, ez / loin, effet)
     jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin })
   }
 }

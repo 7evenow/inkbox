@@ -68,6 +68,19 @@ describe('le muscle', () => {
     expect(droit(MAILLONS - 1)).toBeLessThan(0.15)
   })
 
+  it('levé, il passe au-dessus de lui avant de s’abattre', () => {
+    const muscle = new Muscle(0)
+    const vise = new THREE.Vector3(0, 1.1, 3)
+    const frappe = { ...repos(), long: 3, raide: 40, poids: 0, plie: 0, crochet: 0, front: 1 }
+    const bout = (leve: number) => {
+      for (let i = 0; i < 30; i++) muscle.avancer(EPAULE, BAS, { ...frappe, leve, leveBout: leve }, vise, 0, 1 / 60)
+      return muscle.points.at(-1)!
+    }
+    expect(bout(90).y).toBeGreaterThan(4)
+    expect(bout(170).z).toBeLessThan(-2.5)
+    expect(bout(0).distanceTo(vise)).toBeLessThan(0.15)
+  })
+
   it('ne passe jamais sous le sol, même quand il s’y écrase', () => {
     const muscle = new Muscle(0)
     for (let i = 0; i < 90; i++) {

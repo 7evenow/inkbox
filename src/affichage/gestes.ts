@@ -73,8 +73,10 @@ const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
 const SUR_LE_RAIL = 'Rail'
 /** Il plane couché en avant, un genou ramené, les bras en arrière : ses mains poussent l'encre. */
 const EN_PLANANT = 'Planer'
-/** Il entre d'un coup dans un geste de combat : ce fondu, en secondes. Le coude part déjà retourné, sans fondu. */
-const [FONDU_DE_COUP, SANS_FONDU] = [0.045, 0.005]
+/** Il change de geste de combat d'un coup, mais son corps garde son élan : le temps de s'y fondre, puis de se remettre à courir, en secondes. Le coude part déjà retourné, sans fondu. */
+const [FONDU_DE_COUP, RETOUR_AU_CALME, SANS_FONDU] = [0.1, 0.2, 0]
+/** Il se jette vers sa cible, puis se redresse pour frapper : ce fondu-là, en secondes. */
+const SE_REDRESSE = 0.045
 /** Ses esquives : sur le côté, l'animation part à sa gauche. Et le geste quand un coup le touche. */
 const ESQUIVES: Record<GenreDEsquive, string> = { cote: 'Esquive', arriere: 'Esquive arriere', avant: 'Esquive avant' }
 const TOUCHE = 'Encaisse'
@@ -130,8 +132,9 @@ export class Gestes {
   private depuisDemiTour = Infinity
   /** Temps depuis la sortie d'un dash. */
   private depuisDash = Infinity
-  /** Temps depuis son dernier coup. */
+  /** Temps depuis son dernier coup, et s'il vient d'en lancer un autre. */
   private depuisCoup = Infinity
+  private nouveauCoup = false
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
@@ -236,8 +239,14 @@ export class Gestes {
         // À l'arrêt, tout son corps s'y met. En mouvement, elle pousse sans le ralentir.
         this.pousse = evenement.forme !== 'normale' && this.arrete(vue) ? { nom: FORMES[evenement.forme]!.pousse, place: 0 } : null
         break
+      case 'coup':
+      case 'esquive':
+        this.nouveauCoup = true
+        break
       case 'attaque':
-        if (evenement.touche) this.sonne = !this.sonne
+        if (!evenement.touche) break
+        this.sonne = !this.sonne
+        this.nouveauCoup = true
         break
       case 'planer':
         if (evenement.genre === 'départ') this.vitesseTasse += 1.8
@@ -304,6 +313,7 @@ export class Gestes {
     this.corps.position.x = Math.sin(vue.depuisDebut * 85) * 0.012 * tremble
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     const seBat = EN_COMBAT.includes(vue.mouvement)
+    this.enchainer(vue, seBat)
     this.depuisCoup = seBat ? 0 : this.depuisCoup + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (vue.mouvement === 'coup') this.frapper(vue)
@@ -323,8 +333,7 @@ export class Gestes {
     this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
     this.tenu = lisser(this.tenu, enParkour || seBat || vue.mouvement === 'mur d’encre' ? 1 : 0, 14, dt)
-    const retourne = vue.mouvement === 'coup' && vue.frappe.nom === 'Coude'
-    this.animations.poser(retourne ? SANS_FONDU : seBat ? FONDU_DE_COUP : reglages.perso.fondu, dt)
+    this.animations.poser(seBat ? SE_REDRESSE : reglages.perso.fondu, dt)
     this.porterSaForme(vue, seBat || this.occupees, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
@@ -441,6 +450,13 @@ export class Gestes {
       calque.place = (calque.place + dt / calque.calque.duree) % 1
       if (calque.part > 0.01) calque.calque.poser(calque.place, calque.part)
     }
+  }
+
+  /** Un geste de combat en remplace un autre, ou il se remet à courir : le nouveau commence tout de suite, porté par l'élan de l'ancien. */
+  private enchainer({ mouvement, frappe }: Vue, seBat: boolean): void {
+    if (seBat && this.nouveauCoup) this.animations.couper(mouvement === 'coup' && frappe.nom === 'Coude' ? SANS_FONDU : FONDU_DE_COUP)
+    else if (!seBat && this.depuisCoup === 0) this.animations.couper(RETOUR_AU_CALME)
+    this.nouveauCoup = false
   }
 
   /** Il se jette en avant, à plat, les bras derrière lui. */

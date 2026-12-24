@@ -4,6 +4,7 @@ import type { NomDeCoup } from '../../simulation/combat/coups'
 import type { Forme } from '../../simulation/combat/formes'
 import type { Evenement } from '../../simulation/jeu'
 import type { Terrain } from '../../simulation/terrain'
+import type { Main } from '../bras'
 import type { Camera } from '../camera'
 import { Eclat } from '../eclat'
 import type { Gestes } from '../gestes'
@@ -41,7 +42,8 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
 /** Personne à frapper : elles visent devant lui, à cette distance et à cette hauteur. La pique traverse celui qu'elle touche, de tant. En mètres. */
 const [DEVANT, POITRINE, TRAVERSE] = [3.4, 1.1, 1.25]
 /** Celui qu'elles tiennent bouge avec elles. Après un autre coup, elles gardent leur but, là où elles l'ont touché. */
-const TIENNENT: readonly string[] = ['Attrape']
+const TIENNENT: readonly string[] = ['Attrape', 'Mitraille']
+const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille']
 
 /** Son bras droit devient une lame, ou ses deux bras des tentacules. Quand ses mains servent à autre chose, tout rentre un instant. */
 export class Metamorphose {
@@ -80,16 +82,17 @@ export class Metamorphose {
     else if (evenement.nom === 'retour') this.effacer()
   }
 
-  /** Ce qui frappe à la place de sa main droite, et sa direction. Faux s'il a sa main. */
-  prendre(bout: THREE.Vector3, long: THREE.Vector3): boolean {
+  /** Ce qui frappe à la place de sa main, et sa direction. Faux s'il a sa main. */
+  prendre(bout: THREE.Vector3, long: THREE.Vector3, main: Main = 'D'): boolean {
     if (this.pousse <= 0) return false
     if (this.montree === 'lame') {
+      if (main === 'G') return false
       const { pointe, milieu } = this.lame
       bout.addVectors(pointe, milieu).multiplyScalar(0.5)
       long.subVectors(pointe, milieu).normalize()
       return true
     }
-    bout.copy(this.tentacules[1]!.bout)
+    bout.copy(this.tentacules[main === 'G' ? 0 : 1]!.bout)
     long.set(0, 1, 0)
     return true
   }
@@ -207,7 +210,7 @@ export class Metamorphose {
     vise.setFromMatrixPosition(corps.os('torse').matrixWorld)
     debout.setFromMatrixPosition(corps.os('tete').matrixWorld).sub(vise).normalize()
     vise.addScaledVector(debout, -0.05)
-    if (frappe.nom !== 'Pique') return this.cible
+    if (!TRAVERSENT.includes(frappe.nom)) return this.cible
     const loin = Math.hypot(vise.x - x, vise.z - z) || 1
     vise.set(vise.x + ((vise.x - x) / loin) * TRAVERSE, Math.max(vise.y, quelquUn.y + 1) + 0.12, vise.z + ((vise.z - z) / loin) * TRAVERSE)
     return this.cible

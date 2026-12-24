@@ -114,9 +114,38 @@ describe('de loin, avec la lame', () => {
 })
 
 describe('les tentacules', () => {
-  it('fouet, pique, ciseaux ; de loin, la pique d’abord', () => {
-    expect(taper(armer(calme([[3]]), 'tentacules'), 3, 'arme').touches).toEqual(['Fouette', 'Pique', 'Ciseaux'])
-    expect(taper(armer(calme([[6]]), 'tentacules'), 3, 'arme').touches).toEqual(['Pique', 'Fouette', 'Ciseaux'])
+  it('un bras, l’autre, puis un troisième coup qui change à chaque enchaînement', () => {
+    const robot = armer(calme([[3]]), 'tentacules')
+    for (const dernier of ['Claque', 'Mitraille', 'Ciseaux']) {
+      expect(taper(robot, 3, 'arme').coups).toEqual(['Fouette', 'Fouette revers', dernier])
+      robot.jouer(1.6)
+      seul(robot).revenir()
+      robot.corps.placer(0, 0, 0, 0)
+    }
+  })
+
+  it('de loin, la pique d’abord', () => {
+    expect(taper(armer(calme([[6]]), 'tentacules'), 3, 'arme').touches).toEqual(['Pique', 'Fouette revers', 'Claque'])
+  })
+
+  it('le premier coup claque presque aussi vite qu’un coup de poing', () => {
+    const robot = armer(calme([[3]]), 'tentacules')
+    robot.jeu.demanderFrappe('arme')
+    expect(robot.jusqua(() => robot.jeu.combat.frappe.touche, 1)).toBeLessThan(0.2)
+  })
+
+  it('la rafale touche cinq fois, sans qu’il se remette, et le dernier coup l’envoie', () => {
+    const robot = armer(calme([[3]]), 'tentacules')
+    robot.jeu.combat.enchainement.recommencer()
+    expect(taper(robot, 3, 'arme').touches.at(-1)).toBe('Mitraille')
+    const etats = new Set<string>()
+    const encore: string[] = []
+    robot.jusqua(() => {
+      etats.add(seul(robot).etat)
+      encore.push(...noms(robot).filter((nom) => nom === 'touché'))
+      return robot.jeu.mouvement !== 'coup'
+    }, 2)
+    expect([encore.length, [...etats]]).toEqual([4, ['encaisse']])
   })
 
   it('entouré, ils tournent autour de lui et emportent aussi ceux de derrière', () => {

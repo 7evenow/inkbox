@@ -1,16 +1,17 @@
 import { melanger, palier } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
+import { nouvelleFrappe } from './combat'
 import type { Effet } from './coups'
 import { ATTRAPE, GRAND_TOUR } from './coups-formes'
 import type { Mannequin } from './mannequin'
 
 /** Dans l'animation « Attrape » : le tentacule le tient, l'arrache du sol, le monte tout en haut, puis l'abat. Comme dans animations_formes.py et gestes.ts. */
-const [TIENT, ARRACHE, EN_HAUT, ABAT] = [0.24, 0.33, 0.58, 0.6]
+const [TIENT, ARRACHE, EN_HAUT, ABAT] = [0.19, 0.27, 0.51, 0.54]
 /** Tenu, il est ramené à la distance du coup entre ces deux moments. Il passe un peu derrière le perso, à cet angle, en radians. */
-const [RAMENE, DEVANT, DERRIERE] = [0.28, 0.44, 1.95]
+const [RAMENE, DEVANT, DERRIERE] = [0.22, 0.38, 1.95]
 /** Touche gardée, il le tient au-dessus de lui entre ces deux moments, juste avant de bondir. */
-const [RETIENT, LACHE] = [0.44, 0.455]
+const [RETIENT, LACHE] = [0.37, 0.385]
 /** Tenu, il se couche en arrière de cette part de l'angle. */
 const SE_COUCHE = 0.55
 /** Écrasé, il emporte ceux qui sont à cette distance de lui, plus loin si le coup est chargé. En mètres. */
@@ -43,7 +44,7 @@ export const ecrasement: Mouvement = {
     combat.enchainement.recommencer()
     combat.menace.reveiller(jeu)
     combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
-    combat.frappe = { coup: ATTRAPE, cible, dx, dz, y: corps.y, distance: loin, approche: 0, porte: false, place: 0, touche: false, pare: false, arret: 0, charge: 0 }
+    combat.frappe = nouvelleFrappe({ coup: ATTRAPE, cible, dx, dz, y: corps.y, distance: loin })
     cible.vise = true
     corps.filer(corps.direction, 0)
     jeu.verrou = 0

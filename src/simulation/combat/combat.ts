@@ -55,9 +55,20 @@ export interface Frappe {
   arret: number
   /** Combien il l'a chargé, touche gardée : à 1, à fond. */
   charge: number
+  /** Une rafale : combien de fois il a déjà retouché. */
+  encore: number
+  /** Il enchaîne : son geste part de la fin du précédent, sans repasser par sa garde. */
+  lie: boolean
 }
 
-const sansFrappe = (): Frappe => ({ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false, place: 1, touche: true, pare: false, arret: 0, charge: 0 })
+/** Un coup qui part. Ce qui n'est pas précisé commence à zéro. */
+export const nouvelleFrappe = (choix: Partial<Frappe>): Frappe => ({
+  ...{ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false },
+  ...{ place: 0, touche: false, pare: false, arret: 0, charge: 0, encore: 0, lie: false },
+  ...choix,
+})
+/** Il n'a encore rien frappé. */
+const sansFrappe = (): Frappe => nouvelleFrappe({ place: 1, touche: true })
 
 /** Tout ce qui sert à se battre : les mannequins, le coup en cours, et celui qui vient après. */
 export class Combat {

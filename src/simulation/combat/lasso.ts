@@ -2,7 +2,7 @@ import { angleCourt, melanger, palier } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { sansFouet } from '../pouvoirs/fouet'
-import { libre } from './combat'
+import { libre, nouvelleFrappe } from './combat'
 import { LASSO } from './coups'
 import { peutLEcraser } from './ecrasement'
 import { dansCetteSituation } from './enchainement'
@@ -43,7 +43,7 @@ export const lasso: Mouvement = {
     combat.enchainement.auFouet()
     combat.menace.reveiller(jeu)
     combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
-    combat.frappe = { ...{ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance, approche: 0, porte: false }, ...{ place: 0, touche: false, pare: false, arret: 0, charge: 0 } }
+    combat.frappe = nouvelleFrappe({ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance })
     combat.tour = { autre, depuis, vers: angleCourt(Math.atan2(autre.x - corps.x, autre.z - corps.z) - depuis), angle: 0, loin: Math.hypot(ex, ez) }
     cible.vise = true
     corps.cap = depuis
