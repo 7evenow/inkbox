@@ -1,5 +1,5 @@
 import type { Vue } from '../affichage/vue'
-import { borner, palier } from '../commun/maths'
+import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
 import { Atelier } from './atelier'
@@ -7,8 +7,6 @@ import { Atelier } from './atelier'
 /** Chaque bond enchaîné monte d'une note, sur une gamme sans fausse note. */
 const GAMME = [0, 3, 5, 7, 10, 12]
 const PREMIERE_NOTE = 330
-/** Le vent se lève à partir de cette vitesse. */
-const DEBUT_DU_VENT = 6
 
 /** Le métal résonne sur deux notes à la fois : une barre creuse, un poteau plus gros, une gouttière mince. */
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
@@ -19,7 +17,6 @@ const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(r
 export class Son {
   muet = false
   private atelier: Atelier | null = null
-  private vent: ReturnType<Atelier['boucle']> | null = null
   private frottement: ReturnType<Atelier['boucle']> | null = null
   private courant: ReturnType<Atelier['boucle']> | null = null
   /** Force donnée aux pas dans les réglages. */
@@ -32,7 +29,6 @@ export class Son {
   demarrer(contexte: BaseAudioContext | null = ouvrir()): void {
     if (!contexte || this.atelier) return
     this.atelier = new Atelier(contexte)
-    this.vent = this.atelier.boucle(0.7)
     this.frottement = this.atelier.boucle(0.9)
     this.courant = this.atelier.boucle(3)
   }
@@ -231,7 +227,7 @@ export class Son {
     atelier.souffle({ de: atelier.entre(1300, 1700), vers: 420, duree: 0.13, force: 0.5 * dose, finesse: 0.8 })
   }
 
-  /** À appeler à chaque image : le vent et le frottement suivent la vitesse. */
+  /** À appeler à chaque image : les frottements et l’encre qui coule suivent la vitesse. */
   suivre(vue: Vue, { son }: Reglages): void {
     const { atelier } = this
     if (!atelier) return
@@ -239,7 +235,6 @@ export class Son {
     this.pas = son.pas / 100
 
     const vitesse = Math.hypot(vue.vitesse, vue.auSol ? 0 : vue.vy)
-    this.vent!(borner((vitesse - DEBUT_DU_VENT) * 0.022, 0, 0.32) * (son.vent / 100), 260 + vitesse * 42)
     // Le long d'un mur, il freine de tout son poids : ça frotte plus bas que sur le sol.
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0

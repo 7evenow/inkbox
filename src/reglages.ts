@@ -212,7 +212,6 @@ export const FICHES = {
     fiches: {
       volume: fiche('Volume', 70, [0, 100, 5], '%', 'Tous les bruitages. M coupe ou remet le son.'),
       pas: fiche('Bruit des pas', 100, [0, 200, 5], '%', 'Plus il court vite, plus ils claquent.'),
-      vent: fiche('Vent', 100, [0, 200, 5], '%', 'Il monte avec la vitesse.'),
     },
   },
   temps: {

@@ -45,7 +45,7 @@
 | 4. Planer | Fusionné. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
 | 5. Animations de combat | Fusionnées, montrées en vidéo : « c'est trop bien » |
 | 5. Combat, première étape | Fusionné. « ok c'est une tres bonne base » |
-| 5. Combat, deuxième étape : l'esquive | Fusionné. Jouable, son avis est attendu |
+| 5. Combat, deuxième étape : l'esquive | Fusionné. « ok bien », et il a demandé la suite |
 | 4. Manette refaite | Validée, fusionnée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
@@ -61,7 +61,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
 - **Validé : les animations** (« c'est trop bien », sur une vidéo). Dix-sept animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), celles de l'adversaire (encaisse, soulevé, emporté, écrasé), puis, pour l'esquive et pas encore vues par lui, l'attaque, le vertige et trois esquives. `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
 - **Validé : la première étape jouable** (« ok c'est une tres bonne base »). Trois mannequins d'encre à gauche du départ, qui se reforment. Un appui le jette sur le plus proche (8 m), ou sur celui vers lequel il pousse ; trois coups s'enchaînent, le dernier l'envoie au loin. Touche gardée 0,2 s : il l'envoie en l'air et monte avec lui, puis trois autres coups, le dernier l'écrase au sol. Le fouet sur un mannequin le ramène devant lui (16 m). Un saut ou un dash coupe un coup qui a touché, et toucher rend le second saut. Tout se règle dans « Combat ».
-- **Fait, à faire valider : l'esquive** (24 décembre). Une fois frappés, les mannequins se défendent, un à la fois, puis se calment après 9 s sans coup. 0,75 s avant leur coup, des traits vibrent autour de la tête du perso, plus longs du côté du danger, et l'encre de l'attaquant rougit ; les traits passent au jaune à 0,32 s. Près d'un adversaire en colère, Ctrl / B esquive au lieu de glisser : en arrière sans direction, une roue sur le côté, ou par-dessus lui en poussant vers lui. Dans le jaune, l'esquive est parfaite : l'attaquant reste sonné 1,8 s, et le coup suivant le vise et l'envoie tout de suite au loin. Esquive, dash et course d'encre ne se font pas toucher. Touché, le perso recule et perd son enchaînement : il n'y a pas encore de vie.
+- **Fait : l'esquive** (24 décembre, « ok bien »). Une fois frappés, les mannequins se défendent, un à la fois, puis se calment après 9 s sans coup. 0,75 s avant leur coup, des traits vibrent autour de la tête du perso, plus longs du côté du danger, et l'encre de l'attaquant rougit ; les traits passent au jaune à 0,32 s. Près d'un adversaire en colère, Ctrl / B esquive au lieu de glisser : en arrière sans direction, une roue sur le côté, ou par-dessus lui en poussant vers lui. Dans le jaune, l'esquive est parfaite : l'attaquant reste sonné 1,8 s, et le coup suivant le vise et l'envoie tout de suite au loin. Esquive, dash et course d'encre ne se font pas toucher. Touché, le perso recule et perd son enchaînement : il n'y a pas encore de vie.
 - **Ensuite, un par un** : tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
@@ -169,7 +169,9 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
 2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre).
-3. Le combat : son avis sur l'esquive, puis la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
+3. Le combat : la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
+
+Le bruit du vent, qui montait avec la vitesse, a été retiré à sa demande (24 décembre) : ne pas le remettre.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.
