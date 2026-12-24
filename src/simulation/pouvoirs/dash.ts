@@ -3,12 +3,14 @@ import { BAISSE, MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import { barre } from '../mouvements/barre'
 import type { Mouvement } from '../mouvements/contrat'
-import { distanceVers } from '../mouvements/lancer'
+import { distanceVers, viser } from '../mouvements/lancer'
 import { poteau } from '../mouvements/poteau'
 import type { Solide } from '../terrain'
 
 /** Écart entre deux points de son chemin. */
 const SONDE = 0.1
+/** Il passe un peu plus près des murs qu'en courant : longer un mur ne l'arrête pas. */
+const LARGEUR = RAYON - 0.08
 /** Le sol peut descendre de cette hauteur entre deux points sans qu'il le quitte. */
 const RECOLLEMENT = 0.25
 /** Avec moins de place que ça devant lui, il ne part pas. */
@@ -18,9 +20,9 @@ const AVANT_LE_MUR = 0.6
 /** Il a quitté la prise d'où il part après cette distance. Il peut alors en attraper une autre au passage. */
 const DEGAGE = 1.2
 /** Une barre à cette distance au plus après la fin du dash l'attire aussi. */
-const AU_DELA = 1.5
+const AU_DELA = 3.5
 /** Pour attraper une barre, ses pieds doivent en être à cette hauteur-là. Il descend ou monte un peu pour y arriver. */
-const [SOUS_BARRE_MIN, SOUS_BARRE_MAX] = [1.3, 2]
+const [SOUS_BARRE_MIN, SOUS_BARRE_MAX] = [1.3, 1.75]
 const [DESCEND, MONTE] = [1.6, 0.9]
 
 /** Le chemin d'un dash : une ligne droite, à la même hauteur ou au ras du sol. */
@@ -93,10 +95,12 @@ function ressortir(jeu: Jeu): string {
     jeu.choc = jeu.depuisReception = 0
     return corps.peutSeRelever(terrain) ? 'course' : 'glissade'
   }
-  corps.vy = trait.vy
+  // Son élan vers le haut lui revient. S'il passerait au-dessus d'une barre, il en garde juste assez pour l'attraper.
+  const visee = jeu.lache ? null : viser(jeu, trait.dx, trait.dz, trait.sortie, trait.vy)
+  corps.vy = visee?.vy ?? trait.vy
   // Parti du sol, il peut encore sauter, comme en quittant un bord.
   if (trait.duSol) jeu.tempsDepuisLeBord = 0
-  return trait.vy > 0 ? 'envol' : 'chute'
+  return corps.vy > 0 ? 'envol' : 'chute'
 }
 
 /** Là où il pousse, sinon là où il regarde. Parti d'une course murale, il suit la face du mur. */
@@ -122,7 +126,7 @@ function tracer(jeu: Jeu, depuis: string): Trait | null {
   const { distance, traverse, sortie } = reglages.pouvoirs
   const [dx, dz] = direction(jeu, depuis)
   const hauteurs = [corps.y]
-  const barreDevant = corps.auSol || jeu.lache ? null : viser(jeu, dx, dz, distance + AU_DELA)
+  const barreDevant = corps.auSol || jeu.lache ? null : chercherUneBarre(jeu, dx, dz, distance + AU_DELA)
   let y = corps.y
   let auSol = corps.auSol
   let libre = 0
@@ -136,8 +140,8 @@ function tracer(jeu: Jeu, depuis: string): Trait | null {
     if (sol && auSol) y = sol.hauteur
     hauteurs.push(y)
     const pied = y + (auSol ? MARCHE : MARCHE_EN_LAIR)
-    if (!terrain.mur(x, z, RAYON, pied, y + BAISSE)) libre = i
-    else bloque = (i - libre) * SONDE > traverse + 2 * RAYON || terrain.mur(x, z, RAYON, pied, y + corps.debout, estUneLimite) !== null
+    if (!terrain.mur(x, z, LARGEUR, pied, y + BAISSE)) libre = i
+    else bloque = (i - libre) * SONDE > traverse + 2 * LARGEUR || terrain.mur(x, z, LARGEUR, pied, y + corps.debout, estUneLimite) !== null
   }
 
   // Un mur mince au bout du chemin l'emmène un peu plus loin : il ressort de l'autre côté.
@@ -149,7 +153,7 @@ function tracer(jeu: Jeu, depuis: string): Trait | null {
 const estUneLimite = (solide: Solide): boolean => solide.element.role === 'limite'
 
 /** La première barre sur son chemin, et de combien il doit monter ou descendre pour l'attraper. */
-function viser(jeu: Jeu, dx: number, dz: number, portee: number): { distance: number; ecart: number } | null {
+function chercherUneBarre(jeu: Jeu, dx: number, dz: number, portee: number): { distance: number; ecart: number } | null {
   let choix: { distance: number; ecart: number } | null = null
   for (const candidate of jeu.prises.barres) {
     if (candidate === jeu.priseLachee) continue

@@ -1,6 +1,6 @@
 import { enRadians } from '../commun/maths'
 import type { Barre, Element, Peinture, Reprise } from './elements'
-import { boite, cylindre, fleche, mot, type Partie } from './formes'
+import { bloc, boite, cylindre, fleche, mot, type Partie } from './formes'
 
 /**
  * De toit en toit : trois immeubles au-dessus du vide, à gauche de la terrasse.
@@ -11,21 +11,21 @@ import { boite, cylindre, fleche, mot, type Partie } from './formes'
 
 /** La rue, tout en bas. */
 export const RUE = -46
-/** Le milieu des trois toits, et leur largeur. */
-const X = 54.5
+/** Le milieu des trois toits, leur largeur, et le bord tourné vers la terrasse. */
+export const X = 54.5
 const LARGEUR = 12
-const OUEST = X - LARGEUR / 2
+export const BORD = X - LARGEUR / 2
 /** Chaque toit : sa hauteur, là où il commence et là où il finit, en allant vers +z. */
-const PREMIER = { haut: 4.4, de: -27, a: -13 }
-const DEUXIEME = { haut: 7.4, de: 13, a: 23 }
-const TROISIEME = { haut: 10.4, de: 50, a: 62 }
+export const PREMIER = { haut: 4.4, de: -27, a: -13 }
+export const DEUXIEME = { haut: 7.9, de: 13.5, a: 23.5 }
+export const TROISIEME = { haut: 10.9, de: 50.5, a: 62 }
 type Toit = typeof PREMIER
 
 /** Le passage ouvert dans le bord de la terrasse, puis celui par où il revient, en z. */
 export const SORTIE = { de: -24, a: -19 }
 export const RETOUR = { de: 50, a: 62 }
-const AXE_SORTIE = (SORTIE.de + SORTIE.a) / 2
-const AXE_RETOUR = (RETOUR.de + RETOUR.a) / 2
+export const AXE_SORTIE = (SORTIE.de + SORTIE.a) / 2
+export const AXE_RETOUR = (RETOUR.de + RETOUR.a) / 2
 
 /** Un immeuble : des fenêtres, un toit dallé, et un rebord corail à attraper. */
 function immeuble({ haut, de, a }: Toit): Element[] {
@@ -65,11 +65,11 @@ function grue(): Element[] {
 }
 const BARRES = [
   { y: PREMIER.haut + 2.6, z: PREMIER.a + 8.6 },
-  { y: PREMIER.haut + 3.4, z: PREMIER.a + 18.6 },
+  { y: PREMIER.haut + 3.6, z: PREMIER.a + 18.8 },
 ]
 
 /** Un grand panneau publicitaire au milieu du vide : il court dessus. De biais, il s'ouvre vers celui qui arrive. */
-const PANNEAU = { x: 58.2, de: 32.5, a: 45.5, bas: DEUXIEME.haut - 2, haut: DEUXIEME.haut + 5, cap: -14 }
+export const PANNEAU = { x: 58.2, de: 33, a: 46, bas: DEUXIEME.haut - 2, haut: DEUXIEME.haut + 5, cap: -14 }
 function panneau(): Partie {
   const { x, de, a, bas, haut, cap } = PANNEAU
   const [z, longueur, epais] = [(de + a) / 2, a - de, 0.5]
@@ -88,7 +88,7 @@ function panneau(): Partie {
 }
 
 /** Au bout, un mur violet barre la route : trop haut pour le sauter, assez mince pour que le dash passe au travers. */
-const MUR = { x: 35.1, haut: 13, epais: 0.5 }
+export const MUR = { x: 35.1, haut: 13, epais: 0.5 }
 function murViolet(): Partie {
   const { x, haut, epais } = MUR
   const taille = { motif: 'texte', texte: 'DASH', y: haut - 3.4, z: AXE_RETOUR, taille: 2.6 } as const
@@ -110,10 +110,12 @@ export function toits(): Partie & { reprises: Reprise[] } {
     mot('PUIS DASH', 31.6, 0, AXE_SORTIE, 0.9, 90),
     fleche(X, PREMIER.haut, PREMIER.a - 3, 0),
     fleche(X, DEUXIEME.haut, DEUXIEME.a - 3, 20),
-    fleche(OUEST + 3, TROISIEME.haut, AXE_RETOUR, -90),
+    fleche(BORD + 3, TROISIEME.haut, AXE_RETOUR, -90),
   ]
   return {
     elements: [
+      // Un muret avant le premier vide : il part toujours avec de l'encre.
+      ...bloc(20, AXE_SORTIE, 0.35, 0.9, SORTIE.a - SORTIE.de),
       ...[PREMIER, DEUXIEME, TROISIEME].flatMap(immeuble),
       ...grue(),
       ...parties.flatMap((partie) => partie.elements),

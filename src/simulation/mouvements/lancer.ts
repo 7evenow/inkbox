@@ -19,7 +19,7 @@ const ESSAIS = [1, 0.85, 1.15, 0.7, 1.3, 0.55]
 /** Le lance dans une direction. S'il y a une barre plus loin, il la vise. */
 export function lancer(jeu: Jeu, dx: number, dz: number, vitesse: number, vyLibre: number): void {
   const { corps } = jeu
-  const visee = viser(jeu, dx, dz, vitesse)
+  const visee = viser(jeu, dx, dz, vitesse, HAUT_MAX, ESSAIS)
   corps.vx = dx * (visee?.vitesse ?? vitesse)
   corps.vz = dz * (visee?.vitesse ?? vitesse)
   corps.vy = visee?.vy ?? vyLibre
@@ -35,14 +35,18 @@ interface Visee {
   duree: number
 }
 
-function viser(jeu: Jeu, dx: number, dz: number, vitesse: number): Visee | null {
+/**
+ * De quoi arriver les mains sur la prochaine barre, ou null s'il n'y en a pas à sa portée.
+ * `hautMax` : ce qu'il peut donner vers le haut. `essais` : les parts de sa vitesse qu'il a le droit d'essayer.
+ */
+export function viser(jeu: Jeu, dx: number, dz: number, vitesse: number, hautMax: number, essais: readonly number[] = [1]): Visee | null {
   let choix: Visee | null = null
   let distance = LOIN
   for (const barre of jeu.prises.barres) {
     const ecart = barre === jeu.priseLachee ? 0 : distanceVers(jeu, barre, dx, dz)
     if (ecart < PRES || ecart > distance) continue
     const montee = barre.y - MAINS_LEVEES - jeu.corps.y
-    const visee = viserA(jeu, ecart - AVANT_LA_BARRE, montee, vitesse)
+    const visee = viserA(jeu, ecart - AVANT_LA_BARRE, montee, vitesse, hautMax, essais)
     if (!visee) continue
     choix = visee
     distance = ecart
@@ -59,12 +63,12 @@ export function distanceVers({ corps }: Jeu, { x, z, axeX, axeZ, demi }: PriseDe
   return Math.abs(leLong) < demi ? (ex * axeZ - ez * axeX) / croise : 0
 }
 
-function viserA(jeu: Jeu, distance: number, montee: number, vitesse: number): Visee | null {
-  for (const essai of ESSAIS) {
+function viserA(jeu: Jeu, distance: number, montee: number, vitesse: number, hautMax: number, essais: readonly number[]): Visee | null {
+  for (const essai of essais) {
     const allure = vitesse * essai
     const duree = distance / allure
-    if (hauteurApres(jeu, HAUT_MIN, duree) > montee + A_PEU_PRES || hauteurApres(jeu, HAUT_MAX, duree) < montee - A_PEU_PRES) continue
-    let [bas, haut] = [HAUT_MIN, HAUT_MAX]
+    if (hauteurApres(jeu, HAUT_MIN, duree) > montee + A_PEU_PRES || hauteurApres(jeu, hautMax, duree) < montee - A_PEU_PRES) continue
+    let [bas, haut] = [HAUT_MIN, hautMax]
     for (let i = 0; i < 12; i++) {
       const milieu = (bas + haut) / 2
       if (hauteurApres(jeu, milieu, duree) < montee) bas = milieu
