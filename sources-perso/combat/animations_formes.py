@@ -119,7 +119,7 @@ def clips():
     monte = pose(depl=[0, 0, 26], bassin=[-6], dos=[-8], torse=[-14], tete=[2], poing=-.3, pasG=[104, 86, 94], planteG=[28, 24, 0], pasD=[104, -84, 98], planteD=[32, 30, 0],
                  bras=[-30, 146, 0], coude=14, epaule=[0, 30])
     abat = pose(depl=[0, 60, -222], bassin=[44], dos=[16], torse=[20], tete=[-50], poing=.2, pasG=[112, 150, 68], planteG=[0, 26, 0], pasD=[108, -110, 96], planteD=[32, 32, 0],
-                bras=[-44, 50, 0], coude=4, epaule=[14, 0])
+                bras=[-30, 76, 0], coude=4, epaule=[14, 0])
     ajout("Tentacules poussent", 1.15, [
         (0, plus(g, coude=10)),
         (.18, serre),
@@ -133,60 +133,59 @@ def clips():
         (.84, plus(g, depl=[0, 6, 26], bassin=[-6], torse=[-6], tete=[8], bras=[4, 12, 0])),
         (1, g)], vent=3)
 
-    # Le fouet : tout son corps s'arme à droite, puis il saute en pirouette, les bras ouverts. La droite fauche devant, la gauche derrière
-    vole = pose(LIBRE, depl=[0, 40, 120], bassin=[26, 16, 96], dos=[6, 0, 6], torse=[8, 0, 14], tete=[-20, 0, -74], poing=-.2, bras=[-12, 92, 0], coude=5, epaule=[6, 8],
-                cuisseG=[-88, 8, 0], genouG=112, piedG=[30], cuisseD=[-6, 46, 0], genouD=16, piedD=[36])
-    ajout("Fouette", 1.0, [
+    # Le fouet : il s'enroule sur sa hanche droite, le bras loin derrière ; la hanche part d'abord, puis l'épaule, puis le bras, et tout se dévide à plat
+    arme = pose(depl=[-34, -50, -176], bassin=[18, 0, -58], dos=[6, 0, -14], torse=[6, 0, -40], tete=[-18, 0, 100], poing=.4, pasG=[92, 170, 84], planteG=[-12, -14, 0], pasD=[106, -130, 68], planteD=[0, 58, 0],
+                brasD=[44, 96, 0], coudeD=10, epauleD=[-20, 14], brasG=[-72, 0, 0], coudeG=36, epauleG=[12, 0])
+    touche = pose(depl=[24, 110, -168], bassin=[22, 0, 36], dos=[8, 0, 14], torse=[12, 0, 34], tete=[-28, 0, -76], poing=-.2, pasG=[104, 240, 68], planteG=[0, 20, 0], pasD=[92, -150, 108], planteD=[40, 26, 0],
+                  brasD=[-86, 34, 0], coudeD=4, epauleD=[24, 6], brasG=[48, 52, 0], coudeG=16, epauleG=[-12, 4])
+    suit = plus(touche, depl=[8, 14, -14], bassin=[2, 0, 24], torse=[4, 0, 14], tete=[0, 0, -24], brasD=[6, -58, 0], coudeD=14)
+    ajout("Fouette", .92, [
         (0, g),
-        (.16, pose(depl=[-12, -10, -150], bassin=[20, 0, -44], dos=[8, 0, -12], torse=[8, 0, -26], tete=[-24, 0, 66], poing=.3, pasG=[96, 130, 78], planteG=[-4, 0, 0], pasD=[98, -110, 68], planteD=[0, 46, 0],
-                   brasD=[36, 70, 0], coudeD=18, brasG=[-62, 0, 0], coudeG=40)),
-        (.28, pose(depl=[-20, -26, -204], bassin=[26, 0, -72], dos=[10, 0, -18], torse=[10, 0, -40], tete=[-26, 0, 104], poing=.5, pasG=[92, 120, 92], planteG=[20, -26, 0], pasD=[100, -110, 68], planteD=[0, 30, 0],
-                   brasD=[52, 84, 0], coudeD=6, epauleD=[-14, 10], brasG=[-74, -24, 10], coudeG=30)),
-        (.4, pose(LIBRE, depl=[0, 10, 34], bassin=[18, 10, 6], dos=[0, 0, -6], torse=[2, 0, -14], tete=[-14, 0, 16], poing=0, bras=[-6, 88, 0], coude=8, epaule=[0, 10],
-                  cuisseG=[-62, 10, 0], genouG=70, piedG=[24], cuisseD=[10, 20, 0], genouD=20, piedD=[44])),
-        (.48, vole),
-        (.56, plus(vole, depl=[0, 20, -24], bassin=[-2, -4, 100], tete=[0, 0, 10], cuisseD=[-14, 0, 0], cuisseG=[20, 0, 0], genouG=-30)),
-        (.67, pose(depl=[0, 70, -150], bassin=[24, 4, 286], dos=[10, 0, 8], torse=[12, 0, 16], tete=[-34, 0, 30], poing=0, pasG=[104, 170, 68], planteG=[0, 330, 0], pasD=[96, -100, 92], planteD=[28, 330, 0],
-                   brasD=[-20, 70, 0], brasG=[10, 74, 0], coude=8)),
-        (.8, pose(depl=[0, 90, -212], bassin=[30, 0, 350], dos=[12, 0, 6], torse=[14, 0, 14], tete=[-44, 0, -14], poing=.2, pasG=[108, 190, 68], planteG=[0, 382, 0], pasD=[100, -80, 98], planteD=[32, 388, 0],
-                  brasD=[-34, 40, 0], brasG=[26, 58, 0], coude=16)),
-        (1, plus(g, depl=[0, 70, 0], bassin=[0, 0, 360], pasG=[0, 70, 0], pasD=[0, 70, 0], planteG=[0, 360, 0], planteD=[0, 360, 0]))], vent=8)
+        (.28, arme),
+        (.35, plus(arme, depl=[4, 6, -12], bassin=[0, 0, -4], torse=[0, 0, -6], brasD=[4, 4, 0])),
+        (.43, plus(arme, depl=[34, 70, 0], bassin=[2, 0, 74], torse=[2, 0, 6], tete=[0, 0, -66], pasG=[8, 60, -16], planteG=[12, 24, 0], brasD=[-20, 0, 0])),
+        (.5, touche),
+        (.6, suit),
+        (.72, plus(suit, depl=[0, 4, 6], bassin=[0, 0, 4], brasD=[14, -4, 0], coudeD=12)),
+        (1, plus(g, depl=[0, 80, 0], pasG=[0, 80, 0], pasD=[0, 80, 0]))], vent=6)
 
-    # La pique : il recule et se dresse, les bras en arrière, elles au-dessus de lui. Puis tout part d'un coup
-    lance = pose(depl=[0, 220, -232], bassin=[56, 0, 10], dos=[8], torse=[12, 0, 4], tete=[-66, 0, -8], poing=-.4, pasG=[84, 390, 68], planteG=[0, 6, 0], pasD=[84, -200, 122], planteD=[52, 16, 0],
-                 bras=[-150, 4, 0], coude=2, epaule=[26, 8])
-    arme = pose(depl=[0, -90, -150], bassin=[4, 0, -16], dos=[-6, 0, -4], torse=[-18, 0, -8], tete=[-6, 0, 24], poing=.7, pasG=[92, 150, 88], planteG=[-16, 8, 0], pasD=[100, -160, 68], planteD=[0, 40, 0],
-                bras=[56, 58, 0], coude=66, epaule=[-18, 14])
+    # La pique : il s'efface, le bras droit armé derrière la tête, puis tout son corps se dévrille derrière la pointe. Le gauche part en arrière
+    arme = pose(depl=[-30, -80, -160], bassin=[8, 0, -46], dos=[-2, 0, -10], torse=[-10, 0, -30], tete=[-10, 0, 78], poing=.6, pasG=[84, 170, 84], planteG=[-14, 4, 0], pasD=[104, -160, 68], planteD=[0, 58, 0],
+                brasD=[34, 104, 0], coudeD=70, epauleD=[-16, 20], brasG=[-70, 14, 0], coudeG=24, epauleG=[12, 0])
+    lance = pose(depl=[14, 230, -222], bassin=[46, 0, 34], dos=[8, 0, 10], torse=[10, 0, 26], tete=[-52, 0, -62], poing=-.4, pasG=[84, 400, 68], planteG=[0, 4, 0], pasD=[84, -190, 122], planteD=[52, 20, 0],
+                 brasD=[-146, 8, 0], coudeD=2, epauleD=[32, 8], brasG=[66, 34, 0], coudeG=12, epauleG=[-14, 6])
     ajout("Pique", .95, [
         (0, g),
-        (.2, plus(arme, depl=[0, 30, 34], bras=[-16, 8, 0], coude=-20)),
+        (.2, plus(arme, depl=[0, 30, 34], brasD=[-20, -14, 0], coudeD=-10)),
         (.33, arme),
-        (.37, plus(arme, depl=[0, -8, -14], torse=[-4], bras=[6, 0, 0])),
+        (.37, plus(arme, depl=[0, -8, -14], torse=[-4, 0, -6], brasD=[6, 0, 0])),
         (.42, lance),
-        (.48, plus(lance, depl=[0, 16, -8], bassin=[2])),
-        (.59, plus(lance, depl=[0, 10, -4], bras=[4, 2, 0])),
-        # il les arrache d'un coup de reins
-        (.73, pose(depl=[0, 90, -96], bassin=[-6, 0, -8], dos=[-10], torse=[-20, 0, -6], tete=[2, 0, 10], poing=.6, pasG=[90, 270, 68], planteG=[0, 14, 0], pasD=[92, -60, 84], planteD=[18, 26, 0], bras=[-64, 92, 0], coude=54, epaule=[-6, 22])),
-        (.86, plus(g, depl=[0, 100, 14], bassin=[-4], torse=[-6], tete=[6], pasG=[0, 120, 0], pasD=[0, 110, 0], bras=[0, 14, 0])),
+        (.48, plus(lance, depl=[0, 16, -8], bassin=[2, 0, 3])),
+        (.59, plus(lance, depl=[0, 10, -4], brasD=[3, 0, 0])),
+        (.74, pose(depl=[0, 130, -130], bassin=[14, 0, 0], dos=[4], torse=[2, 0, -6], tete=[-22, 0, 8], poing=.4, pasG=[92, 290, 68], planteG=[0, 14, 0], pasD=[92, -30, 84], planteD=[18, 26, 0], brasD=[-20, 70, 0], coudeD=30, brasG=[10, 60, 0], coudeG=20)),
         (1, plus(g, depl=[0, 110, 0], pasG=[0, 110, 0], pasD=[0, 110, 0]))], vent=8)
 
-    # Attrapé : il l'accroche, s'assoit sur ses appuis pour l'arracher, saute avec lui, cambré, et l'abat de tout son poids
-    tire = pose(depl=[0, -110, -236], bassin=[-6, 0, 6], dos=[4], torse=[6], tete=[-14, 0, -4], poing=1, pasG=[104, 170, 76], planteG=[-8, 14, 0], pasD=[108, -90, 68], planteD=[0, 34, 0], bras=[-78, 6, 0], coude=52, epaule=[-6, 4])
-    vole = pose(LIBRE, depl=[0, 20, 250], bassin=[-24], dos=[-14], torse=[-24], tete=[4], poing=1, bras=[-172, 26, 0], coude=16, epaule=[8, 30], cuisseG=[-30, 12, 0], genouG=84, piedG=[30], cuisseD=[22, 14, 0], genouD=74, piedD=[40])
-    abat = pose(depl=[0, 100, -262], bassin=[62], dos=[22], torse=[26], tete=[-76], poing=1, pasG=[112, 220, 68], planteG=[0, 18, 0], pasD=[104, -90, 110], planteD=[42, 26, 0],
-                bras=[-50, 10, 0], coude=4, epaule=[20, 0])
+    # Attrapé : le bras droit l'accroche, il s'assoit sur ses appuis pour l'arracher, saute avec lui, cambré, et l'abat de tout son poids
+    jette = pose(depl=[10, 150, -150], bassin=[32, 0, 26], dos=[6, 0, 8], torse=[10, 0, 22], tete=[-40, 0, -48], poing=-.5, pasG=[92, 290, 68], planteG=[0, 6, 0], pasD=[92, -150, 104], planteD=[38, 26, 0],
+                 brasD=[-118, 8, 0], coudeD=2, epauleD=[28, 4], brasG=[52, 44, 0], coudeG=16)
+    tire = pose(depl=[-20, -110, -226], bassin=[2, 0, -34], dos=[4, 0, -6], torse=[8, 0, -26], tete=[-16, 0, 56], poing=1, pasG=[104, 170, 80], planteG=[-10, 14, 0], pasD=[112, -90, 68], planteD=[0, 50, 0],
+                brasD=[-62, 26, 0], coudeD=40, epauleD=[-10, 6], brasG=[-50, 34, 0], coudeG=40)
+    vole = pose(LIBRE, depl=[0, 20, 250], bassin=[-22, 0, -10], dos=[-14, 0, -4], torse=[-24, 0, -12], tete=[4, 0, 18], poing=1, brasD=[-176, 14, 0], coudeD=14, epauleD=[8, 30], brasG=[-30, 84, 0], coudeG=20,
+                cuisseG=[-40, 12, 0], genouG=88, piedG=[30], cuisseD=[22, 14, 0], genouD=74, piedD=[40])
+    abat = pose(depl=[0, 100, -258], bassin=[56, 0, 14], dos=[20, 0, 4], torse=[24, 0, 12], tete=[-72, 0, -20], poing=1, pasG=[112, 220, 68], planteG=[0, 18, 0], pasD=[104, -90, 110], planteD=[42, 26, 0],
+                brasD=[-60, 4, 0], coudeD=4, epauleD=[22, 0], brasG=[44, 60, 0], coudeG=20)
     ajout("Attrape", 1.6, [
         (0, g),
-        (.09, pose(depl=[0, -50, -150], bassin=[10, 0, -14], dos=[-2], torse=[-10, 0, -8], tete=[-14, 0, 20], poing=.4, pasG=[96, 130, 82], planteG=[-8, 0, 0], pasD=[98, -130, 68], planteD=[0, 36, 0], bras=[58, 58, 0], coude=40, epaule=[-14, 10])),
-        (.18, pose(depl=[0, 150, -170], bassin=[42, 0, 6], dos=[8], torse=[12], tete=[-54], poing=-.5, pasG=[92, 290, 68], pasD=[92, -150, 112], planteD=[44, 22, 0], bras=[-114, 8, 0], coude=2, epaule=[28, 4])),
-        (.26, pose(depl=[0, 120, -180], bassin=[36, 0, 4], dos=[8], torse=[10], tete=[-48], poing=1, pasG=[94, 270, 68], pasD=[94, -140, 104], planteD=[38, 24, 0], bras=[-100, 8, 0], coude=8, epaule=[20, 2])),
+        (.09, pose(depl=[-16, -50, -150], bassin=[12, 0, -36], dos=[0, 0, -8], torse=[-4, 0, -22], tete=[-14, 0, 60], poing=.4, pasG=[96, 130, 82], planteG=[-8, 0, 0], pasD=[98, -130, 68], planteD=[0, 50, 0], brasD=[52, 70, 0], coudeD=30, epauleD=[-14, 10], brasG=[-50, 20, 0], coudeG=40)),
+        (.18, jette),
+        (.26, plus(jette, depl=[0, -10, -6], bassin=[2, 0, -4], brasD=[6, 0, 0], coudeD=6)),
         (.36, tire),
-        (.42, plus(tire, depl=[0, 40, 40], bassin=[-8], torse=[-14], bras=[-40, 4, 0], coude=-30)),
+        (.42, plus(tire, depl=[0, 40, 40], bassin=[-10, 0, 10], torse=[-16, 0, 8], brasD=[-60, -8, 0], coudeD=-20)),
         (.52, vole),
-        (.6, plus(vole, depl=[0, 20, 26], bassin=[4], torse=[-6], bras=[-10, 0, 0], cuisse=[-8, 0, 0])),
+        (.6, plus(vole, depl=[0, 20, 26], bassin=[4], torse=[-6], brasD=[-10, 0, 0], cuisse=[-8, 0, 0])),
         (.7, abat),
         (.75, plus(abat, depl=[0, 8, -14], bassin=[4])),
-        (.88, plus(abat, depl=[0, -20, 90], bassin=[-26], torse=[-10], tete=[26], bras=[10, 24, 0], coude=16)),
+        (.88, plus(abat, depl=[0, -20, 90], bassin=[-26], torse=[-10], tete=[26], brasD=[14, 26, 0], coudeD=16, brasG=[-24, 0, 0])),
         (1, plus(g, depl=[0, 60, 0], pasG=[0, 60, 0], pasD=[0, 60, 0]))], vent=5)
     return C
 
