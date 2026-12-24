@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { melanger, palier } from '../commun/maths'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement, GenreDeGrappin } from '../simulation/jeu'
 import { FormeVive } from './forme-vive'
 import type { Gouttes } from './gouttes'
 import type { Perso } from './perso'
@@ -11,19 +11,31 @@ import type { Vue } from './vue'
 const DANS_LES_MAINS = 9
 const ANNEAUX = 44
 const COTES = 6
-/** Après les numéros des mots. */
-const NUMERO = 49_400
 /** Son épaisseur, et celle de l'encre qui s'étale sur le mur, en mètres. */
 const [RAYON, PIED] = [0.05, 0.24]
 /** Elle met ce temps à atteindre le mur, puis à revenir, en secondes. */
 const [ALLER, RETOUR] = [0.09, 0.2]
 /** En partant, elle ondule, puis se tend. En revenant, elle claque. */
 const [ONDE_ALLER, ONDE_RETOUR] = [0.55, 0.9]
-/** Rien à accrocher : elle fouette l'air jusque-là, devant lui et au-dessus. */
-const DANS_LE_VIDE = { devant: 5, haut: 4.2 }
 
-/** Sa mèche à l'image : elle jaillit de sa tête, passe par sa main, et se colle au mur. */
-export class EffetDeLaMeche {
+/** Ce qui change de la mèche au fouet. */
+interface Modele {
+  nom: 'mèche' | 'fouet'
+  /** Après les numéros des mots. */
+  numero: number
+  /** La mèche part de sa tête, et passe par sa main. Le fouet n'en sort que de la main. */
+  deLaTete: boolean
+  /** Rien à accrocher : elle fouette l'air jusque-là, devant lui et au-dessus. */
+  vide: { devant: number; haut: number }
+  /** Ce qu'elle tient, et de quel côté elle est partie. Sans direction, ce n'est pas une surface à tacher. */
+  lire(vue: Vue): { x: number; y: number; z: number; nx: number; ny: number; nz: number; cote: number }
+}
+
+export const MECHE: Modele = { nom: 'mèche', numero: 49_400, deLaTete: true, vide: { devant: 5, haut: 4.2 }, lire: ({ corde }) => corde }
+export const FOUET: Modele = { nom: 'fouet', numero: 49_401, deLaTete: false, vide: { devant: 8, haut: 1.6 }, lire: ({ fouet }) => ({ ...fouet, ny: 0 }) }
+
+/** Une corde d'encre : elle jaillit, ondule, se colle, puis revient en claquant. */
+export class CordeDEncre {
   private readonly forme: FormeVive
   private readonly racine: THREE.Object3D
   private readonly mains: Record<'G' | 'D', THREE.Object3D>
@@ -35,6 +47,7 @@ export class EffetDeLaMeche {
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
 
   constructor(
+    private readonly modele: Modele,
     rendu: Rendu,
     perso: Perso,
     private readonly gouttes: Gouttes,
@@ -48,28 +61,34 @@ export class EffetDeLaMeche {
         triangles.push(i, j + COTES, j, i, i + COTES, j + COTES)
       }
     }
-    this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
+    this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: modele.numero }))
   }
 
-  reagir(evenement: Evenement, { x, y, z, cap, corde }: Vue): void {
+  reagir(evenement: Evenement, vue: Vue): void {
     if (evenement.nom === 'retour') this.etat = 'cachée'
-    if (evenement.nom !== 'mèche' || evenement.genre === 'lâchée') return
+    if (evenement.nom === this.modele.nom) this.partir(evenement.genre, vue)
+  }
+
+  private partir(genre: GenreDeGrappin, vue: Vue): void {
+    if (genre === 'lâchée') return
+    const { x, y, z, cap } = vue
     this.age = 0
-    if (evenement.genre === 'accrochée') {
+    if (genre === 'accrochée') {
+      const tenu = this.modele.lire(vue)
       this.etat = 'tenue'
-      this.gauche = corde.cote > 0
-      this.bout.set(corde.x, corde.y, corde.z)
-      this.gouttes.tacher([corde.x, corde.y, corde.z], [corde.nx, corde.ny, corde.nz], 12, 1.3)
+      this.gauche = tenu.cote > 0
+      this.bout.set(tenu.x, tenu.y, tenu.z)
+      if (Math.hypot(tenu.nx, tenu.ny, tenu.nz) > 0) this.gouttes.tacher([tenu.x, tenu.y, tenu.z], [tenu.nx, tenu.ny, tenu.nz], 12, 1.3)
     } else if (this.etat === 'cachée') {
       this.etat = 'revient'
-      const { devant, haut } = DANS_LE_VIDE
+      const { devant, haut } = this.modele.vide
       this.bout.set(x + Math.sin(cap) * devant, y + 1.5 + haut, z + Math.cos(cap) * devant)
     }
   }
 
   /** À appeler une fois sa pose choisie : elle part de sa main. */
   avancer(vue: Vue, dt: number): void {
-    if (this.etat === 'tenue' && vue.mouvement !== 'mèche') {
+    if (this.etat === 'tenue' && vue.mouvement !== this.modele.nom) {
       this.etat = 'revient'
       this.age = 0
       const { x, y, z } = this.bout
@@ -83,13 +102,17 @@ export class EffetDeLaMeche {
     this.forme.montrer((ANNEAUX - 1) * COTES * 2, true)
   }
 
-  /** Le milieu de la corde, de sa tête jusqu'à son bout. */
+  /** Le milieu de la corde, d'un bout à l'autre. */
   private tracer(): void {
     const { points, bout, age } = this
     const tenue = this.etat === 'tenue'
-    TETE.setFromMatrixPosition(this.racine.matrixWorld)
-    // Dès qu'il la lâche, elle ne passe plus par sa main.
-    MAIN.setFromMatrixPosition(this.mains[this.gauche ? 'G' : 'D'].matrixWorld).lerp(TETE, tenue ? 0 : palier(0, RETOUR * 0.4, age))
+    MAIN.setFromMatrixPosition(this.mains[this.gauche ? 'G' : 'D'].matrixWorld)
+    TETE.copy(MAIN)
+    if (this.modele.deLaTete) {
+      TETE.setFromMatrixPosition(this.racine.matrixWorld)
+      // Dès qu'il la lâche, elle ne passe plus par sa main.
+      MAIN.lerp(TETE, tenue ? 0 : palier(0, RETOUR * 0.4, age))
+    }
     const sortie = tenue ? palier(0, ALLER, age) : 1 - palier(0, RETOUR, age)
     BOUT.copy(MAIN).lerp(bout, sortie)
     const longueur = MAIN.distanceTo(BOUT)
@@ -101,7 +124,7 @@ export class EffetDeLaMeche {
         // Elle retombe un peu entre sa tête et sa main.
         const s = a / DANS_LES_MAINS
         point.lerpVectors(TETE, MAIN, s)
-        point.y -= Math.sin(s * Math.PI) * 0.06
+        if (this.modele.deLaTete) point.y -= Math.sin(s * Math.PI) * 0.06
         continue
       }
       const s = (a - DANS_LES_MAINS) / (ANNEAUX - 1 - DANS_LES_MAINS)

@@ -18,6 +18,7 @@ const ACTIONS: Record<string, Action> = {
   ShiftRight: 'glisse',
   KeyC: 'glisse',
   KeyJ: 'mèche',
+  KeyE: 'fouet',
   Tab: 'menu',
   Escape: 'menu',
 }

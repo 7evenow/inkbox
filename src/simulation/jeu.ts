@@ -10,7 +10,9 @@ import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
 import { chercherUneAccroche } from './pouvoirs/accroche'
 import { sansTrait, type Trait } from './pouvoirs/dash'
+import { chercherUnBord } from './pouvoirs/bord'
 import { Encre } from './pouvoirs/encre'
+import { type Fouet, sansFouet } from './pouvoirs/fouet'
 import { type Corde, sansCorde } from './pouvoirs/meche'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
@@ -37,6 +39,7 @@ export interface Ordres {
 }
 
 export type GenreDeSaut = 'simple' | 'super'
+export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
@@ -57,7 +60,11 @@ export type Evenement =
   | { nom: 'lancer' }
   | { nom: 'dash' }
   /** Sa mèche se colle quelque part, puis se détache. Ou bien elle ne trouve rien à sa portée. */
-  | { nom: 'mèche'; genre: 'accrochée' | 'lâchée' | 'ratée' }
+  | { nom: 'mèche'; genre: GenreDeGrappin }
+  /** Pareil pour son fouet. */
+  | { nom: 'fouet'; genre: GenreDeGrappin }
+  /** Il repart d'un bord, plus haut et plus vite. */
+  | { nom: 'propulsion' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -87,6 +94,9 @@ export class Jeu {
   depuisDash = Infinity
   /** Le même temps pour la mèche. Tant que le bouton est gardé, elle cherche encore. */
   mecheDemandee = 0
+  /** Le même temps pour le fouet, et celui passé depuis qu'il l'a mené quelque part. */
+  fouetDemande = 0
+  depuisRebord = Infinity
   readonly encre = new Encre()
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
@@ -109,6 +119,8 @@ export class Jeu {
   trait: Trait = sansTrait()
   /** La corde de sa mèche. */
   readonly corde: Corde = sansCorde()
+  /** Son fouet, et le bord où il l'emmène. */
+  readonly fouet: Fouet = sansFouet()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
   murCouru: Face | null = null
   murGrimpe: Face | null = null
@@ -199,6 +211,8 @@ export class Jeu {
     this.glisseDemandee -= PAS
     this.dashDemande -= PAS
     if (!this.ordres.mecheGardee) this.mecheDemandee -= PAS
+    this.fouetDemande -= PAS
+    this.depuisRebord += PAS
     this.depuisDash += PAS
     this.depuisLacher += PAS
     this.suivreLaReprise()
@@ -246,6 +260,12 @@ export class Jeu {
     if (chercherUneAccroche(this) === null) this.signaler({ nom: 'mèche', genre: 'ratée' })
   }
 
+  /** Un appui sur le fouet : il part vers le bord que regarde le joueur, s'il y en a un. */
+  demanderFouet(): void {
+    this.fouetDemande = PATIENCE
+    if (chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
+  }
+
   /** Remet le perso au départ. */
   revenir(): void {
     this.reprise = this.ville.depart
@@ -267,12 +287,12 @@ export class Jeu {
   private poser({ x, y, z, cap }: Place): void {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = this.dashDemande = this.mecheDemandee = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = this.mecheDemandee = this.fouetDemande = 0
     this.encre.remplir(this.reglages.pouvoirs.gouttes)
     this.appuiNeuf = false
     this.tempsEnLAir = 0
     this.sommet = y
-    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = Infinity
+    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = this.depuisRebord = Infinity
     this.priseLachee = null
     this.verrou = 0
     this.toucherLeSol()

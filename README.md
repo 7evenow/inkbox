@@ -24,6 +24,8 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
 | Glisser en courant, lâcher une prise | Maj ou C | Bouton Glisse | B |
 | Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | X ou LB |
+| Mèche | Clic gauche gardé ou J | Bouton Mèche gardé | RT gardé |
+| Fouet, vers le bord marqué ; Espace pile en arrivant propulse | E | Bouton Fouet | Y |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Croix, bas |
 | Capuche | H | | |
@@ -55,13 +57,17 @@ Le parkour part tout seul, en courant ou en sautant vers ce qu'on veut attraper 
 | Poteau | Sauter à côté | Il tourne autour ; Espace le lance dans la direction demandée |
 | Gouttière | Courir ou sauter vers elle | Il y grimpe |
 
-Les pouvoirs coûtent de l'encre :
+Les pouvoirs. Seul le dash coûte de l'encre pour l'instant :
 
 | Pouvoir | Prix | Ce que ça donne |
 | --- | --- | --- |
 | Dash | Une goutte | 5 m tout droit, au sol, en l'air ou depuis un mur. Il monte ou plonge si le joueur regarde vers le haut ou vers le bas. Il traverse ce qui fait moins de 3,6 m d'épaisseur, arrête une chute, attrape les barres et les poteaux au passage |
+| Mèche | Gratuit | Elle s'accroche toute seule en hauteur, il se balance ; lâcher le lance |
+| Fouet | Gratuit | Il part de sa main, s'enroule sur le bord que regarde le joueur, à 32 m au plus, et le tire dessus. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
+
+La salle d'essai a trois terrains à part autour de la terrasse : les toits à gauche, le fouet à droite, l'avenue de la mèche derrière.
 
 ## Changer les réglages
 
@@ -78,9 +84,9 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, mèche et fouet
   son/            les bruitages, calculés sans aucun fichier
-  interface/      accueil, panneau de réglages, mesures, réserve d'encre
+  interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran
 outils/           préparation du perso
 ```
@@ -107,7 +113,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Les pouvoirs**, un par un : le dash d'abord, puis mèche, rail d'encre, flaque, ralenti, ailes.
+4. **Les pouvoirs**, un par un : le dash, la mèche et le fouet, puis rail d'encre, flaque, ralenti, ailes.
 5. **Le style** : figures et enchaînements.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.

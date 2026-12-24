@@ -110,6 +110,20 @@ export class Son {
           atelier.souffle({ de: 500, vers: 2300, duree: 0.34, force: 0.6, finesse: 0.7 })
         } else atelier.souffle({ de: 700, vers: 1900, duree: 0.12, force: 0.4, finesse: 0.9 })
         break
+      case 'fouet':
+        if (evenement.genre === 'accrochée') {
+          // Il claque sec, puis tire d'un coup.
+          atelier.souffle({ de: 1200, vers: 5200, duree: 0.06, force: 0.8, finesse: 0.8 })
+          atelier.souffle({ de: 3000, vers: 700, duree: 0.05, force: 0.9, finesse: 0.8, retard: 0.06 })
+          atelier.souffle({ de: 380, vers: 1700, duree: 0.34, force: 0.55, finesse: 0.7, retard: 0.08 })
+        } else if (evenement.genre === 'ratée') atelier.souffle({ de: 900, vers: 2600, duree: 0.1, force: 0.4, finesse: 0.9 })
+        break
+      case 'propulsion':
+        // Un coup sourd, l'air qui s'ouvre, et une note claire : c'était le bon moment.
+        atelier.note({ de: 130, vers: 46, duree: 0.2, force: 0.44 })
+        atelier.souffle({ de: 340, vers: 3400, duree: 0.42, force: 0.9, finesse: 0.7 })
+        atelier.note({ de: 660, vers: 990, duree: 0.24, force: 0.16, onde: 'triangle' })
+        break
       case 'encre':
         // Une goutte tombe dans la réserve.
         atelier.note({ de: 520, vers: 1180, duree: 0.07, force: 0.16 })

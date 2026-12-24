@@ -9,6 +9,7 @@ const BOUTONS: readonly { numero: number; action: Action }[] = [
   { numero: 0, action: 'saut' },
   { numero: 1, action: 'glisse' },
   { numero: 2, action: 'dash' },
+  { numero: 3, action: 'fouet' },
   { numero: 4, action: 'dash' },
   { numero: 7, action: 'mèche' },
   { numero: 9, action: 'menu' },

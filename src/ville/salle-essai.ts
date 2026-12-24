@@ -1,6 +1,7 @@
 import { hasard } from '../commun/maths'
 import { avenue, dansLAvenue, OUVERTURE } from './avenue'
 import { boucle } from './boucle'
+import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
@@ -8,7 +9,7 @@ import { RETOUR, RUE, SORTIE, toits } from './toits'
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
  * Une boucle d'obstacles au milieu, et des mesures autour : les hauteurs et les vides y sont écrits en mètres.
- * Autour, chacun derrière son ouverture, deux terrains à part : les toits voisins, à gauche, et l'avenue de la mèche, derrière.
+ * Autour, chacun derrière son ouverture, trois terrains à part : les toits voisins, à gauche, l'avenue de la mèche, derrière, et la cheminée du fouet, à droite.
  *
  * Au départ on regarde vers +z. x positif est à gauche.
  */
@@ -122,7 +123,7 @@ function pistes(): Partie {
   return { elements, peintures }
 }
 
-/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. Il s'ouvre à gauche sur les toits, et derrière sur l'avenue. */
+/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. Il s'ouvre sur les trois terrains à part. */
 function contour(): Partie {
   const elements: Element[] = []
   const epais = 0.5
@@ -138,13 +139,14 @@ function contour(): Partie {
   const piquet = (x: number, z: number) => elements.push(cylindre([x, 1.12, z], 0.045, haut, 'encre', enPlus))
 
   for (const { cote, de, a } of [
-    { cote: -1, de: ARRIERE - epais, a: AVANT + epais },
+    { cote: -1, de: ARRIVEE.a, a: DEPART.de },
+    { cote: -1, de: DEPART.a, a: AVANT + epais },
     { cote: 1, de: SORTIE.a, a: RETOUR.de },
   ]) {
     const x = cote * (DEMI_X + epais / 2)
     const [z, longueur] = [(de + a) / 2, a - de]
-    // Du côté des toits, on peut passer par-dessus le grillage.
-    muret(x, z, epais, longueur, cote > 0 ? haut : undefined)
+    // De ces côtés, on peut passer par-dessus le grillage.
+    muret(x, z, epais, longueur, haut)
     const travees = Math.round(longueur / 7.5)
     for (let i = 0; i <= travees; i++) piquet(x, de + epais / 2 + (i * (longueur - epais)) / travees)
     elements.push(boite([x, 1.12, z], [0.02, haut, longueur - epais], 'grillage', enPlus))
@@ -205,14 +207,14 @@ function horizon(): Element[] {
         maison.push(boite([x + (tirage() - 0.5) * reste, sommet + 0.9, z + (tirage() - 0.5) * reste], [5, 2.6 + tirage() * 2, 4], 'mur', { cap, role: 'decor' }))
       }
       if (tirage() < 0.3) maison.push(cylindre([x + 3, sommet + 0.9, z - 2], 1.6, 3.4, tirage() < 0.5 ? 'corail' : 'mur', { role: 'decor' }))
-      if (!dansLAvenue(x, z)) elements.push(...maison)
+      if (!dansLAvenue(x, z) && !presDeLaCheminee(x, z)) elements.push(...maison)
     }
   }
   return elements
 }
 
 export function salleEssai(): Ville {
-  const terrains = [toits(), avenue()]
+  const terrains = [toits(), avenue(), cheminee()]
   const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
   return {
     nom: 'Salle d’essai',

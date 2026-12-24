@@ -8,8 +8,8 @@ import type { Cote, Mains } from './mains'
 import { CHERCHE, type Vue } from './vue'
 
 /** Les animations du parkour. Celles qui ont un côté existent aussi en miroir. */
-const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache']
-const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Balancier', 'Pendu']
+const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache', 'Propulsion']
+const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Balancier', 'Pendu', 'Traction']
 export const DU_PARKOUR = [...SEULES, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
 
 /** Plus bas que ça, il enjambe l'obstacle sans y poser la main. */
@@ -31,7 +31,11 @@ const [PENDU, EN_BALANCE] = [0.15, 0.4]
 /** Vitesse à laquelle son corps s'aligne sur la corde, et ses jambes sur le balancier. */
 const [SUIT_LA_CORDE, FOUETTE] = [11, 13]
 /** Vitesse à laquelle il s'aligne sur la barre qu'il attrape, puis se redresse après l'avoir lâchée. */
-const [ALIGNE, REDRESSE] = [14, 6]
+const [ALIGNE, REDRESSE, REDRESSE_AU_SOL] = [14, 6, 16]
+/** Tiré par son fouet, son corps s'aligne à cette vitesse, tant qu'il est plus loin que ça. */
+const [SUIT_LE_FOUET, TOUT_PRES] = [16, 2]
+/** Propulsé, il est déjà en train de pousser. Puis il s'ouvre, et se rassemble en ce temps-là, en secondes. */
+const PROPULSE = { debut: 0.1, duree: 0.85 }
 
 type Points = readonly (readonly [number, number])[]
 
@@ -69,7 +73,7 @@ export class GestesDeParkour {
   retombe: Cote = 'D'
   private miroir = false
   /** Ce qui l'a lancé en l'air, et depuis combien de temps. */
-  private lance: 'Rebond' | 'Plongeon' | 'Lache' | null = null
+  private lance: 'Rebond' | 'Plongeon' | 'Lache' | 'Propulsion' | null = null
   private depuisLance = 0
   private depuisParkour = Infinity
   private ecartDeBascule = 0
@@ -99,6 +103,12 @@ export class GestesDeParkour {
       case 'mèche':
         if (evenement.genre !== 'ratée') this.lancer(evenement.genre === 'lâchée' ? 'Lache' : null)
         break
+      case 'propulsion':
+        this.lancer('Propulsion')
+        break
+      case 'fouet':
+        if (evenement.genre === 'accrochée') this.lancer(null)
+        break
       case 'prise':
         if (evenement.genre === 'barre') this.ecartDeBascule = angleCourt(this.bascule + vue.appui.angle)
         this.lancer(null)
@@ -118,7 +128,8 @@ export class GestesDeParkour {
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
     if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
     else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
-    else if (vue.mouvement !== 'mèche') this.bascule *= Math.exp(-REDRESSE * dt)
+    else if (vue.mouvement === 'fouet') this.filerVersLeBord(vue, dt)
+    else if (vue.mouvement !== 'mèche') this.bascule *= Math.exp(-(vue.auSol ? REDRESSE_AU_SOL : REDRESSE) * dt)
     this.suivreLaCorde(vue, dt)
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
@@ -130,6 +141,10 @@ export class GestesDeParkour {
     this.chercherLaBarre(vue)
     if (!this.lance) return
     this.depuisLance += dt
+    if (this.lance === 'Propulsion') {
+      this.animations.piste('Propulsion').place = Math.min(1, PROPULSE.debut + this.depuisLance / PROPULSE.duree)
+      return this.animations.remplacer('Propulsion', part)
+    }
     const [pose, places] = this.lance === 'Lache' ? (['Lache', APRES_LA_BARRE] as const) : (['Envol', EN_VOL] as const)
     this.animations.piste(pose).place = suivre(places, vue.vy)
     this.animations.remplacer(pose, part)
@@ -169,6 +184,9 @@ export class GestesDeParkour {
         return true
       case 'mèche':
         this.fouetter(vue, dt)
+        return true
+      case 'fouet':
+        this.seul(cote('Traction', vue.fouet.cote < 0)).boucler(dt)
         return true
       case 'poteau':
         this.tourner(vue, dt)
@@ -281,6 +299,13 @@ export class GestesDeParkour {
     const penche = Math.atan2(versLaGauche, Math.max(1, corde.y - y - MAINS_LEVEES)) * VERS_L_ACCROCHE
     this.bascule = lisser(this.bascule, -corde.angle * Math.cos(corde.cap - cap), SUIT_LA_CORDE, dt)
     this.roulis = lisser(this.roulis, borner(penche, -0.6, 0.6), SUIT_LA_CORDE, dt)
+  }
+
+  /** Il file de tout son long vers ce que tient son fouet. */
+  private filerVersLeBord({ fouet, cap, x, y, z }: Vue, dt: number): void {
+    const [ex, ey, ez] = [fouet.x - x, fouet.y - y - CENTRE, fouet.z - z]
+    if (Math.hypot(ex, ey, ez) < TOUT_PRES) return
+    this.bascule = lisser(this.bascule, Math.atan2(ex * Math.sin(cap) + ez * Math.cos(cap), ey), SUIT_LE_FOUET, dt)
   }
 
   /** Ramassé derrière, grand ouvert en bas, les jambes jetées devant : son corps suit le balancier. */

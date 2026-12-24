@@ -51,7 +51,7 @@ const sAttrape = ({ element, haut }: Solide, pieds: number): boolean =>
   element.forme === 'cylindre' && element.prise === 'poteau' && haut > pieds + BOUT
 
 /** Rien ne gêne un corps à cet endroit, de `sol` à `sol + hauteur`. */
-function degage(terrain: Terrain, x: number, z: number, sol: number, hauteur: number): boolean {
+export function degage(terrain: Terrain, x: number, z: number, sol: number, hauteur: number): boolean {
   return terrain.mur(x, z, RAYON * 0.8, sol + 0.1, sol + hauteur) === null
 }
 

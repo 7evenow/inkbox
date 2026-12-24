@@ -122,6 +122,11 @@ export const FICHES = {
       virage: fiche('Mèche : virage', 120, [0, 400, 5], '°/s', 'Plus haut : il tourne plus sec en se balançant.'),
       elan: fiche('Mèche : élan au lâcher', 7, [0, 60, 1], '%', 'De vitesse en plus quand il la lâche.'),
       envol: fiche('Mèche : envol au lâcher', 2.8, [0, 15, 0.1], 'm/s', 'Vers le haut, en plus.'),
+      fouet: fiche('Fouet : portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
+      traction: fiche('Fouet : vitesse', 27, [8, 60, 1], 'm/s', 'Plus haut : il est plus vite sur le bord.'),
+      fenetre: fiche('Rebond : tolérance', 0.3, [0.05, 1, 0.01], 's', 'Autour de l’arrivée. Plus haut : plus facile.'),
+      propulseHaut: fiche('Rebond : hauteur', 14, [5, 30, 0.5], 'm/s', 'Vers le haut, en repartant du bord.'),
+      propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
     },
   },
   camera: {

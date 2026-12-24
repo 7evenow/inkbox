@@ -9,6 +9,7 @@
   --violet: #a68ee8;
   --lilas: #e6defa;
   --corail: #ff6b42;
+  --jaune: #ffcf3a;
   --ciel: #8fd4eb;
   --discret: #655e75;
   --trait: 2.5px;
@@ -131,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #accrocher, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #accrocher, #fouetter, #releve) {
   visibility: hidden;
 }
 
@@ -139,6 +140,7 @@ kbd {
 #glisser,
 #dasher,
 #accrocher,
+#fouetter,
 #manche {
   display: none;
   user-select: none;
@@ -202,7 +204,21 @@ kbd {
   touch-action: none;
 }
 
-/* Panneau ouvert, ils cacheraient le perso : tous les quatre en colonne. */
+/* À gauche du dash. Jaune : c'est lui qui montre la marque. */
+#fouetter {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 154px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 72px);
+  width: 74px;
+  height: 74px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--jaune);
+  font: 15px/1 var(--titre);
+  touch-action: none;
+}
+
+/* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
@@ -218,10 +234,16 @@ kbd {
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 276px);
 }
 
+.regle #fouetter {
+  right: calc(var(--pris-droite) + var(--bord) + 101px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
+}
+
 #sauter:active,
 #glisser:active,
 #dasher:active,
-#accrocher:active {
+#accrocher:active,
+#fouetter:active {
   transform: scale(0.93);
 }
 
@@ -255,6 +277,7 @@ kbd {
   #glisser,
   #dasher,
   #accrocher,
+  #fouetter,
   #manche {
     display: block;
   }
@@ -265,6 +288,59 @@ kbd {
 }
 
 /* Sa réserve d'encre : des gouttes en colonne, à côté de lui. */
+
+/* La marque du fouet : un losange sur le bord visé. Pendant qu'il file, un anneau se referme dessus. */
+.visee {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.visee.visible {
+  opacity: 1;
+}
+
+.visee i,
+.visee b {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.visee i {
+  inset: -8px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--encre);
+  background: var(--corail);
+  transform: rotate(45deg);
+}
+
+.visee b {
+  inset: -18px;
+  border: 5px solid var(--corail);
+  border-radius: 50%;
+  outline: 2px solid var(--encre);
+  visibility: hidden;
+}
+
+.visee.file b {
+  visibility: inherit;
+}
+
+.visee.maintenant i {
+  background: var(--jaune);
+}
+
+.visee.maintenant b {
+  border-color: var(--jaune);
+}
+
+.a-l-accueil .visee {
+  display: none;
+}
 
 #reserve {
   position: absolute;

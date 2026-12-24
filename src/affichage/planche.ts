@@ -5,7 +5,7 @@ const POLICE = '"Dela Gothic One", Impact, sans-serif'
 const COTE = 2048
 const MARGE = 8
 /** Hauteur d'un texte dans la planche, en pixels. */
-const HAUTEUR_TEXTE = 150
+const HAUTEUR_TEXTE = 124
 
 /** Une place dans la planche. */
 export interface Case {

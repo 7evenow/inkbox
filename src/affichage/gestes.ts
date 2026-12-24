@@ -164,6 +164,10 @@ export class Gestes {
       case 'glissade':
         this.vitesseTasse += 1.5
         break
+      case 'propulsion':
+        this.vitesseTasse -= ETIREMENT.super
+        this.depuisFigure = Infinity
+        break
       case 'rebond':
       case 'lancer':
         this.vitesseTasse -= ETIREMENT.simple
