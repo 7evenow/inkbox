@@ -1,7 +1,7 @@
 import { hasard } from '../commun/maths'
 import { boucle } from './boucle'
 import type { Element, Peinture, Ville } from './elements'
-import { bloc, boite, cylindre, fleche, mot, type Partie, pente, poteau } from './formes'
+import { bloc, boite, climatiseur, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
 
 /**
@@ -125,13 +125,14 @@ function pistes(): Partie {
 function contour(): Partie {
   const elements: Element[] = []
   const epais = 0.5
-  const muret = (x: number, z: number, largeur: number, profondeur: number) => {
-    elements.push(boite([x, 0, z], [largeur, 1, profondeur], 'mur'))
-    elements.push(boite([x, 1, z], [largeur + 0.14, 0.12, profondeur + 0.14], 'mur'))
-    elements.push(boite([x, 1.12, z], [largeur, 40, profondeur], 'mur', { role: 'limite' }))
-  }
   // Le grillage : des piquets, une barre en haut, et la maille entre les deux.
   const haut = 5
+  /** `arret` : jusqu'où un mur invisible l'arrête au-dessus du muret. */
+  const muret = (x: number, z: number, largeur: number, profondeur: number, arret = 40) => {
+    elements.push(boite([x, 0, z], [largeur, 1, profondeur], 'mur'))
+    elements.push(boite([x, 1, z], [largeur + 0.14, 0.12, profondeur + 0.14], 'mur'))
+    elements.push(boite([x, 1.12, z], [largeur, arret, profondeur], 'mur', { role: 'limite' }))
+  }
   const enPlus = { role: 'decor', fin: true } as const
   const piquet = (x: number, z: number) => elements.push(cylindre([x, 1.12, z], 0.045, haut, 'encre', enPlus))
 
@@ -141,7 +142,8 @@ function contour(): Partie {
   ]) {
     const x = cote * (DEMI_X + epais / 2)
     const [z, longueur] = [(de + a) / 2, a - de]
-    muret(x, z, epais, longueur)
+    // Du côté des toits, on peut passer par-dessus le grillage.
+    muret(x, z, epais, longueur, cote > 0 ? haut : undefined)
     const travees = Math.round(longueur / 7.5)
     for (let i = 0; i <= travees; i++) piquet(x, de + epais / 2 + (i * (longueur - epais)) / travees)
     elements.push(boite([x, 1.12, z], [0.02, haut, longueur - epais], 'grillage', enPlus))
@@ -160,28 +162,16 @@ function contour(): Partie {
   return { elements, peintures }
 }
 
-/** Ce qui traîne sur un toit : climatiseurs, conduits, réservoir. */
-function mobilier(): Element[] {
-  const elements: Element[] = []
-  const climatiseur = (x: number, z: number, cap = 0) => {
-    elements.push(boite([x, 0, z], [2.2, 1.25, 1.5], 'beton', { cap }))
-    elements.push(cylindre([x, 1.25, z], 0.55, 0.12, 'encre'))
-  }
-  const fond = AVANT - 2.4
-  climatiseur(-31.5, fond)
-  climatiseur(-28.4, fond)
-  climatiseur(32.4, 27, 90)
-
-  // Le réservoir sur pilotis.
-  const [x, z] = [30, 38]
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) elements.push(cylindre([x + dx * 1.2, 0, z + dz * 1.2], 0.12, 3.2, 'encre', { fin: true }))
-  elements.push(boite([x, 3.2, z], [3.6, 0.2, 3.6], 'encre'))
-  elements.push(cylindre([x, 3.4, z], 1.7, 2.6, 'mur'), cylindre([x, 6, z], 1.9, 0.3, 'corail'))
-
-  elements.push(boite([31.6, 0, 43.6], [1.2, 1.2, 1.2], 'violet', { cap: 14 }), boite([32, 0, 45.1], [1, 1, 1], 'jaune', { cap: -9 }))
-  elements.push(boite([31.7, 1.2, 44], [0.9, 0.9, 0.9], 'mur', { cap: 38 }))
-  return elements
-}
+/** Ce qui traîne sur un toit : climatiseurs, réservoir, caisses. */
+const mobilier = (): Element[] => [
+  ...climatiseur(-31.5, 0, AVANT - 2.4),
+  ...climatiseur(-28.4, 0, AVANT - 2.4),
+  ...climatiseur(32.4, 0, 27, 90),
+  ...reservoir(30, 0, 38),
+  boite([31.6, 0, 43.6], [1.2, 1.2, 1.2], 'violet', { cap: 14 }),
+  boite([32, 0, 45.1], [1, 1, 1], 'jaune', { cap: -9 }),
+  boite([31.7, 1.2, 44], [0.9, 0.9, 0.9], 'mur', { cap: 38 }),
+]
 
 /** La ville autour : des immeubles blancs, de plus en plus loin. On ne peut pas y aller. */
 function horizon(): Element[] {

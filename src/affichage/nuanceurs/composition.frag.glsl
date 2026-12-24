@@ -13,6 +13,10 @@ uniform float uMaille;     // taille d'un pixel vu à un mètre, en mètres
 uniform float uTrait;      // demi-épaisseur du trait du décor, en pixels
 uniform float uTraitPerso;
 uniform float uGrain;
+uniform mat4 uVersMonde;   // de l'écran à la direction de chaque pixel, dans la ville
+uniform vec2 uBrume;       // hauteurs où la brume commence, et où elle cache tout
+uniform float uHauteur;    // hauteur de la caméra
+uniform vec3 uAir;
 
 out vec4 couleur;
 
@@ -39,12 +43,20 @@ float hacher(vec2 p) {
   return fract((q.x + q.y) * q.z);
 }
 
+/** La rue se perd dans la brume : de 0 à 1 selon la hauteur de ce qu'on voit à cette distance. */
+float brume(float distance) {
+  vec4 loin = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
+  float hauteur = uHauteur + loin.y / loin.w * distance / uPlans.y;
+  return smoothstep(uBrume.x, uBrume.y, hauteur);
+}
+
 void main() {
   vec3 teinte = textureLod(uCouleur, vEcran, 0.).rgb;
-  teinte *= 1. + (hacher(gl_FragCoord.xy) - .5) * .03 * uGrain;
 
   vec4 ici = textureLod(uEncre, vEcran, 0.);
   float d = textureLod(uProfondeur, vEcran, 0.).r;
+  teinte = mix(teinte, uAir, brume(distanceDe(d)));
+  teinte *= 1. + (hacher(gl_FragCoord.xy) - .5) * .03 * uGrain;
   vec3 n = normale(ici.xy);
   float rayon = max(max(uTrait, uTraitPerso) + .5, 1.);
 
@@ -99,5 +111,5 @@ void main() {
     float sombre = 1. - smoothstep(.16, .24, dot(teinte, vec3(.33)));
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
   }
-  couleur = vec4(mix(teinte, plume, trait * mix(1., .75, lointain)), 1.);
+  couleur = vec4(mix(teinte, plume, trait * mix(1., .75, lointain) * (1. - brume(proche))), 1.);
 }

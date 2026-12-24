@@ -1,6 +1,7 @@
 import { enRadians } from '../commun/maths'
-import type { Barre, Element, Peinture, Reprise } from './elements'
-import { bloc, boite, cylindre, fleche, mot, type Partie } from './formes'
+import type { Element, Peinture, Reprise } from './elements'
+import { bloc, boite, climatiseur, fleche, mot, type Partie, reservoir } from './formes'
+import { grue } from './grue'
 
 /**
  * De toit en toit : trois immeubles au-dessus du vide, à gauche de la terrasse.
@@ -43,30 +44,22 @@ function immeuble({ haut, de, a }: Toit): Element[] {
   ]
 }
 
-/** Une grue au-dessus du vide, et deux barres qui pendent à sa flèche. */
-function grue(): Element[] {
-  const fleche = 16.5
-  const [debut, fin] = [PREMIER.a - 5, DEUXIEME.de + 4]
-  const milieu = (debut + fin) / 2
-  const enPlus = { fin: true, role: 'decor' } as const
-  const elements: Element[] = []
-  for (const cote of [-0.6, 0.6]) elements.push(boite([X + cote, fleche, milieu], [0.16, 0.16, fin - debut], 'jaune', enPlus))
-  elements.push(boite([X, fleche + 1.1, milieu], [0.16, 0.16, fin - debut], 'jaune', enPlus))
-  for (let z = debut; z <= fin; z += 2) {
-    elements.push(boite([X, fleche, z], [1.2, 0.1, 0.1], 'jaune', enPlus), cylindre([X, fleche, z], 0.05, 1.1, 'jaune', enPlus))
-  }
-  for (const { y, z } of BARRES) {
-    const longueur = 6.4
-    const barre: Barre = { forme: 'barre', x: X, y, z, longueur, rayon: 0.055, matiere: 'corail' }
-    elements.push(barre, boite([X, fleche - 0.2, z], [longueur, 0.18, 0.18], 'encre', enPlus))
-    for (const cote of [-1, 1]) elements.push(cylindre([X + (cote * (longueur - 0.3)) / 2, y, z], 0.025, fleche - 0.2 - y, 'encre', enPlus))
-  }
-  return elements
-}
+/** Les deux barres qui pendent à la grue, au-dessus du premier vide. */
 const BARRES = [
   { y: PREMIER.haut + 2.6, z: PREMIER.a + 8.6 },
   { y: PREMIER.haut + 3.6, z: PREMIER.a + 18.8 },
-]
+] as const
+
+/** Un écriteau blanc, devant lui à l'endroit où il faut dasher. `cap` : vers où il est tourné. */
+function ecriteau(x: number, y: number, z: number, cap: number, taille: number): Partie {
+  const angle = enRadians(cap)
+  const epais = 0.06
+  const centre = { x: x + (Math.sin(angle) * epais) / 2, y, z: z + (Math.cos(angle) * epais) / 2 }
+  return {
+    elements: [boite([x, y - taille * 0.7, z], [taille * 5.1, taille * 1.4, epais], 'mur', { cap, fin: true, role: 'decor' })],
+    peintures: [{ motif: 'texte', texte: 'DASH', ...centre, taille, cap, matiere: 'violet' }],
+  }
+}
 
 /** Un grand panneau publicitaire au milieu du vide : il court dessus. De biais, il s'ouvre vers celui qui arrive. */
 export const PANNEAU = { x: 58.2, de: 33, a: 46, bas: DEUXIEME.haut - 2, haut: DEUXIEME.haut + 5, cap: -14 }
@@ -83,7 +76,7 @@ function panneau(): Partie {
       pied(-3.4),
       pied(3.4),
     ],
-    peintures: [{ motif: 'texte', texte: 'INK', ...texte, taille: 4.4, cap: 270 + cap, matiere: 'violet' }],
+    peintures: [{ motif: 'texte', texte: 'DASH', ...texte, taille: 2.5, cap: 270 + cap, matiere: 'violet' }],
   }
 }
 
@@ -91,7 +84,7 @@ function panneau(): Partie {
 export const MUR = { x: 35.1, haut: 13, epais: 0.5 }
 function murViolet(): Partie {
   const { x, haut, epais } = MUR
-  const taille = { motif: 'texte', texte: 'DASH', y: haut - 3.4, z: AXE_RETOUR, taille: 2.6 } as const
+  const taille = { motif: 'texte', texte: 'DASH', y: haut - 3.2, z: AXE_RETOUR, taille: 2.2 } as const
   return {
     elements: [
       boite([x, -1, AXE_RETOUR], [epais, haut + 1, RETOUR.a - RETOUR.de], 'violet'),
@@ -101,26 +94,54 @@ function murViolet(): Partie {
   }
 }
 
+/** Ce qui traîne sur ces toits, loin du passage. */
+const mobilier = (): Element[] => [
+  ...climatiseur(X + 4.4, PREMIER.haut, -18, 90),
+  ...climatiseur(X + 4.4, PREMIER.haut, -21.2, 90),
+  boite([X + 4.2, PREMIER.haut, -24.6], [1.3, 1.3, 1.3], 'violet', { cap: 12 }),
+  ...climatiseur(X - 4.5, DEUXIEME.haut, 16, 90),
+  boite([X - 4.6, DEUXIEME.haut, 20.6], [1.2, 1.2, 1.2], 'jaune', { cap: -14 }),
+  boite([X - 4.4, DEUXIEME.haut, 22], [0.9, 0.9, 0.9], 'mur', { cap: 20 }),
+  ...reservoir(X + 3.9, TROISIEME.haut, 59.6),
+]
+
+/** Ce qui est peint sur chaque toit : les mêmes mots que dans la boucle. */
+const mots = (): Peinture[] => [
+  mot('LES TOITS', 7, 0, AXE_SORTIE + 0.6, 1.2, 90),
+  fleche(13, 0, AXE_SORTIE + 0.6, 90, 2),
+  mot('ESPACE', 31, 0, AXE_SORTIE, 0.9, 90, 'corail'),
+
+  fleche(X - 2.6, PREMIER.haut, AXE_SORTIE, 45),
+  mot('BARRES', X, PREMIER.haut, PREMIER.a - 3.8, 0.9, 0),
+  mot('ESPACE', X, PREMIER.haut, PREMIER.a - 2.2, 0.9, 0, 'corail'),
+
+  fleche(X, DEUXIEME.haut, DEUXIEME.de + 3.4, 15),
+  mot('COURSE MURALE', X + 0.6, DEUXIEME.haut, DEUXIEME.a - 3.8, 0.7, 15),
+  mot('ESPACE', X + 1, DEUXIEME.haut, DEUXIEME.a - 2.2, 0.9, 15, 'corail'),
+
+  fleche(X + 0.6, TROISIEME.haut, TROISIEME.de + 3.4, -45),
+  mot('À TRAVERS', BORD + 3.6, TROISIEME.haut, AXE_RETOUR, 0.9, -90),
+  fleche(BORD + 1.8, TROISIEME.haut, AXE_RETOUR, -90),
+]
+
 export function toits(): Partie & { reprises: Reprise[] } {
-  const parties = [panneau(), murViolet()]
-  const peintures: Peinture[] = [
-    mot('LES TOITS', 7, 0, AXE_SORTIE + 0.6, 1.2, 90),
-    fleche(13, 0, AXE_SORTIE + 0.6, 90, 2),
-    mot('ESPACE', 29.4, 0, AXE_SORTIE, 0.9, 90, 'corail'),
-    mot('PUIS DASH', 31.6, 0, AXE_SORTIE, 0.9, 90),
-    fleche(X, PREMIER.haut, PREMIER.a - 3, 0),
-    fleche(X, DEUXIEME.haut, DEUXIEME.a - 3, 20),
-    fleche(BORD + 3, TROISIEME.haut, AXE_RETOUR, -90),
+  const [premiere] = BARRES
+  const parties = [
+    ecriteau(BORD - 0.05, PREMIER.haut - 1.9, AXE_SORTIE, 270, 1.6),
+    ecriteau(X, premiere.y + 3.5, premiere.z - 0.5, 180, 1.2),
+    panneau(),
+    murViolet(),
   ]
   return {
     elements: [
       // Un muret avant le premier vide : il part toujours avec de l'encre.
       ...bloc(20, AXE_SORTIE, 0.35, 0.9, SORTIE.a - SORTIE.de),
       ...[PREMIER, DEUXIEME, TROISIEME].flatMap(immeuble),
-      ...grue(),
+      ...grue({ x: X, mat: PREMIER.de - 6, bout: DEUXIEME.de + 4, rue: RUE }, BARRES),
+      ...mobilier(),
       ...parties.flatMap((partie) => partie.elements),
     ],
-    peintures: [...peintures, ...parties.flatMap((partie) => partie.peintures)],
+    peintures: [...mots(), ...parties.flatMap((partie) => partie.peintures)],
     reprises: [
       { x: 17, y: 0, z: AXE_SORTIE, cap: 90, rayon: 18 },
       { x: X, y: PREMIER.haut, z: PREMIER.de + 2, cap: 0, rayon: 12 },

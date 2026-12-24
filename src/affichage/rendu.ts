@@ -29,6 +29,8 @@ import { NOMBRE_TEINTES, type Perso, uniformesFondu, uniformesPerso } from './pe
 const HAUTEUR_DE_REFERENCE = 1080
 /** Demi-épaisseur d'un trait, en pixels, à la hauteur de référence. */
 const DEMI_TRAIT = 1.15
+/** Sous la hauteur où il disparaît, la rue se perd dans la brume. En mètres. */
+const EPAISSEUR_DE_LA_BRUME = 32
 /** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
 const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
 
@@ -89,10 +91,10 @@ export class Rendu {
     toile.addEventListener('webglcontextrestored', () => this.soleil.set(0, 0, 0))
 
     const legere = precision === 'legere'
-    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, 57, 100)
+    const { centre, rayon } = terrainDeJeu(ville)
+    this.centre = centre
+    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, rayon, 100)
     this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, 250, 400)
-    const sol = ville.elements[0]!
-    this.centre = new THREE.Vector3(sol.x, 0, sol.z)
 
     this.lumiere = {
       uSoleil: { value: this.soleil },
@@ -122,6 +124,7 @@ export class Rendu {
       COMPOSITION,
       {
         ...pixel,
+        ...air,
         uCouleur: { value: this.couleur.texture },
         uEncre: { value: this.encre.texture },
         uProfondeur: { value: this.encre.depthTexture },
@@ -130,6 +133,9 @@ export class Rendu {
         uTrait: { value: 1 },
         uTraitPerso: { value: 1 },
         uGrain: { value: 1 },
+        uVersMonde: { value: this.versMonde },
+        uBrume: { value: new THREE.Vector2(ville.fond, ville.fond - EPAISSEUR_DE_LA_BRUME) },
+        uHauteur: { value: 0 },
       },
       A_PLAT,
     )
@@ -163,7 +169,8 @@ export class Rendu {
     trait.uPlans!.value.set(oeil.near, oeil.far)
     trait.uMaille!.value = (2 * Math.tan(enRadians(oeil.fov / 2))) / this.encre.height
     this.ciel.uniforms.uTemps!.value = temps
-    // Pour le ciel : la direction de chaque pixel, sans la position de la caméra.
+    trait.uHauteur!.value = oeil.matrixWorld.elements[13]
+    // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 
     this.eclairer(dessin.soleil, dessin.hauteurSoleil)
@@ -274,6 +281,19 @@ export class Rendu {
     this.sceneEncre.add(perso.objet(perso.pleins, traits))
     this.scenePerso.add(perso.objet(perso.pleins, ombre))
   }
+}
+
+/** Tout ce sur quoi il peut courir, vu d'en haut : son milieu, et la distance jusqu'à ses coins. */
+function terrainDeJeu({ elements }: Ville): { centre: THREE.Vector3; rayon: number } {
+  const cadre = new THREE.Box2()
+  for (const element of elements) {
+    if (element.role) continue
+    const { x, z } = element
+    const demi = element.forme === 'boite' || element.forme === 'pente' ? Math.max(element.largeur, element.profondeur) / 2 : 1
+    cadre.expandByPoint(new THREE.Vector2(x - demi, z - demi)).expandByPoint(new THREE.Vector2(x + demi, z + demi))
+  }
+  const { x, y } = cadre.getCenter(new THREE.Vector2())
+  return { centre: new THREE.Vector3(x, 0, y), rayon: cadre.getSize(new THREE.Vector2()).length() / 2 }
 }
 
 const CENTRE_PERSO = new THREE.Vector3()
