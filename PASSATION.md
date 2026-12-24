@@ -14,6 +14,7 @@
 - Node 22. `npm install`, puis `npm run dev`.
 - `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
 - Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
+- Sources du perso : `sources-perso/` (scripts Blender en Python, `pouvoirs/perso.blend` et `pouvoirs/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/` et `pouvoirs/` prennent les autres modules dans le dossier du dessus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
 - Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
 

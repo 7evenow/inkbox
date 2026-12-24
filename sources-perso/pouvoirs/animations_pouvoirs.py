@@ -1,0 +1,73 @@
+"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, et la course d'encre.
+
+Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne.
+La main gauche est celle du fouet ; le jeu a la version en miroir.
+"""
+import math
+
+from animations import LIBRE, TAU, allure, cles, foulee, pose
+
+
+def clips():
+    """nom -> (fonction u → pose, durée en s, boucle ?, vent en m/s)"""
+    C = {}
+
+    def ajout(nom, duree, suite, boucle=False, vent=0, tendu=False):
+        fn = cles(suite, boucle, duree, tendu)
+        fn.porte = True
+        C[nom] = fn, duree, boucle, vent
+
+    # ---------------------------------------------------------------- le fouet, un élastique. La main gauche tient, le jeu a le miroir.
+    # Au sol : 0 le bras jeté vers la prise, .4 il a tiré d'un coup sec, 1 il a tendu de toutes ses forces, à deux mains, assis dans son appui
+    sol = dict(pasD=[84, 168, 74], planteD=[-14, 8, 0], pasG=[98, -78, 74], planteG=[6, 30, 0])
+    C["Tendre"] = cles([
+        (0, pose(sol, pasD=[84, 128, 68], planteD=[0, 8, 0], pasG=[92, -128, 92], planteG=[24, 18, 0], depl=[0, 40, -60], bassin=[16, 0, -18], dos=[6], torse=[4, 0, -22], tete=[-16, 0, 16],
+                 brasG=[-118, 2, 0], coudeG=4, poingG=.95, epauleG=[0, 14], brasD=[44, 34, 0], coudeD=52, poingD=.4)),
+        (.18, pose(sol, depl=[0, 20, -66], bassin=[8, 0, -14], dos=[4], torse=[2, 0, -18], tete=[-12, 0, 12],
+                   brasG=[-112, 2, 0], coudeG=2, poingG=.95, epauleG=[0, 16], brasD=[20, 42, 0], coudeD=50, poingD=.4)),
+        (.4, pose(sol, depl=[0, -46, -104], bassin=[-16, 0, 20], dos=[4, 0, 8], torse=[6, 0, 26], tete=[-2, 0, -38],
+                  brasG=[46, 24, 0], coudeG=106, poingG=.95, brasD=[-70, 26, 0], coudeD=26, poingD=.1)),
+        (1, pose(sol, pasD=[88, 196, 82], planteD=[-20, 8, 0], depl=[0, -112, -196], bassin=[-32, 0, 26], dos=[14, 0, 6], torse=[16, 0, 20], tete=[6, 0, -34],
+                 brasG=[44, 26, 0], coudeG=116, poingG=.95, brasD=[-44, -16, -20], coudeD=84, poingD=.95))], False, 1), 1, False, 2
+    # En l'air : 0 le bras jeté, 1 il a tiré, tout son corps ramassé derrière
+    ajout("Tendre en l'air", .4, [
+        (0, pose(LIBRE, bassin=[12, 0, -8], dos=[-4], torse=[-6, 0, -18], tete=[-14, 0, 12], brasG=[-126, 4, 0], coudeG=4, poingG=.95, epauleG=[0, 14], brasD=[36, 52, 0], coudeD=34, poingD=.2,
+                 cuisseG=[14, 6, 0], genouG=52, cuisseD=[-34, 8, 0], genouD=74, pied=[36])),
+        (1, pose(LIBRE, bassin=[-14, 0, 20], dos=[14, 0, 6], torse=[14, 0, 26], tete=[-2, 0, -36], brasG=[48, 26, 0], coudeG=108, poingG=.95, brasD=[-74, 34, 0], coudeD=24, poingD=.1,
+                 cuisseG=[-66, 12, 0], genouG=104, cuisseD=[-104, 10, 0], genouD=92, pied=[18]))], vent=2)
+    # L'élastique l'emporte : 0 arraché, la poitrine d'abord, .35 grand ouvert, .7 il se regroupe, 1 les pieds devant pour se poser
+    ajout("Catapulte", .9, [
+        (0, pose(LIBRE, bassin=[16], dos=[-16], torse=[-24, 0, 12], tete=[-10, 0, -8], brasG=[52, 34, 0], coudeG=22, poingG=.9, brasD=[44, 48, 0], coudeD=14, poingD=.1,
+                 cuisseG=[36, 6, 0], genouG=22, cuisseD=[20, 8, 0], genouD=58, pied=[48])),
+        (.35, pose(LIBRE, bassin=[8, 0, -6], dos=[-10], torse=[-14, 0, -8], tete=[-10], brasG=[-58, 74, 0], coudeG=18, poingG=.9, brasD=[14, 88, 0], coudeD=16, poingD=.05,
+                   cuisseG=[24, 14, 0], genouG=46, cuisseD=[-34, 14, 0], genouD=82, pied=[42])),
+        (.7, pose(LIBRE, bassin=[6, 0, -10], dos=[8], torse=[8, 0, -12], tete=[-12, 0, 10], brasG=[-118, 22, 0], coudeG=22, poingG=.9, brasD=[-14, 86, 0], coudeD=28, poingD=.1,
+                  cuisseG=[-78, 10, 0], genouG=104, cuisseD=[-98, 10, 0], genouD=104, pied=[20])),
+        (1, pose(LIBRE, bassin=[-4], dos=[10], torse=[10], tete=[-8], brasG=[-84, 42, 0], coudeG=34, poingG=.6, brasD=[-46, 72, 0], coudeD=30, poingD=.1,
+                 cuisseG=[-92, 10, 0], genouG=58, piedG=[2], cuisseD=[-64, 10, 0], genouD=66, piedD=[10]))], vent=9)
+
+    # propulsé du rebord, il arrivait à plat, il pousse sur ses pieds : 0 ramassé dessus, .2 il pousse de tout son corps, .5 grand ouvert, 1 il se rassemble
+    ajout("Propulsion", .8, [
+        (0, pose(LIBRE, depl=[0, 0, 0], bassin=[34], dos=[12], torse=[8], tete=[-38], brasG=[-64, 16, 0], brasD=[-50, 24, 0], coude=34, main=[-40, 0, 0], poing=.1, cuisseG=[-112, 14, 0], genouG=118, cuisseD=[-96, 12, 0], genouD=112, pied=[14])),
+        (.2, pose(LIBRE, bassin=[10], dos=[-10], torse=[-16], tete=[-22], brasG=[-164, 18, 20], brasD=[-150, 26, 20], coude=12, poing=.3, cuisseG=[30, 6, 0], genouG=10, cuisseD=[18, 6, 0], genouD=30, pied=[50])),
+        (.5, pose(LIBRE, bassin=[2, -8, 6], dos=[-8], torse=[-12, -6, 0], tete=[-8, 8, 0], brasG=[-104, 78, 0], brasD=[-70, 92, 0], coude=14, poing=.05, cuisseG=[-38, 26, 0], genouG=30, cuisseD=[26, 20, 0], genouD=58, pied=[42])),
+        (1, pose(LIBRE, bassin=[12, -4, 2], dos=[6], torse=[2], tete=[-14], brasG=[-66, 78, 0], brasD=[-48, 84, 0], coude=24, poing=.1, cuisseG=[-92, 10, 0], genouG=88, piedG=[14], cuisseD=[-30, 8, 0], genouD=86, piedD=[32]))], vent=9)
+
+    # ---------------------------------------------------------------- la course d'encre : couché sur sa vitesse, les bras qui traînent derrière lui comme deux rubans
+    f = foulee(140, 372, .22, [(0, -7), (.2, 0), (.5, 0), (.75, 22), (1, 52)],
+               [(.29, -250, 210, 82), (.42, -150, 290, 90), (.55, 40, 286, 54), (.69, 190, 226, 4), (.92, 192, 124, -14)], (40, 52))
+
+    def corps(u):
+        c, s = math.cos(TAU * (u + .06)), math.sin(TAU * u)
+        w = math.cos(2 * TAU * (u - .1))
+        return dict(depl=[6 * s, 0, -34 - 20 * w], bassin=[25 + 2 * w, 4 * s, -12 * c], dos=[14 + 2 * w, -2 * s, 7 * c],
+                    torse=[13 + 3 * math.cos(2 * TAU * (u - .15)), -3 * s, 14 * math.cos(TAU * (u + .02))],
+                    tete=[-40 - 4 * math.cos(2 * TAU * (u - .18)), 2 * s, -9 * math.cos(TAU * (u - .01))], poing=.12, serre=.6, main=[-10 + 12 * s, 0, 0], aile=[18, 62, 8, 30])
+    C["Course encre"] = allure(f, lambda k: [74 + 13 * k, 24 + 7 * k, 4 - 8 * k], lambda k: 16 - 10 * k, corps, .1, 1.0), .42, True, 372 / (.22 * .42) * (1.70 / 948)
+    return C
+
+
+def installer(animations):
+    """À appeler après celles du parkour : elles se calculent de la même façon, dans les airs."""
+    avant = animations.clips
+    animations.clips = lambda: avant() | clips()
