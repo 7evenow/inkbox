@@ -10,12 +10,12 @@ const SILENCE = { demande: 400, capture: 80 }
 const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
-/** Le numéro du bouton droit. */
-const DROIT = 2
+/** Les numéros des boutons. */
+const [GAUCHE, DROIT] = [0, 2]
 
 /**
- * Le regard à la souris, et le dash au clic droit. Un clic la capture ; si le navigateur refuse, elle guide quand même le regard,
- * et il continue de tourner quand elle touche le bord de l'écran.
+ * Le regard à la souris, les coups au clic gauche, et le dash au clic droit. Un clic la capture ; si le navigateur refuse,
+ * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
   /** Vrai quand le panneau est ouvert : la souris sert alors aux curseurs. */
@@ -28,6 +28,11 @@ export class Souris {
   private tangage = 0
   private auBord = 0
   private bouton = false
+  /** Le bouton gauche est gardé, et sert à frapper. */
+  private frappe = false
+  /** Ce clic ne fait que reprendre la souris, perdue un instant. Là où elle ne se capture jamais, chaque clic compte. */
+  private dejaCapturee = false
+  private reprend = false
 
   constructor(
     private readonly scene: HTMLElement,
@@ -36,23 +41,29 @@ export class Souris {
     scene.addEventListener('pointerdown', (evenement) => {
       if (evenement.pointerType !== 'mouse') return
       this.bouton = true
+      this.reprend = this.dejaCapturee && !this.capturee
       if (!this.libre) this.capturer()
     })
     // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
     scene.addEventListener('mousedown', ({ button }) => {
       if (button === DROIT) agir('dash')
+      if (button === GAUCHE && !this.libre && !this.reprend) this.frappe = agir('frappe')
+    })
+    addEventListener('mouseup', ({ button }) => {
+      if (button === GAUCHE) this.frappe = false
     })
     scene.addEventListener('contextmenu', (evenement) => evenement.preventDefault())
     // Ctrl sert à glisser : avec la molette, il agrandirait la page.
     scene.addEventListener('wheel', (evenement) => evenement.ctrlKey && evenement.preventDefault(), { passive: false })
     addEventListener('pointerup', () => (this.bouton = false))
     addEventListener('blur', () => {
-      this.bouton = false
+      this.bouton = this.frappe = false
       this.auBord = 0
     })
     document.addEventListener('mouseleave', () => (this.auBord = 0))
     document.addEventListener('pointerlockchange', () => {
       this.ecouteDes = performance.now() + SILENCE.capture
+      if (this.capturee) this.dejaCapturee = true
       if (!this.capturee && !this.relachee && document.hasFocus()) this.quandPerdue()
       this.relachee = false
     })
@@ -61,6 +72,10 @@ export class Souris {
 
   get capturee(): boolean {
     return document.pointerLockElement === this.scene
+  }
+
+  get frappeGardee(): boolean {
+    return this.frappe && !this.libre
   }
 
   /** Doit être appelée pendant un clic ou un appui. Un refus n'est pas une erreur. */

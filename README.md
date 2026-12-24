@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le fouet et la course d'encre**. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le combat**, deuxième étape : trois mannequins d'encre qui se défendent, et l'esquive. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -22,10 +22,13 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Sauter, plus haut si on garde ; se lancer d'un mur, d'une barre ou d'un poteau | Espace | Bouton Saut | A |
 | Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
-| Glisser en courant, lâcher une prise | Ctrl ou C | Bouton Glisse | B ou LT |
-| Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB ou X |
+| Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
+| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
+| Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB |
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
+| Rail d'encre, tant qu'on le garde ; Espace pour en sauter | F | Bouton Rail | LT |
+| Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
 | Capuche | H | | Croix, haut |
@@ -37,6 +40,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | --- | --- | --- |
 | Glissade | Ctrl en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
 | Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
+| Jambes brisées | Toutes seules, tombé de 9 m ou plus | Elles éclatent en encre, puis se refont en 0,9 s. Pendant ce temps, il avance à 4 m/s et un saut attend la fin. Un second saut ou un dash avant le sol l'évite, la course d'encre aussi ; un pouvoir l'en sort tout de suite |
 | Second saut | Espace en l'air, une fois par vol | Un salto vers la direction demandée. Le sol et chaque prise le rendent |
 | Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
 | Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
@@ -57,13 +61,28 @@ Le parkour part tout seul, en courant ou en sautant vers ce qu'on veut attraper 
 | Poteau | Sauter à côté | Il tourne autour ; Espace le lance dans la direction demandée |
 | Gouttière | Courir ou sauter vers elle | Il y grimpe |
 
-Les pouvoirs. Seul le dash coûte de l'encre pour l'instant :
+Le combat. Les mannequins sont à gauche du départ :
+
+| Coup | Quand | Ce que ça donne |
+| --- | --- | --- |
+| Trois coups au sol | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Le troisième l'envoie au loin |
+| Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui |
+| Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol |
+| Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
+| Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
+| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant l'envoie au loin |
+
+Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se défendent, un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
+
+Les pouvoirs. Le dash et le rail coûtent de l'encre :
 
 | Pouvoir | Prix | Ce que ça donne |
 | --- | --- | --- |
 | Dash | Une goutte | 5 m tout droit, au sol, en l'air ou depuis un mur. Il monte ou plonge si le joueur regarde vers le haut ou vers le bas. Il traverse ce qui fait moins de 3,6 m d'épaisseur, arrête une chute, attrape les barres et les poteaux au passage |
 | Fouet | Gratuit | Il part de sa main et s'enroule sur le bord que regarde le joueur, à 32 m au plus. Un coup de bras, le fouet se décroche, et il s'envole vers le bord sur son élan : en route, il peut sauter, dasher, relancer son fouet ou aller ailleurs. Au sol, E gardé tend encore : il part plus fort et va plus loin. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
 | Course d'encre | Gratuit | Tant que Maj est gardé, il fond en une masse d'encre liquide qui rebondit sur le sol, et file à 21 m/s. Dès qu'il vole ou s'accroche, il retrouve son corps, transformé, avec de l'encre qui tourne autour de lui. En fonçant dans un mur, ou en le longeant, il court dessus : le long, en biais ou droit vers le haut, sans fin. En haut, il s'envole sur son élan et reste en encre jusqu'à ce que Maj soit lâché. Espace le fait sauter du mur, Ctrl le fait lâcher |
+| Rail d'encre | Une goutte | Tant que la touche est gardée, l'encre part de sa main tendue et dessine un rail là où regarde le joueur ; il glisse dessus : 28 m au plus, à 16 m/s. Il ralentit en montant et accélère en descendant ; une chute devient de la vitesse. Le rail passe par-dessus les obstacles bas et longe les murs. Au bout, ou dès que la touche est lâchée, il garde son élan. Espace le fait sauter du rail, et son second saut lui est rendu |
+| Planer | Gratuit, 1,6 s | Espace gardé en l'air : des jets d'encre partent de ses mains, freinent sa chute et le portent à 10 m/s. Repris en l'air, un appui gardé (plus de 0,14 s) fait planer sans dépenser le second saut ; un appui bref fait le second saut. Le temps de vol revient toujours avec le second saut : au sol, à chaque prise, avec le fouet et le rail |
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
 
@@ -82,9 +101,9 @@ src/
   reglages.ts     toutes les valeurs, nommées
   partie.ts       relie les commandes, le jeu et l'image
   commandes/      clavier, souris, doigts, manette
-  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
+  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir, le combat
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins
   son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran
@@ -113,8 +132,8 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Les pouvoirs**, un par un : le dash, le fouet et la course d'encre, puis rail d'encre, flaque, ralenti, ailes.
-5. **Le style** : figures et enchaînements.
+4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre, le rail d'encre et le vol plané.
+5. **Le combat** : trois mannequins d'encre, l'esquive, puis de vrais adversaires.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.

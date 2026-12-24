@@ -4,17 +4,19 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-if21ig`, pull request 6 (« Le fouet, la course d'encre et la manette »), pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
-- Partir de cette branche, pas de `main`. Ne fusionner que si Théo le dit.
+- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail, les jambes d'encre, le vol plané et le combat en plus (pull request 7). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
-- Version jouable en ligne : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai (publique). Elle appartient au compte de Théo utilisé jusqu'ici : un autre compte ne peut sans doute pas la mettre à jour et devra publier la sienne.
+- Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
+- L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur un autre compte et ne peut plus être mise à jour d'ici.
 
 ## Lancer, tester, publier
 
 - Node 22. `npm install`, puis `npm run dev`.
 - `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
 - Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
-- Sources du perso : `sources-perso/` (scripts Blender en Python, `pouvoirs/perso.blend` et `pouvoirs/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/` et `pouvoirs/` prennent les autres modules dans le dossier du dessus.
+- Sources du perso : `sources-perso/` (scripts Blender en Python, `combat/perso.blend` et `combat/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/`, `pouvoirs/` et `combat/` prennent les autres modules dans le dossier du dessus.
+- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python combat/construire_avec_combat.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail », « Planer » et les douze du combat en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
 - Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
 
@@ -35,25 +37,51 @@
 | --- | --- |
 | 1. Socle, 2. À pied, 3. Parkour | Validées, fusionnées |
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
-| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante : avis attendu |
-| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) : avis attendu |
-| 4. Manette refaite | Dans la PR 6, avis attendu |
+| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
+| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
+| 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
+| 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
+| 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
+| 5. Animations de combat | Sur la même branche, montrées en vidéo : « c'est trop bien » |
+| 5. Combat, première étape | Sur la même branche. « ok c'est une tres bonne base » |
+| 5. Combat, deuxième étape : l'esquive | Sur la même branche. Jouable, son avis est attendu |
+| 4. Manette refaite | Dans la PR 6, validée |
 
-Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
+Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
+
+Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
+
+## Nouvelle direction : le combat (24 décembre)
+
+Théo : « l'idée du jeux evolue de mon coté le coté jett set radio est moins ce que je veux je voudrai presque ajouter du combat », puis « comme le combat dans le jeux spiderman sur ps5 mélanger a infamous ».
+
+Il a dit oui à la proposition, avec une exigence : « il faut penser correctement au animation on doit garder le meme niveau de qualité pour ne pas faire cheap », et « on ne lésine pas sur les animations meme si le fichier deviens un peu lourd ».
+
+- Un combat toujours en mouvement, qui ne casse pas le rythme du parkour.
+- **Validé : les animations** (« c'est trop bien », sur une vidéo). Dix-sept animations dans `sources-perso/combat/animations_combat.py` : la garde, trois coups au sol (direct, crochet, coup de pied retourné), l'uppercut, trois coups en l'air (direct, pied, marteau), celles de l'adversaire (encaisse, soulevé, emporté, écrasé), puis, pour l'esquive et pas encore vues par lui, l'attaque, le vertige et trois esquives. `IMPACT` y dit quand chaque coup touche. La pose de fin d'un coup est le début du suivant.
+- **Validé : la première étape jouable** (« ok c'est une tres bonne base »). Trois mannequins d'encre à gauche du départ, qui se reforment. Un appui le jette sur le plus proche (8 m), ou sur celui vers lequel il pousse ; trois coups s'enchaînent, le dernier l'envoie au loin. Touche gardée 0,2 s : il l'envoie en l'air et monte avec lui, puis trois autres coups, le dernier l'écrase au sol. Le fouet sur un mannequin le ramène devant lui (16 m). Un saut ou un dash coupe un coup qui a touché, et toucher rend le second saut. Tout se règle dans « Combat ».
+- **Fait, à faire valider : l'esquive** (24 décembre). Une fois frappés, les mannequins se défendent, un à la fois, puis se calment après 9 s sans coup. 0,75 s avant leur coup, des traits vibrent autour de la tête du perso, plus longs du côté du danger, et l'encre de l'attaquant rougit ; les traits passent au jaune à 0,32 s. Près d'un adversaire en colère, Ctrl / B esquive au lieu de glisser : en arrière sans direction, une roue sur le côté, ou par-dessus lui en poussant vers lui. Dans le jaune, l'esquive est parfaite : l'attaquant reste sonné 1,8 s, et le coup suivant le vise et l'envoie tout de suite au loin. Esquive, dash et course d'encre ne se font pas toucher. Touché, le perso recule et perd son enchaînement : il n'y a pas encore de vie.
+- **Ensuite, un par un** : tirs d'encre, traverser l'ennemi en dash, écrasement depuis le haut, encre rechargée en frappant, vrais ennemis.
+- Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
+- La glisse sur le décor et le score sont mis de côté.
 
 ## Commandes
 
 | Action | Clavier et souris | Manette |
 | --- | --- | --- |
-| Sauter, second saut ; gardé à l'arrêt : super saut | Espace | A / croix |
-| Glisser, lâcher prise | Ctrl ou C | B / rond, LT |
+| Sauter, second saut ; gardé en l'air : planer ; gardé à l'arrêt : super saut | Espace | A / croix |
+| Glisser, lâcher prise ; en combat : esquiver | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
-| Fouet (gardé au sol : tend plus fort) | E | RB / R1, Y |
-| Dash, là où regarde le joueur | Clic droit ou K | LB / L1, X |
+| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
+| Rail d'encre (garder) | F | LT / L2 |
+| Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1, Y |
+| Dash, là où regarde le joueur | Clic droit ou K | LB / L1 |
 | Capuche | H | Croix haut |
 | Réglages, retour au départ | Tab, R | Start, Select |
 
 - La roulade est automatique, selon la hauteur et le temps en l'air.
+- Tombé de très haut, « casse ses jambes en encre puis elle ce reconstruise ce qui le ralenti un peu » (24 décembre, après son « Ok bien » sur le rail). Choix de Claude, à faire valider : à partir de 9 m, 0,9 s à 4 m/s, évitable par un second saut ou un dash avant le sol, ou en course d'encre. Trois réglages dans « Trop haute chute ». Sur le parcours, seul le retour du plus haut toit la déclenche.
+- Sa réponse à la première version, une flaque dessinée comme le décor : « pas mal mais pourquoi ca ne ressemble pas a l'encre de la course ? ». Toute l'encre du jeu doit avoir la même allure : celle de sa course.
 - Ctrl + W ferme l'onglet et ne peut pas être bloqué : Théo le sait.
 
 ## Ses décisions
@@ -75,8 +103,22 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 - En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
 - Image de référence : `references/course-encre-pinceau.png`.
 
+**Planer (validé)**
+- Sa demande du 24 décembre : « en l'air si on reste appuyer sur la touche de saut on plane grace a des jets d'encre depuis les mains qui color les mains et la manches un peu comme dans ma ref ». Image : `references/planer-jets.jpg` (couché en avant, bras en arrière, colonnes d'eau courbes avec des filets enroulés autour).
+- Corrigé deux fois à sa demande : planer ne dépense jamais le second saut, et les jets reviennent en même temps que lui. Tout passe par `rendreLesSauts` dans `jeu.ts` : ne jamais rendre l'un sans l'autre.
+- Appui en l'air : tant que la touche est enfoncée, il attend 0,14 s (`tolAvant`) pour savoir. Lâchée avant, second saut ; gardée, il plane. Le second saut part donc au relâchement, et monte toujours en entier.
+- Choix de Claude : gratuit, 1,6 s. Les jets partent juste après le sommet (2,6 m/s de chute, réglable) et à plus de 1,3 m du sol. Lâcher Espace au sommet donne le saut normal. Dans les tests, les robots lâchent au sommet.
+- À savoir : en planant, on quitte la terrasse sans dash. Les tests des toits vérifient le dash sans planer.
+
+**Rail d'encre (à faire valider)**
+- Demandé par Théo : il tend la main, l'encre en part, sa main et le bas de sa manche deviennent noirs « comme si ca grimpait sur la manche », pas toute la manche. L'encre de sa main doit être « subtile » et « stylée », jamais grossière.
+- Essais écartés : un gros tube, des filets qui filent droit devant (son corps les cache), une boucle trop large (de dos, on dirait une raquette). Gardé : quatre filets fins qui tombent en arc du côté de sa main et reviennent sous lui.
+- On garde la touche : le rail se dessine là où regarde le joueur, et il glisse dessus de profil. Une goutte pour 28 m, pour laisser sa place au parkour.
+- LT servait aussi à glisser : il est passé au rail, la glissade reste sur B.
+- Un rail quitté fond : on ne peut pas remonter dessus.
+
 **Perso (validé, ne pas toucher à son allure)**
-- Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève. Les ailes seront un pouvoir.
+- Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève.
 - En course murale normale, ne pas pencher le haut du corps vers le mur. Des bras souples.
 
 **Salle d'essai**
@@ -86,7 +128,7 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 ## Déjà refusé, ne pas refaire
 
 - Le balancier (la « mèche »), retiré.
-- Les propulsions avec les mains : toujours avec les pieds.
+- Les propulsions avec les mains : toujours avec les pieds. Seule exception, demandée par lui : planer.
 - Pour la course d'encre : le corps noir veiné avec des fils et des traits, la flaque de l'ancien jeu, un perso net devant une vague, une vague raide et droite.
 - Le fouet sur les gâchettes arrière de la manette.
 - Des toits plus hauts ou refaits, pour l'instant.
@@ -98,6 +140,14 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 - Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
+- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/ruban.glsl`, partagé avec les jets), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
+- Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
+- Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, l'enchaînement), `coup.ts` et `attraper.ts` (deux mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, attaque, vole, éclate, se reforme), `menace.ts` (qui attaque, et quand), `esquive.ts` et `encaisser.ts` (deux autres mouvements ; `intouchable` dans le contrat dit qu'aucun coup ne porte). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`, `signe.ts` (les traits autour de sa tête). Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
+- Un coup ajouté : son animation dans `animations_combat.py`, sa ligne dans `coups.ts` de la simulation, et son dessin dans `DESSINS` de `affichage/coups.ts`.
+- Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
+- Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
+- L'encre qui part d'une main : `bras.ts` donne le creux de sa main et la direction de son bras. Main et manche noires : `manches.ts`. Chaque pouvoir appelle `couvrir` à chaque image ; le dessin est dans `nuanceurs/fondu.glsl`, à partir des mesures de `membres.ts`.
+- Les traits de pinceau communs à la vague, au rail et aux jets sont dans `nuanceurs/pinceau.glsl`.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
 
 ## Pièges connus
@@ -110,12 +160,15 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 
 ## Jamais vérifié
 
-La fluidité sur une vraie machine (surtout l'encre liquide), les sons à l'oreille, une vraie manette côté Claude, la course d'encre dans un couloir étroit.
+La fluidité sur une vraie machine (surtout l'encre liquide), les sons à l'oreille, une vraie manette côté Claude, l'image et la caméra de la course d'encre dans un couloir étroit.
+
+Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simulés, essai non gardé dans `tests/`) : il ne traverse jamais les murs et ne reste pas coincé.
 
 ## La suite
 
-1. Avis de Théo sur le rebond, la manette et la propulsion du fouet, puis fusion de la PR 6 s'il le dit.
-2. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
-3. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet et la course d'encre n'étaient pas comptés.
+1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
+2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
+3. Le combat : son avis sur l'esquive, puis la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
+4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

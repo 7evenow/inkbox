@@ -18,6 +18,8 @@ const ACTIONS: Record<string, Action> = {
   ControlRight: 'glisse',
   KeyC: 'glisse',
   KeyE: 'fouet',
+  KeyF: 'rail',
+  KeyJ: 'frappe',
   ShiftLeft: 'encre',
   ShiftRight: 'encre',
   Tab: 'menu',
@@ -83,6 +85,14 @@ export class Clavier {
 
   get encreGardee(): boolean {
     return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight')
+  }
+
+  get railGarde(): boolean {
+    return this.enfoncees.has('KeyF')
+  }
+
+  get frappeGardee(): boolean {
+    return this.enfoncees.has('KeyJ')
   }
 
   private get ctrl(): boolean {

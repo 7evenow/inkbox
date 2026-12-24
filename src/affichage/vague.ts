@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { palier } from '../commun/maths'
 import type { Chemin } from './chemin'
-import { materiau } from './materiau'
+import { attributVif, materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
+import PINCEAU from './nuanceurs/pinceau.glsl?raw'
 import ENCRE_DE_LA_VAGUE from './nuanceurs/vague-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/vague.frag.glsl?raw'
-import PINCEAU from './nuanceurs/vague.glsl?raw'
+import VAGUE from './nuanceurs/vague.glsl?raw'
 import SOMMETS from './nuanceurs/vague.vert.glsl?raw'
 import type { Rebond } from './rebond'
 import type { Rendu } from './rendu'
@@ -25,6 +26,18 @@ const DUREE = 0.36
 /** Dessins par seconde. */
 const CADENCE = 12
 
+/**
+ * Peint une forme comme une gerbe d'encre. Elle a besoin de `position`, de `trait` (mètres le long du coup de pinceau,
+ * du pied à la crête, âge de 0 à 1) et de `voile`, son numéro. `uForce` : ce qu'il en reste.
+ */
+export function peindreEnGerbe(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: { uImage: { value: number }; uForce: { value: number } }): void {
+  const options = { side: THREE.DoubleSide }
+  rendu.ajouter({
+    aplats: materiau(SOMMETS, [PINCEAU, VAGUE, COULEURS], uniformes, options),
+    encre: materiau(SOMMETS, [ENCRE, PINCEAU, VAGUE, ENCRE_DE_LA_VAGUE], uniformes, options),
+  })(forme)
+}
+
 /** Les gerbes d'encre qui se lèvent derrière lui, peintes au pinceau. */
 export class Vague {
   private readonly forme = new THREE.BufferGeometry()
@@ -43,16 +56,12 @@ export class Vague {
         }
       }
     }
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('trait', new THREE.BufferAttribute(this.traits, 3).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('trait', attributVif(this.traits, 3))
     this.forme.setAttribute('voile', new THREE.BufferAttribute(voile, 1))
     this.forme.setIndex(triangles)
     this.effacer()
-    const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
-      aplats: materiau(SOMMETS, [PINCEAU, COULEURS], this.uniformes, options),
-      encre: materiau(SOMMETS, [ENCRE, PINCEAU, ENCRE_DE_LA_VAGUE], this.uniformes, options),
-    })(this.forme)
+    peindreEnGerbe(rendu, this.forme, this.uniformes)
   }
 
   effacer(): void {

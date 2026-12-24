@@ -83,6 +83,8 @@ export class Poussiere {
         break
       }
       case 'reception': {
+        // Ses jambes éclatent : la place est à l'encre.
+        if (evenement.casse) break
         const force = palier(4, 18, evenement.choc)
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break

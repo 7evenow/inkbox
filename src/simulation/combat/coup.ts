@@ -1,0 +1,214 @@
+import { approcher, palier } from '../../commun/maths'
+import { MARCHE, RAYON_PIEDS } from '../corps'
+import type { Jeu } from '../jeu'
+import type { Mouvement } from '../mouvements/contrat'
+import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
+import { UPPERCUT } from './coups'
+import type { Mannequin } from './mannequin'
+
+/** Dans le vide, il garde au moins cette allure en avant. En l'air, son premier coup le porte : il pèse cette part de son poids. */
+const [ALLURE, LEGER] = [3.5, 0.25]
+/** Après avoir touché, il avance encore un peu. En l'air, il suit sa cible. En m/s. */
+const [DANS_LA_FOULEE, SUIT] = [2.4, 1.2]
+/** Il pousse ailleurs : il repart en courant à cette part de sa vitesse de croisière. */
+const RELANCE = 0.8
+/** Il n'a pas la place de descendre plus que ça pour frapper au sol. */
+const DESCEND = 6
+/** Il se tourne vers sa cible à cette vitesse, en radians par seconde. */
+const PIVOT = 30
+/** Un mur l'a retardé : il rattrape sa cible au plus à tant de fois sa vitesse. Encore plus loin que ça d'elle, en mètres, il la manque. */
+const [POINTE, MANQUE] = [1.6, 0.8]
+/** L'uppercut : il monte derrière son poing jusqu'à cette hauteur. */
+const MONTE = 2.1
+/** Après le marteau, il redescend aussitôt, à cette vitesse. */
+const REDESCEND = 5
+
+/** Frapper : il file vers le mannequin le plus proche, et chaque coup appelle le suivant. */
+export const coup: Mouvement = {
+  nom: 'coup',
+  tient: true,
+  coupe: true,
+  sec: true,
+
+  peutCommencer(jeu) {
+    const { combat, corps, terrain } = jeu
+    if (combat.demande <= 0 || !corps.peutSeRelever(terrain)) return false
+    // Emporté par une prise ou un pouvoir, il ne le lâche que pour frapper quelqu'un.
+    return !jeu.tient || combat.viser(jeu) !== null
+  },
+
+  commencer(jeu) {
+    const { combat, corps } = jeu
+    const garde = veutLeSoulever(jeu)
+    const cible = combat.viser(jeu)
+    const { x, y, z, vitesse } = corps
+    const [ex, ez] = cible ? [cible.x - x, cible.z - z] : versOu(jeu)
+    const loin = Math.hypot(ex, ez)
+    const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
+    const choisi = combat.choisir(jeu, cible, garde)
+    const chemin = cible ? Math.hypot(Math.max(0, loin - choisi.distance), cible.y - y) : 0
+    const approche = Math.max(choisi.duree * choisi.touche, chemin / jeu.reglages.combat.elan)
+    combat.demande = 0
+    if (garde) combat.depuisAppui = Infinity
+    combat.frappe = { coup: choisi, cible, dx, dz, y, approche, porte: combat.repose, place: 0, touche: false, arret: 0 }
+    combat.repose = false
+    if (cible) cible.vise = true
+    else if (corps.auSol) corps.filer(Math.atan2(dx, dz), Math.max(ALLURE, vitesse * 0.7))
+    if (!corps.auSol || (cible && cible.enLAir)) corps.quitterLeSol()
+    jeu.verrou = 0
+    jeu.signaler({ nom: 'coup', coup: choisi.nom })
+  },
+
+  finir({ combat }) {
+    if (combat.frappe.cible) combat.frappe.cible.vise = false
+    combat.depuisCoup = 0
+  },
+
+  avancer(jeu, dt) {
+    const { combat, corps } = jeu
+    const { frappe } = combat
+    if (frappe.arret > 0) {
+      frappe.arret -= dt
+      return null
+    }
+    // La touche reste enfoncée : ce coup devient celui qui envoie en l'air.
+    if (veutLeSoulever(jeu)) return 'coup'
+
+    const { coup: geste, cible } = frappe
+    const { touche, duree } = geste
+    if (!frappe.touche) {
+      const avant = frappe.place
+      frappe.place = Math.min(touche, avant + (touche * dt) / frappe.approche)
+      jeu.tournerVers(frappe.dx, frappe.dz, dt * (PIVOT / 18))
+      const choc = cible ? null : porter(jeu, dt)
+      if (cible) foncer(jeu, cible, avant, dt)
+      if (choc !== null) return seRecevoir(jeu, choc)
+      if (frappe.place >= touche - 1e-6) toucher(jeu)
+      return null
+    }
+
+    frappe.place = Math.min(1, frappe.place + dt / duree)
+    const fini = frappe.place >= geste.suite
+    if (combat.demande > 0 && fini) return 'coup'
+    // Dès que le coup a porté, un saut le relance où il veut.
+    if (jeu.sautDemande > 0 && jeu.appuiNeuf) {
+      if (corps.auSol) return 'saut'
+      if (jeu.sautsEnLAir > 0) return 'second saut'
+    }
+    const choc = cible ? poursuivre(jeu, dt) : porter(jeu, dt)
+    if (choc !== null) return seRecevoir(jeu, choc)
+    if (fini && (corps.auSol ? jeu.ordres.force > 0 : !cible || geste.effet.genre === 'projette')) return sortir(jeu)
+    return frappe.place >= 1 ? sortir(jeu) : null
+  },
+}
+
+/** Appui gardé au sol : l'uppercut. Il ne part qu'une fois par appui. */
+function veutLeSoulever({ combat, ordres, corps, reglages }: Jeu): boolean {
+  const { frappe, depuisAppui } = combat
+  return ordres.frappeGardee && corps.auSol && frappe.coup !== UPPERCUT && depuisAppui >= reglages.combat.garde && depuisAppui < Infinity
+}
+
+/** Personne à portée : là où il pousse, sinon là où regarde le joueur. */
+function versOu({ ordres, corps }: Jeu): [number, number] {
+  if (ordres.force > 0) return [ordres.x, ordres.z]
+  const regard = ordres.regard ?? corps.cap
+  return [Math.sin(regard), Math.cos(regard)]
+}
+
+/** Il file jusqu'à sa cible, et arrive pile quand son coup touche. `avant` : où en était son geste au pas d'avant. */
+function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
+  const { corps, terrain, combat, reglages } = jeu
+  const { x, y, z } = corps
+  const { dx, dz, coup: geste, place } = combat.frappe
+  // La part de ce qu'il lui reste à faire : un mur contourné en chemin ne le fait pas sauter d'un coup.
+  const deja = palier(0, 1, avant / geste.touche)
+  const part = deja < 1 ? (palier(0, 1, place / geste.touche) - deja) / (1 - deja) : 1
+  const [butX, butZ] = [cible.x - dx * geste.distance, cible.z - dz * geste.distance]
+  let butY = cible.y + geste.dessus
+  if (!cible.enLAir) butY = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur ?? cible.y
+  const [ex, ey, ez] = [butX - x, Math.max(butY, combat.frappe.y - DESCEND) - y, butZ - z]
+  const pas = Math.min(part, (reglages.combat.elan * POINTE * dt) / (Math.hypot(ex, ey, ez) || 1))
+  corps.porter(x + ex * pas, y + ey * pas, z + ez * pas, dt)
+  corps.sortirDesMurs(terrain)
+}
+
+function toucher(jeu: Jeu): void {
+  const { combat, corps, terrain, reglages } = jeu
+  const { frappe } = combat
+  const { coup: geste, dx, dz } = frappe
+  let { cible } = frappe
+  frappe.touche = true
+  frappe.y = corps.y
+  if (cible && Math.hypot(cible.x - corps.x, cible.z - corps.z) > geste.distance + MANQUE) {
+    cible.vise = false
+    cible = frappe.cible = null
+  }
+  if (!cible) {
+    if (geste === UPPERCUT) corps.quitterLeSol()
+    return
+  }
+  combat.repose = true
+  combat.menace.reveiller(jeu)
+  frappe.arret = (geste.arret * reglages.combat.arret) / 100
+  cible.recevoir(geste.effet, dx, dz, frappe.arret, reglages.combat.suspension)
+  corps.filer(Math.atan2(dx, dz), 0)
+  corps.vy = 0
+  corps.sortirDesMurs(terrain)
+  const sol = geste === UPPERCUT || cible.enLAir && geste.dessus !== 0 ? null : terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)
+  if (sol && sol.hauteur > corps.y - MARCHE) corps.prendrePied(sol)
+  else corps.quitterLeSol()
+  jeu.rendreLesSauts()
+  jeu.sommet = corps.y
+  jeu.tempsEnLAir = 0
+  jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, dx, dz })
+}
+
+/** Le coup a porté : au sol il avance dans sa foulée, en l'air il reste avec sa cible. */
+function poursuivre(jeu: Jeu, dt: number): number | null {
+  const { corps, terrain, combat } = jeu
+  const { frappe } = combat
+  const { coup: geste, dx, dz, place, y } = frappe
+  const direction = Math.atan2(dx, dz)
+  if (geste === UPPERCUT) {
+    const part = Math.min(1, (place - geste.touche) / (1 - geste.touche) / 0.8)
+    corps.vy = (y + MONTE * (1 - (1 - part) ** 2.4) - corps.y) / dt
+    corps.voler(terrain, 0, Infinity, dt)
+    corps.quitterLeSol()
+    jeu.sommet = corps.y
+    return null
+  }
+  if (corps.auSol) {
+    corps.filer(direction, approcher(corps.vitesse, DANS_LA_FOULEE, 20 * dt))
+    corps.suivreLeSol(terrain, dt)
+    return null
+  }
+  corps.filer(direction, geste.effet.genre === 'projette' ? 0 : SUIT)
+  corps.vy = 0
+  jeu.sommet = corps.y
+  return corps.voler(terrain, 0, Infinity, dt)
+}
+
+/** Il frappe dans le vide sans s'arrêter. */
+function porter(jeu: Jeu, dt: number): number | null {
+  const { corps, terrain, reglages, combat } = jeu
+  const { coup: geste, touche } = combat.frappe
+  if (corps.auSol) {
+    corps.filer(corps.direction, approcher(corps.vitesse, ALLURE, 12 * dt))
+    corps.suivreLeSol(terrain, dt)
+    return null
+  }
+  if (geste === UPPERCUT && touche) return poursuivre(jeu, dt)
+  dirigerEnLair(jeu, dt)
+  return corps.voler(terrain, reglages.saut.chute * (combat.frappe.porte ? LEGER : 1), reglages.saut.chuteMax, dt)
+}
+
+/** Il reprend sa course ou sa chute, sans temps mort. */
+function sortir(jeu: Jeu): string {
+  const { corps, combat, ordres, reglages } = jeu
+  if (corps.auSol) {
+    if (ordres.force > 0) corps.filer(Math.atan2(ordres.x, ordres.z), Math.max(corps.vitesse, reglages.course.croisiere * RELANCE * ordres.force))
+    return 'course'
+  }
+  if (combat.frappe.coup.effet.genre === 'projette') corps.vy = -REDESCEND
+  return 'chute'
+}

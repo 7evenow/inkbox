@@ -74,7 +74,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -100,6 +100,12 @@ async function lancer(): Promise<void> {
         break
       case 'fouet':
         jeu.demanderFouet()
+        break
+      case 'frappe':
+        jeu.demanderFrappe()
+        break
+      case 'rail':
+        jeu.demanderRail()
         break
       // Seul le garder compte : voir `Demande`.
       case 'encre':
@@ -155,7 +161,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
@@ -163,13 +169,13 @@ async function lancer(): Promise<void> {
     const { lacet } = camera
     const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
     reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
-    // La marque sur le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
+    // La marque sur le mannequin ou le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
     const { fouet } = vue
     const tend = jeu.mouvement === 'fouet'
     const vole = jeu.mouvement === 'catapulte'
     const { enAvance, enRetard } = reglages.grappins
     const arrive = !tend && !vole && jeu.depuisRebord < enRetard
-    const but = tend || vole || arrive ? fouet : vue.bordVise
+    const but = tend || vole || arrive ? fouet : vue.vise
     const ou = but && camera.situer(but.x, but.y, but.z)
     const reste = arrive ? 0 : vole ? fouet.reste : null
     visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, enAvance, tend ? fouet.charge : 0, vole && fouet.pret)

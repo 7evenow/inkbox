@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Matiere } from '../ville/elements'
+import { attributVif } from './materiau'
 import { numeroDeMatiere } from './palette'
 import type { Rendu } from './rendu'
 
@@ -27,8 +28,8 @@ export class FormeVive {
       surfaces.set(surface, i * 2)
       details.set([numeroDeMatiere(matiere), numero, 0], i * 3)
     }
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('normal', new THREE.BufferAttribute(this.normales, 3).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('normal', attributVif(this.normales, 3))
     this.forme.setAttribute('surface', new THREE.BufferAttribute(surfaces, 2))
     const groupe = new THREE.InterleavedBuffer(details, 3)
     for (const [i, nom] of ['matiere', 'numero', 'fenetres'].entries()) {

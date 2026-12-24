@@ -1,4 +1,4 @@
-"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, et la course d'encre.
+"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, la course d'encre, le rail et le vol plané.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne.
 La main gauche est celle du fouet ; le jeu a la version en miroir.
@@ -64,6 +64,23 @@ def clips():
                     torse=[13 + 3 * math.cos(2 * TAU * (u - .15)), -3 * s, 14 * math.cos(TAU * (u + .02))],
                     tete=[-40 - 4 * math.cos(2 * TAU * (u - .18)), 2 * s, -9 * math.cos(TAU * (u - .01))], poing=.12, serre=.6, main=[-10 + 12 * s, 0, 0], aile=[18, 62, 8, 30])
     C["Course encre"] = allure(f, lambda k: [74 + 13 * k, 24 + 7 * k, 4 - 8 * k], lambda k: 16 - 10 * k, corps, .1, 1.0), .42, True, 372 / (.22 * .42) * (1.70 / 948)
+
+    # ---------------------------------------------------------------- le rail d'encre : de profil comme sur une planche, un pied devant l'autre, bas sur ses jambes. Le jeu a le miroir.
+    # La main de devant est tendue, paume ouverte : l'encre en jaillit, et la fait trembler. L'autre bras garde l'équilibre derrière lui.
+    rail = dict(pasG=[6, 150, 68], planteG=[0, -52, 0], pasD=[6, -165, 68], planteD=[0, 74, 0], serre=[0], bassin=[10, 0, -38], tete=[-4, 0, 40], coudeG=8, poingG=0, epauleG=[0, 10], poingD=.15)
+    ajout("Rail", 1.1, [
+        (0, pose(rail, depl=[0, -8, -178], dos=[12, 0, -4], torse=[10, 2, -5], brasG=[-8, 88, 0], mainG=[0, 62, 0], brasD=[26, 72, 0], coudeD=40)),
+        (.27, pose(rail, depl=[0, 0, -166], dos=[11, 2, -3], torse=[9, 3, -3], brasG=[-11, 92, 0], mainG=[4, 56, 0], brasD=[20, 62, 0], coudeD=48)),
+        (.5, pose(rail, depl=[0, -4, -156], dos=[10, 0, -4], torse=[8, 0, -5], brasG=[-7, 90, 0], mainG=[-3, 64, 0], brasD=[24, 66, 0], coudeD=38)),
+        (.76, pose(rail, depl=[0, -10, -168], dos=[12, -2, -5], torse=[10, -1, -7], brasG=[-10, 86, 0], mainG=[2, 58, 0], brasD=[30, 80, 0], coudeD=34))], boucle=True, vent=12)
+
+    # ---------------------------------------------------------------- il plane : couché en avant, un genou ramené, les bras en arrière et ouverts, les paumes poussent l'encre vers le bas.
+    plane = dict(LIBRE, bassin=[36, 0, 0], dos=[8], torse=[6], tete=[-44], poing=0, main=[18, 0, 0], cuisseG=[-108, 8, 0], genouG=104, piedG=[34], cuisseD=[-42, 8, 0], genouD=92, piedD=[46])
+    ajout("Planer", 1.2, [
+        (0, pose(plane, depl=[0, 0, 0], brasG=[34, 40, 0], coudeG=16, brasD=[30, 42, 0], coudeD=20)),
+        (.25, pose(plane, depl=[4, 0, 10], bassin=[34, 3, 0], brasG=[38, 44, 0], coudeG=12, brasD=[34, 38, 0], coudeD=14, genouD=84)),
+        (.5, pose(plane, depl=[0, 0, 2], bassin=[37, 0, 0], brasG=[30, 41, 0], coudeG=20, brasD=[35, 43, 0], coudeD=15, genouG=98)),
+        (.75, pose(plane, depl=[-4, 0, 12], bassin=[34, -3, 0], brasG=[35, 37, 0], coudeG=13, brasD=[38, 45, 0], coudeD=12, genouD=98))], boucle=True, vent=10)
     return C
 
 

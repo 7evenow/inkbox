@@ -6,18 +6,6 @@ flat in float vVoile;
 uniform float uImage;  // le dessin change douze fois par seconde, comme animé à la main
 uniform float uForce;
 
-float hacherTrait(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
-float grainTrait(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3. - 2. * f);
-  return mix(mix(hacherTrait(i), hacherTrait(i + vec2(1, 0)), f.x), mix(hacherTrait(i + vec2(0, 1)), hacherTrait(i + vec2(1, 1)), f.x), f.y);
-}
-
 /** 0 : rien, 1 : encre, 2 : papier, 3 : violet. */
 int peindre() {
   float x = vTrait.x + vVoile * 17., u = vTrait.y, age = vTrait.z;

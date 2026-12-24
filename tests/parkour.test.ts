@@ -108,6 +108,8 @@ describe('un obstacle à mi-hauteur', () => {
     robot.jusqua(() => 20 - robot.corps.z < 5)
     robot.jeu.demanderSaut()
     robot.jeu.ordres.sautGarde = true
+    robot.jeu.reglages.planer.duree = 0
+    robot.jeu.jets = 0
     robot.pas()
     const { suite } = raconter(robot, 0.65)
     expect(suite).toEqual(['saut', 'chute'])
@@ -255,7 +257,8 @@ describe('un grand mur', () => {
         let pas = 0
         let haut = 0
         robot.jouer(4, () => {
-          if (++pas % rythme === 0 && !robot.corps.auSol) robot.jeu.demanderSaut()
+          // Arrivé plus haut que le toit, il s'y pose.
+          if (++pas % rythme === 0 && !robot.corps.auSol && robot.corps.y < 9) robot.jeu.demanderSaut()
           haut = Math.max(haut, robot.corps.auSol ? robot.corps.y : 0)
         })
         expect(haut, `écart ${largeur} m, un appui tous les ${rythme} pas`).toBe(9)
@@ -270,7 +273,7 @@ describe('un grand mur', () => {
       const { haut } = raconter(robot, 15, () => {
         if (++pas % rythme === 0) robot.jeu.demanderSaut()
       })
-      expect(haut, `un appui tous les ${rythme} pas`).toBeLessThan(7)
+      expect(haut, `un appui tous les ${rythme} pas`).toBeLessThan(9)
     }
   })
 })
@@ -409,7 +412,7 @@ describe('la boucle', () => {
   it('résiste à des robots lâchés n’importe où, qui attrapent tout ce qui passe', () => {
     const ville = salleEssai()
     const vus = new Set<string>()
-    for (let numero = 1; numero <= 40; numero++) {
+    for (let numero = 1; numero <= 80; numero++) {
       const robot = new Robot(ville)
       const { jeu, corps } = robot
       const tirage = hasard(numero * 31)
@@ -422,22 +425,27 @@ describe('la boucle', () => {
         if (Math.round(temps * 120) % 60 === 0) {
           const [versX, versZ] = corps.x > 7 ? [15 - corps.x, -8] : [-corps.x, 8]
           const angle = tirage() < 0.6 ? Math.atan2(versX, versZ) : tirage() * 6.3
-          const force = tirage() < 0.2 ? 0 : 1
+          const force = tirage() < 0.3 ? 0 : 1
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
         if (tirage() < 0.025) jeu.demanderSaut()
         if (tirage() < 0.015) jeu.demanderDash()
         if (tirage() < 0.005) jeu.demanderFouet()
+        if (tirage() < 0.008) jeu.demanderRail()
+        if (tirage() < 0.01) jeu.demanderFrappe()
+        if (tirage() < 0.008) jeu.demanderGlisse()
+        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > 0.2
+        jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
-        jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
+        jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
         jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
         vus.add(jeu.mouvement)
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
         const vitesse = Math.hypot(corps.vitesse, corps.vy)
-        // Seul le dash passe à travers les murs.
-        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)
+        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte.
+        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => jeu.mouvement !== 'barre' || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.

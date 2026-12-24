@@ -109,6 +109,8 @@ export interface Ville {
   peintures: Peinture[]
   depart: Place
   reprises?: Reprise[]
+  /** Là où l'attendent des mannequins d'encre pour s'entraîner. */
+  mannequins?: Place[]
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
   /** La hauteur où la rue commence à se perdre dans la brume. */

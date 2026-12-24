@@ -58,6 +58,25 @@ const [VIVE, AMORTI] = [23, 0.36]
 const DECALAGE = 0.35
 const PAS = 1 / 120
 
+/** Ce qui fait vivre son encre liquide : où sont ses yeux, s'ils se voient, sa gauche, son dessus et sa route, le chemin parcouru, l'image. */
+export const uniformesLiquides = () => ({
+  uTete: { value: new THREE.Vector3() },
+  uRepere: { value: new THREE.Matrix3() },
+  uYeux: { value: 0 },
+  uCoule: { value: 0 },
+  uImage: { value: 0 },
+})
+
+/** Peint une forme comme son encre : noire, luisante, parcourue de coups de pinceau. */
+export function peindreEnLiquide(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: ReturnType<typeof uniformesLiquides>): void {
+  const options = { side: THREE.DoubleSide }
+  rendu.ajouter({
+    aplats: materiau(SOMMETS, COULEURS, uniformes, options),
+    encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LA_MASSE], uniformes, options),
+    ombre: true,
+  })(forme)
+}
+
 /** Son corps en encre : des gouttes qui collent à lui, ou se rassemblent en une masse qui court à sa place. */
 export class Masse {
   /** Le milieu de la masse, où son corps vient se fondre. */
@@ -67,23 +86,12 @@ export class Masse {
   private readonly boules: Boule[] = GOUTTES.map(({ os }, n) => ({ x: 0, y: 0, z: 0, rayon: 0, liee: n < RUBAN - 1 || os === GOUTTES[n + 1]?.os }))
   /** Où elles sont par rapport à lui, et leur vitesse. */
   private readonly ecarts = GOUTTES.map(() => ({ place: new THREE.Vector3(), vitesse: new THREE.Vector3() }))
-  private readonly uniformes = {
-    uTete: { value: new THREE.Vector3() },
-    uRepere: { value: new THREE.Matrix3() },
-    uYeux: { value: 0 },
-    uCoule: { value: 0 },
-    uImage: { value: 0 },
-  }
+  private readonly uniformes = uniformesLiquides()
   private vide = true
 
   constructor(rendu: Rendu, perso: Perso) {
     this.os = GOUTTES.map(({ os }) => perso.os(os))
-    const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
-      aplats: materiau(SOMMETS, COULEURS, this.uniformes, options),
-      encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LA_MASSE], this.uniformes, options),
-      ombre: true,
-    })(this.peau.forme)
+    peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
   }
 
   effacer(): void {

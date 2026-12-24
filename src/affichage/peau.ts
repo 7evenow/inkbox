@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { attributVif } from './materiau'
 
 /** Une boule de liquide. Près d'une autre, elles se fondent en une seule. */
 export interface Boule {
@@ -37,9 +38,9 @@ export class Peau {
   private readonly dernier = new Float32Array(CASES)
 
   constructor() {
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('normal', new THREE.BufferAttribute(this.normales, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setIndex(new THREE.BufferAttribute(this.triangles, 1).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('normal', attributVif(this.normales, 3))
+    this.forme.setIndex(attributVif(this.triangles, 1))
     this.effacer()
   }
 

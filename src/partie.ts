@@ -1,12 +1,19 @@
 import { Camera } from './affichage/camera'
 import { CordeDEncre } from './affichage/corde'
+import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
+import { JambesDEncre } from './affichage/jambes'
+import { JetsDEncre } from './affichage/jets'
+import { Manches } from './affichage/manches'
+import { Mannequins } from './affichage/mannequins'
 import type { Perso } from './affichage/perso'
 import { Poussiere } from './affichage/poussiere'
+import { RailDEncre } from './affichage/rail'
 import { Rendu } from './affichage/rendu'
+import { Signe } from './affichage/signe'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { palier } from './commun/maths'
@@ -33,6 +40,13 @@ export class Partie {
   readonly dash: EffetDuDash
   readonly corde: CordeDEncre
   readonly course: EffetDeLaCourse
+  readonly rail: RailDEncre
+  readonly jambes: JambesDEncre
+  readonly jets: JetsDEncre
+  readonly coups: EffetDesCoups
+  readonly signe: Signe
+  readonly mannequins: Mannequins
+  private readonly manches = new Manches()
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
   quandArrive: (evenement: Evenement) => void = () => {}
@@ -48,13 +62,19 @@ export class Partie {
   ) {
     this.jeu = new Jeu(ville, reglages)
     this.camera = new Camera(this.jeu.terrain)
-    this.gestes = new Gestes(perso)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
+    this.mannequins = new Mannequins(this.rendu, perso, this.jeu.combat.mannequins.length)
+    this.gestes = new Gestes(perso)
     this.poussiere = new Poussiere(this.rendu)
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
     this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
+    this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
+    this.jambes = new JambesDEncre(this.rendu, perso, this.gouttes)
+    this.jets = new JetsDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
+    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes)
+    this.signe = new Signe(this.rendu, perso)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -65,7 +85,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, manches, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -77,6 +97,8 @@ export class Partie {
     jeu.ordres.glisseGarde = demande.glisseGarde
     jeu.ordres.fouetGarde = demande.fouetGarde
     jeu.ordres.encreGardee = demande.encreGardee
+    jeu.ordres.railGarde = demande.railGarde
+    jeu.ordres.frappeGardee = demande.frappeGardee
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -91,6 +113,7 @@ export class Partie {
         vue.placer(jeu, 1)
         camera.poser(vue, reglages)
         this.mesures.oublier()
+        manches.effacer()
       }
       gestes.reagir(evenement, vue)
       poussiere.reagir(evenement, vue)
@@ -98,6 +121,11 @@ export class Partie {
       dash.reagir(evenement, vue, camera)
       corde.reagir(evenement, vue)
       course.reagir(evenement, vue)
+      rail.reagir(evenement, vue)
+      jambes.reagir(evenement, vue)
+      jets.reagir(evenement)
+      coups.reagir(evenement, vue, camera)
+      mannequins.reagir(evenement)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -105,9 +133,18 @@ export class Partie {
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
     dash.avancer(vue, reglages, dtJeu)
+    jambes.avancer(vue, reglages, dtJeu)
+    gestes.enfoncer(jambes.enfonce, jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
+    mannequins.avancer(vue, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
+    jambes.couler(dtJeu)
+    rail.avancer(vue, gestes.mainDevant, dtJeu)
+    jets.avancer(vue, camera.oeil.position, dtJeu)
+    coups.avancer(vue, camera.oeil, dtJeu)
+    signe.avancer(vue, camera.oeil, dtJeu)
+    manches.avancer(dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)

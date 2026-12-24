@@ -81,6 +81,24 @@ export const FICHES = {
       dureeRoulade: fiche('Durée de la roulade', 0.36, [0.2, 1.2, 0.01], 's', 'Plus bas : il se relève plus vite.'),
     },
   },
+  chute: {
+    titre: 'Trop haute chute',
+    fiches: {
+      hauteur: fiche('Hauteur qui casse ses jambes', 9, [3, 40, 0.5], 'm', 'Tombé d’au moins cette hauteur, elles éclatent en encre.'),
+      duree: fiche('Temps pour les refaire', 0.9, [0, 3, 0.05], 's', 'À 0 : elles ne cassent jamais.'),
+      allure: fiche('Vitesse sans ses jambes', 4, [0, 12, 0.1], 'm/s', 'Il avance encore, au ralenti.'),
+    },
+  },
+  planer: {
+    titre: 'Planer',
+    fiches: {
+      duree: fiche('Temps de vol', 1.6, [0, 10, 0.1], 's', 'Avec Espace gardé en l’air. Il revient avec le second saut. À 0 : il ne plane pas.'),
+      depart: fiche('Départ des jets', 2.6, [0.5, 15, 0.1], 'm/s', 'Vitesse de chute où ils partent. Plus bas : plus tôt après le sommet du saut.'),
+      descente: fiche('Vitesse de descente', 2.2, [0, 10, 0.1], 'm/s', 'Plus bas : il plane plus loin.'),
+      frein: fiche('Force des jets', 42, [10, 150, 1], 'm/s²', 'Plus haut : ils arrêtent sa chute plus vite.'),
+      allure: fiche('Vitesse en avant', 10, [2, 25, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
+    },
+  },
   parkour: {
     titre: 'Parkour',
     fiches: {
@@ -114,6 +132,10 @@ export const FICHES = {
       duree: fiche('Dash : durée', 0.17, [0.05, 0.6, 0.01], 's', 'Plus bas : il réapparaît plus vite.'),
       sortie: fiche('Dash : vitesse à la sortie', 11.5, [3, 25, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
       attente: fiche('Dash : temps entre deux', 0.26, [0.05, 2, 0.01], 's', 'Du départ de l’un au départ de l’autre.'),
+      rail: fiche('Rail : longueur', 28, [5, 100, 1], 'm', 'Pour une goutte d’encre.'),
+      railVitesse: fiche('Rail : vitesse', 16, [8, 40, 0.5], 'm/s', 'À plat. Moins en montant, plus en descendant.'),
+      railVirage: fiche('Rail : virage', 170, [30, 600, 10], '°/s', 'Plus bas : de grandes courbes.'),
+      railPente: fiche('Rail : pente', 35, [0, 80, 5], '°', 'La plus raide, en regardant en haut ou en bas.'),
       traverse: fiche('Dash : murs traversés', 3.6, [0, 10, 0.1], 'm', 'Un mur plus épais l’arrête.'),
     },
   },
@@ -127,6 +149,23 @@ export const FICHES = {
       enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
       propulseHaut: fiche('Rebond : hauteur', 14, [5, 30, 0.5], 'm/s', 'Vers le haut, en repartant du bord.'),
       propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
+    },
+  },
+  combat: {
+    titre: 'Combat',
+    fiches: {
+      portee: fiche('Portée des coups', 8, [2, 20, 0.5], 'm', 'Il file jusqu’à un adversaire à cette distance.'),
+      elan: fiche('Vitesse pour l’atteindre', 24, [8, 60, 1], 'm/s', 'Plus haut : il est sur lui plus vite.'),
+      garde: fiche('Temps pour l’envoyer en l’air', 0.2, [0.1, 0.6, 0.01], 's', 'Touche gardée au moins ce temps-là.'),
+      suspension: fiche('Temps en l’air', 1.1, [0.3, 4, 0.1], 's', 'Avant qu’un adversaire soulevé retombe. Chaque coup le remet à zéro.'),
+      arret: fiche('Arrêt à l’impact', 100, [0, 300, 5], '%', 'Plus haut : on sent plus le choc. À 0 : aucun.'),
+      secousse: fiche('Secousse de l’image', 100, [0, 300, 5], '%', 'À chaque coup qui touche.'),
+      fouet: fiche('Fouet : portée sur eux', 16, [4, 40, 1], 'm', 'Pour en ramener un devant toi.'),
+      attaque: fiche('Temps entre deux attaques', 1.8, [0, 8, 0.1], 's', 'Une fois frappés, ils se défendent. À 0 : jamais.'),
+      signe: fiche('Temps pour réagir', 0.75, [0.3, 2, 0.05], 's', 'Entre le signe et le coup.'),
+      esquive: fiche('Longueur de l’esquive', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou B, près d’un adversaire.'),
+      parfaite: fiche('Esquive parfaite', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup : l’adversaire en reste sonné.'),
+      retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
     },
   },
   camera: {

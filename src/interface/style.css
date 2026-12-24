@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #releve) {
   visibility: hidden;
 }
 
@@ -141,6 +141,8 @@ kbd {
 #dasher,
 #fouetter,
 #encrer,
+#railler,
+#frapper,
 #manche {
   display: none;
   user-select: none;
@@ -218,6 +220,35 @@ kbd {
   touch-action: none;
 }
 
+/* Au-dessus du fouet, à gauche de l'encre. Noir et cerclé de violet : lui aussi se garde sous le pouce. */
+#railler {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 84px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 178px);
+  width: 70px;
+  height: 70px;
+  border: 5px solid var(--violet);
+  border-radius: 50%;
+  background: var(--encre);
+  color: var(--papier);
+  font: 14px/1 var(--titre);
+  touch-action: none;
+}
+
+/* Au-dessus du fouet, à gauche du rail. Corail, comme le saut : les deux gestes qui servent le plus. */
+#frapper {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 166px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 152px);
+  width: 78px;
+  height: 78px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--corail);
+  font: 14px/1 var(--titre);
+  touch-action: none;
+}
+
 /* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
@@ -234,16 +265,28 @@ kbd {
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
 }
 
+.regle #railler {
+  right: calc(var(--pris-droite) + var(--bord) + 101px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 24px);
+}
+
 .regle #encrer {
   right: calc(var(--pris-droite) + var(--bord) + 101px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
+}
+
+/* Panneau ouvert, il n'y a plus la place : il revient en le fermant. */
+.regle #frapper {
+  display: none;
 }
 
 #sauter:active,
 #glisser:active,
 #dasher:active,
 #fouetter:active,
-#encrer:active {
+#encrer:active,
+#railler:active,
+#frapper:active {
   transform: scale(0.93);
 }
 
@@ -278,6 +321,8 @@ kbd {
   #dasher,
   #fouetter,
   #encrer,
+  #railler,
+  #frapper,
   #manche {
     display: block;
   }

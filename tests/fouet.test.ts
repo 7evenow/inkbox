@@ -83,7 +83,7 @@ describe('le fouet', () => {
       const depart = corps.y
       robot.jusqua(() => corps.vy <= 0, 3)
       expect(corps.y - depart).toBeGreaterThan(3.5)
-      expect(jeu.sautsEnLAir).toBe(1)
+      expect([jeu.sautsEnLAir, jeu.jets]).toEqual([1, robot.reglages.planer.duree])
     }
   })
 

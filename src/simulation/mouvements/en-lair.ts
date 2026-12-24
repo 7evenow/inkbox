@@ -1,6 +1,7 @@
 import { angleCourt, borner } from '../../commun/maths'
 import type { Reglages } from '../../reglages'
 import type { GenreDeSaut, Jeu } from '../jeu'
+import { vaCasser } from './jambes'
 import { vaRouler } from './roulade'
 
 /** Vitesse à laquelle le regard suit la trajectoire, en radians par seconde. */
@@ -9,12 +10,24 @@ const PIVOT_EN_LAIR = 9
 const FROTTEMENT = 0.9
 /** Autour du sommet, sous cette vitesse verticale, un saut porté flotte. */
 const FLOTTEMENT = 2.3
+/** Un appui gardé en l'air le fait planer, sauf s'il est déjà plus près du sol que ça sans monter à cette vitesse. */
+const [RAS_DU_SOL, MONTE] = [0.2, 2]
 
 /** Espace vient d'être pressé, et il touche le sol ou vient de quitter un bord. Sous un plafond bas, il attend. */
 export function peutSauter({ corps, terrain, reglages, sautDemande, tempsDepuisLeBord }: Jeu): boolean {
   const auBord = tempsDepuisLeBord <= reglages.saut.tolApres
   return sautDemande > 0 && (corps.auSol || auBord) && corps.peutSeRelever(terrain)
 }
+
+/** Espace pressé en l'air et encore enfoncé : un appui bref sera un second saut, un appui gardé le fait planer. */
+export function appuiPourPlaner(jeu: Jeu): boolean {
+  const { corps, ordres } = jeu
+  if (!jeu.appuiNeuf || !ordres.sautGarde || ordres.glisseGarde || corps.auSol || jeu.jets <= 0) return false
+  return corps.vy > MONTE || jeu.hauteurDuSol() > RAS_DU_SOL
+}
+
+/** Il l'a gardé assez longtemps : il veut planer. */
+export const appuiGarde = (jeu: Jeu): boolean => jeu.sautDemande <= 0 && appuiPourPlaner(jeu)
 
 /** Quitte le sol. Sauter sur une montée porte plus haut. */
 export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void {
@@ -31,6 +44,7 @@ export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void 
 /** Le vol d'un saut. `porte` : il va au bout de sa montée, un peu suspendu au sommet. Sinon, elle est coupée court. */
 export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
   const { corps } = jeu
+  if (appuiGarde(jeu)) return 'planer'
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
   const choc = corps.voler(jeu.terrain, graviteEnVol(regles, corps.vy, porte), regles.chuteMax, dt)
@@ -73,6 +87,8 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
 export function seRecevoir(jeu: Jeu, choc: number): string {
   jeu.choc = choc
   jeu.depuisReception = 0
-  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, jeu.hauteurDeChute) })
+  const hauteur = jeu.hauteurDeChute
+  const casse = vaCasser(jeu, hauteur)
+  jeu.signaler({ nom: 'reception', choc, amortie: !casse && vaRouler(jeu, hauteur), casse })
   return 'course'
 }

@@ -31,6 +31,15 @@ export class CarteOmbre {
     this.camera = new THREE.OrthographicCamera(-demi, demi, demi, -demi, 0, 2 * recul)
   }
 
+  /** Change la moitié de la largeur couverte, en mètres. */
+  couvrir(demi: number): void {
+    const { camera } = this
+    if (camera.right === demi) return
+    camera.left = camera.bottom = -demi
+    camera.right = camera.top = demi
+    camera.updateProjectionMatrix()
+  }
+
   get texture(): THREE.DepthTexture {
     return this.cible.depthTexture!
   }
