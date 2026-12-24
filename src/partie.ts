@@ -84,7 +84,7 @@ export class Partie {
     gestes.avancer(vue, reglages, dtJeu)
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)
-      son.poserUnPied(vue.vitesse)
+      son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
     }
     poussiere.avancer(vue, reglages, dtJeu)
     son.suivre(vue, reglages)

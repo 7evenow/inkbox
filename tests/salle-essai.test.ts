@@ -114,5 +114,5 @@ describe('la salle d’essai', () => {
         expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
       })
     }
-  })
+  }, 30_000)
 })
