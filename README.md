@@ -116,7 +116,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre et le rail d'encre, puis flaque, ralenti, ailes.
+4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre et le rail d'encre.
 5. **Le style** : figures et enchaînements.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.

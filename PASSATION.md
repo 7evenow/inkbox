@@ -40,9 +40,12 @@
 | 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
 | 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
 | 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
+| 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
 | 4. Manette refaite | Dans la PR 6, validée |
 
-Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
+Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus est donc finie.
+
+Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
 ## Commandes
 
@@ -89,7 +92,7 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 - Un rail quitté fond : on ne peut pas remonter dessus.
 
 **Perso (validé, ne pas toucher à son allure)**
-- Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève. Les ailes seront un pouvoir.
+- Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève.
 - En course murale normale, ne pas pencher le haut du corps vers le mur. Des bras souples.
 
 **Salle d'essai**
@@ -112,7 +115,7 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/rail.glsl`), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
-- Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps) `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
+- Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Main et manche noires : `uManche` dans `perso.ts` (hauteur de l'encre depuis le poignet, main gauche puis droite), dessiné dans `nuanceurs/fondu.glsl`. Utilisable par les prochains pouvoirs.
 - Les traits de pinceau communs à la vague et au rail sont dans `nuanceurs/pinceau.glsl`.
@@ -134,10 +137,9 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Avis de Théo sur les jambes d'encre : la hauteur qui casse, et le temps pour les refaire.
-2. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
-3. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
-4. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
-5. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
+1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
+2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
+3. Lui demander s'il veut passer au style, maintenant que les pouvoirs sont finis.
+4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.
