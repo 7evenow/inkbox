@@ -7,12 +7,12 @@ from animations import LIBRE, cles, pose
 from animations_combat import plus
 
 # Où chaque coup touche, de 0 à 1 dans son animation. « Attrape » : quand il écrase au sol celui qu'il a saisi.
-IMPACT = {"Lame taille": .36, "Lame revers": .4, "Lame fendoir": .52, "Fouette": .55, "Pique": .36, "Attrape": .7}
+IMPACT = {"Lame taille": .4, "Lame revers": .38, "Lame fendoir": .52, "Fouette": .55, "Pique": .36, "Attrape": .7}
 
-# La lame est lourde : il la laisse traîner derrière lui, basse, et se tient de profil
-GARDE_LAME = pose(depl=[0, 0, -112], bassin=[16, 0, -34], dos=[8, 0, -6], torse=[8, 4, -14], tete=[-20, -2, 52], poing=1,
-                  pasG=[80, 150, 68], planteG=[0, 0, 0], pasD=[96, -130, 76], planteD=[10, 44, 0],
-                  brasD=[18, 38, 0], coudeD=8, epauleD=[-4, -6], brasG=[-40, 30, 10], coudeG=84)
+# La lame pend devant lui, en travers, la pointe près du sol : son poids lui tire l'épaule vers le bas
+GARDE_LAME = pose(depl=[0, 0, -92], bassin=[10, 0, -10], dos=[8, 0, 4], torse=[10, 6, 8], tete=[-22, -6, 4], poing=1,
+                  pasG=[84, 110, 68], planteG=[0, 14, 0], pasD=[98, -100, 72], planteD=[6, 40, 0],
+                  brasD=[-24, 40, 0], coudeD=44, epauleD=[6, -4], brasG=[-24, 30, 10], coudeG=70)
 
 # Les bras pendent loin du corps, les épaules hautes, le dos rond : ce sont eux qui le portent
 GARDE_TENTACULES = pose(depl=[0, 0, -96], bassin=[18], dos=[12], torse=[14], tete=[-34], poing=.2,
@@ -50,34 +50,34 @@ def clips():
         (.74, plus(ouvre, depl=[6, 14, -36], bassin=[14, -4, -4], torse=[14, -4, 0], tete=[-4, 4, 6], brasD=[64, -44, 0], brasG=[-40, -10, 0], coudeG=30)),
         (1, g)], vent=3)
 
-    # Un : la lame part de derrière et fauche à plat, tout son corps se dévrille avec elle
+    # Un : il la jette derrière lui, puis fauche à plat de droite à gauche, tout son corps se dévrille avec elle
     touche = pose(depl=[10, 120, -150], bassin=[20, 4, 36], dos=[8, 2, 12], torse=[10, 4, 22], tete=[-26, -4, -60], poing=1,
                   pasG=[88, 232, 68], planteG=[0, 14, 0], pasD=[82, -150, 112], planteD=[42, 20, 0],
                   brasD=[-74, 46, 10], coudeD=6, epauleD=[18, 4], brasG=[40, 48, 0], coudeG=60)
     croise = pose(depl=[-16, 130, -132], bassin=[16, -2, 62], dos=[8, 0, 14], torse=[12, -2, 34], tete=[-22, 2, -92], poing=1,
                   pasG=[92, 200, 68], planteG=[0, 30, 0], pasD=[80, -90, 90], planteD=[26, 30, 0],
                   brasD=[-78, -30, 30], coudeD=22, epauleD=[20, 0], brasG=[30, 56, 0], coudeG=64)
-    ajout("Lame taille", .56, [
+    ajout("Lame taille", .62, [
         (0, g),
-        (.17, plus(g, depl=[-10, -20, -46], bassin=[4, 0, -22], dos=[0, 0, -6], torse=[0, 0, -20], tete=[-4, 0, 40], brasD=[12, 26, 0], brasG=[-30, 0, 20], coudeG=-30, pasG=[0, 40, 26], planteG=[-10, 0, 0])),
-        (.36, touche),
-        (.5, plus(croise, depl=[0, 4, -8], brasD=[2, -10, 0])),
-        (.7, plus(croise, brasD=[4, -14, 0], depl=[0, 0, 4])),
+        (.22, pose(depl=[-10, -20, -152], bassin=[20, 0, -54], dos=[8, 0, -12], torse=[8, 2, -34], tete=[-24, 0, 92], poing=1, pasG=[80, 190, 92], planteG=[-10, 0, 0], pasD=[96, -130, 76], planteD=[10, 44, 0],
+                   brasD=[30, 66, 0], coudeD=8, epauleD=[-8, 8], brasG=[-70, 30, 30], coudeG=54)),
+        (.4, touche),
+        (.53, plus(croise, depl=[0, 4, -8], brasD=[2, -10, 0])),
+        (.72, plus(croise, brasD=[4, -14, 0], depl=[0, 0, 4])),
         (1, croise)], vent=8)
 
-    # Deux : il repart de l'autre côté en pivotant sur lui-même, la lame monte en diagonale
-    haut = pose(depl=[14, 150, -86], bassin=[2, 6, 334], dos=[-2, 4, -6], torse=[-4, 8, -18], tete=[-12, -6, 46], poing=1,
-                pasG=[86, 210, 68], planteG=[0, 0, 0], pasD=[92, -90, 104], planteD=[36, 40, 0],
-                brasD=[-104, 62, 0], coudeD=6, epauleD=[10, 16], brasG=[30, 60, 0], coudeG=40)
-    ajout("Lame revers", .66, [
+    # Deux : le revers. Il se dévrille dans l'autre sens, et la lame remonte à travers eux, de gauche à droite
+    haut = pose(depl=[14, 160, -96], bassin=[4, 6, -12], dos=[0, 4, -6], torse=[-2, 8, -14], tete=[-14, -6, 28], poing=1,
+                pasG=[88, 220, 68], planteG=[0, 6, 0], pasD=[94, -80, 100], planteD=[34, 40, 0],
+                brasD=[-94, 14, 0], coudeD=4, epauleD=[16, 10], brasG=[24, 60, 0], coudeG=40)
+    ouvert = plus(haut, depl=[4, -4, 6], bassin=[-2, 2, -30], dos=[0, 0, -6], torse=[-2, 2, -22], tete=[0, 0, 50], brasD=[-26, 64, 0])
+    ajout("Lame revers", .58, [
         (0, croise),
-        (.13, plus(croise, depl=[-6, 10, -46], bassin=[6, 0, 24], torse=[4, 0, 6], tete=[0, 0, 4], brasD=[10, -8, 0], coudeD=8)),
-        (.26, pose(LIBRE, depl=[0, 146, -60], bassin=[14, 0, 196], dos=[6, 0, 6], torse=[8, 0, 10], tete=[-18, 0, 20], poing=1, cuisseG=[-30, 14, 0], genouG=50, piedG=[24], cuisseD=[-44, 20, 0], genouD=84, piedD=[30],
-                   brasD=[-60, 50, 0], coudeD=10, brasG=[0, 50, 0], coudeG=70)),
-        (.4, haut),
-        (.52, plus(haut, depl=[4, -6, 6], bassin=[-2, 2, -14], torse=[-2, 2, -12], tete=[0, 0, 14], brasD=[-30, 26, 0])),
-        (.72, plus(haut, depl=[4, -6, -6], bassin=[0, 0, -18], torse=[0, 0, -14], tete=[0, 0, 18], brasD=[-44, 20, 0], coudeD=14)),
-        (1, pose(depl=[8, 130, -110], bassin=[8, 2, 326], dos=[2, 0, -6], torse=[2, 4, -16], tete=[-18, -2, 46], poing=1, pasG=[84, 210, 68], planteG=[0, 0, 0], pasD=[94, -70, 84], planteD=[18, 44, 0],
+        (.2, plus(croise, depl=[-6, 0, -44], bassin=[6, 0, 14], torse=[4, 0, 10], tete=[0, 0, -10], brasD=[12, -12, 0], coudeD=10)),
+        (.38, haut),
+        (.5, ouvert),
+        (.72, plus(ouvert, depl=[0, -4, -8], bassin=[2, 0, -4], brasD=[-10, 4, 0], coudeD=8)),
+        (1, pose(depl=[8, 130, -110], bassin=[8, 2, -34], dos=[2, 0, -8], torse=[2, 4, -26], tete=[-18, -2, 64], poing=1, pasG=[84, 210, 68], planteG=[0, 0, 0], pasD=[94, -70, 84], planteD=[18, 44, 0],
                  brasD=[-146, 40, 0], coudeD=30, epauleD=[6, 20], brasG=[-50, 30, 10], coudeG=70))], vent=8)
 
     # La fin : il s'envole, la lame passe derrière son dos, et il l'abat des deux mains jusque dans le sol
@@ -85,7 +85,7 @@ def clips():
                 pasG=[84, 330, 68], planteG=[0, 4, 0], pasD=[86, -60, 104], planteD=[42, 24, 0],
                 brasD=[-150, 6, 0], coudeD=4, epauleD=[20, 0], brasG=[-146, -14, 20], coudeG=26)
     ajout("Lame fendoir", 1.02, [
-        (0, plus(g, brasD=[-120, 0, 0], coudeD=20, depl=[0, 0, -10])),
+        (0, plus(g, brasD=[-110, 0, 0], depl=[0, 0, -10])),
         (.14, pose(depl=[0, 30, -214], bassin=[34, 0, -20], dos=[14, 0, -4], torse=[14, 0, -14], tete=[-42, 0, 34], poing=1, pasG=[80, 130, 68], pasD=[88, -90, 84], planteD=[20, 34, 0],
                    brasD=[40, 40, 0], coudeD=10, brasG=[30, 40, 0], coudeG=40)),
         (.28, pose(LIBRE, depl=[0, 80, 170], bassin=[6, 0, -14], dos=[-8, 0, -4], torse=[-12, 0, -10], tete=[-10, 0, 24], poing=1, cuisseG=[-70, 8, 0], genouG=100, piedG=[26], cuisseD=[20, 6, 0], genouD=50, piedD=[50],

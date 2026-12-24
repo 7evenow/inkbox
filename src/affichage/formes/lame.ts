@@ -34,14 +34,17 @@ const SUR_LE_BRAS = 8
 const RETARD = 0.022
 /** Derrière le coude, la corne s'écarte de son corps : tant de mètres, à un mètre. */
 const CORNE = 2
-/** Son bras tourne plus vite que ça, en radians par seconde : le tranchant se met dans le sens du coup. */
-const [LENT, VIF] = [4, 13]
+/** Le tranchant se met en place à cette vivacité. Au repos, il regarde par là : à sa gauche, vers le haut, devant. */
+const TOURNE = 26
+const REPOS = new THREE.Vector3(-0.75, -0.6, 0.3)
 
 /** Son bras droit devenu lame. */
 export class Lame {
   /** Le bout de la lame et son milieu, pour les traits et les éclairs. */
   readonly pointe = new THREE.Vector3()
   readonly milieu = new THREE.Vector3()
+  /** Pendant un coup, l'axe autour duquel tourne son bras : à sa gauche, vers le haut, devant. */
+  axe: THREE.Vector3 | null = null
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array(TRANCHES * PAR_TRANCHE * 3)
   private readonly fibres: Fibres
@@ -51,13 +54,12 @@ export class Lame {
   private readonly os: Record<'torse' | 'epaule' | 'coude' | 'main', THREE.Object3D>
   private readonly uniformes = { uEclat: { value: -1 }, uCoule: { value: 0 } }
   private readonly tourne = new THREE.Vector3()
-  private readonly avantSens = new THREE.Vector3()
   /** De quel côté est son corps, de -1 à 1 : la corne s'en écarte. */
   private dehors = 0
   private neuve = true
   private temps = 0
 
-  constructor(rendu: Rendu, perso: Perso) {
+  constructor(rendu: Rendu, private readonly perso: Perso) {
     this.os = { torse: perso.os('torse'), epaule: perso.os('brasD'), coude: perso.os('avantbrasD'), main: perso.os('mainD') }
     const tirage = hasard(77)
     const entre = (min: number, max: number) => min + (max - min) * tirage()
@@ -116,24 +118,17 @@ export class Lame {
     this.tresser(pousse)
   }
 
-  /** Le long de son avant-bras, le tranchant vers l'extérieur ; quand il frappe, vers là où va le coup. */
+  /** Le long de son avant-bras. */
   private orienter(dt: number): void {
     EPAULE.setFromMatrixPosition(this.os.epaule.matrixWorld)
     COUDE.setFromMatrixPosition(this.os.coude.matrixWorld)
     LONG.setFromMatrixPosition(this.os.main.matrixWorld).sub(COUDE).normalize()
-    // Au repos, le tranchant prolonge le pli du coude.
-    this.os.coude.matrixWorld.extractBasis(X, Y, Z)
-    BUT.copy(Z).negate()
-    if (!this.neuve && dt > 0) {
-      const vite = LONG.angleTo(this.avantSens) / dt
-      SENS.subVectors(LONG, this.avantSens)
-      SENS.addScaledVector(LONG, -SENS.dot(LONG))
-      if (SENS.lengthSq() > 1e-10) BUT.lerp(SENS.normalize(), palier(LENT, VIF, vite))
-    }
-    this.avantSens.copy(LONG)
+    // Quand il frappe, le tranchant va devant : là où l'emmène le tour de son bras. Au repos, il regarde le sol, vers l'extérieur.
+    if (this.axe) BUT.copy(this.axe).applyAxisAngle(HAUT, this.perso.place.rotation.y).cross(LONG)
+    else BUT.copy(REPOS).applyAxisAngle(HAUT, this.perso.place.rotation.y)
     BUT.addScaledVector(LONG, -BUT.dot(LONG)).normalize()
     if (this.neuve) this.tourne.copy(BUT)
-    else this.tourne.lerp(BUT, 1 - Math.exp(-32 * dt))
+    else this.tourne.lerp(BUT, 1 - Math.exp(-TOURNE * dt))
     this.tourne.addScaledVector(LONG, -this.tourne.dot(LONG)).normalize()
     X.crossVectors(LONG, this.tourne)
     const dehors = borner(Y.subVectors(EPAULE, Z.setFromMatrixPosition(this.os.torse.matrixWorld)).dot(X) * 8, -1, 1)
@@ -224,7 +219,8 @@ export class Lame {
 }
 
 const vecteur = () => new THREE.Vector3()
-const [EPAULE, COUDE, LONG, BUT, SENS, BRAS, X, Y, Z, ICI] = Array.from({ length: 10 }, vecteur) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
+const [EPAULE, COUDE, LONG, BUT, BRAS, X, Y, Z, ICI] = Array.from({ length: 9 }, vecteur) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 const [FIL_ICI, DOS_ICI] = [new THREE.Vector2(), new THREE.Vector2()]
+const HAUT = new THREE.Vector3(0, 1, 0)
 const REPERE = new THREE.Matrix4()
 const TOUR = new THREE.Quaternion()
