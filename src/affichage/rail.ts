@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { approcher, borner, palier } from '../commun/maths'
+import { borner, palier } from '../commun/maths'
 import type { Evenement } from '../simulation/jeu'
 import type { Terrain } from '../simulation/terrain'
 import { FiletsDeLaMain } from './filets-main'
 import type { Gouttes } from './gouttes'
-import { type Perso, SANS_ENCRE, uniformesFondu } from './perso'
+import type { Manches } from './manches'
+import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 import { Ruban } from './ruban'
 import type { Vue } from './vue'
@@ -28,8 +29,8 @@ const AU_RAS = 0.2
 const [ENJAMBE, MONTE] = [2, 0.6]
 /** Temps entre deux gouttes, là où l'encre tombe, puis le long du rail qui fond. */
 const [GICLE, GOUTTE] = [0.09, 0.06]
-/** L'encre grimpe sur sa manche jusque-là, en mètres depuis le poignet, puis redescend. En secondes. */
-const [SUR_LA_MANCHE, GRIMPE, REDESCEND] = [0.31, 0.3, 0.55]
+/** L'encre grimpe sur sa manche jusque-là, en mètres depuis le poignet. */
+const SUR_LA_MANCHE = 0.31
 /** Le creux de sa main, depuis le poignet, vers le bout des doigts. */
 const PAUME = 0.05
 /** De combien ils s'écartent de son corps, en mètres. */
@@ -69,6 +70,7 @@ export class RailDEncre {
     rendu: Rendu,
     perso: Perso,
     private readonly gouttes: Gouttes,
+    private readonly manches: Manches,
     private readonly terrain: Terrain,
   ) {
     const bras = (cote: 'G' | 'D') => ({ poignet: perso.os(`main${cote}`), coude: perso.os(`avantbras${cote}`) })
@@ -84,10 +86,7 @@ export class RailDEncre {
   }
 
   reagir(evenement: Evenement, vue: Vue): void {
-    if (evenement.nom === 'retour') {
-      for (const trace of this.traces) trace.etat = 'caché'
-      uniformesFondu.uManche.value.set(SANS_ENCRE, SANS_ENCRE)
-    }
+    if (evenement.nom === 'retour') for (const trace of this.traces) trace.etat = 'caché'
     if (evenement.nom !== 'rail' || evenement.genre === 'fin') return
     this.courant = (this.courant + 1) % RAILS
     Object.assign(this.traces[this.courant]!, { etat: 'tracé', poses: 0, age: 0 })
@@ -114,7 +113,8 @@ export class RailDEncre {
       this.peindre(un, tranches)
     })
     this.filer(vue)
-    this.noircir(trace, dt)
+    // Tant qu'il s'en sert, son pouvoir couvre sa main et grimpe sur sa manche.
+    if (trace) this.manches.couvrir(this.main, SUR_LA_MANCHE)
     this.goutter(vue, dt)
   }
 
@@ -233,17 +233,6 @@ export class RailDEncre {
     }
     const sortie = file ? palier(0, JAILLIT, age) : 1
     this.filets.tracer(this.paume, this.vers, this.avant, this.naissance, Math.max(0.02, sortie), file ? 0 : palier(0, QUITTE, age) * 0.98, this.temps)
-  }
-
-  /** Tant qu'il s'en sert, son pouvoir couvre sa main et grimpe sur sa manche. */
-  private noircir(trace: boolean, dt: number): void {
-    const { uManche, uCoule } = uniformesFondu
-    const course = SUR_LA_MANCHE - SANS_ENCRE
-    uCoule.value += dt
-    for (const [axe, cote] of [['x', 'G'], ['y', 'D']] as const) {
-      const monte = trace && cote === this.main
-      uManche.value[axe] = approcher(uManche.value[axe], monte ? SUR_LA_MANCHE : SANS_ENCRE, (course * dt) / (monte ? GRIMPE : REDESCEND))
-    }
   }
 
   private goutter(vue: Vue, dt: number): void {

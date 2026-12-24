@@ -67,14 +67,14 @@ export const uniformesLiquides = () => ({
   uImage: { value: 0 },
 })
 
-/** Peint une peau comme son encre : noire, luisante, parcourue de coups de pinceau. */
-export function peindreEnLiquide(rendu: Rendu, peau: Peau, uniformes: ReturnType<typeof uniformesLiquides>): void {
+/** Peint une forme comme son encre : noire, luisante, parcourue de coups de pinceau. */
+export function peindreEnLiquide(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: ReturnType<typeof uniformesLiquides>): void {
   const options = { side: THREE.DoubleSide }
   rendu.ajouter({
     aplats: materiau(SOMMETS, COULEURS, uniformes, options),
     encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LA_MASSE], uniformes, options),
     ombre: true,
-  })(peau.forme)
+  })(forme)
 }
 
 /** Son corps en encre : des gouttes qui collent à lui, ou se rassemblent en une masse qui court à sa place. */
@@ -91,7 +91,7 @@ export class Masse {
 
   constructor(rendu: Rendu, perso: Perso) {
     this.os = GOUTTES.map(({ os }) => perso.os(os))
-    peindreEnLiquide(rendu, this.peau, this.uniformes)
+    peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
   }
 
   effacer(): void {

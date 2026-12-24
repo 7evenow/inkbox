@@ -69,7 +69,7 @@ export class JambesDEncre {
       ...this.bosses.map((_, n) => boule(n < BOSSES - 1)),
       ...REMONTE.map(({ liee }) => boule(liee)),
     ]
-    peindreEnLiquide(rendu, this.peau, this.uniformes)
+    peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
   }
 
   reagir(evenement: Evenement, { x, y, z, vx, vz }: Vue): void {
@@ -95,7 +95,7 @@ export class JambesDEncre {
 
   /** À appeler avant de choisir sa pose. */
   avancer(vue: Vue, { chute }: Reglages, dt: number): void {
-    const { uJambes, uSol, uCoule } = uniformesFondu
+    const { uJambes, uSol } = uniformesFondu
     const brisees = vue.mouvement === 'jambes brisées'
     this.age += dt
     if (brisees) this.manque = Math.min(palier(0, ECLATE, this.age), 1 - palier(REPREND, 1, vue.depuisDebut / chute.duree))
@@ -103,7 +103,6 @@ export class JambesDEncre {
     this.depuisRefaites = brisees || this.manque > 0 ? 0 : this.depuisRefaites + dt
     this.enfonce = ENFONCE * this.manque
     uSol.value = this.manque > 0 && vue.auSol ? vue.y : -1e6
-    uCoule.value += this.age < 5 ? dt : 0
     uJambes.value = this.depuisRefaites < SECHE ? melanger(JAMBES, SANS_ENCRE, this.depuisRefaites / SECHE) : SANS_ENCRE
     this.suivre(vue, brisees, dt)
     this.eclat.avancer(this.ici.x, this.ici.y, this.ici.z, dt)

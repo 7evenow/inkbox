@@ -20,6 +20,7 @@ import { grimpe } from './grimpe'
 import { hisser } from './hisser'
 import { jambesBrisees } from './jambes'
 import { monter } from './monter'
+import { planer } from './planer'
 import { poteau } from './poteau'
 import { roulade } from './roulade'
 import { saut } from './saut'
@@ -56,6 +57,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   envol,
   sautCharge,
   saut,
+  planer,
   chute,
   roulade,
   glissade,

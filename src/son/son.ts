@@ -82,6 +82,12 @@ export class Son {
         }
         atelier.souffle({ de: 320, vers: 1500, duree: 0.45, force: 0.4, finesse: 0.7, retard: 0.32 })
         break
+      case 'planer':
+        if (evenement.genre === 'départ') {
+          atelier.souffle({ de: 500, vers: 2400, duree: 0.24, force: 0.7, finesse: 0.7 })
+          atelier.note({ de: 110, vers: 240, duree: 0.16, force: 0.2 })
+        } else atelier.souffle({ de: 1600, vers: 380, duree: 0.18, force: 0.35, finesse: 0.8 })
+        break
       case 'obstacle':
         // Le pied qui pousse, puis la main qui claque sur l'obstacle.
         this.appui(0.7)
@@ -205,7 +211,8 @@ export class Son {
     this.frottement!(glisse * 0.42 + contreUnMur * 0.24 + surLeRail * 0.3, contreUnMur > 0 ? 700 : 900 + vitesse * 110)
 
     // L'encre qui file : un bouillonnement plus aigu quand il monte.
-    const coule = vue.liquide ? palier(3, 20, vitesse) : 0
+    // Ses jets, quand il plane, bouillonnent aussi.
+    const coule = Math.max(vue.liquide ? palier(3, 20, vitesse) : 0, vue.mouvement === 'planer' ? 0.8 : 0)
     this.courant!(coule * 0.3, 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()

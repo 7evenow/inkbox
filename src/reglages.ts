@@ -89,6 +89,15 @@ export const FICHES = {
       allure: fiche('Vitesse sans ses jambes', 4, [0, 12, 0.1], 'm/s', 'Il avance encore, au ralenti.'),
     },
   },
+  planer: {
+    titre: 'Planer',
+    fiches: {
+      duree: fiche('Temps de vol', 1.6, [0, 10, 0.1], 's', 'Avec Espace gardé en l’air. Le sol et chaque prise le rendent. À 0 : il ne plane pas.'),
+      descente: fiche('Vitesse de descente', 2.2, [0, 10, 0.1], 'm/s', 'Plus bas : il plane plus loin.'),
+      frein: fiche('Force des jets', 42, [10, 150, 1], 'm/s²', 'Plus haut : ils arrêtent sa chute plus vite.'),
+      allure: fiche('Vitesse en avant', 10, [2, 25, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
+    },
+  },
   parkour: {
     titre: 'Parkour',
     fiches: {

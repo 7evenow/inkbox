@@ -74,6 +74,8 @@ export type Evenement =
   | { nom: 'propulsion' }
   /** Un rail d'encre se dessine sous ses pieds, puis il le quitte. */
   | { nom: 'rail'; genre: 'départ' | 'fin' }
+  /** Des jets d'encre partent de ses mains et le portent, puis s'arrêtent. */
+  | { nom: 'planer'; genre: 'départ' | 'fin' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -121,6 +123,8 @@ export class Jeu {
   bonds = 0
   /** Sauts qu'il peut encore faire en l'air. */
   sautsEnLAir = 0
+  /** Temps pendant lequel il peut encore planer, en secondes. */
+  jets = 0
   /** De 0 à 1 : la force ramassée tant qu'Espace est gardé à l'arrêt. */
   charge = 0
   /** Ce qu'il touche ou tient, et le chemin qu'il suit au-dessus d'un obstacle. */
@@ -339,6 +343,7 @@ export class Jeu {
   /** Les pieds au sol, il retrouve son second saut, et tous les murs lui servent à nouveau. */
   private toucherLeSol(): void {
     this.sautsEnLAir = this.reglages.saut.enLAir
+    this.jets = this.reglages.planer.duree
     this.murCouru = this.murGrimpe = this.murDuSaut = null
     this.rebondit = false
     this.encre.toucherLeSol()
@@ -370,6 +375,7 @@ export class Jeu {
 
   private lancer(mouvement: Mouvement): void {
     this.precedent = this.actuel.nom
+    if (this.precedent === 'planer' && mouvement.nom !== 'planer') this.signaler({ nom: 'planer', genre: 'fin' })
     this.actuel = mouvement
     this.depuisDebut = 0
     if (mouvement.bas) this.corps.seBaisser()
@@ -387,6 +393,7 @@ export class Jeu {
       this.murDuSaut = faceDe(this, orientation)
     }
     this.sautsEnLAir = this.reglages.saut.enLAir
+    this.jets = this.reglages.planer.duree
   }
 
   private laisserRevenirLEncre(): void {

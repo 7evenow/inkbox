@@ -41,9 +41,10 @@
 | 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
 | 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
 | 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
+| 4. Planer | Première version, sur la même branche. Demandé avec une image, avis attendu |
 | 4. Manette refaite | Dans la PR 6, validée |
 
-Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus est donc finie.
+Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
 
 Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
@@ -84,6 +85,11 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 - En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
 - Image de référence : `references/course-encre-pinceau.png`.
 
+**Planer (à faire valider)**
+- Sa demande du 24 décembre : « en l'air si on reste appuyer sur la touche de saut on plane grace a des jets d'encre depuis les mains qui color les mains et la manches un peu comme dans ma ref ». Image : `references/planer-jets.jpg` (couché en avant, bras en arrière, colonnes d'eau courbes avec des filets enroulés autour).
+- Choix de Claude : gratuit, 1,6 s, rendu par le sol et les prises. Il part quand il retombe à 5,5 m/s et à plus de 1,3 m du sol : un grand saut à plat, Espace gardé, reste celui qu'il a validé.
+- À savoir : en planant, on quitte la terrasse sans dash. Les tests des toits vérifient le dash sans planer.
+
 **Rail d'encre (à faire valider)**
 - Demandé par Théo : il tend la main, l'encre en part, sa main et le bas de sa manche deviennent noirs « comme si ca grimpait sur la manche », pas toute la manche. L'encre de sa main doit être « subtile » et « stylée », jamais grossière.
 - Essais écartés : un gros tube, des filets qui filent droit devant (son corps les cache), une boucle trop large (de dos, on dirait une raquette). Gardé : quatre filets fins qui tombent en arc du côté de sa main et reviennent sous lui.
@@ -102,7 +108,7 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 ## Déjà refusé, ne pas refaire
 
 - Le balancier (la « mèche »), retiré.
-- Les propulsions avec les mains : toujours avec les pieds.
+- Les propulsions avec les mains : toujours avec les pieds. Seule exception, demandée par lui : planer.
 - Pour la course d'encre : le corps noir veiné avec des fils et des traits, la flaque de l'ancien jeu, un perso net devant une vague, une vague raide et droite.
 - Le fouet sur les gâchettes arrière de la manette.
 - Des toits plus hauts ou refaits, pour l'instant.
@@ -117,7 +123,8 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/rail.glsl`), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
-- Main et manche noires : `uManche` dans `perso.ts` (hauteur de l'encre depuis le poignet, main gauche puis droite), dessiné dans `nuanceurs/fondu.glsl`. Utilisable par les prochains pouvoirs.
+- Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
+- Main et manche noires : `manches.ts`. Chaque pouvoir appelle `couvrir` à chaque image ; le dessin est dans `nuanceurs/fondu.glsl`.
 - Les traits de pinceau communs à la vague et au rail sont dans `nuanceurs/pinceau.glsl`.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
 
@@ -137,9 +144,10 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
-2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
-3. Lui demander s'il veut passer au style, maintenant que les pouvoirs sont finis.
-4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
+1. Avis de Théo sur le vol plané : la durée, la vitesse, l'allure des jets.
+2. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
+3. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
+4. Lui demander s'il veut passer au style, une fois le vol plané validé.
+5. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

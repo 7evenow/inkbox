@@ -438,8 +438,8 @@ describe('la boucle', () => {
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
         const vitesse = Math.hypot(corps.vitesse, corps.vy)
-        // Seul le dash passe à travers les murs.
-        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)
+        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte.
+        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => jeu.mouvement !== 'barre' || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.

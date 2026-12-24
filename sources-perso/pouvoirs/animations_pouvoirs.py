@@ -1,4 +1,4 @@
-"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, la course d'encre et le rail.
+"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, la course d'encre, le rail et le vol plané.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne.
 La main gauche est celle du fouet ; le jeu a la version en miroir.
@@ -73,6 +73,14 @@ def clips():
         (.27, pose(rail, depl=[0, 0, -166], dos=[11, 2, -3], torse=[9, 3, -3], brasG=[-11, 92, 0], mainG=[4, 56, 0], brasD=[20, 62, 0], coudeD=48)),
         (.5, pose(rail, depl=[0, -4, -156], dos=[10, 0, -4], torse=[8, 0, -5], brasG=[-7, 90, 0], mainG=[-3, 64, 0], brasD=[24, 66, 0], coudeD=38)),
         (.76, pose(rail, depl=[0, -10, -168], dos=[12, -2, -5], torse=[10, -1, -7], brasG=[-10, 86, 0], mainG=[2, 58, 0], brasD=[30, 80, 0], coudeD=34))], boucle=True, vent=12)
+
+    # ---------------------------------------------------------------- il plane : couché en avant, un genou ramené, les bras en arrière et ouverts, les paumes poussent l'encre vers le bas.
+    plane = dict(LIBRE, bassin=[36, 0, 0], dos=[8], torse=[6], tete=[-44], poing=0, main=[18, 0, 0], cuisseG=[-108, 8, 0], genouG=104, piedG=[34], cuisseD=[-42, 8, 0], genouD=92, piedD=[46])
+    ajout("Planer", 1.2, [
+        (0, pose(plane, depl=[0, 0, 0], brasG=[34, 40, 0], coudeG=16, brasD=[30, 42, 0], coudeD=20)),
+        (.25, pose(plane, depl=[4, 0, 10], bassin=[34, 3, 0], brasG=[38, 44, 0], coudeG=12, brasD=[34, 38, 0], coudeD=14, genouD=84)),
+        (.5, pose(plane, depl=[0, 0, 2], bassin=[37, 0, 0], brasG=[30, 41, 0], coudeG=20, brasD=[35, 43, 0], coudeD=15, genouG=98)),
+        (.75, pose(plane, depl=[-4, 0, 12], bassin=[34, -3, 0], brasG=[35, 37, 0], coudeG=13, brasD=[38, 45, 0], coudeD=12, genouD=98))], boucle=True, vent=10)
     return C
 
 

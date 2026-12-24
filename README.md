@@ -27,6 +27,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
 | Rail d'encre, tant qu'on le garde ; Espace pour en sauter | Clic gauche ou F | Bouton Rail | LT |
+| Planer, tant qu'on le garde en retombant | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
 | Capuche | H | | Croix, haut |
@@ -67,6 +68,7 @@ Les pouvoirs. Le dash et le rail coûtent de l'encre :
 | Fouet | Gratuit | Il part de sa main et s'enroule sur le bord que regarde le joueur, à 32 m au plus. Un coup de bras, le fouet se décroche, et il s'envole vers le bord sur son élan : en route, il peut sauter, dasher, relancer son fouet ou aller ailleurs. Au sol, E gardé tend encore : il part plus fort et va plus loin. Espace au moment où il arrive le propulse plus haut et plus vite ; sinon il arrive debout et continue de courir |
 | Course d'encre | Gratuit | Tant que Maj est gardé, il fond en une masse d'encre liquide qui rebondit sur le sol, et file à 21 m/s. Dès qu'il vole ou s'accroche, il retrouve son corps, transformé, avec de l'encre qui tourne autour de lui. En fonçant dans un mur, ou en le longeant, il court dessus : le long, en biais ou droit vers le haut, sans fin. En haut, il s'envole sur son élan et reste en encre jusqu'à ce que Maj soit lâché. Espace le fait sauter du mur, Ctrl le fait lâcher |
 | Rail d'encre | Une goutte | Tant que la touche est gardée, l'encre part de sa main tendue et dessine un rail là où regarde le joueur ; il glisse dessus : 28 m au plus, à 16 m/s. Il ralentit en montant et accélère en descendant ; une chute devient de la vitesse. Le rail passe par-dessus les obstacles bas et longe les murs. Au bout, ou dès que la touche est lâchée, il garde son élan. Espace le fait sauter du rail, et son second saut lui est rendu |
+| Planer | Gratuit, 1,6 s | En l'air, Espace gardé quand il retombe : des jets d'encre partent de ses mains, freinent sa chute et le portent à 10 m/s. Le sol et chaque prise rendent le temps de vol. Garder Espace pendant un grand saut à plat ne change rien |
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
 
@@ -87,7 +89,7 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets
   son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran
@@ -116,7 +118,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre et le rail d'encre.
+4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre, le rail d'encre et le vol plané.
 5. **Le style** : figures et enchaînements.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.

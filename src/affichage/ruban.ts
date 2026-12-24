@@ -14,13 +14,13 @@ const PAR_TRANCHE = TRAVERS + COULURE
 /** La moitié de sa largeur, de combien ses bords retombent, et la longueur des coulures, en mètres. */
 const [LARGE, RETOMBE, COULE] = [0.17, 0.05, 0.42]
 
-/** Un trait de pinceau qui suit un chemin dans l'air. */
+/** Un trait de pinceau qui suit un chemin dans l'air. `coule` : l'encre en goutte dessous. */
 export class Ruban {
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions: Float32Array
   private readonly traits: Float32Array
 
-  constructor(rendu: Rendu, tranches: number, uniformes: { uImage: { value: number } }) {
+  constructor(rendu: Rendu, tranches: number, uniformes: { uImage: { value: number } }, private readonly coule = true) {
     const sommets = tranches * PAR_TRANCHE
     this.positions = new Float32Array(sommets * 3)
     this.traits = new Float32Array(sommets * 3)
@@ -54,7 +54,7 @@ export class Ruban {
       const u = enTravers ? (i / (TRAVERS - 1)) * 2 - 1 : (i - TRAVERS) / (COULURE - 1)
       const ecart = enTravers ? u * LARGE * force : 0
       positions[k] = milieu.x + cote.x * ecart
-      positions[k + 1] = milieu.y + cote.y * ecart - (enTravers ? RETOMBE * u * u : 0.01 + COULE * u) * force
+      positions[k + 1] = milieu.y + cote.y * ecart - (enTravers ? RETOMBE * u * u : 0.01 + (this.coule ? COULE : 0) * u) * force
       positions[k + 2] = milieu.z + cote.z * ecart
       traits[k] = loin
       traits[k + 1] = u

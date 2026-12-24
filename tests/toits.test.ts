@@ -25,7 +25,7 @@ describe('de toit en toit', () => {
     expect(rates.length, rates.join('\n')).toBeLessThanOrEqual(4)
   })
 
-  it('sans les prises, aucun saut suivi de deux dashs ne suffit', () => {
+  it('sans les prises ni planer, aucun saut suivi de deux dashs ne suffit', () => {
     const entiere = salleEssai()
     const ville = { ...entiere, elements: entiere.elements.filter((element) => !prise(element)) }
     expect(ville.elements.length).toBe(entiere.elements.length - 6)
@@ -34,6 +34,7 @@ describe('de toit en toit', () => {
         for (let second = premier + 0.27; second < 2.1; second += 0.15) {
           const robot = new Robot(ville)
           const { corps, jeu } = robot
+          jeu.reglages.planer.duree = 0
           corps.placer(X, depart.haut, depart.a - 9, 0)
           jeu.diriger(0, 1)
           robot.jusqua(() => corps.z > depart.a - 0.1)
@@ -51,10 +52,11 @@ describe('de toit en toit', () => {
     }
   })
 
-  it('le dash est indispensable pour quitter la terrasse, et il lui reste toujours de l’encre pour le faire', () => {
+  it('sans planer, le dash est indispensable pour quitter la terrasse, et il lui reste toujours de l’encre pour le faire', () => {
     const essai = (avecDash: boolean): Robot => {
       const robot = new Robot(salleEssai())
       const { corps, jeu } = robot
+      jeu.reglages.planer.duree = 0
       corps.placer(12, 0, AXE_SORTIE, Math.PI / 2)
       jeu.encre.depenser(9)
       jeu.diriger(1, 0)
