@@ -8,15 +8,18 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 
 Dernière mise à jour : 24 décembre 2026, 22 h 20.
 
-## Qui fait quoi (décidé le 24 décembre, 22 h 15)
+## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
-| | Claude « animations » (`claude/project-thread-deofin`) | Claude « systèmes » (`claude/project-thread-v05nbm`) |
-| --- | --- | --- |
-| S'occupe de | Modèles, animations, allure de l'encre et des armes | Règles du jeu, coups et enchaînements, touches, ennemis, réglages |
-| Dossiers | `sources-perso/`, `src/affichage/`, `perso.glb` | `src/simulation/`, `src/commandes/`, `src/reglages.ts`, `tests/` |
+**Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
 
-- Besoin d'un changement dans les dossiers de l'autre : l'écrire ici ou dans `PASSATION.md`, plutôt que de le faire.
-- Récupérer la branche de l'autre avant chaque tâche, et pousser souvent.
+**D'abord, finir les changements d'arme** (lame et tentacules), en cours sur `claude/project-thread-deofin`. Ensuite, tout le monde repart d'une seule base commune.
+
+Pour chaque relais (proposé) :
+
+- **En arrivant** : récupérer la dernière version, puis lire `PASSATION.md` et ce fichier.
+- **En travaillant** : pousser après chaque morceau qui marche, car le quota peut finir sans prévenir.
+- **En partant** : écrire dans `PASSATION.md` ce qui est fini, ce qui est en cours, et la prochaine chose à faire.
+- Un seul Claude code à la fois.
 - Une animation livrée = son nom, sa durée et l'instant où elle touche (`IMPACT`), notés dans `PASSATION.md`.
 
 ## La ligne directrice (décidé)
@@ -30,19 +33,17 @@ Dernière mise à jour : 24 décembre 2026, 22 h 20.
 
 ## À faire maintenant
 
-**Claude « animations »**, dans cet ordre :
+Dans cet ordre, quel que soit le Claude :
 
-1. Brancher la lame et les tentacules dans le jeu, au plus simple : Y / clic droit attaque avec l'arme en main, LB / touche A en change. Pousser, et le dire dans `PASSATION.md`. Le Claude « systèmes » part de là.
-2. Les animations de l'esquive (ci-dessous). Les montrer en vidéo à Théo.
-3. De meilleurs coups de lame et de tentacules : pour Théo, les coups et la manière de se battre avec « ne sont pas top » pour l'instant. Leur allure, elle, est finalisée.
-
-**Claude « systèmes »** : une fois les armes branchées, les touches, le contre, les enchaînements et le reste de la liste.
+1. **Finir les armes** (en cours sur `claude/project-thread-deofin`) : brancher la lame et les tentacules, au plus simple. Y / clic droit attaque avec l'arme en main, LB / touche A en change. Leur allure est finalisée ; leurs coups et la manière de se battre avec « ne sont pas top » pour l'instant.
+2. **Réunir les deux branches** sur une seule base, avec l'accord de Théo. `claude/project-thread-v05nbm` contient déjà `claude/project-thread-deofin` jusqu'à `b2bb740`.
+3. L'esquive, puis les touches (ci-dessous), puis la liste « Ensuite ».
 
 ### 1. L'esquive
 
 Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui va (« ça m'a l'air pas mal »).
 
-- **Bug corrigé** (Claude « systèmes », `menace.ts`) : le coup d'un ennemi trompé par une esquive parfaite ne porte plus jamais.
+- **Bug corrigé** (`menace.ts`, branche `claude/project-thread-v05nbm`) : le coup d'un ennemi trompé par une esquive parfaite ne porte plus jamais.
 - **Pourquoi c'est brouillon** : ses jambes, la traînée, l'éclaboussure et l'ennemi sont noirs au même endroit ; il a la tête en bas dans les trois esquives ; en arrière, il cache l'ennemi ; la parfaite a le même geste que l'ordinaire.
 - **Esquive normale** : courte et nette. Un pas glissé très vif, le buste qui s'efface, toujours face à l'ennemi, jamais la tête en bas. Un seul trait de pinceau, violet ou blanc, sans éclaboussure ni flaque noire.
 - **Esquive parfaite** : le moment grandiose. Le salto, un très bref temps suspendu, son corps se fond en encre et le coup le traverse.
