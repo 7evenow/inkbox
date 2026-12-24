@@ -45,6 +45,11 @@ const estMince = ({ element }: Solide): boolean => element.forme === 'cylindre' 
 
 const enFace = (dx: number, dz: number) => (solide: Solide, nx: number, nz: number) => accrochable(solide) && nx * dx + nz * dz < -FACE
 
+/** Un poteau s'attrape. Seul son bout, à cette hauteur au plus au-dessus de ses pieds, se franchit. */
+const BOUT = 0.85
+const sAttrape = ({ element, haut }: Solide, pieds: number): boolean =>
+  element.forme === 'cylindre' && element.prise === 'poteau' && haut > pieds + BOUT
+
 /** Rien ne gêne un corps à cet endroit, de `sol` à `sol + hauteur`. */
 function degage(terrain: Terrain, x: number, z: number, sol: number, hauteur: number): boolean {
   return terrain.mur(x, z, RAYON * 0.8, sol + 0.1, sol + hauteur) === null
@@ -53,7 +58,8 @@ function degage(terrain: Terrain, x: number, z: number, sol: number, hauteur: nu
 /** Le premier obstacle dans cette direction, s'il ne dépasse pas `hauteurMax` au-dessus de ses pieds. */
 export function chercherObstacle(terrain: Terrain, corps: Corps, dx: number, dz: number, portee: number, hauteurMax: number): Obstacle | null {
   const { x, y, z, hauteur } = corps
-  const garder = enFace(dx, dz)
+  const devant = enFace(dx, dz)
+  const garder = (solide: Solide, nx: number, nz: number) => devant(solide, nx, nz) && !sAttrape(solide, y)
   for (let avance = 0; avance <= portee; avance += SONDE) {
     const mur = terrain.mur(x + dx * avance, z + dz * avance, RAYON_SONDE, y + MARCHE, y + hauteur, garder)
     if (!mur) continue

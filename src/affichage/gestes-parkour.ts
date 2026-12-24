@@ -259,12 +259,12 @@ export class GestesDeParkour {
   }
 
   private tourner(vue: Vue, dt: number): void {
-    const { x, z, rayon, rotation } = vue.appui
+    const { x, z, rayon, rotation, haut } = vue.appui
     const aDroite = rotation < 0
     this.seul(cote('Poteau', aDroite)).boucler(dt)
     const [px, pz] = [x + Math.sin(vue.angle) * rayon, z + Math.cos(vue.angle) * rayon]
-    this.mains.tenir(aDroite ? 'D' : 'G', px, vue.y + 1.62, pz)
-    this.mains.tenir(aDroite ? 'G' : 'D', px, vue.y + 1.2, pz)
+    this.mains.tenir(aDroite ? 'D' : 'G', px, Math.min(haut, vue.y + 1.62), pz)
+    this.mains.tenir(aDroite ? 'G' : 'D', px, Math.min(haut, vue.y + 1.2), pz)
   }
 
   private grimperAuTuyau(vue: Vue, dt: number): void {

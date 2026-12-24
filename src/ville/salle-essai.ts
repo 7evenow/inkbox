@@ -1,7 +1,7 @@
 import { hasard } from '../commun/maths'
 import { boucle } from './boucle'
 import type { Element, Peinture, Ville } from './elements'
-import { bloc, boite, cylindre, fleche, mot, type Partie, pente } from './formes'
+import { bloc, boite, cylindre, fleche, mot, type Partie, pente, poteau } from './formes'
 
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
@@ -103,7 +103,8 @@ function pistes(): Partie {
   const elements: Element[] = []
   const peintures: Peinture[] = []
 
-  for (let i = 0; i < 6; i++) elements.push(cylindre([-9.5, 0, -11 + i * 5], 0.16, 2.8, i % 2 ? 'encre' : 'corail', { fin: true }))
+  // Au sol, il passe entre les poteaux. En l'air, il peut les attraper.
+  for (let i = 0; i < 6; i++) elements.push(...poteau(-9.5, -11 + i * 5, 4.2))
 
   const pisteX = 7.4
   const pisteZ = -12
@@ -130,18 +131,18 @@ function contour(): Partie {
   for (const cote of [-1, 1]) muret(cote * (DEMI_X + epais / 2), MILIEU_Z, epais, LONGUEUR + 2 * epais)
   for (const z of [ARRIERE - epais / 2, AVANT + epais / 2]) muret(0, z, 2 * DEMI_X, epais)
 
-  // Le grillage : des poteaux, une barre en haut, et la maille entre les deux.
+  // Le grillage : des piquets, une barre en haut, et la maille entre les deux.
   const haut = 5
   const enPlus = { role: 'decor', fin: true } as const
-  const poteau = (x: number, z: number) => elements.push(cylindre([x, 1.12, z], 0.045, haut, 'encre', enPlus))
+  const piquet = (x: number, z: number) => elements.push(cylindre([x, 1.12, z], 0.045, haut, 'encre', enPlus))
   for (const cote of [-1, 1]) {
     const x = cote * (DEMI_X + epais / 2)
-    for (let z = ARRIERE; z <= AVANT; z += 7.5) poteau(x, z)
+    for (let z = ARRIERE; z <= AVANT; z += 7.5) piquet(x, z)
     elements.push(boite([x, 1.12, MILIEU_Z], [0.02, haut, LONGUEUR], 'grillage', enPlus))
     elements.push(boite([x, 1.12 + haut, MILIEU_Z], [0.08, 0.08, LONGUEUR + 0.2], 'encre', enPlus))
   }
   for (const z of [ARRIERE - epais / 2, AVANT + epais / 2]) {
-    for (let x = -DEMI_X + 6.8; x < DEMI_X; x += 6.8) poteau(x, z)
+    for (let x = -DEMI_X + 6.8; x < DEMI_X; x += 6.8) piquet(x, z)
     elements.push(boite([0, 1.12, z], [2 * DEMI_X, haut, 0.02], 'grillage', enPlus))
     elements.push(boite([0, 1.12 + haut, z], [2 * DEMI_X + 0.6, 0.08, 0.08], 'encre', enPlus))
   }

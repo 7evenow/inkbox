@@ -16,8 +16,10 @@ const MAINS = 1.35
 const ALLURE_MIN = 2.5
 /** Il tourne au moins à cette vitesse, en radians par seconde, sans dépasser la seconde. */
 const [ROTATION_MIN, ROTATION_MAX] = [7, 12.5]
-/** Il descend doucement en tournant, en m/s. */
+/** Il descend doucement en tournant, en m/s. Arrivé un peu au-dessus du bout, il s'y laisse glisser. */
 const DESCENTE = 1.6
+const AU_DESSUS = 0.5
+const GLISSE = 5
 const OUBLI = 0.7
 
 /** En l'air, un poteau à portée de main : il tourne autour. Espace le lance là où il pousse. */
@@ -63,15 +65,16 @@ export const poteau: Mouvement = {
     const [avantX, avantZ] = [Math.sin(appui.angle) * rayon, Math.cos(appui.angle) * rayon]
     appui.angle = angleCourt(appui.angle + appui.rotation * (reglages.parkour.poteau / 100) * dt)
     const [versX, versZ] = [Math.sin(appui.angle) * rayon, Math.cos(appui.angle) * rayon]
-    const y = corps.y - DESCENTE * dt
+    const descente = appui.y > appui.haut ? GLISSE : DESCENTE
+    const y = corps.y - descente * dt
     const sol = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + 0.1)
-    corps.tenir(appui.x + versX, y, appui.z + versZ, versX - avantX, -DESCENTE * dt, versZ - avantZ, dt)
+    corps.tenir(appui.x + versX, y, appui.z + versZ, versX - avantX, -descente * dt, versZ - avantZ, dt)
     appui.y = y + MAINS
     jeu.tournerVers(Math.cos(appui.angle) * sens, -Math.sin(appui.angle) * sens, dt)
     if (sol && sol.hauteur >= y) {
       corps.prendrePied(sol)
       lacher(jeu, '')
-      return seRecevoir(jeu, DESCENTE)
+      return seRecevoir(jeu, descente)
     }
     return appui.y < appui.bas ? lacher(jeu, 'chute') : null
   },
@@ -88,7 +91,7 @@ function poteauAPortee(jeu: Jeu): PriseDroite | null {
   const mains = corps.y + MAINS
   for (const prise of prises.poteaux) {
     if (prise === jeu.priseLachee && jeu.depuisLacher < OUBLI) continue
-    if (mains < prise.bas || mains > prise.haut) continue
+    if (mains < prise.bas || mains > prise.haut + AU_DESSUS) continue
     const [ex, ez] = [prise.x - corps.x, prise.z - corps.z]
     if (Math.hypot(ex, ez) > PORTEE + prise.rayon) continue
     // Il attend d'être à sa hauteur, sauf s'il va droit dessus.

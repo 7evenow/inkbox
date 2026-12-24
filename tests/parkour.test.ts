@@ -325,6 +325,28 @@ describe('un poteau', () => {
     robot.jusqua(() => robot.corps.auSol, 3)
     expect(robot.corps.y).toBe(0)
   })
+
+  it('s’enchaîne au suivant, sans être pris pour un muret quand il arrive près du bout', () => {
+    for (const decalage of [0, 0.3, -0.4]) {
+      for (const attente of [0, 0.1, 0.25]) {
+        const robot = lance(8.8, 6.4, ...[0, 1, 2, 3].map((i) => tube(decalage, 20 + i * 5, 4.2, 'poteau')))
+        robot.jusqua(() => robot.corps.z > 17.4)
+        robot.jeu.demanderSaut()
+        robot.jeu.ordres.sautGarde = true
+        let prises = 0
+        const { suite } = raconter(robot, 3, () => {
+          // Comme un joueur, il vise le poteau suivant.
+          robot.jeu.diriger((decalage - robot.corps.x) * 0.25, 1)
+          if (robot.jeu.mouvement !== 'poteau') return
+          if (robot.jeu.depuisDebut < 0.009) prises++
+          if (robot.jeu.depuisDebut > attente && robot.jeu.sautDemande <= 0) robot.jeu.demanderSaut()
+        })
+        const nom = `décalé de ${decalage}, attente de ${attente} s`
+        expect(suite, nom).not.toContain('franchir')
+        expect(prises, nom).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
 })
 
 describe('une gouttière', () => {
