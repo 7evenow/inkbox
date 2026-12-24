@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le parkour**. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le dash**. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -22,6 +22,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Sauter, plus haut si on garde ; se lancer d'un mur, d'une barre ou d'un poteau | Espace | Bouton Saut | A |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
 | Glisser en courant, lâcher une prise | Maj ou C | Bouton Glisse | B |
+| Dash | Clic droit ou K | Bouton Dash | X ou LB |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Croix, bas |
 | Capuche | H | | |
@@ -52,6 +53,14 @@ Le parkour part tout seul, en courant ou en sautant vers ce qu'on veut attraper 
 | Poteau | Sauter à côté | Il tourne autour ; Espace le lance dans la direction demandée |
 | Gouttière | Courir ou sauter vers elle | Il y grimpe |
 
+Les pouvoirs coûtent de l'encre, et seul le parkour en rend :
+
+| Pouvoir | Prix | Ce que ça donne |
+| --- | --- | --- |
+| Dash | Une goutte | 5 m tout droit, au sol, en l'air ou depuis un mur. Il traverse ce qui fait moins de 3,6 m d'épaisseur, arrête une chute, attrape les barres et les poteaux au passage, mais ne fait jamais monter |
+
+La réserve tient deux gouttes. Chaque prise et chaque obstacle en rend une ; courir, sauter ou attendre n'en rend aucune. Entre les toits, derrière le départ à gauche, un saut et deux dashs ne suffisent donc jamais : il faut passer par la prise au milieu du vide.
+
 ## Changer les réglages
 
 Toutes les valeurs du jeu sont dans [`src/reglages.ts`](src/reglages.ts), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ce fichier : ajouter une ligne ajoute un curseur.
@@ -65,11 +74,11 @@ src/
   reglages.ts     toutes les valeurs, nommées
   partie.ts       relie les commandes, le jeu et l'image
   commandes/      clavier, souris, doigts, manette
-  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement
+  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash
   son/            les bruitages, calculés sans aucun fichier
-  interface/      accueil, panneau de réglages, mesures
+  interface/      accueil, panneau de réglages, mesures, réserve d'encre
 tests/            des robots qui jouent sans écran
 outils/           préparation du perso
 ```
@@ -96,8 +105,8 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 1. **Le socle** : le projet, le perso, une salle d'essai et un panneau de réglages.
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
-4. **Le style** : saltos, figures et enchaînements.
-5. **Les pouvoirs** : dash, mèche, rail d'encre, flaque, ralenti, ailes.
+4. **Les pouvoirs**, un par un : le dash d'abord, puis mèche, rail d'encre, flaque, ralenti, ailes.
+5. **Le style** : figures et enchaînements.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.
