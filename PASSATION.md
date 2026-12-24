@@ -36,9 +36,9 @@
 | --- | --- |
 | 1. Socle, 2. À pied, 3. Parkour | Validées, fusionnées |
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
-| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante : avis attendu |
-| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) : avis attendu |
-| 4. Manette refaite | Dans la PR 6, avis attendu |
+| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
+| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
+| 4. Manette refaite | Dans la PR 6, validée |
 
 Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
@@ -117,7 +117,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Avis de Théo sur le rebond, la manette et la propulsion du fouet, puis fusion de la PR 6 s'il le dit.
+1. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
 2. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
 3. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet et la course d'encre n'étaient pas comptés.
 
