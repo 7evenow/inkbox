@@ -4,7 +4,7 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-deofin`, reprise de `claude/project-thread-if21ig` (même jeu, seule cette passation change). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail d'encre en plus. La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
 - Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
@@ -16,6 +16,7 @@
 - `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
 - Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
 - Sources du perso : `sources-perso/` (scripts Blender en Python, `pouvoirs/perso.blend` et `pouvoirs/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/` et `pouvoirs/` prennent les autres modules dans le dossier du dessus.
+- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python construire_avec_pouvoirs.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec l'animation « Rail » en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
 - Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
 
@@ -38,17 +39,19 @@
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
 | 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
 | 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
+| 4. Rail d'encre | Première version jouable, sur `claude/project-thread-deofin`. Il a dit « on pourrai tenter le raille d'encre voir si il s'integre toujours bien au gameplay » : avis attendu |
 | 4. Manette refaite | Dans la PR 6, validée |
 
-Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
+Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
 
 ## Commandes
 
 | Action | Clavier et souris | Manette |
 | --- | --- | --- |
 | Sauter, second saut ; gardé à l'arrêt : super saut | Espace | A / croix |
-| Glisser, lâcher prise | Ctrl ou C | B / rond, LT |
+| Glisser, lâcher prise | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
+| Rail d'encre (garder) | Clic gauche ou F | LT / L2 |
 | Fouet (gardé au sol : tend plus fort) | E | RB / R1, Y |
 | Dash, là où regarde le joueur | Clic droit ou K | LB / L1, X |
 | Capuche | H | Croix haut |
@@ -76,6 +79,11 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 - En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
 - Image de référence : `references/course-encre-pinceau.png`.
 
+**Rail d'encre (choix de Claude, à faire valider)**
+- On garde la touche : le rail se dessine là où regarde le joueur, et il glisse dessus de profil. Une goutte pour 28 m, pour laisser sa place au parkour.
+- LT servait aussi à glisser : il est passé au rail, la glissade reste sur B.
+- Un rail quitté fond : on ne peut pas remonter dessus.
+
 **Perso (validé, ne pas toucher à son allure)**
 - Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève. Les ailes seront un pouvoir.
 - En course murale normale, ne pas pencher le haut du corps vers le mur. Des bras souples.
@@ -99,6 +107,7 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 - Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
+- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et `src/affichage/rail.ts` (le trait). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
 
 ## Pièges connus
@@ -117,8 +126,9 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
-2. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
-3. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet et la course d'encre n'étaient pas comptés.
+1. Avis de Théo sur le rail d'encre : s'intègre-t-il bien au parkour, est-il trop long ou trop court ?
+2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
+3. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
+4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

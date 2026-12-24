@@ -428,6 +428,8 @@ describe('la boucle', () => {
         if (tirage() < 0.025) jeu.demanderSaut()
         if (tirage() < 0.015) jeu.demanderDash()
         if (tirage() < 0.005) jeu.demanderFouet()
+        if (tirage() < 0.008) jeu.demanderRail()
+        jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85

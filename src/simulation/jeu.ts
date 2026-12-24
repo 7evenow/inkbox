@@ -12,6 +12,7 @@ import { sansTrait, type Trait } from './pouvoirs/dash'
 import { chercherUnBord } from './pouvoirs/bord'
 import { Encre } from './pouvoirs/encre'
 import { type Fouet, sansFouet } from './pouvoirs/fouet'
+import { type Rail, sansRail } from './pouvoirs/rail'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
@@ -35,6 +36,7 @@ export interface Ordres {
   glisseGarde: boolean
   fouetGarde: boolean
   encreGardee: boolean
+  railGarde: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -68,6 +70,8 @@ export type Evenement =
   | { nom: 'catapulte'; force: number; duSol: boolean }
   /** Il repart d'un bord, plus haut et plus vite. */
   | { nom: 'propulsion' }
+  /** Un rail d'encre se dessine sous ses pieds, puis il le quitte. */
+  | { nom: 'rail'; genre: 'départ' | 'fin' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -79,7 +83,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -98,6 +102,8 @@ export class Jeu {
   /** Le même temps pour le fouet, et celui passé depuis qu'il l'a mené quelque part. */
   fouetDemande = 0
   depuisRebord = Infinity
+  /** Le même temps pour le rail. */
+  railDemande = 0
   readonly encre = new Encre()
   /** Il court en encre. Il le reste en l'air, tant que Maj est gardé. */
   liquide = false
@@ -122,6 +128,8 @@ export class Jeu {
   trait: Trait = sansTrait()
   /** Son fouet, et le bord où il l'emmène. */
   readonly fouet: Fouet = sansFouet()
+  /** Le rail d'encre qu'il trace. */
+  readonly rail: Rail = sansRail()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
   murCouru: Face | null = null
   murGrimpe: Face | null = null
@@ -215,6 +223,7 @@ export class Jeu {
     this.glisseDemandee -= PAS
     this.dashDemande -= PAS
     this.fouetDemande -= PAS
+    this.railDemande -= PAS
     this.depuisRebord += PAS
     this.depuisDash += PAS
     this.depuisLacher += PAS
@@ -263,6 +272,12 @@ export class Jeu {
     if (chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
   }
 
+  /** Un appui sur le rail : il part tout de suite, là où regarde le joueur, et dure tant que la touche est gardée. */
+  demanderRail(): void {
+    this.railDemande = PATIENCE
+    if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
+  }
+
   /** Remet le perso au départ. */
   revenir(): void {
     this.reprise = this.ville.depart
@@ -284,7 +299,7 @@ export class Jeu {
   private poser({ x, y, z, cap }: Place): void {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = this.dashDemande = this.fouetDemande = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = this.fouetDemande = this.railDemande = 0
     this.encre.remplir(this.reglages.pouvoirs.gouttes)
     this.appuiNeuf = false
     this.tempsEnLAir = 0

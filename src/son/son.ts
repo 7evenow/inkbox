@@ -143,6 +143,14 @@ export class Son {
           atelier.souffle({ de: 380, vers: 3200, duree: 0.34, force: 0.85, finesse: 0.7 })
         }
         break
+      case 'rail':
+        if (evenement.genre === 'départ') {
+          // Un coup de pinceau : l'encre jaillit, et ses semelles se calent dessus.
+          atelier.souffle({ de: 500, vers: 3600, duree: 0.22, force: 0.8, finesse: 0.8 })
+          atelier.note({ de: 210, vers: 620, duree: 0.16, force: 0.2 })
+          atelier.note({ de: 120, vers: 64, duree: 0.1, force: 0.28, retard: 0.05 })
+        } else atelier.souffle({ de: 2400, vers: 700, duree: 0.16, force: 0.45, finesse: 0.8 })
+        break
       case 'encre':
         // Une goutte tombe dans la réserve.
         atelier.note({ de: 520, vers: 1180, duree: 0.07, force: 0.16 })
@@ -183,7 +191,9 @@ export class Son {
     // Le long d'un mur, il freine de tout son poids : ça frotte plus bas que sur le sol.
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
-    this.frottement!(glisse * 0.42 + contreUnMur * 0.24, contreUnMur > 0 ? 700 : 900 + vue.vitesse * 110)
+    // Sur le rail, un glissement plus clair, qui monte avec l'allure.
+    const surLeRail = vue.mouvement === 'rail' ? palier(4, 20, vitesse) : 0
+    this.frottement!(glisse * 0.42 + contreUnMur * 0.24 + surLeRail * 0.3, contreUnMur > 0 ? 700 : 900 + vitesse * 110)
 
     // L'encre qui file : un bouillonnement plus aigu quand il monte.
     const coule = vue.liquide ? palier(3, 20, vitesse) : 0

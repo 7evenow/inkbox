@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Inkbox</title>
-<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs, se change en encre pour monter les façades en courant, se lance de barre en barre, dashe de toit en toit et s'envole au fouet d'un bord à l'autre, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
+<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs, se change en encre pour monter les façades en courant, glisse sur un rail d'encre qu'on dessine du regard, se lance de barre en barre, dashe de toit en toit et s'envole au fouet d'un bord à l'autre, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf6">
 <link rel="icon" href="./icone.svg" type="image/svg+xml">
@@ -19,6 +19,7 @@
   <button id="dasher" type="button">Dash</button>
   <button id="fouetter" type="button">Fouet</button>
   <button id="encrer" type="button">Encre</button>
+  <button id="railler" type="button">Rail</button>
   <button id="sauter" type="button">Saut</button>
   <button id="ouvrir" type="button" aria-controls="panneau" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
@@ -71,6 +72,7 @@
       <div><dt><kbd>Ctrl</kbd> ou <kbd>C</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
       <div><dt><kbd>K</kbd> ou clic droit</dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
       <div><dt><kbd>E</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Espace en arrivant te propulse</dd></div>
+      <div><dt>Clic gauche ou <kbd>F</kbd></dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes. Espace pour en sauter</dd></div>
       <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
       <div><dt><kbd>R</kbd></dt><dd>Revenir au départ</dd></div>
       <div><dt><kbd>H</kbd> <kbd>M</kbd></dt><dd>Capuche, son</dd></div>
@@ -81,6 +83,7 @@
       <div><dt><kbd>RT</kbd><kbd>R2</kbd></dt><dd>Gardée&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
       <div><dt><kbd>RB</kbd><kbd>R1</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Saut en arrivant te propulse</dd></div>
       <div><dt><kbd>LB</kbd><kbd>L1</kbd></dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
+      <div><dt><kbd>LT</kbd><kbd>L2</kbd></dt><dd>Gardée&nbsp;: rail d’encre, là où tu regardes. Saut pour le quitter</dd></div>
       <div><dt><kbd>B</kbd><kbd>○</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
       <div><dt><kbd>Start</kbd></dt><dd>Réglages</dd></div>
       <div><dt><kbd>Select</kbd></dt><dd>Revenir au départ</dd></div>
@@ -90,6 +93,7 @@
       <div><dt>Pouce droit</dt><dd>Regarder</dd></div>
       <div><dt>Bouton Saut</dt><dd>Une deuxième fois en l’air aussi. Gardé à l’arrêt&nbsp;: super saut</dd></div>
       <div><dt>Bouton Encre</dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
+      <div><dt>Bouton Rail</dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes</dd></div>
       <div><dt>Bouton Glisse</dt><dd>Glisser, ou lâcher prise</dd></div>
       <div><dt>Bouton Dash</dt><dd>Là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
       <div><dt>Bouton Fouet</dt><dd>Vers le bord marqué, gardé au sol pour partir plus fort. Saut en arrivant te propulse</dd></div>

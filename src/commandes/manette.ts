@@ -17,14 +17,14 @@ const GACHETTE = 0.2
  */
 const BOUTONS = {
   saut: [0],
-  /** B, ou LT. */
-  glisse: [1, 6],
+  glisse: [1],
   /** LB, ou X. */
   dash: [4, 2],
   /** RB, ou Y. */
   fouet: [5, 3],
-  /** RT, la seule qui se garde longtemps. */
+  /** RT et LT, celles qui se gardent longtemps. */
   encre: [7],
+  rail: [6],
   menu: [9],
   retour: [8],
   /** Croix, vers le haut. */
@@ -56,6 +56,10 @@ export class Manette {
 
   get encreGardee(): boolean {
     return this.appuyes.has('encre')
+  }
+
+  get railGarde(): boolean {
+    return this.appuyes.has('rail')
   }
 
   lire(dt: number): this {

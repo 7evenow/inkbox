@@ -107,6 +107,8 @@ describe('la salle d’essai', () => {
         if (tirage() < 0.02) robot.jeu.demanderDash()
         robot.jeu.regarder(angle, Math.sin(temps) * 0.6)
         if (tirage() < 0.01) robot.jeu.demanderFouet()
+        if (tirage() < 0.01) robot.jeu.demanderRail()
+        robot.jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         robot.jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3

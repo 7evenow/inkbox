@@ -62,6 +62,9 @@ const COUP_DU_DASH = 10
 /** Quand il court en encre droit vers le haut, elle passe sous lui et un peu de côté, de ces angles : on voit où il va, et ses jambes. Son élan ouvre un peu le champ. */
 const [PASSE_DESSOUS, DE_COTE, COUP_DE_L_ENCRE] = [0.72, 0.5, 0.55]
 
+/** Sur son rail, le champ s'ouvre un peu aussi. */
+const COUP_DU_RAIL = 0.4
+
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
 const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
@@ -162,13 +165,13 @@ export class Camera {
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
     const surLeMur = vue.mouvement === 'mur d’encre'
-    const emporte = vue.mouvement === 'catapulte' || surLeMur || (vue.liquide && vue.vy > 4)
+    const emporte = vue.mouvement === 'catapulte' || vue.mouvement === 'rail' || surLeMur || (vue.liquide && vue.vy > 4)
     const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
 
-    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide ? vue.vy : 0)
+    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide || vue.mouvement === 'rail' ? vue.vy : 0)
     this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse), 3.4, dt)
 
@@ -192,7 +195,7 @@ export class Camera {
     const dashe = vue.mouvement === 'dash'
     // Tant qu'il tend son fouet, l'image se resserre. Elle s'ouvre quand il part.
     const tendu = vue.mouvement === 'fouet' ? vue.fouet.charge : 0
-    this.coup = lisser(this.coup, dashe ? 1 : vue.liquide ? COUP_DE_L_ENCRE : -tendu, dashe ? 24 : 6, dt)
+    this.coup = lisser(this.coup, dashe ? 1 : vue.liquide ? COUP_DE_L_ENCRE : vue.mouvement === 'rail' ? COUP_DU_RAIL : -tendu, dashe ? 24 : 6, dt)
     this.oeil.fov = this.champ + COUP_DU_DASH * this.coup
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)

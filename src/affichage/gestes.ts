@@ -3,7 +3,7 @@ import { angleCourt, approcher, borner, lisser, melanger, palier } from '../comm
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
 import { CENTRE } from '../simulation/mouvements/barre'
-import { Animations, type Piste } from './animations'
+import { Animations, cote, type Piste } from './animations'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
 import { Posture } from './posture'
@@ -64,6 +64,8 @@ const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 const DASH = { plat: 0.5, duree: 0.24 }
 /** La course d'encre : ses jambes vont plus vite. */
 const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
+/** Sur son rail d'encre, il se tient de profil comme sur une planche, et se penche dans les virages. */
+const SUR_LE_RAIL = 'Rail'
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -107,6 +109,8 @@ export class Gestes {
   /** Il vient de toucher le sol, et la roulade commence au pas suivant. */
   private vaRouler = false
   private immobile = 0
+  /** Le pied droit devant, sur le rail : il change à chaque fois. */
+  private droitier = false
   /** Temps passé accroupi, sa force au maximum. */
   private pret = 0
   /** De 0 à 1 : il tient une prise ou suit un mur, son élan ne le penche plus. */
@@ -133,7 +137,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', EN_ENCRE.nom, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
@@ -177,6 +181,12 @@ export class Gestes {
         this.vitesseTasse -= ETIREMENT.super
         this.depuisFigure = Infinity
         break
+      case 'rail':
+        if (evenement.genre === 'fin') break
+        this.droitier = !this.droitier
+        this.vitesseTasse += 2.2
+        this.depuisFigure = Infinity
+        break
       case 'rebond':
       case 'lancer':
         this.vitesseTasse -= ETIREMENT.simple
@@ -215,6 +225,7 @@ export class Gestes {
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (enParkour) this.suivreLeParkour()
+    else if (vue.mouvement === 'rail') this.glisserSurLeRail(dt)
     else if (vue.liquide && (vue.auSol || vue.surUnMur) && vue.mouvement !== 'glissade') this.couler(vue, reglages, dt)
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
@@ -324,6 +335,16 @@ export class Gestes {
     const piste = this.piste('Dash')
     piste.place = Math.min(1, piste.place + ((1 - DASH.plat) * dt) / DASH.duree)
     this.animations.remplacer('Dash', palier(DASH.duree, 0.04, this.depuisDash))
+  }
+
+  /** Un pied devant l'autre, bas sur ses jambes, les bras écartés. */
+  private glisserSurLeRail(dt: number): void {
+    const piste = this.piste(cote(SUR_LE_RAIL, this.droitier))
+    piste.but = 1
+    piste.boucler(dt)
+    this.vole = false
+    this.phase = 0.6
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
   }
 
   /** Assis au ras du sol, une jambe devant. */
@@ -473,13 +494,15 @@ export class Gestes {
     this.roulis = roulis * Math.cos(pivot) - tangage * Math.sin(pivot)
 
     this.cote = lisser(this.cote, cote * enVirage, 11, dt)
-    const versLeCote = Math.atan(this.cote * 0.0087) * (vue.auSol ? 1 : 0.55)
+    const surLeRail = vue.mouvement === 'rail'
+    const versLeCote = Math.atan(this.cote * 0.0087) * (vue.auSol || surLeRail ? 1 : 0.55)
     const libre = 1 - this.tenu
     this.roulis = lisser(this.roulis, borner(versLeCote, -0.62, 0.62) * penche * libre, 13, dt)
     const pente = Math.atan(vue.montee)
     let versLavant = 0
     // Au ras du sol, il épouse la pente. Debout, il se penche dedans.
-    if (vue.bas > 0) versLavant = -pente
+    if (surLeRail) versLavant = -vue.rail.pente
+    else if (vue.bas > 0) versLavant = -pente
     else if (vue.auSol) versLavant = borner(devant * 0.0072, -0.3, 0.3) * buste + pente * 0.35
     this.tangage = lisser(this.tangage, versLavant, devant > 0 ? 16 : 9, dt)
     this.inclinaison.rotation.set(this.tangage, 0, -this.roulis)

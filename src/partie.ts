@@ -5,6 +5,7 @@ import { EffetDuDash } from './affichage/dash'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
 import type { Perso } from './affichage/perso'
+import { RailDEncre } from './affichage/rail'
 import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
 import { Vue } from './affichage/vue'
@@ -33,6 +34,7 @@ export class Partie {
   readonly dash: EffetDuDash
   readonly corde: CordeDEncre
   readonly course: EffetDeLaCourse
+  readonly rail: RailDEncre
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
   quandArrive: (evenement: Evenement) => void = () => {}
@@ -55,6 +57,7 @@ export class Partie {
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
     this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
+    this.rail = new RailDEncre(this.rendu, this.gouttes, this.jeu.terrain)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -65,7 +68,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -77,6 +80,7 @@ export class Partie {
     jeu.ordres.glisseGarde = demande.glisseGarde
     jeu.ordres.fouetGarde = demande.fouetGarde
     jeu.ordres.encreGardee = demande.encreGardee
+    jeu.ordres.railGarde = demande.railGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -98,6 +102,7 @@ export class Partie {
       dash.reagir(evenement, vue, camera)
       corde.reagir(evenement, vue)
       course.reagir(evenement, vue)
+      rail.reagir(evenement, vue)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -108,6 +113,7 @@ export class Partie {
     gestes.avancer(vue, reglages, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
+    rail.avancer(vue, dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)

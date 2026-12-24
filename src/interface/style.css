@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #releve) {
   visibility: hidden;
 }
 
@@ -141,6 +141,7 @@ kbd {
 #dasher,
 #fouetter,
 #encrer,
+#railler,
 #manche {
   display: none;
   user-select: none;
@@ -218,6 +219,21 @@ kbd {
   touch-action: none;
 }
 
+/* Au-dessus du fouet, à gauche de l'encre. Noir et cerclé de violet : lui aussi se garde sous le pouce. */
+#railler {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 84px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 178px);
+  width: 70px;
+  height: 70px;
+  border: 5px solid var(--violet);
+  border-radius: 50%;
+  background: var(--encre);
+  color: var(--papier);
+  font: 14px/1 var(--titre);
+  touch-action: none;
+}
+
 /* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
@@ -234,6 +250,11 @@ kbd {
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
 }
 
+.regle #railler {
+  right: calc(var(--pris-droite) + var(--bord) + 101px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 24px);
+}
+
 .regle #encrer {
   right: calc(var(--pris-droite) + var(--bord) + 101px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
@@ -243,7 +264,8 @@ kbd {
 #glisser:active,
 #dasher:active,
 #fouetter:active,
-#encrer:active {
+#encrer:active,
+#railler:active {
   transform: scale(0.93);
 }
 
@@ -278,6 +300,7 @@ kbd {
   #dasher,
   #fouetter,
   #encrer,
+  #railler,
   #manche {
     display: block;
   }

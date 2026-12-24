@@ -1,4 +1,4 @@
-"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, et la course d'encre.
+"""Animations des pouvoirs : le fouet qui le lance, le bord qui le propulse, la course d'encre et le rail.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne.
 La main gauche est celle du fouet ; le jeu a la version en miroir.
@@ -64,6 +64,15 @@ def clips():
                     torse=[13 + 3 * math.cos(2 * TAU * (u - .15)), -3 * s, 14 * math.cos(TAU * (u + .02))],
                     tete=[-40 - 4 * math.cos(2 * TAU * (u - .18)), 2 * s, -9 * math.cos(TAU * (u - .01))], poing=.12, serre=.6, main=[-10 + 12 * s, 0, 0], aile=[18, 62, 8, 30])
     C["Course encre"] = allure(f, lambda k: [74 + 13 * k, 24 + 7 * k, 4 - 8 * k], lambda k: 16 - 10 * k, corps, .1, 1.0), .42, True, 372 / (.22 * .42) * (1.70 / 948)
+
+    # ---------------------------------------------------------------- le rail d'encre : de profil comme sur une planche, un pied devant l'autre, bas sur ses jambes. Le jeu a le miroir.
+    # Il cherche son équilibre avec les bras : 0 il se tasse, .5 il se redresse un peu.
+    rail = dict(pasG=[6, 150, 68], planteG=[0, -52, 0], pasD=[6, -165, 68], planteD=[0, 74, 0], serre=[0], bassin=[10, 0, -50], tete=[-6, 0, 52])
+    ajout("Rail", 1.1, [
+        (0, pose(rail, depl=[0, -16, -178], dos=[14, 0, -6], torse=[14, 4, -8], brasG=[-26, 74, 0], coudeG=26, brasD=[16, 92, 0], coudeD=34, poing=.08, main=[-14, 0, 0])),
+        (.27, pose(rail, depl=[0, -6, -164], dos=[12, 3, -5], torse=[10, 5, -5], brasG=[-22, 92, 0], coudeG=20, brasD=[10, 74, 0], coudeD=40, poing=.08, main=[-8, 0, 0])),
+        (.5, pose(rail, depl=[0, -10, -152], dos=[11, 0, -6], torse=[10, -2, -8], brasG=[-24, 84, 0], coudeG=24, brasD=[14, 80, 0], coudeD=30, poing=.08, main=[-12, 0, 0])),
+        (.76, pose(rail, depl=[0, -20, -166], dos=[13, -3, -7], torse=[12, -5, -11], brasG=[-28, 66, 0], coudeG=30, brasD=[18, 102, 0], coudeD=26, poing=.08, main=[-16, 0, 0]))], boucle=True, vent=12)
     return C
 
 
