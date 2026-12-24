@@ -10,19 +10,22 @@ const SILENCE = { demande: 400, capture: 80 }
 const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
-/** Le numéro du bouton droit. */
-const DROIT = 2
+/** Les numéros des boutons. */
+const [GAUCHE, DROIT] = [0, 2]
 
 /**
- * Le regard à la souris, et le dash au clic droit. Un clic la capture ; si le navigateur refuse, elle guide quand même le regard,
- * et il continue de tourner quand elle touche le bord de l'écran.
+ * Le regard à la souris, la mèche au clic gauche et le dash au clic droit. Un premier clic la capture ; si le navigateur refuse,
+ * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
   /** Vrai quand le panneau est ouvert : la souris sert alors aux curseurs. */
   libre = true
   /** Appelé quand la souris n'est plus capturée sans que le jeu l'ait demandé : le joueur a fait Échap. */
   quandPerdue: () => void = () => {}
+  mecheGardee = false
   private relachee = false
+  /** Le navigateur ne veut pas la capturer : inutile de réserver un clic à ça. */
+  private refusee = false
   private ecouteDes = 0
   private lacet = 0
   private tangage = 0
@@ -41,19 +44,24 @@ export class Souris {
     // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
     scene.addEventListener('mousedown', ({ button }) => {
       if (button === DROIT) agir('dash')
+      if (button === GAUCHE && !this.libre && (this.capturee || this.refusee)) this.mecheGardee = agir('mèche')
+    })
+    addEventListener('mouseup', ({ button }) => {
+      if (button === GAUCHE) this.mecheGardee = false
     })
     scene.addEventListener('contextmenu', (evenement) => evenement.preventDefault())
     addEventListener('pointerup', () => (this.bouton = false))
     addEventListener('blur', () => {
-      this.bouton = false
+      this.bouton = this.mecheGardee = false
       this.auBord = 0
     })
     document.addEventListener('mouseleave', () => (this.auBord = 0))
     document.addEventListener('pointerlockchange', () => {
       this.ecouteDes = performance.now() + SILENCE.capture
       if (!this.capturee && !this.relachee && document.hasFocus()) this.quandPerdue()
-      this.relachee = false
+      this.relachee = this.refusee = false
     })
+    document.addEventListener('pointerlockerror', () => (this.refusee = true))
     addEventListener('mousemove', (evenement) => this.bouger(evenement))
   }
 
@@ -66,10 +74,11 @@ export class Souris {
     if (this.capturee || !matchMedia('(pointer: fine)').matches) return
     this.ecouteDes = performance.now() + SILENCE.demande
     try {
-      const promesse = this.scene.requestPointerLock?.() as Promise<void> | undefined
-      promesse?.catch(() => {})
+      const promesse = this.scene.requestPointerLock() as Promise<void> | undefined
+      promesse?.catch(() => (this.refusee = true))
     } catch {
       // Capture interdite ici : le regard libre prend le relais.
+      this.refusee = true
     }
   }
 

@@ -1,4 +1,5 @@
 import { dash } from '../pouvoirs/dash'
+import { meche } from '../pouvoirs/meche'
 import { accroupi } from './accroupi'
 import { appuiMural } from './appui-mural'
 import { barre } from './barre'
@@ -29,6 +30,7 @@ import { suspendu } from './suspendu'
  */
 export const MOUVEMENTS: readonly Mouvement[] = [
   dash,
+  meche,
   sautDeChat,
   franchir,
   monter,

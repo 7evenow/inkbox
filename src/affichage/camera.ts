@@ -56,6 +56,9 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
+/** Pendu à sa mèche, elle recule de cette distance, en mètres, et le regarde d'un peu plus bas, en radians. */
+const [RECUL_DU_BALANCIER, D_EN_BAS] = [0.2, 0.14]
+
 /** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
 const COUP_DU_DASH = 10
 
@@ -89,6 +92,8 @@ export class Camera {
   private hauteur = 1.4
   private champ = 62
   private coup = 0
+  /** De 0 à 1 : il se balance à sa mèche. */
+  private balance = 0
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
@@ -118,7 +123,7 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.balance = 0
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
@@ -160,12 +165,13 @@ export class Camera {
     this.retenirLaCible(vue, this.hauteur, dt)
 
     const vitesse = Math.hypot(this.vitesseX, this.vitesseZ)
-    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse), 3.4, dt)
+    this.balance = lisser(this.balance, vue.mouvement === 'mèche' ? 1 : 0, 3, dt)
+    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + RECUL_DU_BALANCIER * this.balance, 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
     const lacet = this.lacet + this.cadre.tour
-    const tangage = this.tangage + this.cadre.hausse + PLONGEE * coince
+    const tangage = this.tangage + this.cadre.hausse + PLONGEE * coince - D_EN_BAS * this.balance
     const cp = Math.cos(tangage)
     const dy = Math.sin(tangage)
     this.detour = lisser(this.detour, this.longerLeMur(lacet, cp, dy), 20, dt)

@@ -8,8 +8,10 @@ import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import { MOUVEMENTS } from './mouvements/table'
+import { chercherUneAccroche } from './pouvoirs/accroche'
 import { sansTrait, type Trait } from './pouvoirs/dash'
 import { Encre } from './pouvoirs/encre'
+import { type Corde, sansCorde } from './pouvoirs/meche'
 import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
@@ -31,6 +33,7 @@ export interface Ordres {
   hausse: number
   sautGarde: boolean
   glisseGarde: boolean
+  mecheGardee: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -53,6 +56,8 @@ export type Evenement =
   /** Une barre ou un poteau le lance. */
   | { nom: 'lancer' }
   | { nom: 'dash' }
+  /** Sa mèche se colle quelque part, puis se détache. Ou bien elle ne trouve rien à sa portée. */
+  | { nom: 'mèche'; genre: 'accrochée' | 'lâchée' | 'ratée' }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -64,7 +69,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, mecheGardee: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -80,6 +85,8 @@ export class Jeu {
   /** Le même temps pour le dash, et celui passé depuis le dernier. */
   dashDemande = 0
   depuisDash = Infinity
+  /** Le même temps pour la mèche. Tant que le bouton est gardé, elle cherche encore. */
+  mecheDemandee = 0
   readonly encre = new Encre()
   /** Temps depuis qu'il a quitté un bord sans sauter. */
   tempsDepuisLeBord = Infinity
@@ -100,6 +107,8 @@ export class Jeu {
   trajet: Trajet = sansTrajet()
   /** Le chemin de son dash. */
   trait: Trait = sansTrait()
+  /** La corde de sa mèche. */
+  readonly corde: Corde = sansCorde()
   /** Le dernier mur couru, et le dernier grimpé : il n'y retourne qu'après avoir touché autre chose. */
   murCouru: Face | null = null
   murGrimpe: Face | null = null
@@ -114,7 +123,7 @@ export class Jeu {
   verrou = 0
   private verrouMin = 0
   /** Là où il réapparaît s'il tombe dans le vide. */
-  private reprise: Place
+  private reprise: Place & { fond?: number }
   private readonly directionVerrouillee = { x: 0, z: 0 }
   private actuel: Mouvement = course
   private evenements: Evenement[] = []
@@ -189,10 +198,11 @@ export class Jeu {
     this.sautDemande -= PAS
     this.glisseDemandee -= PAS
     this.dashDemande -= PAS
+    if (!this.ordres.mecheGardee) this.mecheDemandee -= PAS
     this.depuisDash += PAS
     this.depuisLacher += PAS
     this.suivreLaReprise()
-    if (this.corps.y < this.ville.fond) this.poser(this.reprise)
+    if (this.corps.y < (this.reprise.fond ?? this.ville.fond)) this.poser(this.reprise)
   }
 
   /** Direction demandée. Une longueur sous 0,05 ne compte pas, au-dessus de 1 elle compte pour 1. */
@@ -230,6 +240,12 @@ export class Jeu {
     if (this.encre.gouttes < 1) this.signaler({ nom: 'à sec' })
   }
 
+  /** Un appui sur la mèche : elle part tout de suite, ou dès qu'il y a de quoi s'accrocher si le bouton reste gardé. */
+  demanderMeche(): void {
+    this.mecheDemandee = PATIENCE
+    if (chercherUneAccroche(this) === null) this.signaler({ nom: 'mèche', genre: 'ratée' })
+  }
+
   /** Remet le perso au départ. */
   revenir(): void {
     this.reprise = this.ville.depart
@@ -251,7 +267,7 @@ export class Jeu {
   private poser({ x, y, z, cap }: Place): void {
     this.corps.placer(x, y, z, enRadians(cap))
     this.elan = this.charge = this.bonds = 0
-    this.sautDemande = this.glisseDemandee = this.dashDemande = 0
+    this.sautDemande = this.glisseDemandee = this.dashDemande = this.mecheDemandee = 0
     this.encre.remplir(this.reglages.pouvoirs.gouttes)
     this.appuiNeuf = false
     this.tempsEnLAir = 0

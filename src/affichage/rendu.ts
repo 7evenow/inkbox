@@ -29,7 +29,9 @@ import { NOMBRE_TEINTES, type Perso, uniformesFondu, uniformesPerso } from './pe
 const HAUTEUR_DE_REFERENCE = 1080
 /** Demi-épaisseur d'un trait, en pixels, à la hauteur de référence. */
 const DEMI_TRAIT = 1.15
-/** Sous la hauteur où il disparaît, la rue se perd dans la brume. En mètres. */
+/** Les ombres nettes couvrent cette distance autour de lui. Elles se recentrent quand il s'est éloigné de tant de leur milieu. En mètres. */
+const [OMBRES_NETTES, RECENTRER] = [72, 20]
+/** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
 const EPAISSEUR_DE_LA_BRUME = 32
 /** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
 const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
@@ -64,7 +66,9 @@ export class Rendu {
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
   private readonly ombrePerso = new CarteOmbre(1024, 1.7, 20)
-  private readonly centre: THREE.Vector3
+  /** Le milieu des ombres nettes, et celui de la ville. */
+  private readonly centre = new THREE.Vector3()
+  private readonly milieu = new THREE.Vector3()
   private readonly soleil = new THREE.Vector3()
   private readonly versMonde = new THREE.Matrix4()
   /** Taille d'un pixel, en part de l'image. */
@@ -89,11 +93,10 @@ export class Rendu {
     this.webgl.setClearColor(0, 0)
     // Un téléphone peut vider la carte graphique : les ombres fixes sont alors à refaire.
     toile.addEventListener('webglcontextrestored', () => this.soleil.set(0, 0, 0))
+    this.milieu.set(ville.depart.x, 0, ville.depart.z)
 
     const legere = precision === 'legere'
-    const { centre, rayon } = terrainDeJeu(ville)
-    this.centre = centre
-    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, rayon, 100)
+    this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, OMBRES_NETTES, 130)
     this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, 250, 400)
 
     this.lumiere = {
@@ -134,7 +137,7 @@ export class Rendu {
         uTraitPerso: { value: 1 },
         uGrain: { value: 1 },
         uVersMonde: { value: this.versMonde },
-        uBrume: { value: new THREE.Vector2(ville.fond, ville.fond - EPAISSEUR_DE_LA_BRUME) },
+        uBrume: { value: new THREE.Vector2(ville.brume, ville.brume - EPAISSEUR_DE_LA_BRUME) },
         uHauteur: { value: 0 },
       },
       A_PLAT,
@@ -213,19 +216,22 @@ export class Rendu {
     }
   }
 
-  /** Le décor ne bouge pas : son ombre n'est recalculée que si le soleil change de place. */
+  /** Le décor ne bouge pas : son ombre n'est recalculée que si le soleil change de place, ou s'il s'en va plus loin. */
   private eclairer(direction: number, hauteur: number): void {
     const a = enRadians(direction)
     const h = enRadians(hauteur)
     const avant = SOLEIL_AVANT.copy(this.soleil)
     this.soleil.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
-    if (avant.distanceToSquared(this.soleil) < 1e-10) return
+    const change = avant.distanceToSquared(this.soleil) > 1e-10
+    const { x, z } = this.perso.place.position
+    if (!change && Math.max(Math.abs(x - this.centre.x), Math.abs(z - this.centre.z)) < RECENTRER) return
+    this.centre.set(Math.round(x), 0, Math.round(z))
     this.ombreDecor.rendre(this.webgl, this.sceneDecor, this.centre, this.soleil)
-    this.ombreLoin.rendre(this.webgl, this.sceneDecor, this.centre, this.soleil)
+    if (change) this.ombreLoin.rendre(this.webgl, this.sceneDecor, this.milieu, this.soleil)
   }
 
   private ajouterLeDecor(ville: Ville, air: Uniformes): void {
-    const forme = construireDecor(ville)
+    const forme = construireDecor(ville.elements)
     const tons = {
       uClair: { value: MATIERES.map((matiere) => new THREE.Vector3(...enUnites(TONS[matiere].clair))) },
       uOmbre: { value: MATIERES.map((matiere) => new THREE.Vector3(...enUnites(TONS[matiere].ombre))) },
@@ -281,19 +287,6 @@ export class Rendu {
     this.sceneEncre.add(perso.objet(perso.pleins, traits))
     this.scenePerso.add(perso.objet(perso.pleins, ombre))
   }
-}
-
-/** Tout ce sur quoi il peut courir, vu d'en haut : son milieu, et la distance jusqu'à ses coins. */
-function terrainDeJeu({ elements }: Ville): { centre: THREE.Vector3; rayon: number } {
-  const cadre = new THREE.Box2()
-  for (const element of elements) {
-    if (element.role) continue
-    const { x, z } = element
-    const demi = element.forme === 'boite' || element.forme === 'pente' ? Math.max(element.largeur, element.profondeur) / 2 : 1
-    cadre.expandByPoint(new THREE.Vector2(x - demi, z - demi)).expandByPoint(new THREE.Vector2(x + demi, z + demi))
-  }
-  const { x, y } = cadre.getCenter(new THREE.Vector2())
-  return { centre: new THREE.Vector3(x, 0, y), rayon: cadre.getSize(new THREE.Vector2()).length() / 2 }
 }
 
 const CENTRE_PERSO = new THREE.Vector3()

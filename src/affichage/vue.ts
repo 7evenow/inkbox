@@ -3,6 +3,7 @@ import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
 import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
+import { type Corde, sansCorde } from '../simulation/pouvoirs/meche'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -61,6 +62,8 @@ export class Vue {
   /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
   faitDuTrait = 0
+  /** La corde de sa mèche, tant qu'il s'y balance. */
+  corde: Readonly<Corde> = sansCorde()
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
   /** Il court sur un mur, le long ou vers le haut. */
@@ -115,6 +118,7 @@ export class Vue {
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
     this.trait = jeu.trait
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
+    this.corde = jeu.corde
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge

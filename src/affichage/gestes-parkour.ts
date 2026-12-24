@@ -1,14 +1,15 @@
-import { angleCourt, borner, melanger, palier } from '../commun/maths'
+import { angleCourt, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
-import { PULSATION } from '../simulation/mouvements/barre'
+import { MAINS_LEVEES } from '../simulation/corps'
+import { CENTRE, PULSATION } from '../simulation/mouvements/barre'
 import { type Animations, cote } from './animations'
 import type { Cote, Mains } from './mains'
 import { CHERCHE, type Vue } from './vue'
 
 /** Les animations du parkour. Celles qui ont un côté existent aussi en miroir. */
 const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache']
-const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond']
+const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Balancier', 'Pendu']
 export const DU_PARKOUR = [...SEULES, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
 
 /** Plus bas que ça, il enjambe l'obstacle sans y poser la main. */
@@ -22,6 +23,13 @@ const [FOULEE_VERTICALE, FOULEE_DU_TUYAU] = [1.35, 1.1]
 const [CADENCE_MIN, CADENCE_MAX] = [1.3, 3.4]
 /** Il se rapproche du mur qu'il longe, pour que ses pieds le touchent. */
 const VERS_LE_MUR = 0.1
+/** Pendu à sa mèche : ce que pèse son angle face à sa vitesse, et à quel point il penche du côté où elle est collée. */
+const FOUET = 3
+const VERS_L_ACCROCHE = 0.5
+/** En dessous de cette ampleur, il ne se balance plus vraiment : il attend. */
+const [PENDU, EN_BALANCE] = [0.15, 0.4]
+/** Vitesse à laquelle son corps s'aligne sur la corde, et ses jambes sur le balancier. */
+const [SUIT_LA_CORDE, FOUETTE] = [11, 13]
 /** Vitesse à laquelle il s'aligne sur la barre qu'il attrape, puis se redresse après l'avoir lâchée. */
 const [ALIGNE, REDRESSE] = [14, 6]
 
@@ -49,6 +57,10 @@ const APRES_LA_BARRE: Points = [[-8, 1], [-3, 0.65], [1.5, 0.35], [6, 0]]
 export class GestesDeParkour {
   /** Inclinaison du corps autour de son centre, vers l'avant : il suit son balancier, ou la pente de son dash. */
   bascule = 0
+  /** De combien il penche à sa gauche, pendu à sa mèche. */
+  roulis = 0
+  /** Il bascule autour de ce point : la hauteur de son centre, ou de ses mains. */
+  pivot = CENTRE
   /** De combien il se rapproche d'un mur, à sa gauche. */
   versLaGauche = 0
   /** Un pied vient de se poser sur un mur. */
@@ -61,6 +73,8 @@ export class GestesDeParkour {
   private depuisLance = 0
   private depuisParkour = Infinity
   private ecartDeBascule = 0
+  /** Où en est son balancier, en tours. */
+  private balancier = 0
 
   constructor(
     private readonly animations: Animations,
@@ -82,6 +96,9 @@ export class GestesDeParkour {
       case 'lancer':
         this.lancer('Lache')
         break
+      case 'mèche':
+        if (evenement.genre !== 'ratée') this.lancer(evenement.genre === 'lâchée' ? 'Lache' : null)
+        break
       case 'prise':
         if (evenement.genre === 'barre') this.ecartDeBascule = angleCourt(this.bascule + vue.appui.angle)
         this.lancer(null)
@@ -101,7 +118,8 @@ export class GestesDeParkour {
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
     if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
     else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
-    else this.bascule *= Math.exp(-REDRESSE * dt)
+    else if (vue.mouvement !== 'mèche') this.bascule *= Math.exp(-REDRESSE * dt)
+    this.suivreLaCorde(vue, dt)
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
     return aLui
@@ -148,6 +166,9 @@ export class GestesDeParkour {
         return true
       case 'barre':
         this.seBalancer(vue)
+        return true
+      case 'mèche':
+        this.fouetter(vue, dt)
         return true
       case 'poteau':
         this.tourner(vue, dt)
@@ -246,6 +267,33 @@ export class GestesDeParkour {
     this.seul('Barre').place = (tour + 1) % 1
     this.mains.tenir('G', x - nz * LARGEUR, y, z + nx * LARGEUR)
     this.mains.tenir('D', x + nz * LARGEUR, y, z - nx * LARGEUR)
+  }
+
+  /** Tout son corps pend dans l'axe de la corde, ses mains au bout. */
+  private suivreLaCorde({ mouvement, corde, cap, x, y, z }: Vue, dt: number): void {
+    const pendu = mouvement === 'mèche'
+    this.pivot = lisser(this.pivot, pendu ? MAINS_LEVEES : CENTRE, SUIT_LA_CORDE, dt)
+    if (!pendu) {
+      this.roulis *= Math.exp(-REDRESSE * dt)
+      return
+    }
+    const versLaGauche = (corde.x - x) * Math.cos(cap) - (corde.z - z) * Math.sin(cap)
+    const penche = Math.atan2(versLaGauche, Math.max(1, corde.y - y - MAINS_LEVEES)) * VERS_L_ACCROCHE
+    this.bascule = lisser(this.bascule, -corde.angle * Math.cos(corde.cap - cap), SUIT_LA_CORDE, dt)
+    this.roulis = lisser(this.roulis, borner(penche, -0.6, 0.6), SUIT_LA_CORDE, dt)
+  }
+
+  /** Ramassé derrière, grand ouvert en bas, les jambes jetées devant : son corps suit le balancier. */
+  private fouetter({ corde, cap, depuisDebut }: Vue, dt: number): void {
+    // Quand il revient en arrière, il se retourne : son avant n'est plus celui de la corde.
+    const sens = Math.cos(corde.cap - cap) < 0 ? -1 : 1
+    const [angle, allure] = [FOUET * corde.angle * sens, (corde.allure * sens) / Math.sqrt(22 * corde.longueur)]
+    const tour = Math.atan2(angle, allure) / (2 * Math.PI)
+    this.balancier = depuisDebut < dt * 1.5 ? tour : this.balancier + (angleCourt((tour - this.balancier) * 2 * Math.PI) / (2 * Math.PI)) * (1 - Math.exp(-FOUETTE * dt))
+    const aDroite = corde.cote < 0
+    this.seul(cote('Balancier', aDroite)).place = ((this.balancier % 1) + 1) % 1
+    this.animations.piste(cote('Pendu', aDroite)).boucler(dt)
+    this.animations.remplacer(cote('Pendu', aDroite), palier(EN_BALANCE, PENDU, Math.hypot(angle / FOUET, allure)))
   }
 
   /** En l'air, il tend déjà les mains vers la barre. */

@@ -99,6 +99,8 @@ export interface Place {
 /** S'il tombe dans le vide après être passé à moins de `rayon` mètres d'ici, c'est là qu'il réapparaît. */
 export interface Reprise extends Place {
   rayon: number
+  /** De combien il peut tomber avant d'y revenir, si ce n'est pas le fond de la ville : une hauteur. */
+  fond?: number
 }
 
 export interface Ville {
@@ -109,4 +111,6 @@ export interface Ville {
   reprises?: Reprise[]
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
+  /** La hauteur où la rue commence à se perdre dans la brume. */
+  brume: number
 }

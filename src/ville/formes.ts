@@ -54,6 +54,23 @@ export function bloc(x: number, z: number, largeur: number, hauteur: number, pro
   ]
 }
 
+/** Un immeuble : des fenêtres, un toit dallé, et un rebord corail à attraper. */
+export function immeuble([x, y, z]: Place, [largeur, hauteur, profondeur]: Mesures): Element[] {
+  const rebord = 0.4
+  const toit = y + hauteur - REBORD
+  const bord = (dx: number, dz: number, l: number, p: number) => boite([x + dx, toit, z + dz], [l, REBORD, p], 'corail')
+  const [cx, cz] = [(largeur - rebord) / 2 + 0.04, (profondeur - rebord) / 2 + 0.04]
+  const dedans = largeur - 2 * rebord + 0.08
+  return [
+    boite([x, y, z], [largeur, hauteur - REBORD, profondeur], 'immeuble'),
+    boite([x, toit, z], [dedans, REBORD, profondeur - 2 * rebord + 0.08], 'sol'),
+    bord(-cx, 0, rebord, profondeur + 0.08),
+    bord(cx, 0, rebord, profondeur + 0.08),
+    bord(0, -cz, dedans, rebord),
+    bord(0, cz, dedans, rebord),
+  ]
+}
+
 /** Une barre où se suspendre, posée en travers sur deux montants. `y` : sa hauteur dans la ville. */
 export function barreSurMontants(x: number, y: number, z: number, longueur: number, sol = 0): Element[] {
   const montant = (cote: number) => cylindre([x + (cote * longueur) / 2, sol, z], 0.09, y - sol + 0.25, 'encre', { fin: true })

@@ -17,6 +17,7 @@ const ACTIONS: Record<string, Action> = {
   ShiftLeft: 'glisse',
   ShiftRight: 'glisse',
   KeyC: 'glisse',
+  KeyJ: 'mèche',
   Tab: 'menu',
   Escape: 'menu',
 }
@@ -67,6 +68,10 @@ export class Clavier {
 
   get glisseGarde(): boolean {
     return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight') || this.enfoncees.has('KeyC')
+  }
+
+  get mecheGardee(): boolean {
+    return this.enfoncees.has('KeyJ')
   }
 
   private somme(axe: 0 | 1): number {
