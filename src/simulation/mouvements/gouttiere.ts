@@ -43,7 +43,7 @@ export const gouttiere: Mouvement = {
     const y = Math.min(corps.y + montee * dt, Math.max(corps.y, haut - MAINS))
     corps.tenir(x + nx * (rayon + ECART), y, z + nz * (rayon + ECART), 0, y - corps.y, 0, dt)
     jeu.tournerVers(-nx, -nz, dt)
-    if (rebordVoulu(jeu, 2.25)) return 'hisser'
+    if (rebordVoulu(jeu)) return 'hisser'
     const sol = montee < 0 ? terrain.sol(corps.x, corps.z, RAYON_PIEDS, y + 0.1) : null
     if (sol && sol.hauteur >= y) {
       corps.prendrePied(sol)

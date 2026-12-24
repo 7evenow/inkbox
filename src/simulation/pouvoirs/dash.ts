@@ -17,10 +17,8 @@ const RECOLLEMENT = 0.25
 const TROP_COURT = 0.9
 /** Un mur trop épais l'arrête un peu avant : de quoi y grimper sur sa lancée. */
 const AVANT_LE_MUR = 0.6
-/** Il a quitté la prise d'où il part après cette distance. Il peut alors en attraper une autre au passage. */
-const DEGAGE = 1.2
-/** Une barre à cette distance au plus après la fin du dash l'attire aussi. */
-const AU_DELA = 3.5
+/** Il s'ajuste à une barre au moins à cette distance de lui, et au plus à celle-là après la fin du dash. */
+const [ASSEZ_LOIN, AU_DELA] = [1.2, 3.5]
 /** Pour attraper une barre, ses pieds doivent en être à cette hauteur-là. Il descend ou monte un peu pour y arriver. */
 const [SOUS_BARRE_MIN, SOUS_BARRE_MAX] = [1.3, 1.75]
 const [DESCEND, MONTE] = [1.6, 0.9]
@@ -52,6 +50,9 @@ export function hauteurA({ hauteurs }: Trait, distance: number): number {
 
 export const sansTrait = (): Trait => ({ x: 0, z: 0, dx: 0, dz: 1, longueur: 0, hauteurs: [0], sortie: 0, vy: 0, duSol: true, fait: 0 })
 
+/** Ce qu'il attrape au passage. */
+const PRISES = [barre, poteau]
+
 /** Une goutte d'encre : il disparaît, et réapparaît quelques mètres plus loin. Il ne monte jamais, et ne tombe pas en route. */
 export const dash: Mouvement = {
   nom: 'dash',
@@ -68,8 +69,9 @@ export const dash: Mouvement = {
     jeu.dashDemande = 0
     jeu.depuisDash = 0
     jeu.verrou = 0
-    // Il peut se servir encore une fois des murs qu'il vient de quitter.
+    // Il peut se servir encore une fois des murs qu'il vient de quitter, mais pas de la barre ou du poteau qu'il lâche.
     jeu.murCouru = jeu.murGrimpe = null
+    if (PRISES.some(({ nom }) => nom === jeu.precedent)) jeu.depuisLacher = 0
     corps.quitterLeSol()
     corps.cap = Math.atan2(jeu.trait.dx, jeu.trait.dz)
     jeu.signaler({ nom: 'dash' })
@@ -84,10 +86,8 @@ export const dash: Mouvement = {
     // Pour tout le reste, il va à la vitesse qu'il aura en ressortant.
     corps.filer(corps.cap, sortie)
     corps.vy = 0
-    if (trait.fait > DEGAGE) {
-      const prise = [barre, poteau].find((mouvement) => mouvement.peutCommencer(jeu))
-      if (prise) return prise.nom
-    }
+    const prise = PRISES.find((mouvement) => mouvement.peutCommencer(jeu))
+    if (prise) return prise.nom
     return trait.fait < longueur ? null : ressortir(jeu)
   },
 }
@@ -134,10 +134,11 @@ function tracer(jeu: Jeu, depuis: string): Trait | null {
   const barreDevant = corps.auSol || jeu.lache ? null : chercherUneBarre(jeu, dx, dz, distance + AU_DELA)
   let y = corps.y
   let auSol = corps.auSol
-  let libre = 0
+  /** Les points où il a la place d'être, en nombre de sondes. */
+  const libres = [0]
   let bloque = false
 
-  for (let i = 1; libre * SONDE < distance - 1e-6 && !bloque; i++) {
+  for (let i = 1; libres.at(-1)! * SONDE < distance - 1e-6 && !bloque; i++) {
     const [x, z] = [corps.x + dx * i * SONDE, corps.z + dz * i * SONDE]
     if (barreDevant && !auSol) y = corps.y + barreDevant.ecart * palier(0, barreDevant.distance - 0.6, i * SONDE)
     const sol = terrain.sol(x, z, RAYON_PIEDS, y + (auSol ? MARCHE : MARCHE_EN_LAIR))
@@ -145,12 +146,14 @@ function tracer(jeu: Jeu, depuis: string): Trait | null {
     if (sol && auSol) y = sol.hauteur
     hauteurs.push(y)
     const pied = y + (auSol ? MARCHE : MARCHE_EN_LAIR)
-    if (!terrain.mur(x, z, LARGEUR, pied, y + BAISSE)) libre = i
-    else bloque = (i - libre) * SONDE > traverse + 2 * LARGEUR || terrain.mur(x, z, LARGEUR, pied, y + corps.debout, estUneLimite) !== null
+    if (!terrain.mur(x, z, LARGEUR, pied, y + BAISSE)) libres.push(i)
+    else bloque = (i - libres.at(-1)!) * SONDE > traverse + 2 * LARGEUR || terrain.mur(x, z, LARGEUR, pied, y + corps.debout, estUneLimite) !== null
   }
 
   // Un mur mince au bout du chemin l'emmène un peu plus loin : il ressort de l'autre côté.
-  const longueur = libre * SONDE - (bloque ? AVANT_LE_MUR : 0)
+  // Bloqué, il s'arrête un peu avant, mais jamais dans ce qu'il vient de traverser.
+  const but = libres.at(-1)! - (bloque ? Math.round(AVANT_LE_MUR / SONDE) : 0)
+  const longueur = libres.find((i) => i >= but)! * SONDE
   if (longueur < TROP_COURT) return null
   return { x: corps.x, z: corps.z, dx, dz, longueur, hauteurs, sortie: Math.max(sortie, corps.vitesse), vy: Math.max(0, corps.vy), duSol: corps.auSol, fait: 0 }
 }
@@ -165,7 +168,7 @@ function chercherUneBarre(jeu: Jeu, dx: number, dz: number, portee: number): { d
     const distance = distanceVers(jeu, candidate, dx, dz)
     const { y } = jeu.corps
     const ecart = borner(y, candidate.y - SOUS_BARRE_MAX, candidate.y - SOUS_BARRE_MIN) - y
-    if (distance < DEGAGE || distance > (choix?.distance ?? portee) || ecart < -DESCEND || ecart > MONTE) continue
+    if (distance < ASSEZ_LOIN || distance > (choix?.distance ?? portee) || ecart < -DESCEND || ecart > MONTE) continue
     choix = { distance, ecart }
   }
   return choix

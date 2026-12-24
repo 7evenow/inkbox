@@ -80,6 +80,16 @@ describe('le dash', () => {
     expect(epais.jeu.mouvement).toBe('grimpe')
   })
 
+  it('ne finit pas dans un mur mince quand un autre l’arrête juste derrière', () => {
+    for (let ecart = 0; ecart < 1.6; ecart += 0.1) {
+      const robot = lance(10, 0, mur(2.5, 0.5, 6), mur(3 + ecart, 8, 6))
+      dasher(robot)
+      const { x, z } = robot.corps
+      expect(robot.jeu.terrain.mur(x, z, 0.2, 0.5, 1.6), `${ecart.toFixed(1)} m entre les deux`).toBeNull()
+      expect(z).toBeGreaterThan(1.5)
+    }
+  })
+
   it('ne traverse pas le bord du monde, et ne part pas quand il n’a pas la place', () => {
     const limite = lance(10, 0, mur(3, 0.4, 1.1), mur(3, 0.4, 20, { role: 'limite', y: 1.1 }))
     dasher(limite)

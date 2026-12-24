@@ -1,5 +1,5 @@
 import { borner, palier } from '../../commun/maths'
-import { RAYON, RAYON_PIEDS } from '../corps'
+import { MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import { rebordVoulu } from './au-mur'
 import type { Mouvement } from './contrat'
@@ -28,7 +28,8 @@ export const hisser: Mouvement = {
 
   commencer(jeu) {
     const { corps, appui } = jeu
-    const rebord = rebordVoulu(jeu, Infinity)
+    // Pendu au rebord sans rien demander, il le tient déjà.
+    const rebord = rebordVoulu(jeu, jeu.precedent)
     if (rebord) Object.assign(appui, rebord)
     // Déjà contre le mur, il n'avance plus : son élan d'avant compte encore.
     appui.allure = Math.max(corps.vitesse, CONTRE_LE_MUR.includes(jeu.precedent) ? appui.allure : 0)
@@ -46,10 +47,13 @@ export const hisser: Mouvement = {
     // Sa distance au mur : il s'en approche, puis passe par-dessus en basculant.
     const devant = (corps.x - appui.x) * nx + (corps.z - appui.z) * nz
     const but = DEVANT - (DEVANT + DESSUS) * palier(BASCULE, 0, appui.y - y)
-    const avance = Math.min(devant - but, Math.max(AVANCE_MIN, appui.allure) * dt)
+    let avance = borner(devant - but, -AVANCE_MIN * dt, Math.max(AVANCE_MIN, appui.allure) * dt)
+    // Ce qui dépasse sous le rebord l'arrête : il monte d'abord.
+    const [x, z] = [corps.x - nx * avance, corps.z - nz * avance]
+    if (appui.y - y > BASCULE && terrain.mur(x, z, RAYON * 0.9, y + MARCHE_EN_LAIR, y + corps.hauteur)) avance = 0
     corps.porter(corps.x - nx * avance, y, corps.z - nz * avance, dt)
     jeu.tournerVers(-nx, -nz, dt)
-    if (y < appui.y || devant - avance > but + 0.01) return null
+    if (y < appui.y || Math.abs(devant - avance - but) > 0.01) return null
 
     const sol = terrain.sol(corps.x, corps.z, RAYON_PIEDS, y + 0.25)
     if (!sol || sol.hauteur < y - 0.25) return 'chute'

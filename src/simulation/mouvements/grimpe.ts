@@ -11,8 +11,6 @@ const PORTEE = 0.08
 const AVANCE = 0.02
 /** Au sol, il faut arriver avec cet élan. En l'air, il suffit de pousser vers le mur. */
 const ELAN_MIN = 3
-/** Ce que ses mains atteignent en grimpant. */
-const ALLONGE = 2.25
 /** Sa vitesse de montée : forte au départ, puis elle s'épuise. */
 const DEPART = 8.8
 const FIN = 1.2
@@ -59,7 +57,7 @@ export const grimpe: Mouvement = {
     corps.voler(terrain, 0, reglages.saut.chuteMax, dt)
     jeu.tournerVers(-nx, -nz, dt)
     if (corps.vy < montee) return 'chute'
-    if (rebordVoulu(jeu, ALLONGE)) return 'hisser'
+    if (rebordVoulu(jeu)) return 'hisser'
     return chercherMur(terrain, corps, portee(appui.allure) + 0.1) ? null : 'chute'
   },
 }

@@ -115,6 +115,23 @@ describe('les marches et les pentes', () => {
     expect(haut).toBeGreaterThan(2.2)
   })
 
+  it('se pose sur une rampe raide en sautant vers elle, même s’il monte encore', () => {
+    const raide: Element = { ...rampe, hauteur: 5, profondeur: 5 }
+    for (let elan = 0.2; elan < 4; elan += 0.3) {
+      const robot = new Robot(terrainVague(raide))
+      const { corps, jeu } = robot
+      corps.placer(0, 0, 7.5 - elan, 0)
+      corps.vz = 11
+      jeu.diriger(0, 1)
+      jeu.demanderSaut()
+      jeu.ordres.sautGarde = true
+      robot.jouer(0.5, () => {
+        const sol = jeu.terrain.sol(corps.x, corps.z, 0.02, 30)!.hauteur
+        expect(corps.y, `départ à ${elan.toFixed(1)} m`).toBeGreaterThan(sol - 0.02)
+      })
+    }
+  })
+
   it('attrape une plateforme ratée de peu', () => {
     const robot = new Robot(terrainVague(mur({ z: 20, hauteur: 2, profondeur: 16 })))
     robot.jeu.diriger(0, 1)

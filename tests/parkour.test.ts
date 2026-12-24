@@ -179,6 +179,18 @@ describe('un rebord', () => {
     expect(robot.corps.y).toBe(0)
   })
 
+  it('se monte sans traverser ce qui dépasse dessous', () => {
+    for (const saillie of [0.2, 0.35, 0.5]) {
+      const robot = lance(11.5, 0.35, bloc(20, 1.2, 1), bloc(20 + saillie, 2.1, 10))
+      const { corps, jeu } = robot
+      const { suite } = raconter(robot, 0.6, () => {
+        expect(jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + 1.6), `saillie de ${saillie} m`).toBeNull()
+      })
+      expect(suite, `saillie de ${saillie} m`).toContain('hisser')
+      expect(corps.y).toBe(2.1)
+    }
+  })
+
   it('n’existe pas au bord du terrain', () => {
     const robot = lance(12.2, 8, bloc(20, 1.2, 0.5, { role: 'limite' }), bloc(20, 3, 0.5, { role: 'limite', y: 1.2 }))
     const { suite } = raconter(robot, 2)

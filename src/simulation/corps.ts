@@ -124,12 +124,13 @@ export class Corps {
         this.y = plafond - this.hauteur
         this.vy = 0
       }
-      return null
     }
 
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, depart + MARCHE_EN_LAIR)
-    if (!sol || sol.hauteur < this.y) return null
-    const choc = -this.vy
+    // Sur une rampe, le sol peut le rattraper pendant qu'il monte encore.
+    const montee = sol ? Math.max(0, sol.penteX * this.vx + sol.penteZ * this.vz) : 0
+    if (!sol || sol.hauteur < this.y || this.vy > montee) return null
+    const choc = Math.max(0, -this.vy)
     this.retard -= Math.max(0, sol.hauteur - depart)
     this.prendrePied(sol)
     return choc
