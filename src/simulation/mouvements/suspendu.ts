@@ -14,6 +14,7 @@ const PORTEE = 0.3
 export const suspendu: Mouvement = {
   nom: 'suspendu',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => rebordDevant(jeu) !== null,
 

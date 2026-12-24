@@ -88,11 +88,25 @@ export interface Peinture {
   matiere: Matiere
 }
 
+/** Un endroit où le poser, et la direction où il regarde, en degrés. */
+export interface Place {
+  x: number
+  y: number
+  z: number
+  cap: number
+}
+
+/** S'il tombe dans le vide après être passé à moins de `rayon` mètres d'ici, c'est là qu'il réapparaît. */
+export interface Reprise extends Place {
+  rayon: number
+}
+
 export interface Ville {
   nom: string
   elements: Element[]
   peintures: Peinture[]
-  depart: { x: number; y: number; z: number; cap: number }
-  /** En dessous de cette hauteur, il est tombé hors de la ville : retour au départ. */
+  depart: Place
+  reprises?: Reprise[]
+  /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
 }

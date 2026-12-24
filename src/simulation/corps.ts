@@ -5,7 +5,7 @@ import type { Sol, Terrain } from './terrain'
 export const RAYON = 0.32
 /** Sa hauteur debout, et quand il se fait petit pour passer sous un obstacle. */
 const DEBOUT = 1.7
-const BAISSE = 1.15
+export const BAISSE = 1.15
 /** Hauteur de ses mains au-dessus de ses pieds, les bras levés. */
 export const MAINS_LEVEES = 1.82
 /** Largeur de ses appuis : il tient encore au bord d'une plateforme. */

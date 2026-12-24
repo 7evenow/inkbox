@@ -29,6 +29,7 @@ const OUBLI = 0.7
 export const barre: Mouvement = {
   nom: 'barre',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => barreAPortee(jeu) !== null,
 

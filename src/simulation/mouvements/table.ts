@@ -1,3 +1,4 @@
+import { dash } from '../pouvoirs/dash'
 import { accroupi } from './accroupi'
 import { appuiMural } from './appui-mural'
 import { barre } from './barre'
@@ -26,6 +27,7 @@ import { suspendu } from './suspendu'
  * À chaque pas, le premier qui peut commencer prend la main sur ceux d'en dessous.
  */
 export const MOUVEMENTS: readonly Mouvement[] = [
+  dash,
   sautDeChat,
   franchir,
   monter,

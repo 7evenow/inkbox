@@ -25,6 +25,7 @@ const portee = (vitesse: number): number => PORTEE + vitesse * AVANCE
 export const grimpe: Mouvement = {
   nom: 'grimpe',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => murAGrimper(jeu) !== null,
 

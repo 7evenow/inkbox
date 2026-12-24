@@ -10,6 +10,7 @@ const GRAND_VIDE = 0.8
 export const franchir: Mouvement = {
   nom: 'franchir',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => tracerLeFranchissement(jeu) !== null,
 

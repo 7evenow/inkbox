@@ -20,6 +20,7 @@ const REACTION = 70
 export const gouttiere: Mouvement = {
   nom: 'gouttière',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => gouttiereAPortee(jeu) !== null,
 

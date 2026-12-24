@@ -22,6 +22,7 @@ const vitesseDeMontee = (reste: number): number => (reste > 1.8 ? 7.5 : reste > 
 export const hisser: Mouvement = {
   nom: 'hisser',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => !(jeu.corps.auSol && jeu.sautDemande > 0) && rebordVoulu(jeu) !== null,
 

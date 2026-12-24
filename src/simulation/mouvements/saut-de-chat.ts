@@ -9,6 +9,7 @@ const DETENTE = 4.6
 export const sautDeChat: Mouvement = {
   nom: 'saut de chat',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => jeu.sautDemande > 0 && jeu.corps.auSol && tracerLePlongeon(jeu) !== null,
 

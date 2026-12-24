@@ -51,7 +51,7 @@ function viser(jeu: Jeu, dx: number, dz: number, vitesse: number): Visee | null 
 }
 
 /** Distance jusqu'à la barre, droit devant. 0 s'il passe à côté. */
-function distanceVers({ corps }: Jeu, { x, z, axeX, axeZ, demi }: PriseDeBarre, dx: number, dz: number): number {
+export function distanceVers({ corps }: Jeu, { x, z, axeX, axeZ, demi }: PriseDeBarre, dx: number, dz: number): number {
   const croise = dx * axeZ - dz * axeX
   if (Math.abs(croise) < 0.5) return 0
   const [ex, ez] = [x - corps.x, z - corps.z]

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hasard } from '../src/commun/maths'
 import { salleEssai } from '../src/ville/salle-essai'
+import { RETOUR, SORTIE } from '../src/ville/toits'
 import { Robot } from './robots'
 
 /** Place un robot quelque part dans la salle et le fait courir tout droit. */
@@ -82,12 +83,13 @@ describe('la salle d’essai', () => {
     }
   })
 
-  it('résiste à des robots qui courent, sautent et glissent n’importe comment', () => {
+  it('résiste à des robots qui courent, sautent, glissent et dashent n’importe comment', () => {
     for (let numero = 1; numero <= 24; numero++) {
       const robot = new Robot(salleEssai())
       const tirage = hasard(numero)
       let angle = 0
       let bloque = 0
+      let dehors = false
       robot.jouer(40, (temps) => {
         const pas = Math.round(temps * 120)
         const { x, y, z, vx, vy, vz, vitesse, retard, murX, murZ } = robot.corps
@@ -100,14 +102,16 @@ describe('la salle d’essai', () => {
         }
         if (tirage() < 0.02) robot.jeu.demanderSaut()
         if (tirage() < 0.02) robot.jeu.demanderGlisse()
+        if (tirage() < 0.02) robot.jeu.demanderDash()
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
 
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
-        expect(Math.abs(x)).toBeLessThan(34)
-        expect(z).toBeGreaterThan(-24)
-        expect(z).toBeLessThan(62)
-        expect(y).toBeGreaterThan(-0.01)
+        // Il ne quitte la terrasse que par les deux ouvertures à gauche, et n'en traverse jamais le sol.
+        const sorti = Math.abs(x) > 34 || z < -24 || z > 62
+        if (sorti && !dehors) expect(x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a), `sorti en ${x}, ${z}`).toBe(true)
+        dehors = sorti
+        if (!dehors) expect(y).toBeGreaterThan(-0.01)
         expect(vitesse).toBeLessThan(20)
         // Coincé : plus d'une seconde et demie sans avancer, même en tournant le dos au mur.
         bloque = vitesse < 0.3 && robot.jeu.ordres.force > 0 ? bloque + 1 : 0

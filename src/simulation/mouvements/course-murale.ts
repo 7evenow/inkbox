@@ -26,6 +26,7 @@ const FREINE = 0.6
 export const courseMurale: Mouvement = {
   nom: 'course murale',
   tient: true,
+  rend: true,
 
   peutCommencer: (jeu) => murALonger(jeu) !== null,
 

@@ -97,6 +97,18 @@ export const FICHES = {
       gouttiere: fiche('Vitesse sur une gouttière', 5.6, [1, 15, 0.1], 'm/s', 'En montant.'),
     },
   },
+  pouvoirs: {
+    titre: 'Pouvoirs',
+    fiches: {
+      gouttes: fiche('Réserve d’encre', 2, [1, 9, 1], '', 'En gouttes. Un dash en coûte une.'),
+      rendue: fiche('Encre rendue', 1, [0, 3, 1], '', 'En gouttes, à chaque prise et à chaque obstacle.'),
+      distance: fiche('Dash : distance', 5, [1, 15, 0.5], 'm', 'Toujours à plat : il ne fait jamais monter.'),
+      duree: fiche('Dash : durée', 0.17, [0.05, 0.6, 0.01], 's', 'Plus bas : il réapparaît plus vite.'),
+      sortie: fiche('Dash : vitesse à la sortie', 11.5, [3, 25, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
+      attente: fiche('Dash : temps entre deux', 0.26, [0.05, 2, 0.01], 's', 'Du départ de l’un au départ de l’autre.'),
+      traverse: fiche('Dash : murs traversés', 3.6, [0, 10, 0.1], 'm', 'Un mur plus épais l’arrête.'),
+    },
+  },
   camera: {
     titre: 'Caméra',
     fiches: {

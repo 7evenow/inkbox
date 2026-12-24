@@ -10,6 +10,10 @@ export interface Mouvement {
    * Une chute commencée avant est oubliée.
    */
   readonly tient?: true
+  /** Un pouvoir : il interrompt même un mouvement qui tient. */
+  readonly coupe?: true
+  /** Une prise ou un obstacle : il rend de l'encre. */
+  readonly rend?: true
   peutCommencer(jeu: Jeu): boolean
   commencer(jeu: Jeu): void
   /** Avance d'un pas. Renvoie le nom du mouvement suivant, ou null pour continuer. */

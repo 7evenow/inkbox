@@ -414,15 +414,18 @@ describe('la boucle', () => {
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
         if (tirage() < 0.025) jeu.demanderSaut()
+        if (tirage() < 0.015) jeu.demanderDash()
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > -0.4
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
         vus.add(jeu.mouvement)
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
-        const [vitesse, auMur] = [Math.hypot(corps.vitesse, corps.vy), jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)]
+        const vitesse = Math.hypot(corps.vitesse, corps.vy)
+        // Seul le dash passe à travers les murs.
+        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
-        if (!(vitesse < 30) || auMur || immobile > 120 || corps.y < -0.01) throw new Error(nom)
+        if (!(vitesse < 30) || auMur || immobile > 120 || (corps.x < 34 && corps.y < -0.01)) throw new Error(nom)
       })
     }
     expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])
