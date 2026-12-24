@@ -88,18 +88,36 @@ async function lancer(): Promise<void> {
 
   function agir(action: Action): boolean {
     if (!enJeu) return false
-    if (action === 'saut') jeu.demanderSaut()
-    else if (action === 'glisse') jeu.demanderGlisse()
-    else if (action === 'dash') jeu.demanderDash()
-    else if (action === 'fouet') jeu.demanderFouet()
-    else if (action === 'retour') jeu.revenir()
-    else if (action === 'capuche') {
-      perso.habiller({ capuche: !perso.tenue.capuche })
-      panneau.relire()
-    } else if (action === 'son') {
-      son.muet = !son.muet
-      panneau.relire()
-    } else if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
+    switch (action) {
+      case 'saut':
+        jeu.demanderSaut()
+        break
+      case 'glisse':
+        jeu.demanderGlisse()
+        break
+      case 'dash':
+        jeu.demanderDash()
+        break
+      case 'fouet':
+        jeu.demanderFouet()
+        break
+      // Seul le garder compte : voir `Demande`.
+      case 'encre':
+        break
+      case 'retour':
+        jeu.revenir()
+        break
+      case 'capuche':
+        perso.habiller({ capuche: !perso.tenue.capuche })
+        panneau.relire()
+        break
+      case 'son':
+        son.muet = !son.muet
+        panneau.relire()
+        break
+      case 'menu':
+        if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
+    }
     return true
   }
 
