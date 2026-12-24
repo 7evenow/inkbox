@@ -43,8 +43,9 @@ export function boucle(fresque: number): Partie {
     boite([RETOUR - 2.1, 5.4, 20], [0.7, 0.14, 15.1], 'corail'),
     boite([RETOUR + 2.1, 5.4, 20], [0.7, 0.14, 15.1], 'corail'),
     ...bloc(RETOUR, 9, LARGEUR, TOIT, 7),
-    ...muret(RETOUR, -3, 0.9, 0.35),
-    ...muret(RETOUR, -9.5, 1.15, 0.6),
+    // Assez loin du toit pour finir sa roulade avant.
+    ...muret(RETOUR, -7, 0.6, 0.35),
+    ...muret(RETOUR, -12.5, 1.15, 0.6),
   ]
 
   return {
@@ -66,8 +67,8 @@ export function boucle(fresque: number): Partie {
       mot('MUR À MUR', RETOUR, 0, 29.6, 0.9, 180),
       mot('ESPACE', RETOUR, 0, 28.2, 0.9, 180, 'corail'),
       fleche(RETOUR, TOIT, 7.4, 180),
-      mot('FRANCHIR', RETOUR, 0, 0.6, 0.9, 180),
-      fleche(9.5, 0, -16.5, -90),
+      mot('FRANCHIR', RETOUR, 0, -3.6, 0.9, 180),
+      fleche(9.5, 0, -18.5, -90),
     ],
   }
 }

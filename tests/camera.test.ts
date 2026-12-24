@@ -6,10 +6,11 @@ import { PAS } from '../src/simulation/horloge'
 import type { Solide } from '../src/simulation/terrain'
 import type { Ville } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
+import { faireLaBoucle } from './boucle'
 import { Robot, terrainVague } from './robots'
 
 const IMAGE = 2 * PAS
-const cacheLaVue = ({ element }: Solide) => !element.fin && element.role !== 'invisible'
+const cacheLaVue = ({ element: { fin, role } }: Solide) => !fin && role !== 'invisible' && role !== 'limite'
 
 /** Un robot filmé par la caméra du jeu, à 60 images par seconde. */
 class RobotFilme extends Robot {
@@ -57,8 +58,8 @@ describe('la caméra', () => {
       for (let i = 0; i < 60 * 30; i++, images++) {
         // Un joueur : il court devant lui, tourne la caméra, et vise le milieu quand un bord approche.
         if (i % 40 === 0) voulu = (tirage() - 0.5) * 2.4
-        const bord = Math.abs(vue.x) > 27 || vue.z < -17 || vue.z > 28
-        if (bord) voulu = borner(angleCourt(Math.atan2(-vue.x, 6 - vue.z) - camera.lacet) * 3, -2.5, 2.5)
+        const bord = Math.abs(vue.x) > 27 || vue.z < -17 || vue.z > 53
+        if (bord) voulu = borner(angleCourt(Math.atan2(-vue.x, 18 - vue.z) - camera.lacet) * 3, -2.5, 2.5)
         tourne += (voulu - tourne) * 0.12
         camera.regarder(tourne * IMAGE, 0)
         jeu.diriger(Math.sin(camera.lacet), Math.cos(camera.lacet))
@@ -70,10 +71,71 @@ describe('la caméra', () => {
 
         suite = robot.cache ? suite + 1 : 0
         if (robot.cache) cachees++
-        expect(suite, `robot ${numero} après ${i} images`).toBeLessThan(40)
+        expect(suite, `robot ${numero} après ${i} images`).toBeLessThan(20)
       }
     }
-    expect(cachees / images).toBeLessThan(0.01)
+    expect(cachees / images).toBeLessThan(0.005)
+  })
+
+  it('suit la boucle d’obstacles sans secousse', () => {
+    class RobotSuivi extends RobotFilme {
+      private aFilmer = false
+      private readonly avant = this.camera.oeil.position.clone()
+      private readonly vitesse = this.avant.clone().set(0, 0, 0)
+
+      override pas(): void {
+        this.vue.retenir(this.jeu)
+        super.pas()
+        this.aFilmer = !this.aFilmer
+        if (this.aFilmer) return
+        this.vue.placer(this.jeu, 1)
+        this.camera.avancer(this.vue, this.reglages, IMAGE)
+        const { position } = this.camera.oeil
+        const vitesse = position.clone().sub(this.avant).divideScalar(IMAGE)
+        // La première seconde, elle se met en place.
+        if (this.jeu.temps > 1) expect(vitesse.distanceTo(this.vitesse), `${this.jeu.mouvement} à ${this.jeu.temps.toFixed(2)} s`).toBeLessThan(6)
+        this.vitesse.copy(vitesse)
+        this.avant.copy(position)
+      }
+    }
+    faireLaBoucle(new RobotSuivi(salleEssai()), 1)
+  })
+
+  it('le long d’un mur, garde ses distances même quand le joueur tourne un peu la vue vers l’extérieur', () => {
+    for (const degres of [-20, 3, 10, 20, 30]) {
+      const robot = new RobotFilme(terrainVague({ forme: 'boite', x: 2, y: 0, z: 50, largeur: 2, hauteur: 8, profondeur: 200, matiere: 'mur' }))
+      robot.reglages.camera.retour = 0
+      robot.corps.placer(0.3, 0, 0, 0)
+      robot.corps.vz = 11
+      robot.jeu.diriger(0.2, 1)
+      robot.jeu.demanderSaut()
+      robot.jeu.ordres.sautGarde = true
+      robot.camera.lacet = (-degres / 180) * Math.PI
+      for (let i = 0; i < 60; i++) robot.image()
+      expect(robot.jeu.mouvement).toBe('course murale')
+      const { position } = robot.camera.oeil
+      expect(Math.hypot(position.x - robot.vue.x, position.z - robot.vue.z), `${degres}°`).toBeGreaterThan(4.5)
+      // La vue, elle, tourne exactement comme le joueur le demande.
+      const devant = robot.camera.oeil.getWorldDirection(position.clone())
+      expect(Math.atan2(devant.x, devant.z)).toBeCloseTo(robot.camera.lacet, 3)
+    }
+  })
+
+  it('ne se balance pas avec lui, pendu à une barre', () => {
+    const robot = new RobotFilme(terrainVague({ forme: 'barre', x: 0, y: 3, z: 6, longueur: 6, rayon: 0.05, matiere: 'encre' }))
+    robot.jeu.diriger(0, 1)
+    robot.corps.vz = 9
+    robot.jusqua(() => robot.corps.z > 2.6)
+    robot.jeu.demanderSaut()
+    robot.jeu.ordres.sautGarde = true
+    robot.jusqua(() => robot.jeu.mouvement === 'barre')
+    for (let i = 0; i < 60 * 3; i++) robot.image()
+    const avant = robot.camera.oeil.position.clone()
+    for (let i = 0; i < 60; i++) {
+      robot.image()
+      expect(robot.camera.oeil.position.distanceTo(avant)).toBeLessThan(0.1)
+    }
+    expect(robot.jeu.mouvement).toBe('barre')
   })
 
   it('ne tremble pas : sa vitesse change toujours en douceur', () => {

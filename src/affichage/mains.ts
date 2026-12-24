@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { borner, Ressort } from '../commun/maths'
 import type { Perso } from './perso'
+import type { FaceDeMur } from './vue'
 
 export type Cote = 'G' | 'D'
 
@@ -9,6 +10,9 @@ const ATTRAPE = 48
 const LACHE = 26
 /** Il peut passer d'une prise à une autre sans lâcher : la main s'y rend à cette vitesse. */
 const PASSAGE = 18
+/** Une main libre reste à cette distance d'un mur, et l'évite avec cette vivacité. */
+const DEVANT_LE_MUR = 0.03
+const EVITE = 40
 /** Une prise plus loin que ça de la précédente en est une autre. */
 const AUTRE_PRISE = 0.22
 /** Le creux de sa main, depuis le poignet : vers le bout des doigts, et vers l'intérieur. */
@@ -52,6 +56,8 @@ class Bras {
 /** Pose ses mains pile sur les prises, en pliant l'épaule et le coude. L'animation donne l'allure, ceci la précision. */
 export class Mains {
   private readonly bras: Record<Cote, Bras>
+  private mur: FaceDeMur = { x: 0, z: 0, nx: 0, nz: 1 }
+  private readonly evite = new Ressort()
 
   constructor(perso: Perso) {
     this.bras = { G: new Bras(perso, 'G'), D: new Bras(perso, 'D') }
@@ -78,13 +84,16 @@ export class Mains {
     this.bras[cote].normale.set(nx, 0, nz)
   }
 
-  /** À appeler une fois la pose choisie et le corps à sa place. */
-  avancer(dt: number): void {
+  /** À appeler une fois la pose choisie et le corps à sa place. `mur` : celui que ses mains ne doivent pas traverser. */
+  avancer(mur: FaceDeMur | null, dt: number): void {
+    if (mur) this.mur = mur
+    const evite = this.evite.avancer(mur ? 1 : 0, EVITE, dt)
     for (const bras of [this.bras.G, this.bras.D]) {
       const tient = bras.tient.avancer(bras.force, bras.force > bras.tient.valeur ? ATTRAPE : LACHE, dt)
       bras.reste.multiplyScalar(Math.exp(-PASSAGE * dt))
       if (tient > 0.01) placer(bras)
       else bras.reste.set(0, 0, 0)
+      ecarter(bras, this.mur, evite * (1 - Math.min(1, tient)))
     }
   }
 
@@ -114,6 +123,14 @@ function placer(bras: Bras): void {
   bras.change = false
   bras.ecart.copy(vers).add(bras.reste)
   plier(bras, main.add(bras.ecart))
+}
+
+/** Une main libre qui entre dans un mur est ramenée devant. */
+function ecarter(bras: Bras, { x, z, nx, nz }: FaceDeMur, force: number): void {
+  if (force < 0.01) return
+  main.copy(bras.creux).applyMatrix4(bras.poignet.matrixWorld)
+  const dedans = DEVANT_LE_MUR - (main.x - x) * nx - (main.z - z) * nz
+  if (dedans > 0) plier(bras, main.set(main.x + nx * dedans * force, main.y, main.z + nz * dedans * force))
 }
 
 /** Amène le creux de la main sur un point : le coude règle la distance, l'épaule la direction. */

@@ -5,9 +5,20 @@ import { vaRouler } from '../simulation/mouvements/roulade'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
+/** Ce que ses bras balaient autour de lui, et entre quelles hauteurs. */
+const PORTEE_DES_BRAS = 0.85
+const [BAS_DES_BRAS, HAUT_DES_BRAS] = [0.9, 1.3]
 /** Il tend les mains vers une barre à cette distance de ses épaules, qui sont à cette hauteur. */
 export const CHERCHE = 1.7
 const EPAULES = 1.3
+
+/** La face d'un mur : un de ses points, et la direction vers laquelle elle est tournée. */
+export interface FaceDeMur {
+  x: number
+  z: number
+  nx: number
+  nz: number
+}
 
 /**
  * Ce que l'image montre du jeu. Le jeu avance par pas réguliers ;
@@ -48,6 +59,8 @@ export class Vue {
   fait = 0
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
+  /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
+  murProche: FaceDeMur | null = null
 
   private avantX = 0
   private avantY = 0
@@ -97,6 +110,15 @@ export class Vue {
     this.montee = corps.auSol && corps.vitesse > 0.1 ? corps.vy / corps.vitesse : 0
     this.prevoir(jeu)
     this.barreVisee = corps.auSol ? null : this.chercherUneBarre(jeu)
+    this.murProche = this.chercherUnMur(jeu)
+  }
+
+  private chercherUnMur({ terrain }: Jeu): FaceDeMur | null {
+    const { x, y, z } = this
+    const mur = terrain.mur(x, z, PORTEE_DES_BRAS, y + HAUT_DES_BRAS, y + BAS_DES_BRAS, ({ element }) => !element.fin && element.role !== 'limite')
+    if (!mur || mur.coin) return null
+    const distance = PORTEE_DES_BRAS - mur.profondeur
+    return { x: x - mur.x * distance, z: z - mur.z * distance, nx: mur.x, nz: mur.z }
   }
 
   /** Quand touchera-t-il le sol, et comment ? Il s'y prépare un peu avant. */

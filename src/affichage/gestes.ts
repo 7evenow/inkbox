@@ -182,7 +182,7 @@ export class Gestes {
     this.tasser(vue, reglages, dt)
     this.basculer(dt)
     this.bascule.parent!.updateMatrixWorld(true)
-    this.mains.avancer(dt)
+    this.mains.avancer(vue.murProche, dt)
   }
 
   /** Le parkour a choisi la pose : la course reprendra du pied sur lequel il retombe. */

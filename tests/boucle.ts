@@ -74,9 +74,9 @@ export function faireLaBoucle(robot: Robot, nombre: number): Bilan {
       }
       jeu.diriger(0.35 * cote, -1)
     })
-    jusqua(() => corps.z < -9, () => vers(RETOUR, corps.z - 6))
-    jusqua(() => corps.x < 4, () => vers(3, -18))
-    jusqua(() => corps.z > -12, () => vers(0, corps.z + 5))
+    jusqua(() => corps.z < -13.5, () => vers(RETOUR, corps.z - 6))
+    jusqua(() => corps.x < 4, () => vers(3, -20))
+    jusqua(() => corps.z > -14, () => vers(0, corps.z + 5))
     bilan.tours.push(jeu.temps - depart)
   }
   return bilan
