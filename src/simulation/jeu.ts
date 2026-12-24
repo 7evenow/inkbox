@@ -5,6 +5,7 @@ import { hauteurLibre } from './abords'
 import { chercherQuelquUn } from './combat/attraper'
 import { Combat } from './combat/combat'
 import type { NomDeCoup } from './combat/coups'
+import type { Forme } from './combat/formes'
 import { Corps } from './corps'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
@@ -90,7 +91,9 @@ export type Evenement =
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
   /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
   | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
-  /** Lancé au fouet, un mannequin en renverse un autre. */
+  /** Son corps change : une lame, des tentacules, ou lui-même. */
+  | { nom: 'forme'; forme: Forme }
+  /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
   | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number }
@@ -313,6 +316,11 @@ export class Jeu {
   /** Un appui pour frapper : il attend la fin du coup en cours. Gardé, il envoie en l'air. */
   demanderFrappe(): void {
     this.combat.demander()
+  }
+
+  /** Un appui pour changer de forme : la suivante pousse aussitôt, sans l'arrêter. */
+  demanderForme(): void {
+    this.combat.formes.changer(this)
   }
 
   /** Un coup le touche, dans cette direction : il lui fait face, et recule. */

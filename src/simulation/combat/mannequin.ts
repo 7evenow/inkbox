@@ -108,6 +108,8 @@ export class Mannequin {
   trompe = false
   /** Un coup part vers lui : il lui fait face. */
   vise = false
+  /** Tenu au bout d'un tentacule, il se couche en arrière de cet angle, en radians. */
+  penche = 0
   /** Suspendu : à cette hauteur, et pendant ce temps. */
   private hauteur = 0
   private reste = 0
@@ -315,6 +317,7 @@ export class Mannequin {
     // Défait, il garde ce qu'il avait : écrasé au sol, ou éclaté contre un mur.
     if (etat !== 'défait') this.auSol = !this.enLAir
     this.depuis = 0
+    this.penche = 0
     if (etat === 'plaqué') this.contreUnMur = true
   }
 

@@ -77,6 +77,36 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     G: [{ quand: 0 }, { quand: 0.35, long: 1.1, raide: 20, poids: 0.2 }, { quand: 0.44, long: 1.35, raide: 20, plie: 0.2, crochet: 0.8, poids: 0.1, gerbe: 0.7 }, { quand: 0.6, long: 1.35, raide: 17, plie: 0.3, crochet: 0.8, poids: 0.2, gerbe: 0.6 }, { quand: 1 }],
   },
 
+  // En l'air, et quand il l'y envoie : les mêmes élans, plus courts. Le bras droit frappe ; pour le marteau, les deux.
+  Uppercut: {
+    D: [
+      { quand: 0 },
+      { quand: 0.2, long: 1.3, raide: 26, plie: 0, crochet: 0.8, poids: 0.2 },
+      { quand: 0.36, long: 0.15, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1 },
+      { quand: 0.5, long: 1.9, raide: 26, plie: 0, crochet: 0.4, poids: 0 },
+      { quand: 1 },
+    ],
+    G: [{ quand: 0 }, { quand: 0.45, long: 1.3, raide: 18, crochet: 1, poids: 0.2, gerbe: 0.4 }, { quand: 1 }],
+  },
+  'Air direct': {
+    D: [
+      { quand: 0 },
+      { quand: 0.17, long: 1.1, raide: 36, plie: 0, crochet: 2.4, poids: 0, vrille: 0.6 },
+      { quand: 0.3, long: 0.3, atteint: 1, raide: 50, plie: 0, crochet: 0, poids: 0, vrille: 1, front: 1 },
+      { quand: 0.5, long: 0.3, atteint: 1, raide: 50, plie: 0, crochet: 0, poids: 0, vrille: 0.6, front: 1, gerbe: 0.7 },
+      { quand: 0.75, long: 1.4, raide: 16, crochet: 1.4, poids: 0.2 },
+      { quand: 1 },
+    ],
+    G: [{ quand: 0 }, { quand: 0.35, long: 1.3, raide: 19, crochet: 0.9, poids: 0.1, gerbe: 0.5 }, { quand: 1 }],
+  },
+  Marteau: deuxBras([
+    { quand: 0 },
+    { quand: 0.28, long: 1.6, raide: 30, plie: 0, crochet: 0.4, poids: 0 },
+    { quand: 0.42, long: 0.2, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1 },
+    { quand: 0.55, long: 1.8, raide: 26, plie: 0, crochet: 0, poids: 0.4 },
+    { quand: 1 },
+  ]),
+
   // Il se jette sur lui, s'enroule, et tire comme une corde jusqu'à l'écraser au sol.
   Attrape: {
     D: [

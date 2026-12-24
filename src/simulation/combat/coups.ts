@@ -16,6 +16,12 @@ export type NomDeCoup =
   | 'Air direct'
   | 'Air pied'
   | 'Marteau'
+  | 'Lame taille'
+  | 'Lame revers'
+  | 'Lame fendoir'
+  | 'Fouette'
+  | 'Pique'
+  | 'Attrape'
 
 /** Ce qu'un coup fait à celui qui le reçoit. `pousse` et `monte` : sa vitesse, loin du perso et vers le haut, en m/s. */
 export type Effet =
@@ -30,25 +36,28 @@ export type Effet =
 
 export interface Coup {
   readonly nom: NomDeCoup
-  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py et animations_coups.py. */
+  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py, animations_coups.py et animations_formes.py. */
   readonly duree: number
   readonly touche: number
   /** À partir de là, le coup suivant peut partir. */
   readonly suite: number
-  /** Au moment où il touche : la distance entre eux, et de combien il est au-dessus de sa cible, en mètres. */
+  /** Au moment où il touche : la distance entre eux, et de combien il est au-dessus de sa cible, en mètres. `pres` : un coup qui porte aussi de plus près, jusque-là. */
   readonly distance: number
+  readonly pres?: number
   readonly dessus: number
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean
   readonly effet: Effet
+  /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. */
+  readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number }
 }
 
-const coup = (nom: NomDeCoup, duree: number, touche: number, suite: number, [distance, dessus]: readonly [number, number], arret: number, effet: Effet): Coup => ({
+export const coup = (nom: NomDeCoup, duree: number, touche: number, suite: number, [distance, dessus]: readonly [number, number], arret: number, effet: Effet): Coup => ({
   ...{ nom, duree, touche, suite, distance, dessus, arret, effet },
   fort: arret > 0.1,
 })
-const recule = (pousse: number, miroir = false): Effet => ({ genre: 'encaisse', miroir, pousse })
+export const recule = (pousse: number, miroir = false): Effet => ({ genre: 'encaisse', miroir, pousse })
 
 const DIRECT = coup('Direct', 0.46, 0.3, 0.8, [1.23, 0], 0.06, recule(1.6))
 const CROCHET = coup('Crochet', 0.5, 0.32, 0.8, [0.99, 0], 0.06, recule(1.6, true))
@@ -77,7 +86,8 @@ export const FINS: readonly Coup[] = [
 ]
 /** Pour finir, quand un mur est derrière l'autre, quand ils sont plusieurs autour de lui, et avec le fouet. */
 export const REPOUSSE = coup('Repousse', 0.66, 0.36, 0.88, [1.3, 0], 0.11, { genre: 'projette', plie: true, pousse: 12, monte: 2.4 })
-export const BALAYAGE = coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0], 0.12, { genre: 'fauche', pousse: 2.2 })
+/** Sa jambe fait tout le tour : ceux qui sont autour de lui tombent tous. */
+export const BALAYAGE: Coup = { ...coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0], 0.12, { genre: 'fauche', pousse: 2.2 }), zone: { rayon: 2.3, angle: Math.PI, cote: 0 } }
 export const LASSO = coup('Lasso', 1.16, 0.74, 0.86, [2.4, 0], 0, { genre: 'projette', plie: true, pousse: 17, monte: 0 })
 
 /** Touche gardée : il l'envoie en l'air, et monte avec lui. */
@@ -89,5 +99,5 @@ export const EN_LAIR: readonly Coup[] = [
   coup('Marteau', 0.6, 0.42, 0.74, [0.68, 0.65], 0.14, { genre: 'projette', plie: false, pousse: 2.5, monte: -19 }),
 ]
 
-/** Tous, pour leur donner une image. */
+/** Tous ceux de sa forme normale, pour leur donner une image. */
 export const COUPS: readonly Coup[] = [...new Set([...SUITES.flat(), GENOU_SAUTE, COUDE, ...FINS, REPOUSSE, BALAYAGE, LASSO, UPPERCUT, ...EN_LAIR])]

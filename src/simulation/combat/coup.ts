@@ -1,8 +1,9 @@
-import { approcher, palier } from '../../commun/maths'
+import { angleCourt, approcher, borner, palier } from '../../commun/maths'
 import { MARCHE, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
+import { libre } from './combat'
 import { APPUI, BALAYAGE, COUDE, type Coup, GENOU, UPPERCUT } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
@@ -25,8 +26,6 @@ const MONTE = 2.1
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
 const SUR_PLACE = [GENOU, BALAYAGE]
-/** Le balayage touche tous ceux qui sont à cette distance. En mètres. */
-const AUTOUR = 2.3
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
 
@@ -53,11 +52,12 @@ export const coup: Mouvement = {
     const loin = Math.hypot(ex, ez)
     const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
     const choisi = combat.enchainement.choisir(jeu, cible, garde)
-    const chemin = cible ? Math.hypot(Math.max(0, loin - choisi.distance), cible.y - y) : 0
+    const distance = borner(loin, choisi.pres ?? choisi.distance, choisi.distance)
+    const chemin = cible ? Math.hypot(Math.max(0, loin - distance), cible.y - y) : 0
     const approche = Math.max(choisi.duree * choisi.touche, chemin / jeu.reglages.combat.elan)
     combat.demande = 0
     if (garde) combat.depuisAppui = Infinity
-    combat.frappe = { coup: choisi, cible, dx, dz, y, approche, porte: combat.repose, place: 0, touche: false, pare: false, arret: 0 }
+    combat.frappe = { coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, place: 0, touche: false, pare: false, arret: 0 }
     combat.repose = false
     if (cible) prevenir(jeu, cible, choisi)
     // Il arrive de dos : l'animation part déjà tournée.
@@ -135,11 +135,11 @@ function versOu({ ordres, corps }: Jeu): [number, number] {
 function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   const { corps, terrain, combat, reglages } = jeu
   const { x, y, z } = corps
-  const { dx, dz, coup: geste, place } = combat.frappe
+  const { dx, dz, coup: geste, place, distance } = combat.frappe
   // La part de ce qu'il lui reste à faire : un mur contourné en chemin ne le fait pas sauter d'un coup.
   const deja = palier(0, 1, avant / geste.touche)
   const part = deja < 1 ? (palier(0, 1, place / geste.touche) - deja) / (1 - deja) : 1
-  const [butX, butZ] = [cible.x - dx * geste.distance, cible.z - dz * geste.distance]
+  const [butX, butZ] = [cible.x - dx * distance, cible.z - dz * distance]
   // Il peut retomber pendant qu'il le rejoint : le perso ne le suit pas sous le sol.
   const sol = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur
   const butY = cible.enLAir ? Math.max(cible.y + geste.dessus, sol ?? -Infinity) : (sol ?? cible.y)
@@ -156,7 +156,7 @@ function toucher(jeu: Jeu): void {
   let { cible } = frappe
   frappe.touche = true
   frappe.y = corps.y
-  if (cible && Math.hypot(cible.x - corps.x, cible.z - corps.z) > geste.distance + MANQUE) {
+  if (cible && Math.hypot(cible.x - corps.x, cible.z - corps.z) > frappe.distance + MANQUE) {
     cible.vise = false
     cible = frappe.cible = null
   }
@@ -167,13 +167,11 @@ function toucher(jeu: Jeu): void {
   combat.repose = true
   combat.menace.reveiller(jeu)
   frappe.arret = (geste.arret * reglages.combat.arret) / 100
-  // Sa garde arrête tout, sauf le coup gardé, qui l'ouvre, et une jambe au ras du sol.
-  frappe.pare = cible.etat === 'couvert' && geste !== BALAYAGE
-  if (frappe.pare) {
-    cible.parer(dx, dz, frappe.arret, geste === UPPERCUT)
-    combat.enchainement.recommencer()
-  } else if (geste === BALAYAGE) faucher(jeu, frappe.arret)
-  else cible.recevoir(geste.effet, dx, dz, frappe.arret, reglages.combat.suspension)
+  frappe.pare = pareCeCoup(cible, geste)
+  if (frappe.pare) combat.enchainement.recommencer()
+  else combat.formes.nourrir(jeu)
+  porterA(jeu, cible, dx, dz)
+  if (geste.zone) balayer(jeu, cible, geste.zone)
   corps.filer(Math.atan2(dx, dz), 0)
   corps.vy = 0
   corps.sortirDesMurs(terrain)
@@ -188,13 +186,27 @@ function toucher(jeu: Jeu): void {
   else jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, dx, dz })
 }
 
-/** Sa jambe fait tout le tour : ceux qui sont autour de lui tombent tous. */
-function faucher({ combat, corps, reglages }: Jeu, arret: number): void {
-  for (const mannequin of combat.mannequins) {
-    const [ex, ez] = [mannequin.x - corps.x, mannequin.z - corps.z]
+/** Sa garde arrête tout, sauf le coup gardé, qui l'ouvre, et une jambe au ras du sol. */
+const pareCeCoup = ({ etat }: Mannequin, geste: Coup): boolean => etat === 'couvert' && geste !== BALAYAGE
+
+/** Le coup arrive sur lui dans cette direction : il le pare, ou l'encaisse. */
+function porterA({ combat: { frappe: { coup: geste, arret } }, reglages }: Jeu, mannequin: Mannequin, dx: number, dz: number): void {
+  if (pareCeCoup(mannequin, geste)) return mannequin.parer(dx, dz, arret, geste === UPPERCUT)
+  const cote = geste.zone?.cote ?? 0
+  const loin = Math.hypot(1, cote)
+  mannequin.recevoir(geste.effet, (dx + dz * cote) / loin, (dz - dx * cote) / loin, arret, reglages.combat.suspension)
+}
+
+/** Un grand geste touche aussi les autres. */
+function balayer(jeu: Jeu, cible: Mannequin, { rayon, angle }: NonNullable<Coup['zone']>): void {
+  const { combat, corps } = jeu
+  const devant = Math.atan2(combat.frappe.dx, combat.frappe.dz)
+  for (const autre of combat.mannequins) {
+    const [ex, ez] = [autre.x - corps.x, autre.z - corps.z]
     const loin = Math.hypot(ex, ez) || 1
-    if (!mannequin.surSesPieds || loin > AUTOUR || Math.abs(mannequin.y - corps.y) > 1) continue
-    mannequin.recevoir(BALAYAGE.effet, ex / loin, ez / loin, arret, reglages.combat.suspension)
+    if (autre === cible || !autre.surSesPieds || loin > rayon || Math.abs(autre.y - corps.y) > 1 || Math.abs(angleCourt(Math.atan2(ex, ez) - devant)) > angle || !libre(jeu, autre)) continue
+    porterA(jeu, autre, ex / loin, ez / loin)
+    jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin })
   }
 }
 

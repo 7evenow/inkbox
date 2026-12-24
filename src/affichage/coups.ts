@@ -5,6 +5,7 @@ import type { Main } from './bras'
 import type { Camera } from './camera'
 import { Eclat } from './eclat'
 import { Flash } from './flash'
+import type { Metamorphose } from './formes/metamorphose'
 import type { Gouttes } from './gouttes'
 import type { JambesDEncre } from './jambes'
 import type { Manches } from './manches'
@@ -21,6 +22,8 @@ const MEMBRES = {
   coude: ['avantbras', 'bras', 0.03],
   pied: ['pied', 'mollet', 0.02],
   genou: ['mollet', 'cuisse', 0.03],
+  /** Sa lame, ou le bout de ses tentacules : voir `Metamorphose`. */
+  forme: ['main', 'avantbras', 0.08],
 } as const
 type Membre = keyof typeof MEMBRES
 /** Ces coups se donnent des deux mains. */
@@ -35,6 +38,8 @@ const DUREE_DE_GERBE = 0.34
 const POITRINE = 1.15
 /** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
+/** Sa lame laisse un trait au moins aussi large. Le fendoir s'enfonce dans le sol. */
+const [LARGE_COMME_LA_LAME, DANS_LE_SOL] = [1.8, 'Lame fendoir']
 /** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
 const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 
@@ -66,6 +71,13 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
   Marteau: { membre: 'main', cote: 'D', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
+  'Lame taille': { membre: 'forme', cote: 'D', trait: [0.24, 0.62], large: 2.6, sens: [0.8, 0.1, 0.7] },
+  'Lame revers': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 2.6, sens: [-0.8, 0.5, 0.8] },
+  'Lame fendoir': { membre: 'forme', cote: 'D', trait: [0.3, 0.6], large: 2.6, sens: [0, -1, 0.3] },
+  Fouette: { membre: 'forme', cote: 'D', trait: [0.4, 0.66], large: 0.32, sens: [1, 0.35, 0.3] },
+  Pique: { membre: 'forme', cote: 'D', trait: [0.36, 0.44], large: 0.32, sens: [0, 0.15, 1] },
+  // C'est celui qu'il tient qui laisse une trace.
+  Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
 }
 
 /** Un trait de pinceau suit le poing ou le pied qui frappe. Quand il touche : un éclair, une gerbe d'encre, et l'image qui tremble. */
@@ -83,6 +95,7 @@ export class EffetDesCoups {
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
     private readonly jambes: JambesDEncre,
+    private readonly metamorphose: Metamorphose,
   ) {
     this.flash = new Flash(rendu)
     this.sillage = new Sillage(rendu)
@@ -169,15 +182,15 @@ export class EffetDesCoups {
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'esquive') return this.peindreLEsquive(vue, dt)
-    if (mouvement !== 'coup' && mouvement !== 'lasso') return this.sillage.avancer(null, LONG, 0, dt)
+    if (!['coup', 'lasso', 'écrasement'].includes(mouvement)) return this.sillage.avancer(null, LONG, 0, dt)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     if (membre === 'pied' || membre === 'genou') this.jambes.couvrir(SUR_LA_JAMBE)
     const mains: readonly Main[] = DES_DEUX_MAINS.includes(nom) ? ['G', 'D'] : membre === 'main' || membre === 'coude' ? [cote] : []
     for (const main of mains) this.manches.couvrir(main, SUR_LE_BRAS)
     const trace = place > debut && place < fin
-    if (trace) this.suivre(nom)
+    const enLame = trace && this.suivre(nom) && vue.forme === 'lame'
     if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
-    this.sillage.avancer(trace ? BOUT : null, LONG, large, dt)
+    this.sillage.avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt)
   }
 
   /** Ses mains et ses jambes se couvrent d'encre, et un pied dessine toute sa figure. */
@@ -190,10 +203,12 @@ export class EffetDesCoups {
     this.sillage.avancer(trace ? BOUT : null, LONG, LARGE, dt)
   }
 
-  /** Le bout du membre qui frappe, et sa direction. */
-  private suivre(nom: NomDeCoup): void {
+  /** Le bout du membre qui frappe, et sa direction. Vrai si c'est sa lame ou ses tentacules. */
+  private suivre(nom: NomDeCoup): boolean {
     const { membre, cote } = DESSINS[nom]
+    if ((membre === 'forme' || (membre === 'main' && cote === 'D')) && this.metamorphose.prendre(BOUT, LONG)) return true
     this.prendre(membre, cote)
+    return false
   }
 
   private prendre(membre: Membre, cote: 'G' | 'D'): void {
@@ -203,15 +218,25 @@ export class EffetDesCoups {
     BOUT.addScaledVector(LONG, depasse)
   }
 
-  private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, { y }: Vue): void {
+  private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, { y, frappe, mannequins }: Vue): void {
     const [gauche, haut, devant] = DESSINS[coup].sens
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
-    this.suivre(coup)
+    const touche = mannequins[frappe.cible]
+    // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
+    if (this.suivre(coup) && touche) {
+      if (coup === DANS_LE_SOL) this.fendreLeSol(y)
+      BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
+    }
     this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)
     for (let i = 0; i < (fort ? 8 : 4); i++) this.gouttes.semer(ou, [SENS.x * 6, SENS.y * 5 + 1, SENS.z * 6], y)
+  }
+
+  private fendreLeSol(sol: number): void {
+    this.jaillir(OU.set(BOUT.x, sol + 0.02, BOUT.z), EN_HAUT, 0.9)
+    this.gouttes.tacher([BOUT.x, sol + 0.02, BOUT.z], EN_L_AIR, 14)
   }
 
   private jaillir(ou: THREE.Vector3, sens: THREE.Vector3, taille: number, duree?: number): void {

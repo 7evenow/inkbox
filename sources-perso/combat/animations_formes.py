@@ -39,6 +39,10 @@ def clips():
         (.55, plus(g, depl=[8, 0, -4], bassin=[1, 1, 0], torse=[-1, 0, -2], tete=[0, -1, 2], brasD=[3, -2, 0], brasG=[-4, 2, 0])),
         (.8, plus(g, depl=[4, -2, 6], bassin=[-2, 0, -2], torse=[-2, 0, -3], tete=[3, 0, 4], brasD=[5, 0, 0], brasG=[-2, 0, 0], coudeG=-4))], True, 1)
 
+    # En courant ou en l'air, seuls ses bras viennent d'ici : la lame file derrière lui, la pointe basse
+    c = pose(g, brasD=[58, 36, 0], coudeD=10, epauleD=[-12, 6])
+    ajout("Lame en course", .62, [(0, c), (.25, plus(c, brasD=[-7, 3, 0], coudeD=4)), (.5, plus(c, brasD=[2, -3, 0])), (.75, plus(c, brasD=[-6, -2, 0], coudeD=5))], True)
+
     # Il serre son poing contre lui, puis jette le bras sur le côté, vers le bas : la lame en jaillit, déjà dans le bon sens
     ouvre = pose(depl=[-18, 10, -64], bassin=[2, 6, -22], dos=[-4, 4, -4], torse=[-6, 8, -14], tete=[-10, -8, 12], poing=1,
                  pasG=[92, 120, 68], planteG=[0, 12, 0], pasD=[104, -100, 68], planteD=[0, 44, 0],
@@ -110,6 +114,10 @@ def clips():
         (.25, plus(g, depl=[8, 0, -12], bassin=[2, 2, 3], torse=[2, 1, 4], tete=[-3, -2, -5], brasG=[-6, 5, 0], brasD=[5, -3, 0], coudeG=6)),
         (.5, plus(g, depl=[0, 4, 4], bassin=[-2], torse=[-3], tete=[4], bras=[4, 4, 0])),
         (.75, plus(g, depl=[-8, 0, -10], bassin=[2, -2, -3], torse=[2, -1, -4], tete=[-3, 2, 5], brasG=[5, -3, 0], brasD=[-6, 5, 0], coudeD=6))], True, 1)
+
+    # En courant ou en l'air, ses bras partent en arrière, et elles flottent derrière lui
+    c = pose(g, bras=[40, 42, 0], coude=10, epaule=[-10, 10])
+    ajout("Tentacules en course", .62, [(0, c), (.25, plus(c, brasG=[-10, 4, 0], brasD=[8, 0, 0])), (.5, c), (.75, plus(c, brasG=[8, 0, 0], brasD=[-10, 4, 0]))], True)
 
     # Il se referme sur ses bras, l'encre y bout ; elles crèvent d'un coup, le cambrent, montent très haut, et il les abat au sol
     serre = pose(depl=[0, 40, -214], bassin=[40, 0, -4], dos=[22], torse=[28, 0, 6], tete=[-2, 0, -6], poing=1, pasG=[92, 96, 68], planteG=[0, 18, 0], pasD=[92, -80, 88], planteD=[22, 26, 0],

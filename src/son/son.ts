@@ -12,7 +12,9 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau']
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame fendoir', 'Attrape']
+const A_LA_LAME: readonly string[] = ['Lame taille', 'Lame revers', 'Lame fendoir']
+const AU_TENTACULE: readonly string[] = ['Fouette', 'Pique', 'Attrape']
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
@@ -118,10 +120,33 @@ export class Son {
       case 'coup':
         // Le poing ou la jambe fend l'air.
         atelier.souffle({ de: 700, vers: GRANDS_GESTES.includes(evenement.coup) ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
+        // La lame siffle, longue et fine. Les tentacules se tendent dans un grincement mouillé.
+        if (A_LA_LAME.includes(evenement.coup)) atelier.souffle({ de: 1500, vers: 5200, duree: 0.24, force: 0.55, finesse: 1.4, retard: 0.06 })
+        if (AU_TENTACULE.includes(evenement.coup)) {
+          atelier.note({ de: 90, vers: 210, duree: 0.24, force: 0.16, onde: 'triangle' })
+          atelier.souffle({ de: 380, vers: 2600, duree: 0.34, force: 0.5, finesse: 0.8 })
+        }
+        break
+      case 'forme':
+        // L'encre bout, puis la lame se tend d'un trait clair, ou les tentacules éclosent. Rentrées, elles s'aspirent.
+        if (evenement.forme === 'normale') {
+          atelier.souffle({ de: 2400, vers: 300, duree: 0.24, force: 0.5, finesse: 0.8 })
+          atelier.note({ de: 300, vers: 110, duree: 0.14, force: 0.16 })
+          break
+        }
+        atelier.note({ de: 70, vers: 150, duree: 0.24, force: 0.36 })
+        atelier.souffle({ de: 300, vers: 2800, duree: 0.26, force: 0.7, finesse: 0.7 })
+        if (evenement.forme === 'lame') {
+          atelier.souffle({ de: 2600, vers: 6200, duree: 0.2, force: 0.5, finesse: 1.6, retard: 0.12 })
+          atelier.note({ de: 1480, vers: 1660, duree: 0.3, force: 0.06, onde: 'triangle', retard: 0.14 })
+        } else for (const [retard, de] of [[0.08, 180], [0.14, 240], [0.21, 320]] as const) atelier.note({ de, vers: de * 1.8, duree: 0.08, force: 0.14, retard })
         break
       case 'touché': {
         // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
-        const { fort } = evenement
+        const { fort, coup } = evenement
+        // La lame tranche net. Le bout du fouet claque avant le choc.
+        if (A_LA_LAME.includes(coup)) atelier.souffle({ de: 6200, vers: 2400, duree: 0.09, force: 0.8, finesse: 1.2 })
+        if (AU_TENTACULE.includes(coup)) atelier.souffle({ de: 4200, vers: 1400, duree: 0.045, force: 1, finesse: 0.7 })
         atelier.note({ de: fort ? 170 : 220, vers: fort ? 38 : 70, duree: fort ? 0.24 : 0.1, force: fort ? 0.55 : 0.36 })
         atelier.souffle({ de: atelier.entre(2600, 3400), vers: 700, duree: fort ? 0.09 : 0.06, force: fort ? 1 : 0.8, finesse: 0.7 })
         atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })

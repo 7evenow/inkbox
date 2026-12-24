@@ -4,13 +4,14 @@ import type { Jeu } from '../jeu'
 import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Esquive, sansEsquive } from './esquive'
+import { Formes } from './formes'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
-const ATTENDENT = ['coup', 'lasso', 'esquive', 'encaisser']
+const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
 /** Ceux où il frappe : son enchaînement continue. */
-const EN_FRAPPANT = ['coup', 'lasso']
+const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
 /** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
 const [TORSE, ECART_MAX] = [1, 5]
@@ -20,6 +21,8 @@ const [DE_TRAVERS, LE_MEME, SONNE] = [3, 3, 5]
 const [AILLEURS, CONTRE_LUI] = [1.1, 1.6]
 /** L'écart que deux mannequins gardent entre eux, en mètres. */
 const ENTRE_EUX = 1.1
+/** Un autre à cette distance de celui qu'il finit : le même coup les emporte ensemble. */
+const AUTOUR = 1.9
 /** Lancé au fouet, un mannequin emporte ceux qu'il touche à cette distance. Ils partent à cette vitesse, vers l'avant et vers le haut, et tout s'arrête un instant. */
 const HEURTE = 0.9
 const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 }
@@ -34,6 +37,8 @@ export interface Frappe {
   dz: number
   /** La hauteur d'où il est parti, puis celle où il a touché. */
   y: number
+  /** À quelle distance de sa cible il doit être quand ça touche, en mètres. */
+  distance: number
   /** Le temps qu'il met à l'atteindre, et où en est son geste, de 0 à 1. */
   approche: number
   /** Il n'avait pas encore frappé dans le vide depuis le sol : l'air le porte. */
@@ -45,7 +50,7 @@ export interface Frappe {
   arret: number
 }
 
-const sansFrappe = (): Frappe => ({ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, approche: 0, porte: false, place: 1, touche: true, pare: false, arret: 0 })
+const sansFrappe = (): Frappe => ({ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false, place: 1, touche: true, pare: false, arret: 0 })
 
 /** Tout ce qui sert à se battre : les mannequins, le coup en cours, et celui qui vient après. */
 export class Combat {
@@ -59,6 +64,7 @@ export class Combat {
   demande = 0
   depuisAppui = Infinity
   readonly enchainement = new Enchainement()
+  readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
   esquive: Esquive = sansEsquive()
   readonly menace = new Menace()
@@ -77,6 +83,7 @@ export class Combat {
   revenir(): void {
     this.demande = 0
     this.depuisAppui = Infinity
+    this.formes.revenir()
     this.enchainement.revenir()
     this.frappe = sansFrappe()
     this.prise = null
@@ -88,7 +95,9 @@ export class Combat {
   avancer(jeu: Jeu, dt: number): void {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
-    this.enchainement.depuis = EN_FRAPPANT.includes(jeu.mouvement) ? 0 : this.enchainement.depuis + dt
+    const frappe = EN_FRAPPANT.includes(jeu.mouvement)
+    this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
+    this.formes.avancer(jeu, frappe, dt)
     if (jeu.corps.auSol) this.repose = true
     const { retour } = jeu.reglages.combat
     this.mannequins.forEach((mannequin) => {
@@ -135,6 +144,11 @@ export class Combat {
         autre.z += ez * pousse
       }
     })
+  }
+
+  /** Quelqu'un d'autre se tient tout près de celui-là. */
+  entoure(cible: Mannequin): boolean {
+    return this.mannequins.some((autre) => autre !== cible && autre.surSesPieds && Math.hypot(autre.x - cible.x, autre.y - cible.y, autre.z - cible.z) < AUTOUR)
   }
 
   /** Le mannequin vers lequel il se jette : le plus proche, là où il pousse, sinon là où regarde le joueur. */

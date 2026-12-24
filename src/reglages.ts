@@ -169,6 +169,14 @@ export const FICHES = {
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
     },
   },
+  formes: {
+    titre: 'Formes',
+    fiches: {
+      cout: fiche('Encre pour se transformer', 1, [0, 9, 1], '', 'En gouttes. Passer de la lame aux tentacules ne coûte rien.'),
+      duree: fiche('Durée d’une forme', 14, [0, 60, 1], 's', 'Ensuite, il redevient lui-même. À 0 : elle ne s’use jamais.'),
+      rendue: fiche('Rendue par un coup', 3, [0, 20, 0.5], 's', 'Chaque coup qui touche la fait durer.'),
+    },
+  },
   camera: {
     titre: 'Caméra',
     fiches: {

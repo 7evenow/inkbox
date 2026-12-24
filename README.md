@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le combat**, troisième étape : une quinzaine de coups, choisis selon la situation, et trois mannequins d'encre qui se couvrent et ripostent. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le combat**, troisième étape : une quinzaine de coups, choisis selon la situation, des bras qui deviennent lame ou tentacules, et trois mannequins d'encre qui se couvrent et ripostent. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -25,7 +25,8 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
 | Frapper ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
 | Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB |
-| Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
+| Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB |
+| Changer de forme : lame, tentacules, puis lui-même | A | Bouton Forme | Y |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
 | Rail d'encre, tant qu'on le garde ; Espace pour en sauter | F | Bouton Rail | LT |
 | Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
@@ -76,6 +77,15 @@ Le combat. Les mannequins sont à gauche du départ :
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
+Ses formes. Une goutte pour se transformer ; passer de la lame aux tentacules ne coûte rien. Une forme dure 14 s, et chaque coup qui touche lui en rend 3 : la barre violette sous les gouttes le montre. Les touches pour frapper ne changent pas :
+
+| Forme | Les deux premiers appuis | La fin |
+| --- | --- | --- |
+| Lame | Il fauche de droite à gauche, puis de gauche à droite, et touche tous ceux qui sont devant lui | Il l'abat sur l'adversaire. Entouré, il les envoie tous au loin |
+| Tentacules | Un coup de fouet large, puis une pique qui traverse. De loin, la pique part d'abord : 7 m, sans avancer | Il attrape l'adversaire, le soulève par-dessus lui et l'écrase au sol ; le choc emporte les voisins. Entouré, un coup de fouet les emporte tous |
+
+Dès que ses mains servent à grimper, à se balancer ou à un autre pouvoir, la forme rentre dans sa manche, puis ressort.
+
 Les pouvoirs. Le dash et le rail coûtent de l'encre :
 
 | Pouvoir | Prix | Ce que ça donne |
@@ -105,7 +115,7 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir, le combat
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins, formes
   son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran
@@ -135,7 +145,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
 4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre, le rail d'encre et le vol plané.
-5. **Le combat** : trois mannequins d'encre, l'esquive, puis de vrais adversaires.
+5. **Le combat** : trois mannequins d'encre, l'esquive, la lame et les tentacules, puis de vrais adversaires.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.
