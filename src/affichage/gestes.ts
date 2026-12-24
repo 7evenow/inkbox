@@ -62,8 +62,8 @@ const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 
 /** Dans l'animation du dash : le moment où il est à plat. Et le temps qu'il met à se redresser en sortant, en secondes. */
 const DASH = { plat: 0.5, duree: 0.24 }
-/** La course d'encre : ses jambes vont plus vite, puis ralentissent quand il s'envole. */
-const EN_ENCRE = { nom: 'Course encre', cadence: 1.45, enLAir: 0.4 }
+/** La course d'encre : ses jambes vont plus vite. */
+const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -215,7 +215,7 @@ export class Gestes {
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (enParkour) this.suivreLeParkour()
-    else if (vue.liquide && vue.mouvement !== 'glissade') this.couler(vue, reglages, dt)
+    else if (vue.liquide && (vue.auSol || vue.surUnMur) && vue.mouvement !== 'glissade') this.couler(vue, reglages, dt)
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
     else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
@@ -255,21 +255,16 @@ export class Gestes {
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
-  /** En encre, il court couché sur sa vitesse, au sol, sur un mur et jusque dans les airs. */
+  /** En encre, il court couché sur sa vitesse, juste avant de fondre dans la masse et juste après en être sorti. */
   private couler(vue: Vue, reglages: Reglages, dt: number): void {
-    const { nom, cadence, enLAir } = EN_ENCRE
+    const { nom, cadence } = EN_ENCRE
     const piste = this.piste(nom)
-    const porte = vue.auSol || vue.surUnMur
     this.vole = false
     this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
-    const rythme = porte ? Math.min(reglages.perso.cadence, Math.hypot(vue.vitesse, vue.vy) / this.infos[nom]!.vitesse) : enLAir
-    const avant = this.phase
-    this.phase = (avant + (cadence * rythme * dt) / piste.duree) % 1
-    this.pose = porte && Math.floor(avant * 2) !== Math.floor(this.phase * 2)
+    const rythme = Math.min(reglages.perso.cadence, Math.hypot(vue.vitesse, vue.vy) / this.infos[nom]!.vitesse)
+    this.phase = (this.phase + (cadence * rythme * dt) / piste.duree) % 1
     piste.but = 1
     piste.place = this.phase
-    // Un second saut garde sa figure.
-    if (!porte) this.tourner(dt)
   }
 
   private courir(vue: Vue, reglages: Reglages, dt: number): void {

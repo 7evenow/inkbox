@@ -162,6 +162,15 @@ export class Son {
     this.appui(palier(0.5, 12, vitesse))
   }
 
+  /** La masse d'encre rebondit : un choc mou, puis ça gicle. */
+  eclabousser(force: number): void {
+    const { atelier } = this
+    if (!atelier || this.pas === 0) return
+    const dose = (0.3 + 0.7 * force) * this.pas
+    atelier.note({ de: atelier.entre(120, 145), vers: 52, duree: 0.1, force: 0.26 * dose })
+    atelier.souffle({ de: atelier.entre(1300, 1700), vers: 420, duree: 0.13, force: 0.5 * dose, finesse: 0.8 })
+  }
+
   /** À appeler à chaque image : le vent et le frottement suivent la vitesse. */
   suivre(vue: Vue, { son }: Reglages): void {
     const { atelier } = this

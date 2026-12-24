@@ -4,6 +4,9 @@
 in float matiere;
 in float numero;
 
+uniform vec4 uMasse;  // le cœur de la masse d'encre, et de 0 à 1 à quel point il s'y est fondu
+uniform float uPieds;
+
 out vec3 vPosition;
 out vec3 vNormale;
 out vec3 vVersOeil;
@@ -16,6 +19,11 @@ void main() {
   #include <skinnormal_vertex>
   vec3 transformed = position;
   #include <skinning_vertex>
+  if (uMasse.w > 0.) {
+    // Il coule dans la masse, les pieds d'abord, la tête en dernier.
+    float haut = clamp((transformed.y - uPieds) / 1.8, 0., 1.);
+    transformed = mix(transformed, uMasse.xyz, smoothstep(haut * .45, haut * .45 + .5, uMasse.w));
+  }
   vPosition = transformed;
   vNormale = objectNormal;
   vVersOeil = cameraPosition - transformed;

@@ -9,6 +9,7 @@ import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
+import { palier } from './commun/maths'
 import type { Reglages } from './reglages'
 import { Horloge } from './simulation/horloge'
 import { type Evenement, Jeu } from './simulation/jeu'
@@ -53,7 +54,7 @@ export class Partie {
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
-    this.course = new EffetDeLaCourse(this.rendu, this.gouttes)
+    this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -107,6 +108,7 @@ export class Partie {
     gestes.avancer(vue, reglages, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
+    if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)
       son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)

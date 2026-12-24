@@ -12,7 +12,6 @@ out vec4 couleur;
 
 void main() {
   fondre(vPosition);
-  seCacher(vPosition);
   vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1. : -1.);
   float l = dot(n, uSoleil);
   float debut = uReglage[vMatiere].x;

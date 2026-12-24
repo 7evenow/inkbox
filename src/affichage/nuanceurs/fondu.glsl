@@ -3,7 +3,6 @@
 uniform float uNoirceur;  // 0 : ses couleurs, 1 : tout en encre
 uniform float uVide;      // 0 : entier, 1 : disparu
 uniform vec3 uSens;
-uniform float uPeint;     // 1 : il n'est plus qu'une vague d'encre, dessinée à part
 
 float hacherFilet(vec3 p) {
   p = fract(p * vec3(.1031, .1030, .0973));
@@ -27,11 +26,6 @@ float filet(vec3 p) {
 /** Troue ce qui a déjà disparu. */
 void fondre(vec3 p) {
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
-}
-
-/** Son corps laisse la place à sa vague. Son ombre, elle, court toujours. */
-void seCacher(vec3 p) {
-  if (uPeint > 0. && filet(p) < uPeint * 1.02) discard;
 }
 
 /** L'encre recouvre ses couleurs, puis s'en va par taches. */
