@@ -4,10 +4,11 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-if21ig`, pull request 6 (« Le fouet, la course d'encre et la manette »), pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
-- Partir de cette branche, pas de `main`. Ne fusionner que si Théo le dit.
+- **Dernière version** : branche `claude/project-thread-deofin`, reprise de `claude/project-thread-if21ig` (même jeu, seule cette passation change). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
-- Version jouable en ligne : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai (publique). Elle appartient au compte de Théo utilisé jusqu'ici : un autre compte ne peut sans doute pas la mettre à jour et devra publier la sienne.
+- Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
+- L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur un autre compte et ne peut plus être mise à jour d'ici.
 
 ## Lancer, tester, publier
 
@@ -110,7 +111,9 @@ Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert)
 
 ## Jamais vérifié
 
-La fluidité sur une vraie machine (surtout l'encre liquide), les sons à l'oreille, une vraie manette côté Claude, la course d'encre dans un couloir étroit.
+La fluidité sur une vraie machine (surtout l'encre liquide), les sons à l'oreille, une vraie manette côté Claude, l'image et la caméra de la course d'encre dans un couloir étroit.
+
+Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simulés, essai non gardé dans `tests/`) : il ne traverse jamais les murs et ne reste pas coincé.
 
 ## La suite
 
