@@ -23,7 +23,7 @@ void main() {
   float reflet = dot(n, normalize(oeil + vec3(.25, 1.1, .2)));
   // Le reflet s'interrompt et change de largeur, comme un trait de pinceau qui se vide.
   float plein = suite(vChemin * 7., vBrin.x);
-  vec3 teinte = vBrin.y > .5 ? mix(SOMBRE, VIOLET, step(.62, dot(n, normalize(vec3(.3, 1., .3))) * .5 + .5)) : NOIR;
+  vec3 teinte = vBrin.y > .5 ? mix(SOMBRE, VIOLET, step(.46, dot(n, normalize(vec3(.3, 1., .3))) * .5 + .5)) : NOIR;
   if (reflet > .995 - .05 * plein * step(.42, plein)) teinte = PAPIER;
   else if (vBrin.y < .5 && reflet > .95 - .05 * plein) teinte = SOMBRE;
   couleur = vec4(teinte, 1.);

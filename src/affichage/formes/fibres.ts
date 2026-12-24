@@ -9,6 +9,7 @@ import type { Rendu } from '../rendu'
 
 /** Points autour d'une fibre. */
 const COTES = 7
+const AUTOUR = Array.from({ length: COTES }, (_, c) => [Math.cos((c / COTES) * Math.PI * 2), Math.sin((c / COTES) * Math.PI * 2)] as const)
 
 /** Un muscle d'encre : des fibres rondes qui se tressent, chacune cernée à l'encre. Une fibre sur quelques-unes est violette, au cœur. */
 export class Fibres {
@@ -60,10 +61,16 @@ export class Fibres {
       COTE.normalize()
       DESSUS.crossVectors(SENS, COTE)
       const large = rayon(a / (anneaux - 1))
-      for (let c = 0; c < COTES; c++) {
-        const angle = (c / COTES) * Math.PI * 2
-        N.copy(COTE).multiplyScalar(Math.cos(angle)).addScaledVector(DESSUS, Math.sin(angle)).toArray(normales, sommet * 3)
-        N.multiplyScalar(large).add(point).toArray(positions, sommet * 3)
+      // Le cœur de la boucle, des milliers de fois par image : tout est écrit à plat.
+      for (const [x, y] of AUTOUR) {
+        const [nx, ny, nz] = [COTE.x * x + DESSUS.x * y, COTE.y * x + DESSUS.y * y, COTE.z * x + DESSUS.z * y]
+        const i = sommet * 3
+        normales[i] = nx
+        normales[i + 1] = ny
+        normales[i + 2] = nz
+        positions[i] = point.x + nx * large
+        positions[i + 1] = point.y + ny * large
+        positions[i + 2] = point.z + nz * large
         chemins[sommet++] = chemin
       }
     }
@@ -77,4 +84,4 @@ export class Fibres {
 }
 
 const vecteur = () => new THREE.Vector3()
-const [SENS, COTE, DESSUS, N] = [vecteur(), vecteur(), vecteur(), vecteur()]
+const [SENS, COTE, DESSUS] = [vecteur(), vecteur(), vecteur()]
