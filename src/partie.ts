@@ -53,7 +53,7 @@ export class Partie {
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
-    this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
+    this.course = new EffetDeLaCourse(this.rendu, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
