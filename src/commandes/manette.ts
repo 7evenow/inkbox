@@ -8,6 +8,8 @@ const VITESSE_REGARD = 3.4
 const BOUTONS: readonly { numero: number; action: Action }[] = [
   { numero: 0, action: 'saut' },
   { numero: 1, action: 'glisse' },
+  { numero: 2, action: 'dash' },
+  { numero: 4, action: 'dash' },
   { numero: 9, action: 'menu' },
   { numero: 13, action: 'retour' },
 ]

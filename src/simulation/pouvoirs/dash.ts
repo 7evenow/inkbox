@@ -43,6 +43,13 @@ export interface Trait {
   fait: number
 }
 
+/** La hauteur de ses pieds, à cette distance du départ. */
+export function hauteurA({ hauteurs }: Trait, distance: number): number {
+  const place = borner(distance / SONDE, 0, hauteurs.length - 1)
+  const rang = Math.floor(place)
+  return melanger(hauteurs[rang]!, hauteurs[Math.min(hauteurs.length - 1, rang + 1)]!, place - rang)
+}
+
 export const sansTrait = (): Trait => ({ x: 0, z: 0, dx: 0, dz: 1, longueur: 0, hauteurs: [0], sortie: 0, vy: 0, duSol: true, fait: 0 })
 
 /** Une goutte d'encre : il disparaît, et réapparaît quelques mètres plus loin. Il ne monte jamais, et ne tombe pas en route. */
@@ -70,12 +77,10 @@ export const dash: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, trait, reglages } = jeu
-    const { x, z, dx, dz, longueur, hauteurs, sortie } = trait
+    const { x, z, dx, dz, longueur, sortie } = trait
     jeu.garderLeSaut()
     trait.fait = Math.min(longueur, trait.fait + (reglages.pouvoirs.distance / reglages.pouvoirs.duree) * dt)
-    const rang = Math.min(hauteurs.length - 1, Math.floor(trait.fait / SONDE))
-    const y = melanger(hauteurs[rang]!, hauteurs[Math.min(hauteurs.length - 1, rang + 1)]!, trait.fait / SONDE - rang)
-    corps.porter(x + dx * trait.fait, y, z + dz * trait.fait, dt)
+    corps.porter(x + dx * trait.fait, hauteurA(trait, trait.fait), z + dz * trait.fait, dt)
     // Pour tout le reste, il va à la vitesse qu'il aura en ressortant.
     corps.filer(corps.cap, sortie)
     corps.vy = 0

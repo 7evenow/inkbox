@@ -16,7 +16,7 @@ export class Doigts {
   private course: { doigt: number; x: number; y: number } | null = null
   private regard: { doigt: number; x: number; y: number } | null = null
 
-  constructor({ scene, boutonSaut, boutonGlisse, manche }: ElementsDeJeu, agir: Agir) {
+  constructor({ scene, boutonSaut, boutonGlisse, boutonDash, manche }: ElementsDeJeu, agir: Agir) {
     const bouton = manche.firstElementChild as HTMLElement
 
     scene.addEventListener('pointerdown', (evenement) => {
@@ -64,6 +64,7 @@ export class Doigts {
 
     this.brancher(boutonSaut, 'saut', agir)
     this.brancher(boutonGlisse, 'glisse', agir)
+    this.brancher(boutonDash, 'dash', agir)
   }
 
   get sautGarde(): boolean {

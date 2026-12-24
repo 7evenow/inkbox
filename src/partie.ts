@@ -1,4 +1,5 @@
 import { Camera } from './affichage/camera'
+import { EffetDuDash } from './affichage/dash'
 import { Gestes } from './affichage/gestes'
 import type { Perso } from './affichage/perso'
 import { Poussiere } from './affichage/poussiere'
@@ -7,7 +8,7 @@ import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import type { Reglages } from './reglages'
 import { Horloge } from './simulation/horloge'
-import { Jeu } from './simulation/jeu'
+import { type Evenement, Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
 import { Son } from './son/son'
 import type { Ville } from './ville/elements'
@@ -24,7 +25,10 @@ export class Partie {
   readonly gestes: Gestes
   readonly rendu: Rendu
   readonly poussiere: Poussiere
+  readonly dash: EffetDuDash
   readonly son = new Son()
+  /** Prévient la page de ce qui arrive dans le jeu. */
+  quandArrive: (evenement: Evenement) => void = () => {}
   private readonly horloge = new Horloge()
   private temps = 0
 
@@ -40,6 +44,7 @@ export class Partie {
     this.gestes = new Gestes(perso)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
     this.poussiere = new Poussiere(this.rendu)
+    this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -50,7 +55,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, dash, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -76,11 +81,14 @@ export class Partie {
       }
       gestes.reagir(evenement, vue)
       poussiere.reagir(evenement, vue)
+      dash.reagir(evenement, vue, camera.lacet)
       son.reagir(evenement)
+      this.quandArrive(evenement)
     }
 
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
+    dash.avancer(vue, reglages, dtJeu)
     gestes.avancer(vue, reglages, dtJeu)
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)

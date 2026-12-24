@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement, GenreDePrise } from '../simulation/jeu'
-import { numeroDeMatiere } from './palette'
+import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
 
@@ -39,23 +39,18 @@ interface Nuage {
 export class Poussiere {
   private readonly nuages: Nuage[] = Array.from({ length: PLACES }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, taille: 0, age: 0, duree: 0 }))
   private readonly tirage = hasard(23)
-  private readonly forme = new THREE.BufferGeometry()
   /** Les sommets de chaque nuage autour de son centre, pour une taille de 1. */
   private readonly modele: Float32Array
-  private readonly positions: THREE.BufferAttribute
+  private readonly forme: FormeVive
   private readonly triangles: number
   private suivant = 0
   private attente = 0
 
   constructor(rendu: Rendu) {
     const boule = new THREE.SphereGeometry(1, 12, 8)
-    const [place, direction, index] = [boule.attributes.position!, boule.attributes.normal!, boule.index!]
+    const [place, index] = [boule.attributes.position!, boule.index!]
     const total = PLACES * BOULES
-    const sommets = total * place.count
-    this.modele = new Float32Array(sommets * 3)
-    const normales = new Float32Array(sommets * 3)
-    const surfaces = new Float32Array(sommets * 2)
-    const details = new Float32Array(sommets * 4)
+    this.modele = new Float32Array(total * place.count * 3)
     const triangles: number[] = []
     for (let n = 0; n < total; n++) {
       const numero = n % BOULES
@@ -64,30 +59,17 @@ export class Poussiere {
       const angle = numero * 2.6 + this.entre(0, 2)
       const ecart = numero === 0 ? 0 : 0.95
       const centre = [Math.sin(angle) * ecart, numero === 0 ? 0 : this.entre(-0.35, 0.1), Math.cos(angle) * ecart] as const
-      for (let i = 0; i < place.count; i++) {
-        const s = n * place.count + i
-        const sens = [direction.getX(i), direction.getY(i), direction.getZ(i)] as const
-        this.modele.set(sens.map((valeur, axe) => centre[axe]! + valeur * rayon), s * 3)
-        normales.set(sens, s * 3)
-        surfaces.set([place.getX(i) * 0.3, place.getY(i) * 0.3], s * 2)
-        details.set([numeroDeMatiere('mur'), PREMIER_NUMERO + Math.floor(n / BOULES), 0, 0], s * 4)
-      }
+      for (let i = 0; i < place.count * 3; i++) this.modele[n * place.count * 3 + i] = centre[i % 3]! + place.array[i]! * rayon
       for (const sommet of index.array) triangles.push(n * place.count + sommet)
     }
+    this.triangles = (index.count * BOULES) / 3
+    this.forme = new FormeVive(rendu, total * place.count, triangles, (sommet) => {
+      const i = sommet % place.count
+      return { matiere: 'mur', numero: PREMIER_NUMERO + Math.floor(sommet / place.count / BOULES), surface: [place.getX(i) * 0.3, place.getY(i) * 0.3] }
+    })
+    // Une boule de rayon 1 : chacun de ses points donne aussi la direction de sa surface.
+    for (let i = 0; i < this.forme.normales.length; i++) this.forme.normales[i] = place.array[i % (place.count * 3)]!
     boule.dispose()
-
-    this.triangles = index.count * BOULES
-    this.positions = new THREE.BufferAttribute(new Float32Array(sommets * 3), 3).setUsage(THREE.DynamicDrawUsage)
-    this.forme.setAttribute('position', this.positions)
-    this.forme.setAttribute('normal', new THREE.BufferAttribute(normales, 3))
-    this.forme.setAttribute('surface', new THREE.BufferAttribute(surfaces, 2))
-    const groupe = new THREE.InterleavedBuffer(details, 4)
-    for (const [i, nom] of ['matiere', 'numero', 'fenetres', 'loin'].entries()) {
-      this.forme.setAttribute(nom, new THREE.InterleavedBufferAttribute(groupe, 1, i))
-    }
-    this.forme.setIndex(triangles)
-    this.forme.setDrawRange(0, 0)
-    rendu.ajouter()(this.forme)
   }
 
   reagir(evenement: Evenement, vue: Vue): void {
@@ -230,8 +212,8 @@ export class Poussiere {
 
   /** Chaque nuage gonfle d'un coup, rétrécit, et disparaît avant de n'être plus qu'un point noir. */
   private dessiner(echelle: number): void {
-    const { modele, positions, nuages } = this
-    const cible = positions.array
+    const { modele, nuages } = this
+    const cible = this.forme.positions
     const parNuage = modele.length / PLACES
     let dernier = 0
     nuages.forEach((nuage, place) => {
@@ -247,7 +229,6 @@ export class Poussiere {
         cible[i + 2] = z + modele[i + 2]! * rayon
       }
     })
-    positions.needsUpdate = dernier > 0
-    this.forme.setDrawRange(0, dernier * this.triangles)
+    this.forme.montrer(dernier * this.triangles)
   }
 }

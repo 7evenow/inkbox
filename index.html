@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Inkbox</title>
-<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs et se lance de barre en barre, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
+<meta name="claude:search" content="Inkbox, bac à sable de parkour en solo dessiné à l'encre. Version jouable : une salle d'essai sur un toit, où l'on court, saute, glisse, franchit les obstacles, court sur les murs, se lance de barre en barre et dashe de toit en toit, en 3D. Un panneau change les réglages des mouvements, de la caméra, du dessin et du son pendant qu'on joue. Clavier, souris, écran tactile ou manette.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffdf6">
 <link rel="icon" href="./icone.svg" type="image/svg+xml">
@@ -12,8 +12,10 @@
 
 <main id="jeu">
   <canvas id="toile" aria-label="Le jeu : une salle d'essai sur un toit"></canvas>
+  <div id="reserve" aria-hidden="true"></div>
   <div id="manche" aria-hidden="true"><i></i></div>
   <button id="glisser" type="button">Glisse</button>
+  <button id="dasher" type="button">Dash</button>
   <button id="sauter" type="button">Saut</button>
   <button id="ouvrir" type="button" aria-controls="panneau" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
@@ -52,7 +54,7 @@
   <div class="planche">
     <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
     <p class="lieu">Salle d’essai</p>
-    <p class="resume">Fonce sur les obstacles&nbsp;: il franchit, grimpe et s’accroche tout seul.</p>
+    <p class="resume">Fonce sur les obstacles&nbsp;: il franchit, grimpe et s’accroche tout seul. Pour les toits, pars derrière toi, à gauche.</p>
     <div class="depart">
       <div class="chargement" role="progressbar" aria-label="Chargement"></div>
       <button id="jouer" type="button" hidden>Jouer</button>
@@ -63,6 +65,7 @@
       <div><dt>Souris</dt><dd>Regarder</dd></div>
       <div><dt><kbd>Espace</kbd></dt><dd>Sauter, même d’un mur ou d’une barre. Gardé à l’arrêt&nbsp;: super saut</dd></div>
       <div><dt><kbd>Maj</kbd> ou <kbd>C</kbd></dt><dd>Glisser, ou lâcher prise</dd></div>
+      <div><dt>Clic droit ou <kbd>K</kbd></dt><dd>Dash, même à travers un mur mince. Le parkour le recharge</dd></div>
       <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
       <div><dt><kbd>R</kbd></dt><dd>Revenir au départ</dd></div>
       <div><dt><kbd>H</kbd> <kbd>M</kbd></dt><dd>Capuche, son</dd></div>
@@ -72,6 +75,7 @@
       <div><dt>Pouce droit</dt><dd>Regarder</dd></div>
       <div><dt>Bouton Saut</dt><dd>Même d’un mur ou d’une barre. Gardé à l’arrêt&nbsp;: super saut</dd></div>
       <div><dt>Bouton Glisse</dt><dd>Glisser, ou lâcher prise</dd></div>
+      <div><dt>Bouton Dash</dt><dd>Même à travers un mur mince. Le parkour le recharge</dd></div>
     </dl>
   </div>
 </section>

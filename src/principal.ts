@@ -9,6 +9,7 @@ import { trouver } from './interface/elements'
 import { reprendre } from './interface/memoire'
 import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
+import { Reserve } from './interface/reserve'
 import { Partie } from './partie'
 import { reglagesDeDepart } from './reglages'
 import { salleEssai } from './ville/salle-essai'
@@ -20,6 +21,9 @@ const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
 
 /** L'appui sur Échap qui a libéré la souris ne doit pas refermer le panneau qu'il vient d'ouvrir. */
 const MEME_APPUI = 300
+
+/** Là où flotte sa réserve d'encre, en mètres : à côté de lui, et au-dessus de ses pieds. */
+const [A_COTE, POITRINE] = [0.62, 1.15]
 
 const tactile = matchMedia('(pointer: coarse)').matches
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -44,6 +48,10 @@ async function lancer(): Promise<void> {
   const { camera, jeu, mesures, son, vue } = partie
   const trace = new Trace(partie.rendu)
   const releve = new Releve()
+  const reserve = new Reserve()
+  partie.quandArrive = ({ nom }) => {
+    if (nom === 'à sec') reserve.refuser()
+  }
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
   let enJeu = false
 
@@ -63,7 +71,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -79,6 +87,7 @@ async function lancer(): Promise<void> {
     if (!enJeu) return false
     if (action === 'saut') jeu.demanderSaut()
     else if (action === 'glisse') jeu.demanderGlisse()
+    else if (action === 'dash') jeu.demanderDash()
     else if (action === 'retour') jeu.revenir()
     else if (action === 'capuche') {
       perso.habiller({ capuche: !perso.tenue.capuche })
@@ -128,6 +137,10 @@ async function lancer(): Promise<void> {
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
+    // La réserve d'encre flotte à sa droite, à hauteur de poitrine.
+    const { lacet } = camera
+    const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
+    reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(vue.vitesse, mesures.dernier, dtReel)

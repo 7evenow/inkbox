@@ -131,12 +131,13 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #releve) {
   visibility: hidden;
 }
 
 #sauter,
 #glisser,
+#dasher,
 #manche {
   display: none;
   user-select: none;
@@ -171,14 +172,34 @@ kbd {
   touch-action: none;
 }
 
-/* Panneau ouvert, il cacherait le perso : il passe au-dessus de « Saut ». */
+/* Au-dessus des deux autres. Violet, comme les murs qu'il traverse. */
+#dasher {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) + 74px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 94px);
+  width: 78px;
+  height: 78px;
+  border: 3px solid var(--encre);
+  border-radius: 50%;
+  background: var(--violet);
+  font: 16px/1 var(--titre);
+  touch-action: none;
+}
+
+/* Panneau ouvert, ils cacheraient le perso : tous les trois en colonne. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
 }
 
+.regle #dasher {
+  right: calc(var(--pris-droite) + var(--bord) + 15px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
+}
+
 #sauter:active,
-#glisser:active {
+#glisser:active,
+#dasher:active {
   transform: scale(0.93);
 }
 
@@ -210,6 +231,7 @@ kbd {
 @media (pointer: coarse) {
   #sauter,
   #glisser,
+  #dasher,
   #manche {
     display: block;
   }
@@ -217,6 +239,58 @@ kbd {
   #ouvrir kbd {
     display: none;
   }
+}
+
+/* Sa réserve d'encre : des gouttes en colonne, à côté de lui. */
+
+#reserve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-flow: column wrap;
+  gap: 2px 4px;
+  max-height: 96px;
+  opacity: 0;
+  transition: opacity 0.18s;
+  pointer-events: none;
+}
+
+#reserve.visible {
+  opacity: 1;
+}
+
+#reserve svg {
+  width: 23px;
+  color: var(--encre);
+  stroke-width: 2.6;
+  overflow: visible;
+}
+
+#reserve .halo {
+  stroke: var(--papier);
+  stroke-width: 7;
+}
+
+#reserve .corps {
+  fill: rgb(255 253 246 / 0.6);
+}
+
+#reserve .reflet {
+  stroke: none;
+}
+
+#reserve .pleine .corps {
+  fill: currentColor;
+}
+
+#reserve .pleine .reflet {
+  stroke: var(--papier);
+  stroke-width: 2.2;
+}
+
+.a-l-accueil #reserve {
+  visibility: hidden;
 }
 
 /* Les mesures : un lettrage à l'encre, cerné de papier, posé sur l'image. */

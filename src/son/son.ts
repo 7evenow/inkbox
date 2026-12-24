@@ -86,6 +86,22 @@ export class Son {
         this.sonner(METAL.poteau, 0.06)
         atelier.souffle({ de: 420, vers: 1900, duree: 0.32, force: 0.55, finesse: 0.8 })
         break
+      case 'dash':
+        // L'encre s'arrache, file, puis claque là où il se reforme.
+        atelier.souffle({ de: 260, vers: 4200, duree: 0.17, force: 1, finesse: 0.7 })
+        atelier.souffle({ de: 3600, vers: 340, duree: 0.24, force: 0.75, finesse: 0.8, retard: 0.13 })
+        atelier.note({ de: 74, vers: 38, duree: 0.22, force: 0.4 })
+        atelier.note({ de: 980, vers: 210, duree: 0.13, force: 0.1, onde: 'triangle' })
+        break
+      case 'encre':
+        // Une goutte tombe dans la réserve.
+        atelier.note({ de: 520, vers: 1180, duree: 0.07, force: 0.16 })
+        atelier.note({ de: 1250, vers: 1500, duree: 0.09, force: 0.08, retard: 0.05 })
+        break
+      case 'à sec':
+        atelier.note({ de: 150, vers: 92, duree: 0.09, force: 0.22, onde: 'triangle' })
+        atelier.souffle({ de: 1500, vers: 500, duree: 0.05, force: 0.35 })
+        break
       case 'retour':
         atelier.note({ de: 300, vers: 460, duree: 0.1, force: 0.1, onde: 'triangle' })
     }

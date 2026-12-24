@@ -32,6 +32,12 @@ export const uniformesPerso = {
   uOmbre: { value: NOMS.map((nom) => new THREE.Vector3(...enUnites(TEINTES[nom]!.ombre))) },
   uReglage: { value: NOMS.map((nom) => new THREE.Vector2(TEINTES[nom]!.debut ?? DEBUT_OMBRE, TEINTES[nom]!.lisere ?? 0)) },
 }
+/** Il fond dans l'encre : de 0 (ses couleurs) à 1 (tout noir), de 0 (entier) à 1 (disparu), et dans quel sens il s'étire. */
+export const uniformesFondu = {
+  uNoirceur: { value: 0 },
+  uVide: { value: 0 },
+  uSens: { value: new THREE.Vector3(0, 0, 1) },
+}
 export const NOMBRE_TEINTES = NOMS.length
 
 /** Ce qui change l'apparence du perso. */

@@ -42,6 +42,8 @@ const COMPRESSION = 0.17
 /** De combien il s'étire en quittant le sol. */
 const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 
+/** Dans l'animation du dash : le moment où il est à plat. Et le temps qu'il met à se redresser en sortant, en secondes. */
+const DASH = { plat: 0.5, duree: 0.24 }
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -73,6 +75,8 @@ export class Gestes {
   private vole = false
   private depuisReception = Infinity
   private depuisDemiTour = Infinity
+  /** Temps depuis la sortie d'un dash. */
+  private depuisDash = Infinity
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
@@ -105,7 +109,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...Object.keys(SAUTS), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', ...Object.keys(SAUTS), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, SAUTS)
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
@@ -168,12 +172,15 @@ export class Gestes {
     this.pret = vue.mouvement === 'accroupi' && vue.charge >= 1 ? this.pret + dt : 0
     this.corps.position.x = this.pret > 0 ? Math.sin(this.pret * 85) * 0.012 : 0
     const enParkour = this.parkour.montrer(vue, reglages, dt)
-    if (enParkour) this.suivreLeParkour()
+    this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
+    if (vue.mouvement === 'dash') this.filer()
+    else if (enParkour) this.suivreLeParkour()
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
     else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
     else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
+    if (!enParkour) this.sortirDuDash(dt)
     this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
     this.tenu = lisser(this.tenu, enParkour ? 1 : 0, 14, dt)
@@ -242,6 +249,24 @@ export class Gestes {
     this.attendre()
     this.seRelever(vue, dt)
     this.sortirDuBas(vue, dt)
+  }
+
+  /** Il se jette en avant, à plat, les bras derrière lui. */
+  private filer(): void {
+    const piste = this.piste('Dash')
+    piste.but = 1
+    piste.place = DASH.plat
+    this.vole = false
+    this.phase = 0.6
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+  }
+
+  /** Il ramène ses jambes sous lui, déjà en train de courir ou de voler. */
+  private sortirDuDash(dt: number): void {
+    if (this.depuisDash === 0 || this.depuisDash > DASH.duree) return
+    const piste = this.piste('Dash')
+    piste.place = Math.min(1, piste.place + ((1 - DASH.plat) * dt) / DASH.duree)
+    this.animations.remplacer('Dash', palier(DASH.duree, 0.04, this.depuisDash))
   }
 
   /** Assis au ras du sol, une jambe devant. */

@@ -2,6 +2,7 @@ import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
+import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -57,6 +58,8 @@ export class Vue {
   /** Le chemin qu'il suit au-dessus d'un obstacle, et ce qu'il en a déjà parcouru. */
   trajet: Readonly<Trajet> = sansTrajet()
   fait = 0
+  /** Le chemin de son dash, ou du dernier. */
+  trait: Readonly<Trait> = sansTrait()
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
   /** Il court sur un mur, le long ou vers le haut. */
@@ -105,6 +108,7 @@ export class Vue {
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
+    this.trait = jeu.trait
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge

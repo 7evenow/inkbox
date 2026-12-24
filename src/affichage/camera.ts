@@ -54,6 +54,9 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
+/** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
+const COUP_DU_DASH = 10
+
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
 const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
@@ -81,6 +84,7 @@ export class Camera {
   /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
   private hauteur = 1.4
   private champ = 62
+  private coup = 0
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
@@ -105,7 +109,7 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = 0
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
@@ -165,7 +169,9 @@ export class Camera {
 
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
-    this.oeil.fov = this.champ
+    const dashe = vue.mouvement === 'dash'
+    this.coup = lisser(this.coup, dashe ? 1 : 0, dashe ? 24 : 6, dt)
+    this.oeil.fov = this.champ + COUP_DU_DASH * this.coup
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)
     const { position } = this.oeil
@@ -173,6 +179,12 @@ export class Camera {
     // Décalée, elle regarde toujours là où le joueur la tourne : c'est lui qui bouge dans l'image.
     this.oeil.lookAt(position.x + Math.sin(lacet) * cp, position.y - dy, position.z + Math.cos(lacet) * cp)
     this.oeil.updateMatrixWorld()
+  }
+
+  /** La place d'un point de la ville dans l'image, de 0 à 1 depuis le coin en haut à gauche. Null s'il est derrière elle. */
+  situer(x: number, y: number, z: number): { x: number; y: number } | null {
+    POINT.set(x, y, z).project(this.oeil)
+    return POINT.z < 1 ? { x: (POINT.x + 1) / 2, y: (1 - POINT.y) / 2 } : null
   }
 
   private get portrait(): boolean {
@@ -252,3 +264,5 @@ export class Camera {
     return Math.max(DISTANCE_MIN, libre)
   }
 }
+
+const POINT = new THREE.Vector3()

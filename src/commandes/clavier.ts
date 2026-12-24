@@ -23,6 +23,7 @@ const ACTIONS: Record<string, Action> = {
 
 /** Celles-ci se lisent par leur lettre : le M n'est pas à la même place sur tous les claviers. */
 const LETTRES: Record<string, Action> = {
+  k: 'dash',
   r: 'retour',
   h: 'capuche',
   m: 'son',
