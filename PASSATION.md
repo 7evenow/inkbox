@@ -1,0 +1,120 @@
+# Passation d'Inkbox
+
+À lire en entier avant de toucher au code. Le `README.md` donne le détail des touches, des pouvoirs et des dossiers.
+
+## Où reprendre
+
+- **Dernière version** : branche `claude/project-thread-if21ig`, pull request 6 (« Le fouet, la course d'encre et la manette »), pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- Partir de cette branche, pas de `main`. Ne fusionner que si Théo le dit.
+- Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
+- Version jouable en ligne : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai (publique). Elle appartient au compte de Théo utilisé jusqu'ici : un autre compte ne peut sans doute pas la mettre à jour et devra publier la sienne.
+
+## Lancer, tester, publier
+
+- Node 22. `npm install`, puis `npm run dev`.
+- `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
+- Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
+- `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
+- Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
+
+## Qui est Théo, comment travailler avec lui
+
+- Il écrit en français : répondre en français, court, tutoiement, sans jargon. Il joue sur PC Windows, clavier AZERTY, et à la manette.
+- **Le feeling avant tout**, à la Jet Set Radio, jamais de coupure entre deux mouvements. Sa crainte : « l'impression que c'est rigide et clunky ». Dans le doute, laisser plus de liberté.
+- « le but c'est d'avoir un bac à sable marrant à parcourir ».
+- Une étape à la fois : une version jouable, puis attendre son avis. Un nouveau pouvoir seulement avec son feu vert. Il ne faut pas que les pouvoirs cassent l'intérêt du parkour.
+- Une touche = une action évidente, pas de combinaison à apprendre.
+- Très exigeant sur l'allure et les animations. Quand il critique un dessin : reformuler ce qu'il veut, montrer des images, et s'arrêter s'il dit qu'on ne se comprend pas.
+- Il surveille ses jetons : publier dès que ça marche, relire ensuite.
+- Code réécrit de zéro : l'ancienne ébauche (« Bac à encre ») sert de référence, on n'en copie pas le code.
+
+## Où en est le jeu
+
+| Étape | État |
+| --- | --- |
+| 1. Socle, 2. À pied, 3. Parkour | Validées, fusionnées |
+| 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
+| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante : avis attendu |
+| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) : avis attendu |
+| 4. Manette refaite | Dans la PR 6, avis attendu |
+
+Pas encore faits : rail d'encre, flaque, ralenti, ailes (aucun n'a son feu vert), puis le style (figures, score), le graffiti et la ville. Il trouvait le style « trop tôt » avant les pouvoirs.
+
+## Commandes
+
+| Action | Clavier et souris | Manette |
+| --- | --- | --- |
+| Sauter, second saut ; gardé à l'arrêt : super saut | Espace | A / croix |
+| Glisser, lâcher prise | Ctrl ou C | B / rond, LT |
+| Course d'encre (garder) | Maj | RT / R2 |
+| Fouet (gardé au sol : tend plus fort) | E | RB / R1, Y |
+| Dash, là où regarde le joueur | Clic droit ou K | LB / L1, X |
+| Capuche | H | Croix haut |
+| Réglages, retour au départ | Tab, R | Start, Select |
+
+- La roulade est automatique, selon la hauteur et le temps en l'air.
+- Ctrl + W ferme l'onglet et ne peut pas être bloqué : Théo le sait.
+
+## Ses décisions
+
+**Déplacement**
+- De Z à S, le perso freine puis repart ; il ne fait pas de boucle.
+- Pas de saut long depuis la glissade (« pas intuitif »).
+- Second saut gardé, après hésitation.
+- Le dash suit le regard, pour la verticalité.
+
+**Fouet**
+- Référence : Spider-Man sur PlayStation. Il s'accroche « a tout ce qui a un bord », gratuit « pour l'instant ».
+- Un élastique : le bras tire, puis il part et le fouet se décroche. On ne vole pas en ligne droite vers le point.
+- Espace au bon moment propulse du bord. On peut appuyer 0,4 s avant de toucher, ou 0,2 s après.
+
+**Course d'encre**
+- Référence : Infamous Second Son (fumée, néon). Au sol et sur les murs, même à la verticale. En haut d'un toit, il garde son élan et s'envole, sans se poser.
+- Il **devient** la masse d'encre : un liquide épais et élastique qui rebondit, à peine reconnaissable, avec juste ses yeux. On le voit fondre, puis reprendre corps.
+- En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
+- Image de référence : `references/course-encre-pinceau.png`.
+
+**Perso (validé, ne pas toucher à son allure)**
+- Un seul perso. La version noire est sa forme transformée. La capuche se met et s'enlève. Les ailes seront un pouvoir.
+- En course murale normale, ne pas pencher le haut du corps vers le mur. Des bras souples.
+
+**Salle d'essai**
+- Il l'aime comme elle est, les toits aussi. Des sections séparées et propres, pas une ville. L'avenue reste, même sans le balancier.
+- Corail = ce qui s'attrape. Violet = ce qui se traverse avec le dash.
+
+## Déjà refusé, ne pas refaire
+
+- Le balancier (la « mèche »), retiré.
+- Les propulsions avec les mains : toujours avec les pieds.
+- Pour la course d'encre : le corps noir veiné avec des fils et des traits, la flaque de l'ancien jeu, un perso net devant une vague, une vague raide et droite.
+- Le fouet sur les gâchettes arrière de la manette.
+- Des toits plus hauts ou refaits, pour l'instant.
+
+## Comment le code est fait
+
+- Three.js, TypeScript, Vite, versions figées. Noms et commentaires en français, petits fichiers.
+- Tout va dans un sens : commandes, puis `src/simulation/` (120 pas par seconde, sans écran), puis `src/affichage/` et `src/son/`. `src/partie.ts` relie le tout.
+- Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
+- Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
+- Des robots jouent sans écran dans `tests/`.
+- Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
+
+## Pièges connus
+
+- Repère : +z devant au départ, x positif à gauche ; cap = `atan2(vx, vz)`.
+- Le dessin se fait en deux passes (aplats, puis données du trait). Un objet à matériaux propres passe par `rendu.ajouter({ aplats, encre, ombre })`.
+- Les mots peints partagent une image presque pleine : au-delà, le jeu ne démarre plus. Réutiliser les mots, ou réduire leur finesse dans `planche.ts`.
+- Dans `principal.ts`, chaque action a son cas : une action oubliée ouvrait le menu.
+- Cinq appuis de suite sur Maj ouvrent les « touches rémanentes » de Windows.
+
+## Jamais vérifié
+
+La fluidité sur une vraie machine (surtout l'encre liquide), les sons à l'oreille, une vraie manette côté Claude, la course d'encre dans un couloir étroit.
+
+## La suite
+
+1. Avis de Théo sur le rebond, la manette et la propulsion du fouet, puis fusion de la PR 6 s'il le dit.
+2. Lui demander quel pouvoir vient ensuite, ou si l'on passe au style.
+3. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet et la course d'encre n'étaient pas comptés.
+
+Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.
