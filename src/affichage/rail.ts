@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { borner, palier } from '../commun/maths'
 import type { Evenement } from '../simulation/jeu'
 import type { Terrain } from '../simulation/terrain'
+import { Bras, type Main } from './bras'
 import { FiletsDeLaMain } from './filets-main'
 import type { Gouttes } from './gouttes'
 import type { Manches } from './manches'
@@ -50,12 +51,12 @@ interface Trace {
 export class RailDEncre {
   private readonly traces: Trace[]
   private readonly filets: FiletsDeLaMain
-  private readonly mains: Record<'G' | 'D', { poignet: THREE.Object3D; coude: THREE.Object3D }>
+  private readonly bras: Record<Main, Bras>
   private readonly uniformes = { uImage: { value: 0 } }
   private courant = 0
   private attente = 0
   private temps = 0
-  private main: 'G' | 'D' = 'G'
+  private main: Main = 'G'
   /** Le milieu du trait, son chemin et sa largeur, tranche par tranche. */
   private readonly milieu = Array.from({ length: TRANCHES }, () => new THREE.Vector3())
   private readonly loin = new Float32Array(TRANCHES)
@@ -73,8 +74,7 @@ export class RailDEncre {
     private readonly manches: Manches,
     private readonly terrain: Terrain,
   ) {
-    const bras = (cote: 'G' | 'D') => ({ poignet: perso.os(`main${cote}`), coude: perso.os(`avantbras${cote}`) })
-    this.mains = { G: bras('G'), D: bras('D') }
+    this.bras = { G: new Bras(perso, 'G', PAUME), D: new Bras(perso, 'D', PAUME) }
     this.filets = new FiletsDeLaMain(rendu)
     this.traces = Array.from({ length: RAILS }, () => ({
       ruban: new Ruban(rendu, TRANCHES, this.uniformes),
@@ -95,7 +95,7 @@ export class RailDEncre {
   }
 
   /** À appeler une fois sa pose choisie : l'encre part de sa main. `main` : celle qu'il tend. */
-  avancer(vue: Vue, main: 'G' | 'D', dt: number): void {
+  avancer(vue: Vue, main: Main, dt: number): void {
     this.temps += dt
     this.uniformes.uImage.value = Math.floor(this.temps * CADENCE)
     const trace = vue.mouvement === 'rail'
@@ -214,13 +214,11 @@ export class RailDEncre {
     const file = etat === 'tracé'
     if (!file && (etat !== 'fond' || age > QUITTE)) return this.filets.cacher()
     if (file) {
-      const { poignet, coude } = this.mains[this.main]
-      ICI.setFromMatrixPosition(coude.matrixWorld)
-      this.paume.setFromMatrixPosition(poignet.matrixWorld)
-      this.vers.subVectors(this.paume, ICI).normalize()
-      this.paume.addScaledVector(this.vers, PAUME)
+      const bras = this.bras[this.main]
+      bras.suivre()
+      this.paume.copy(bras.paume)
       const longueur = this.paume.distanceTo(this.naissance)
-      this.vers.multiplyScalar(longueur * 0.3).add(this.paume)
+      this.vers.copy(bras.sens).multiplyScalar(longueur * 0.3).add(this.paume)
       const { cap, pente } = vue.rail
       this.avant.set(-Math.sin(cap) * Math.cos(pente), -Math.sin(pente), -Math.cos(cap) * Math.cos(pente)).multiplyScalar(longueur * 0.2).add(this.naissance)
       // Vus de dos, son corps les cacherait : ils tombent en arc du côté de sa main, puis reviennent sous lui.

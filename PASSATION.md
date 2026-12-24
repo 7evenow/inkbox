@@ -4,7 +4,7 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail d'encre en plus. La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
+- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail, les jambes d'encre et le vol plané en plus (pull request 7). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
 - Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
@@ -16,7 +16,7 @@
 - `npm run verifier` : types, tests, build (environ 15 s). La même vérification tourne sur GitHub à chaque envoi. Vitest seul ne vérifie pas les types.
 - Publier : `npm run build`, puis envoyer tout `dist/`. Chemins relatifs, aucun serveur nécessaire. Le perso est rangé dans le code (`?inline`), car un artifact peut refuser un fichier `.glb`.
 - Sources du perso : `sources-perso/` (scripts Blender en Python, `pouvoirs/perso.blend` et `pouvoirs/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/` et `pouvoirs/` prennent les autres modules dans le dossier du dessus.
-- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python construire_avec_pouvoirs.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec l'animation « Rail » en plus.
+- Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python construire_avec_pouvoirs.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail » et « Planer » en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
 - Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
 
@@ -41,7 +41,7 @@
 | 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
 | 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
 | 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
-| 4. Planer | Première version, sur la même branche. Demandé avec une image, avis attendu |
+| 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
 | 4. Manette refaite | Dans la PR 6, validée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
@@ -52,7 +52,7 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 
 | Action | Clavier et souris | Manette |
 | --- | --- | --- |
-| Sauter, second saut ; gardé à l'arrêt : super saut | Espace | A / croix |
+| Sauter, second saut ; gardé en l'air : planer ; gardé à l'arrêt : super saut | Espace | A / croix |
 | Glisser, lâcher prise | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
 | Rail d'encre (garder) | Clic gauche ou F | LT / L2 |
@@ -85,7 +85,7 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 - En l'air ou accroché : presque sa forme normale (la version transformée), avec beaucoup d'encre autour.
 - Image de référence : `references/course-encre-pinceau.png`.
 
-**Planer (à faire valider)**
+**Planer (validé)**
 - Sa demande du 24 décembre : « en l'air si on reste appuyer sur la touche de saut on plane grace a des jets d'encre depuis les mains qui color les mains et la manches un peu comme dans ma ref ». Image : `references/planer-jets.jpg` (couché en avant, bras en arrière, colonnes d'eau courbes avec des filets enroulés autour).
 - Corrigé deux fois à sa demande : planer ne dépense jamais le second saut, et les jets reviennent en même temps que lui. Tout passe par `rendreLesSauts` dans `jeu.ts` : ne jamais rendre l'un sans l'autre.
 - Appui en l'air : tant que la touche est enfoncée, il attend 0,14 s (`tolAvant`) pour savoir. Lâchée avant, second saut ; gardée, il plane. Le second saut part donc au relâchement, et monte toujours en entier.
@@ -122,12 +122,12 @@ Pas encore faits : le style (figures, score), le graffiti et la ville. Il trouva
 - Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
-- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/rail.glsl`), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
+- Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/ruban.glsl`, partagé avec les jets), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
 - Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Planer : `src/simulation/mouvements/planer.ts`, et `src/affichage/jets.ts` (des points lancés de chaque main, un ruban peint au pinceau et trois fils liquides enroulés autour).
-- Main et manche noires : `manches.ts`. Chaque pouvoir appelle `couvrir` à chaque image ; le dessin est dans `nuanceurs/fondu.glsl`.
-- Les traits de pinceau communs à la vague et au rail sont dans `nuanceurs/pinceau.glsl`.
+- L'encre qui part d'une main : `bras.ts` donne le creux de sa main et la direction de son bras. Main et manche noires : `manches.ts`. Chaque pouvoir appelle `couvrir` à chaque image ; le dessin est dans `nuanceurs/fondu.glsl`, à partir des mesures de `membres.ts`.
+- Les traits de pinceau communs à la vague, au rail et aux jets sont dans `nuanceurs/pinceau.glsl`.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).
 
 ## Pièges connus
@@ -146,10 +146,9 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 
 ## La suite
 
-1. Avis de Théo sur le vol plané : la durée, la vitesse, l'allure des jets.
-2. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
-3. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6 quand Théo le dit.
-4. Lui demander s'il veut passer au style, une fois le vol plané validé.
-5. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre et le rail n'étaient pas comptés.
+1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
+2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
+3. Lui demander s'il veut passer au style : les pouvoirs sont tous validés.
+4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
 Encore à trancher avec lui : l'hébergement final, le nom définitif, et l'accord de l'artiste « inyxhood », cité dans l'ancien doc.

@@ -160,7 +160,7 @@ export class Vue {
     const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
     this.avantLeSol = (choc + this.vy) / gravite
     const hauteur = jeu.sommet - sol.hauteur
-    this.vaRouler = !vaCasser(jeu, hauteur, Math.min(choc, jeu.reglages.saut.chuteMax)) && vaRouler(jeu, hauteur, this.avantLeSol)
+    this.vaRouler = !vaCasser(jeu, hauteur) && vaRouler(jeu, hauteur, this.avantLeSol)
   }
 
   /** La barre la plus proche devant lui : ses mains la cherchent avant de l'attraper. */

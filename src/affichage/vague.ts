@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { palier } from '../commun/maths'
 import type { Chemin } from './chemin'
-import { materiau } from './materiau'
+import { attributVif, materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import PINCEAU from './nuanceurs/pinceau.glsl?raw'
 import ENCRE_DE_LA_VAGUE from './nuanceurs/vague-encre.frag.glsl?raw'
@@ -56,8 +56,8 @@ export class Vague {
         }
       }
     }
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('trait', new THREE.BufferAttribute(this.traits, 3).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('trait', attributVif(this.traits, 3))
     this.forme.setAttribute('voile', new THREE.BufferAttribute(voile, 1))
     this.forme.setIndex(triangles)
     this.effacer()

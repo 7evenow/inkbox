@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { materiau } from './materiau'
+import { attributVif, materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import PINCEAU from './nuanceurs/pinceau.glsl?raw'
-import RAIL from './nuanceurs/rail.glsl?raw'
-import ENCRE_DU_RAIL from './nuanceurs/vague-encre.frag.glsl?raw'
+import RUBAN from './nuanceurs/ruban.glsl?raw'
+import ENCRE_DU_RUBAN from './nuanceurs/vague-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/vague.frag.glsl?raw'
 import SOMMETS from './nuanceurs/vague.vert.glsl?raw'
 import type { Rendu } from './rendu'
@@ -33,15 +33,15 @@ export class Ruban {
       }
     }
     const voile = new Float32Array(sommets).map((_, i) => (i % PAR_TRANCHE < TRAVERS ? 0 : 1))
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('trait', new THREE.BufferAttribute(this.traits, 3).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('trait', attributVif(this.traits, 3))
     this.forme.setAttribute('voile', new THREE.BufferAttribute(voile, 1))
     this.forme.setIndex(triangles)
     this.montrer(0)
     const options = { side: THREE.DoubleSide }
     rendu.ajouter({
-      aplats: materiau(SOMMETS, [PINCEAU, RAIL, COULEURS], uniformes, options),
-      encre: materiau(SOMMETS, [ENCRE, PINCEAU, RAIL, ENCRE_DU_RAIL], uniformes, options),
+      aplats: materiau(SOMMETS, [PINCEAU, RUBAN, COULEURS], uniformes, options),
+      encre: materiau(SOMMETS, [ENCRE, PINCEAU, RUBAN, ENCRE_DU_RUBAN], uniformes, options),
     })(this.forme)
   }
 

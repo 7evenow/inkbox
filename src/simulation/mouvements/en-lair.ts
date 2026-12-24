@@ -26,6 +26,9 @@ export function appuiPourPlaner(jeu: Jeu): boolean {
   return corps.vy > MONTE || jeu.hauteurDuSol() > RAS_DU_SOL
 }
 
+/** Il l'a gardé assez longtemps : il veut planer. */
+export const appuiGarde = (jeu: Jeu): boolean => jeu.sautDemande <= 0 && appuiPourPlaner(jeu)
+
 /** Quitte le sol. Sauter sur une montée porte plus haut. */
 export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void {
   const { corps } = jeu
@@ -41,7 +44,7 @@ export function decoller(jeu: Jeu, impulsion: number, genre: GenreDeSaut): void 
 /** Le vol d'un saut. `porte` : il va au bout de sa montée, un peu suspendu au sommet. Sinon, elle est coupée court. */
 export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
   const { corps } = jeu
-  if (jeu.sautDemande <= 0 && appuiPourPlaner(jeu)) return 'planer'
+  if (appuiGarde(jeu)) return 'planer'
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
   const choc = corps.voler(jeu.terrain, graviteEnVol(regles, corps.vy, porte), regles.chuteMax, dt)
@@ -85,7 +88,7 @@ export function seRecevoir(jeu: Jeu, choc: number): string {
   jeu.choc = choc
   jeu.depuisReception = 0
   const hauteur = jeu.hauteurDeChute
-  const casse = vaCasser(jeu, hauteur, choc)
+  const casse = vaCasser(jeu, hauteur)
   jeu.signaler({ nom: 'reception', choc, amortie: !casse && vaRouler(jeu, hauteur), casse })
   return 'course'
 }

@@ -24,8 +24,6 @@ export const secondSaut: Mouvement = {
       corps.filer(direction, Math.max(corps.vitesse, ALLURE_MIN * ordres.force))
     }
     corps.vy = reglages.saut.second
-    // Une nouvelle chute commence : l'ancienne ne casse plus ses jambes.
-    jeu.sommet = corps.y
     jeu.sautsEnLAir--
     jeu.sautDemande = 0
     jeu.appuiNeuf = false

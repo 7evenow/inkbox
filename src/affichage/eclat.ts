@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
+import { attributVif } from './materiau'
 import type { Rendu } from './rendu'
 import { peindreEnGerbe } from './vague'
 
@@ -39,8 +40,8 @@ export class Eclat {
         }
       }
     }
-    this.forme.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.forme.setAttribute('trait', new THREE.BufferAttribute(this.traits, 3).setUsage(THREE.DynamicDrawUsage))
+    this.forme.setAttribute('position', attributVif(this.positions, 3))
+    this.forme.setAttribute('trait', attributVif(this.traits, 3))
     this.forme.setAttribute('voile', new THREE.BufferAttribute(new Float32Array(COUPS * PAR_COUP).map((_, i) => Math.floor(i / PAR_COUP)), 1))
     this.forme.setIndex(triangles)
     this.effacer()

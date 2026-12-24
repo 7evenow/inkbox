@@ -1,7 +1,7 @@
 import type { Jeu } from '../jeu'
 import { barre } from '../mouvements/barre'
 import type { Mouvement } from '../mouvements/contrat'
-import { appuiPourPlaner, monter, seRecevoir } from '../mouvements/en-lair'
+import { appuiGarde, monter, seRecevoir } from '../mouvements/en-lair'
 import { poteau } from '../mouvements/poteau'
 import { secondSaut } from '../mouvements/second-saut'
 
@@ -78,7 +78,7 @@ export const catapulte: Mouvement = {
     } else if (secondSaut.peutCommencer(jeu)) {
       reprendreLaMain(jeu)
       return 'second saut'
-    } else if (jeu.sautDemande <= 0 && appuiPourPlaner(jeu)) {
+    } else if (appuiGarde(jeu)) {
       reprendreLaMain(jeu)
       return 'planer'
     }

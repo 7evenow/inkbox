@@ -20,6 +20,8 @@ export interface Mouvement {
   readonly encre?: true
   peutCommencer(jeu: Jeu): boolean
   commencer(jeu: Jeu): void
+  /** Appelé quand un autre prend sa place, quel qu'il soit. */
+  finir?(jeu: Jeu): void
   /** Avance d'un pas. Renvoie le nom du mouvement suivant, ou null pour continuer. */
   avancer(jeu: Jeu, dt: number): string | null
 }

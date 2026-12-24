@@ -6,14 +6,10 @@ import type { Mouvement } from './contrat'
 const [GARDE, FREIN] = [0.6, 30]
 /** Il se dirige encore, en degrés par seconde. */
 const VIRAGE = 240
-/** Un second saut fait juste avant le sol le sauve : son choc est bien plus faible que celui d'une chute libre de cette hauteur. */
-const VRAIE_CHUTE = 0.85
 
-/** Ses jambes casseront-elles, tombé de cette hauteur et à cette vitesse ? En encre, il ne risque rien. */
-export function vaCasser({ ordres, reglages }: Jeu, hauteur: number, choc: number): boolean {
-  const { saut, chute } = reglages
-  if (chute.duree <= 0 || ordres.encreGardee || hauteur < chute.hauteur) return false
-  return choc >= VRAIE_CHUTE * Math.min(saut.chuteMax, Math.sqrt(2 * saut.chute * chute.hauteur))
+/** Ses jambes casseront-elles, tombé de cette hauteur ? En encre, il ne risque rien. */
+export function vaCasser({ ordres, reglages: { chute } }: Jeu, hauteur: number): boolean {
+  return chute.duree > 0 && !ordres.encreGardee && hauteur >= chute.hauteur
 }
 
 /**
@@ -24,7 +20,7 @@ export const jambesBrisees: Mouvement = {
   nom: 'jambes brisées',
   tient: true,
 
-  peutCommencer: (jeu) => jeu.vientDeSeRecevoir && vaCasser(jeu, jeu.hauteurDeChute, jeu.choc),
+  peutCommencer: (jeu) => jeu.vientDeSeRecevoir && vaCasser(jeu, jeu.hauteurDeChute),
 
   commencer(jeu) {
     const { corps } = jeu

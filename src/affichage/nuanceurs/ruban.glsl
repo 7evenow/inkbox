@@ -1,4 +1,4 @@
-// Le rail d'encre : un trait de pinceau posé dans l'air, sec sur les bords, et l'encre qui en goutte dessous.
+// Un ruban d'encre, pour le rail et les jets : un trait de pinceau posé dans l'air, sec sur les bords, et l'encre qui en goutte dessous.
 
 in vec3 vTrait;  // chemin parcouru, en mètres ; en travers, de -1 à 1, ou du haut en bas, de 0 à 1 ; ce qui a séché, de 0 à 1
 flat in float vVoile;

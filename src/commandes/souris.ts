@@ -14,8 +14,8 @@ const VITESSE_AU_BORD = 2.4
 const [GAUCHE, DROIT] = [0, 2]
 
 /**
- * Le regard à la souris, le rail d'encre au clic gauche, et le dash au clic droit. Un clic la capture ; si le navigateur refuse, elle guide quand même le regard,
- * et il continue de tourner quand elle touche le bord de l'écran.
+ * Le regard à la souris, le rail d'encre au clic gauche, et le dash au clic droit. Un clic la capture ; si le navigateur refuse,
+ * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
   /** Vrai quand le panneau est ouvert : la souris sert alors aux curseurs. */

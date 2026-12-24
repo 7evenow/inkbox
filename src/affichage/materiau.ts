@@ -27,6 +27,11 @@ export function materiau(
   })
 }
 
+/** Ce qui change à chaque image dans une forme, par sommet : `taille` nombres chacun. */
+export function attributVif(valeurs: THREE.TypedArray, taille: number): THREE.BufferAttribute {
+  return new THREE.BufferAttribute(valeurs, taille).setUsage(THREE.DynamicDrawUsage)
+}
+
 /** Un seul triangle, plus grand que l'écran : tout ce qui se calcule en plein écran s'en sert. */
 export function pleinEcran(): THREE.BufferGeometry {
   const geometrie = new THREE.BufferGeometry()

@@ -1,8 +1,10 @@
 import { approcher } from '../commun/maths'
+import type { Main } from './bras'
 import { SANS_ENCRE, uniformesFondu } from './perso'
 
-/** L'encre grimpe sur une manche en ce temps-là, puis redescend. En secondes. */
-const [GRIMPE, REDESCEND] = [0.3, 0.55]
+/** L'encre grimpe sur une manche à cette vitesse, puis redescend, en m/s. */
+const [GRIMPE, REDESCEND] = [2, 1.1]
+/** Où se lit chaque main dans `uManche`. */
 const COTES = [['x', 'G'], ['y', 'D']] as const
 
 /** Quand il se sert de son pouvoir, l'encre couvre sa main et grimpe sur sa manche. Chaque pouvoir dit jusqu'où, à chaque image. */
@@ -10,7 +12,7 @@ export class Manches {
   private readonly voulu = { G: SANS_ENCRE, D: SANS_ENCRE }
 
   /** `hauteur` : en mètres depuis le poignet, vers le coude. */
-  couvrir(main: 'G' | 'D', hauteur: number): void {
+  couvrir(main: Main, hauteur: number): void {
     this.voulu[main] = Math.max(this.voulu[main], hauteur)
   }
 
@@ -21,7 +23,7 @@ export class Manches {
     for (const [axe, main] of COTES) {
       const ici = uManche.value[axe]
       const but = this.voulu[main]
-      uManche.value[axe] = approcher(ici, but, (0.6 * dt) / (but > ici ? GRIMPE : REDESCEND))
+      uManche.value[axe] = approcher(ici, but, (but > ici ? GRIMPE : REDESCEND) * dt)
       this.voulu[main] = SANS_ENCRE
     }
   }

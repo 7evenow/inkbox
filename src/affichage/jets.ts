@@ -2,10 +2,12 @@ import * as THREE from 'three'
 import { palier } from '../commun/maths'
 import type { Evenement } from '../simulation/jeu'
 import type { Terrain } from '../simulation/terrain'
+import { Bras } from './bras'
 import { enrober, enTravers, trianglesDeFils } from './fils'
 import type { Gouttes } from './gouttes'
 import type { Manches } from './manches'
 import { peindreEnLiquide, uniformesLiquides } from './masse'
+import { attributVif } from './materiau'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 import { Ruban } from './ruban'
@@ -46,13 +48,13 @@ interface Point {
 }
 
 interface Jet {
-  readonly main: 'G' | 'D'
-  readonly poignet: THREE.Object3D
-  readonly coude: THREE.Object3D
+  readonly bras: Bras
   readonly ruban: Ruban
   /** Du plus récent au plus ancien. */
   points: Point[]
+  /** Temps avant le prochain point, et avant la prochaine goutte. */
   attente: number
+  goutte: number
 }
 
 /** Il plane : de chaque main part un jet d'encre peint au pinceau, qui se courbe derrière lui, avec des fils liquides enroulés autour. */
@@ -65,7 +67,6 @@ export class JetsDEncre {
   private readonly uniformesDesFils = uniformesLiquides()
   private readonly ligne = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
   private temps = 0
-  private readonly reste = { G: 0, D: GOUTTE / 2 }
 
   constructor(
     rendu: Rendu,
@@ -74,19 +75,18 @@ export class JetsDEncre {
     private readonly manches: Manches,
     private readonly terrain: Terrain,
   ) {
-    this.jets = (['G', 'D'] as const).map((main) => ({
-      main,
-      poignet: perso.os(`main${main}`),
-      coude: perso.os(`avantbras${main}`),
+    this.jets = (['G', 'D'] as const).map((main, n) => ({
+      bras: new Bras(perso, main, PAUME),
       ruban: new Ruban(rendu, POINTS + 1, this.uniformesDuRuban, false),
       points: [],
       attente: 0,
+      goutte: (n * GOUTTE) / 2,
     }))
     const sommets = 2 * FILS.length * ANNEAUX * COTES
     this.positions = new Float32Array(sommets * 3)
     this.normales = new Float32Array(sommets * 3)
-    this.fils.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage))
-    this.fils.setAttribute('normal', new THREE.BufferAttribute(this.normales, 3).setUsage(THREE.DynamicDrawUsage))
+    this.fils.setAttribute('position', attributVif(this.positions, 3))
+    this.fils.setAttribute('normal', attributVif(this.normales, 3))
     this.fils.setIndex(trianglesDeFils(2 * FILS.length, ANNEAUX, COTES))
     this.fils.setDrawRange(0, 0)
     peindreEnLiquide(rendu, this.fils, this.uniformesDesFils)
@@ -95,9 +95,10 @@ export class JetsDEncre {
   reagir(evenement: Evenement): void {
     if (evenement.nom === 'retour') for (const jet of this.jets) jet.points = []
     if (evenement.nom !== 'planer' || evenement.genre === 'fin') return
-    for (const { poignet } of this.jets) {
-      ICI.setFromMatrixPosition(poignet.matrixWorld)
-      this.gouttes.eclater([ICI.x, ICI.y, ICI.z], [0, -1, 0], 3, 6, -Infinity)
+    for (const { bras } of this.jets) {
+      bras.suivre()
+      const { x, y, z } = bras.paume
+      this.gouttes.eclater([x, y, z], [0, -1, 0], 3, 6, -Infinity)
     }
   }
 
@@ -106,18 +107,21 @@ export class JetsDEncre {
     const plane = vue.mouvement === 'planer'
     this.temps += dt
     this.uniformesDuRuban.uImage.value = Math.floor(this.temps * 12)
-    const sol = plane || this.jets.some(({ points }) => points.length > 0) ? (this.terrain.sol(vue.x, vue.z, 0.3, vue.y + 0.3)?.hauteur ?? -Infinity) : -Infinity
+    if (!plane && this.jets.every(({ points }) => points.length === 0)) return this.effacer()
+    const sol = this.terrain.sol(vue.x, vue.z, 0.3, vue.y + 0.3)?.hauteur ?? -Infinity
     let place = 0
     for (const jet of this.jets) {
-      if (plane) this.manches.couvrir(jet.main, SUR_LES_MANCHES)
-      this.lancer(jet, vue, plane, dt)
+      if (plane) {
+        this.manches.couvrir(jet.bras.main, SUR_LES_MANCHES)
+        this.lancer(jet, vue, dt)
+      }
       this.voler(jet, sol, dt)
       this.peindre(jet, oeil)
       place = this.enrouler(jet, place)
       this.goutter(jet, sol, dt)
     }
-    this.fils.setDrawRange(0, (place / 3 / COTES / ANNEAUX) * (ANNEAUX - 1) * COTES * 6)
-    if (place === 0) return
+    const faits = place / (3 * COTES * ANNEAUX)
+    this.fils.setDrawRange(0, faits * (ANNEAUX - 1) * COTES * 6)
     this.fils.attributes.position!.needsUpdate = true
     this.fils.attributes.normal!.needsUpdate = true
     this.uniformesDesFils.uTete.value.set(vue.x, vue.y, vue.z)
@@ -125,29 +129,30 @@ export class JetsDEncre {
     this.uniformesDesFils.uImage.value = Math.floor(this.temps * 12)
   }
 
+  private effacer(): void {
+    for (const { ruban } of this.jets) ruban.montrer(0)
+    this.fils.setDrawRange(0, 0)
+  }
+
   /** Le premier point reste dans sa paume. Les suivants s'en détachent à intervalle régulier. */
-  private lancer(jet: Jet, vue: Vue, plane: boolean, dt: number): void {
-    if (!plane) return
-    ICI.setFromMatrixPosition(jet.coude.matrixWorld)
-    PAUME_ICI.setFromMatrixPosition(jet.poignet.matrixWorld)
-    SENS.subVectors(PAUME_ICI, ICI).normalize()
-    PAUME_ICI.addScaledVector(SENS, PAUME)
-    SENS.multiplyScalar(1 - VERS_LE_BAS)
+  private lancer(jet: Jet, vue: Vue, dt: number): void {
+    const { bras } = jet
+    bras.suivre()
+    SENS.copy(bras.sens).multiplyScalar(1 - VERS_LE_BAS)
     SENS.y -= VERS_LE_BAS
     SENS.normalize()
     // Les jets ondulent, comme une lance à eau.
-    const cote = jet.main === 'G' ? 1 : -1
+    const cote = bras.main === 'G' ? 1 : -1
     SENS.x += ONDULE * Math.sin(this.temps * 12 + cote)
     SENS.z += ONDULE * Math.cos(this.temps * 9.5 + cote * 2)
     jet.attente -= dt
-    const neuf = jet.points.length === 0 || jet.attente <= 0
-    if (neuf) {
+    if (jet.points.length === 0 || jet.attente <= 0) {
       jet.attente = Math.max(0, jet.attente + ECART)
       const recycle = jet.points.length >= POINTS ? jet.points.pop()! : { place: new THREE.Vector3(), vitesse: new THREE.Vector3(), heure: 0 }
       jet.points.unshift(recycle)
     }
     const tete = jet.points[0]!
-    tete.place.copy(PAUME_ICI)
+    tete.place.copy(bras.paume)
     tete.vitesse.set(vue.vx, vue.vy, vue.vz).multiplyScalar(EMPORTE).addScaledVector(SENS, JAILLIT)
     tete.heure = this.temps
   }
@@ -172,7 +177,7 @@ export class JetsDEncre {
       const [avant, apres] = [points[Math.max(0, a - 1)]!, points[Math.min(points.length - 1, a + 1)]!]
       // Le ruban fait toujours face à la caméra : le jet a l'air rond.
       SENS.subVectors(apres.place, avant.place)
-      COTE.crossVectors(SENS, ICI.subVectors(oeil, place))
+      COTE.crossVectors(SENS, VERS_L_OEIL.subVectors(oeil, place))
       if (COTE.lengthSq() < 1e-8) COTE.set(1, 0, 0)
       COTE.normalize()
       const bout = Math.min(1, (points.length - 1 - a) / 3)
@@ -207,13 +212,13 @@ export class JetsDEncre {
 
   private goutter(jet: Jet, sol: number, dt: number): void {
     if (jet.points.length < 6) return
-    this.reste[jet.main] -= dt
-    if (this.reste[jet.main] > 0) return
-    this.reste[jet.main] = GOUTTE
+    jet.goutte -= dt
+    if (jet.goutte > 0) return
+    jet.goutte = GOUTTE
     const { place, vitesse } = jet.points[Math.floor(jet.points.length * (0.35 + 0.6 * Math.abs(Math.sin(this.temps * 37))))]!
     this.gouttes.semer([place.x, place.y, place.z], [vitesse.x * 0.8, vitesse.y * 0.6, vitesse.z * 0.8], sol)
   }
 }
 
 const vecteur = () => new THREE.Vector3()
-const [ICI, PAUME_ICI, SENS, COTE, DESSUS] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
+const [VERS_L_OEIL, SENS, COTE, DESSUS] = [vecteur(), vecteur(), vecteur(), vecteur()]

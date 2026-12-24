@@ -116,7 +116,7 @@ export class Jeu {
   /** Temps depuis qu'il a touché le sol, et à quelle vitesse il l'a touché. */
   depuisReception = Infinity
   choc = 0
-  /** Le vol en cours, ou le dernier : sa durée, et son point le plus haut. */
+  /** Le vol en cours, ou le dernier : sa durée, et là où il a fini de monter. */
   tempsEnLAir = 0
   sommet = 0
   /** Sauts enchaînés sans attendre au sol. */
@@ -176,7 +176,7 @@ export class Jeu {
     return this.corps.auSol && this.depuisReception < 1.5 * PAS
   }
 
-  /** De combien il est tombé depuis le plus haut point de son vol. */
+  /** De combien il est tombé depuis qu'il a fini de monter. */
   get hauteurDeChute(): number {
     return this.sommet - this.corps.y
   }
@@ -343,7 +343,8 @@ export class Jeu {
       this.sommet = y
     }
     this.tempsEnLAir += PAS
-    this.sommet = Math.max(this.sommet, y)
+    // Dès qu'il remonte, l'ancienne chute est oubliée.
+    if (this.corps.vy > 0 || y > this.sommet) this.sommet = y
   }
 
   /** Les pieds au sol, il retrouve son second saut et ses jets, et tous les murs lui servent à nouveau. */
@@ -380,7 +381,7 @@ export class Jeu {
 
   private lancer(mouvement: Mouvement): void {
     this.precedent = this.actuel.nom
-    if (this.precedent === 'planer' && mouvement.nom !== 'planer') this.signaler({ nom: 'planer', genre: 'fin' })
+    this.actuel.finir?.(this)
     this.actuel = mouvement
     this.depuisDebut = 0
     if (mouvement.bas) this.corps.seBaisser()

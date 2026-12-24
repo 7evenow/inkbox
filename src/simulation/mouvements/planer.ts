@@ -1,6 +1,6 @@
 import { melanger, palier } from '../../commun/maths'
 import type { Mouvement } from './contrat'
-import { appuiPourPlaner, dirigerEnLair, seRecevoir } from './en-lair'
+import { appuiGarde, dirigerEnLair, seRecevoir } from './en-lair'
 
 /** Dans la foulée d'un saut, les jets ne partent pas plus près du sol. */
 const HAUTEUR_MIN = 1.3
@@ -18,7 +18,7 @@ export const planer: Mouvement = {
   peutCommencer(jeu) {
     const { corps, ordres, reglages } = jeu
     if (corps.auSol || !ordres.sautGarde || ordres.glisseGarde || jeu.jets <= 0 || jeu.sautDemande > 0) return false
-    if (appuiPourPlaner(jeu)) return true
+    if (appuiGarde(jeu)) return true
     // Juste après le sommet du saut. Lâcher Espace avant laisse le saut tel quel.
     return corps.vy < -reglages.planer.depart && jeu.hauteurDuSol() > HAUTEUR_MIN
   },
@@ -26,6 +26,10 @@ export const planer: Mouvement = {
   commencer(jeu) {
     jeu.appuiNeuf = false
     jeu.signaler({ nom: 'planer', genre: 'départ' })
+  },
+
+  finir(jeu) {
+    jeu.signaler({ nom: 'planer', genre: 'fin' })
   },
 
   avancer(jeu, dt) {

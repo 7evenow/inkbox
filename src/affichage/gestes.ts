@@ -66,6 +66,8 @@ const DASH = { plat: 0.5, duree: 0.24 }
 const EN_ENCRE = { nom: 'Course encre', cadence: 1.45 }
 /** Sur son rail d'encre, il se tient de profil comme sur une planche, une main tendue vers l'encre, et se penche dans les virages. */
 const SUR_LE_RAIL = 'Rail'
+/** Il plane couché en avant, un genou ramené, les bras en arrière : ses mains poussent l'encre. */
+const EN_PLANANT = 'Planer'
 /** Au-dessus de cette vitesse, il saute d'un pied sur l'autre. En dessous, à pieds joints. */
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
@@ -140,7 +142,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Planer', EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
@@ -192,7 +194,6 @@ export class Gestes {
         if (evenement.genre === 'fin') break
         this.droitier = !this.droitier
         this.vitesseTasse += 2.2
-        this.depuisFigure = Infinity
         break
       case 'planer':
         if (evenement.genre === 'départ') this.vitesseTasse += 1.8
@@ -246,8 +247,8 @@ export class Gestes {
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (enParkour) this.suivreLeParkour()
-    else if (vue.mouvement === 'rail') this.glisserSurLeRail(dt)
-    else if (vue.mouvement === 'planer') this.planer(dt)
+    else if (vue.mouvement === 'rail') this.tenirLaPose(cote(SUR_LE_RAIL, this.droitier), 0.6, dt)
+    else if (vue.mouvement === 'planer') this.tenirLaPose(EN_PLANANT, 0.1, dt)
     else if (vue.liquide && (vue.auSol || vue.surUnMur) && vue.mouvement !== 'glissade') this.couler(vue, reglages, dt)
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
@@ -361,24 +362,14 @@ export class Gestes {
     this.animations.remplacer('Dash', palier(DASH.duree, 0.04, this.depuisDash))
   }
 
-  /** Un pied devant l'autre, bas sur ses jambes, les bras écartés. */
-  private glisserSurLeRail(dt: number): void {
-    const piste = this.piste(cote(SUR_LE_RAIL, this.droitier))
+  /** Porté par son encre, sur son rail ou par ses jets, il tient la pose. `phase` : le pied dont il repartira. */
+  private tenirLaPose(nom: string, phase: number, dt: number): void {
+    const piste = this.piste(nom)
     piste.but = 1
     piste.boucler(dt)
     this.vole = false
-    this.phase = 0.6
-    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
-  }
-
-  /** Couché en avant, un genou ramené, les bras en arrière : ses mains poussent l'encre. */
-  private planer(dt: number): void {
-    const piste = this.piste('Planer')
-    piste.but = 1
-    piste.boucler(dt)
-    this.phase = 0.1
+    this.phase = phase
     this.depuisReception = this.depuisDemiTour = this.depuisBas = this.depuisFigure = Infinity
-    this.vole = false
   }
 
   /** Assis au ras du sol, une jambe devant. */
