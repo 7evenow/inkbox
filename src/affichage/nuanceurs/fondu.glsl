@@ -28,8 +28,11 @@ float filet(vec3 p) {
   return filetFixe(q);
 }
 
+uniform float uSol;  // sous ses jambes éclatées, rien ne se voit
+
 /** Troue ce qui a déjà disparu. */
 void fondre(vec3 p) {
+  if (p.y < uSol) discard;
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
 }
 
@@ -40,16 +43,17 @@ vec3 encrer(vec3 teinte, vec3 p) {
   return mix(teinte, vec3(.085, .07, .115), smoothstep(tache - .08, tache + .08, uNoirceur * 1.16 - .08));
 }
 
-in vec4 vBras;
-uniform vec2 uManche;  // jusqu'où l'encre est montée sur chaque bras, en mètres depuis le poignet : le gauche, le droit
-uniform float uCoule;  // le temps, pour qu'elle vive
+in vec4 vMembre;
+uniform vec2 uManche;   // jusqu'où l'encre est montée sur chaque bras, en mètres depuis le poignet : le gauche, le droit
+uniform float uJambes;  // la même chose sur ses jambes, en mètres depuis la semelle
+uniform float uCoule;   // le temps, pour qu'elle vive
 
-/** L'encre de son pouvoir couvre sa main et grimpe sur sa manche, par langues. */
-bool surSaMain() {
-  if (vBras.w > 50.) return false;
-  bool droit = vBras.w > 5.;
-  float monte = droit ? uManche.y : uManche.x;
-  vec3 p = vBras.xyz * vec3(26., 5., 26.) + vec3(0., -uCoule * .9, 0.);
+/** L'encre de son pouvoir couvre sa main et grimpe sur sa manche, ou couvre ses jambes, par langues. */
+bool sousLEncre() {
+  if (vMembre.w > 50.) return false;
+  bool jambe = vMembre.w > 15., droit = !jambe && vMembre.w > 5.;
+  float monte = jambe ? uJambes : droit ? uManche.y : uManche.x;
+  vec3 p = vMembre.xyz * vec3(26., 5., 26.) + vec3(0., -uCoule * .9, 0.);
   float langue = filetFixe(p) * .13 + filetFixe(p * 2.3 + 5.) * .045;
-  return vBras.w - (droit ? 10. : 0.) < monte - langue;
+  return vMembre.w - (jambe ? 20. : droit ? 10. : 0.) < monte - langue;
 }

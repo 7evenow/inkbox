@@ -38,6 +38,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | --- | --- | --- |
 | Glissade | Ctrl en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
 | Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
+| Jambes brisées | Toutes seules, tombé de 9 m ou plus | Elles éclatent en encre, puis se refont en 0,9 s. Pendant ce temps, il avance à 4 m/s et un saut attend la fin. Un second saut ou un dash avant le sol l'évite, la course d'encre aussi ; un pouvoir l'en sort tout de suite |
 | Second saut | Espace en l'air, une fois par vol | Un salto vers la direction demandée. Le sol et chaque prise le rendent |
 | Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
 | Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
@@ -86,7 +87,7 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre
   son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran

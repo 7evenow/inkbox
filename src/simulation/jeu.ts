@@ -47,10 +47,12 @@ export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 export type Evenement =
   /** `bonds` : combien de sauts il vient d'enchaîner sans attendre. */
   | { nom: 'saut'; genre: GenreDeSaut; bonds: number }
-  /** `amortie` : il va rouler, le choc se sent moins. */
-  | { nom: 'reception'; choc: number; amortie: boolean }
+  /** `amortie` : il va rouler, le choc se sent moins. `casse` : ses jambes vont éclater. */
+  | { nom: 'reception'; choc: number; amortie: boolean; casse: boolean }
   | { nom: 'glissade' }
   | { nom: 'roulade' }
+  /** Tombé de trop haut, ses jambes éclatent en encre. Elles se refont ensuite. */
+  | { nom: 'jambes brisées' }
   | { nom: 'obstacle'; genre: 'franchi' | 'plongeon' | 'monte' }
   | { nom: 'prise'; genre: GenreDePrise }
   /** Il saute encore, en l'air. `tour` : de combien il change de direction, en radians, positif vers sa gauche. */

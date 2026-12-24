@@ -1,6 +1,7 @@
 import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
+import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
 import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
 import { type Bord, chercherUnBord } from '../simulation/pouvoirs/bord'
@@ -158,7 +159,8 @@ export class Vue {
     const gravite = jeu.reglages.saut.chute
     const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
     this.avantLeSol = (choc + this.vy) / gravite
-    this.vaRouler = vaRouler(jeu, jeu.sommet - sol.hauteur, this.avantLeSol)
+    const hauteur = jeu.sommet - sol.hauteur
+    this.vaRouler = !vaCasser(jeu, hauteur, Math.min(choc, jeu.reglages.saut.chuteMax)) && vaRouler(jeu, hauteur, this.avantLeSol)
   }
 
   /** La barre la plus proche devant lui : ses mains la cherchent avant de l'attraper. */

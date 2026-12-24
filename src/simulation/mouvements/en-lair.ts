@@ -1,6 +1,7 @@
 import { angleCourt, borner } from '../../commun/maths'
 import type { Reglages } from '../../reglages'
 import type { GenreDeSaut, Jeu } from '../jeu'
+import { vaCasser } from './jambes'
 import { vaRouler } from './roulade'
 
 /** Vitesse à laquelle le regard suit la trajectoire, en radians par seconde. */
@@ -73,6 +74,8 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
 export function seRecevoir(jeu: Jeu, choc: number): string {
   jeu.choc = choc
   jeu.depuisReception = 0
-  jeu.signaler({ nom: 'reception', choc, amortie: vaRouler(jeu, jeu.hauteurDeChute) })
+  const hauteur = jeu.hauteurDeChute
+  const casse = vaCasser(jeu, hauteur, choc)
+  jeu.signaler({ nom: 'reception', choc, amortie: !casse && vaRouler(jeu, hauteur), casse })
   return 'course'
 }

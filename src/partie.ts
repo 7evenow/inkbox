@@ -6,6 +6,7 @@ import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
 import type { Perso } from './affichage/perso'
 import { RailDEncre } from './affichage/rail'
+import { JambesDEncre } from './affichage/jambes'
 import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
 import { Vue } from './affichage/vue'
@@ -35,6 +36,7 @@ export class Partie {
   readonly corde: CordeDEncre
   readonly course: EffetDeLaCourse
   readonly rail: RailDEncre
+  readonly jambes: JambesDEncre
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
   quandArrive: (evenement: Evenement) => void = () => {}
@@ -58,6 +60,7 @@ export class Partie {
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
     this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
     this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.jeu.terrain)
+    this.jambes = new JambesDEncre(this.rendu, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -68,7 +71,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, reglages, perso, son } = this
     const dtJeu = (dt * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -103,6 +106,7 @@ export class Partie {
       corde.reagir(evenement, vue)
       course.reagir(evenement, vue)
       rail.reagir(evenement, vue)
+      jambes.reagir(evenement, vue)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -110,6 +114,8 @@ export class Partie {
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
     dash.avancer(vue, reglages, dtJeu)
+    jambes.avancer(vue, reglages, dtJeu)
+    gestes.enfoncer(jambes.enfonce, jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)

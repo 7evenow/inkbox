@@ -109,6 +109,9 @@ export class Gestes {
   /** Il vient de toucher le sol, et la roulade commence au pas suivant. */
   private vaRouler = false
   private immobile = 0
+  /** De combien il s'enfonce dans la flaque de ses jambes, en mètres, et de 0 à 1 à quel point elles manquent. */
+  private enfonce = 0
+  private brisees = 0
   /** Le pied droit devant, sur le rail : il change à chaque fois. */
   private droitier = false
   /** Temps passé accroupi, sa force au maximum. */
@@ -170,6 +173,10 @@ export class Gestes {
       case 'obstacle':
         this.vitesseTasse += 0.8
         break
+      case 'jambes brisées':
+        this.vitesseTasse += 2.5
+        this.phase = 0.6
+        break
       case 'glissade':
         this.vitesseTasse += 1.5
         break
@@ -214,6 +221,12 @@ export class Gestes {
   /** Vrai si un pied vient de se poser, à cette image. */
   get piedPose(): boolean {
     return this.pose
+  }
+
+  /** Ses jambes ont éclaté : il s'enfonce d'autant dans leur flaque. `part` : de 0 à 1, ce qui en manque. */
+  enfoncer(profondeur: number, part: number): void {
+    this.enfonce = profondeur
+    this.brisees = part
   }
 
   avancer(vue: Vue, reglages: Reglages, dt: number): void {
@@ -268,6 +281,7 @@ export class Gestes {
     quaternion.setFromAxisAngle(A_GAUCHE, bascule).premultiply(this.posture.tour)
     position.set(0, -CENTRE, 0).applyQuaternion(quaternion).add(this.posture.place)
     position.y += CENTRE
+    this.inclinaison.position.y = -this.enfonce
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
@@ -321,6 +335,7 @@ export class Gestes {
 
     this.attendre()
     this.seRelever(vue, dt)
+    this.seRefaire()
     this.sortirDuBas(vue, dt)
   }
 
@@ -421,6 +436,13 @@ export class Gestes {
     piste.place = Math.min(SAUTS[this.saut].fin, piste.place + (dt * (enCourse ? 1.25 : 1)) / piste.duree)
     // En courant, la course reprend presque tout de suite. À l'arrêt, il finit son geste.
     this.animations.remplacer(this.saut, enCourse ? palier(0.16, 0.03, this.depuisReception) : palier(0.42, 0.28, this.depuisReception))
+  }
+
+  /** Sans ses jambes, il se tient ramassé, puis se déplie à mesure qu'elles reviennent. */
+  private seRefaire(): void {
+    if (this.brisees <= 0) return
+    this.piste('Saut').place = melanger(SAUTS.Saut.fin, SAUTS.Saut.touche, this.brisees)
+    this.animations.remplacer('Saut', palier(0, 0.45, this.brisees))
   }
 
   /** `depart` : où commencer entre l'envol (0) et le sommet (1). */

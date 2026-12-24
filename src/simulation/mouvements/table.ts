@@ -18,6 +18,7 @@ import { glissade } from './glissade'
 import { gouttiere } from './gouttiere'
 import { grimpe } from './grimpe'
 import { hisser } from './hisser'
+import { jambesBrisees } from './jambes'
 import { monter } from './monter'
 import { poteau } from './poteau'
 import { roulade } from './roulade'
@@ -37,6 +38,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   fouet,
   rail,
   catapulte,
+  jambesBrisees,
   sautDeChat,
   franchir,
   monter,

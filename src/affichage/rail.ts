@@ -239,7 +239,7 @@ export class RailDEncre {
   private noircir(trace: boolean, dt: number): void {
     const { uManche, uCoule } = uniformesFondu
     const course = SUR_LA_MANCHE - SANS_ENCRE
-    uCoule.value = this.temps
+    uCoule.value += dt
     for (const [axe, cote] of [['x', 'G'], ['y', 'D']] as const) {
       const monte = trace && cote === this.main
       uManche.value[axe] = approcher(uManche.value[axe], monte ? SUR_LA_MANCHE : SANS_ENCRE, (course * dt) / (monte ? GRIMPE : REDESCEND))

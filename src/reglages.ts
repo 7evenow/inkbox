@@ -81,6 +81,14 @@ export const FICHES = {
       dureeRoulade: fiche('Durée de la roulade', 0.36, [0.2, 1.2, 0.01], 's', 'Plus bas : il se relève plus vite.'),
     },
   },
+  chute: {
+    titre: 'Trop haute chute',
+    fiches: {
+      hauteur: fiche('Hauteur qui casse ses jambes', 9, [3, 40, 0.5], 'm', 'Tombé d’au moins cette hauteur, elles éclatent en encre.'),
+      duree: fiche('Temps pour les refaire', 0.9, [0, 3, 0.05], 's', 'À 0 : elles ne cassent jamais.'),
+      allure: fiche('Vitesse sans ses jambes', 4, [0, 12, 0.1], 'm/s', 'Il avance encore, au ralenti.'),
+    },
+  },
   parkour: {
     titre: 'Parkour',
     fiches: {

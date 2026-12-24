@@ -3,7 +3,7 @@
 
 in float matiere;
 in float numero;
-in vec4 bras;  // sa place au repos, et à quelle distance du poignet, vers le coude : la gauche, puis la droite 10 m plus loin
+in vec4 membre;  // sa place au repos, et à quelle distance du poignet, vers le coude : la gauche, puis la droite 10 m plus loin. Une jambe : 20 m, et sa hauteur
 
 uniform vec4 uMasse;  // le cœur de la masse d'encre, et de 0 à 1 à quel point il s'y est fondu
 uniform float uPieds;
@@ -13,7 +13,7 @@ out vec3 vNormale;
 out vec3 vVersOeil;
 flat out int vMatiere;
 flat out float vNumero;
-out vec4 vBras;
+out vec4 vMembre;
 
 void main() {
   #include <skinbase_vertex>
@@ -31,6 +31,6 @@ void main() {
   vVersOeil = cameraPosition - transformed;
   vMatiere = int(matiere);
   vNumero = numero;
-  vBras = bras;
+  vMembre = membre;
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.);
 }

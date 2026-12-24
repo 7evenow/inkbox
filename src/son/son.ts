@@ -73,6 +73,15 @@ export class Son {
         }
         atelier.souffle({ de: 1700, vers: 1000, duree: 0.34, force: 0.3, finesse: 0.6 })
         break
+      case 'jambes brisées':
+        // Elles éclatent en flaque, puis l'encre remonte en glougloutant.
+        atelier.note({ de: 95, vers: 34, duree: 0.26, force: 0.5 })
+        atelier.souffle({ de: 2600, vers: 300, duree: 0.2, force: 1, finesse: 0.7 })
+        for (const [retard, de] of [[0.34, 170], [0.45, 220], [0.55, 290], [0.64, 370]] as const) {
+          atelier.note({ de, vers: de * 1.7, duree: 0.07, force: 0.13, retard })
+        }
+        atelier.souffle({ de: 320, vers: 1500, duree: 0.45, force: 0.4, finesse: 0.7, retard: 0.32 })
+        break
       case 'obstacle':
         // Le pied qui pousse, puis la main qui claque sur l'obstacle.
         this.appui(0.7)

@@ -13,7 +13,7 @@ out vec4 couleur;
 void main() {
   fondre(vPosition);
   vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1. : -1.);
-  bool noir = surSaMain();
+  bool noir = sousLEncre();
   float l = dot(n, uSoleil);
   float debut = uReglage[vMatiere].x;
   float soleil = smoothstep(debut, debut + .03, l);
