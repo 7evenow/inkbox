@@ -1,6 +1,6 @@
 import { reglagesDeDepart, type Reglages } from '../src/reglages'
-import { Horloge } from '../src/simulation/horloge'
-import { Jeu, PAS } from '../src/simulation/jeu'
+import { Horloge, PAS } from '../src/simulation/horloge'
+import { Jeu } from '../src/simulation/jeu'
 import { Mesures } from '../src/simulation/mesures'
 import type { Element, Ville } from '../src/ville/elements'
 

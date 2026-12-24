@@ -79,16 +79,15 @@ export class Partie {
       son.reagir(evenement)
     }
 
+    perso.place.position.set(vue.x, vue.y, vue.z)
+    perso.place.rotation.y = vue.cap
     gestes.avancer(vue, reglages, dtJeu)
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)
-      son.poserUnPied(vue.vitesse)
+      son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
     }
     poussiere.avancer(vue, reglages, dtJeu)
     son.suivre(vue, reglages)
-    perso.place.position.set(vue.x, vue.y, vue.z)
-    perso.place.rotation.y = vue.cap
-    perso.place.updateMatrixWorld(true)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)
     this.temps += dtJeu

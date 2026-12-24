@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement, GenreDePrise } from '../simulation/jeu'
 import { numeroDeMatiere } from './palette'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
@@ -18,6 +18,9 @@ const RYTHME = 0.045
 const PAS_RAPIDE = 10
 /** L'air les arrête vite. */
 const FREIN = 5
+/** Ses pieds touchent un mur à cette distance de son centre, et ses mains prennent une barre à cet écart. */
+const CONTRE = 0.28
+const MAINS = 0.2
 
 /** Un nuage. `duree` à 0 : il est fini. `taille` à 0 : il est effacé, sa place est libre. */
 interface Nuage {
@@ -104,6 +107,16 @@ export class Poussiere {
       case 'roulade':
         this.trainee(vue, 3, 0.17, 0.36)
         break
+      case 'obstacle':
+        this.trainee(vue, 2, 0.1, 0.26)
+        break
+      case 'prise':
+        if (evenement.genre === 'mur') this.surLeMur(vue, 4, 1, 0.1, 0.28)
+        else this.dansLesMains(vue, evenement.genre)
+        break
+      case 'rebond':
+        this.surLeMur(vue, 7, 2.2, 0.15, 0.36)
+        break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
     }
@@ -111,7 +124,8 @@ export class Poussiere {
 
   /** Un pied vient de se poser. */
   poserUnPied(vue: Vue): void {
-    if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
+    if (vue.surUnMur) this.surLeMur(vue, 1, 0.5, 0.085, 0.22)
+    else if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
   }
 
   avancer(vue: Vue, reglages: Reglages, dt: number): void {
@@ -119,6 +133,7 @@ export class Poussiere {
     if (this.attente === 0) {
       if (vue.mouvement === 'glissade' && vue.vitesse > 2) this.trainee(vue, 1, 0.14, 0.34)
       else if (vue.mouvement === 'demi-tour') this.freinage(vue)
+      else if (vue.mouvement === 'contre le mur') this.racler(vue)
       this.attente = RYTHME
     }
 
@@ -147,6 +162,36 @@ export class Poussiere {
     }
   }
 
+  /** Un anneau à plat contre le mur, là où son pied s'appuie. */
+  private surLeMur({ x, y, z, appui: { nx, nz } }: Vue, nombre: number, vitesse: number, taille: number, duree: number): void {
+    const depart = this.tirage() * Math.PI
+    for (let i = 0; i < nombre; i++) {
+      const angle = depart + ((i + this.entre(-0.2, 0.2)) / nombre) * Math.PI * 2
+      const [cote, haut] = [Math.sin(angle), Math.cos(angle)]
+      const elan = vitesse * this.entre(0.85, 1.15)
+      const [px, pz] = [x - nx * CONTRE + nz * cote * 0.12, z - nz * CONTRE - nx * cote * 0.12]
+      this.poser(px, y + 0.2 + haut * 0.12, pz, nz * cote * elan + nx * 0.4, haut * elan, nz * 0.4 - nx * cote * elan, taille, duree)
+    }
+  }
+
+  /** Il descend en freinant contre un mur : ses pieds y laissent deux traînées, de chaque côté de lui. */
+  private racler({ x, y, z, vy, appui: { nx, nz } }: Vue): void {
+    if (vy > -1) return
+    for (const sens of [-1, 1]) {
+      const cote = sens * this.entre(0.2, 0.32)
+      this.poser(x - nx * CONTRE + nz * cote, y + this.entre(0.1, 0.3), z - nz * CONTRE - nx * cote, nz * sens * 0.5, 0.3, -nx * sens * 0.5, 0.1, 0.32)
+    }
+  }
+
+  /** Une petite bouffée sous chaque main, quand il attrape une prise. */
+  private dansLesMains({ y, appui }: Vue, genre: GenreDePrise): void {
+    const tube = genre === 'poteau' || genre === 'gouttiere'
+    for (const cote of tube ? [0, 0] : [-MAINS, MAINS]) {
+      const hauteur = tube ? y + this.entre(1.2, 1.7) : appui.y
+      this.poser(appui.x - appui.nz * cote, hauteur, appui.z + appui.nx * cote, this.entre(-0.6, 0.6), this.entre(0.1, 0.5), this.entre(-0.6, 0.6), 0.075, 0.24)
+    }
+  }
+
   /** Des nuages laissés derrière lui. */
   private trainee(vue: Vue, nombre: number, taille: number, duree: number): void {
     const [s, c] = [Math.sin(vue.cap), Math.cos(vue.cap)]
@@ -169,18 +214,14 @@ export class Poussiere {
 
   /** `ex`, `ez` : écart avec ses pieds. `emporte` : part de sa vitesse que le nuage garde. */
   private lacher(vue: Vue, ex: number, ez: number, vx: number, vz: number, emporte: number, taille: number, duree: number): void {
+    this.poser(vue.x + ex, vue.y + taille * 0.35, vue.z + ez, vx + vue.vx * emporte, this.entre(0.2, 0.6), vz + vue.vz * emporte, taille, duree)
+  }
+
+  private poser(x: number, y: number, z: number, vx: number, vy: number, vz: number, taille: number, duree: number): void {
     // Les places servent à tour de rôle : la plus ancienne est libre, ou presque finie.
     const nuage = this.nuages[this.suivant]!
     this.suivant = (this.suivant + 1) % PLACES
-    nuage.x = vue.x + ex
-    nuage.y = vue.y + taille * 0.35
-    nuage.z = vue.z + ez
-    nuage.vx = vx + vue.vx * emporte
-    nuage.vy = this.entre(0.2, 0.6)
-    nuage.vz = vz + vue.vz * emporte
-    nuage.taille = taille * this.entre(0.8, 1.2)
-    nuage.age = 0
-    nuage.duree = duree * this.entre(0.85, 1.15)
+    Object.assign(nuage, { x, y, z, vx, vy, vz, taille: taille * this.entre(0.8, 1.2), age: 0, duree: duree * this.entre(0.85, 1.15) })
   }
 
   private entre(min: number, max: number): number {

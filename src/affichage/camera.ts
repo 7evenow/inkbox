@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser, melanger, palier, Ressort } from '../commun/maths'
 import type { Reglages } from '../reglages'
-import type { Solide, Terrain } from '../simulation/terrain'
+import type { Impact, Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
 
 /** Hauteur du regard au repos, en radians : un peu au-dessus de lui. */
@@ -13,6 +13,23 @@ const DELAI_RETOUR = 0.9
 const RAMPE_RETOUR = 1.1
 /** Distance gardée devant un mur. */
 const MARGE_MUR = 0.28
+/** Pour garder tout l'écran dégagé, elle regarde en arrière par cinq rayons : écarts sur le côté, et en hauteur. */
+const LARGEUR = 0.2
+const ECARTS = [
+  [0, 0],
+  [LARGEUR, 0.12],
+  [-LARGEUR, 0.12],
+  [LARGEUR, -0.12],
+  [-LARGEUR, -0.12],
+] as const
+/** Le long d'un mur, elle s'en tient à cette distance, et se décale au plus de cet angle autour de lui. */
+const ECART_DU_MUR = 0.5
+const DETOUR = 0.6
+/** Vraiment coincée contre lui, elle passe par-dessus son épaule : de combien elle monte, en mètres et en radians. */
+const [EPAULE, PLONGEE] = [1.6, 0.45]
+const [A_L_AISE, COINCEE] = [2.6, 1.1]
+/** Vitesse à laquelle le point visé sort d'un mur. */
+const RETENUE = 18
 /** Au plus près, quand un mur est juste derrière lui. */
 const DISTANCE_MIN = 0.7
 
@@ -32,8 +49,13 @@ export const CADRAGE_DE_JEU: Readonly<Cadrage> = { tour: 0, hausse: 0, zoom: 1, 
 /** Vitesse à laquelle un nouveau cadrage se met en place. */
 const REACTION_CADRAGE = 7
 
+/** Pendu à une barre depuis ce temps-là, il se balance sur place : elle regarde la barre, et ne se balance plus avec lui. */
+const [SUR_PLACE, FIXE] = [0.4, 1.3]
+/** Hauteur moyenne de ses pieds, sous la barre. */
+const SOUS_LA_BARRE = 1.6
+
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
-const gene = (solide: Solide): boolean => !solide.element.fin && solide.element.role !== 'invisible'
+const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
 /** Suit le perso sans à-coup : des ressorts sans rebond, et jamais dans un mur. */
 export class Camera {
@@ -48,15 +70,22 @@ export class Camera {
   private readonly z = new Ressort()
   private vitesseX = 0
   private vitesseZ = 0
+  /** La barre où il se balance, et à quel point elle la regarde. */
+  private readonly barre = new THREE.Vector3()
+  private fixe = 0
   /** Recul voulu, qui suit la vitesse, et recul permis par les murs : séparés pour ne pas trembler. */
   private recul = 0
   private permis = Infinity
+  /** De combien elle se décale autour de lui pour longer un mur. */
+  private detour = 0
   /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
   private hauteur = 1.4
   private champ = 62
   private depuisRegard = Infinity
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
+  /** Ce qui sépare le point visé de là où les ressorts l'auraient mis, dans un mur. */
+  private readonly retenue = new THREE.Vector3()
 
   constructor(private readonly terrain: Terrain) {}
 
@@ -76,7 +105,8 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.vitesseX = this.vitesseZ = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = 0
+    this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
     this.permis = Infinity
@@ -103,26 +133,33 @@ export class Camera {
     this.revenirDerriere(vue, reglages, dt)
 
     // Le point visé suit le perso, avec sa vitesse : à vitesse régulière, aucun retard.
-    this.vitesseX = lisser(this.vitesseX, vue.vx, 15, dt)
-    this.vitesseZ = lisser(this.vitesseZ, vue.vz, 15, dt)
-    this.x.avancer(vue.x, regles.suivi, dt, this.vitesseX)
-    this.z.avancer(vue.z, regles.suivi, dt, this.vitesseZ)
+    const surBarre = vue.mouvement === 'barre'
+    if (surBarre) this.barre.set(vue.appui.x, vue.appui.y - SOUS_LA_BARRE, vue.appui.z)
+    this.fixe = lisser(this.fixe, surBarre ? palier(SUR_PLACE, FIXE, vue.depuisDebut) : 0, 8, dt)
+    this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), 15, dt)
+    this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), 15, dt)
+    this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
+    this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, elle anticipe pour ne pas se laisser distancer.
     const chute = vue.auSol ? 0 : palier(9, 16, -vue.vy)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
-    this.y.avancer(vue.y + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
-    this.retenirLaCible(vue, this.hauteur)
+    this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
+    this.retenirLaCible(vue, this.hauteur, dt)
 
     const vitesse = Math.hypot(this.vitesseX, this.vitesseZ)
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse), 3.4, dt)
 
+    const coince = palier(A_L_AISE, COINCEE, this.permis)
+    this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
     const lacet = this.lacet + this.cadre.tour
-    const tangage = this.tangage + this.cadre.hausse
+    const tangage = this.tangage + this.cadre.hausse + PLONGEE * coince
     const cp = Math.cos(tangage)
-    const dx = -Math.sin(lacet) * cp
     const dy = Math.sin(tangage)
-    const dz = -Math.cos(lacet) * cp
-    const libre = this.mesurerLeRecul(lacet, dx, dy, dz)
+    this.detour = lisser(this.detour, this.longerLeMur(lacet, cp, dy), 20, dt)
+    const autour = lacet + this.detour
+    const dx = -Math.sin(autour) * cp
+    const dz = -Math.cos(autour) * cp
+    const libre = this.mesurerLeRecul(autour, dx, dy, dz)
     this.permis = lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt)
     const distance = Math.max(DISTANCE_MIN, Math.min(this.recul, this.permis))
 
@@ -131,8 +168,10 @@ export class Camera {
     this.oeil.fov = this.champ
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)
-    this.oeil.position.set(this.cible.x + dx * distance, this.cible.y + dy * distance, this.cible.z + dz * distance)
-    this.oeil.lookAt(this.cible)
+    const { position } = this.oeil
+    position.set(this.cible.x + dx * distance, this.cible.y + dy * distance, this.cible.z + dz * distance)
+    // Décalée, elle regarde toujours là où le joueur la tourne : c'est lui qui bouge dans l'image.
+    this.oeil.lookAt(position.x + Math.sin(lacet) * cp, position.y - dy, position.z + Math.cos(lacet) * cp)
     this.oeil.updateMatrixWorld()
   }
 
@@ -157,24 +196,48 @@ export class Camera {
     this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
-  /** Le point visé traîne un peu derrière lui : on l'empêche de passer dans un mur. */
-  private retenirLaCible(vue: Vue, hauteur: number): void {
-    this.cible.set(this.x.valeur, this.y.valeur, this.z.valeur)
+  /** Le point visé traîne un peu derrière lui, ou le dépasse quand il s'arrête net : on le sort des murs, sans à-coup. */
+  private retenirLaCible(vue: Vue, hauteur: number, dt: number): void {
+    const { cible, retenue } = this
+    cible.set(this.x.valeur, this.y.valeur, this.z.valeur)
     const ox = vue.x
     const oy = vue.y + Math.min(hauteur, 1.2)
     const oz = vue.z
-    const ecart = Math.hypot(this.cible.x - ox, this.cible.y - oy, this.cible.z - oz)
-    if (ecart < 0.05) return
-    const dx = (this.cible.x - ox) / ecart
-    const dy = (this.cible.y - oy) / ecart
-    const dz = (this.cible.z - oz) / ecart
-    const impact = this.terrain.rayon(ox, oy, oz, dx, dy, dz, ecart + 0.1, gene)
-    if (!impact) return
-    const libre = Math.max(0, impact.distance - 0.1)
-    this.cible.set(ox + dx * libre, oy + dy * libre, oz + dz * libre)
+    const [ex, ey, ez] = [cible.x - ox, cible.y - oy, cible.z - oz]
+    const ecart = Math.hypot(ex, ey, ez)
+    const impact = ecart < 0.05 ? null : this.terrain.rayon(ox, oy, oz, ex / ecart, ey / ecart, ez / ecart, ecart + 0.1, gene)
+    // La part du chemin qu'il faut lui retirer.
+    const trop = impact ? 1 - Math.max(0, impact.distance - 0.1) / ecart : 0
+    retenue.set(lisser(retenue.x, -ex * trop, RETENUE, dt), lisser(retenue.y, -ey * trop, RETENUE, dt), lisser(retenue.z, -ez * trop, RETENUE, dt))
+    cible.add(retenue)
   }
 
-  /** Jusqu'où reculer sans entrer dans un mur : cinq rayons, pour garder tout l'écran dégagé. */
+  /**
+   * Un mur lui coupe la vue de biais, comme quand il court dessus : elle se décale pour le longer.
+   * Sans ça, elle viendrait se coller au perso. Renvoie l'angle à ajouter autour de lui.
+   */
+  private longerLeMur(lacet: number, cp: number, dy: number): number {
+    const { x, y, z } = this.cible
+    const [ax, az] = [-Math.sin(lacet), -Math.cos(lacet)]
+    let mur: Impact | null = null
+    let ecart = 0
+    for (const cote of [0, LARGEUR, -LARGEUR]) {
+      const [ox, oz] = [-az * cote, ax * cote]
+      const impact = this.terrain.rayon(x + ox, y, z + oz, ax * cp, dy, az * cp, mur?.distance ?? this.recul + MARGE_MUR, gene)
+      if (!impact || Math.abs(impact.ny) > 0.5) continue
+      mur = impact
+      ecart = -((ox + ax * cp * impact.distance) * impact.nx + (oz + az * cp * impact.distance) * impact.nz)
+    }
+    if (!mur) return 0
+    // L'angle entre son recul et le mur : celui d'aujourd'hui, et celui qui la garderait à bonne distance.
+    const vers = Math.asin(borner(-(ax * mur.nx + az * mur.nz), -1, 1))
+    const voulu = Math.asin(borner((ECART_DU_MUR - ecart) / (this.recul * cp), -1, 1))
+    const angle = vers + voulu
+    // Trop de biais, se décaler ne suffirait pas : elle s'approche.
+    return Math.sign(az * mur.nx - ax * mur.nz) * angle * palier(2 * DETOUR, DETOUR, angle)
+  }
+
+  /** Jusqu'où reculer sans entrer dans un mur. */
   private mesurerLeRecul(lacet: number, dx: number, dy: number, dz: number): number {
     const cx = Math.cos(lacet)
     const cz = -Math.sin(lacet)
@@ -189,11 +252,3 @@ export class Camera {
     return Math.max(DISTANCE_MIN, libre)
   }
 }
-
-const ECARTS = [
-  [0, 0],
-  [0.2, 0.12],
-  [-0.2, 0.12],
-  [0.2, -0.12],
-  [-0.2, -0.12],
-] as const

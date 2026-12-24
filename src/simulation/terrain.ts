@@ -1,10 +1,13 @@
 import { enRadians } from '../commun/maths'
-import type { Element } from '../ville/elements'
+import type { Barre, Element } from '../ville/elements'
+
+/** Les éléments auxquels on peut se cogner. Une barre ne gêne jamais. */
+type Massif = Exclude<Element, Barre>
 
 /** Un élément de la ville, préparé pour les calculs de collision. */
 export interface Solide {
-  readonly element: Element
-  readonly forme: Element['forme']
+  readonly element: Massif
+  readonly forme: Massif['forme']
   readonly x: number
   readonly z: number
   readonly bas: number
@@ -32,6 +35,9 @@ export interface Mur {
   profondeur: number
   x: number
   z: number
+  solide: Solide
+  /** Seule l'arête d'un coin est touchée : le mur ne va pas plus loin. */
+  coin: boolean
 }
 
 export interface Impact {
@@ -42,6 +48,8 @@ export interface Impact {
   nz: number
   solide: Solide
 }
+
+type FiltreDeMur = (solide: Solide, nx: number, nz: number) => boolean
 
 const CASE = 4
 const cleDeCase = (i: number, j: number): number => i * 65536 + j
@@ -59,7 +67,7 @@ export class Terrain {
 
   // Les réponses sont réutilisées d'un appel à l'autre, pour ne rien créer à chaque pas.
   private readonly reponseSol: Sol = { hauteur: 0, penteX: 0, penteZ: 0 }
-  private readonly reponseMur: Mur = { profondeur: 0, x: 0, z: 0 }
+  private readonly reponseMur = { profondeur: 0, x: 0, z: 0, coin: false } as Mur
 
   // Résultat du dernier `mesurer`.
   private ecart = 0
@@ -67,9 +75,10 @@ export class Terrain {
   private versZ = 0
   private dessus = 0
   private auBoutDeLaPente = false
+  private auCoin = false
 
   constructor(elements: readonly Element[]) {
-    this.solides = elements.filter((element) => element.role !== 'decor').map(preparer)
+    this.solides = elements.filter(estMassif).map(preparer)
     for (const solide of this.solides) this.ranger(solide)
   }
 
@@ -120,8 +129,9 @@ export class Terrain {
   /**
    * Le mur qu'un corps rond touche ou traverse le plus, entre deux hauteurs.
    * `seuil` : ce qui dépasse moins haut que ça se franchit, ce n'est pas un mur.
+   * `garder` : pour ne retenir que certains murs, ou ceux tournés vers un certain côté.
    */
-  mur(x: number, z: number, rayon: number, seuil: number, tete: number): Mur | null {
+  mur(x: number, z: number, rayon: number, seuil: number, tete: number, garder: FiltreDeMur = () => true): Mur | null {
     const pire = this.reponseMur
     pire.profondeur = -1
     for (const solide of this.voisins(x, z)) {
@@ -129,9 +139,12 @@ export class Terrain {
       this.mesurer(solide, x, z)
       const profondeur = rayon - this.ecart
       if (this.dessus <= seuil || profondeur < 0 || profondeur <= pire.profondeur) continue
+      if (!garder(solide, this.versX, this.versZ)) continue
       pire.profondeur = profondeur
       pire.x = this.versX
       pire.z = this.versZ
+      pire.solide = solide
+      pire.coin = this.auCoin
     }
     return pire.profondeur < 0 ? null : pire
   }
@@ -165,13 +178,14 @@ export class Terrain {
   /**
    * Compare un point à l'emprise au sol d'un solide.
    * `ecart` : distance au bord, négative à l'intérieur. `versX, versZ` : direction de la sortie.
-   * `dessus` : hauteur du solide à l'endroit le plus proche.
+   * `dessus` : hauteur du solide à l'endroit le plus proche. `auCoin` : cet endroit est une arête.
    */
   private mesurer(solide: Solide, x: number, z: number): void {
     const dx = x - solide.x
     const dz = z - solide.z
     this.dessus = solide.haut
     this.auBoutDeLaPente = false
+    this.auCoin = false
 
     if (solide.forme === 'cylindre') {
       const distance = Math.hypot(dx, dz)
@@ -198,6 +212,7 @@ export class Terrain {
       this.ecart = Math.hypot(ex, ez)
       nx = ex / this.ecart
       nz = ez / this.ecart
+      this.auCoin = horsX > 0 && horsZ > 0
     }
     this.versX = nx * solide.cos + nz * solide.sin
     this.versZ = -nx * solide.sin + nz * solide.cos
@@ -232,7 +247,13 @@ export class Terrain {
   }
 }
 
-function preparer(element: Element): Solide {
+/** Une gouttière est trop mince pour gêner, et le mur est juste derrière. */
+function estMassif(element: Element): element is Massif {
+  if (element.role === 'decor' || element.forme === 'barre') return false
+  return element.forme !== 'cylindre' || element.prise !== 'gouttiere'
+}
+
+function preparer(element: Massif): Solide {
   const cap = enRadians(element.cap ?? 0)
   const rond = element.forme === 'cylindre'
   const demiL = rond ? element.rayon : element.largeur / 2

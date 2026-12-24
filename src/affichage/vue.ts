@@ -1,6 +1,24 @@
 import { angleCourt, melanger } from '../commun/maths'
+import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
+import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
+import { sansTrajet, type Trajet } from '../simulation/trajet'
+
+/** Ce que ses bras balaient autour de lui, et entre quelles hauteurs. */
+const PORTEE_DES_BRAS = 0.85
+const [BAS_DES_BRAS, HAUT_DES_BRAS] = [0.9, 1.3]
+/** Il tend les mains vers une barre à cette distance de ses épaules, qui sont à cette hauteur. */
+export const CHERCHE = 1.7
+const EPAULES = 1.3
+
+/** La face d'un mur : un de ses points, et la direction vers laquelle elle est tournée. */
+export interface FaceDeMur {
+  x: number
+  z: number
+  nx: number
+  nz: number
+}
 
 /**
  * Ce que l'image montre du jeu. Le jeu avance par pas réguliers ;
@@ -20,8 +38,9 @@ export class Vue {
   force = 0
   /** La direction demandée, en radians. */
   demande = 0
-  /** Le nom du mouvement en cours. */
+  /** Le nom du mouvement en cours, et depuis combien de temps il dure. */
   mouvement = 'course'
+  depuisDebut = 0
   /** De combien il se fait petit : 1 en glissade ou en roulade. Accroupi, autant que sa force. */
   bas = 0
   /** De 0 à 1 : la force qu'il a ramassée, accroupi. */
@@ -32,6 +51,18 @@ export class Vue {
   avantLeSol = Infinity
   /** Il va rouler en touchant le sol. */
   vaRouler = false
+  /** Ce qu'il tient ou touche, et son angle autour d'une barre ou d'un poteau. */
+  appui: Readonly<Appui> = sansAppui()
+  angle = 0
+  /** Le chemin qu'il suit au-dessus d'un obstacle, et ce qu'il en a déjà parcouru. */
+  trajet: Readonly<Trajet> = sansTrajet()
+  fait = 0
+  /** La barre vers laquelle il vole. */
+  barreVisee: PriseDeBarre | null = null
+  /** Il court sur un mur, le long ou vers le haut. */
+  surUnMur = false
+  /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
+  murProche: FaceDeMur | null = null
 
   private avantX = 0
   private avantY = 0
@@ -39,15 +70,19 @@ export class Vue {
   private avantCap = 0
   private avantVx = 0
   private avantVz = 0
+  private avantTrajet: Readonly<Trajet> = this.trajet
+  private avantFait = 0
 
   /** À appeler avant chaque pas de calcul. */
-  retenir({ corps }: Jeu): void {
+  retenir({ corps, trajet }: Jeu): void {
     this.avantX = corps.x
     this.avantY = corps.y + corps.retard
     this.avantZ = corps.z
     this.avantCap = corps.cap
     this.avantVx = corps.vx
     this.avantVz = corps.vz
+    this.avantTrajet = trajet
+    this.avantFait = trajet.fait
   }
 
   /** `part` : où tombe l'image entre les deux derniers pas, de 0 à 1. */
@@ -65,11 +100,28 @@ export class Vue {
     this.force = ordres.force
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
+    this.surUnMur = jeu.mouvement === 'course murale' || jeu.mouvement === 'grimpe'
+    const manque = (1 - part) * PAS
+    this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
+    this.appui = jeu.appui
+    this.angle = jeu.appui.angle - jeu.appui.rotation * manque
+    this.trajet = jeu.trajet
+    this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge
     if (!corps.auSol || !corps.bas) this.bas = 0
     else this.bas = jeu.mouvement === 'accroupi' ? jeu.charge : 1
     this.montee = corps.auSol && corps.vitesse > 0.1 ? corps.vy / corps.vitesse : 0
     this.prevoir(jeu)
+    this.barreVisee = corps.auSol ? null : this.chercherUneBarre(jeu)
+    this.murProche = this.chercherUnMur(jeu)
+  }
+
+  private chercherUnMur({ terrain }: Jeu): FaceDeMur | null {
+    const { x, y, z } = this
+    const mur = terrain.mur(x, z, PORTEE_DES_BRAS, y + HAUT_DES_BRAS, y + BAS_DES_BRAS, ({ element }) => !element.fin && element.role !== 'limite')
+    if (!mur || mur.coin) return null
+    const distance = PORTEE_DES_BRAS - mur.profondeur
+    return { x: x - mur.x * distance, z: z - mur.z * distance, nx: mur.x, nz: mur.z }
   }
 
   /** Quand touchera-t-il le sol, et comment ? Il s'y prépare un peu avant. */
@@ -83,5 +135,21 @@ export class Vue {
     const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
     this.avantLeSol = (choc + this.vy) / gravite
     this.vaRouler = vaRouler(jeu, jeu.sommet - sol.hauteur, this.avantLeSol)
+  }
+
+  /** La barre la plus proche devant lui : ses mains la cherchent avant de l'attraper. */
+  private chercherUneBarre({ prises, priseLachee, corps }: Jeu): PriseDeBarre | null {
+    let choix: PriseDeBarre | null = null
+    let proche = CHERCHE
+    for (const barre of prises.barres) {
+      const [ex, ey, ez] = [barre.x - this.x, barre.y - this.y - EPAULES, barre.z - this.z]
+      const leLong = ex * barre.axeX + ez * barre.axeZ
+      const distance = Math.hypot(ex - leLong * barre.axeX, ey, ez - leLong * barre.axeZ)
+      if (barre === priseLachee || distance > proche || Math.abs(leLong) > barre.demi) continue
+      if (ex * corps.vx + ey * corps.vy + ez * corps.vz <= 0) continue
+      choix = barre
+      proche = distance
+    }
+    return choix
   }
 }

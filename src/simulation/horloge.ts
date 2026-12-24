@@ -1,5 +1,5 @@
-import { PAS } from './jeu'
-
+/** Le jeu calcule toujours 120 pas par seconde, quel que soit l'écran. */
+export const PAS = 1 / 120
 /** Au-delà, l'ordinateur a pris trop de retard : on ne cherche pas à le rattraper. */
 const RETARD_MAX = 0.1
 

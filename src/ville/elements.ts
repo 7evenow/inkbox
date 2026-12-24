@@ -24,8 +24,11 @@ interface Commun {
   /** Rotation autour de la verticale, en degrés. */
   cap?: number
   matiere: Matiere
-  /** `decor` : dessiné mais traversable. `invisible` : solide mais jamais dessiné. */
-  role?: 'decor' | 'invisible'
+  /**
+   * `decor` : dessiné mais traversable. `invisible` : solide mais jamais dessiné.
+   * `limite` : le bord du terrain, invisible lui aussi. On ne peut ni y courir, ni y grimper, ni s'y tenir.
+   */
+  role?: 'decor' | 'invisible' | 'limite'
   /** Trop mince pour gêner la caméra, qui passe au travers. */
   fin?: boolean
 }
@@ -49,9 +52,21 @@ export interface Cylindre extends Commun {
   forme: 'cylindre'
   rayon: number
   hauteur: number
+  /**
+   * `poteau` : en l'air, il l'attrape et tourne autour.
+   * `gouttiere` : posée contre un mur, il y grimpe. Son `cap` dit vers où le mur est tourné.
+   */
+  prise?: 'poteau' | 'gouttiere'
 }
 
-export type Element = Boite | Pente | Cylindre
+/** Un tube horizontal, posé en travers quand `cap` vaut 0. En l'air, il s'y suspend. Il ne gêne jamais le passage. */
+export interface Barre extends Commun {
+  forme: 'barre'
+  longueur: number
+  rayon: number
+}
+
+export type Element = Boite | Pente | Cylindre | Barre
 
 /** Un texte, un trait ou un dessin peint sur une surface. */
 export interface Peinture {

@@ -10,6 +10,9 @@ const PREMIERE_NOTE = 330
 /** Le vent se lève à partir de cette vitesse. */
 const DEBUT_DU_VENT = 6
 
+/** Le métal résonne sur deux notes à la fois : une barre creuse, un poteau plus gros, une gouttière mince. */
+const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
+
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
 /** Le bruit de ce que fait le perso. Il écoute le jeu et ne le change jamais. */
@@ -62,6 +65,27 @@ export class Son {
         }
         atelier.souffle({ de: 1700, vers: 1000, duree: 0.34, force: 0.3, finesse: 0.6 })
         break
+      case 'obstacle':
+        // Le pied qui pousse, puis la main qui claque sur l'obstacle.
+        this.appui(0.7)
+        this.claquer(evenement.genre === 'plongeon' ? 0.2 : 0.13, evenement.genre === 'monte' ? 0.35 : 0.55)
+        atelier.souffle({ de: 420, vers: 1100, duree: 0.24, force: evenement.genre === 'plongeon' ? 0.5 : 0.32 })
+        break
+      case 'prise':
+        if (evenement.genre === 'mur') this.appui(1)
+        else if (evenement.genre === 'rebord') this.claquer(0, 0.6)
+        else this.sonner(METAL[evenement.genre], 0.13)
+        break
+      case 'rebond':
+        atelier.note({ de: 190, vers: 60, duree: 0.12, force: 0.34 })
+        atelier.souffle({ de: 1500, vers: 600, duree: 0.07, force: 0.7, finesse: 0.8 })
+        atelier.souffle({ de: 480, vers: 1500, duree: 0.24, force: 0.5 })
+        break
+      case 'lancer':
+        // Le métal se détend, et l'air siffle.
+        this.sonner(METAL.poteau, 0.06)
+        atelier.souffle({ de: 420, vers: 1900, duree: 0.32, force: 0.55, finesse: 0.8 })
+        break
       case 'retour':
         atelier.note({ de: 300, vers: 460, duree: 0.1, force: 0.1, onde: 'triangle' })
     }
@@ -81,8 +105,10 @@ export class Son {
 
     const vitesse = Math.hypot(vue.vitesse, vue.auSol ? 0 : vue.vy)
     this.vent!(borner((vitesse - DEBUT_DU_VENT) * 0.022, 0, 0.32) * (son.vent / 100), 260 + vitesse * 42)
+    // Le long d'un mur, il freine de tout son poids : ça frotte plus bas que sur le sol.
+    const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
-    this.frottement!(glisse * 0.42, 900 + vue.vitesse * 110)
+    this.frottement!(glisse * 0.42 + contreUnMur * 0.24, contreUnMur > 0 ? 700 : 900 + vue.vitesse * 110)
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()
     this.mouvement = vue.mouvement
@@ -101,6 +127,20 @@ export class Son {
     const cote = this.gauche ? -0.18 : 0.18
     atelier.note({ de: atelier.entre(150, 180), vers: 70, duree: 0.06, force: 0.17 * dose })
     atelier.souffle({ de: atelier.entre(1700, 2300) * (0.75 + 0.35 * force), vers: 800, duree: 0.05, force: 0.55 * dose, finesse: 0.8, cote })
+  }
+
+  /** Une main à plat sur le béton. */
+  private claquer(retard: number, force: number): void {
+    this.atelier?.souffle({ de: 1250, vers: 520, duree: 0.06, force, finesse: 0.9, retard })
+    this.atelier?.note({ de: 230, vers: 120, duree: 0.05, force: force * 0.25, retard })
+  }
+
+  /** Un tube de métal qu'on attrape : un choc sourd, et deux notes qui traînent. */
+  private sonner([grave, aigu]: readonly [number, number], force: number): void {
+    this.atelier?.note({ de: 170, vers: 80, duree: 0.07, force: force * 1.4 })
+    this.atelier?.note({ de: grave * 1.02, vers: grave, duree: 0.34, force })
+    this.atelier?.note({ de: aigu * 1.01, vers: aigu, duree: 0.2, force: force * 0.45 })
+    this.atelier?.souffle({ de: 2600, vers: 1200, duree: 0.04, force: force * 1.6, finesse: 0.8 })
   }
 
   /** Les baskets crissent quand il freine pour repartir dans l'autre sens. */
