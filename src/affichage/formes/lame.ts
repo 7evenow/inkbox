@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { borner, hasard, lisser, melanger, palier } from '../../commun/maths'
+import { angleCourt, borner, hasard, lisser, melanger, palier } from '../../commun/maths'
 import { attributVif, materiau } from '../materiau'
 import ENCRE from '../nuanceurs/encre.glsl?raw'
 import ENCRE_DE_LAME from '../nuanceurs/lame-encre.frag.glsl?raw'
@@ -34,9 +34,9 @@ const SUR_LE_BRAS = 8
 const RETARD = 0.022
 /** Derrière le coude, la corne s'écarte de son corps : tant de mètres, à un mètre. */
 const CORNE = 2
-/** Le tranchant se met en place à cette vivacité. Au repos, il regarde par là : à sa gauche, vers le haut, devant. */
-const TOURNE = 26
-const REPOS = new THREE.Vector3(-0.75, -0.6, 0.3)
+/** Le tranchant se met en place à cette vivacité. Au repos, il suit cet axe : à sa gauche, vers le haut, devant. */
+const TOURNE = 22
+const REPOS = new THREE.Vector3(0.55, -0.6, -0.6).normalize()
 
 /** Son bras droit devenu lame. */
 export class Lame {
@@ -56,6 +56,8 @@ export class Lame {
   private readonly tourne = new THREE.Vector3()
   /** De quel côté est son corps, de -1 à 1 : la corne s'en écarte. */
   private dehors = 0
+  /** De combien la lame est tournée par rapport à son épaule, en radians. */
+  private vrille = 0
   private neuve = true
   private temps = 0
 
@@ -102,6 +104,7 @@ export class Lame {
 
   effacer(): void {
     this.neuve = true
+    this.vrille = 0
     this.traine.effacer()
     this.forme.setDrawRange(0, 0)
     this.fibres.montrer(false)
@@ -123,13 +126,12 @@ export class Lame {
     EPAULE.setFromMatrixPosition(this.os.epaule.matrixWorld)
     COUDE.setFromMatrixPosition(this.os.coude.matrixWorld)
     LONG.setFromMatrixPosition(this.os.main.matrixWorld).sub(COUDE).normalize()
-    // Quand il frappe, le tranchant va devant : là où l'emmène le tour de son bras. Au repos, il regarde le sol, vers l'extérieur.
-    if (this.axe) BUT.copy(this.axe).applyAxisAngle(HAUT, this.perso.place.rotation.y).cross(LONG)
-    else BUT.copy(REPOS).applyAxisAngle(HAUT, this.perso.place.rotation.y)
-    BUT.addScaledVector(LONG, -BUT.dot(LONG)).normalize()
+    // Le tranchant va devant : là où l'emmène le tour de son bras. Au repos, la même règle le tourne vers l'extérieur, sans jamais basculer.
+    BUT.copy(this.axe ?? REPOS).applyAxisAngle(HAUT, this.perso.place.rotation.y).cross(LONG).normalize()
     if (this.neuve) this.tourne.copy(BUT)
-    else this.tourne.lerp(BUT, 1 - Math.exp(-TOURNE * dt))
     this.tourne.addScaledVector(LONG, -this.tourne.dot(LONG)).normalize()
+    // Il roule autour de l'avant-bras, par le chemin le plus court.
+    this.tourne.applyAxisAngle(LONG, angleAutour(LONG, this.tourne, BUT) * (1 - Math.exp(-TOURNE * dt)))
     X.crossVectors(LONG, this.tourne)
     const dehors = borner(Y.subVectors(EPAULE, Z.setFromMatrixPosition(this.os.torse.matrixWorld)).dot(X) * 8, -1, 1)
     this.dehors = this.neuve ? dehors : lisser(this.dehors, dehors, 14, dt)
@@ -175,8 +177,11 @@ export class Lame {
   private tresser(pousse: number): void {
     BRAS.subVectors(COUDE, EPAULE)
     const sens = X.copy(BRAS).normalize()
-    Y.copy(this.tourne).addScaledVector(sens, -this.tourne.dot(sens)).normalize()
+    // Les fibres tiennent à son épaule, qui ne tourne pas. Plus près du coude, elles suivent la lame.
+    this.os.epaule.matrixWorld.extractBasis(BUT, ICI, Y)
+    Y.addScaledVector(sens, -Y.dot(sens)).normalize()
     Z.crossVectors(sens, Y)
+    this.vrille += angleCourt(angleAutour(sens, Y, BUT.copy(this.tourne).addScaledVector(sens, -this.tourne.dot(sens)).normalize()) - this.vrille)
     const vie = this.temps
     this.brins.forEach(({ angle, tour, fin, place, onde, gros, face }, n) => {
       const jusque = fin * borner(pousse * 1.4, 0, 1)
@@ -185,7 +190,7 @@ export class Lame {
         if (a < SUR_LE_BRAS) {
           // Autour de son bras, de l'épaule au coude.
           const s = a / SUR_LE_BRAS
-          const ici = angle + tour * s
+          const ici = angle + tour * s + this.vrille * s * s
           const large = 0.072 + 0.028 * Math.sin(Math.PI * s) + 0.008 * Math.sin(vie * 3 + onde + s * 5)
           point.copy(EPAULE).addScaledVector(BRAS, s * 1.02 - 0.06).addScaledVector(Y, Math.cos(ici) * large).addScaledVector(Z, Math.sin(ici) * large)
           continue
@@ -218,6 +223,12 @@ export class Lame {
   }
 }
 
+/** L'angle pour aller d'une direction à l'autre autour d'un axe, en radians. */
+function angleAutour(axe: THREE.Vector3, de: THREE.Vector3, vers: THREE.Vector3): number {
+  return Math.atan2(CROIX.crossVectors(de, vers).dot(axe), de.dot(vers))
+}
+
+const CROIX = new THREE.Vector3()
 const vecteur = () => new THREE.Vector3()
 const [EPAULE, COUDE, LONG, BUT, BRAS, X, Y, Z, ICI] = Array.from({ length: 9 }, vecteur) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 const [FIL_ICI, DOS_ICI] = [new THREE.Vector2(), new THREE.Vector2()]

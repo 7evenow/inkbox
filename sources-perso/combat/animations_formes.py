@@ -37,17 +37,18 @@ def clips():
         (.55, plus(g, depl=[8, 0, -4], bassin=[1, 1, 0], torse=[-1, 0, -2], tete=[0, -1, 2], brasD=[3, -2, 0], brasG=[-4, 2, 0])),
         (.8, plus(g, depl=[4, -2, 6], bassin=[-2, 0, -2], torse=[-2, 0, -3], tete=[3, 0, 4], brasD=[5, 0, 0], brasG=[-2, 0, 0], coudeG=-4))], True, 1)
 
-    # Il serre son poing contre lui, puis le jette vers le ciel : la lame en jaillit, et son poids le tire vers l'arrière
-    ouvre = pose(depl=[-14, -20, -70], bassin=[-4, 8, -30], dos=[-8, 4, -8], torse=[-12, 8, -20], tete=[-14, -8, 34], poing=1,
-                 pasG=[92, 140, 68], planteG=[0, 8, 0], pasD=[96, -110, 68], planteD=[0, 44, 0],
-                 brasD=[-60, 118, 0], coudeD=4, epauleD=[4, 26], brasG=[24, 52, 0], coudeG=44)
+    # Il serre son poing contre lui, puis jette le bras sur le côté, vers le bas : la lame en jaillit, déjà dans le bon sens
+    ouvre = pose(depl=[-18, 10, -64], bassin=[2, 6, -22], dos=[-4, 4, -4], torse=[-6, 8, -14], tete=[-10, -8, 12], poing=1,
+                 pasG=[92, 120, 68], planteG=[0, 12, 0], pasD=[104, -100, 68], planteD=[0, 44, 0],
+                 brasD=[-26, 70, 0], coudeD=8, epauleD=[6, 14], brasG=[16, 48, 0], coudeG=50)
     ajout("Lame pousse", .86, [
-        (0, plus(g, brasD=[-30, -10, 0], coudeD=30)),
-        (.24, pose(depl=[4, 34, -190], bassin=[34, 0, 14], dos=[18, 0, 4], torse=[22, 0, 12], tete=[-14, 0, -20], poing=1, pasG=[86, 140, 68], planteG=[0, 10, 0], pasD=[90, -110, 86], planteD=[20, 34, 0],
-                   brasD=[-58, -8, 30], coudeD=112, epauleD=[14, -6], brasG=[-66, -6, 20], coudeG=92)),
-        (.44, ouvre),
-        (.56, plus(ouvre, depl=[-6, -10, -8], bassin=[-3, 2, -8], torse=[-4, 2, -6], brasD=[10, 10, 0], tete=[-2, 0, 8])),
-        (.74, plus(ouvre, depl=[6, 14, -36], bassin=[14, -4, -4], torse=[14, -4, 0], tete=[-4, 4, 6], brasD=[64, -44, 0], brasG=[-40, -10, 0], coudeG=30)),
+        (0, plus(g, brasD=[0, -14, 0], coudeD=10)),
+        (.24, pose(depl=[4, 34, -190], bassin=[34, 0, 14], dos=[18, 0, 4], torse=[22, 0, 12], tete=[-14, 0, -20], poing=1, pasG=[86, 120, 68], planteG=[0, 12, 0], pasD=[94, -100, 86], planteD=[20, 38, 0],
+                   brasD=[-52, 14, 0], coudeD=96, epauleD=[14, -6], brasG=[-66, -6, 20], coudeG=92)),
+        (.42, ouvre),
+        (.54, plus(ouvre, depl=[-6, -6, -4], bassin=[-2, 2, -6], torse=[-3, 2, -5], brasD=[2, 8, 0], tete=[-2, 0, 6])),
+        # le poids de la lame le rattrape : elle retombe devant lui
+        (.76, plus(g, depl=[-4, 6, -40], bassin=[8, 2, 2], torse=[6, 2, 2], tete=[-8, 0, 0], brasD=[-4, 4, 0], coudeD=-4)),
         (1, g)], vent=3)
 
     # Un : il la jette derrière lui, puis fauche à plat de droite à gauche, tout son corps se dévrille avec elle
