@@ -4,10 +4,11 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-deofin`, partie de `claude/project-thread-if21ig`, avec le rail, les jambes d'encre, le vol plané et le combat en plus (pull request 7). La pull request 6 (« Le fouet, la course d'encre et la manette ») porte sur `claude/project-thread-if21ig` et n'est pas encore fusionnée. `main` s'arrête au dash et au second saut (pull requests 1 à 4 fusionnées).
-- Partir de `claude/project-thread-deofin`, pas de `main`. Ne fusionner que si Théo le dit.
+- **Dernière version** : `main`. Tout y est fusionné depuis le 24 décembre (pull requests 1 à 7), jusqu'à l'esquive.
+- Partir de `main`, sur une nouvelle branche ou une branche remise à jour. Ne fusionner que si Théo le dit.
 - Deux Claude en parallèle : une branche chacun, des morceaux séparés, et récupérer le travail de l'autre avant de commencer.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
+- GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
 - L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur un autre compte et ne peut plus être mise à jour d'ici.
 
 ## Lancer, tester, publier
@@ -37,15 +38,15 @@
 | --- | --- |
 | 1. Socle, 2. À pied, 3. Parkour | Validées, fusionnées |
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
-| 4. Fouet | Dans la PR 6. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
-| 4. Course d'encre | Dans la PR 6. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
-| 4. Rail d'encre | Deuxième version, sur `claude/project-thread-deofin`. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
-| 4. Jambes d'encre après une chute de 9 m | Sur la même branche. Refaites avec l'encre de la course, il a répondu « pas mal » |
-| 4. Planer | Sur la même branche. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
-| 5. Animations de combat | Sur la même branche, montrées en vidéo : « c'est trop bien » |
-| 5. Combat, première étape | Sur la même branche. « ok c'est une tres bonne base » |
-| 5. Combat, deuxième étape : l'esquive | Sur la même branche. Jouable, son avis est attendu |
-| 4. Manette refaite | Dans la PR 6, validée |
+| 4. Fouet | Fusionné. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
+| 4. Course d'encre | Fusionné. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
+| 4. Rail d'encre | Deuxième version, fusionnée. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
+| 4. Jambes d'encre après une chute de 9 m | Fusionné. Refaites avec l'encre de la course, il a répondu « pas mal » |
+| 4. Planer | Fusionné. Corrigé deux fois sur le second saut, puis validé (« parfait ») |
+| 5. Animations de combat | Fusionnées, montrées en vidéo : « c'est trop bien » |
+| 5. Combat, première étape | Fusionné. « ok c'est une tres bonne base » |
+| 5. Combat, deuxième étape : l'esquive | Fusionné. Jouable, son avis est attendu |
+| 4. Manette refaite | Validée, fusionnée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
 
@@ -167,7 +168,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 ## La suite
 
 1. Longueur du rail : Claude le trouve un peu trop fort à 28 m et a proposé d'essayer 18 m : pas encore répondu.
-2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre). Fusionner la PR 6, puis la 7, quand Théo le dit.
+2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre).
 3. Le combat : son avis sur l'esquive, puis la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 
