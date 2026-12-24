@@ -11,6 +11,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI), str(ICI.parent), str(ICI.parent / "parkour"), str(ICI.parent / "pouvoirs")]
 import animations  # noqa: E402
+import animations_armes  # noqa: E402
 import animations_combat  # noqa: E402
 import animations_coups  # noqa: E402
 import animations_formes  # noqa: E402
@@ -23,4 +24,5 @@ animations_pouvoirs.installer(animations)
 animations_combat.installer(animations)
 animations_coups.installer(animations)
 animations_formes.installer(animations)
+animations_armes.installer(animations)
 construire_perso.construire(Path(sys.argv[1]).resolve())

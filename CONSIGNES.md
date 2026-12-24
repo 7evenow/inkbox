@@ -35,7 +35,7 @@ Pour chaque relais (proposé) :
 
 Dans cet ordre, quel que soit le Claude :
 
-1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les coups des armes et la manière de se battre avec ne sont « pas top » pour l'instant : à enrichir.
+1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les armes ont maintenant leurs propres gestes, onze de plus, demandés par Théo le 25 décembre parce qu'elles reprenaient ceux des poings : à essayer par lui.
 2. L'esquive (ci-dessous), puis la liste « Ensuite ».
 
 ### 1. L'esquive

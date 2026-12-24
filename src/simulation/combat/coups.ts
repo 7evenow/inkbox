@@ -18,9 +18,20 @@ export type NomDeCoup =
   | 'Marteau'
   | 'Lame taille'
   | 'Lame revers'
+  | 'Lame ruee'
+  | 'Lame vrille'
   | 'Lame fendoir'
+  | 'Lame moisson'
+  | 'Lame air taille'
+  | 'Lame air vrille'
+  | 'Lame plongeon'
   | 'Fouette'
   | 'Pique'
+  | 'Ciseaux'
+  | 'Toupie'
+  | 'Air fouet'
+  | 'Air ciseaux'
+  | 'Massue'
   | 'Attrape'
 
 /** Ce qu'un coup fait à celui qui le reçoit. `pousse` et `monte` : sa vitesse, loin du perso et vers le haut, en m/s. */
@@ -36,7 +47,7 @@ export type Effet =
 
 export interface Coup {
   readonly nom: NomDeCoup
-  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py, animations_coups.py et animations_formes.py. */
+  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py, animations_coups.py, animations_formes.py et animations_armes.py. */
   readonly duree: number
   readonly touche: number
   /** À partir de là, le coup suivant peut partir. */

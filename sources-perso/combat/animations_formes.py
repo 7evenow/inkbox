@@ -16,6 +16,13 @@ GARDE_LAME = pose(depl=[0, 0, -92], bassin=[10, 0, -10], dos=[8, 0, 4], torse=[1
                   pasG=[84, 110, 68], planteG=[0, 14, 0], pasD=[98, -100, 72], planteD=[6, 40, 0],
                   brasD=[-24, 40, 0], coudeD=44, epauleD=[6, -4], brasG=[-24, 30, 10], coudeG=70)
 
+# Là où finissent ses deux premiers coups, et d'où partent les suivants : la lame à sa gauche après la taille, puis au-dessus de son épaule droite après le revers
+LAME_CROISEE = pose(depl=[-16, 130, -132], bassin=[16, -2, 62], dos=[8, 0, 14], torse=[12, -2, 34], tete=[-22, 2, -92], poing=1,
+                    pasG=[92, 200, 68], planteG=[0, 30, 0], pasD=[80, -90, 90], planteD=[26, 30, 0],
+                    brasD=[-78, -30, 30], coudeD=22, epauleD=[20, 0], brasG=[30, 56, 0], coudeG=64)
+LAME_HAUTE = pose(depl=[8, 130, -110], bassin=[8, 2, -34], dos=[2, 0, -8], torse=[2, 4, -26], tete=[-18, -2, 64], poing=1, pasG=[84, 210, 68], planteG=[0, 0, 0], pasD=[94, -70, 84], planteD=[18, 44, 0],
+                  brasD=[-146, 40, 0], coudeD=30, epauleD=[6, 20], brasG=[-50, 30, 10], coudeG=70)
+
 # Les bras pendent loin du corps, les épaules hautes, le dos rond : ce sont eux qui le portent
 GARDE_TENTACULES = pose(depl=[0, 0, -96], bassin=[18], dos=[12], torse=[14], tete=[-34], poing=.2,
                         pasG=[96, 70, 68], planteG=[0, 22, 0], pasD=[96, -70, 72], planteD=[6, 26, 0],
@@ -61,9 +68,7 @@ def clips():
     touche = pose(depl=[10, 120, -150], bassin=[20, 4, 36], dos=[8, 2, 12], torse=[10, 4, 22], tete=[-26, -4, -60], poing=1,
                   pasG=[88, 232, 68], planteG=[0, 14, 0], pasD=[82, -150, 112], planteD=[42, 20, 0],
                   brasD=[-74, 46, 10], coudeD=6, epauleD=[18, 4], brasG=[40, 48, 0], coudeG=60)
-    croise = pose(depl=[-16, 130, -132], bassin=[16, -2, 62], dos=[8, 0, 14], torse=[12, -2, 34], tete=[-22, 2, -92], poing=1,
-                  pasG=[92, 200, 68], planteG=[0, 30, 0], pasD=[80, -90, 90], planteD=[26, 30, 0],
-                  brasD=[-78, -30, 30], coudeD=22, epauleD=[20, 0], brasG=[30, 56, 0], coudeG=64)
+    croise = LAME_CROISEE
     ajout("Lame taille", .62, [
         (0, g),
         (.22, pose(depl=[-10, -20, -152], bassin=[20, 0, -54], dos=[8, 0, -12], torse=[8, 2, -34], tete=[-24, 0, 92], poing=1, pasG=[80, 190, 92], planteG=[-10, 0, 0], pasD=[96, -130, 76], planteD=[10, 44, 0],
@@ -84,8 +89,7 @@ def clips():
         (.38, haut),
         (.5, ouvert),
         (.72, plus(ouvert, depl=[0, -4, -8], bassin=[2, 0, -4], brasD=[-10, 4, 0], coudeD=8)),
-        (1, pose(depl=[8, 130, -110], bassin=[8, 2, -34], dos=[2, 0, -8], torse=[2, 4, -26], tete=[-18, -2, 64], poing=1, pasG=[84, 210, 68], planteG=[0, 0, 0], pasD=[94, -70, 84], planteD=[18, 44, 0],
-                 brasD=[-146, 40, 0], coudeD=30, epauleD=[6, 20], brasG=[-50, 30, 10], coudeG=70))], vent=8)
+        (1, LAME_HAUTE)], vent=8)
 
     # La fin : il s'envole, la lame passe derrière son dos, et il l'abat des deux mains jusque dans le sol
     fend = pose(depl=[0, 190, -176], bassin=[46, 0, 6], dos=[18, 0, 0], torse=[20, 0, -4], tete=[-56, 0, 2], poing=1,

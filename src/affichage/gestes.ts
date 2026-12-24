@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { COUPS } from '../simulation/combat/coups'
-import { COUPS_DE_FORMES } from '../simulation/combat/coups-formes'
+import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
@@ -178,7 +178,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...COUPS_DE_FORMES].map(({ nom }) => nom), ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, calque: new Calque(perso, enCourse, (os) => bras.test(os)), place: 0, part: 0 }))

@@ -78,12 +78,12 @@ Le combat. Les mannequins sont à gauche du départ :
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
-Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : deux coups rapides, puis l'arme, et c'est elle qui finit.
+Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : trois coups rapides, puis l'arme, et c'est elle qui finit.
 
-| Arme | Les deux premiers appuis | La fin | Touche gardée |
-| --- | --- | --- | --- |
-| Lame | Il fauche de droite à gauche, puis de gauche à droite, et touche tous ceux qui sont devant lui | Il l'abat sur l'adversaire. Entouré, il les envoie tous au loin | Il se ramasse, la lame en arrière, puis bondit et l'abat |
-| Tentacules | Un coup de fouet large, puis une pique qui traverse. De loin, la pique part d'abord : 7 m, sans avancer | Il attrape l'adversaire, le soulève par-dessus lui et l'écrase au sol ; le choc emporte les voisins. Entouré, un coup de fouet les emporte tous | Il l'attrape, même couvert, et le tient en l'air avant de l'écraser |
+| Arme | Les trois premiers appuis | La fin | En l'air | Touche gardée |
+| --- | --- | --- | --- | --- |
+| Lame | Il fauche de droite à gauche, puis de gauche à droite, puis tourne en l'air avec elle. Il touche tous ceux qui sont devant lui. De loin, il commence par une ruée, la pointe en avant | Il l'abat sur l'adversaire. Un autre tout près : deux tours au ras du sol, qui les envoient tous au loin | Une taille qui monte, une vrille couchée, puis un plongeon à deux mains | Il se ramasse, la lame en arrière, puis bondit et l'abat |
+| Tentacules | Un coup de fouet large, une pique qui traverse, puis les deux bras se croisent en ciseaux. De loin, la pique part d'abord : 7 m, sans avancer | Il attrape l'adversaire, le soulève par-dessus lui et l'écrase au sol ; le choc emporte les voisins. Un autre tout près : il tourne, les deux bras ouverts, et les emporte tous | Un fouet, des ciseaux, puis les deux bras tressés en massue | Il l'attrape, même couvert, et le tient en l'air avant de l'écraser. Personne à attraper : il se ramasse, puis lâche la toupie |
 
 Le coup lourd : le premier coup part dès l'appui, le lourd vient ensuite si la touche reste gardée. Lâché tôt, il repousse et ouvre une garde. Chargé à fond (0,55 s, une note et un éclat le disent), aucune garde ne l'arrête et il emporte tout le monde. Une esquive l'annule, un coup reçu aussi, sauf quand les tentacules tiennent quelqu'un.
 

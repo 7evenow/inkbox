@@ -1,6 +1,7 @@
 import type { Vue } from '../affichage/vue'
 import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import type { Evenement } from '../simulation/jeu'
 import { Atelier } from './atelier'
 
@@ -12,9 +13,9 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame fendoir', 'Attrape']
-const A_LA_LAME: readonly string[] = ['Lame taille', 'Lame revers', 'Lame fendoir']
-const AU_TENTACULE: readonly string[] = ['Fouette', 'Pique', 'Attrape']
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame fendoir', 'Lame moisson', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue']
+const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
+const AU_TENTACULE: readonly string[] = TOUS_AUX_TENTACULES.map(({ nom }) => nom)
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 

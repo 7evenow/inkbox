@@ -196,6 +196,11 @@ export class Combat {
     return this.mannequins.some((autre) => autre !== cible && autre.surSesPieds && Math.hypot(autre.x - cible.x, autre.y - cible.y, autre.z - cible.z) < AUTOUR)
   }
 
+  /** Il y en a un autre que celui-là à portée d'un grand tour, de ce rayon. */
+  autresAutour({ corps }: Jeu, cible: Mannequin, rayon: number): boolean {
+    return this.mannequins.some((autre) => autre !== cible && autre.surSesPieds && Math.hypot(autre.x - corps.x, autre.z - corps.z) < rayon && Math.abs(autre.y - corps.y) < 1)
+  }
+
   /** Le mannequin vers lequel il se jette : le plus proche, là où il pousse, sinon là où regarde le joueur. */
   viser(jeu: Jeu): Mannequin | null {
     const { corps, ordres, reglages } = jeu

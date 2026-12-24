@@ -420,10 +420,13 @@ describe('la boucle', () => {
       const tirage = hasard(numero * 31)
       const x = [0, 15, 4][numero % 3]! + (tirage() - 0.5) * [6, 3, 50][numero % 3]!
       const z = tirage() * 78 - 20
-      if (bagarreur) corps.placer(4 + tirage() * 5, 0, -12 + tirage() * 5, 0)
+      // Un bagarreur sur deux tombe d'abord de haut, sans rien faire : autrement, un robot se rattrape presque toujours avant de se briser les jambes.
+      const tombe = bagarreur && numero % 2 === 1
+      if (bagarreur) corps.placer(4 + tirage() * 5, tombe ? 14 : 0, -12 + tirage() * 5, 0)
       else corps.placer(x, jeu.terrain.sol(x, z, 0.2, 30)!.hauteur, z, 0)
       let immobile = 0
       robot.jouer(30, (temps) => {
+        if (tombe && temps < 1.5) return void vus.add(jeu.mouvement)
         // Le plus souvent, il suit la boucle.
         if (bagarreur) {
           if (Math.round(temps * 120) % 60 === 0) jeu.diriger(0, 0)

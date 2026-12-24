@@ -4,7 +4,7 @@ import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { libre } from './combat'
-import { APPUI, BALAYAGE, COUDE, type Coup, GENOU, UPPERCUT } from './coups'
+import { APPUI, BALAYAGE, COUDE, type Coup, GENOU, type NomDeCoup, UPPERCUT } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
@@ -25,7 +25,7 @@ const MONTE = 2.1
 /** L'appui : il pousse des deux pieds et repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE = [GENOU, BALAYAGE]
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Toupie']
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
 /** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². */
@@ -246,7 +246,7 @@ function poursuivre(jeu: Jeu, dt: number): number | null {
   }
   if (corps.auSol) {
     if (geste === APPUI) corps.filer(direction + Math.PI, place < REPOSE ? RECULE : 0)
-    else corps.filer(direction, approcher(corps.vitesse, pare || SUR_PLACE.includes(geste) ? 0 : DANS_LA_FOULEE, 20 * dt))
+    else corps.filer(direction, approcher(corps.vitesse, pare || SUR_PLACE.includes(geste.nom) ? 0 : DANS_LA_FOULEE, 20 * dt))
     corps.suivreLeSol(terrain, dt)
     return null
   }

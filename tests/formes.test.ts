@@ -59,9 +59,9 @@ describe('mélanger les deux touches', () => {
   it.each([
     ['lame', 'Lame fendoir'],
     ['tentacules', 'Attrape'],
-  ] as const)('%s : deux coups rapides, et elle finit', (arme, fin) => {
+  ] as const)('%s : trois coups rapides, et elle finit', (arme, fin) => {
     const robot = armer(calme([[2]]), arme)
-    taper(robot, 2)
+    taper(robot, 3)
     expect(taper(robot, 1, 'arme').coups).toEqual([fin])
   })
 
@@ -75,17 +75,17 @@ describe('mélanger les deux touches', () => {
 
   it('changer d’arme en plein enchaînement ne le casse pas', () => {
     const robot = calme([[2]])
-    taper(robot, 2, 'arme')
+    taper(robot, 3, 'arme')
     robot.jeu.changerDArme()
     expect(taper(robot, 1, 'arme').coups).toEqual(['Attrape'])
   })
 })
 
 describe('la lame', () => {
-  it('taille, revers, puis il l’abat sur lui', () => {
+  it('taille, revers, vrille, puis il l’abat sur lui', () => {
     const robot = calme([[2.5]])
-    const { coups, touches } = taper(robot, 3, 'arme')
-    expect(coups).toEqual(['Lame taille', 'Lame revers', 'Lame fendoir'])
+    const { coups, touches } = taper(robot, 4, 'arme')
+    expect(coups).toEqual(['Lame taille', 'Lame revers', 'Lame vrille', 'Lame fendoir'])
     expect(touches).toEqual(coups)
     expect(robot.jusqua(() => seul(robot).etat === 'écrasé', 2)).toBeLessThan(0.1)
   })
@@ -98,15 +98,34 @@ describe('la lame', () => {
     expect(robot.jeu.combat.mannequins.map(({ z }, n) => Math.abs(z - places[n]!) > 0.1)).toEqual([true, true, false])
   })
 
-  it('entouré, il les envoie tous au loin d’un revers', () => {
+  it('entouré, il fait un grand tour et les envoie tous au loin', () => {
     const robot = calme([[2], [2, 1.2], [2, -1.2]])
-    expect(taper(robot, 3, 'arme').coups.at(-1)).toBe('Lame revers')
+    expect(taper(robot, 4, 'arme').coups.at(-1)).toBe('Lame moisson')
     robot.jouer(0.1)
     expect(aTerre(robot)).toHaveLength(3)
   })
 })
 
+describe('de loin, avec la lame', () => {
+  it('il arrive derrière sa pointe, puis enchaîne', () => {
+    const robot = calme([[6]])
+    expect(taper(robot, 2, 'arme').touches).toEqual(['Lame ruee', 'Lame revers'])
+  })
+})
+
 describe('les tentacules', () => {
+  it('fouet, pique, ciseaux ; de loin, la pique d’abord', () => {
+    expect(taper(armer(calme([[3]]), 'tentacules'), 3, 'arme').touches).toEqual(['Fouette', 'Pique', 'Ciseaux'])
+    expect(taper(armer(calme([[6]]), 'tentacules'), 3, 'arme').touches).toEqual(['Pique', 'Fouette', 'Ciseaux'])
+  })
+
+  it('entouré, ils tournent autour de lui et emportent aussi ceux de derrière', () => {
+    const robot = armer(calme([[2.5], [2.5, 1.5], [-2.5]]), 'tentacules')
+    expect(taper(robot, 4, 'arme').coups.at(-1)).toBe('Toupie')
+    robot.jouer(0.1)
+    expect(aTerre(robot)).toHaveLength(3)
+  })
+
   it('piquent celui qui est loin sans que le perso ne bouge', () => {
     const robot = armer(calme([[6]]), 'tentacules')
     expect(taper(robot, 1, 'arme')).toEqual({ coups: ['Pique'], touches: ['Pique'] })
@@ -123,7 +142,7 @@ describe('les tentacules', () => {
 
   it('pour finir, ils l’attrapent, le montent plus haut que lui et l’écrasent', () => {
     const robot = armer(calme([[3]]), 'tentacules')
-    taper(robot, 2, 'arme')
+    taper(robot, 3, 'arme')
     robot.jeu.demanderFrappe('arme')
     robot.jusqua(() => robot.jeu.mouvement === 'écrasement', 1)
     let haut = 0
@@ -215,12 +234,16 @@ describe('la touche de l’arme gardée', () => {
 })
 
 describe('l’arme, la garde et l’air', () => {
-  it.each(['lame', 'tentacules'] as const)('%s : il l’envoie en l’air du poing, et la suite se joue là-haut avec elle', (arme) => {
+  it.each([
+    ['lame', ['Lame air taille', 'Lame air vrille', 'Lame plongeon']],
+    ['tentacules', ['Air fouet', 'Air ciseaux', 'Massue']],
+  ] as const)('%s : il l’envoie en l’air du poing, et la suite se joue là-haut avec elle, jusqu’au sol', (arme, suite) => {
     const robot = armer(calme([[2]]), arme)
     soulever(robot)
     expect(seul(robot).enLAir).toBe(true)
-    expect(taper(robot, 2, 'arme').touches).toEqual(['Air direct', 'Air pied'])
+    expect(taper(robot, 3, 'arme').touches).toEqual(suite)
     expect(forme(robot)).toBe(arme)
+    expect(robot.jusqua(() => seul(robot).etat === 'écrasé', 2)).toBeLessThan(1)
   })
 
   it.each(['lame', 'tentacules'] as const)('%s : couvert, l’autre arrête le coup', (arme) => {

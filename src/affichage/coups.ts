@@ -29,7 +29,7 @@ type Membre = keyof typeof MEMBRES
 /** Ces coups se donnent des deux mains. */
 const DES_DEUX_MAINS: readonly NomDeCoup[] = ['Marteau', 'Genou', 'Repousse', 'Lasso']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
-const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse']
+const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse', 'Lame ruee']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
@@ -73,9 +73,20 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Marteau: { membre: 'main', cote: 'D', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
   'Lame taille': { membre: 'forme', cote: 'D', trait: [0.24, 0.62], large: 2.6, sens: [0.8, 0.1, 0.7] },
   'Lame revers': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 2.6, sens: [-0.8, 0.5, 0.8] },
+  'Lame ruee': { membre: 'forme', cote: 'D', trait: [0.3, 0.5], large: 1.2, sens: [0, 0.1, 1] },
+  'Lame vrille': { membre: 'forme', cote: 'D', trait: [0.22, 0.62], large: 2.6, sens: [0.9, 0, 0.6] },
   'Lame fendoir': { membre: 'forme', cote: 'D', trait: [0.3, 0.6], large: 2.6, sens: [0, -1, 0.3] },
+  'Lame moisson': { membre: 'forme', cote: 'D', trait: [0.2, 0.76], large: 2.6, sens: [0.9, 0.4, 0.5] },
+  'Lame air taille': { membre: 'forme', cote: 'D', trait: [0.18, 0.56], large: 2.6, sens: [0.4, 1, 0.5] },
+  'Lame air vrille': { membre: 'forme', cote: 'D', trait: [0.18, 0.7], large: 2.6, sens: [-0.9, 0.3, 0.5] },
+  'Lame plongeon': { membre: 'forme', cote: 'D', trait: [0.32, 0.62], large: 2.6, sens: [0, -1, 0.2] },
   Fouette: { membre: 'forme', cote: 'D', trait: [0.4, 0.66], large: 0.32, sens: [1, 0.35, 0.3] },
   Pique: { membre: 'forme', cote: 'D', trait: [0.36, 0.44], large: 0.32, sens: [0, 0.15, 1] },
+  Ciseaux: { membre: 'forme', cote: 'D', trait: [0.38, 0.62], large: 0.32, sens: [0, 0.2, 1] },
+  Toupie: { membre: 'forme', cote: 'D', trait: [0.24, 0.74], large: 0.4, sens: [0.9, 0.4, 0.4] },
+  'Air fouet': { membre: 'forme', cote: 'D', trait: [0.24, 0.5], large: 0.32, sens: [0, -0.4, 1] },
+  'Air ciseaux': { membre: 'forme', cote: 'D', trait: [0.28, 0.56], large: 0.32, sens: [0, 0.4, 1] },
+  Massue: { membre: 'forme', cote: 'D', trait: [0.36, 0.62], large: 0.6, sens: [0, -1, 0.2] },
   // C'est celui qu'il tient qui laisse une trace.
   Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
 }

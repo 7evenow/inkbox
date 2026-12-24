@@ -77,33 +77,53 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     G: [{ quand: 0 }, { quand: 0.35, long: 1.1, raide: 20, poids: 0.2 }, { quand: 0.44, long: 1.35, raide: 20, plie: 0.2, crochet: 0.8, poids: 0.1, gerbe: 0.7 }, { quand: 0.6, long: 1.35, raide: 17, plie: 0.3, crochet: 0.8, poids: 0.2, gerbe: 0.6 }, { quand: 1 }],
   },
 
-  // En l'air, et quand il l'y envoie : les mêmes élans, plus courts. Le bras droit frappe ; pour le marteau, les deux.
-  Uppercut: {
-    D: [
-      { quand: 0 },
-      { quand: 0.2, long: 1.3, raide: 26, plie: 0, crochet: 0.8, poids: 0.2 },
-      { quand: 0.36, long: 0.15, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1 },
-      { quand: 0.5, long: 1.9, raide: 26, plie: 0, crochet: 0.4, poids: 0 },
-      { quand: 1 },
-    ],
-    G: [{ quand: 0 }, { quand: 0.45, long: 1.3, raide: 18, crochet: 1, poids: 0.2, gerbe: 0.4 }, { quand: 1 }],
-  },
-  'Air direct': {
-    D: [
-      { quand: 0 },
-      { quand: 0.17, long: 1.1, raide: 36, plie: 0, crochet: 2.4, poids: 0, vrille: 0.6 },
-      { quand: 0.3, long: 0.3, atteint: 1, raide: 50, plie: 0, crochet: 0, poids: 0, vrille: 1, front: 1 },
-      { quand: 0.5, long: 0.3, atteint: 1, raide: 50, plie: 0, crochet: 0, poids: 0, vrille: 0.6, front: 1, gerbe: 0.7 },
-      { quand: 0.75, long: 1.4, raide: 16, crochet: 1.4, poids: 0.2 },
-      { quand: 1 },
-    ],
-    G: [{ quand: 0 }, { quand: 0.35, long: 1.3, raide: 19, crochet: 0.9, poids: 0.1, gerbe: 0.5 }, { quand: 1 }],
-  },
-  Marteau: deuxBras([
+  // Les deux bras partent de loin derrière lui, chacun de son côté, et se croisent sur eux.
+  Ciseaux: enMiroir([
     { quand: 0 },
-    { quand: 0.28, long: 1.6, raide: 30, plie: 0, crochet: 0.4, poids: 0 },
-    { quand: 0.42, long: 0.2, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1 },
-    { quand: 0.55, long: 1.8, raide: 26, plie: 0, crochet: 0, poids: 0.4 },
+    { quand: 0.24, long: 1.9, raide: 26, plie: 0, crochet: 0.3, poids: 0.1 },
+    { quand: 0.36, long: 2.1, raide: 26, plie: 0, crochet: 0, poids: 0.1, tourne: -110, tourneBout: -160 },
+    { quand: 0.42, long: 0.2, atteint: 0.8, raide: 30, plie: 0, crochet: 0, poids: 0, front: 0.8, tourne: -56, tourneBout: -108 },
+    { quand: 0.48, long: 0.5, atteint: 1, raide: 32, plie: 0, crochet: 0, poids: 0, front: 1, tourne: 6, tourneBout: -4 },
+    { quand: 0.56, long: 0.5, atteint: 1, raide: 28, plie: 0, crochet: 0, poids: 0, front: 0.9, tourne: 46, tourneBout: 62, gerbe: 0.5 },
+    { quand: 0.66, long: 2.4, raide: 14, plie: 0, crochet: 0.5, poids: 0.35, tourne: 60, tourneBout: 80 },
+    { quand: 0.8, long: 1.5, raide: 17, plie: 0.2, crochet: 1.6 },
+    { quand: 1 },
+  ]),
+
+  // Grands ouverts, ils tournent avec lui comme une hélice : le droit passe sur celui qu'il vise au moment où ça touche, le gauche est à l'opposé.
+  Toupie: { D: helice(0), G: helice(180) },
+
+  // En l'air. Le bras droit part de derrière sa tête et claque de haut en bas ; l'autre s'ouvre derrière lui.
+  'Air fouet': {
+    D: [
+      { quand: 0 },
+      { quand: 0.19, long: 1.7, raide: 30, plie: 0, crochet: 0.2, poids: 0 },
+      { quand: 0.28, long: 0, atteint: 0.7, raide: 34, plie: 0, crochet: 0, poids: 0, front: 0.45 },
+      { quand: 0.36, long: 0.4, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1 },
+      { quand: 0.46, long: 0.4, atteint: 1, raide: 30, plie: 0, crochet: 0, poids: 0.4, front: 0.7, gerbe: 0.5 },
+      { quand: 0.62, long: 2, raide: 15, plie: 0, crochet: 0.4, poids: 0.6 },
+      { quand: 1 },
+    ],
+    G: [{ quand: 0 }, { quand: 0.36, long: 1.5, raide: 19, plie: 0, crochet: 0.9, poids: 0.1, gerbe: 0.5 }, { quand: 1 }],
+  },
+  'Air ciseaux': enMiroir([
+    { quand: 0 },
+    { quand: 0.22, long: 1.9, raide: 24, plie: 0, crochet: 0.2, poids: 0, tourne: -100, tourneBout: -140 },
+    { quand: 0.32, long: 0.2, atteint: 0.8, raide: 32, plie: 0, crochet: 0, poids: 0, front: 0.8, tourne: -52, tourneBout: -96 },
+    { quand: 0.4, long: 0.4, atteint: 1, raide: 34, plie: 0, crochet: 0, poids: 0, front: 1, tourne: 6, tourneBout: -4 },
+    { quand: 0.52, long: 0.4, atteint: 1, raide: 28, plie: 0, crochet: 0, poids: 0, front: 0.9, tourne: 48, tourneBout: 66, gerbe: 0.5 },
+    { quand: 0.68, long: 1.8, raide: 17, plie: 0, crochet: 0.6, poids: 0.1, tourne: 60, tourneBout: 80 },
+    { quand: 1 },
+  ]),
+  // Les deux bras se tressent au-dessus de lui en une seule masse, qui tombe sur l'autre et éclate.
+  Massue: deuxBras([
+    { quand: 0 },
+    { quand: 0.24, long: 1.9, raide: 32, plie: 0, crochet: 0.1, poids: 0, vrille: 0.7 },
+    { quand: 0.37, long: 1.9, raide: 36, plie: 0, crochet: -0.3, poids: 0, vrille: 1 },
+    { quand: 0.43, long: 0, atteint: 0.7, raide: 40, plie: 0, crochet: 0, poids: 0, vrille: 1, front: 0.5 },
+    { quand: 0.48, long: 0.1, atteint: 1, raide: 50, plie: 0, crochet: 0, poids: 0, vrille: 1, front: 1 },
+    { quand: 0.6, long: 0.3, atteint: 1, raide: 34, plie: 0, crochet: 0, poids: 0.4, vrille: 0.4, front: 0.8, gerbe: 0.9 },
+    { quand: 0.74, long: 1.9, raide: 16, plie: 0, crochet: 0.3, poids: 0.6, gerbe: 0.3 },
     { quand: 1 },
   ]),
 
@@ -129,6 +149,27 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
 /** Le même geste des deux côtés. Le droit part un peu plus tard, pour que rien ne soit jumeau. */
 function deuxBras(poses: readonly Pose[]): { G: readonly Pose[]; D: readonly Pose[] } {
   return { G: poses, D: poses.map((pose) => ({ ...pose, quand: pose.quand > 0 && pose.quand < 1 ? pose.quand + 0.012 : pose.quand })) }
+}
+
+/** Le geste du bras droit, et le même en miroir : ils se croisent. */
+function enMiroir(poses: readonly Pose[]): { G: readonly Pose[]; D: readonly Pose[] } {
+  return { D: poses, G: poses.map((pose) => ({ ...pose, tourne: -(pose.tourne ?? 0), tourneBout: -(pose.tourneBout ?? 0) })) }
+}
+
+/** Un bras grand ouvert qui fait deux tours. `decale` : en avance de tant de degrés sur le droit. */
+function helice(decale: number): readonly Pose[] {
+  const tour = (quand: number, angle: number, traine: number, reste: Partial<Geste>): Pose => ({ quand, raide: 28, plie: 0, crochet: 0, poids: 0, tourne: angle + decale, tourneBout: angle + decale - traine, ...reste })
+  return [
+    tour(0, -810, 0, { raide: 22, plie: 0.5, crochet: 2.7, poids: 0.4 }),
+    tour(0.15, -840, 20, { long: 1.35, raide: 24, crochet: 1.7, poids: 0.2 }),
+    tour(0.24, -750, 70, { long: 1.9, front: 0.6 }),
+    tour(0.34, -560, 70, { long: 0.3, atteint: 1, front: 1 }),
+    tour(0.44, -360, 30, { long: 0.5, atteint: 1, front: 1 }),
+    tour(0.55, -200, 60, { long: 0.5, atteint: 1, front: 1 }),
+    tour(0.65, -110, 60, { long: 2.2, front: 0.5, poids: 0.2 }),
+    tour(0.76, -80, 20, { long: 1.8, raide: 14, crochet: 0.7, poids: 0.5 }),
+    { quand: 1 },
+  ]
 }
 
 /** Une courbe par nombre : elle passe par toutes les poses sans jamais les dépasser, et sans s'y arrêter en plein élan. */

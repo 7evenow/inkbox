@@ -103,12 +103,18 @@ export function mesurerLePassage(
   return epaisseur
 }
 
-/** Peut-il se tenir debout sur cet obstacle, à cette distance derrière sa face ? */
+/** Un mur voisin gêne sa montée s'il passe à moins de ça de son milieu, en mètres, à ces parts du chemin. */
+const [COIN, EN_CHEMIN] = [0.15, [0.25, 0.5, 0.75]] as const
+/** Peut-il se tenir debout sur cet obstacle, à cette distance derrière sa face, et y aller sans mordre sur le coin d'un mur voisin ? */
 export function peutMonterDessus(terrain: Terrain, corps: Corps, { distance, dessus }: Obstacle, dx: number, dz: number, derriere: number): boolean {
   const x = corps.x + dx * (distance + derriere)
   const z = corps.z + dz * (distance + derriere)
   const sol = terrain.sol(x, z, RAYON_PIEDS, dessus + 0.25)
-  return sol !== null && sol.hauteur > dessus - CREUX && degage(terrain, x, z, dessus + 0.15, corps.debout - 0.15)
+  if (!sol || sol.hauteur <= dessus - CREUX || !degage(terrain, x, z, dessus + 0.15, corps.debout - 0.15)) return false
+  return EN_CHEMIN.every((part) => {
+    const la = distance + derriere * part
+    return !terrain.mur(corps.x + dx * la, corps.z + dz * la, COIN, dessus + 0.15, dessus + corps.debout)
+  })
 }
 
 /**

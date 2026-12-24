@@ -2,7 +2,7 @@ import { melanger, palier } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import type { Effet } from './coups'
-import { ATTRAPE } from './coups-formes'
+import { ATTRAPE, GRAND_TOUR } from './coups-formes'
 import type { Mannequin } from './mannequin'
 
 /** Dans l'animation « Attrape » : le tentacule le tient, l'arrache du sol, le monte tout en haut, puis l'abat. Comme dans animations_formes.py et gestes.ts. */
@@ -87,7 +87,7 @@ export function peutLEcraser(jeu: Jeu): boolean {
   const cible = combat.viser(jeu)
   if (!cible) return false
   if (combat.veutAppuyerFort(jeu)) return cible.surSesPieds
-  return cible.etat !== 'couvert' && combat.enchainement.finit(cible, 'tentacules') && !combat.entoure(cible)
+  return cible.etat !== 'couvert' && combat.enchainement.finit(cible, 'tentacules') && !combat.autresAutour(jeu, cible, GRAND_TOUR)
 }
 
 /** Au bout du tentacule, il monte en arc jusque derrière le perso, puis redescend de plus en plus vite. */
