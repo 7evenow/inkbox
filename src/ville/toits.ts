@@ -81,13 +81,13 @@ function panneau(): Partie {
 }
 
 /** Au bout, un mur violet barre la route : trop haut pour le sauter, assez mince pour que le dash passe au travers. */
-export const MUR = { x: 35.1, haut: 13, epais: 0.5 }
+export const MUR = { x: 34.75, bas: -12, haut: 13, epais: 0.5 }
 function murViolet(): Partie {
-  const { x, haut, epais } = MUR
+  const { x, bas, haut, epais } = MUR
   const taille = { motif: 'texte', texte: 'DASH', y: haut - 3.2, z: AXE_RETOUR, taille: 2.2 } as const
   return {
     elements: [
-      boite([x, -1, AXE_RETOUR], [epais, haut + 1, RETOUR.a - RETOUR.de], 'violet'),
+      boite([x, bas, AXE_RETOUR], [epais, haut - bas, RETOUR.a - RETOUR.de], 'violet'),
       boite([x, haut, AXE_RETOUR], [epais + 0.1, 0.16, RETOUR.a - RETOUR.de + 0.1], 'corail'),
     ],
     peintures: [{ ...taille, x: x + epais / 2, cap: 90, matiere: 'mur' }],
@@ -107,16 +107,16 @@ const mobilier = (): Element[] => [
 
 /** Ce qui est peint sur chaque toit : les mêmes mots que dans la boucle. */
 const mots = (): Peinture[] => [
-  mot('LES TOITS', 7, 0, AXE_SORTIE + 0.6, 1.2, 90),
+  mot('LES TOITS', 7, 0, AXE_SORTIE + 1.4, 0.8, 90),
   fleche(13, 0, AXE_SORTIE + 0.6, 90, 2),
-  mot('ESPACE', 31, 0, AXE_SORTIE, 0.9, 90, 'corail'),
+  mot('ESPACE', 31, 0, AXE_SORTIE, 0.7, 90, 'corail'),
 
   fleche(X - 2.6, PREMIER.haut, AXE_SORTIE, 45),
   mot('BARRES', X, PREMIER.haut, PREMIER.a - 3.8, 0.9, 0),
   mot('ESPACE', X, PREMIER.haut, PREMIER.a - 2.2, 0.9, 0, 'corail'),
 
   fleche(X, DEUXIEME.haut, DEUXIEME.de + 3.4, 15),
-  mot('COURSE MURALE', X + 0.6, DEUXIEME.haut, DEUXIEME.a - 3.8, 0.7, 15),
+  mot('COURSE MURALE', X + 0.8, DEUXIEME.haut, DEUXIEME.a - 3.8, 0.6, 15),
   mot('ESPACE', X + 1, DEUXIEME.haut, DEUXIEME.a - 2.2, 0.9, 15, 'corail'),
 
   fleche(X + 0.6, TROISIEME.haut, TROISIEME.de + 3.4, -45),

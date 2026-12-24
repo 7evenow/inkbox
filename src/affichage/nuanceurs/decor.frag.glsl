@@ -62,7 +62,7 @@ void main() {
   vec3 n = normalize(vNormale);
   vec3 clair = uClair[vMatiere];
   vec3 ombre = uOmbre[vMatiere];
-  if (vMatiere == SOL) {
+  if (vMatiere == SOL && n.y > .5) {
     clair = dallage(clair);
     ombre = dallage(ombre);
   }
