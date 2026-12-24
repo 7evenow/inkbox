@@ -31,16 +31,14 @@ export const poteau: Mouvement = {
     const { corps, appui, ordres } = jeu
     const prise = poteauAPortee(jeu)!
     jeu.priseLachee = prise
-    Object.assign(appui, { x: prise.x, z: prise.z, bas: prise.bas, haut: prise.haut, allure: corps.vitesse })
+    Object.assign(appui, { x: prise.x, z: prise.z, rayon: prise.rayon, bas: prise.bas, haut: prise.haut, allure: corps.vitesse })
     appui.y = corps.y + MAINS
     appui.angle = Math.atan2(corps.x - prise.x, corps.z - prise.z)
-    const rayon = prise.rayon + ECART
     const [tx, tz] = [Math.cos(appui.angle), -Math.sin(appui.angle)]
     // Droit sur le poteau, il tourne du côté où il pousse.
     const vitesse = corps.vx * tx + corps.vz * tz
     const sens = Math.sign(Math.abs(vitesse) > 0.5 ? vitesse : ordres.x * tx + ordres.z * tz) || 1
-    appui.rotation = sens * borner(corps.vitesse / rayon, ROTATION_MIN, ROTATION_MAX)
-    appui.nx = rayon
+    appui.rotation = sens * borner(corps.vitesse / (prise.rayon + ECART), ROTATION_MIN, ROTATION_MAX)
     jeu.signaler({ nom: 'prise', genre: 'poteau' })
   },
 
@@ -61,7 +59,7 @@ export const poteau: Mouvement = {
       jeu.garderLeSaut()
     }
 
-    const rayon = appui.nx
+    const rayon = appui.rayon + ECART
     const [avantX, avantZ] = [Math.sin(appui.angle) * rayon, Math.cos(appui.angle) * rayon]
     appui.angle = angleCourt(appui.angle + appui.rotation * (reglages.parkour.poteau / 100) * dt)
     const [versX, versZ] = [Math.sin(appui.angle) * rayon, Math.cos(appui.angle) * rayon]

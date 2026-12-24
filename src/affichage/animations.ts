@@ -1,0 +1,196 @@
+import * as THREE from 'three'
+import { borner, melanger, Ressort } from '../commun/maths'
+import type { Perso } from './perso'
+
+/** Un fondu est presque fini au bout de la durée demandée. */
+const FONDU = 4.7
+const MIROIR = ' (miroir)'
+/** Le nom d'une animation, ou de la même avec la gauche et la droite échangées. */
+export const cote = (nom: string, enMiroir: boolean): string => (enMiroir ? nom + MIROIR : nom)
+
+/** Une valeur animée du squelette : la rotation d'un os, sa place ou sa taille. */
+class Canal {
+  /** Sa valeur à l'image d'avant. */
+  readonly avant: number[]
+  private readonly repos: number[]
+  private readonly somme: number[]
+  private total = 0
+
+  constructor(private readonly valeur: THREE.Quaternion | THREE.Vector3) {
+    this.repos = valeur.toArray()
+    this.avant = [...this.repos]
+    this.somme = this.repos.map(() => 0)
+  }
+
+  ajouter(valeurs: ArrayLike<number>, part: number, signe: number): void {
+    for (let i = 0; i < this.somme.length; i++) this.somme[i]! += valeurs[i]! * part * signe
+    this.total += part
+  }
+
+  /** Écrit le mélange dans le squelette. Un os que personne n'anime garde sa place au repos. */
+  poser(): void {
+    const { somme, avant, repos } = this
+    this.ajouter(repos, Math.max(0, 1 - this.total), accord(repos, avant))
+    const longueur = avant.length === 4 ? Math.hypot(...somme) || 1 : 1
+    for (let i = 0; i < somme.length; i++) {
+      avant[i] = somme[i]! / longueur
+      somme[i] = 0
+    }
+    this.total = 0
+    this.valeur.fromArray(avant)
+  }
+}
+
+/** Une rotation s'écrit de deux façons opposées, et chacune tourne par un côté différent. Renvoie le signe le plus proche d'une autre. */
+function accord(rotation: ArrayLike<number>, autre: ArrayLike<number>): number {
+  if (rotation.length !== 4) return 1
+  let somme = 0
+  for (let i = 0; i < 4; i++) somme += rotation[i]! * autre[i]!
+  return somme < 0 ? -1 : 1
+}
+
+/** Ce qu'une animation fait d'une valeur du squelette. */
+class Courbe {
+  private signe = 1
+  private readonly avant = [0, 0, 0, 1]
+
+  constructor(
+    private readonly canal: Canal,
+    private readonly lecture: { evaluate(temps: number): ArrayLike<number> },
+  ) {}
+
+  /** `entre` : elle vient de rejoindre le mélange. Elle choisit alors son côté, et n'en change plus. */
+  ajouter(temps: number, part: number, entre: boolean): void {
+    const valeurs = this.lecture.evaluate(temps)
+    this.signe = entre ? accord(valeurs, this.canal.avant) : this.signe * accord(valeurs, this.avant)
+    for (let i = 0; i < valeurs.length; i++) this.avant[i] = valeurs[i]!
+    this.canal.ajouter(valeurs, part, this.signe)
+  }
+}
+
+/** Une animation du modèle : sa part dans la pose, et où elle en est. */
+export class Piste {
+  /** Sa part dans la pose : elle démarre et s'arrête en douceur. */
+  readonly part = new Ressort()
+  but = 0
+  /** Position dans l'animation, de 0 à 1. */
+  place = 0
+  private visible = false
+
+  constructor(
+    private readonly courbes: Courbe[],
+    readonly duree: number,
+  ) {}
+
+  boucler(dt: number): void {
+    this.place = (this.place + dt / this.duree) % 1
+  }
+
+  ajouter(total: number): void {
+    const part = this.part.valeur / total
+    const entre = !this.visible
+    this.visible = part > 0
+    if (!this.visible) return
+    for (const courbe of this.courbes) courbe.ajouter(this.place * this.duree, part, entre)
+  }
+}
+
+/** Toutes les animations du perso. Mélangées, elles donnent sa pose. */
+export class Animations {
+  private readonly pistes = new Map<string, Piste>()
+  private readonly canaux = new Map<string, Canal>()
+
+  /** `sauts` : les animations où le corps monte tout seul, et les moments où il quitte le sol et le retrouve. */
+  constructor(
+    private readonly perso: Perso,
+    noms: Iterable<string>,
+    sauts: Record<string, { envol: number; touche: number }>,
+  ) {
+    const modeles = new Map(perso.animations.map((animation) => [animation.name, animation]))
+    for (const nom of noms) {
+      const modele = modeles.get(nom.replace(MIROIR, ''))
+      if (!modele) throw new Error(`Animation introuvable : ${nom}`)
+      const animation = nom.endsWith(MIROIR) ? enMiroir(modele, nom) : modele
+      const moments = sauts[nom]
+      if (moments) garderAuSol(animation, moments.envol, moments.touche)
+      const courbes = animation.tracks.map((trace) => new Courbe(this.canal(trace.name), lecteur(trace)))
+      this.pistes.set(nom, new Piste(courbes, animation.duration))
+    }
+  }
+
+  piste(nom: string): Piste {
+    return this.pistes.get(nom)!
+  }
+
+  /** À chaque image, on repart de zéro : chaque animation doit redemander sa part. */
+  vider(): void {
+    for (const piste of this.pistes.values()) piste.but = 0
+  }
+
+  /** Donne une part de la pose à une animation, et réduit les autres d'autant. */
+  remplacer(nom: string, part: number): void {
+    if (part <= 0) return
+    for (const piste of this.pistes.values()) piste.but *= 1 - part
+    this.piste(nom).but += part
+  }
+
+  /** Passe d'une pose à l'autre sans coupure, en `duree` secondes, et l'écrit dans le squelette. */
+  poser(duree: number, dt: number): void {
+    let total = 0
+    for (const { part, but } of this.pistes.values()) {
+      part.avancer(but, FONDU / Math.max(0.005, duree), dt)
+      if (part.valeur < 0.002 && but === 0) part.poser(0)
+      total += Math.max(0, part.valeur)
+    }
+    if (total > 0) for (const piste of this.pistes.values()) piste.ajouter(total)
+    for (const canal of this.canaux.values()) canal.poser()
+  }
+
+  /** `nom` : l'os et ce qui change, comme « tete.quaternion ». */
+  private canal(nom: string): Canal {
+    let canal = this.canaux.get(nom)
+    if (!canal) {
+      const [os = '', propriete] = nom.split('.')
+      canal = new Canal(this.perso.os(os)[propriete as 'quaternion' | 'position' | 'scale'])
+      this.canaux.set(nom, canal)
+    }
+    return canal
+  }
+}
+
+/** Lit les valeurs entre deux clés. Three.js sait le faire, mais ses types ne le disent pas. */
+const lecteur = (piste: THREE.KeyframeTrack) =>
+  (piste as unknown as { createInterpolant(): { evaluate(temps: number): ArrayLike<number> } }).createInterpolant()
+
+/**
+ * Dans ces animations, le corps monte tout seul pendant le vol. Ici c'est le jeu qui le porte :
+ * on garde la pose, sans la montée.
+ */
+function garderAuSol(animation: THREE.AnimationClip, envol: number, touche: number): void {
+  const piste = animation.tracks.find((candidate) => candidate.name === 'racine.position')
+  if (!piste) return
+  const [debut, fin] = [envol * animation.duration, touche * animation.duration]
+  const hauteurs = Array.from(piste.times, (_, i) => piste.values[i * 3 + 1]!)
+  const hauteurA = (temps: number): number => {
+    const apres = Math.max(1, piste.times.findIndex((t) => t >= temps))
+    const [t0, t1] = [piste.times[apres - 1]!, piste.times[apres]!]
+    return melanger(hauteurs[apres - 1]!, hauteurs[apres]!, borner((temps - t0) / (t1 - t0), 0, 1))
+  }
+  const [depart, arrivee] = [hauteurA(debut), hauteurA(fin)]
+  piste.times.forEach((temps, i) => {
+    if (temps > debut && temps < fin) piste.values[i * 3 + 1] = melanger(depart, arrivee, (temps - debut) / (fin - debut))
+  })
+}
+
+/** La même animation, la gauche et la droite échangées : il peut partir de l'autre pied, ou longer un mur de l'autre côté. */
+function enMiroir(animation: THREE.AnimationClip, nom: string): THREE.AnimationClip {
+  const pistes = animation.tracks.map((piste) => {
+    const [os = '', propriete = ''] = piste.name.split('.')
+    const copie = piste.clone()
+    copie.name = `${os.replace(/[GD]$/, (lettre) => (lettre === 'G' ? 'D' : 'G'))}.${propriete}`
+    const signes = propriete === 'quaternion' ? [1, -1, -1, 1] : propriete === 'position' ? [-1, 1, 1] : [1, 1, 1]
+    copie.values = copie.values.map((valeur, i) => valeur * signes[i % signes.length]!)
+    return copie
+  })
+  return new THREE.AnimationClip(nom, animation.duration, pistes)
+}

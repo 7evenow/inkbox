@@ -11,6 +11,8 @@ const BRAS = MAINS_LEVEES - CENTRE
 /** Il se balance comme un pendule de cette longueur, avec ce poids. */
 const LONGUEUR = 1.35
 const POIDS = 29
+/** Ce que sa vitesse de rotation vaut en angle : de quoi savoir où il en est de son balancier. */
+export const PULSATION = Math.sqrt(POIDS / LONGUEUR)
 /** Vitesse de rotation en arrivant sur la barre, en radians par seconde. */
 const [ROTATION_MIN, ROTATION_MAX] = [3.4, 9]
 /** Il entretient son balancier jusqu'à cet angle. */
@@ -83,8 +85,8 @@ export const barre: Mouvement = {
 
 /** Un vrai pendule. Trop mou, il se relance ; trop fort, il se calme peu à peu. */
 function balancer({ appui }: Jeu, dt: number): void {
-  appui.rotation -= (POIDS / LONGUEUR) * Math.sin(appui.angle) * dt
-  const force = POIDS / LONGUEUR
+  const force = PULSATION ** 2
+  appui.rotation -= force * Math.sin(appui.angle) * dt
   const energie = appui.rotation ** 2 / 2 + force * (1 - Math.cos(appui.angle))
   const visee = approcher(energie, force * (1 - Math.cos(BALANCIER)), ENTRETIEN * dt)
   if (energie > 0.01) appui.rotation *= Math.sqrt(Math.max(0.5, visee / energie))

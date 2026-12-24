@@ -3,6 +3,7 @@ import type { Ville } from '../ville/elements'
 import { angleCourt, borner, enRadians } from '../commun/maths'
 import { hauteurLibre } from './abords'
 import { Corps } from './corps'
+import { PAS } from './horloge'
 import type { Face } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
@@ -11,8 +12,6 @@ import { Prises, sansAppui } from './prises'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
 
-/** Le jeu calcule toujours 120 pas par seconde, quel que soit l'écran. */
-export const PAS = 1 / 120
 /** Vitesse à laquelle il se tourne vers ce qu'il attrape, en radians par seconde. */
 const PIVOT = 18
 

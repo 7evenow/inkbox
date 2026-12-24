@@ -51,18 +51,28 @@ function obstacleDevant(jeu: Jeu, { dx, dz, vitesse }: Elan, hauteurMax: number)
   return delai < 0.1 && arrivee < obstacle.dessus - MARCHE_EN_LAIR ? obstacle : null
 }
 
-const tracer = ({ corps }: Jeu, { dx, dz }: Elan, montee: number, longueur: number, sommet: number, allure: number): Trajet => ({
-  x: corps.x,
-  y: corps.y,
-  z: corps.z,
-  dx,
-  dz,
-  montee: Math.max(0.12, montee),
-  longueur,
-  sommet,
-  allure,
-  fait: 0,
-})
+/** `epaisseur` : ce qu'il a à traverser, ou l'infini s'il s'arrête dessus. */
+function tracer(
+  { corps }: Jeu,
+  { dx, dz }: Elan,
+  { distance, dessus }: Obstacle,
+  epaisseur: number,
+  chemin: Pick<Trajet, 'montee' | 'longueur' | 'sommet' | 'allure'>,
+): Trajet {
+  return {
+    ...chemin,
+    x: corps.x,
+    y: corps.y,
+    z: corps.z,
+    dx,
+    dz,
+    montee: Math.max(0.12, chemin.montee),
+    face: distance,
+    fond: distance + epaisseur,
+    dessus,
+    fait: 0,
+  }
+}
 
 /** Le chemin pour passer par-dessus un obstacle, une main posée. Null s'il n'y a rien à franchir maintenant. */
 export function tracerLeFranchissement(jeu: Jeu): Trajet | null {
@@ -74,20 +84,23 @@ export function tracerLeFranchissement(jeu: Jeu): Trajet | null {
   const sommet = Math.max(corps.y + (corps.auSol ? 0.2 : 0), dessus - REPLI)
   const anticipation = Math.max(ANTICIPATION, ANTICIPATION_PAR_METRE * (sommet - corps.y))
   if (distance > elan.vitesse * anticipation + AVANT_LA_FACE) return null
-  const longueur = longueurDuPassage(jeu, elan, obstacle)
-  return longueur ? tracer(jeu, elan, distance - AVANT_LA_FACE, longueur, sommet, Math.max(elan.vitesse, reglages.parkour.allure)) : null
+  const epaisseur = epaisseurAFranchir(jeu, elan, obstacle)
+  if (epaisseur === null) return null
+  const longueur = distance + epaisseur + RAYON
+  const allure = Math.max(elan.vitesse, reglages.parkour.allure)
+  return tracer(jeu, elan, obstacle, epaisseur, { montee: distance - AVANT_LA_FACE, longueur, sommet, allure })
 }
 
 /**
- * La distance jusque derrière l'obstacle, ou 0 s'il ne peut pas passer par-dessus.
+ * L'épaisseur de l'obstacle, ou null s'il ne peut pas passer par-dessus.
  * Il ne se jette pas tout seul dans le vide : il monte sur l'obstacle, et le joueur choisit.
  */
-function longueurDuPassage({ corps, terrain }: Jeu, { dx, dz }: Elan, obstacle: Obstacle): number {
+function epaisseurAFranchir({ corps, terrain }: Jeu, { dx, dz }: Elan, obstacle: Obstacle): number | null {
   const epaisseur = mesurerLePassage(terrain, corps, obstacle, dx, dz, EPAISSEUR, PLACE)
-  if (epaisseur === null) return 0
-  const longueur = obstacle.distance + epaisseur + RAYON
-  const sol = terrain.sol(corps.x + dx * longueur, corps.z + dz * longueur, RAYON_PIEDS, obstacle.dessus)
-  return sol && sol.hauteur > corps.y - VIDE ? longueur : 0
+  if (epaisseur === null) return null
+  const derriere = obstacle.distance + epaisseur + RAYON
+  const sol = terrain.sol(corps.x + dx * derriere, corps.z + dz * derriere, RAYON_PIEDS, obstacle.dessus)
+  return sol && sol.hauteur > corps.y - VIDE ? epaisseur : null
 }
 
 /** Espace pressé un peu tard, alors qu'il monte déjà : il a encore le temps de plonger. */
@@ -104,7 +117,8 @@ export function tracerLePlongeon(jeu: Jeu): Trajet | null {
   const epaisseur = mesurerLePassage(terrain, corps, obstacle, elan.dx, elan.dz, EPAISSEUR_PLONGEE, PLACE)
   if (epaisseur === null) return null
   const allure = Math.max(elan.vitesse * 1.04, reglages.parkour.allure)
-  return tracer(jeu, elan, distance - AVANT_LA_FACE, distance + epaisseur, Math.max(corps.y + 0.3, dessus - REPLI + 0.1), allure)
+  const sommet = Math.max(corps.y + 0.3, dessus - REPLI + 0.1)
+  return tracer(jeu, elan, obstacle, epaisseur, { montee: distance - AVANT_LA_FACE, longueur: distance + epaisseur, sommet, allure })
 }
 
 /** Le chemin pour bondir sur un obstacle trop épais pour passer par-dessus. */
@@ -117,6 +131,7 @@ export function tracerLaMontee(jeu: Jeu): Trajet | null {
   if (distance > elan.vitesse * (0.12 + 0.11 * (dessus - corps.y)) + AVANT_LA_FACE) return null
   const { dx, dz } = elan
   if (!peutMonterDessus(terrain, corps, obstacle, dx, dz, PIED_POSE)) return null
-  if (longueurDuPassage(jeu, elan, obstacle)) return null
-  return tracer(jeu, elan, distance, distance + PIED_POSE, dessus, Math.max(elan.vitesse * 0.94, 5.2))
+  if (epaisseurAFranchir(jeu, elan, obstacle) !== null) return null
+  const allure = Math.max(elan.vitesse * 0.94, 5.2)
+  return tracer(jeu, elan, obstacle, Infinity, { montee: distance, longueur: distance + PIED_POSE, sommet: dessus, allure })
 }

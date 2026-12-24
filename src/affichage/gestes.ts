@@ -2,6 +2,10 @@ import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
+import { CENTRE } from '../simulation/mouvements/barre'
+import { Animations, type Piste } from './animations'
+import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
+import { Mains } from './mains'
 import type { InfosGeste, Perso } from './perso'
 import type { Vue } from './vue'
 
@@ -48,38 +52,19 @@ const PATIENCE = 6
 /** Il repart d'un demi-tour en poussant sur le pied qui freinait : le gauche, à ce moment de la foulée. */
 const POUSSEE = 0.2
 
-/** Une animation du modèle : son poids dans la pose, et où elle en est. */
-class Piste {
-  poids = 0
-  but = 0
-  /** Position dans l'animation, de 0 à 1. */
-  place = 0
-
-  constructor(
-    readonly action: THREE.AnimationAction,
-    readonly duree: number,
-  ) {
-    action.play()
-    action.timeScale = 0
-    action.setEffectiveWeight(0)
-  }
-
-  boucler(dt: number): void {
-    this.place = (this.place + dt / this.duree) % 1
-  }
-}
-
 /**
  * Anime le perso à partir de ce que fait le jeu, sans jamais le modifier.
  * Les animations du modèle donnent la pose ; des ressorts ajoutent l'inclinaison, l'écrasement et le regard.
  */
 export class Gestes {
-  private readonly mixeur: THREE.AnimationMixer
-  private readonly pistes = new Map<string, Piste>()
+  private readonly animations: Animations
+  private readonly parkour: GestesDeParkour
+  private readonly mains: Mains
   private readonly infos: Record<string, InfosGeste>
+  private readonly bascule = new THREE.Group()
   private readonly inclinaison = new THREE.Group()
   private readonly corps = new THREE.Group()
-  private readonly regard: { os: THREE.Object3D; part: number; pose: THREE.Quaternion }[]
+  private readonly regard: { os: THREE.Object3D; part: number }[]
 
   /** Où en sont ses pas, de 0 à 1 : le pied gauche touche à 0, le droit à 0,5. */
   private phase = 0
@@ -91,9 +76,13 @@ export class Gestes {
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
+  /** Il vient de toucher le sol, et la roulade commence au pas suivant. */
+  private vaRouler = false
   private immobile = 0
   /** Temps passé accroupi, sa force au maximum. */
   private pret = 0
+  /** De 0 à 1 : il tient une prise ou suit un mur, son élan ne le penche plus. */
+  private tenu = 0
 
   /** De combien il penche, à sa gauche et vers l'avant. */
   private roulis = 0
@@ -109,32 +98,25 @@ export class Gestes {
   private vitesseTasse = 0
 
   constructor(perso: Perso) {
-    // place > inclinaison > corps > modèle : chaque effet a son propre étage.
-    perso.place.add(this.inclinaison)
+    this.mains = new Mains(perso)
+    // place > bascule > inclinaison > corps > modèle : chaque effet a son propre étage.
+    perso.place.add(this.bascule)
+    this.bascule.add(this.inclinaison)
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    this.mixeur = new THREE.AnimationMixer(perso.modele)
-
-    const animations = new Map(perso.animations.map((animation) => [animation.name, animation]))
-    const course = animations.get('Saut en course')
-    if (course) animations.set('Saut en course (miroir)', enMiroir(course))
-    const autres = ['Attente', 'Frein', 'Chute', 'Glissade', 'Roulade']
-    for (const nom of [...ALLURES.map((allure) => allure.nom), ...autres, ...Object.keys(SAUTS)]) {
-      const animation = animations.get(nom)
-      if (!animation) throw new Error(`Animation introuvable : ${nom}`)
-      const moments = SAUTS[nom as NomDeSaut]
-      if (moments) garderAuSol(animation, moments.envol, moments.touche)
-      this.pistes.set(nom, new Piste(this.mixeur.clipAction(animation), animation.duration))
-    }
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...Object.keys(SAUTS), ...DU_PARKOUR]
+    this.animations = new Animations(perso, noms, SAUTS)
+    this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.regard = [
       { nom: 'torse', part: 0.45 },
       { nom: 'tete', part: 0.55 },
-    ].map(({ nom, part }) => ({ os: perso.os(nom), part, pose: perso.os(nom).quaternion.clone() }))
+    ].map(({ nom, part }) => ({ os: perso.os(nom), part }))
   }
 
   /** Un saut ou une réception doit se voir dès l'image suivante. */
   reagir(evenement: Evenement, vue: Vue): void {
+    this.parkour.reagir(evenement, vue, this.phase)
     switch (evenement.nom) {
       case 'saut':
         this.quitterLeSol(vue, 0)
@@ -144,11 +126,19 @@ export class Gestes {
         this.depuisReception = 0
         this.vitesseTasse += borner(evenement.choc * 0.24, 0.6, 4.2)
         this.piste(this.saut).place = SAUTS[this.saut].touche
+        this.vaRouler = evenement.amortie
         // Le saut couru retombe sur le pied droit, son miroir sur le gauche.
         this.phase = this.saut === 'Saut en course (miroir)' ? 0.02 : 0.52
         break
+      case 'obstacle':
+        this.vitesseTasse += 0.8
+        break
       case 'glissade':
         this.vitesseTasse += 1.5
+        break
+      case 'rebond':
+      case 'lancer':
+        this.vitesseTasse -= ETIREMENT.simple
         break
       case 'roulade':
         // La roulade avale le choc : il ne s'écrase pas, il tourne.
@@ -171,26 +161,46 @@ export class Gestes {
 
   avancer(vue: Vue, reglages: Reglages, dt: number): void {
     this.pose = false
-    for (const piste of this.pistes.values()) piste.but = 0
+    this.animations.vider()
+    this.mains.liberer()
     this.depuisReception += dt
     this.immobile = vue.mouvement === 'course' && vue.vitesse < 0.1 && vue.force === 0 ? this.immobile + dt : 0
     this.pret = vue.mouvement === 'accroupi' && vue.charge >= 1 ? this.pret + dt : 0
     this.corps.position.x = this.pret > 0 ? Math.sin(this.pret * 85) * 0.012 : 0
-    if (!vue.auSol) this.voler(vue, reglages, dt)
+    const enParkour = this.parkour.montrer(vue, reglages, dt)
+    if (enParkour) this.suivreLeParkour()
+    else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
-    else if (vue.mouvement === 'roulade' && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
+    else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)
     else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
+    this.vaRouler = false
     this.ramasse = vue.auSol && vue.mouvement === 'accroupi'
-    this.fondre(reglages.perso.fondu, dt)
-
-    // Le regard s'ajoute à la pose du modèle : on la remet au propre avant chaque image.
-    for (const { os, pose } of this.regard) os.quaternion.copy(pose)
-    this.mixeur.update(0)
-    for (const { os, pose } of this.regard) pose.copy(os.quaternion)
-
+    this.tenu = lisser(this.tenu, enParkour ? 1 : 0, 14, dt)
+    this.animations.poser(reglages.perso.fondu, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
+    this.basculer(dt)
+    this.bascule.parent!.updateMatrixWorld(true)
+    this.mains.avancer(dt)
+  }
+
+  /** Le parkour a choisi la pose : la course reprendra du pied sur lequel il retombe. */
+  private suivreLeParkour(): void {
+    const { retombe, piedPose } = this.parkour
+    this.vole = false
+    this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
+    this.pose = piedPose
+    this.saut = retombe === 'G' ? 'Saut en course (miroir)' : 'Saut en course'
+    this.phase = retombe === 'G' ? 0.14 : 0.64
+  }
+
+  /** Autour d'une barre, le corps tourne d'un bloc. Contre un mur, il s'en rapproche. */
+  private basculer(dt: number): void {
+    const { bascule, versLaGauche } = this.parkour
+    this.bascule.rotation.x = bascule
+    this.bascule.position.set(0, CENTRE * (1 - Math.cos(bascule)), -CENTRE * Math.sin(bascule))
+    this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
   private courir(vue: Vue, reglages: Reglages, dt: number): void {
@@ -225,8 +235,8 @@ export class Gestes {
     this.piste('Repos').boucler(dt)
 
     // Il freine : le corps en arrière, tant qu'il glisse encore.
-    if (demiTour) this.remplacer('Frein', 1)
-    else if (vue.force === 0) this.remplacer('Frein', palier(0.4, 2, vitesse))
+    if (demiTour) this.animations.remplacer('Frein', 1)
+    else if (vue.force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
     this.piste('Frein').boucler(dt)
 
     this.attendre()
@@ -278,11 +288,11 @@ export class Gestes {
     const piste = this.piste('Roulade')
     if (piste.place < ROULADE.accroupi) {
       // Après une roulade, son élan le remet debout d'un coup. S'il s'arrête là, il prend son temps.
-      this.remplacer('Roulade', palier(vue.force > 0 ? 0.1 : 0.32, 0, this.depuisBas))
+      this.animations.remplacer('Roulade', palier(vue.force > 0 ? 0.1 : 0.32, 0, this.depuisBas))
       return
     }
     piste.place = Math.min(ROULADE.depart, piste.place + (1.2 * dt) / piste.duree)
-    this.remplacer('Roulade', palier(0.18, 0.04, this.depuisBas))
+    this.animations.remplacer('Roulade', palier(0.18, 0.04, this.depuisBas))
   }
 
   /** Au bout d'un moment sans bouger, il s'impatiente, puis se remet au repos. */
@@ -292,7 +302,7 @@ export class Gestes {
     const depuis = (this.immobile - PATIENCE) % (PATIENCE + attente.duree)
     if (depuis > attente.duree) return
     attente.place = depuis / attente.duree
-    this.remplacer('Attente', 1)
+    this.animations.remplacer('Attente', 1)
   }
 
   /** La réception prolonge le saut : il plie les jambes, puis repart. */
@@ -302,7 +312,7 @@ export class Gestes {
     const enCourse = vue.vitesse > SAUT_COURU || vue.force > 0
     piste.place = Math.min(SAUTS[this.saut].fin, piste.place + (dt * (enCourse ? 1.25 : 1)) / piste.duree)
     // En courant, la course reprend presque tout de suite. À l'arrêt, il finit son geste.
-    this.remplacer(this.saut, enCourse ? palier(0.16, 0.03, this.depuisReception) : palier(0.42, 0.28, this.depuisReception))
+    this.animations.remplacer(this.saut, enCourse ? palier(0.16, 0.03, this.depuisReception) : palier(0.42, 0.28, this.depuisReception))
   }
 
   /** `depart` : où commencer entre l'envol (0) et le sommet (1). */
@@ -333,31 +343,12 @@ export class Gestes {
     piste.but = 1 - longue
     this.piste('Chute').but = longue
     this.piste('Chute').boucler(dt)
+    this.parkour.voler(vue, dt, (1 - longue) * (1 - prepare))
 
     // S'il va rouler, il se jette en avant, les mains devant.
     if (vue.vaRouler) {
       this.piste('Roulade').place = melanger(ROULADE.plongeon, ROULADE.contact, palier(PLONGEON * 0.6, 0, vue.avantLeSol))
-      this.remplacer('Roulade', palier(PLONGEON, PLONGEON * 0.5, vue.avantLeSol))
-    }
-  }
-
-  /** Donne une part de la pose à une animation, et réduit les autres d'autant. */
-  private remplacer(nom: string, part: number): void {
-    for (const piste of this.pistes.values()) piste.but *= 1 - part
-    this.piste(nom).but += part
-  }
-
-  /** Passe d'une pose à l'autre sans coupure. */
-  private fondre(duree: number, dt: number): void {
-    let total = 0
-    for (const piste of this.pistes.values()) {
-      piste.poids = lisser(piste.poids, piste.but, 2.6 / Math.max(0.005, duree), dt)
-      if (piste.poids < 0.002) piste.poids = 0
-      total += piste.poids
-    }
-    for (const piste of this.pistes.values()) {
-      piste.action.setEffectiveWeight(total > 0 ? piste.poids / total : 0)
-      piste.action.time = piste.place * piste.duree
+      this.animations.remplacer('Roulade', palier(PLONGEON, PLONGEON * 0.5, vue.avantLeSol))
     }
   }
 
@@ -384,7 +375,8 @@ export class Gestes {
 
     this.cote = lisser(this.cote, cote * enVirage, 11, dt)
     const versLeCote = Math.atan(this.cote * 0.0087) * (vue.auSol ? 1 : 0.55)
-    this.roulis = lisser(this.roulis, borner(versLeCote, -0.62, 0.62) * penche, 13, dt)
+    const libre = 1 - this.tenu
+    this.roulis = lisser(this.roulis, borner(versLeCote, -0.62, 0.62) * penche * libre, 13, dt)
     const pente = Math.atan(vue.montee)
     let versLavant = 0
     // Au ras du sol, il épouse la pente. Debout, il se penche dedans.
@@ -395,7 +387,7 @@ export class Gestes {
 
     // Sa tête part avant le corps : dans le virage, ou derrière lui avant un demi-tour.
     const envie = vue.mouvement === 'demi-tour' ? angleCourt(vue.demande - vue.cap) : (tour / dt) * 0.1 * enVirage
-    this.coup = lisser(this.coup, borner(envie, -1.4, 1.4), 11, dt)
+    this.coup = lisser(this.coup, borner(envie, -1.4, 1.4) * libre, 11, dt)
     for (const { os, part } of this.regard) os.rotateY(borner(this.coup, -0.75, 0.75) * part)
   }
 
@@ -413,39 +405,6 @@ export class Gestes {
   }
 
   private piste(nom: string): Piste {
-    return this.pistes.get(nom)!
+    return this.animations.piste(nom)
   }
-}
-
-/**
- * Dans ces animations, le corps monte tout seul pendant le vol. Ici c'est le jeu qui le porte :
- * on garde la pose, sans la montée.
- */
-function garderAuSol(animation: THREE.AnimationClip, envol: number, touche: number): void {
-  const piste = animation.tracks.find((candidate) => candidate.name === 'racine.position')
-  if (!piste) return
-  const [debut, fin] = [envol * animation.duration, touche * animation.duration]
-  const hauteurs = Array.from(piste.times, (_, i) => piste.values[i * 3 + 1]!)
-  const hauteurA = (temps: number): number => {
-    const apres = Math.max(1, piste.times.findIndex((t) => t >= temps))
-    const [t0, t1] = [piste.times[apres - 1]!, piste.times[apres]!]
-    return melanger(hauteurs[apres - 1]!, hauteurs[apres]!, borner((temps - t0) / (t1 - t0), 0, 1))
-  }
-  const [depart, arrivee] = [hauteurA(debut), hauteurA(fin)]
-  piste.times.forEach((temps, i) => {
-    if (temps > debut && temps < fin) piste.values[i * 3 + 1] = melanger(depart, arrivee, (temps - debut) / (fin - debut))
-  })
-}
-
-/** La même animation, la gauche et la droite échangées : il peut partir de l'autre pied. */
-function enMiroir(animation: THREE.AnimationClip): THREE.AnimationClip {
-  const pistes = animation.tracks.map((piste) => {
-    const [os = '', propriete = ''] = piste.name.split('.')
-    const copie = piste.clone()
-    copie.name = `${os.replace(/[GD]$/, (cote) => (cote === 'G' ? 'D' : 'G'))}.${propriete}`
-    const signes = propriete === 'quaternion' ? [1, -1, -1, 1] : propriete === 'position' ? [-1, 1, 1] : [1, 1, 1]
-    copie.values = copie.values.map((valeur, i) => valeur * signes[i % signes.length]!)
-    return copie
-  })
-  return new THREE.AnimationClip(`${animation.name} (miroir)`, animation.duration, pistes)
 }

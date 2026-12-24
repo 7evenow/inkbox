@@ -1,6 +1,7 @@
 import { borner } from '../../commun/maths'
 import { MAINS_LEVEES } from '../corps'
-import { type Jeu, PAS } from '../jeu'
+import { PAS } from '../horloge'
+import type { Jeu } from '../jeu'
 import type { PriseDeBarre } from '../prises'
 import { graviteEnVol } from './en-lair'
 

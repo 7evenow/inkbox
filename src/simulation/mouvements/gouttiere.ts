@@ -25,8 +25,7 @@ export const gouttiere: Mouvement = {
 
   commencer(jeu) {
     const { corps, appui } = jeu
-    const { x, z, nx, nz, bas, haut, rayon } = gouttiereAPortee(jeu)!
-    Object.assign(appui, { x: x + nx * (rayon + ECART), z: z + nz * (rayon + ECART), nx, nz, bas, haut, allure: corps.vitesse })
+    Object.assign(appui, gouttiereAPortee(jeu)!, { allure: corps.vitesse })
     corps.quitterLeSol()
     jeu.signaler({ nom: 'prise', genre: 'gouttiere' })
   },
@@ -35,13 +34,14 @@ export const gouttiere: Mouvement = {
     const { corps, appui, terrain, reglages } = jeu
     if (jeu.sautDemande > 0) return 'appui mural'
     if (jeu.lache) return 'chute'
-    const pousse = pousseVers(jeu, appui.nx, appui.nz)
+    const { x, z, nx, nz, rayon, haut } = appui
+    const pousse = pousseVers(jeu, nx, nz)
     const vitesse = reglages.parkour.gouttiere
     const voulue = pousse > 0.3 ? vitesse : pousse < -0.3 ? -vitesse * DESCENTE : 0
     const montee = approcher(corps.vy, voulue, REACTION * dt)
-    const y = Math.min(corps.y + montee * dt, Math.max(corps.y, appui.haut - MAINS))
-    corps.tenir(appui.x, y, appui.z, 0, y - corps.y, 0, dt)
-    jeu.tournerVers(-appui.nx, -appui.nz, dt)
+    const y = Math.min(corps.y + montee * dt, Math.max(corps.y, haut - MAINS))
+    corps.tenir(x + nx * (rayon + ECART), y, z + nz * (rayon + ECART), 0, y - corps.y, 0, dt)
+    jeu.tournerVers(-nx, -nz, dt)
     if (rebordVoulu(jeu, 2.25)) return 'hisser'
     const sol = montee < 0 ? terrain.sol(corps.x, corps.z, RAYON_PIEDS, y + 0.1) : null
     if (sol && sol.hauteur >= y) {

@@ -20,13 +20,31 @@ export interface Trajet {
   readonly montee: number
   /** Hauteur de ses pieds une fois monté. */
   readonly sommet: number
+  /** L'obstacle : la distance où il commence, celle où il finit, et la hauteur de son dessus. */
+  readonly face: number
+  readonly fond: number
+  readonly dessus: number
   /** La vitesse qu'il cherche à garder. */
   readonly allure: number
   /** Ce qu'il a déjà parcouru. */
   fait: number
 }
 
-export const sansTrajet = (): Trajet => ({ x: 0, y: 0, z: 0, dx: 0, dz: 1, longueur: 0, montee: 0, sommet: 0, allure: 0, fait: 0 })
+export const sansTrajet = (): Trajet => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  dx: 0,
+  dz: 1,
+  longueur: 0,
+  montee: 0,
+  sommet: 0,
+  face: 0,
+  fond: 0,
+  dessus: 0,
+  allure: 0,
+  fait: 0,
+})
 
 /** Avance sur le chemin. Renvoie vrai au bout. */
 export function suivreLeTrajet(corps: Corps, trajet: Trajet, dt: number): boolean {

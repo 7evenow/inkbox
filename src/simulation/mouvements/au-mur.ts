@@ -13,8 +13,8 @@ const PORTEE = 0.12
 const PORTEE_EN_GRIMPANT = 0.35
 /** À cette distance du sol, il n'est plus en train de marcher : il peut s'appuyer au mur. */
 export const DECOLLE = 0.5
-/** Depuis combien de temps il a pu quitter un bord sans que ce soit une chute. */
-const DEUX_MURS_PAREILS = 0.9
+/** Deux faces tournées presque du même côté sont peut-être le même mur : c'est le cosinus de l'angle entre elles. */
+const MEME_SENS = 0.9
 
 /** Un mur dont il s'est déjà servi : il ne resservira pas tant qu'il n'a rien touché d'autre. */
 export interface Face {
@@ -36,7 +36,7 @@ export const faceDe = ({ corps }: Jeu, { x, z }: Mur): Face => ({ nx: x, nz: z, 
 export function memeFace(jeu: Jeu, face: Face | null, mur: Mur): boolean {
   if (!face) return false
   const { nx, nz, distance } = faceDe(jeu, mur)
-  return nx * face.nx + nz * face.nz > DEUX_MURS_PAREILS && Math.abs(distance - face.distance) < 0.8
+  return nx * face.nx + nz * face.nz > MEME_SENS && Math.abs(distance - face.distance) < 0.8
 }
 
 /** Le rebord sur lequel il veut monter, s'il est à portée de main. `allonge` : ce qu'il atteint en hauteur, s'il grimpe déjà. */

@@ -51,6 +51,8 @@ export interface Appui {
   x: number
   y: number
   z: number
+  /** L'épaisseur d'un poteau ou d'une gouttière, du centre au bord. */
+  rayon: number
   /** Son angle autour d'une barre ou d'un poteau, en radians, et sa vitesse de rotation. */
   angle: number
   rotation: number
@@ -69,6 +71,7 @@ export const sansAppui = (): Appui => ({
   x: 0,
   y: 0,
   z: 0,
+  rayon: 0,
   angle: 0,
   rotation: 0,
   allure: 0,

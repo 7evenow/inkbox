@@ -1,4 +1,5 @@
-import { PAS, type Jeu } from './jeu'
+import { PAS } from './horloge'
+import type { Jeu } from './jeu'
 
 /** Les mouvements qui comptent comme un saut. */
 const SAUTS = ['saut', 'saut chargé']
