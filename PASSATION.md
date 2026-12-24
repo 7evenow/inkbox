@@ -59,6 +59,7 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 
 - La roulade est automatique, selon la hauteur et le temps en l'air.
 - Tombé de très haut, « casse ses jambes en encre puis elle ce reconstruise ce qui le ralenti un peu » (24 décembre, après son « Ok bien » sur le rail). Choix de Claude, à faire valider : à partir de 9 m, 0,9 s à 4 m/s, évitable par un second saut ou un dash avant le sol, ou en course d'encre. Trois réglages dans « Trop haute chute ». Sur le parcours, seul le retour du plus haut toit la déclenche.
+- Sa réponse à la première version, une flaque dessinée comme le décor : « pas mal mais pourquoi ca ne ressemble pas a l'encre de la course ? ». Toute l'encre du jeu doit avoir la même allure : celle de sa course.
 - Ctrl + W ferme l'onglet et ne peut pas être bloqué : Théo le sait.
 
 ## Ses décisions
@@ -111,7 +112,8 @@ Pas encore faits : flaque, ralenti, ailes (aucun n'a son feu vert), puis le styl
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/rail.glsl`), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
-- Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps) et `src/affichage/jambes.ts` (la couronne, la flaque). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
+- Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps) `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
+- Toute nouvelle encre reprend celle de la course : `peindreEnLiquide` dans `masse.ts` (une `Peau` de gouttes, noire et luisante) et `peindreEnGerbe` dans `vague.ts` (les coups de pinceau).
 - Main et manche noires : `uManche` dans `perso.ts` (hauteur de l'encre depuis le poignet, main gauche puis droite), dessiné dans `nuanceurs/fondu.glsl`. Utilisable par les prochains pouvoirs.
 - Les traits de pinceau communs à la vague et au rail sont dans `nuanceurs/pinceau.glsl`.
 - Course d'encre à l'image : `course-encre.ts` (chef d'orchestre), `rebond.ts` (le rythme), `masse.ts` (gouttes tenues par des ressorts), `peau.ts` (la surface), `vague.ts` (gerbes au pinceau), `chemin.ts` (par où il est passé).

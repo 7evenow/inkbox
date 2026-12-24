@@ -1,79 +1,96 @@
-import { approcher, borner, hasard, lisser, melanger, palier } from '../commun/maths'
+import * as THREE from 'three'
+import { approcher, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Evenement } from '../simulation/jeu'
-import { FormeVive } from './forme-vive'
+import { Eclat } from './eclat'
 import type { Gouttes } from './gouttes'
-import { SANS_ENCRE, uniformesFondu } from './perso'
+import { peindreEnLiquide, uniformesLiquides } from './masse'
+import { type Boule, Peau } from './peau'
+import { type Perso, SANS_ENCRE, uniformesFondu } from './perso'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
 
-/** La flaque : ses rayons, ses anneaux du centre au bord, et sa largeur, en mètres. */
-const [RAYONS, ANNEAUX] = [72, 9]
-const LARGE = 0.66
-/** Après les numéros des filets de sa main. */
-const NUMERO = 49_430
 /** Ses jambes entières, de la semelle au bassin. Sans elles, il s'enfonce d'autant. */
 const [JAMBES, ENFONCE] = [1.15, 0.62]
 /** Elles éclatent en ce temps, en secondes. Elles commencent à se refaire à cette part du mouvement. */
 const [ECLATE, REPREND] = [0.06, 0.3]
 /** Sauvé par un pouvoir, elles se refont d'un coup. Puis ses couleurs redescendent jusqu'à ses pieds. */
 const [D_UN_COUP, SECHE] = [0.16, 0.4]
-/** La couronne que le choc soulève : sa hauteur, en mètres, et sa durée. */
-const [COURONNE, RETOMBE] = [0.75, 0.42]
-/** Temps entre deux taches qu'il laisse derrière lui. */
-const TRACE = 0.15
+/** Temps entre deux gouttes qu'il laisse derrière lui. */
+const TRACE = 0.07
 
-/** Tombé de trop haut, ses jambes éclatent : une couronne d'encre, une flaque qui le suit, puis l'encre remonte et les redessine. */
+/** Les bosses de la flaque, en rond autour de lui : leur nombre, leur distance et leur rayon. Le sol en cache la moitié. */
+const [BOSSES, AUTOUR, GROSSES] = [13, 0.5, 0.15]
+/** Sa traîne : chaque goutte suit celle d'avant, avec ce retard en secondes. */
+const [TRAINE, RETARD] = [5, 0.05]
+/** L'encre qui remonte le long de ses os, et son épaisseur. */
+const REMONTE = [
+  ...['piedG', 'molletG', 'cuisseG', 'piedD', 'molletD', 'cuisseD'].map((os, n) => ({ os, rayon: [0.13, 0.12, 0.13][n % 3]!, liee: n % 3 < 2 })),
+  { os: 'bassin', rayon: 0.2, liee: false },
+]
+/** Ces gouttes sont tenues par des ressorts, comme dans sa course : leur vivacité, et ce qui les amortit. */
+const [VIVE, AMORTI, PAS] = [24, 0.3, 1 / 120]
+
+/**
+ * Tombé de trop haut, ses jambes éclatent. C'est l'encre de sa course : la même matière liquide, les mêmes coups de pinceau.
+ * Une gerbe jaillit, une flaque le suit, puis l'encre remonte et redessine ses jambes.
+ */
 export class JambesDEncre {
   /** De combien il est enfoncé dans la flaque, en mètres, et de 0 à 1 ce qui manque de ses jambes. */
   enfonce = 0
   manque = 0
-  private readonly forme: FormeVive
-  private readonly pics: number[]
+  private readonly eclat: Eclat
+  private readonly peau = new Peau()
+  private readonly uniformes = uniformesLiquides()
+  private readonly os: THREE.Object3D[]
+  private readonly boules: Boule[]
+  /** Où sont les bosses autour de lui, et leur vitesse. */
+  private readonly bosses = Array.from({ length: BOSSES }, () => ({ place: new THREE.Vector3(), vitesse: new THREE.Vector3() }))
+  private readonly traine = Array.from({ length: TRAINE }, () => new THREE.Vector3())
   /** Temps depuis le choc, et depuis qu'elles sont refaites. */
   private age = Infinity
   private depuisRefaites = Infinity
   private attente = 0
-  private x = 0
-  private y = 0
-  private z = 0
+  private readonly ici = new THREE.Vector3()
   /** De 0 à 1 : ce qu'il reste de la flaque. */
   private flaque = 0
 
   constructor(
     rendu: Rendu,
+    perso: Perso,
     private readonly gouttes: Gouttes,
   ) {
-    const triangles: number[] = []
-    for (let a = 0; a < ANNEAUX - 1; a++) {
-      for (let r = 0; r < RAYONS; r++) {
-        const [i, j] = [a * RAYONS + r, a * RAYONS + ((r + 1) % RAYONS)]
-        triangles.push(i, i + RAYONS, j, j, i + RAYONS, j + RAYONS)
-      }
-    }
-    this.forme = new FormeVive(rendu, RAYONS * ANNEAUX, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
-    // Des pointes de tailles inégales, tous les quelques rayons.
-    const tirage = hasard(23)
-    this.pics = Array.from({ length: RAYONS }, () => 0)
-    for (let r = 0; r < RAYONS; r += 3 + Math.floor(tirage() * 5)) {
-      const haut = 0.35 + 0.65 * tirage()
-      for (const [ecart, part] of [[-1, 0.3], [0, 1], [1, 0.3]] as const) {
-        const place = (r + ecart + RAYONS) % RAYONS
-        this.pics[place] = Math.max(this.pics[place]!, haut * part)
-      }
-    }
+    this.eclat = new Eclat(rendu)
+    this.os = REMONTE.map(({ os }) => perso.os(os))
+    const boule = (liee: boolean): Boule => ({ x: 0, y: 0, z: 0, rayon: 0, liee })
+    // Le cœur de la flaque et sa traîne, puis ses bosses, puis l'encre qui remonte.
+    this.boules = [
+      ...Array.from({ length: TRAINE + 1 }, (_, n) => boule(n < TRAINE)),
+      ...this.bosses.map((_, n) => boule(n < BOSSES - 1)),
+      ...REMONTE.map(({ liee }) => boule(liee)),
+    ]
+    peindreEnLiquide(rendu, this.peau, this.uniformes)
   }
 
   reagir(evenement: Evenement, { x, y, z, vx, vz }: Vue): void {
     if (evenement.nom === 'retour') {
       this.age = this.depuisRefaites = Infinity
       this.enfonce = this.manque = this.flaque = 0
+      this.eclat.effacer()
     }
     if (evenement.nom !== 'jambes brisées') return
     this.age = this.attente = 0
     this.flaque = 1
-    Object.assign(this, { x, y, z })
-    this.gouttes.eclater([x + vx * 0.03, y + 0.25, z + vz * 0.03], [0, 1, 0], 4.5, 20, y)
+    this.ici.set(x, y, z)
+    for (const point of this.traine) point.copy(this.ici)
+    // Elle part de sous lui, et s'ouvre d'un coup : les ressorts la font déborder, puis revenir.
+    this.bosses.forEach(({ place, vitesse }, n) => {
+      const angle = (n / BOSSES) * Math.PI * 2
+      place.set(0, 0.1, 0)
+      vitesse.set(Math.sin(angle) * 9, 3.5 + 2 * Math.sin(n * 2.4), Math.cos(angle) * 9)
+    })
+    this.eclat.jaillir()
+    this.gouttes.eclater([x + vx * 0.03, y + 0.25, z + vz * 0.03], [0, 1, 0], 4.5, 18, y)
   }
 
   /** À appeler avant de choisir sa pose. */
@@ -88,64 +105,66 @@ export class JambesDEncre {
     uSol.value = this.manque > 0 && vue.auSol ? vue.y : -1e6
     uCoule.value += this.age < 5 ? dt : 0
     uJambes.value = this.depuisRefaites < SECHE ? melanger(JAMBES, SANS_ENCRE, this.depuisRefaites / SECHE) : SANS_ENCRE
-    this.couler(vue, brisees, dt)
+    this.suivre(vue, brisees, dt)
+    this.eclat.avancer(this.ici.x, this.ici.y, this.ici.z, dt)
   }
 
-  /** La flaque le suit, laisse des taches, et rentre dans ses jambes à mesure qu'elles se refont. */
-  private couler(vue: Vue, brisees: boolean, dt: number): void {
-    if (brisees && vue.auSol) {
-      this.x = lisser(this.x, vue.x, 26, dt)
-      this.y = vue.y
-      this.z = lisser(this.z, vue.z, 26, dt)
-      this.attente -= dt
-      if (this.attente <= 0 && vue.vitesse > 1) {
-        this.attente = TRACE
-        this.gouttes.tacher([this.x - vue.vx * 0.05, this.y + 0.01, this.z - vue.vz * 0.05], [0, 1, 0], 3, 0.6)
+  /** À appeler une fois sa pose choisie : l'encre remonte le long de ses jambes. */
+  couler(dt: number): void {
+    if (this.flaque <= 0) return this.peau.effacer()
+    const { ici, flaque, age, boules } = this
+    const ouvre = palier(0, 0.1, age)
+    let n = 0
+    const poser = (x: number, y: number, z: number, rayon: number) => Object.assign(boules[n++]!, { x, y, z, rayon })
+
+    poser(ici.x, ici.y - 0.1 * flaque, ici.z, 0.29 * flaque * ouvre)
+    this.traine.forEach((point, i) => {
+      const reste = 1 - (i + 1) / (TRAINE + 1)
+      poser(point.x, point.y - 0.07, point.z, (0.07 + 0.15 * reste) * flaque * ouvre)
+    })
+    this.bosses.forEach(({ place, vitesse }, i) => {
+      const angle = (i / BOSSES) * Math.PI * 2 + 0.25 * Math.sin(i * 5.1)
+      const loin = AUTOUR * flaque * (1 + 0.28 * Math.sin(i * 2.7) + 0.1 * Math.sin(age * 9 + i * 1.9))
+      BUT.set(Math.sin(angle) * loin, -0.05, Math.cos(angle) * loin)
+      for (let reste = dt; reste > 1e-6; reste -= PAS) {
+        const pas = Math.min(PAS, reste)
+        vitesse.addScaledVector(ECART.subVectors(BUT, place), VIVE * VIVE * pas).multiplyScalar(Math.max(0, 1 - 2 * AMORTI * VIVE * pas))
+        place.addScaledVector(vitesse, pas)
       }
-      this.flaque = Math.sqrt(this.manque)
-    } else this.flaque = approcher(this.flaque, 0, dt / 0.25)
-    if (this.flaque <= 0.02) return this.forme.montrer(0)
-    this.dessiner(vue)
+      poser(ici.x + place.x, ici.y + place.y, ici.z + place.z, GROSSES * (1 + 0.35 * Math.sin(i * 3.3)) * flaque)
+    })
+    // Elle enveloppe ce qui se refait, puis ne laisse que ses jambes.
+    REMONTE.forEach(({ rayon }, i) => {
+      this.os[i]!.getWorldPosition(BUT)
+      const flotte = 0.035 * Math.sin(age * 11 + i * 2.3)
+      poser(BUT.x + flotte, BUT.y, BUT.z - flotte, rayon * Math.min(1, flaque * 1.5) * ouvre)
+    })
+    this.peau.envelopper(boules)
+    this.uniformes.uTete.value.copy(ici)
+    this.uniformes.uCoule.value = age * 0.8
+    this.uniformes.uImage.value = Math.floor(age * 12)
   }
 
-  private dessiner(vue: Vue): void {
-    const { positions, normales } = this.forme
-    const { age, flaque } = this
-    const large = LARGE * flaque * (0.35 + 0.65 * palier(0, 0.12, age))
-    const monte = borner(age / RETOMBE, 0, 1)
-    // Elle jaillit d'un coup, puis retombe.
-    const couronne = COURONNE * Math.sin(Math.PI * monte ** 0.55)
-    const pente = vue.vitesse > 0.1 ? vue.montee / vue.vitesse : 0
-    for (let a = 0; a < ANNEAUX; a++) {
-      const s = a / (ANNEAUX - 1)
-      for (let r = 0; r < RAYONS; r++) {
-        const angle = (r / RAYONS) * Math.PI * 2
-        const bord = 1 + 0.13 * Math.sin(angle * 3 + age * 5) + 0.09 * Math.sin(angle * 5 - age * 7 + 1) + 0.25 * this.pics[r]! * (0.4 + monte)
-        // Elle s'accroche à sa taille, s'étale, et se dresse au bord tant que la couronne tient.
-        const leve = palier(0.45, 1, s) ** 2 * couronne * (0.12 + this.pics[r]!)
-        const loin = large * bord * s + 0.22 * leve
-        const x = Math.sin(angle) * loin
-        const z = Math.cos(angle) * loin
-        const collier = 0.17 * flaque * Math.max(0, 1 - loin / 0.42) ** 1.5
-        const i = (a * RAYONS + r) * 3
-        positions[i] = this.x + x
-        positions[i + 1] = this.y + 0.012 + collier + 0.03 * (1 - s * s) + leve + (x * vue.vx + z * vue.vz) * pente
-        positions[i + 2] = this.z + z
-      }
+  /** La flaque le suit, laisse des gouttes, et rentre dans ses jambes à mesure qu'elles se refont. */
+  private suivre(vue: Vue, brisees: boolean, dt: number): void {
+    if (!brisees || !vue.auSol) {
+      this.flaque = approcher(this.flaque, 0, dt / 0.22)
+      return
     }
-    for (let a = 0; a < ANNEAUX; a++) {
-      for (let r = 0; r < RAYONS; r++) {
-        const point = (anneau: number, rayon: number, axe: number) => positions[(borner(anneau, 0, ANNEAUX - 1) * RAYONS + ((rayon + RAYONS) % RAYONS)) * 3 + axe]!
-        const [ux, uy, uz] = [0, 1, 2].map((axe) => point(a + 1, r, axe) - point(a - 1, r, axe)) as [number, number, number]
-        const [vx, vy, vz] = [0, 1, 2].map((axe) => point(a, r + 1, axe) - point(a, r - 1, axe)) as [number, number, number]
-        const [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
-        const long = Math.hypot(nx, ny, nz)
-        const i = (a * RAYONS + r) * 3
-        normales[i] = long > 1e-9 ? nx / long : 0
-        normales[i + 1] = long > 1e-9 ? ny / long : 1
-        normales[i + 2] = long > 1e-9 ? nz / long : 0
-      }
+    this.ici.set(lisser(this.ici.x, vue.x, 26, dt), vue.y, lisser(this.ici.z, vue.z, 26, dt))
+    let avant = this.ici
+    for (const point of this.traine) {
+      point.lerp(avant, 1 - Math.exp(-dt / RETARD))
+      avant = point
     }
-    this.forme.montrer((ANNEAUX - 1) * RAYONS * 2, true)
+    this.flaque = 0.25 + 0.75 * Math.sqrt(this.manque)
+    if (this.age < ECLATE) this.flaque = 1
+    this.attente -= dt
+    if (this.attente > 0 || vue.vitesse < 1) return
+    this.attente = TRACE
+    const { x, y, z } = this.traine[TRAINE - 1]!
+    this.gouttes.semer([x, y + 0.4, z], [vue.vx * 0.2, 0, vue.vz * 0.2], y)
   }
 }
+
+const [BUT, ECART] = [new THREE.Vector3(), new THREE.Vector3()]
