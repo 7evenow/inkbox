@@ -76,13 +76,26 @@ def clips():
     reins = pose(depl=[-20, -150, -210], bassin=[-20, 0, -84], dos=[-4, 0, -14], torse=[2, 0, -34], tete=[-2, 0, 116], poing=1, pasG=[60, 220, 74], planteG=[-22, 0, 0], pasD=[96, -210, 68], planteD=[0, 84, 0],
                  brasG=[-66, -40, 0], coudeG=50, epauleG=[22, 0], brasD=[-4, 40, 0], coudeD=92, epauleD=[-20, 8])
     ajout("Fouet attire", .5, [
-        (0, cherche),
+        (0, plus(cherche, depl=[0, -20, 60], bassin=[-12, 0, 0], dos=[-6, 0, 0], torse=[-12, 0, -16], tete=[22, 0, 16], brasG=[-10, 6, 0], brasD=[118, 56, 0], coudeD=30, epauleD=[-30, 6])),
         (.16, plus(cherche, depl=[0, 24, -14], bassin=[4, 0, 0])),
         (.34, tend),
         (.46, plus(reins, depl=[6, 50, 14], bassin=[2, 0, 18], torse=[0, 0, 14], tete=[0, 0, -32], brasG=[-14, 18, 0], coudeG=-24, brasD=[-34, -30, 0], coudeD=-30)),
         (.62, reins),
         (.78, plus(reins, depl=[-6, -16, -10], bassin=[8, 0, -12], torse=[8, 0, -10], tete=[-8, 0, 18], brasG=[18, -10, 0], coudeG=20, brasD=[20, 6, 0])),
         (1, plus(GARDE, bassin=[4, 0, -16], torse=[2, 0, -10], tete=[-4, 0, 22]))], 6)
+
+    # En l'air, il n'a pas d'appui : il s'étire de tout son long vers l'autre, puis se replie d'un coup sur l'encre, les genoux et les mains à la rencontre
+    long = pose(LIBRE, bassin=[34, 0, -16], dos=[-6, 0, -4], torse=[-6, 0, -12], tete=[-30, 0, 30], poing=1, brasG=[-122, -2, 0], coudeG=3, epauleG=[24, 8], brasD=[-112, -16, 0], coudeD=18, epauleD=[20, 4],
+                cuisseG=[26, 6, 0], genouG=30, piedG=[48], cuisseD=[6, 8, 0], genouD=56, piedD=[44])
+    replie = pose(LIBRE, depl=[0, -30, 20], bassin=[-26, 0, -52], dos=[16, 0, -12], torse=[20, 0, -32], tete=[0, 0, 88], poing=1, brasG=[-44, -36, 0], coudeG=66, epauleG=[16, 0], brasD=[26, 40, 0], coudeD=96, epauleD=[-20, 8],
+                  cuisseG=[-112, 8, 0], genouG=96, piedG=[10], cuisseD=[-78, 14, 0], genouD=112, piedD=[20])
+    ajout("Fouet attire en l'air", .5, [
+        (0, plus(long, bassin=[-20, 0, 8], torse=[-6, 0, -10], tete=[14, 0, 4], brasD=[142, 60, 0], coudeD=24, epauleD=[-28, 4], cuisseD=[-34, 0, 0])),
+        (.17, long),
+        (.34, plus(long, depl=[0, 20, 0], bassin=[4, 0, 0], torse=[-8, 0, 0], tete=[2, 0, 0], brasG=[-6, 0, 0], brasD=[-6, 0, 0], coudeD=-8, cuisse=[14, 0, 0])),
+        (.52, replie),
+        (.7, plus(replie, depl=[0, -14, 0], bassin=[-4, 0, -12], torse=[4, 0, -8], tete=[0, 0, 18], brasG=[14, -10, 0], coudeG=14, brasD=[12, 4, 0])),
+        (1, pose(LIBRE, bassin=[6, 0, -20], dos=[6], torse=[8, 0, -14], tete=[-10, 0, 32], poing=1, brasG=[-56, 26, 0], coudeG=76, brasD=[4, 40, 0], coudeD=100, cuisseG=[-70, 8, 0], genouG=84, piedG=[14], cuisseD=[-14, 10, 0], genouD=70, piedD=[34]))], 6)
 
     # Celui qu'il ramène : l'encre lui prend la poitrine, ses talons raclent, puis il décolle. Tout le reste traîne derrière, et ses pieds repassent devant pour retomber
     ajout("Ramene", .5, [
