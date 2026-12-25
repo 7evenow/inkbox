@@ -92,6 +92,8 @@ export class Combat {
   private depuisContre = Infinity
   contrera = false
   seCouvre = false
+  /** Il vient de dévier un coup : le sien est déjà choisi, et sur qui. */
+  riposte: { coup: Coup; lui: Mannequin } | null = null
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
@@ -166,6 +168,7 @@ export class Combat {
     this.contrera = this.seCouvre = false
     this.formes.revenir()
     this.enchainement.revenir()
+    this.riposte = null
     this.frappe = sansFrappe()
     this.prise = null
     this.esquive = sansEsquive()

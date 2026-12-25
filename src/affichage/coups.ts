@@ -127,6 +127,15 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Paume: { membre: 'forme', cote: 'GD', trait: [1, 1], large: 0, sens: [0, -1, 0.1] },
   Fronde: { membre: 'pied', cote: 'GD', trait: [0.1, 0.44], large: 1.1, sens: [0, 0.1, 1], ample: 1.5 },
   Cyclone: { membre: 'forme', cote: 'GD', trait: [0.1, 0.66], large: 0.45, sens: [0.9, 0.5, 0.4] },
+  'Riposte dragon': { membre: 'main', cote: 'D', trait: [0.32, 0.58], large: 1.3, sens: [0, 1, 0.3], ample: 1.5 },
+  'Riposte voltige': { membre: 'pied', cote: 'D', trait: [0.5, 0.68], large: 1.2, sens: [0, 0.2, -1], ample: 1.3 },
+  'Riposte helices': { membre: 'pied', cote: 'D', trait: [0.18, 0.66], large: 1.3, sens: [0.8, 0.3, 0.5], ample: 1.3 },
+  'Riposte embroche': { membre: 'forme', cote: 'D', trait: [0.1, 0.72], large: 2, sens: [0, 0.2, 1] },
+  'Riposte lune': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 3.2, sens: [0, 1, 0.3] },
+  'Riposte iai': { membre: 'forme', cote: 'D', trait: [0.13, 0.33], large: 3.4, sens: [-0.8, 0.1, 0.4] },
+  'Riposte foreuse': { membre: 'forme', cote: 'D', trait: [0.14, 0.7], large: 0.3, sens: [0, 0.1, 1] },
+  'Riposte etau': { membre: 'forme', cote: 'GD', trait: [0.14, 0.64], large: 0.4, sens: [0, 1, 0.1] },
+  'Riposte corolle': { membre: 'forme', cote: 'GD', trait: [0.14, 0.74], large: 0.4, sens: [0.8, 0.4, 0.4] },
   // C'est celui qu'il tient qui laisse une trace.
   Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
 }
@@ -355,7 +364,7 @@ export class EffetDesCoups {
     }
     if (vue.forme !== 'lame' || !this.balafres.tracer(BOUT, coup, rang, fort, this.deFace)) this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
     // Traversé, l'autre ne saigne pas encore.
-    if (coup === 'Lame eclair' || touche?.etat === 'tranché') return
+    if (['Lame eclair', 'Riposte iai'].includes(coup) || touche?.etat === 'tranché') return
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)

@@ -25,6 +25,7 @@ import animations_parkour  # noqa: E402
 import animations_poings  # noqa: E402
 import animations_pouvoirs  # noqa: E402
 import animations_reactions  # noqa: E402
+import animations_ripostes  # noqa: E402
 import animations_tentacules  # noqa: E402
 import construire_perso  # noqa: E402
 
@@ -40,6 +41,7 @@ animations_formes.installer(animations)
 animations_lame.installer(animations)
 animations_contre.installer(animations)
 animations_garde.installer(animations)
+animations_ripostes.installer(animations)
 animations_tentacules.installer(animations)
 animations_lourds.installer(animations)
 animations_lourds_tentacules.installer(animations)

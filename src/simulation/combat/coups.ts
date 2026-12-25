@@ -64,6 +64,15 @@ export type NomDeCoup =
   | 'Fronde'
   | 'Attrape'
   | 'Cyclone'
+  | 'Riposte dragon'
+  | 'Riposte voltige'
+  | 'Riposte helices'
+  | 'Riposte embroche'
+  | 'Riposte lune'
+  | 'Riposte iai'
+  | 'Riposte foreuse'
+  | 'Riposte etau'
+  | 'Riposte corolle'
 
 /** Ce qu'il fait tant qu'il retient un coup lourd. */
 export type NomDeCharge = 'Charge guillotine' | 'Charge croissant' | 'Charge geyser' | 'Charge paume' | 'Charge fronde' | 'Charge battage' | 'Charge cyclone'
