@@ -21,7 +21,7 @@ const BOUTONS = {
   /** X, ou carré : les coups rapides. Y, ou triangle : l'arme en main. */
   frappe: [2],
   arme: [3],
-  /** LB, ou L1. Il servira aussi, gardé, avec un autre bouton. */
+  /** LB, ou L1. Gardé, il se couvre. Il servira aussi avec un autre bouton. */
   contre: [4],
   /** RB. */
   fouet: [5],
@@ -73,6 +73,10 @@ export class Manette {
 
   get armeGardee(): boolean {
     return this.appuyes.has('arme')
+  }
+
+  get contreGarde(): boolean {
+    return this.appuyes.has('contre')
   }
 
   lire(dt: number): this {

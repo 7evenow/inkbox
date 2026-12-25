@@ -171,7 +171,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false, contreGarde: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)

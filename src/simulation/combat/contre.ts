@@ -16,8 +16,6 @@ const [VIENT_DE, AU_DEVANT] = [4.4, 7.5]
 const [HAUTEUR, REDESCEND] = [1.1, 5]
 /** Appuyer ce temps-là avant le jaune compte encore. En secondes. */
 const EN_AVANCE = 0.08
-/** Personne à contrer : le même geste, dans le vide, en ce temps-là. Dès cette part, il peut repartir. Il ralentit à peine. */
-const [A_VIDE, REPART, RALENTIT] = [0.32, 0.6, 4]
 /** Là où ils se touchent, en mètres au-dessus du sol. */
 const POITRINE = 1.35
 /** Son bras arrête le poing un peu plus près de l'autre que de lui. */
@@ -51,11 +49,10 @@ function tombePile({ corps, combat, reglages, terrain }: Jeu): boolean {
   return Math.hypot(attaquant.x - corps.x, attaquant.z - corps.z) < AU_DEVANT && Math.abs(attaquant.y - corps.y) < HAUTEUR
 }
 
-/** Ce que donne un appui sur sa touche. Trop vite après le précédent, rien. */
-export function vaContrer(jeu: Jeu, depuisLAppui: number): 'pile' | 'à vide' | null {
+/** Cet appui sur sa touche dévie le coup. Trop vite après le précédent, ou au mauvais moment, il se couvre seulement : voir `garde.ts`. */
+export function vaContrer(jeu: Jeu, depuisLAppui: number): boolean {
   const { contre: calme } = jeu.reglages.combat
-  if (calme === 0 || depuisLAppui < calme) return null
-  return tombePile(jeu) ? 'pile' : 'à vide'
+  return calme > 0 && depuisLAppui >= calme && tombePile(jeu)
 }
 
 /** Sa touche, pile quand le coup arrive : il le dévie, ouvre la garde de l'autre, et le finit dans le même geste, avec ce qu'il a en main. */
@@ -66,30 +63,22 @@ export const contre: Mouvement = {
   sec: true,
   intouchable: true,
 
-  peutCommencer(jeu) {
-    const { combat, corps, terrain } = jeu
-    // Dans le vide, le geste ne coupe rien.
-    return combat.contrera === 'pile' || (combat.contrera === 'à vide' && !jeu.tient && corps.auSol && corps.peutSeRelever(terrain))
-  },
+  peutCommencer: ({ combat }) => combat.contrera,
 
   commencer(jeu) {
     const { combat, corps } = jeu
-    const lui = combat.contrera === 'pile' ? combat.menace.attaquant : null
-    const attend = Math.max(AU_MOINS, lui?.avantLeCoup ?? 0)
-    let devant = 0
-    combat.contrera = null
+    const lui = combat.menace.attaquant!
+    const attend = Math.max(AU_MOINS, lui.avantLeCoup)
+    combat.contrera = false
     combat.demande = 0
     combat.depuisAppui = Infinity
-    if (lui) {
-      // Même figé par le coup que le perso donnait, il repart : les deux gestes finissent ensemble.
-      lui.arret = attend - lui.avantLeCoup
-      lui.vise = true
-      const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
-      const loin = Math.hypot(ex, ez)
-      devant = Math.max(0, loin - VIENT_DE) / attend
-      if (devant > 0) corps.filer(Math.atan2(ex, ez), devant)
-      if (!corps.auSol) corps.vy = Math.min(corps.vy, -REDESCEND)
-    }
+    // Même figé par le coup que le perso donnait, il repart : les deux gestes finissent ensemble.
+    lui.arret = attend - lui.avantLeCoup
+    lui.vise = true
+    const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
+    const devant = Math.max(0, Math.hypot(ex, ez) - VIENT_DE) / attend
+    if (devant > 0) corps.filer(Math.atan2(ex, ez), devant)
+    if (!corps.auSol) corps.vy = Math.min(corps.vy, -REDESCEND)
     combat.contre = { forme: combat.style, lui, attend, devant, place: 0, arret: 0 }
     if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
     else combat.formes.sortir(jeu, true)
@@ -101,22 +90,16 @@ export const contre: Mouvement = {
   },
 
   avancer(jeu, dt) {
-    const { corps, combat, ordres, terrain, reglages: { saut } } = jeu
+    const { corps, combat, terrain, reglages: { saut } } = jeu
     const { contre } = combat
-    const { lui } = contre
+    const lui = contre.lui!
     if (contre.arret > 0) {
       contre.arret -= dt
       return null
     }
-    if (contre.devant === 0 || contre.place >= DEVIE) corps.filer(corps.direction, corps.vitesse * Math.exp(-(lui ? S_ARRETE : RALENTIT) * dt))
+    if (contre.devant === 0 || contre.place >= DEVIE) corps.filer(corps.direction, corps.vitesse * Math.exp(-S_ARRETE * dt))
     if (corps.auSol) corps.suivreLeSol(terrain, dt)
     else corps.voler(terrain, saut.chute, saut.chuteMax, dt)
-    if (!lui) {
-      if (!corps.auSol) return 'chute'
-      if (combat.demande > 0) return frapper(jeu)
-      contre.place = Math.min(1, contre.place + dt / A_VIDE)
-      return contre.place === 1 || (contre.place > REPART && ordres.force > 0) ? 'course' : null
-    }
     jeu.tournerVers(lui.x - corps.x, lui.z - corps.z, dt * PIVOT)
 
     if (contre.place < DEVIE) {

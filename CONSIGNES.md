@@ -74,8 +74,8 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 | --- | --- | --- |
 | Coups rapides ; gardé : envoyer en l'air (inchangé) | X / carré | Clic gauche |
 | Attaque de l'arme en main ; gardé : coup lourd, qui part quand on lâche | Y / triangle | Clic droit |
-| Contre, dans le jaune (essai demandé par Théo le 25 décembre) | LB / L1 | X ou clic molette |
-| Changer d'arme, même au milieu d'un combo | Croix haut, à l'essai | A ou molette |
+| Se protéger (garder) ; dans le jaune : contrer (« le feeling sur L1 est pas mal ») | LB / L1 | X ou clic molette |
+| Changer d'arme, même au milieu d'un combo | Croix haut (« pas dramatique ») | A ou molette |
 | Fouet | RB / R1 | E |
 | Course d'encre (garder) | RT / R2 | Maj |
 | Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
@@ -90,7 +90,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 ## Ensuite, un par un
 
-1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Ensuite, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
+1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Gardée, la touche protège (demandé par Théo). Demandé ensuite : plusieurs animations de contre bien à elles pour les poings, la lame et les tentacules, comme dans Spider-Man, « sinon ça va être redondant ». Plus tard, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
 2. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
 3. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
 4. **Un gros finish par arme** (il aime les finishes). Proposé : environ une seconde.

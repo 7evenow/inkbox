@@ -68,7 +68,7 @@ const [COUP_DU_RAIL, COUP_LOURD] = [0.4, 0.9]
 
 /** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'garde', 'encaisser']
 /** Ces coups-là montent bien plus haut que lui : elle recule encore d'autant, et lève les yeux. En mètres. */
 const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
 const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
