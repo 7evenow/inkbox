@@ -2,6 +2,7 @@ import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import { chercherQuelquUn } from '../simulation/combat/attraper'
 import { DEJA_ARME, type NomDeCharge, type NomDeCoup, type Reaction, type Vol } from '../simulation/combat/coups'
+import { type Contre, sansContre } from '../simulation/combat/contre'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
 import { type EtatDeMannequin, type Mannequin, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
@@ -137,6 +138,9 @@ export class Vue {
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
   esquive: Readonly<Esquive> = sansEsquive()
   placeDEsquive = 1
+  /** Son contre, et où en est son geste. */
+  contre: Readonly<Contre> = sansContre()
+  placeDuContre = 1
   menace: VueDeMenace | null = null
   /** Le rail d'encre qu'il trace, tant qu'il glisse dessus. */
   rail: Readonly<Rail> = sansRail()
@@ -163,6 +167,8 @@ export class Vue {
   private avantPlace = 0
   private avantEsquive: Readonly<Esquive> = this.esquive
   private avantPlaceDEsquive = 1
+  private avantContre: Readonly<Contre> = this.contre
+  private avantPlaceDuContre = 1
   private avantFrappe: Jeu['combat']['frappe'] | null = null
 
   /** À appeler avant chaque pas de calcul. */
@@ -180,6 +186,8 @@ export class Vue {
     this.avantMannequins = combat.mannequins.map(({ x, y, z, cap }) => ({ x, y, z, cap }))
     this.avantEsquive = combat.esquive
     this.avantPlaceDEsquive = combat.esquive.place
+    this.avantContre = combat.contre
+    this.avantPlaceDuContre = combat.contre.place
     this.avantFrappe = combat.frappe
     this.avantPlace = combat.frappe.place
   }
@@ -227,11 +235,13 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
     this.placeDEsquive = melanger(esquive === this.avantEsquive ? this.avantPlaceDEsquive : 0, esquive.place, part)
+    this.contre = contre
+    this.placeDuContre = melanger(contre === this.avantContre ? this.avantPlaceDuContre : 0, contre.place, part)
     const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle

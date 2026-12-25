@@ -5,16 +5,19 @@ import type { Evenement } from '../simulation/jeu'
 import type { Camera } from './camera'
 import type { Rendu } from './rendu'
 
-/** Pour le coup qui en achève un, pour celui qui couche le dernier, et pour celui qu'il évite au dernier moment : la vitesse du jeu au plus lent, combien de temps il y reste, et combien il met à en revenir. En secondes. */
+/** Pour le coup qui en achève un, pour celui qui couche le dernier, pour celui qu'il évite au dernier moment, et pour celui qu'il dévie : la vitesse du jeu au plus lent, combien de temps il y reste, et combien il met à en revenir. En secondes. */
 const RALENTIS = {
   un: { lent: 0.35, tient: 0.06, revient: 0.2 },
   dernier: { lent: 0.22, tient: 0.14, revient: 0.28 },
   esquive: { lent: 0.25, tient: 0.13, revient: 0.14 },
+  contre: { lent: 0.4, tient: 0.03, revient: 0.1 },
 } as const
 /** De combien la caméra se rapproche, de 0 à 1, à quelle vivacité, et à laquelle elle repart. */
-const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, esquive: 0.5 }, 26, 5.5]
+const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, esquive: 0.5, contre: 0.45 }, 26, 5.5]
 /** Un éclair : combien de temps reste chacun de ses dessins, en secondes, et combien il en a. */
-const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, esquive: 0 }]
+const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, esquive: 0, contre: 0 }]
+/** Le contre arrête tout ce temps-là, en secondes : le ralenti vient ensuite. */
+const DEVIE_LE_COUP = 0.1
 /** Il est déjà au plus lent quand le coup le traverse : le ralenti commence ce temps-là avant, en secondes. */
 const AVANT = 0.05
 /** Un seul éclair à la fois : pas de nouveau coup de grâce avant ce temps, en secondes. */
@@ -23,7 +26,7 @@ const REPOS = 0.9
 const REPREND = 30
 const GESTES: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'dash', 'esquive', 'glissade', 'roulade', 'fouet', 'rail', 'planer', 'course d’encre', 'rebond', 'retour']
 
-/** Le coup qui achève : l'image claque en noir et blanc, le jeu ralentit un court instant, et la caméra se rapproche. Pour l'esquive parfaite, le même temps suspendu, sans éclair. Il vit au temps du joueur, jamais au ralenti. */
+/** Le coup qui achève : l'image claque en noir et blanc, le jeu ralentit un court instant, et la caméra se rapproche. Pour l'esquive parfaite et le contre, un temps suspendu, sans éclair. Il vit au temps du joueur, jamais au ralenti. */
 export class CoupDeGrace {
   /** La vitesse du jeu, de 0 à 1. */
   rythme = 1
@@ -45,10 +48,10 @@ export class CoupDeGrace {
       this.arret = arret
       this.age = 0
       this.presse = false
-    } else if (evenement.nom === 'esquive' && evenement.parfaite) {
-      this.genre = 'esquive'
+    } else if (evenement.nom === 'contre' || (evenement.nom === 'esquive' && evenement.parfaite)) {
+      this.genre = evenement.nom
       Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
-      this.arret = TRAVERSE - AVANT
+      this.arret = evenement.nom === 'contre' ? DEVIE_LE_COUP : TRAVERSE - AVANT
       this.age = 0
       this.presse = false
     } else if (GESTES.includes(evenement.nom)) this.presse = true

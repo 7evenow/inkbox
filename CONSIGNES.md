@@ -88,7 +88,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 ## Ensuite, un par un
 
-1. **Le contre** (demandé par Théo). Proposé : frapper pile dans le jaune dévie le coup et enchaîne, différemment selon l'arme. Marteler la touche ne doit pas marcher.
+1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Proposé : frapper pile dans le jaune dévie le coup et enchaîne, différemment selon l'arme. Marteler la touche ne doit pas marcher.
 2. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
 3. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
 4. **Un gros finish par arme** (il aime les finishes). Proposé : environ une seconde.

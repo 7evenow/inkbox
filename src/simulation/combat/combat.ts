@@ -3,6 +3,7 @@ import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
+import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
 import { type Forme, Formes } from './formes'
 import { Mannequin } from './mannequin'
@@ -10,7 +11,7 @@ import { Menace } from './menace'
 import { Ondes } from './ondes'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
-const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
+const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser']
 /** Ceux où il frappe : son enchaînement continue. */
 const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
@@ -86,10 +87,15 @@ export class Combat {
   demande = 0
   attaque: Attaque = 'rapide'
   depuisAppui = Infinity
+  /** Temps depuis le dernier appui, même déjà servi, et si celui-ci est tombé pile pour contrer. */
+  private depuisDemande = Infinity
+  contrera = false
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
   esquive: Esquive = sansEsquive()
+  /** Son contre en cours, ou le dernier. */
+  contre: Contre = sansContre()
   readonly menace = new Menace()
   /** Ce que ses coups lourds ont envoyé devant lui. */
   readonly ondes = new Ondes()
@@ -135,7 +141,9 @@ export class Combat {
     return true
   }
 
-  demander(attaque: Attaque): void {
+  demander(jeu: Jeu, attaque: Attaque): void {
+    this.contrera = vaContrer(jeu, this.depuisDemande)
+    this.depuisDemande = 0
     this.attaque = attaque
     this.demande = PATIENCE
     this.depuisAppui = 0
@@ -144,12 +152,14 @@ export class Combat {
   revenir(): void {
     this.demande = 0
     this.attaque = 'rapide'
-    this.depuisAppui = Infinity
+    this.depuisAppui = this.depuisDemande = Infinity
+    this.contrera = false
     this.formes.revenir()
     this.enchainement.revenir()
     this.frappe = sansFrappe()
     this.prise = null
     this.esquive = sansEsquive()
+    this.contre = sansContre()
     this.menace.revenir()
     this.ondes.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
@@ -163,6 +173,8 @@ export class Combat {
   avancer(jeu: Jeu, dt: number): void {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
+    this.depuisDemande += dt
+    this.contrera = false
     const frappe = EN_FRAPPANT.includes(jeu.mouvement)
     this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
     this.formes.avancer(jeu, frappe, dt)

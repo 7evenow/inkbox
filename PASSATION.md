@@ -13,12 +13,13 @@
   1. Ses avis sur ces trois dernières parties, s'il en donne.
   2. **Les coups de grâce** : faits le 25 décembre, à essayer par lui (détail dans la grosse passe).
   3. **L'esquive**, refaite le 25 décembre d'après la direction de `CONSIGNES.md` : dans le code et montrée en vidéo, en ligne une fois son avis donné (détail ci-dessous).
-  4. **Le contre**, puis des vidéos et une vérification d'ensemble.
+  4. **Le contre** : codé le 25 décembre, montré en vidéo, en ligne avec l'esquive (détail ci-dessous). Puis une vérification d'ensemble.
 - **L'esquive refaite** (`esquive.ts` dans `simulation/combat/` et dans `affichage/`, `animations_esquive.py`) :
   - l'ordinaire : un pas glissé de 0,42 s, face à l'autre tout du long, et un seul trait blanc et violet. Vers l'autre, il plonge sous son bras et passe dans son dos (0,5 s). Celui qui allait frapper ne le suit plus : il frappe là où il était (`perdu`) ;
   - la parfaite, 0,8 s : un salto où il se suspend. Le coup de l'autre attend pour arriver toujours à 0,34 s (`TRAVERSE`), et passe à travers son corps d'encre. Cette encre est violette (`uVive`) : noire, elle se confondait avec celle du mannequin. Vers l'autre, il lui passe au travers. Le ralenti est dans `grace.ts` ;
   - la caméra se décale de côté pendant toute esquive (`ESQUIVE_DE_BIAIS`, `camera.ts`) ;
   - celui qu'il a trompé est visé avant tous les autres, tant qu'il est sonné.
+- **Le contre** (`contre.ts`, `animations_contre.py`) : frapper une seule fois, poings ou arme, pendant que les traits sont jaunes (`parfaite`, 0,32 s), sans avoir frappé depuis 0,45 s (réglage « Contre : calme avant ») : marteler la touche ne contre jamais. Le geste s'étire pour arriver pile avec le coup, ouvre la garde de l'autre, puis la fin habituelle de l'arme part toute seule. Trop tôt, c'est un coup ordinaire. L'avant-bras, la lame ou les deux tentacules dévient ; un éclat, une note claire, un très court ralenti.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
 - GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
 - L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur l'autre compte de Théo : seul le Claude de ce compte peut la mettre à jour (à jour avec les touches du combat).

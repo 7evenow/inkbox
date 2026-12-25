@@ -73,8 +73,9 @@ Le combat. Les mannequins sont à gauche du départ :
 | L'envoyer en l'air | Touche gardée, au sol | D'un uppercut, ou d'un salto arrière le pied sous le menton, chacun son tour. Il monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
 | Trois ou quatre coups en l'air | Un appui par coup, là-haut | Une fois des poings : droit devant, en tournant, la jambe au ciel, puis les deux poings qui l'écrasent au sol. Une fois des pieds : couché derrière son talon, en hélice, puis le talon qui l'écrase. La caméra se met de côté pour les montrer tous les deux |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
-| Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
-| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant le finit |
+| Esquive | Ctrl près d'un adversaire en colère | Un pas glissé en arrière, sur le côté, ou dans son dos, selon où l'on pousse. Rien ne le touche |
+| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | Il se suspend en plein salto, en encre, et le coup le traverse. L'adversaire reste sonné, et le coup suivant le finit |
+| Contre | Frapper une seule fois, avec les poings ou l'arme, quand ces traits sont jaunes. Marteler la touche ne marche pas : il faut 0,45 s sans frapper | Il dévie le coup et finit l'adversaire dans le même geste |
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
