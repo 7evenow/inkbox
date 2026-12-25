@@ -7,6 +7,7 @@ import { Animations, cote } from './animations'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 import { Sillage } from './sillage'
+import type { MiseEnScene } from './scenes'
 import type { Vue, VueDeMannequin } from './vue'
 
 /** Au-delà de cette distance, on ne les dessine plus, en mètres. */
@@ -117,13 +118,14 @@ export class Mannequins {
     for (const corps of this.corps) corps.geste = 'Garde'
   }
 
-  avancer({ x, z, mannequins }: Vue, dt: number): void {
+  /** `scene` : celle d'un finisher, s'il y en a une. Ceux qui boucheraient son image s'effacent. */
+  avancer({ x, z, mannequins }: Vue, scene: MiseEnScene, dt: number): void {
     this.rendu.entoure = false
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
       const parti = mannequin.etat === 'défait' && mannequin.depuis > SE_DEFAIT
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
-      const visible = !parti && loin < LOIN
+      const visible = !parti && loin < LOIN && !scene.cache(n)
       if (visible && loin < PROCHE) this.rendu.entoure = true
       corps.montrer(visible)
       if (visible) this.animer(corps, mannequin, dt)

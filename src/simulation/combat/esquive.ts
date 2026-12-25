@@ -72,6 +72,7 @@ export const esquive: Mouvement = {
       // Son coup attend que le perso soit suspendu : il arrive toujours au même moment du salto.
       const attend = TRAVERSE - menace.reste
       attaquant.trompe = true
+      combat.finisher.gagner(jeu, 'parfaite')
       for (const mannequin of combat.mannequins) mannequin.arret = Math.max(mannequin.arret, mannequin === attaquant ? attend : SOUFFLE)
     }
     jeu.signaler({ nom: 'esquive', parfaite, x: jeu.corps.x, y: jeu.corps.y + POITRINE, z: jeu.corps.z })

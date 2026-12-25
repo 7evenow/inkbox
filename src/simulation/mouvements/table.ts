@@ -6,6 +6,7 @@ import { encaisser } from '../combat/encaisser'
 import { esquive } from '../combat/esquive'
 import { garde } from '../combat/garde'
 import { lasso } from '../combat/lasso'
+import { victoire } from '../combat/victoire'
 import { catapulte, propulsion } from '../pouvoirs/catapulte'
 import { courseDEncre, murDEncre } from '../pouvoirs/course-encre'
 import { dash } from '../pouvoirs/dash'
@@ -80,5 +81,6 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   accroupi,
   courseDEncre,
   demiTour,
+  victoire,
   course,
 ]

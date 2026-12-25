@@ -35,6 +35,8 @@ const BOUTONS = {
   menu: [9],
   retour: [8],
 } as const satisfies Partial<Record<Action, readonly number[]>>
+/** Triangle et rond ensemble : le finisher. Le second bouton arrive au plus ce temps après le premier, en secondes. */
+const [ENSEMBLE, PRESQUE] = [['arme', 'glisse'], 0.13] as const
 type Bouton = keyof typeof BOUTONS
 const NOMS = Object.keys(BOUTONS) as Bouton[]
 
@@ -44,6 +46,8 @@ export class Manette {
   y = 0
   regard = { lacet: 0, tangage: 0 }
   private readonly appuyes = new Set<Bouton>()
+  /** Temps depuis que chacun des deux est enfoncé, en secondes. */
+  private readonly depuis = { arme: Infinity, glisse: Infinity }
 
   constructor(private readonly agir: Agir) {}
 
@@ -87,14 +91,23 @@ export class Manette {
     this.y = -gy
     const vif = Math.hypot(dx, dy) ** (DOUCEUR - 1) * VITESSE_REGARD * dt
     this.regard = { lacet: -dx * vif, tangage: dy * vif * 0.7 }
+    for (const nom of ENSEMBLE) this.depuis[nom] += dt
     for (const nom of NOMS) {
       if (!BOUTONS[nom].some((numero) => estEnfonce(manette?.buttons[numero]))) this.appuyes.delete(nom)
       else if (!this.appuyes.has(nom)) {
         this.appuyes.add(nom)
-        this.agir(nom)
+        if (!this.finit(nom)) this.agir(nom)
       }
     }
     return this
+  }
+
+  /** Le second des deux boutons, juste après le premier, fait un finisher. Le premier est déjà parti : seul, il n'attend jamais. S'il n'y a rien à finir, le second fait ce qu'il fait d'habitude. */
+  private finit(nom: Bouton): boolean {
+    if (nom !== 'arme' && nom !== 'glisse') return false
+    const autre = nom === 'arme' ? 'glisse' : 'arme'
+    this.depuis[nom] = 0
+    return this.appuyes.has(autre) && this.depuis[autre] <= PRESQUE && this.agir('finisher')
   }
 }
 

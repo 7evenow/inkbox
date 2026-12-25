@@ -25,6 +25,7 @@ const ACTIONS: Record<string, Action> = {
   /** Le A d'un clavier français. */
   KeyQ: 'changer',
   KeyX: 'contre',
+  KeyG: 'finisher',
   ShiftLeft: 'encre',
   ShiftRight: 'encre',
   Tab: 'menu',

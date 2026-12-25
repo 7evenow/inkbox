@@ -179,18 +179,18 @@ const garde = (pousse: number, monte: number, comment?: 'plié' | 'tourne'): Eff
 const GAUCHE = coup('Gauche', 0.36, 0.28, 0.66, [1.32, 0], 0.045, recule(1, 'secousse'))
 const DIRECT = coup('Direct', 0.42, 0.3, 0.6, [1.42, 0], 0.055, recule(1.6, 'visage'))
 const CROCHET = coup('Crochet', 0.46, 0.34, 0.6, [1.22, 0], 0.06, recule(1.6, 'côté', true))
-const REVERS = coup('Revers', 0.54, 0.4, 0.6, [1.2, 0], 0.07, recule(1.8, 'tour', true))
-const FOIE = coup('Foie', 0.5, 0.36, 0.62, [1.16, 0], 0.07, recule(1.2, 'ventre'))
+export const REVERS = coup('Revers', 0.54, 0.4, 0.6, [1.2, 0], 0.07, recule(1.8, 'tour', true))
+export const FOIE = coup('Foie', 0.5, 0.36, 0.62, [1.16, 0], 0.07, recule(1.2, 'ventre'))
 /** Et ceux qui ferment un enchaînement. Il lui attrape la tête, et la ramène sur son genou. */
 export const GENOU = coup('Genou', 0.54, 0.38, 0.62, [0.7, 0], 0.09, recule(2.4, 'visage'))
 /** La jambe tendue comme un piston, à la tête, en hache, ou en faisant la roue. */
 const PIED = coup('Pied', 0.56, 0.38, 0.62, [1.06, 0], 0.09, recule(4.2, 'fort'))
 const HAUT = coup('Haut', 0.58, 0.4, 0.62, [0.98, 0], 0.09, recule(2.4, 'tour'))
-const TALON = coup('Talon', 0.62, 0.44, 0.66, [0.92, 0], 0.1, recule(1.4, 'dessus'))
-const ROUE = coup('Roue', 0.7, 0.46, 0.68, [1, 0], 0.1, recule(1.6, 'dessus'))
+export const TALON = coup('Talon', 0.62, 0.44, 0.66, [0.92, 0], 0.1, recule(1.4, 'dessus'))
+export const ROUE = coup('Roue', 0.7, 0.46, 0.68, [1, 0], 0.1, recule(1.6, 'dessus'))
 /** Cinq coups de poing à la suite, puis un pas immense et le droit avec tout son poids. */
 const PETIT_POING = 0.025
-const RAFALE: Coup = {
+export const RAFALE: Coup = {
   ...coup('Rafale', 0.86, 0.13, 0.8, [1.28, 0], PETIT_POING, recule(0.5, 'secousse')),
   encore: [
     { a: 0.22, arret: PETIT_POING, effet: recule(0.5, 'secousse', true) },

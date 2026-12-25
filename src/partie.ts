@@ -16,6 +16,7 @@ import type { Perso } from './affichage/perso'
 import { Poussiere } from './affichage/poussiere'
 import { RailDEncre } from './affichage/rail'
 import { Rendu } from './affichage/rendu'
+import { MiseEnScene } from './affichage/scenes'
 import { Signe } from './affichage/signe'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
@@ -52,6 +53,7 @@ export class Partie {
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
   readonly grace = new CoupDeGrace()
+  readonly scene: MiseEnScene
   private readonly manches = new Manches()
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
@@ -68,6 +70,7 @@ export class Partie {
   ) {
     this.jeu = new Jeu(ville, reglages)
     this.camera = new Camera(this.jeu.terrain)
+    this.scene = new MiseEnScene(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
     this.mannequins = new Mannequins(this.rendu, perso, this.jeu.combat.mannequins.length)
     this.gestes = new Gestes(perso)
@@ -93,7 +96,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, mannequins, metamorphose, grace, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
     grace.avancer(reglages, camera, dt)
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
@@ -140,6 +143,7 @@ export class Partie {
       coups.reagir(evenement, vue, camera)
       mannequins.reagir(evenement)
       grace.reagir(evenement)
+      scene.reagir(evenement, vue)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -150,7 +154,7 @@ export class Partie {
     jambes.avancer(vue, reglages, dtJeu)
     gestes.enfoncer(jambes.enfonce, jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
-    mannequins.avancer(vue, dtJeu)
+    mannequins.avancer(vue, scene, dtJeu)
     corde.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
     jambes.couler(dtJeu)
@@ -171,6 +175,7 @@ export class Partie {
     son.suivre(vue, reglages)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)
+    scene.filmer(camera.oeil, vue, jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     grace.eclairer(reglages, camera, this.rendu)
     this.temps += dtJeu
   }

@@ -5,10 +5,12 @@ import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
+import { Finisher } from './finisher'
 import { type Forme, Formes } from './formes'
 import { type Garde, sansGarde } from './garde'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
+import type { Victoire } from './victoire'
 import { Ondes } from './ondes'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
@@ -103,6 +105,10 @@ export class Combat {
   /** Sa garde, ou la dernière. */
   garde: Garde = sansGarde()
   readonly menace = new Menace()
+  /** Sa barre de finisher, et celui qu'il est en train de faire. */
+  readonly finisher = new Finisher()
+  /** Sa pose, une fois le finisher fini. */
+  victoire: Victoire = { forme: 'normale', lui: null }
   /** Ce que ses coups lourds ont envoyé devant lui. */
   readonly ondes = new Ondes()
   /** Il a touché le sol ou quelqu'un depuis son dernier coup dans le vide. */
@@ -175,12 +181,14 @@ export class Combat {
     this.contre = sansContre()
     this.garde = sansGarde()
     this.menace.revenir()
+    this.finisher.revenir()
     this.ondes.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
   }
 
   /** Il vient d'en achever un, à cet endroit. */
   achever(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, arret: number): void {
+    this.finisher.gagner(jeu, 'acheve')
     jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every(({ fini }) => fini) })
   }
 

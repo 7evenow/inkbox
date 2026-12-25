@@ -5,6 +5,7 @@ import { Perso } from './affichage/perso'
 import { Trace } from './affichage/trace'
 import { type Action, Commandes } from './commandes/commandes'
 import { Accueil } from './interface/accueil'
+import { Barre } from './interface/barre'
 import { trouver } from './interface/elements'
 import { reprendre } from './interface/memoire'
 import { Panneau } from './interface/panneau'
@@ -52,9 +53,12 @@ async function lancer(): Promise<void> {
   const releve = new Releve()
   const reserve = new Reserve()
   const visee = new Visee()
+  const barre = new Barre()
   partie.quandArrive = ({ nom }) => {
     if (nom === 'à sec') reserve.refuser()
     if (nom === 'propulsion') visee.eclater()
+    if (nom === 'finisher prêt') barre.annoncer()
+    if (nom === 'finisher refusé') barre.refuser()
   }
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
   let enJeu = false
@@ -111,6 +115,8 @@ async function lancer(): Promise<void> {
       case 'contre':
         jeu.demanderContre()
         break
+      case 'finisher':
+        return jeu.demanderFinisher()
       case 'changer':
         jeu.changerDArme()
         break
@@ -179,6 +185,7 @@ async function lancer(): Promise<void> {
     const { lacet } = camera
     const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
     reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
+    barre.montrer(jeu.combat.finisher.barre, dt)
     // La marque sur le mannequin ou le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
     const { fouet } = vue
     const tend = jeu.mouvement === 'fouet'
