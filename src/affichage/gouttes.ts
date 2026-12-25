@@ -73,10 +73,6 @@ export class Gouttes {
   /** Second saut : il prend appui sur une flaque d'encre, qui s'écrase sous ses pieds. */
   reagir(evenement: Evenement, { x, y, z }: Vue): void {
     if (evenement.nom === 'retour') this.effacer()
-    if (evenement.nom === 'propulsion') {
-      this.tacher([x, y - 0.1, z], [0, 1, 0], 14, 0.6)
-      this.eclater([x, y, z], [0, 1, 0], 3, 14, -Infinity)
-    }
     if (evenement.nom !== 'second saut') return
     this.tacher([x, y, z], [0, 1, 0], 11, 0.34)
     this.eclater([x, y, z], [0, -1, 0], 2, 9, -Infinity)

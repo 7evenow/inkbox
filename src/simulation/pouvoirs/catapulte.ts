@@ -32,7 +32,7 @@ const [PATIENCE, BLOQUE] = [0.1, 0.35]
 /** Propulsé, bien tendu, il repart plus fort d'autant. */
 const PLUS_FORT = 0.3
 /** Il se ramasse d'abord sur le bord, ce temps-là, et n'y garde que cette part de sa vitesse : le départ n'en claque que plus. */
-const [SE_RAMASSE, RETENU] = [0.06, 0.3]
+const [SE_RAMASSE, RETENU] = [0.08, 0.3]
 
 /** Ce qu'il attrape en arrivant. */
 const PRISES = { barre, poteau }

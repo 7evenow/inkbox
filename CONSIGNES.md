@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 22 h 45.
+Dernière mise à jour : 25 décembre 2026, 23 h 25.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -89,6 +89,11 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 - X et Y se mélangent librement dans un même enchaînement.
 - Une esquive annule la charge.
 - Prévoir de pouvoir choisir ses touches : sur un clavier QWERTY, avancer en glissant avec Ctrl fait Ctrl + W, qui ferme l'onglet.
+
+## Le grappin (demandé par Théo le 25 décembre à 22 h 56 ; fait, à essayer par lui)
+
+- **Pas de spam** : « on doit pas pouvoir le spam pour bouger ». Son fouet se reforme en 1,5 s après chaque vol (choix de Claude, réglage « Fouet : temps entre deux »). Jamais d'attente sur un adversaire.
+- **La propulsion vers l'avant** : « la propulsion doit nous envoyer vers l'avant avec plus une sensation de propulsion, là ça envoie presque vers le haut que vers l'avant ». Il se ramasse sur le bord, puis part comme une fusée, couché sur sa vitesse. Le vol du fouet lui-même est plus couché aussi.
 
 ## Ensuite, un par un
 

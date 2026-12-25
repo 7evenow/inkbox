@@ -60,6 +60,19 @@ const SOUS_LA_BARRE = 1.6
 /** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
 const COUP_DU_DASH = 10
 
+/**
+ * Propulsé par un bord, il part comme une fusée : pendant ce temps-là, le champ s'ouvre de cette part de plus qu'au dash.
+ * Elle reste d'abord sur place, puis le rattrape : son élan suit celui du perso à la première vivacité, puis à la seconde, entre ces deux moments.
+ */
+const [CLAQUE, COUP_DE_LA_FUSEE] = [0.2, 1.4]
+const [DISTANCEE, LE_SUIT, RATTRAPE] = [5, 15, [0.1, 0.5]] as const
+/** Tout le temps qu'il file, le champ garde cette part, et elle vient plus près de lui, de tant de mètres : c'est la ville qui défile, pas lui qui rapetisse. */
+const [FILE, PLUS_PRES, Y_VA] = [0.7, 2.2, 5]
+/** Juste avant, dès qu'il a retenu son départ, l'image se resserre de cette part : elle n'en claque que plus. */
+const SE_RESSERRE = 0.7
+/** Quand son fouet se décroche et l'emporte, le champ s'ouvre aussi, un peu moins. */
+const [EMPORTE, COUP_DU_FOUET] = [0.18, 0.7]
+
 /** Quand il court en encre droit vers le haut, elle passe sous lui et un peu de côté, de ces angles : on voit où il va, et ses jambes. Son élan ouvre un peu le champ. */
 const [PASSE_DESSOUS, DE_COTE, COUP_DE_L_ENCRE] = [0.72, 0.5, 0.55]
 
@@ -222,13 +235,15 @@ export class Camera {
     const surBarre = vue.mouvement === 'barre'
     if (surBarre) this.barre.set(vue.appui.x, vue.appui.y - SOUS_LA_BARRE, vue.appui.z)
     this.fixe = lisser(this.fixe, surBarre ? palier(SUR_PLACE, FIXE, vue.depuisDebut) : 0, 8, dt)
-    this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), 15, dt)
-    this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), 15, dt)
+    const file = vue.mouvement === 'fusée'
+    const vif = file ? melanger(DISTANCEE, LE_SUIT, palier(...RATTRAPE, vue.depuisDebut)) : LE_SUIT
+    this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), vif, dt)
+    this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), vif, dt)
     this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
     const surLeMur = vue.mouvement === 'mur d’encre'
-    const emporte = vue.mouvement === 'catapulte' || vue.mouvement === 'rail' || vue.mouvement === 'coup' || vue.mouvement === 'finisher' || surLeMur || (vue.liquide && vue.vy > 4)
+    const emporte = ['catapulte', 'propulsion', 'fusée', 'rail', 'coup', 'finisher'].includes(vue.mouvement) || surLeMur || (vue.liquide && vue.vy > 4)
     const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
     const grand = (vue.mouvement === 'coup' || vue.mouvement === 'écrasement') && GRANDS_COUPS.includes(vue.frappe.nom)
     this.grand = lisser(this.grand, grand ? 1 : 0, 4, dt)
@@ -245,8 +260,8 @@ export class Camera {
     const retient = vue.mouvement === 'coup' && vue.frappe.retenu !== null && !grand
     this.depuisCoup = vue.menace || EN_COMBAT.includes(vue.mouvement) ? 0 : this.depuisCoup + dt
     const enDuel = this.passerDeCote(vue, dt)
-    const place = enDuel ? -SE_RAPPROCHE : this.depuisCoup < SE_BAT && !retient ? RECULE : 0
-    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (place + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, 3.4, dt)
+    const place = enDuel ? -SE_RAPPROCHE : file ? -PLUS_PRES : this.depuisCoup < SE_BAT && !retient ? RECULE : 0
+    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (place + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, file ? Y_VA : 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
@@ -267,9 +282,11 @@ export class Camera {
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
     const dashe = vue.mouvement === 'dash'
     // Tant qu'il tend son fouet, ou retient un coup lourd, l'image se resserre. Elle s'ouvre quand il part.
-    const tendu = vue.mouvement === 'fouet' || vue.mouvement === 'attraper' ? vue.fouet.charge : retient ? Math.min(1, vue.frappe.charge) : 0
+    const vaPartir = vue.mouvement === 'propulsion' || (vue.mouvement === 'catapulte' && vue.fouet.pret)
+    const tendu = vaPartir ? SE_RESSERRE : vue.mouvement === 'fouet' || vue.mouvement === 'attraper' ? vue.fouet.charge : retient ? Math.min(1, vue.frappe.charge) : 0
     const lache = vue.mouvement === 'coup' && !retient && vue.frappe.charge >= 1 && !vue.frappe.touche
-    this.coup = lisser(this.coup, dashe ? 1 : lache ? COUP_LOURD : vue.liquide ? COUP_DE_L_ENCRE : vue.mouvement === 'rail' ? COUP_DU_RAIL : -tendu, dashe || lache ? 24 : 6, dt)
+    const part = file && vue.depuisDebut < CLAQUE ? COUP_DE_LA_FUSEE : vue.mouvement === 'catapulte' && vue.depuisDebut < EMPORTE ? COUP_DU_FOUET : 0
+    this.coup = lisser(this.coup, dashe ? 1 : lache ? COUP_LOURD : part || (file ? FILE : vue.liquide ? COUP_DE_L_ENCRE : vue.mouvement === 'rail' ? COUP_DU_RAIL : -tendu), dashe || lache || part ? 24 : vaPartir ? 14 : 6, dt)
     this.oeil.fov = this.champ + COUP_DU_DASH * this.coup - RESSERRE * pres
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)

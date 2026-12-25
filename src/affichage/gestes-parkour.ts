@@ -30,8 +30,8 @@ const [ALIGNE, REDRESSE, REDRESSE_AU_SOL] = [14, 6, 16]
 const [SUIT_LE_FOUET, SE_JETTE] = [20, 0.62]
 /** Dans « Tendre » : le coup de bras est donné à ce moment-là. Le reste le montre qui tend toujours plus. */
 const COUP_DE_BRAS = 0.4
-/** Propulsé, il est déjà en train de pousser. Puis il s'ouvre, et se rassemble en ce temps-là, en secondes. */
-const PROPULSE = { debut: 0.1, duree: 0.85 }
+/** Propulsé, il est déjà en train de pousser. Puis il file couché sur sa vitesse, et se rassemble en ce temps-là, en secondes. */
+const PROPULSE = { debut: 0.04, duree: 1.1 }
 
 type Points = readonly (readonly [number, number])[]
 
@@ -175,6 +175,9 @@ export class GestesDeParkour {
       case 'attraper':
       case 'catapulte':
         this.tirer(vue)
+        return true
+      case 'propulsion':
+        this.seul('Propulsion').place = 0
         return true
       case 'poteau':
         this.tourner(vue, dt)

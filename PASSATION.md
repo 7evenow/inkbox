@@ -7,7 +7,7 @@
 - **Dernière version** : `main` contient tout (25 décembre, 22 h 43, pull request 10, fusionnée à la demande de Théo) : les coups depuis le parkour, le territoire d'encre, la forme qu'il y prend et la correction de la manette de PS5 en plus de ce qui y était déjà. Théo ne teste que la version publique : il aime qu'on y mette chaque partie dès qu'elle est prête (« push le sur la version public », « Mets en ligne partie par partie »).
 - Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
-- **Au tour du Claude du fil « Construire les systèmes de combat »**, depuis le 25 décembre à 20 h (« On va reprendre ici la suite le combas a bien avancer avec l'autre claude »). Rien n'est en cours, rien n'est à moitié fait. On attend l'avis de Théo sur la forme du territoire, et sur le territoire lui-même : ses pouvoirs y sont gratuits douze secondes, c'est peut-être trop fort.
+- **Au tour du Claude du fil « Construire les systèmes de combat »**, depuis le 25 décembre à 20 h (« On va reprendre ici la suite le combas a bien avancer avec l'autre claude »). Le dernier morceau, sur la branche et la page jouable mais pas encore sur `main` : le grappin (25 décembre, 22 h 56), qui ne se martèle plus et propulse vers l'avant. On attend son avis là-dessus, sur la forme du territoire, et sur le territoire lui-même : ses pouvoirs y sont gratuits douze secondes, c'est peut-être trop fort.
 - La grosse passe sur les animations de combat, mise en ligne partie par partie, comme Théo l'aime. Faits : les tentacules (« c'est top pour les coup de base »), les réactions des mannequins, la lame (« c'est vraiment cool »), les fins des tentacules (« vraiment top », la nouvelle référence), les coups de poing et de pied (« beaucoup mieux », « j'aime beaucoup les animations et le dynamisme »). Faits, à essayer par lui : tous les coups lourds, la course de base, et les retouches du corps à corps (« sur certain enchainement ca ralentit », les coups en l'air « a revoir »). La lame est finie : il a annulé sa deuxième passe, « c'est bien comme ca ».
 - **La suite, dans cet ordre**, une partie à la fois, chacune mise en ligne avec un court message :
   1. Ses avis sur ces trois dernières parties, s'il en donne.
@@ -71,7 +71,7 @@
 | --- | --- |
 | 1. Socle, 2. À pied, 3. Parkour | Validées, fusionnées |
 | 4. Pouvoirs : dash, second saut | Validés, fusionnés (« ok bien mieux niveau feeling ») |
-| 4. Fouet | Fusionné. Vol validé (« Ok c'est top de fou »). Propulsion plus tolérante validée |
+| 4. Fouet | Fusionné. Vol validé (« Ok c'est top de fou »). Le 25 décembre à 22 h 56, il a demandé qu'il ne se martèle plus et que la propulsion envoie vers l'avant : fait sur la branche, avis attendu |
 | 4. Course d'encre | Fusionné. « au global c'est top ». Dernier réglage du rebond (plus épais, plus élastique) validé |
 | 4. Rail d'encre | Deuxième version, fusionnée. Il a refusé l'allure de la première (« pas tres beau », « il ce crée bizarement devant les pieds ») : l'encre part maintenant de sa main. Il a répondu « Ok bien » |
 | 4. Jambes d'encre après une chute de 9 m | Fusionné. Refaites avec l'encre de la course, il a répondu « pas mal » |
@@ -206,6 +206,8 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Référence : Spider-Man sur PlayStation. Il s'accroche « a tout ce qui a un bord », gratuit « pour l'instant ».
 - Un élastique : le bras tire, puis il part et le fouet se décroche. On ne vole pas en ligne droite vers le point.
 - Espace au bon moment propulse du bord. On peut appuyer 0,4 s avant de toucher, ou 0,2 s après.
+- La propulsion envoie vers l'avant, pas vers le haut (25 décembre) : « là ça envoie presque vers le haut que vers l'avant ». Il veut « une sensation de propulsion ».
+- Il ne se martèle pas pour se déplacer (25 décembre) : il se reforme en 1,5 s après chaque vol. Sur un adversaire, jamais d'attente.
 
 **Course d'encre**
 - Référence : Infamous Second Son (fumée, néon). Au sol et sur les murs, même à la verticale. En haut d'un toit, il garde son élan et s'envole, sans se poser.
@@ -250,6 +252,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - Un mouvement = un fichier ; leur ordre de priorité est dans `src/simulation/mouvements/table.ts`.
 - Toutes les valeurs réglables sont dans `src/reglages.ts` et dans le panneau du jeu. Si Théo colle une liste copiée du panneau, en faire les valeurs de départ.
 - Des robots jouent sans écran dans `tests/`.
+- Fouet : `fouet.ts` (il tend), `catapulte.ts` (le vol jusqu'au bord : `courbe` choisit de quoi y passer presque à plat ; et `propulsion`, 0,08 s ramassé sur le bord), `fusee.ts` (le tir vers l'avant : 38 m/s ramenés vers 18, presque sans poids pendant 0,4 s ; toutes les prises du parkour passent avant lui). L'attente est `jeu.depuisFouet`, remise à zéro tant que le fouet l'emporte. À l'image : `propulsion.ts` (l'encre qui gicle, les traits de vitesse autour de son chemin), `camera.ts` (`CLAQUE`, `DISTANCEE`, `PLUS_PRES` : le champ s'ouvre, il la distance, puis elle vient tout près), « Propulsion » dans `animations_pouvoirs.py`, et `interface/visee.ts` (le losange qui se remplit). Les traits ne partent pas de ses pieds : vus de dos, ils faisaient des échasses.
 - Rail d'encre : `src/simulation/pouvoirs/rail.ts` (la glisse) et, à l'image, `rail.ts` (chef d'orchestre), `ruban.ts` (le trait de pinceau, dessiné par `nuanceurs/ruban.glsl`, partagé avec les jets), `filets-main.ts` (l'encre qui quitte ses doigts). Ce qui se dessine devant lui est deviné à partir de son virage du moment : il répond donc tout de suite.
 - Jambes brisées : `src/simulation/mouvements/jambes.ts` (quand, et combien de temps), `src/affichage/jambes.ts` (la flaque, l'encre qui remonte) et `eclat.ts` (la gerbe du choc). Rien n'est découpé dans le modèle : il s'enfonce dans le sol, `uSol` cache ce qui passe dessous, `uJambes` noircit ses jambes.
 - Combat : `src/simulation/combat/`. `coups.ts` (la liste des coups : durée, moment où ça touche, distance, effet), `combat.ts` (qui il vise, ceux qui se bousculent), `enchainement.ts` (quel coup vient ensuite), `coup.ts`, `lasso.ts` et `attraper.ts` (trois mouvements comme les autres), `mannequin.ts` (l'adversaire : encaisse, se couvre, attaque, vole, éclate, se reforme), `menace.ts` (qui attaque, et quand), `esquive.ts` et `encaisser.ts` (deux autres mouvements ; `intouchable` dans le contrat dit qu'aucun coup ne porte). À l'image : `coups.ts` (trait de pinceau, éclair, gerbe), `mannequins.ts`, `signe.ts` (les traits autour de sa tête). Un mannequin est `perso.dedoubler()` : même modèle, son propre squelette et ses propres valeurs de fondu ; `rendu.habiter` le dessine. La vue donne tout ce que l'image montre (`vue.frappe`, `vue.mannequins`, `vue.prise`).
@@ -280,7 +283,7 @@ Le calcul, lui, a été essayé dans des couloirs de 0,9 à 3 m (90 trajets simu
 ## La suite
 
 1. Longueur du rail : « ça va », il reste à 28 m.
-2. Le rebond, la manette et la propulsion du fouet sont validés (24 décembre).
+2. Le rebond et la manette sont validés (24 décembre). La propulsion du fouet a été refaite vers l'avant le 25, à juger par lui.
 3. Le combat : la suite, un par un (voir « Nouvelle direction »). Le style et le score passent après.
 4. Plus tard, la ville. De toit en toit, il faudra de la réflexion pour garder le parkour utile : avec un second saut et deux dashs, un vide de 27 m se passe presque toujours sans prise ; 34 m et 7 m plus haut, 4 fois sur 10. Le fouet, la course d'encre, le rail et le vol plané n'étaient pas comptés.
 

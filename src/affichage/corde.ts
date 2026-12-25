@@ -70,7 +70,7 @@ export class CordeDEncre {
   }
 
   private partir(genre: GenreDeGrappin, vue: Vue): void {
-    if (genre === 'lâchée') return
+    if (genre === 'lâchée' || genre === 'pas prête') return
     const { x, y, z, cap, fouet } = vue
     this.age = 0
     if (genre === 'accrochée') {

@@ -144,6 +144,8 @@ export class Vue {
   /** Son fouet, tant qu'il l'emmène quelque part, et ce qu'il attraperait d'ici : un mannequin, sinon un bord. */
   fouet: Readonly<Fouet> = sansFouet()
   vise: { x: number; y: number; z: number } | null = null
+  /** De 0 à 1 : son fouet se reforme, il ne l'attrapera qu'à 1. Un mannequin n'attend jamais. */
+  reforme = 1
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
@@ -261,6 +263,7 @@ export class Vue {
 
   private viser(jeu: Jeu): { x: number; y: number; z: number } | null {
     const quelquUn = chercherQuelquUn(jeu)
+    this.reforme = quelquUn ? 1 : jeu.fouetReforme
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
