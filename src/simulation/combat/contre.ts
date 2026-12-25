@@ -1,9 +1,10 @@
 import type { Jeu } from '../jeu'
 import { PAS } from '../horloge'
 import type { Mouvement } from '../mouvements/contrat'
-import { frapper } from './lasso'
+import type { Coup } from './coups'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
+import { choisirLaRiposte } from './ripostes'
 
 /** Où il dévie le coup dans son animation, de 0 à 1, comme dans animations_contre.py. Avant, son geste dure ce qu'il faut pour arriver pile avec le coup. Après, ce temps-là. En secondes. */
 export const DEVIE = 0.5
@@ -28,6 +29,8 @@ const PIVOT = 2
 export interface Contre {
   forme: Forme
   lui: Mannequin | null
+  /** Comment il va le finir. Elle dit aussi comment il dévie le coup. */
+  riposte: Coup | null
   /** Le temps avant qu'il ne dévie le coup, et où en est son geste, de 0 à 1. */
   attend: number
   /** Il va au-devant de lui, à cette vitesse. */
@@ -35,7 +38,7 @@ export interface Contre {
   place: number
   arret: number
 }
-export const sansContre = (): Contre => ({ forme: 'normale', lui: null, attend: 1, devant: 0, place: 1, arret: 0 })
+export const sansContre = (): Contre => ({ forme: 'normale', lui: null, riposte: null, attend: 1, devant: 0, place: 1, arret: 0 })
 
 /**
  * L'appui tombe pile pendant le signe jaune, sur celui qui attaque, où qu'il soit et quel que soit celui que le perso frappait.
@@ -55,7 +58,7 @@ export function vaContrer(jeu: Jeu, depuisLAppui: number): boolean {
   return calme > 0 && depuisLAppui >= calme && tombePile(jeu)
 }
 
-/** Sa touche, pile quand le coup arrive : il le dévie, ouvre la garde de l'autre, et le finit dans le même geste, avec ce qu'il a en main. */
+/** Sa touche, pile quand le coup arrive : il le dévie, ouvre la garde de l'autre, et le finit d'une riposte, avec ce qu'il a en main. */
 export const contre: Mouvement = {
   nom: 'contre',
   tient: true,
@@ -79,7 +82,7 @@ export const contre: Mouvement = {
     const devant = Math.max(0, Math.hypot(ex, ez) - VIENT_DE) / attend
     if (devant > 0) corps.filer(Math.atan2(ex, ez), devant)
     if (!corps.auSol) corps.vy = Math.min(corps.vy, -REDESCEND)
-    combat.contre = { forme: combat.style, lui, attend, devant, place: 0, arret: 0 }
+    combat.contre = { forme: combat.style, lui, riposte: choisirLaRiposte(jeu, lui, combat.style, combat.contre.riposte), attend, devant, place: 0, arret: 0 }
     if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
     else combat.formes.sortir(jeu, true)
     jeu.verrou = 0
@@ -111,8 +114,8 @@ export const contre: Mouvement = {
     }
     contre.place = Math.min(1, contre.place + ((1 - DEVIE) * dt) / SUIT)
     if (contre.place < 1) return null
-    combat.demande = PAS
-    return frapper(jeu)
+    combat.riposte = { coup: contre.riposte!, lui }
+    return 'coup'
   },
 }
 

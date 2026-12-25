@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Arme } from '../src/simulation/combat/formes'
-import { face, noms, seul, taper } from './combattre'
+import type { Arme, Forme } from '../src/simulation/combat/formes'
+import { RIPOSTES } from '../src/simulation/combat/ripostes'
+import { armer, calme, face, noms, seul, taper } from './combattre'
 import type { Robot } from './robots'
 
 /** Il le provoque d'un coup, puis attend sans frapper que le sien soit à ce temps d'arriver. */
@@ -44,6 +45,53 @@ describe('le contre', () => {
     robot.jusqua(() => robot.jeu.mouvement === 'coup', 1)
     expect(robot.jeu.combat.style).toBe(arme)
     robot.jusqua(() => noms(robot).includes('touché'), 2)
+  })
+
+  /** Il contre celui qui l'attaque, et rend le nom de sa riposte une fois qu'elle a fini. */
+  function riposter(robot: Robot, lui = seul(robot)): string {
+    const { jeu, jeu: { combat } } = robot
+    combat.menace.attaquant = lui
+    lui.attaquer(0.8)
+    robot.jusqua(() => lui.avantLeCoup <= 0.25, 1)
+    jeu.demanderContre()
+    robot.jusqua(() => jeu.mouvement === 'coup', 1)
+    const { nom } = combat.frappe.coup
+    const vus: string[] = []
+    robot.jusqua(() => {
+      vus.push(...noms(robot))
+      return jeu.mouvement !== 'coup'
+    }, 3)
+    expect(vus).toContain('coup de grâce')
+    return nom
+  }
+  const pret = (places: Parameters<typeof calme>[0], forme: Forme): Robot => {
+    const robot = calme(places)
+    if (forme === 'normale') return robot
+    robot.jeu.combat.attaque = 'arme'
+    return armer(robot, forme)
+  }
+
+  it.each(['normale', 'lame', 'tentacules'] as Forme[])('%s : la situation choisit la riposte, et chacune finit l’autre', (forme) => {
+    const [dos, devant, autour] = RIPOSTES[forme].map(({ nom }) => nom)
+    expect(riposter(pret([[2]], forme))).toBe(devant)
+    expect(riposter(pret([[-2]], forme))).toBe(dos)
+    const entoure = pret([[2], [-1, 1.7], [-1, -1.7]], forme)
+    expect(riposter(entoure)).toBe(autour)
+    // Celle-là les a tous eus.
+    expect(entoure.jeu.combat.mannequins.every(({ etat }) => etat !== 'garde')).toBe(true)
+  })
+
+  it.each(['normale', 'lame', 'tentacules'] as Forme[])('%s : jamais deux fois la même de suite, et les trois y passent', (forme) => {
+    const robot = pret([[2]], forme)
+    const vues = Array.from({ length: 6 }, () => {
+      const lui = seul(robot)
+      lui.revenir()
+      robot.corps.placer(0, 0, 0, 0)
+      robot.jouer(0.6)
+      return riposter(robot)
+    })
+    for (let i = 1; i < vues.length; i++) expect(vues[i]).not.toBe(vues[i - 1])
+    expect(new Set(vues).size).toBe(3)
   })
 
   it('trop tôt, le signe encore blanc : il se couvre, et le coup s’arrête sur sa garde', () => {

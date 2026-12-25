@@ -163,7 +163,7 @@ function selonLaPlace({ corps }: Jeu, cible: Mannequin, premier: boolean): Coup 
 }
 
 /** Rien ne l'arrête derrière l'autre, et il y a du sol pour s'y poser. */
-function peutLeTraverser({ corps, terrain }: Jeu, cible: Mannequin): boolean {
+export function peutLeTraverser({ corps, terrain }: Jeu, cible: Mannequin): boolean {
   const [ex, ez] = [cible.x - corps.x, cible.z - corps.z]
   const loin = Math.hypot(ex, ez) || 1
   const [dx, dz] = [ex / loin, ez / loin]

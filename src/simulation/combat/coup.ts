@@ -7,6 +7,7 @@ import { libre, nouvelleFrappe } from './combat'
 import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
+import { TOUTES_LES_RIPOSTES } from './ripostes'
 
 /** Dans le vide, il garde au moins cette allure en avant. En l'air, son premier coup le porte : il pèse cette part de son poids. */
 const [ALLURE, LEGER] = [3.5, 0.25]
@@ -26,7 +27,7 @@ const [POINTE, MANQUE] = [1.6, 0.8]
 const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone']
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
 /** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
 const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
@@ -60,10 +61,13 @@ export const coup: Mouvement = {
 
   commencer(jeu) {
     const { combat, corps } = jeu
-    const garde = combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu)
-    const cible = combat.viser(jeu, garde && combat.style !== 'normale' ? AU_LOIN : undefined)
+    const { riposte } = combat
+    combat.riposte = null
+    if (riposte) combat.enchainement.recommencer()
+    const garde = !riposte && (combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu))
+    const cible = riposte ? riposte.lui : combat.viser(jeu, garde && combat.style !== 'normale' ? AU_LOIN : undefined)
     const { dx, dz } = versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
-    const choisi = combat.enchainement.choisir(jeu, cible, combat.style, garde)
+    const choisi = riposte ? riposte.coup : combat.enchainement.choisir(jeu, cible, combat.style, garde)
     const retenu = choisi.charge !== undefined
     combat.demande = 0
     if (garde) combat.depuisAppui = Infinity

@@ -29,6 +29,9 @@ const ANGLES: Partial<Record<NomDeCoup, readonly number[]>> = {
   'Lame air vrille': [-8],
   'Lame air roue': [-96, -84],
   'Lame plongeon': [-90],
+  'Riposte embroche': [90, 80, -100],
+  'Riposte lune': [92],
+  'Riposte iai': [178],
 }
 /** La moitié de la longueur et de la largeur d'une coupure, en mètres, et le temps qu'elle reste, en secondes : petite, grande, et celle de l'éclair. */
 const [PETITE, GRANDE, IMMENSE] = [
@@ -100,7 +103,7 @@ export class Balafres {
     const angles = ANGLES[coup]
     if (!angles) return false
     const angle = THREE.MathUtils.degToRad(angles[Math.min(rang, angles.length - 1)]!)
-    this.toutes[this.prochaine]!.tracer(ou, deFace ? Math.PI - angle : angle, coup === 'Lame eclair' ? IMMENSE : fort ? GRANDE : PETITE)
+    this.toutes[this.prochaine]!.tracer(ou, deFace ? Math.PI - angle : angle, coup === 'Lame eclair' || coup === 'Riposte iai' ? IMMENSE : fort ? GRANDE : PETITE)
     this.prochaine = (this.prochaine + 1) % NOMBRE
     return true
   }

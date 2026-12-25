@@ -2,11 +2,12 @@ import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { RETENU } from '../simulation/combat/combat'
-import { COUPS } from '../simulation/combat/coups'
+import { COUPS, type NomDeCoup } from '../simulation/combat/coups'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { CHARGES } from '../simulation/combat/coups-lourds'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
+import { TOUTES_LES_RIPOSTES } from '../simulation/combat/ripostes'
 import type { Forme } from '../simulation/combat/formes'
 import type { Evenement } from '../simulation/jeu'
 import { CENTRE } from '../simulation/mouvements/barre'
@@ -88,8 +89,18 @@ const ESQUIVES: Record<GenreDEsquive, readonly [string, string]> = {
 }
 const quelleEsquive = ({ genre, miroir, parfaite }: Vue['esquive']): string => cote(ESQUIVES[genre][parfaite ? 1 : 0], miroir)
 const TOUCHE = 'Encaisse'
-/** Il dévie un coup, avec ce qu'il a en main. */
-const CONTRES: Readonly<Record<Forme, string>> = { normale: 'Contre poing', lame: 'Contre lame', tentacules: 'Contre tentacules' }
+/** Il dévie un coup, avec ce qu'il a en main : à chaque riposte sa façon de l'armer. */
+const CONTRES: Partial<Record<NomDeCoup, string>> = {
+  'Riposte dragon': 'Contre poing',
+  'Riposte voltige': 'Contre poing voltige',
+  'Riposte helices': 'Contre poing helices',
+  'Riposte embroche': 'Contre lame',
+  'Riposte lune': 'Contre lame lune',
+  'Riposte iai': 'Contre lame iai',
+  'Riposte foreuse': 'Contre tentacules',
+  'Riposte etau': 'Contre tentacules etau',
+  'Riposte corolle': 'Contre tentacules corolle',
+}
 /** Il se couvre, puis arrête un coup, en ce temps-là, en secondes. */
 const GARDES: Readonly<Record<Forme, readonly [tient: string, bloque: string]>> = {
   normale: ['Garde haute poing', 'Bloque poing'],
@@ -201,7 +212,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
@@ -343,7 +354,7 @@ export class Gestes {
     else if (vue.mouvement === 'écrasement' && vue.frappe.retenu) this.tenirLeGeste(vue.frappe.retenu, vue.frappe.charge / RETENU)
     else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
     else if (vue.mouvement === 'esquive') this.tenirLeGeste(quelleEsquive(vue.esquive), vue.placeDEsquive)
-    else if (vue.mouvement === 'contre') this.tenirLeGeste(CONTRES[vue.contre.forme], vue.placeDuContre)
+    else if (vue.mouvement === 'contre') this.tenirLeGeste(CONTRES[vue.contre.riposte!.nom]!, vue.placeDuContre)
     else if (vue.mouvement === 'garde') this.seCouvrir(vue, dt)
     else if (vue.mouvement === 'encaisser') this.tenirLeGeste(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))
     else if (enParkour) this.suivreLeParkour()
