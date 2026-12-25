@@ -19,7 +19,7 @@ const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] }
 const enScene = (forme: Forme): readonly { nom: string }[] => SCENES[forme].flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => ({ nom })))
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final helices', 'Final comete', ...[...TOUTES_LES_RIPOSTES, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final envol', 'Final comete', 'Final traine', ...[...TOUTES_LES_RIPOSTES, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
 /** Ceux-là crèvent le sol. */
 const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
 const A_LA_LAME: readonly string[] = [...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)
@@ -202,6 +202,12 @@ export class Son {
         for (let i = 0; i < 4; i++) atelier.souffle({ de: atelier.entre(1200, 2600), vers: 500, duree: 0.05, force: 1, finesse: 0.9, retard: 0.014 * i })
         atelier.note({ de: 130, vers: 24, duree: 0.6, force: 0.85 })
         atelier.souffle({ de: 3600, vers: 160, duree: 0.7, force: 1, finesse: 0.6, retard: 0.03 })
+        break
+      case 'mannequin envoyé':
+        // Un coup de canon : le choc, puis l'air qui se déchire derrière lui.
+        atelier.note({ de: 150, vers: 26, duree: 0.5, force: 0.85 })
+        atelier.souffle({ de: 5200, vers: 400, duree: 0.16, force: 1, finesse: 0.6 })
+        atelier.souffle({ de: 900, vers: 3800, duree: 0.42, force: 0.8, finesse: 0.8, retard: 0.05 })
         break
       case 'mannequin ouvert':
         // Un déchirement, puis le choc sourd.

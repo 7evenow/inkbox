@@ -1,6 +1,6 @@
 import { borner } from '../../commun/maths'
 import type { Jeu } from '../jeu'
-import { type Duo, preparer } from './duo'
+import { aLaPlace, type Duo, preparer } from './duo'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
 import type { Partition } from './partition'
@@ -68,7 +68,8 @@ export class Finisher {
       return false
     }
     const forme = this.avec === 'normale' ? 'normale' : combat.formes.arme
-    const laquelle = this.tour[forme]++ % SCENES[forme].length
+    const laquelle = this.choisir(jeu, forme, lui)
+    this.tour[forme] = laquelle + 1
     this.barre = 0
     this.duo = preparer(jeu, SCENES[forme][laquelle]!, lui)
     combat.attaque = forme === 'normale' ? 'rapide' : 'arme'
@@ -76,6 +77,13 @@ export class Finisher {
     lui.offrir()
     jeu.signaler({ nom: 'finisher', forme, laquelle, dx: this.duo.dx, dz: this.duo.dz })
     return true
+  }
+
+  /** Chacune son tour. Celles où il court ont besoin de place devant lui : s'il n'y en a pas, il passe à la suivante. */
+  private choisir(jeu: Jeu, forme: Forme, lui: Mannequin): number {
+    const scenes = SCENES[forme]
+    const ordre = scenes.map((_, i) => (this.tour[forme] + i) % scenes.length)
+    return ordre.find((i) => aLaPlace(jeu, scenes[i]!, lui)) ?? ordre[0]!
   }
 
   /** Le coup qui l'achève a porté : le combat reprend aussitôt. Il peut déjà repartir, sauter, ou en frapper un autre. */

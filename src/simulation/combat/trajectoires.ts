@@ -37,31 +37,6 @@ export function traversees(bouts: readonly Bout[], vers: number): Required<Pick<
 /** Le moment où il est au milieu de chaque traversée. */
 export const milieux = (bouts: readonly Bout[]): number[] => bouts.slice(1).map(([quand], i) => melanger(bouts[i]![0], quand, 0.5))
 
-/** Un tour : de quel moment à quel moment, le milieu (devant, à gauche), et ce qui change en tournant : la distance au milieu, et l'angle, en degrés (0 devant, 90 à gauche). */
-interface Tour {
-  readonly de: number
-  readonly a: number
-  readonly autour: readonly [devant: number, gauche: number]
-  readonly rayon: readonly [de: number, a: number]
-  readonly angle: readonly [de: number, a: number]
-}
-/** Une étape tous les tant de degrés : assez pour que le cercle soit rond. */
-const FACETTE = 20
-
-/** Il tourne autour d'un point, et regarde toujours vers lui. */
-export function tourner({ de, a, autour: [devant, gauche], rayon, angle }: Tour): Required<Pick<Role, 'sol' | 'cap'>> {
-  const nombre = Math.max(2, Math.ceil(Math.abs(angle[1] - angle[0]) / FACETTE))
-  const places = Array.from({ length: nombre + 1 }, (_, i) => i / nombre)
-  const ici = (part: number) => melanger(angle[0], angle[1], part)
-  return {
-    sol: places.map((part) => {
-      const [loin, vers] = [melanger(rayon[0], rayon[1], part), ici(part) / DEGRES]
-      return [melanger(de, a, part), [devant + loin * Math.cos(vers), gauche + loin * Math.sin(vers)]]
-    }),
-    cap: places.map((part) => [melanger(de, a, part), [ici(part) + 180]]),
-  }
-}
-
 /** Un arc debout : de quel moment à quel moment, son milieu (devant, à gauche, au-dessus du sol), le côté où il retombe (0 devant, 90 à gauche), et ce qui change en chemin : la distance au milieu, et l'angle, en degrés (0 à plat de ce côté, 90 tout en haut, 180 à plat de l'autre côté). */
 interface Arc {
   readonly de: number
@@ -73,6 +48,8 @@ interface Arc {
   /** Il accélère, comme ce qui tombe. Sinon il ralentit, comme ce qui monte. */
   readonly tombe: boolean
 }
+/** Une étape tous les tant de degrés, au moins : assez pour que l'arc soit rond. */
+const FACETTE = 20
 /** Le milieu de son corps est à cette hauteur au-dessus de ses pieds, en mètres : c'est lui qui suit l'arc. */
 const MILIEU = 0.95
 

@@ -10,8 +10,9 @@ import { type Depart, Geyser } from './geyser'
 const A_LA_FOIS = 2
 /** Sous le croissant, une goutte tombe à chaque fois qu'il a parcouru tant, en mètres. */
 const GOUTTE_TOUS_LES = 0.45
-/** La lame abattue fend le sol devant lui, à partir de cette distance, à cette vitesse, et jusque-là : lâchée tôt, puis chargée à fond. En mètres. */
+/** La lame abattue fend le sol devant lui, à partir de cette distance, à cette vitesse, et jusque-là : lâchée tôt, puis chargée à fond. En mètres. Géante, elle l'ouvre bien plus loin, et de tant de fois plus large et plus haut. */
 const FENTE = { de: 0.75, vite: 34, jusque: [2.9, 5.4] } as const
+const GEANTE = { nom: 'Final demesure', jusque: 9.5, large: 1.55 } as const
 
 /** À l'image, ce que ses coups lourds envoient devant lui. */
 export class OndesDEncre {
@@ -30,10 +31,11 @@ export class OndesDEncre {
   }
 
   /** Sa lame vient de s'abattre jusque dans le sol. */
-  fendre({ x, y, z, cap, frappe: { charge }, mouvement }: Vue): void {
+  fendre({ x, y, z, cap, frappe: { nom, charge }, mouvement }: Vue): void {
     const pleine = charge >= 1 || mouvement === 'finisher'
+    const geante = nom === GEANTE.nom
     this.ouvert = FENTE.de
-    this.fente.fendre({ x, y, z, dx: Math.sin(cap), dz: Math.cos(cap), pleine, large: 1, fait: FENTE.de, loin: FENTE.jusque[pleine ? 1 : 0] })
+    this.fente.fendre({ x, y, z, dx: Math.sin(cap), dz: Math.cos(cap), pleine, large: geante ? GEANTE.large : 1, fait: FENTE.de, loin: geante ? GEANTE.jusque : FENTE.jusque[pleine ? 1 : 0] })
   }
 
   effacer(): void {

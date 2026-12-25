@@ -71,8 +71,8 @@ export class Geyser {
       const [cote, part] = [n % 2 ? 1 : -1, (Math.floor(n / 2) + 0.5) / paires]
       return {
         loin: melanger(onde.fait, onde.loin, part) + this.entre(-0.12, 0.12),
-        cote: cote * melanger(FENTE.bords[0], FENTE.bords[1], part) * this.entre(0.9, 1.15),
-        haut: FENTE.haut * Math.sin(Math.PI * (0.22 + 0.6 * part)) * this.entre(0.85, 1.15) * (onde.pleine ? 1 : 0.62),
+        cote: cote * onde.large * melanger(FENTE.bords[0], FENTE.bords[1], part) * this.entre(0.9, 1.15),
+        haut: onde.large * FENTE.haut * Math.sin(Math.PI * (0.22 + 0.6 * part)) * this.entre(0.85, 1.15) * (onde.pleine ? 1 : 0.62),
         // Son fil regarde dehors, et un peu devant.
         tourne: cote * this.entre(0.95, 1.3),
         penche: this.entre(-0.18, 0.18),

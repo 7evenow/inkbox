@@ -33,6 +33,8 @@ export interface PlaceDeMain {
   readonly poignet: THREE.Vector3
   readonly doigts: THREE.Vector3
   readonly paume: THREE.Vector3
+  /** Sinon, c'est une main droite. */
+  readonly gauche?: boolean
 }
 
 /** Une main d'encre aussi grande que lui, ou plus, tressée des mêmes fibres que ses tentacules. */
@@ -63,6 +65,7 @@ export class MainGeante {
     this.temps += dt
     this.taille = taille
     this.pouce.crossVectors(place.doigts, place.paume)
+    if (place.gauche) this.pouce.negate()
     DOIGTS.forEach((doigt, n) => {
       this.plier(n, doigt, ferme, ecarte)
       this.tendre(n, place, taille, (s) => epaisseur(s, 0.076, 0.056, 0.034))

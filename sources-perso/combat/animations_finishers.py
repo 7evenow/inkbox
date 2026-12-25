@@ -8,7 +8,14 @@ from animations_combat import GARDE, plus
 from animations_formes import GARDE_LAME, GARDE_TENTACULES
 
 # Où chacun touche, de 0 à 1. « Final tempete » : au milieu de chaque traversée, une fois sur deux du revers.
-IMPACT = {"Final comete": (.33, .46), "Final tempete": (.25, .75), "Final couperet": (.6,), "Final broche": (.059, .69, .894), "Final eclair": (.36, .72), "Final fleau": (.083, .296, .515, .775), "Final dechire": (.108, .231, .538, .677), "Final poigne": (.127, .545)}
+IMPACT = {"Final envol": (.156, .444, .522, .6, .678, .8), "Final comete": (.33, .46), "Final traine": (.08, .133, .647), "Final tempete": (.25, .75), "Final couperet": (.6,), "Final demesure": (.103, .559), "Final eclair": (.36, .72), "Final fleau": (.083, .296, .515, .775), "Final dechire": (.108, .231, .538, .677), "Final poigne": (.127, .545)}
+
+
+# Il file, plié en deux, par immenses foulées : le pied droit loin devant, sous lui, puis le gauche
+DROITE = dict(cuisseD=[-124, 4, 0], genouD=60, piedD=[0], cuisseG=[6, 4, 0], genouG=12, piedG=[58])
+SOUS_LUI_D = dict(cuisseD=[-60, 4, 0], genouD=34, piedD=[6], cuisseG=[-58, 4, 0], genouG=128, piedG=[40])
+GAUCHE = dict(cuisseG=[-124, 4, 0], genouG=60, piedG=[0], cuisseD=[6, 4, 0], genouD=12, piedD=[58])
+SOUS_LUI_G = dict(cuisseG=[-60, 4, 0], genouG=34, piedG=[6], cuisseD=[-58, 4, 0], genouD=128, piedD=[40])
 
 
 def clips():
@@ -38,6 +45,50 @@ def clips():
         (.8, pose(LIBRE, depl=[0, 0, 30], bassin=[62], dos=[8], torse=[10], tete=[-10], poing=.6, bras=[-40, 64, 0], coude=30, cuisse=[-60, 8, 0], genou=62, pied=[14])),
         (.88, pose(GARDE, depl=[0, 0, -196], bassin=[28, 0, -10], dos=[12], torse=[12, 0, -6], tete=[-36, 0, 18], brasG=[-40, 56, 0], coudeG=36, brasD=[-10, 62, 0], coudeD=36)),
         (1, GARDE)])
+
+    # L'envol : il plonge sous sa garde, et se détend comme une fusée, les deux paumes sous le menton. En l'air, il l'empoigne par le col, le martèle du droit, de plus en plus fort, et l'achève d'un coup de tête
+    T = .9
+    plonge = pose(depl=[0, 60, -290], bassin=[46], dos=[16], torse=[14], tete=[-58], poing=-.5, pasG=[108, 150, 72], planteG=[4, 16, 0], pasD=[114, -80, 94], planteD=[28, 36, 0], bras=[-30, 12, 0], coude=132, epaule=[2, -6])
+    paumes = pose(depl=[0, 70, -20], bassin=[0], dos=[-6], torse=[-8], tete=[-22], poing=-.7, pasG=[92, 90, 108], planteG=[38, 12, 0], pasD=[94, 0, 116], planteD=[46, 14, 0], bras=[-146, 2, 0], coude=34, epaule=[14, 22])
+    fusee = pose(LIBRE, depl=[0, 60, 20], bassin=[-4], dos=[-10], torse=[-12], tete=[-24], poing=-.7, bras=[-178, 4, 0], coude=4, epaule=[8, 30], cuisseG=[2, 3, 0], genouG=4, cuisseD=[12, 3, 0], genouD=8, pied=[60])
+    arme = pose(LIBRE, depl=[0, 0, 0], bassin=[8, 0, -20], dos=[6, 0, -6], torse=[6, 0, -26], tete=[-14, 0, 46], poing=1, brasG=[-112, 6, 40], coudeG=10, epauleG=[22, 4], brasD=[24, 56, 0], coudeD=118, epauleD=[-14, 10],
+                cuisseG=[-78, 20, 0], genouG=96, piedG=[24], cuisseD=[-44, 20, 0], genouD=84, piedD=[34])
+    cogne = pose(arme, bassin=[14, 0, 18], dos=[6, 0, 8], torse=[10, 0, 28], tete=[-20, 0, -48], brasG=[-74, 16, 0], coudeG=86, epauleG=[-4, 6], brasD=[-132, 0, 56], coudeD=6, epauleD=[32, 6], cuisseG=[-60, 20, 0], cuisseD=[-62, 20, 0])
+    cabre = pose(LIBRE, bassin=[-10], dos=[-14], torse=[-22], tete=[-34], poing=1, bras=[-76, 10, 10], coude=34, epaule=[18, 4], cuisseG=[-40, 18, 0], genouG=80, cuisseD=[-24, 18, 0], genouD=86, pied=[34])
+    front = pose(LIBRE, depl=[0, 30, 0], bassin=[22], dos=[18], torse=[24], tete=[18], poing=1, bras=[-52, 16, 0], coude=104, epaule=[-6, 6], cuisseG=[-80, 18, 0], genouG=90, cuisseD=[-66, 18, 0], genouD=96, pied=[24])
+    ajout("Final envol", T, [(t / T, P) for t, P in [
+        (0, plus(GARDE, depl=[0, 20, -60], bassin=[8, 0, 10], tete=[-8, 0, -10])),
+        (.08, plonge), (.14, paumes), (.19, fusee), (.26, plus(fusee, bassin=[6, 0, 0], brasG=[40, 0, 20], coudeG=20, brasD=[90, 30, 0], coudeD=60, cuisse=[-30, 8, 0], genou=40)),
+        (.345, arme), (.4, cogne), (.435, arme), (.47, plus(cogne, bassin=[2, 0, 2])), (.505, plus(arme, torse=[0, 0, -4])), (.54, plus(cogne, bassin=[4, 0, 4])),
+        (.575, plus(arme, bassin=[-4, 0, -8], torse=[-4, 0, -12], tete=[4, 0, 18], brasD=[16, 6, 0])), (.61, plus(cogne, depl=[0, 14, 0], bassin=[6, 0, 10], torse=[4, 0, 8], tete=[-4, 0, -16])),
+        (.665, cabre), (.72, front), (.76, plus(front, depl=[0, 6, 0], bassin=[6, 0, 0], tete=[6, 0, 0])),
+        (.84, plus(BOULE, bassin=[4, 0, 0], brasG=[-30, 0, 0], brasD=[-30, 0, 0])), (T, BOULE)]], 9)
+
+    # La traînée : sa main se referme sur le visage, le couche par terre et l'y traîne en courant, plié en deux. Il freine, le brandit à bout de bras, le lance devant lui, et se tord : son poing gauche fait tout le tour
+    T = 1.5
+    saisit = pose(depl=[14, 190, -130], bassin=[20, -8, 34], dos=[2, -4, 12], torse=[0, -6, 28], tete=[-20, 6, -72], poing=-.6, pasG=[90, 330, 68], planteG=[0, 6, 0], pasD=[60, -170, 130], planteD=[58, -4, 0],
+                  brasD=[-144, 2, 72], coudeD=4, epauleD=[32, 10], brasG=[54, 34, 0], coudeG=88, epauleG=[-16, 8])
+    couche = pose(depl=[-10, 130, -262], bassin=[62, 0, 12], dos=[12, 0, 4], torse=[10, 0, 10], tete=[-66, 0, -20], poing=.3, pasG=[104, 240, 68], planteG=[0, 12, 0], pasD=[96, -190, 124], planteD=[54, 16, 0],
+                  brasD=[-106, 22, 10], coudeD=4, epauleD=[24, -8], brasG=[64, 40, 0], coudeG=30, epauleG=[-14, 4])
+    laboure = pose(LIBRE, depl=[0, 40, -180], bassin=[60, 0, 8], dos=[8, 0, 2], torse=[6, 0, 8], tete=[-64, 0, -14], poing=.3, brasD=[-98, 26, 10], coudeD=4, epauleD=[22, -8], brasG=[44, 44, 0], coudeG=36, epauleG=[-12, 4])
+    freine = pose(depl=[-4, -20, -230], bassin=[24, 0, 4], dos=[8], torse=[10, 0, 4], tete=[-36, 0, -8], poing=.5, pasG=[110, 240, 84], planteG=[-20, 14, 0], pasD=[112, -120, 68], planteD=[0, 40, 0],
+                  brasD=[-52, 22, 0], coudeD=6, epauleD=[14, -8], brasG=[10, 60, 0], coudeG=60)
+    brandit = pose(depl=[0, 30, -70], bassin=[-8, 0, 24], dos=[-8, 0, 10], torse=[-12, 0, 22], tete=[-14, 0, -44], poing=1, poingD=.6, pasG=[98, 190, 72], planteG=[4, 10, 0], pasD=[100, -120, 84], planteD=[18, 36, 0],
+                   brasD=[-104, 18, 35], coudeD=2, epauleD=[16, 26], brasG=[-109, 55, 25], coudeG=17, epauleG=[-14, 8])
+    jette = pose(depl=[4, 80, -46], bassin=[-4, 0, 34], dos=[-6, 0, 12], torse=[-10, 0, 28], tete=[-12, 0, -62], poing=1, poingD=-.5, pasG=[98, 200, 68], planteG=[0, 14, 0], pasD=[100, -120, 112], planteD=[40, 34, 0],
+                 brasD=[-117, 18, 46], coudeD=0, epauleD=[26, 22], brasG=[-119, 53, 18], coudeG=10, epauleG=[-22, 8])
+    ramasse = pose(depl=[30, -10, -170], bassin=[14, 6, 50], dos=[8, 2, 14], torse=[10, 4, 34], tete=[-26, -8, -86], poing=1, poingD=-.3, pasG=[104, 190, 68], planteG=[0, 34, 0], pasD=[98, -120, 92], planteD=[24, 24, 0],
+                   brasD=[-103, 35, 72], coudeD=3, epauleD=[30, 8], brasG=[-117, 40, 40], coudeG=2, epauleG=[-26, 6])
+    fauche = pose(depl=[4, 130, -180], bassin=[18, 8, 4], dos=[5, 3, -2], torse=[6, 6, 2], tete=[-26, -10, -4], poing=1, pasG=[100, 310, 96], planteG=[-10, 14, 0], pasD=[98, -130, 108], planteD=[38, 24, 0],
+                  brasG=[-108, 10, 78], coudeG=6, epauleG=[4, 6], brasD=[-20, 62, 20], coudeD=60)
+    canon = pose(depl=[-16, 260, -170], bassin=[26, 10, -44], dos=[2, 4, -16], torse=[-2, 8, -34], tete=[-24, -8, 92], poing=1, pasG=[96, 400, 68], planteG=[0, -6, 0], pasD=[96, -150, 128], planteD=[56, 24, 0],
+                 brasG=[-130, 22, 74], coudeG=1, epauleG=[36, 8], brasD=[60, 46, 0], coudeD=46, epauleD=[-18, 6])
+    ajout("Final traine", T, [(t / T, P) for t, P in [
+        (0, plus(GARDE, depl=[0, 40, -50], bassin=[10, 0, -20], torse=[4, 0, -20], tete=[-10, 0, 40], brasD=[40, 20, 0])),
+        (.12, saisit), (.2, couche), (.27, pose(laboure, **DROITE)), (.335, pose(laboure, **SOUS_LUI_D)), (.4, pose(laboure, **GAUCHE)), (.46, pose(laboure, **SOUS_LUI_G)), (.53, pose(laboure, **DROITE)),
+        (.61, freine), (.7, brandit), (.77, jette), (.87, ramasse), (.92, fauche), (.97, canon), (1.05, plus(canon, depl=[0, 14, -8], bassin=[2, 0, -6], torse=[0, 0, -6], tete=[0, 0, 10])),
+        (1.18, plus(canon, depl=[0, -20, 14], bassin=[-6, 0, 12], torse=[0, 0, 10], tete=[4, 0, -20], brasG=[10, 4, -20], coudeG=16)),
+        (T, GARDE)]], 9)
 
     # ================================================================ à la lame
     g = GARDE_LAME
@@ -70,38 +121,33 @@ def clips():
         (.84, plus(g, depl=[0, 40, -120], bassin=[14, 0, 10], torse=[8, 0, 0], tete=[-14, 0, -10], pasG=[0, 80, 0], pasD=[6, 0, 20], brasD=[-10, 20, 0])),
         (1, plus(g, depl=[0, 40, 0], pasG=[0, 40, 0], pasD=[0, 40, 0]))], 9)
 
-    # La broche : il la lui plante dans le ventre et court avec, de tout son poids. Il freine, le soulève à bout de bras, tourne avec lui au bout de la lame, s'en débarrasse vers le ciel, et le tour d'après passe à plat
-    T = 1.7
-    bras = dict(brasD=[-142, 28, 0], coudeD=3, epauleD=[18, 10], brasG=[-122, 2, 20], coudeG=48)
-    court = pose(LIBRE, depl=[0, 40, -76], bassin=[34, 0, 14], dos=[6, 0, 8], torse=[6, 0, 34], tete=[-38, 0, -50], poing=1, **bras)
-    gauche = dict(cuisseG=[-94, 4, 0], genouG=62, piedG=[0], cuisseD=[28, 4, 0], genouD=20, piedD=[54])
-    droite = dict(cuisseD=[-94, 4, 0], genouD=62, piedD=[0], cuisseG=[28, 4, 0], genouG=20, piedG=[54])
-    passe_g = dict(cuisseG=[-26, 4, 0], genouG=26, piedG=[6], cuisseD=[-34, 4, 0], genouD=120, piedD=[40])
-    passe_d = dict(cuisseD=[-26, 4, 0], genouD=26, piedD=[6], cuisseG=[-34, 4, 0], genouG=120, piedG=[40])
-    pas = lambda jambes, **r: plus(pose(court, **jambes), **r)
-    plante = pose(depl=[14, 110, -206], bassin=[28, 0, 24], dos=[8, 0, 8], torse=[10, 0, 24], tete=[-36, 0, -50], poing=1, pasG=[86, 300, 68], planteG=[0, 4, 0], pasD=[84, -190, 120], planteD=[48, 20, 0], **bras)
-    freine = pose(depl=[0, -70, -210], bassin=[8, 0, 16], dos=[2, 0, 6], torse=[4, 0, 26], tete=[-18, 0, -40], poing=1, pasG=[110, 230, 84], planteG=[-20, 14, 0], pasD=[112, -110, 68], planteD=[0, 40, 0], **{**bras, 'brasD': [-108, 30, 0], 'brasG': [-96, 4, 20]})
-    leve = pose(depl=[0, 0, -40], bassin=[-12, 0, 2], dos=[-10], torse=[-20, 0, 4], tete=[-24], poing=1, pasG=[98, 130, 90], planteG=[26, 14, 0], pasD=[98, -100, 92], planteD=[28, 34, 0],
-                brasD=[-160, 8, 0], coudeD=4, epauleD=[4, 24], brasG=[-150, -10, 16], coudeG=26, epauleG=[4, 18])
-    tient = pose(depl=[0, -70, -150], bassin=[-10, 0, 6], dos=[-6], torse=[-10, 0, 8], tete=[-6, 0, -6], poing=1, pasG=[104, 120, 84], planteG=[18, 14, 0], pasD=[104, -70, 68], planteD=[0, 34, 0],
-                 brasD=[-78, 6, 0], coudeD=2, epauleD=[22, 2], brasG=[-76, -16, 20], coudeG=18, epauleG=[16, 0])
-    lache = pose(depl=[0, 30, -70], bassin=[-8, 0, 14], dos=[-8, 0, 4], torse=[-18, 0, 12], tete=[-22, 0, -12], poing=1, pasG=[100, 150, 84], planteG=[18, 14, 0], pasD=[100, -90, 92], planteD=[28, 34, 0],
-                 brasD=[-150, 20, 0], coudeD=4, epauleD=[8, 22], brasG=[-110, 30, 0], coudeG=30)
-    ramasse = pose(depl=[-10, -20, -230], bassin=[30, 0, -44], dos=[10, 0, -10], torse=[12, 0, -34], tete=[-36, 0, 84], poing=1, pasG=[104, 130, 84], planteG=[-10, 10, 0], pasD=[110, -110, 68], planteD=[0, 44, 0],
-                   brasD=[30, 78, 0], coudeD=4, epauleD=[-10, 8], brasG=[-80, 20, 24], coudeG=44)
-    fauche = pose(depl=[6, 100, -226], bassin=[26, 4, 34], dos=[8, 2, 12], torse=[10, 4, 22], tete=[-32, -4, -58], poing=1, pasG=[104, 240, 68], planteG=[0, 14, 0], pasD=[96, -180, 112], planteD=[42, 20, 0],
-                  brasD=[-76, 46, 10], coudeD=2, epauleD=[18, 4], brasG=[46, 62, 0], coudeG=26)
-    ajout("Final broche", T, [(t / T, P) for t, P in [
-        (0, pose(depl=[-10, 0, -190], bassin=[24, 0, -34], dos=[8, 0, -8], torse=[8, 0, -26], tete=[-30, 0, 64], poing=1, pasG=[84, 220, 88], planteG=[-10, 6, 0], pasD=[92, -150, 72], planteD=[6, 40, 0],
-                 brasD=[24, 30, 0], coudeD=104, epauleD=[-14, 6], brasG=[-90, 10, 10], coudeG=30)),
-        (.1, plante), (.16, plus(plante, depl=[0, 20, 20], bassin=[4, 0, 0])),
-        (.23, pas(droite)), (.295, pas(passe_d, depl=[0, 0, -34])), (.36, pas(gauche)), (.425, pas(passe_g, depl=[0, 0, -34])), (.49, pas(droite, bassin=[2, 0, 0])),
-        (.56, freine), (.63, plus(freine, depl=[0, -10, -40], bassin=[8, 0, -4], brasD=[10, 0, 0], brasG=[8, 0, 0])),
-        (.74, leve), (.84, plus(leve, depl=[0, 0, -10], bassin=[-3, 0, 0], torse=[-4, 0, 0])),
-        (.94, tient), (1.08, plus(tient, depl=[0, -10, 14], pasG=[0, -30, 30], brasD=[-4, 0, 0])), (1.24, plus(tient, depl=[0, -14, -20])),
-        (1.33, lache), (1.43, ramasse), (1.52, fauche),
-        (1.6, plus(fauche, depl=[-10, 20, -8], bassin=[0, 0, 26], dos=[0, 0, 4], torse=[2, 0, 14], tete=[0, 0, -30], brasD=[-4, -76, 20], coudeD=18)),
-        (T, plus(g, depl=[0, 130, -20], pasG=[0, 130, 0], pasD=[0, 130, 0], brasD=[-20, -20, 0]))]], 9)
+    # La démesure : une botte en plein ventre l'envoie au loin. Il file derrière elle, plié en avant, la lame qui laboure le sol dans son dos et n'en finit pas de grandir.
+    # Il plante son pied, tordu comme un ressort, et l'arrache à la terre jusqu'au ciel. Elle est si lourde qu'elle le soulève avec elle
+    T = 1.36
+    arme = pose(caleD=0, depl=[10, -10, -50], bassin=[-6, 0, 16], dos=[6], torse=[12, 0, -18], tete=[-10, 0, 4], poing=1, pasG=[86, -10, 70], planteG=[2, 26, 0],
+                cuisseD=[-112, 6, 0], genouD=118, piedD=[6], brasD=[30, 44, 0], coudeD=20, epauleD=[-10, 6], brasG=[-70, 24, 10], coudeG=84)
+    botte = pose(caleD=0, depl=[12, 90, -34], bassin=[-32, 0, 26], dos=[2], torse=[12, 0, -22], tete=[10, 0, -2], poing=1, pasG=[84, -10, 92], planteG=[26, 32, 0],
+                 cuisseD=[-62, 0, 0], genouD=3, piedD=[-18], brasD=[66, 40, 0], coudeD=4, epauleD=[-18, 4], brasG=[-40, 44, 10], coudeG=88)
+    fonce = pose(LIBRE, depl=[0, 40, -110], bassin=[54, 0, -12], dos=[6, 0, -6], torse=[4, 0, -20], tete=[-58, 0, 36], poing=1, brasD=[8, 18, 0], coudeD=2, epauleD=[-14, -2], brasG=[-112, 12, 10], coudeG=28, epauleG=[16, 0])
+    tord = pose(depl=[-16, 0, -250], bassin=[34, 0, -46], dos=[8, 0, -12], torse=[10, 0, -34], tete=[-40, 0, 86], poing=1, pasG=[96, 260, 68], planteG=[0, -4, 0], pasD=[110, -190, 96], planteD=[30, 44, 0],
+                brasD=[22, 40, 0], coudeD=3, epauleD=[-16, 0], brasG=[-96, 6, 24], coudeG=34, epauleG=[14, 0])
+    racle = pose(depl=[-6, 60, -236], bassin=[28, 0, -12], dos=[8, 0, 0], torse=[10, 0, -6], tete=[-40, 0, 18], poing=1, pasG=[100, 240, 68], planteG=[0, 4, 0], pasD=[102, -160, 110], planteD=[42, 30, 0],
+                 brasD=[-36, 16, 0], coudeD=2, epauleD=[10, -10], brasG=[-20, 54, 0], coudeG=34)
+    coupe = pose(depl=[0, 120, -110], bassin=[10, 0, 10], dos=[0, 0, 4], torse=[2, 0, 10], tete=[-26, 0, -16], poing=1, pasG=[96, 270, 68], planteG=[0, 8, 0], pasD=[96, -90, 126], planteD=[54, 20, 0],
+                 brasD=[-98, 4, 8], coudeD=2, epauleD=[22, 6], brasG=[26, 56, 0], coudeG=30)
+    emporte = pose(LIBRE, depl=[0, 120, 30], bassin=[-14, 0, 22], dos=[-12, 0, 6], torse=[-20, 0, 14], tete=[-10, 0, -20], poing=1, brasD=[-176, 2, 0], coudeD=2, epauleD=[6, 28], brasG=[40, 54, 0], coudeG=22, epauleG=[-10, 0],
+                   cuisseD=[-66, 8, 0], genouD=92, piedD=[24], cuisseG=[24, 6, 0], genouG=8, piedG=[58])
+    retombe = pose(LIBRE, depl=[0, 120, 0], bassin=[10, 0, 8], dos=[4], torse=[6, 0, 4], tete=[-18, 0, -8], poing=1, brasD=[-120, 44, 0], coudeD=26, epauleD=[6, 14], brasG=[-40, 60, 0], coudeG=40,
+                   cuisseG=[-62, 8, 0], genouG=48, piedG=[0], cuisseD=[-24, 10, 0], genouD=62, piedD=[34])
+    ajout("Final demesure", T, [(t / T, P) for t, P in [
+        (0, plus(g, depl=[0, -10, -30], bassin=[4, 0, 0], brasD=[20, 0, 0])),
+        (.07, arme), (.14, botte), (.19, plus(botte, depl=[0, 30, -10], bassin=[8, 0, 0])),
+        (.27, pose(fonce, **DROITE)), (.335, pose(fonce, **SOUS_LUI_D)), (.4, pose(fonce, **GAUCHE)), (.46, pose(fonce, **SOUS_LUI_G)), (.52, pose(fonce, **DROITE)),
+        (.6, tord), (.66, plus(tord, depl=[-4, -8, -14], torse=[2, 0, -8], tete=[0, 0, 8])),
+        (.72, racle), (.76, coupe), (.82, emporte),
+        (.92, plus(emporte, depl=[0, 10, 10], bassin=[-8, 0, 14], torse=[-6, 0, 8], tete=[4, 0, -12], brasD=[-22, -14, 0], coudeD=14, cuisseD=[-14, 0, 0], genouD=16, cuisseG=[-10, 0, 0], genouG=34)),
+        (1.06, retombe), (1.16, plus(g, depl=[0, 110, -110], bassin=[16, 0, 6], torse=[8, 0, 0], tete=[-16, 0, -6], brasD=[-20, 14, 0], pasG=[0, 130, 0], pasD=[4, 90, 20])),
+        (T, plus(g, depl=[0, 130, 0], pasG=[0, 130, 0], pasD=[0, 130, 0]))]], 9)
 
     # L'éclair : tassé au ras du sol, la lame rangée contre sa hanche gauche. Il n'est déjà plus là : il file de l'autre côté, bas et long, la lame ouverte derrière lui.
     # Il glisse encore quand il la fait claquer vers le sol, et repart en courant
@@ -190,17 +236,19 @@ def clips():
     serre = pose(LIBRE, bassin=[0, 0, 0], dos=[4], torse=[4], tete=[-14], poing=.6, bras=[6, 4, 0], coude=8, epaule=[0, 10], cuisseG=[-8, 2, 0], genouG=16, cuisseD=[4, 2, 0], genouD=30, pied=[44])
     ajout("Serre", 1, [(0, plus(serre, tete=[34, 0, 0], torse=[14, 0, 0], cuisse=[-30, 0, 0])), (.14, serre), (.3, plus(serre, tete=[-6, 14, 0], cuisseG=[-20, 0, 0], genouG=20)), (.46, plus(serre, tete=[4, -12, 10], cuisseD=[-22, 0, 0], genouD=16)),
                        (.6, plus(serre, tete=[-34, 0, 0], torse=[-10, 0, 0], epaule=[0, 16], cuisse=[10, 6, 0], genou=-10, pied=[10])), (1, plus(serre, tete=[-46, 0, 0], torse=[-16, 0, 0], epaule=[0, 24], cuisse=[14, 10, 0], genou=20, pied=[14]))], 2)
-    # Embroché : il se plie autour de la lame, puis pend au bout, les bras et les jambes qui traînent. À partir de .5, soulevé : il est à plat ventre dessus, tout retombe de chaque côté
-    plie = pose(LIBRE, bassin=[6, 0, 0], dos=[20], torse=[24], tete=[30], poing=-.3, brasG=[-86, 26, 0], brasD=[-74, 34, 0], coude=14, cuisseG=[-40, 12, 0], genouG=20, cuisseD=[-22, 14, 0], genouD=44, pied=[40])
-    pend = pose(LIBRE, bassin=[-6, 0, 0], dos=[16], torse=[18], tete=[44], poing=.05, brasG=[-112, 16, 0], brasD=[-96, 22, 0], coude=10, cuisseG=[-46, 10, 0], genouG=24, cuisseD=[-30, 12, 0], genouD=36, pied=[36])
-    ajout("Embroche", 1, [
-        (0, plus(plie, bassin=[8, 0, 0], tete=[14, 0, 0], brasG=[-24, 0, 0], brasD=[-26, 0, 0], cuisse=[-24, 0, 0])),
-        (.14, plie),
-        (.3, plus(plie, brasG=[8, 10, 0], brasD=[-6, 4, 0], cuisseG=[14, 0, 0], genouG=16, cuisseD=[-14, 0, 0], tete=[-8, 6, 0])),
-        (.44, plus(plie, brasG=[-6, 4, 0], brasD=[8, 8, 0], cuisseG=[-8, 0, 0], cuisseD=[10, 0, 0], tete=[4, -6, 0])),
-        (.6, pend),
-        (.8, plus(pend, brasG=[10, 4, 0], brasD=[-6, 0, 0], cuisseG=[-6, 0, 0], tete=[6, 4, 0])),
-        (1, plus(pend, brasG=[-4, 0, 0], brasD=[8, 4, 0], cuisseD=[-8, 0, 0]))], 2)
+    # Tenu par le col, en l'air : la tête claque à chaque coup, à 0, .25, .5 et .75, de plus en plus fort. Le reste pend, et suit
+    pend = pose(LIBRE, bassin=[-6, 0, 0], dos=[2], torse=[4], tete=[6], poing=-.2, brasG=[-34, 36, 0], brasD=[-22, 40, 0], coude=34, cuisseG=[-26, 12, 0], genouG=40, cuisseD=[-4, 14, 0], genouD=52, pied=[40])
+    claque = lambda f: plus(pend, **{os: [x * f for x in v] for os, v in dict(bassin=[-8, 4, -12], dos=[-8, 4, -8], torse=[-14, 8, -24], tete=[-30, 22, -54], brasG=[-30, 40, 0], brasD=[-36, 30, 0], cuisseG=[-20, 0, 0], cuisseD=[-26, 0, 0]).items()}, coude=-18, genou=-12, poing=-.4)
+    ajout("Martele", .4, [(quand, P) for i, f in enumerate((.8, .95, 1.1, 1.35)) for quand, P in ((i * .25, claque(f)), (i * .25 + .16, plus(pend, tete=[10, 0, -10], bassin=[4, 0, 0], cuisseG=[8, 0, 0])))] + [(1, plus(pend, tete=[14, 0, 0]))], 3)
+    # Traîné par le visage : une main s'accroche au bras qui le tient, l'autre et les jambes battent derrière, à chaque bosse
+    traine = pose(LIBRE, bassin=[0], dos=[-6], torse=[-8], tete=[-30], poing=.8, brasG=[-150, 10, 0], coudeG=84, brasD=[-10, 60, 0], coudeD=26, poingD=-.4, cuisseG=[-18, 14, 0], genouG=34, cuisseD=[-6, 16, 0], genouD=22, pied=[46])
+    bosses = [plus(traine, brasD=[-40, 20, 0], cuisseG=[-34, 6, 0], genouG=30, cuisseD=[6, 0, 0], bassin=[-5, 5, 0]), plus(traine, brasD=[16, -14, 0], cuisseG=[10, 0, 0], cuisseD=[-44, 8, 0], genouD=44),
+              plus(traine, brasD=[-60, 30, 0], cuisseG=[-20, 0, 0], genouG=10, cuisseD=[8, 4, 0], bassin=[4, -5, 0]), traine]
+    ajout("Traine", .48, [(0, plus(traine, bras=[-30, 30, 0], cuisse=[-40, 0, 0], tete=[-10, 0, 0]))] + [((i + 1) / 7, bosses[i % 4]) for i in range(7)], 6)
+    # Tenu à bout de bras par le visage : ses jambes passent devant, puis battent dans le vide, les deux mains sur le poignet
+    leve = pose(LIBRE, bassin=[0], dos=[4], torse=[2], tete=[-24], poing=1, bras=[-148, 8, 0], coude=88, epaule=[6, 14], cuisseG=[-10, 8, 0], genouG=26, cuisseD=[8, 8, 0], genouD=34, pied=[46])
+    ajout("Pendu", .5, [(0, plus(leve, cuisseG=[-40, 0, 0], cuisseD=[-50, 0, 0], genou=20)), (.24, plus(leve, bassin=[10, 0, 0], cuisseG=[44, 0, 0], genouG=20, cuisseD=[34, 0, 0])), (.5, plus(leve, cuisseG=[-36, 4, 0], genouG=40, cuisseD=[10, 0, 0])),
+                        (.75, plus(leve, cuisseG=[14, 0, 0], cuisseD=[-46, 4, 0], genouD=44)), (1, leve)], 3)
     return C
 
 

@@ -46,6 +46,8 @@ export interface Contact {
   readonly fracas?: number
   /** Il l'écrase dans son poing : l'encre jaillit de partout. */
   readonly broie?: true
+  /** Il l'envoie comme un boulet de canon : l'encre part avec lui, droit devant. */
+  readonly canon?: true
 }
 
 /** Une scène réglée à deux, comme une cascade : chacun a son rôle, et ils jouent sur la même horloge. Le dernier contact l'achève. */
@@ -58,6 +60,8 @@ export interface Partition {
   /** Il se déchire en deux à la taille, à ce moment-là : `lui` n'est plus que le haut de son corps, et ses jambes suivent leur propre rôle. */
   readonly dechire?: { readonly quand: number; readonly jambes: Omit<Role, 'gestes' | 'etire'> }
   readonly contacts: readonly Contact[]
+  /** Il fonce, entre ces deux moments : ceux qui sont sur son chemin sont jetés de côté. */
+  readonly fonce?: readonly [de: number, a: number]
   /** À ces moments-là, le temps se suspend. */
   readonly ralentis?: readonly (readonly [quand: number, ralenti: Ralenti])[]
   /** Ce que le dernier fait à la victime, et dans quel sens, en degrés : 0 devant. */

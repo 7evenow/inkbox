@@ -306,39 +306,6 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 0.95, long: 1.6, raide: 16, plie: 0, crochet: 0.9, poids: 0.3, gerbe: 0.4 },
     { quand: 1 },
   ]),
-  // Tressées en une seule mèche contre sa hanche, elles le percent, reculent d'un rien, et le percent encore. La dernière fois, elles éclatent en gerbe.
-  'Final foreuse': deuxBras([
-    { quand: 0 },
-    { quand: 0.12, long: 1.2, raide: 40, plie: 0, crochet: 1.6, poids: 0, vrille: 1 },
-    { quand: 0.2, ...MECHE },
-    { quand: 0.24, ...MECHE, long: -0.5 },
-    { quand: 0.28, ...MECHE },
-    { quand: 0.32, ...MECHE, long: -0.5 },
-    { quand: 0.36, ...MECHE },
-    { quand: 0.4, ...MECHE, long: -0.5 },
-    { quand: 0.44, ...MECHE },
-    { quand: 0.53, long: 1.3, raide: 40, plie: 0, crochet: 1.8, poids: 0, vrille: 1 },
-    { quand: 0.6, ...MECHE, long: 0.5 },
-    { quand: 0.7, ...MECHE, long: 0.5, vrille: 0.6, gerbe: 1 },
-    { quand: 0.84, long: 1.9, raide: 14, plie: 0, crochet: 0.6, poids: 0.3 },
-    { quand: 1 },
-  ]),
-  // Du ras du sol jusqu'au ciel, des deux bras, puis du ciel jusqu'au sol.
-  'Final etau': deuxBras([
-    { quand: 0, long: 1.5, raide: 22, plie: 0, crochet: 1, poids: 0.5 },
-    { quand: 0.12, long: 1.9, raide: 26, plie: 0, crochet: 0.3, poids: 0.2, front: 0.4, leve: -40, leveBout: -76 },
-    { quand: 0.18, long: 0.2, atteint: 0.8, raide: 34, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: -26, leveBout: -52 },
-    { quand: 0.24, long: 0.4, atteint: 1, raide: 38, plie: 0, crochet: 0, poids: 0, front: 1, leve: 6, leveBout: -6 },
-    { quand: 0.33, long: 0.5, atteint: 1, raide: 30, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: 50, leveBout: 44 },
-    { quand: 0.46, long: 2.4, raide: 28, plie: 0, crochet: 0, poids: 0, front: 0.5, leve: 110, leveBout: 170 },
-    { quand: 0.53, long: 0.2, atteint: 0.9, raide: 34, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: 60, leveBout: 130 },
-    { quand: 0.58, long: 0.5, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1, leve: 2, leveBout: -4 },
-    { quand: 0.66, long: 0.5, atteint: 1, raide: 24, plie: 0, crochet: 0, poids: 1, front: 0.6, leve: -10, leveBout: -12, gerbe: 0.5 },
-    { quand: 0.82, long: 1.8, raide: 15, plie: 0, crochet: 0.7, poids: 0.6 },
-    { quand: 1 },
-  ]),
-  // Un tour au ras du sol dans un sens, puis un autre plus haut dans l'autre sens. Le gauche est toujours à l'opposé.
-  'Final corolle': { D: corolle(0), G: corolle(180) },
 
   // Tant qu'il le bat contre le sol, elles ne le lâchent pas.
   'Charge battage': deuxBras([{ quand: 0, ...LIGOTE }]),
@@ -395,25 +362,6 @@ function ras(decale: number): readonly Pose[] {
     tour(0.36, 0, 20, { long: 0.5, atteint: 1, leve: -16, leveBout: -18 }),
     tour(0.5, 150, 40, { long: 0.5, atteint: 1, leve: -10, leveBout: -14 }),
     tour(0.7, 230, 20, { long: 1.8, raide: 15, crochet: 0.6, front: 0.2, poids: 0.4 }),
-    { quand: 1 },
-  ]
-}
-
-/** Un bras de la corolle. Il passe sur l'autre aux deux moments où ça touche. `decale` : en avance de tant de degrés sur le droit. */
-function corolle(decale: number): readonly Pose[] {
-  const tour = (quand: number, angle: number, traine: number, reste: Partial<Geste>): Pose => ({ quand, raide: 30, plie: 0, crochet: 0, poids: 0, front: 1, tourne: angle + decale, tourneBout: angle + decale - traine, ...reste })
-  return [
-    tour(0, -300, 0, { long: 1.3, raide: 24, crochet: 1.6, poids: 0.3, front: 0 }),
-    tour(0.1, -310, 20, { long: 1.5, crochet: 1, front: 0.4, leve: -14, leveBout: -20 }),
-    tour(0.19, -180, 70, { long: 0.2, atteint: 1, leve: -16, leveBout: -18 }),
-    tour(0.28, 0, 20, { long: 0.5, atteint: 1, leve: -16, leveBout: -18 }),
-    tour(0.36, 150, 40, { long: 0.5, atteint: 1, leve: -10, leveBout: -14 }),
-    tour(0.43, 190, -20, { long: 2.4, front: 0.8 }),
-    tour(0.52, 130, -80, { long: 0.3, atteint: 1, leve: 6, leveBout: 4 }),
-    tour(0.6, 0, -20, { long: 0.5, atteint: 1 }),
-    tour(0.7, -170, -60, { long: 0.5, atteint: 1 }),
-    tour(0.8, -270, -50, { long: 2.2, front: 0.5, poids: 0.2 }),
-    tour(0.9, -300, 0, { long: 1.6, raide: 14, crochet: 1, front: 0, poids: 0.5 }),
     { quand: 1 },
   ]
 }
