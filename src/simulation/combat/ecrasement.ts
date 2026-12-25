@@ -6,6 +6,7 @@ import { type Frappe, nouvelleFrappe } from './combat'
 import type { Effet } from './coups'
 import { ATTRAPE } from './coups-lourds'
 import type { Mannequin } from './mannequin'
+import { peutTraverser } from './traversee'
 
 /** Dans l'animation « Attrape » : ses tentacules le tiennent, l'arrachent du sol, puis le portent. Comme dans animations_lourds_tentacules.py et gestes.ts. */
 const [TIENT, ARRACHE, PORTE] = [0.19, 0.27, 0.36]
@@ -97,7 +98,7 @@ export const ecrasement: Mouvement = {
 /** Touche gardée, ses tentacules attrapent n'importe qui, même couvert, quand c'est le tour de ce coup-là. */
 export function peutLEcraser(jeu: Jeu): boolean {
   const { corps, combat, terrain } = jeu
-  if (combat.style !== 'tentacules' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.veutAppuyerFort(jeu)) return false
+  if (combat.style !== 'tentacules' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.veutAppuyerFort(jeu) || peutTraverser(jeu)) return false
   const cible = combat.viser(jeu)
   return cible !== null && combat.enchainement.vaAttraper(jeu, cible)
 }

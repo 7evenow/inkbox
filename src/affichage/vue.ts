@@ -140,6 +140,8 @@ export class Vue {
   /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
   faitDuTrait = 0
+  /** Coup spécial : il n'est plus qu'un trait d'encre, d'un ennemi à l'autre. */
+  enBond = false
   /** Son fouet, tant qu'il l'emmène quelque part, et ce qu'il attraperait d'ici : un mannequin, sinon un bord. */
   fouet: Readonly<Fouet> = sansFouet()
   vise: { x: number; y: number; z: number } | null = null
@@ -257,7 +259,7 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, traversee, prise, esquive, contre, garde, menace, formes, ondes, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
@@ -270,6 +272,7 @@ export class Vue {
     this.forme = formes.actuelle
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
     const { coup, cible, touche, distance, retenu, charge, lie } = frappe
+    this.enBond = traversee !== null && coup.bond?.encre === true && !touche && this.trait.fait > 0 && this.trait.longueur > 0.8
     // Dans une scène, ses gestes commencent en chemin.
     const place = melanger(frappe === this.avantFrappe ? this.avantPlace : duo ? frappe.place : 0, frappe.place, part)
     this.scene = duo && { temps: melanger(this.avantScene, duo.temps, part), y: duo.y, penche: duo.penche, roulis: duo.roulis }

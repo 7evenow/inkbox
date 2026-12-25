@@ -12,12 +12,15 @@ import { type Garde, sansGarde } from './garde'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
 import { Ondes } from './ondes'
+import { aDeLEncre, lacherLesFiges, type Traversee } from './traversee'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
 const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser', 'attraper']
 /** Ceux où il frappe : son enchaînement continue. */
 const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
+/** La touche de la garde et celle du coup, pressées à moins de ce temps l'une de l'autre : ensemble. En secondes. */
+const ENSEMBLE = 0.1
 /** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
 const [TORSE, ECART_MAX] = [1, 5]
 /** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, comme plus près. Celui qui est sans défense passe avant tous les autres. */
@@ -100,6 +103,9 @@ export class Combat {
   seCouvre = false
   /** Il vient de dévier un coup, ou son fouet l'emporte : le sien est déjà choisi, et sur qui. */
   riposte: { coup: Coup; lui: Mannequin } | null = null
+  /** La touche de la garde tenue avec celle du coup : il en veut un spécial. Et celui qu'il est en train de faire. */
+  special = false
+  traversee: Traversee | null = null
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
@@ -160,11 +166,29 @@ export class Combat {
     this.seCouvre = !this.contrera
     // Un coup arrive : se couvrir passe avant celui qu'il allait donner.
     if (this.menace.attaquant) this.demande = 0
+    // L'autre touche est arrivée juste avant celle-ci : il voulait les deux.
+    else if (this.depuisAppui < ENSEMBLE && this.demanderSpecial(jeu)) this.demande = PATIENCE
     this.depuisContre = 0
   }
 
-  demander(attaque: Attaque): void {
-    this.attaque = attaque
+  private demanderSpecial(jeu: Jeu): boolean {
+    this.special = this.traversee === null && aDeLEncre(jeu)
+    if (!this.special) jeu.signaler({ nom: 'à sec' })
+    return this.special
+  }
+
+  /** Il passe à autre chose avant la fin : ceux qu'il a figés partent quand même. */
+  finirLaTraversee(jeu: Jeu): void {
+    if (this.traversee === null || this.traversee.enchaine) return
+    lacherLesFiges(jeu)
+    this.traversee = null
+  }
+
+  demander(jeu: Jeu, attaque: Attaque): void {
+    // Pendant qu'il traverse le groupe, il garde ce qu'il a en main. Pendant un contre, sa garde est encore pressée : ce n'est qu'un coup.
+    if (this.traversee === null) this.attaque = attaque
+    this.special = false
+    if ((jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) && this.traversee === null && jeu.mouvement !== 'contre') this.demanderSpecial(jeu)
     this.demande = PATIENCE
     this.depuisAppui = 0
   }
@@ -177,6 +201,8 @@ export class Combat {
     this.formes.revenir()
     this.enchainement.revenir()
     this.riposte = null
+    this.special = false
+    this.traversee = null
     this.frappe = sansFrappe()
     this.prise = null
     this.vols = 0

@@ -73,6 +73,15 @@ export type NomDeCoup =
   | 'Mur pied'
   | 'Glisse fauche'
   | 'Encre belier'
+  | 'Trait poing'
+  | 'Trait coude'
+  | 'Trait pied'
+  | 'Trait crochet'
+  | 'Trait final'
+  | 'Elan droit'
+  | 'Elan gauche'
+  | 'Elan final'
+  | 'Lame trait'
   | 'Riposte coude'
   | 'Riposte paumes'
   | 'Riposte helice'
@@ -138,6 +147,8 @@ export interface Coup {
   readonly vite?: number
   /** Il se laisse tomber sur le sol, et touche quand il y est : voir `elan.ts`. */
   readonly plonge?: true
+  /** Un coup spécial : il s'arme ce temps-là, en secondes, puis bondit jusqu'à elle à cette vitesse, en m/s, en arc de tant de mètres. `encre` : on ne voit de lui qu'un trait. Voir `traversee.ts`. */
+  readonly bond?: { readonly arme: number; readonly vite: number; readonly haut: number; readonly encre: boolean }
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean

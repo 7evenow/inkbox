@@ -116,6 +116,8 @@ export type Evenement =
   | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
   /** Sa lame tombe, sans personne dessous. */
   | { nom: 'sol fendu' }
+  /** Coup spécial : il file sur le suivant. `encre` : il n'est plus qu'un trait. */
+  | { nom: 'bond'; encre: boolean; coup: NomDeCoup }
   /** Il s'est laissé tomber : le sol éclate sous lui, et tout le monde vole jusqu'à cette distance. */
   | { nom: 'sol écrasé'; coup: NomDeCoup; x: number; y: number; z: number; rayon: number }
   /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
@@ -234,7 +236,7 @@ export class Jeu {
 
   /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
   get intouchable(): boolean {
-    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null
+    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null || this.combat.traversee !== null
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -352,7 +354,7 @@ export class Jeu {
 
   /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
   demanderFrappe(attaque: Attaque = 'rapide'): void {
-    this.combat.demander(attaque)
+    this.combat.demander(this, attaque)
   }
 
   /** Un appui sur la touche du contre : pile dans le jaune, il dévie le coup. Sinon, il se couvre, tant qu'elle est gardée. */

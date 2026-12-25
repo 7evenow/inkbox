@@ -23,6 +23,21 @@ describe('le combat', () => {
     expect(seul(robot).z - robot.corps.z).toBeCloseTo(0.83, 1)
   })
 
+  it('tombé juste sous le bord où est l’autre, il passe par-dessus, jamais à travers', () => {
+    const toit: Element = { forme: 'boite', x: 0, y: 0, z: 6, largeur: 8, hauteur: 3, profondeur: 8, matiere: 'mur' }
+    const robot = calme([[5]], toit)
+    const { jeu, corps } = robot
+    seul(robot).y = 3
+    corps.placer(0, 2.72, 0.5, 0)
+    corps.quitterLeSol()
+    jeu.demanderFrappe()
+    robot.jusqua(() => {
+      if (corps.z > 2.1) expect(corps.y).toBeGreaterThan(2.99)
+      return jeu.mouvement === 'coup' && jeu.combat.frappe.touche
+    }, 1)
+    expect(corps.z).toBeGreaterThan(3)
+  })
+
   it('quand il a attendu, il recommence avec une autre suite', () => {
     const robot = calme([[2]])
     expect(taper(robot, 3).coups).toEqual(['Gauche', 'Direct', 'Crochet'])

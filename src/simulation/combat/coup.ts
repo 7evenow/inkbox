@@ -6,10 +6,12 @@ import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { lacher as lacherLeFouet } from './attraper'
 import { libre, nouvelleFrappe } from './combat'
 import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
+import { TOUS_SPECIAUX, TRAIT_DE_LAME } from './coups-speciaux'
 import { ecraserLeSol, elan, plonger } from './elan'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 import { TOUTES_LES_RIPOSTES } from './ripostes'
+import { bondir, etapeSuivante, figer, lacherLesFiges, peutTraverser, prendreSonElan, tenirLesFiges } from './traversee'
 
 /** Dans le vide, il garde au moins cette allure en avant. En l'air, son premier coup le porte : il pèse cette part de son poids. */
 const [ALLURE, LEGER] = [3.5, 0.25]
@@ -31,7 +33,7 @@ const ARRACHEMENT = 1.25
 const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde', 'Fouet pieds']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Chute poing', 'Chute lame', 'Chute massue', 'Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
+const SUR_PLACE: readonly NomDeCoup[] = ['Chute poing', 'Chute lame', 'Chute massue', ...TOUS_SPECIAUX.map(({ nom }) => nom), 'Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
 /** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
 const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
@@ -60,31 +62,33 @@ export const coup: Mouvement = {
     const { combat, corps, terrain } = jeu
     if (combat.demande <= 0 || !corps.peutSeRelever(terrain)) return false
     // Emporté par une prise ou un pouvoir, il ne le lâche que pour frapper quelqu'un.
-    return !jeu.tient || combat.viser(jeu) !== null || elan(jeu) !== null
+    return !jeu.tient || combat.viser(jeu) !== null || elan(jeu) !== null || peutTraverser(jeu)
   },
 
   commencer(jeu) {
     const { combat, corps } = jeu
     // Son élan lui donne un coup à part. Emporté par une riposte ou par son fouet, le sien est déjà choisi.
-    const elance = combat.riposte ? null : elan(jeu, jeu.precedent)
-    const riposte = combat.riposte ?? elance
+    const etape = combat.riposte ? null : etapeSuivante(jeu)
+    const elance = combat.riposte || etape ? null : elan(jeu, jeu.precedent)
+    const riposte = combat.riposte ?? etape ?? elance
     combat.riposte = null
     if (riposte) combat.enchainement.recommencer()
     const garde = !riposte && (combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu))
     const cible = riposte ? riposte.lui : combat.viser(jeu, garde && combat.style !== 'normale' ? AU_LOIN : undefined)
-    const { dx, dz } = versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
+    const { dx, dz } = etape ?? versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
     const choisi = riposte ? riposte.coup : combat.enchainement.choisir(jeu, cible, combat.style, garde)
     const retenu = choisi.charge !== undefined
     combat.demande = 0
-    if (garde || elance) combat.depuisAppui = Infinity
+    if (garde || etape || elance) combat.depuisAppui = Infinity
     // Un coup lourd, lui, prend le temps de s'armer.
     const lie = combat.enchainement.depuis < LIE && !retenu
     combat.frappe = nouvelleFrappe({ coup: choisi, cible, dx, dz, y: corps.y, porte: combat.repose, lie, retenu })
     mesurer(jeu)
+    if (etape) prendreSonElan(jeu)
     if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
     else combat.formes.sortir(jeu, true)
     combat.repose = false
-    if (cible) prevenir(jeu, cible, choisi)
+    if (cible && !etape) prevenir(jeu, cible, choisi)
     // Il arrive de dos : l'animation part déjà tournée.
     if (choisi === COUDE) corps.cap = Math.atan2(dx, dz)
     if (cible) cible.vise = true
@@ -101,12 +105,14 @@ export const coup: Mouvement = {
     lacherLeFouet(jeu)
     // Interrompu pendant qu'il l'amène à lui, il le lâche.
     if (cible?.etat === 'tenu') cible.poser(terrain, reglages.combat.suspension)
+    combat.finirLaTraversee(jeu)
     combat.enchainement.depuis = 0
   },
 
   avancer(jeu, dt) {
     const { combat, corps } = jeu
-    const { frappe } = combat
+    const { frappe, traversee } = combat
+    if (traversee && tenirLesFiges(jeu, dt)) lacherLesFiges(jeu)
     if (frappe.arret > 0) {
       frappe.arret -= dt
       return null
@@ -114,6 +120,9 @@ export const coup: Mouvement = {
     // La touche reste enfoncée : ce coup devient celui qui envoie en l'air, ou en appelle un lourd.
     if (combat.veutLeSoulever(jeu)) return 'coup'
     if (combat.veutAppuyerFort(jeu)) return frapper(jeu)
+
+    // La touche de la garde vient d'arriver, juste après l'autre : ce coup-là ne part pas.
+    if (combat.demande > 0 && !frappe.touche && peutTraverser(jeu)) return 'coup'
 
     const { coup: geste, cible } = frappe
     const { touche, duree } = geste
@@ -125,6 +134,10 @@ export const coup: Mouvement = {
         frappe.place = touche
         ecraserLeSol(jeu)
         toucher(jeu)
+        return null
+      }
+      if (traversee) {
+        if (bondir(jeu, dt)) toucher(jeu)
         return null
       }
       const avant = frappe.place
@@ -141,6 +154,10 @@ export const coup: Mouvement = {
     frappe.place = Math.min(1, frappe.place + dt / duree)
     retoucher(jeu)
     const fini = frappe.place >= geste.suite
+    if (traversee && fini && traversee.file.length > 0) {
+      traversee.enchaine = true
+      return 'coup'
+    }
     if (combat.demande > 0 && fini) return frapper(jeu)
     // Dès que le coup a porté, un saut le relance où il veut.
     if (jeu.sautDemande > 0 && jeu.appuiNeuf) {
@@ -251,6 +268,9 @@ function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   const pas = Math.min(part, ((geste.vite ?? reglages.combat.elan) * POINTE * dt) / (Math.hypot(ex, ey, ez) || 1))
   corps.porter(x + ex * pas, y + ey * pas, z + ez * pas, dt)
   corps.sortirDesMurs(terrain)
+  // Tombé un peu plus bas que le bord où est l'autre, il passe par-dessus, pas à travers.
+  const ici = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)?.hauteur
+  if (ici !== undefined && ici > corps.y) corps.y = ici
 }
 
 /** Son tentacule l'a accrochée : elle vole jusqu'à lui, de plus en plus vite, et arrive pile quand son coup part. */
@@ -280,7 +300,8 @@ function toucher(jeu: Jeu): void {
   frappe.touche = true
   frappe.y = corps.y
   lacherLeFouet(jeu)
-  if (cible && manque(jeu, cible)) {
+  // À la lame, il est déjà passé : il ne lui reste qu'à s'arrêter.
+  if (cible && (geste === TRAIT_DE_LAME || manque(jeu, cible))) {
     cible.vise = false
     cible = frappe.cible = null
   }
@@ -294,6 +315,7 @@ function toucher(jeu: Jeu): void {
   combat.menace.reveiller(jeu)
   frappe.arret = (geste.arret * reglages.combat.arret) / 100
   frappe.pare = pareCeCoup(cible, geste)
+  if (combat.traversee) figer(jeu, cible, dx, dz)
   if (frappe.pare) combat.enchainement.recommencer()
   porterA(jeu, cible, dx, dz)
   if (geste.zone) balayer(jeu, cible, geste.zone)
@@ -311,6 +333,7 @@ function toucher(jeu: Jeu): void {
   else {
     jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, rang: 0, dx, dz })
     combat.finisher.gagner(jeu, 'coup')
+    if (combat.traversee?.file.length === 0) lacherLesFiges(jeu)
     if (acheve(geste.effet)) combat.achever(jeu, cible, frappe.arret)
   }
 }
@@ -390,7 +413,7 @@ function porter(jeu: Jeu, dt: number): number | null {
   const { corps, terrain, reglages, combat } = jeu
   const { coup: geste, touche, porte } = combat.frappe
   if (corps.auSol) {
-    corps.filer(corps.direction, approcher(corps.vitesse, geste.plonge ? 0 : ALLURE, 12 * dt))
+    corps.filer(corps.direction, approcher(corps.vitesse, geste.plonge || geste.bond ? 0 : ALLURE, 12 * dt))
     corps.suivreLeSol(terrain, dt)
     return null
   }

@@ -14,6 +14,8 @@ import type { Vue } from './vue'
 const FONDU = 0.045
 /** Ses couleurs lui reviennent entre ces deux moments, après la sortie. */
 const [ENCORE_NOIR, EN_COULEURS] = [0.03, 0.24]
+/** D'un ennemi à l'autre, il est déjà lui-même, en couleurs, ce temps-là avant de frapper. En secondes. */
+const AVANT_DE_FRAPPER = 0.075
 /** En disparaissant, il s'étire dans le sens de sa course, et s'aplatit un peu. */
 const [ALLONGE, APLATI] = [0.8, 0.12]
 /** Le milieu de son corps, au-dessus de ses pieds. */
@@ -30,6 +32,8 @@ export class EffetDuDash {
   private readonly filets: Filets
   private readonly mots: Mots
   private enCours = false
+  /** C'est celui d'un coup spécial. */
+  private bond = false
   private depuis = Infinity
   private apres = Infinity
   private vide = 0
@@ -47,6 +51,7 @@ export class EffetDuDash {
 
   reagir(evenement: Evenement, vue: Vue, regard: Regard): void {
     if (evenement.nom === 'dash') this.partir(vue, regard)
+    else if (evenement.nom === 'bond' && evenement.encre) this.partir(vue, null)
     else if (evenement.nom === 'retour') this.effacer()
   }
 
@@ -58,23 +63,25 @@ export class EffetDuDash {
     const fait = vue.faitDuTrait
     const { distance, duree } = reglages.pouvoirs
     const reste = ((trait.longueur - fait) * duree) / distance
-    if (this.enCours && vue.mouvement !== 'dash') this.arriver(vue)
+    if (this.enCours && vue.mouvement !== 'dash' && !vue.enBond) this.arriver(vue)
 
-    this.vide = approcher(this.vide, this.enCours && reste > FONDU ? 1 : 0, dt / FONDU)
+    this.vide = approcher(this.vide, this.enCours && reste > (this.bond ? AVANT_DE_FRAPPER : FONDU) ? 1 : 0, dt / FONDU)
     const { place } = this.perso
-    if (this.enCours && this.depuis < FONDU) place.position.set(trait.x, hauteurA(trait, 0), trait.z)
+    if (this.enCours && this.depuis < (this.bond ? FONDU / 2 : FONDU)) place.position.set(trait.x, hauteurA(trait, 0), trait.z)
     const plat = Math.cos(trait.pente) ** 2
     place.scale.set(1, 1 + melanger(ALLONGE, -APLATI, plat) * this.vide, 1 + melanger(-APLATI, ALLONGE, plat) * this.vide)
     uniformesFondu.uVide.value = this.vide
-    uniformesFondu.uNoirceur.value = this.enCours ? palier(0, FONDU / 2, this.depuis) : 1 - palier(ENCORE_NOIR, EN_COULEURS, this.apres)
+    uniformesFondu.uNoirceur.value = this.bond ? this.vide : this.enCours ? palier(0, FONDU / 2, this.depuis) : 1 - palier(ENCORE_NOIR, EN_COULEURS, this.apres)
 
     this.filets.avancer(this.enCours ? fait : trait.longueur, dt)
     this.mots.avancer(reglages.dessin.mots, dt)
   }
 
-  private partir({ trait }: Vue, regard: Regard): void {
+  /** `regard` : null, sans le mot. */
+  private partir({ trait }: Vue, regard: Regard | null): void {
     const { x, z, dx, dz, pente, longueur } = trait
     this.enCours = true
+    this.bond = regard === null
     this.depuis = 0
     this.sol = this.terrain.sol(x, z, 0.2, hauteurA(trait, 0) + 0.3)?.hauteur ?? -Infinity
     const sens = [dx * Math.cos(pente), Math.sin(pente), dz * Math.cos(pente)] as const
@@ -85,6 +92,7 @@ export class EffetDuDash {
     this.percer(depart, arrivee)
     this.percer(arrivee, depart)
 
+    if (!regard) return
     const devant = Math.min(MOT.devant, longueur)
     const { lacet, tangage } = regard
     const [sin, cos] = [Math.sin(lacet), Math.cos(lacet)]

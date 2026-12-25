@@ -7,6 +7,7 @@ import { LASSO } from './coups'
 import { peutLEcraser } from './ecrasement'
 import { dansCetteSituation } from './enchainement'
 import type { Mannequin } from './mannequin'
+import { peutTraverser } from './traversee'
 
 /** Il en faut un autre à cette distance, pour le lui jeter dessus. En mètres. */
 const [PRES, LOIN] = [2.6, 10]
@@ -88,7 +89,7 @@ export const frapper = (jeu: Jeu): string => (peutLeJeter(jeu) ? 'lasso' : peutL
 
 function peutLeJeter(jeu: Jeu): boolean {
   const { corps, combat, terrain } = jeu
-  if (combat.style !== 'normale' || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
+  if (combat.style !== 'normale' || peutTraverser(jeu) || !corps.auSol || !corps.peutSeRelever(terrain) || !combat.enchainement.fouetPret) return false
   const cible = combat.viser(jeu)
   if (!cible || !combat.enchainement.finit(cible, 'normale') || Math.hypot(cible.x - corps.x, cible.z - corps.z) > PRES) return false
   return dansCetteSituation(jeu, cible) === null && unAutre(jeu, cible) !== null && laPlaceDeTourner(jeu)

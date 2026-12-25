@@ -43,6 +43,7 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame ruee': new THREE.Vector3(1, 0, 0),
   'Fouet lame': new THREE.Vector3(-0.7, 0.8, 0),
   'Chute lame': new THREE.Vector3(1, 0, 0),
+  'Lame trait': new THREE.Vector3(0, -1, 0),
   'Lame estoc': new THREE.Vector3(1, 0, 0),
   'Lame remonte': new THREE.Vector3(-1, 0.2, 0),
   'Lame hachure': new THREE.Vector3(0.6, 0.8, 0),
@@ -191,7 +192,7 @@ export class Metamorphose {
   /** À appeler une fois sa pose et celles des mannequins choisies. */
   avancer(vue: Vue, gestes: Gestes, camera: Camera, dt: number): void {
     const { nom, place } = gestes.enCours
-    const disparu = vue.liquide || vue.mouvement === 'dash'
+    const disparu = vue.liquide || vue.mouvement === 'dash' || (vue.enBond && vue.forme !== 'lame')
     if (disparu) this.rentrer(vue.forme)
     const sort = this.montree === vue.forme && !gestes.mainsOccupees && !(nom === 'Lame pousse' && place < LAME_SORT) && !(nom === 'Tentacules poussent' && place < TENTACULES_SORTENT)
     if (sort && this.montree !== 'normale') this.jaillir(vue, camera, dt)

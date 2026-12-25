@@ -151,6 +151,13 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - En chute, à plus de 2,4 m du sol (`plonge`) : il s'arme 0,15 s, puis fond à 32 m/s sur celui d'en dessous. Le geste attend à .23 tant qu'il tombe. Une version par arme. Sans personne, il frappe quand même le sol. À plus de 7 m, ils ne se relèvent pas (choix de Claude).
   - Depuis un mur (14 m), en glissade (7 m), en course d'encre (12 m) : seulement au coup rapide, et s'il y a quelqu'un. Sinon, comme avant.
   - Corrigé au passage : depuis le quartier, il pouvait se hisser sur la fresque à travers la limite invisible (`chercherRebord`).
+- **Fait, à essayer par lui : les coups spéciaux** (« Traverser le groupe », choisi par lui le 25 décembre à 20 h 24 parmi trois idées). La garde et une touche de frappe, à 0,1 s près dans un sens ou dans l'autre (`demanderSpecial`, `combat.ts`).
+  - `traversee.ts` : qui, dans quel ordre, par où. Poings et tentacules vont au plus proche, de l'un à l'autre (`enFile`) ; la lame cherche le couloir où il y a le plus de monde (`enLigne`). Il s'arrête aux murs et aux bords.
+  - Un coup de `coups-speciaux.ts` a un `bond` : son temps d'armement, sa vitesse, sa hauteur, et s'il y va en encre. Les gestes : `animations_speciaux.py`.
+  - Les touchés sont figés dans leur réaction (`figer`), et tous lâchés au dernier coup (`lacherLesFiges`). Tout ce qui coupe la traversée doit passer par `finirLaTraversee`, sinon quelqu'un reste figé.
+  - Choix de Claude : deux gouttes d'encre, donc toute la réserve de départ ; ils se relèvent, comme après un contre, puisque l'encre revient seule ; il est intouchable pendant la traversée.
+  - À l'image (`dash.ts`), il redevient lui-même, en couleurs, 0,075 s avant chaque coup : tout en noir devant des ennemis noirs, on ne voyait pas ses gestes.
+  - Corrigé au passage : tombé juste sous un bord, il traversait le sol pour rejoindre celui d'en haut (`foncer`, `coup.ts`).
 - **Ensuite** : il veut approfondir le système de combat plus tard. Pistes : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
