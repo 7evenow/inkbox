@@ -10,7 +10,7 @@ import type { Mannequin } from './mannequin'
 const SUR_UN_MUR = ['course murale', 'grimpe', 'contre le mur', 'mur d’encre', 'suspendu', 'gouttière']
 const [LOIN_DU_MUR, LOIN_EN_GLISSANT, LOIN_EN_ENCRE] = [14, 7, 12]
 /** Libre en l'air, ou emporté par un pouvoir : de là, il peut se laisser tomber. */
-const EN_VOL = ['saut', 'second saut', 'chute', 'envol', 'planer', 'dash', 'fouet', 'propulsion', 'catapulte']
+const EN_VOL = ['saut', 'second saut', 'chute', 'envol', 'planer', 'dash', 'fouet', 'catapulte', 'propulsion', 'fusée']
 /** Il est au moins à cette hauteur, ne monte plus à cette vitesse, et trouve un sol avant cette profondeur : il peut plonger. */
 const [ASSEZ_HAUT, MONTE_ENCORE, SANS_FOND] = [2.4, 2.5, 60]
 /** Tombé d'aussi haut, il les achève. En mètres. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chercherUnBord } from '../src/simulation/pouvoirs/bord'
+import { PAS } from '../src/simulation/horloge'
 import type { Boite, Element } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
 import { Robot, terrainVague } from './robots'
@@ -66,7 +67,7 @@ describe('le fouet', () => {
     }
   })
 
-  it('Espace au bon moment le propulse, un peu avant comme juste après', () => {
+  it('Espace au bon moment le propulse droit devant, un peu avant comme juste après', () => {
     for (const reste of [0.36, 0.12, 0.03, null]) {
       const robot = devant(8, 0.55, immeuble(12, 9))
       const { corps, jeu } = robot
@@ -79,15 +80,66 @@ describe('le fouet', () => {
         jeu.demanderSaut()
       }
       robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'propulsion'), 1)
-      expect(corps.vitesse).toBeGreaterThan(16)
-      const depart = corps.y
-      robot.jusqua(() => corps.vy <= 0, 3)
-      expect(corps.y - depart).toBeGreaterThan(3.5)
+      expect(corps.vitesse).toBeGreaterThan(30)
+      expect(corps.vy).toBeLessThan(corps.vitesse / 4)
       expect([jeu.sautsEnLAir, jeu.jets]).toEqual([1, robot.reglages.planer.duree])
+      jeu.ordres.sautGarde = false
+      const [y, z] = [corps.y, corps.z]
+      let haut = 0
+      robot.jusqua(() => {
+        haut = Math.max(haut, corps.y - y)
+        return corps.y < y && corps.vy < 0
+      }, 3)
+      expect(haut).toBeLessThan(3)
+      expect(corps.z - z).toBeGreaterThan(26)
     }
   })
 
-  it('se décroche dès qu’il part : en vol, il saute, relance son fouet, ou va ailleurs', () => {
+  it('sans direction, la propulsion file là où le fouet l’emmenait ; sinon, là où il pousse', () => {
+    for (const [x, z] of [[0, 0], [1, 0], [-0.7, 0.7]] as const) {
+      const robot = devant(8, 0.55, immeuble(12, 9))
+      const { corps, jeu } = robot
+      fouetter(robot)
+      presserA(robot, 0.1)
+      jeu.diriger(x, z)
+      robot.jusqua(() => jeu.mouvement === 'fusée', 1)
+      const voulu = x === 0 && z === 0 ? 0 : Math.atan2(x, z)
+      expect(corps.direction).toBeCloseTo(voulu, 1)
+      expect(corps.vitesse).toBeGreaterThan(30)
+    }
+  })
+
+  it('ne s’enchaîne pas en martelant : une fois arrivé, il se reforme d’abord', () => {
+    const robot = devant(8, 0.35, immeuble(20, 6), { ...immeuble(70, 14), profondeur: 30, z: 85 })
+    const { corps, jeu } = robot
+    const departs: number[] = []
+    let temps = 0
+    robot.jusqua(() => {
+      jeu.diriger(0, 1)
+      jeu.regarder(0, 0.3)
+      jeu.demanderFouet()
+      if (jeu.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')) departs.push(temps)
+      temps += PAS
+      return departs.length > 1 || corps.z > 80
+    }, 8)
+    // Le premier vol dure plus d'une demi-seconde. Il ne repart qu'après, une fois le fouet reformé.
+    expect(departs[1]! - departs[0]!).toBeGreaterThan(0.5 + robot.reglages.grappins.attente)
+  })
+
+  it('pressé un peu trop tôt, il part dès qu’il est prêt ; bien trop tôt, il le dit', () => {
+    const { attente } = new Robot().reglages.grappins
+    for (const [avant, part] of [[0.25, true], [0.6, false]] as const) {
+      const robot = devant(0, 0.4, immeuble(12, 6))
+      const { jeu } = robot
+      jeu.depuisFouet = attente - avant
+      jeu.demanderFouet()
+      if (!part) expect(jeu.relever()).toContainEqual({ nom: 'fouet', genre: 'pas prête' })
+      robot.jouer(0.65)
+      expect(jeu.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')).toBe(part)
+    }
+  })
+
+  it('se décroche dès qu’il part : en vol, il saute, ou va ailleurs', () => {
     const envole = (): Robot => {
       const robot = devant(8, 0.35, immeuble(24, 10))
       fouetter(robot)
@@ -104,17 +156,13 @@ describe('le fouet', () => {
     saute.jusqua(() => saute.corps.auSol, 4)
     expect(saute.corps.y).toBeCloseTo(10, 2)
 
-    const relance = envole()
-    fouetter(relance)
-    partir(relance)
-
     const revient = envole()
     revient.jeu.diriger(0, -1)
     revient.jusqua(() => revient.jeu.mouvement !== 'catapulte', 0.1)
     revient.jusqua(() => revient.corps.vz < 0, 2)
   })
 
-  it('part d’un coup, comme un élastique, puis ralentit en montant en cloche', () => {
+  it('part d’un coup, comme un élastique, puis ralentit, à peine en cloche', () => {
     const robot = devant(0, 0.4, immeuble(20, 9))
     const { corps, jeu } = robot
     fouetter(robot)
@@ -129,7 +177,8 @@ describe('le fouet', () => {
       return jeu.mouvement !== 'catapulte' || jeu.fouet.reste < 0.02
     }, 3)
     expect(Math.hypot(corps.vitesse, corps.vy)).toBeLessThan(depart * 0.65)
-    expect(dessus).toBeGreaterThan(2)
+    expect(dessus).toBeGreaterThan(0.6)
+    expect(dessus).toBeLessThan(2)
   })
 
   it('E gardé au sol tend plus : il recule, puis part plus fort, et va plus loin', () => {
