@@ -30,6 +30,7 @@ Pour chaque relais (proposé) :
 - Le déplacement a tout ce qu'il lui faut : ne pas ajouter de pouvoir. Le rail reste à 28 m (« ça va »).
 - Le combat doit être grandiose, à la Devil May Cry, avec de gros finishes.
 - Plus tard : un deuxième perso, puis d'autres, et jouer à deux dans la même ville contre des vagues d'ennemis.
+- **Pas de version mobile pour l'instant** (25 décembre, 12 h 47) : « on perd du temps à faire la version mobile à chaque fois ». Une fois le jeu terminé, il décidera si elle est utile. Les boutons tactiles restent comme ils sont : ne plus en ajouter, ni les placer, ni les vérifier. On pense manette, clavier et souris.
 
 ## À faire maintenant
 
