@@ -51,7 +51,10 @@ export class CoupDeGrace {
     if (evenement.nom === 'finisher' || evenement.nom === 'finisher fini' || evenement.nom === 'retour') this.enScene = evenement.nom === 'finisher'
     if (evenement.nom === 'finisher' || evenement.nom === 'ralenti') {
       this.genre = evenement.nom === 'ralenti' ? 'scene' : 'entree'
-      if (evenement.nom === 'ralenti') this.scene = evenement
+      if (evenement.nom === 'ralenti') {
+        this.scene = evenement
+        Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
+      }
       this.arret = this.age = 0
       this.presse = false
     } else if (evenement.nom === 'coup de grâce') {
@@ -86,10 +89,15 @@ export class CoupDeGrace {
     camera.approcher(this.ou, (this.pres * combat.zoom) / 100)
   }
 
+  /** Une scène a figé le jeu : l'image n'est plus que de l'encre sur du papier. */
+  get dessine(): boolean {
+    return this.genre === 'scene' && this.scene.dessine === true && this.age < this.scene.tient
+  }
+
   /** À appeler une fois la caméra placée. */
   eclairer({ combat }: Reglages, camera: Camera, { eclair }: Rendu): void {
     const dessin = Math.floor(this.age / UN_DESSIN)
-    eclair.force = this.calme || dessin >= DESSINS[this.genre] ? 0 : combat.eclair / 100
+    eclair.force = this.calme || !(this.dessine || dessin < DESSINS[this.genre]) ? 0 : combat.eclair / 100
     if (eclair.force === 0) return
     const place = camera.situer(this.ou.x, this.ou.y, this.ou.z)
     Object.assign(eclair, { dessin, x: place?.x ?? 0.5, y: place ? 1 - place.y : 0.5 })

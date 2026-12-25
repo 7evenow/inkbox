@@ -76,6 +76,10 @@ export type NomDeCoup =
   | 'Final dragon'
   | 'Final voltige'
   | 'Final comete'
+  | 'Final tempete'
+  | 'Final couperet'
+  | 'Final broche'
+  | 'Final eclair'
   | 'Final helices'
   | 'Final embroche'
   | 'Final lune'
@@ -104,8 +108,8 @@ export type Effet =
   | { genre: 'fauche'; pousse: number; releve?: true }
   /** Coupé en deux. `angle` : 0 de haut en bas, 90 à plat, vu par le perso, en degrés. Ses moitiés s'écartent à `ecarte` m/s. */
   | { genre: 'fend'; angle: number; pousse: number; monte: number; ecarte: number }
-  /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. */
-  | { genre: 'tranche'; pousse: number }
+  /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. `apres` : après ce temps-là, en secondes. */
+  | { genre: 'tranche'; pousse: number; apres?: number }
 
 export interface Coup {
   readonly nom: NomDeCoup

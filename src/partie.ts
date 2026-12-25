@@ -161,7 +161,7 @@ export class Partie {
     rail.avancer(vue, gestes.mainDevant, dtJeu)
     jets.avancer(vue, camera.oeil.position, dtJeu)
     metamorphose.avancer(vue, gestes, camera, dtJeu)
-    coups.avancer(vue, camera.oeil, dtJeu)
+    coups.avancer(vue, camera.oeil, dtJeu, grace.dessine ? dt : dtJeu)
     esquive.avancer(vue, dtJeu)
     signe.avancer(vue, camera.oeil, dtJeu)
     manches.avancer(dtJeu)
@@ -171,7 +171,7 @@ export class Partie {
       son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
     }
     poussiere.avancer(vue, reglages, dtJeu)
-    gouttes.avancer(dtJeu)
+    gouttes.avancer(dtJeu, camera.oeil.position)
     son.suivre(vue, reglages)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)

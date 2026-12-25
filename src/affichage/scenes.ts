@@ -45,8 +45,30 @@ const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
     // Elle descend, puis tourne avec ses jambes.
     [[-9, plan(70, 2.3, 1.2, 0.6, 1.2, 50, 5)], [0.13, plan(96, 3, 0.6, 0.5, 1.3, 56, -6)], [0.61, plan(76, 4.3, 1.2, 0.4, 1.2, 58, 5, -18)]],
   ],
-  lame: [],
-  tentacules: [],
+  lame: [
+    // Elle se cale sur celui qui est suspendu, et tourne à contresens. Puis elle s'effondre au sol pour voir la lame tomber.
+    [
+      [-9, plan(58, 3, 0.8, 0.55, 1.3, 54, -5)],
+      [0.08, plan(104, 4.1, 0.4, 1, 1, 62, 6, -56, 0.6)],
+      [0.97, plan(42, 3.2, 0.5, 0.3, 1.1, 62, -9, -14, 0.66, 11)],
+      [1.25, plan(17, 3.8, 0.6, 0.4, 1.2, 66, 4, 0, 0, 18)],
+    ],
+    // Elle court à côté d'eux, plonge sous lui quand il le soulève, prend de la hauteur pour le tour, et retombe dans son dos.
+    [
+      [-9, plan(72, 2.7, 1, 0.55, 1.2, 52, -5)],
+      [0.04, plan(98, 3.3, 0.6, 0.5, 1.05, 62, 6, 0, 0, 9)],
+      [0.48, plan(76, 2.9, 0.3, 0.35, 1.4, 64, -8, -20, 0.25)],
+      [0.78, plan(60, 4, 2.1, 0.2, 1, 62, 5, -50)],
+      [1.18, plan(46, 3.2, 0.45, 0.55, 1.35, 64, -6, 0, 0, 16)],
+    ],
+    // Tout contre lui, au ras du sol. Puis elle tourne autour d'eux pendant que le temps est figé, et s'écarte pour les voir tous s'ouvrir.
+    [
+      [-9, plan(104, 2.1, 0.45, 0, 0.75, 52, -7, 10)],
+      [0.24, plan(66, 3.7, 0.8, 0.5, 1.1, 60, 7, 120, 0, 14)],
+      [0.36, plan(118, 4.6, 0.5, 0.45, 1, 62, -4, -20, 0, 10)],
+    ],
+  ],
+  tentacules: [[[-9, plan(60, 3, 1, 0.5, 1.2, 55)]], [[-9, plan(60, 3, 1, 0.5, 1.2, 55)]], [[-9, plan(60, 3, 1, 0.5, 1.2, 55)]]],
 }
 
 /** Le dernier coup porté, elle le regarde encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite derrière lui. */

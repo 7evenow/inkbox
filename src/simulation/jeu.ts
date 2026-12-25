@@ -6,6 +6,7 @@ import { chercherQuelquUn } from './combat/attraper'
 import { type Attaque, Combat } from './combat/combat'
 import type { NomDeCoup } from './combat/coups'
 import type { Forme } from './combat/formes'
+import type { Ralenti } from './combat/partition'
 import { Corps } from './corps'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
@@ -96,8 +97,8 @@ export type Evenement =
   | { nom: 'finisher prêt' }
   | { nom: 'finisher'; forme: Forme; laquelle: number; dx: number; dz: number }
   | { nom: 'finisher fini' }
-  /** Le temps ralentit un instant : à quelle part de sa vitesse, combien de temps, puis combien il met à en revenir. En secondes. */
-  | { nom: 'ralenti'; lent: number; tient: number; revient: number }
+  /** Le temps ralentit un instant, comme le dit la scène. Et où est la victime. */
+  | ({ nom: 'ralenti'; x: number; y: number; z: number } & Ralenti)
   /** Il en demande un, sans barre pleine ou sans personne à portée. */
   | { nom: 'finisher refusé' }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
@@ -118,7 +119,7 @@ export type Evenement =
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
   | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
-  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean }
   /** Celui que sa lame avait traversé s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */

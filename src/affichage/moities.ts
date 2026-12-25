@@ -7,8 +7,8 @@ import type { Rendu } from './rendu'
 const FREINE = 3.2
 /** Chacune bascule de son côté, de cet angle au plus, en radians, en ce temps, en secondes. Coupé à plat, le haut part en arrière. */
 const [BASCULE, EN] = [1.45, 0.75]
-/** Le haut glisse d'abord sur la coupe, puis tombe à cette allure, en m/s². */
-const TOMBE = 9
+/** Le haut glisse d'abord sur la coupe, puis tombe à cette allure, en m/s². Coupé en plein vol, il part d'abord vers le ciel, et tourne bien plus. */
+const [TOMBE, TOURNOIE] = [9, 3]
 
 /** Un mannequin que la lame a coupé en deux : lui, et son double. Chacun ne montre que sa moitié. */
 export class Moities {
@@ -34,7 +34,7 @@ export class Moities {
   }
 
   /** `perso` vient de prendre sa pose et sa place. `depuis` : temps depuis la coupe, en secondes. */
-  ouvrir(perso: Perso, { x, y, z, ecarte }: NonNullable<Mannequin['coupe']>, depuis: number): void {
+  ouvrir(perso: Perso, { x, y, z, ecarte, vole }: NonNullable<Mannequin['coupe']>, depuis: number): void {
     if (depuis < this.avant) {
       perso.place.updateMatrixWorld(true)
       this.ou.setFromMatrixPosition(perso.os('torse').matrixWorld).sub(perso.place.position)
@@ -48,12 +48,12 @@ export class Moities {
     uVide.value = perso.fondu.uVide.value
     uCoule.value = perso.fondu.uCoule.value
     const loin = (ecarte * (1 - Math.exp(-FREINE * depuis))) / FREINE
-    this.placer(perso, SENS.set(x, y, z), loin, depuis)
-    this.placer(this.double, SENS.set(-x, -y, -z), loin, depuis)
+    this.placer(perso, SENS.set(x, y, z), loin, vole, depuis)
+    this.placer(this.double, SENS.set(-x, -y, -z), loin, vole, depuis)
     this.double.place.updateMatrixWorld(true)
   }
 
-  private placer({ place, fondu }: Perso, sens: THREE.Vector3, loin: number, depuis: number): void {
+  private placer({ place, fondu }: Perso, sens: THREE.Vector3, loin: number, vole: boolean, depuis: number): void {
     // Coupé à plat, le haut part dans son dos, et le bas tombe à genoux, devant lui.
     const aPlat = Math.abs(sens.y)
     COTE.set(0, 0, sens.y > 0 ? -1 : 0.45).applyQuaternion(place.quaternion).multiplyScalar(aPlat)
@@ -61,13 +61,14 @@ export class Moities {
     COTE.z += sens.z
     COTE.setY(0).normalize()
     const part = Math.min(1, depuis / EN)
-    TOUR.setFromAxisAngle(AXE.set(COTE.z, 0, -COTE.x), BASCULE * part * part * (sens.y < -0.5 ? 0.5 : 1))
+    const enHaut = sens.y > 0.5
+    TOUR.setFromAxisAngle(AXE.set(COTE.z, 0, -COTE.x), BASCULE * (enHaut && vole ? part * TOURNOIE : part * part * (sens.y < -0.5 ? 0.5 : 1)))
     // Elle bascule autour de ses pieds, ou du bas de la coupe si elle est au-dessus.
-    PIVOT.copy(this.ou).multiplyScalar(sens.y > 0.5 ? 0.9 : 0)
+    PIVOT.copy(this.ou).multiplyScalar(enHaut ? 0.9 : 0)
     place.position.addScaledVector(COTE, loin).add(PIVOT)
     PIVOT.applyQuaternion(TOUR)
     place.position.sub(PIVOT)
-    if (sens.y > 0.5) place.position.y -= Math.min(this.ou.y * 0.9, (TOMBE * depuis * depuis) / 2)
+    if (enHaut) place.position.y += Math.max(-this.ou.y * 0.9, (vole ? loin : 0) - (TOMBE * depuis * depuis) / 2)
     place.quaternion.premultiply(TOUR)
     sens.applyQuaternion(TOUR)
     PIVOT.copy(this.ou).applyQuaternion(TOUR).add(place.position)

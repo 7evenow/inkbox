@@ -10,6 +10,8 @@ import { type Contact, type Geste, lire, lireLeGeste, type Partition, reprend, t
 
 /** Un mur les retient à cette distance. On le cherche à cette hauteur. En mètres. */
 const [EPAIS, POITRINE] = [0.4, 1]
+/** On cherche le bord du vide de proche en proche, tous les tant de mètres. */
+const SONDE = 0.4
 /** Un plafond doit laisser cette place au-dessus de leurs pieds, au plus haut de la scène. En mètres. */
 const DESSOUS = 2
 /** Plus bas que ça, il a les pieds par terre. En mètres. */
@@ -39,6 +41,8 @@ export interface Duo {
   rangDeLui: number
   /** Sous un plafond, tout ce qui est haut se tasse de cette part. */
   readonly tasse: number
+  /** La place libre devant la victime, en mètres : au-delà, un mur ou le vide les retient tous les deux. */
+  readonly devant: number
   /** De combien le perso penche, en avant et à sa gauche, en radians. */
   penche: number
   roulis: number
@@ -47,7 +51,8 @@ export interface Duo {
 }
 
 /** Les deux se placent, et l'horloge part. */
-export function preparer({ corps, terrain, reglages }: Jeu, partition: Partition, lui: Mannequin): Duo {
+export function preparer(jeu: Jeu, partition: Partition, lui: Mannequin): Duo {
+  const { corps, terrain, reglages } = jeu
   const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
   const loin = Math.hypot(ex, ez)
   const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
@@ -59,7 +64,21 @@ export function preparer({ corps, terrain, reglages }: Jeu, partition: Partition
     ...{ partition, lui, temps: -elan, elan, x: lui.x, y: lui.y, z: lui.z, dx, dz },
     depart: { x: corps.x, y: corps.y, z: corps.z, cap: corps.cap, capDeLui: lui.cap },
     ...{ contacts: 0, ralentis: 0, rang: -1, rangDeLui: -1, tasse: borner(place / plusHaut, 0.2, 1), penche: 0, roulis: 0, acheve: false },
+    devant: placeDevant(jeu, partition, lui, dx, dz),
   }
+}
+
+/** Jusqu'où ils peuvent aller droit devant, en mètres. */
+function placeDevant({ terrain }: Jeu, { moi, lui: role }: Partition, { x, y, z }: Mannequin, dx: number, dz: number): number {
+  const jusque = Math.max(...[...moi.sol, ...role.sol].map(([, [devant]]) => devant!))
+  if (jusque <= 0) return Infinity
+  const mur = terrain.rayon(x, y + POITRINE, z, dx, 0, dz, jusque + EPAIS)
+  const libre = mur ? Math.max(0, mur.distance - EPAIS) : Infinity
+  for (let loin = 0; loin < Math.min(jusque, libre); loin += SONDE) {
+    const sol = terrain.sol(x + dx * loin, z + dz * loin, RAYON_PIEDS, y + MARCHE)
+    if (!sol || sol.hauteur < y - 2 * MARCHE) return Math.max(0, loin - SONDE)
+  }
+  return libre
 }
 
 /** Un finisher : une scène réglée à deux. Rien ne l'arrête jusqu'au coup qui achève ; ensuite, il en sort comme il veut. */
@@ -111,7 +130,7 @@ export const duo: Mouvement = {
     const [quand, ralenti] = scene.partition.ralentis?.[scene.ralentis] ?? [Infinity, null]
     if (ralenti && scene.temps >= quand) {
       scene.ralentis++
-      jeu.signaler({ nom: 'ralenti', ...ralenti })
+      jeu.signaler({ nom: 'ralenti', ...ralenti, x: scene.lui.x, y: scene.lui.y + POITRINE, z: scene.lui.z })
     }
     const contact = scene.partition.contacts[scene.contacts]
     if (contact && scene.temps >= contact.quand) toucher(jeu, scene, contact)
@@ -130,9 +149,11 @@ function sortir({ corps, ordres, reglages }: Jeu): string {
   return 'course'
 }
 
-/** De la scène à la ville : un point du sol, retenu par les murs. Null s'il n'y a rien dessous. */
-function ouEst({ terrain }: Jeu, { x, y, z, dx, dz }: Duo, [devant, gauche]: readonly number[]): { x: number; z: number; sol: Sol } | null {
-  const [ex, ez] = [dx * devant! + dz * gauche!, dz * devant! - dx * gauche!]
+/** De la scène à la ville : un point du sol, retenu par les murs. Null s'il n'y a rien dessous. Quand le premier des deux est contre un mur, l'autre garde sa distance. */
+function ouEst({ terrain }: Jeu, scene: Duo, [voulu, gauche]: readonly number[]): { x: number; z: number; sol: Sol } | null {
+  const { x, y, z, dx, dz, temps, partition: { moi, lui } } = scene
+  const devant = voulu! - Math.max(0, Math.max(lire(moi.sol, temps)[0]!, lire(lui.sol, temps)[0]!) - scene.devant)
+  const [ex, ez] = [dx * devant + dz * gauche!, dz * devant - dx * gauche!]
   const loin = Math.hypot(ex, ez)
   const mur = loin > 0.05 ? terrain.rayon(x, y + POITRINE, z, ex / loin, 0, ez / loin, loin + EPAIS) : null
   const part = mur ? Math.max(0, mur.distance - EPAIS) / loin : 1
@@ -247,6 +268,6 @@ function emporter(jeu: Jeu, milieu: { x: number; y: number; z: number }, rayon: 
     const loin = Math.hypot(ex, ez) || 1
     if (autre === lui || !autre.surSesPieds || loin > rayon || Math.abs(autre.y - jeu.corps.y) > 3.5) continue
     autre.recevoir(effet, ex / loin, ez / loin, arret, reglages.combat.suspension)
-    jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin })
+    jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin, net: effet.genre === 'tranche' })
   }
 }

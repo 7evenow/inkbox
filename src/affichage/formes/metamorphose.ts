@@ -53,6 +53,10 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame plongeon': new THREE.Vector3(1, 0, 0),
   'Riposte croissant': new THREE.Vector3(-1, 0, 0),
   'Riposte cercle': new THREE.Vector3(0, -1, 0),
+  'Final tempete': new THREE.Vector3(0, 1, 0),
+  'Final couperet': new THREE.Vector3(1, 0, 0),
+  'Final broche': new THREE.Vector3(0, 1, 0),
+  'Final eclair': new THREE.Vector3(0, -1, 0),
   'Final embroche': new THREE.Vector3(-1, 0, 0),
   'Final lune': new THREE.Vector3(-1, 0, 0),
   'Final iai': new THREE.Vector3(0, -1, 0),
@@ -77,8 +81,8 @@ const GONFLE = { peu_a_peu: 0.72, raideur: 330, frein: 17, garde: 0.24 }
 /** Dans cette charge, son arme est plantée dans le sol : l'encre y descend. Dans celle-là, il ne tient qu'à elle : rien n'y monte. */
 const PLANTEE: NomDeCharge = 'Charge geyser'
 const TENDUE: NomDeCharge = 'Charge fronde'
-/** Ce coup-là fend le sol en deux devant lui. Celui-là y laisse l'empreinte d'une main. */
-const FEND: NomDeCoup = 'Lame guillotine'
+/** Ces coups-là fendent le sol en deux devant lui, à cette touche. Celui-là y laisse l'empreinte d'une main. */
+const FENDENT: Partial<Record<NomDeCoup, number>> = { 'Lame guillotine': 0, 'Final couperet': 1 }
 const ECRASE: NomDeCoup = 'Paume'
 /** Ce coup-là le lance comme une pierre. */
 const LANCE: NomDeCoup = 'Fronde'
@@ -148,7 +152,7 @@ export class Metamorphose {
     else if (evenement.nom === 'lâché') this.lance = evenement.coup === LANCE
     else if (evenement.nom === 'sol fendu') this.fendu = this.ecrase = true
     else if (evenement.nom === 'touché' || evenement.nom === 'paré') {
-      this.fendu ||= evenement.coup === FEND
+      this.fendu ||= FENDENT[evenement.coup] === (evenement.nom === 'touché' ? evenement.rang : 0)
       this.ecrase ||= evenement.coup === ECRASE
     }
     else if (evenement.nom === 'retour') this.effacer()
@@ -239,7 +243,7 @@ export class Metamorphose {
   /** Sa lame s'est abattue jusque dans le sol : il s'ouvre en deux devant lui. */
   private fendre(vue: Vue): void {
     this.fendu = false
-    if (vue.frappe.nom === FEND) this.ondes.fendre(vue)
+    if (vue.frappe.nom in FENDENT) this.ondes.fendre(vue)
   }
 
   /** Sa main géante s'est abattue : l'encre gicle tout autour, et le sol en garde l'empreinte. */

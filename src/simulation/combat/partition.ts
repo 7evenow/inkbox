@@ -21,11 +21,12 @@ export interface Role<Nom extends string = string> {
   readonly bascule?: readonly Etape[]
 }
 
-/** Le temps ralentit : à quelle part de sa vitesse, combien de temps, et combien il met à en revenir. En secondes. */
+/** Le temps ralentit : à quelle part de sa vitesse, combien de temps, et combien il met à en revenir. En secondes. `dessine` : l'image n'est plus que de l'encre sur du papier, tant qu'il tient. */
 export interface Ralenti {
   readonly lent: number
   readonly tient: number
   readonly revient: number
+  readonly dessine?: true
 }
 
 /** Un temps fort : quelque chose touche. */

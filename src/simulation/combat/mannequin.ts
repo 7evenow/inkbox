@@ -130,7 +130,8 @@ export class Mannequin {
   /** Le temps que met son coup à partir, et s'il porte à ce pas. */
   prepare = 0
   tape = false
-  /** Tranché, il s'ouvre à ce pas. */
+  /** Tranché, il s'ouvre après ce temps-là, et à ce pas. */
+  private ouvreApres = TRANCHE
   ouvre = false
   /** Défait contre un mur : il se défait dans cette pose. */
   contreUnMur = false
@@ -153,8 +154,8 @@ export class Mannequin {
   roulis = 0
   geste = ''
   placeDuGeste = 0
-  /** Coupé en deux : vers où part sa première moitié, de longueur 1, et à quelle vitesse. L'autre part à l'opposé. */
-  coupe: { x: number; y: number; z: number; ecarte: number } | null = null
+  /** Coupé en deux : vers où part sa première moitié, de longueur 1, et à quelle vitesse. L'autre part à l'opposé. `vole` : il était en l'air. */
+  coupe: { x: number; y: number; z: number; ecarte: number; vole: boolean } | null = null
   /** Suspendu : à cette hauteur, et pendant ce temps. */
   private hauteur = 0
   private reste = 0
@@ -274,7 +275,10 @@ export class Mannequin {
       return this.passer('encaisse')
     }
     if (effet.genre === 'fauche') return this.passer('fauché')
-    if (effet.genre === 'tranche') return this.passer('tranché')
+    if (effet.genre === 'tranche') {
+      this.ouvreApres = effet.apres ?? TRANCHE
+      return this.passer('tranché')
+    }
     if (effet.genre === 'fend') return this.seFendre(effet, dx, dz)
     this.plie = effet.plie
     if (effet.genre === 'projette') {
@@ -291,7 +295,7 @@ export class Mannequin {
     const [sin, cos] = [Math.sin(enRadians(angle)), Math.cos(enRadians(angle))]
     this.vy = monte
     this.passer('fendu')
-    this.coupe = { x: dz * cos, y: sin, z: -dx * cos, ecarte }
+    this.coupe = { x: dz * cos, y: sin, z: -dx * cos, ecarte, vole: monte > 0 }
   }
 
   /** Le fouet le lâche à toute vitesse. */
@@ -369,7 +373,7 @@ export class Mannequin {
         this.freiner(dt)
         this.glisser(terrain, dt)
         this.suivreLeSol(terrain)
-        if (this.etat === 'tranché' && this.depuis >= TRANCHE) {
+        if (this.etat === 'tranché' && this.depuis >= this.ouvreApres) {
           this.recevoir(S_OUVRE, -Math.sin(this.cap), -Math.cos(this.cap), SILENCE, 0)
           this.ouvre = true
         }

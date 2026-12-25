@@ -56,6 +56,7 @@ const GESTES: Readonly<Record<string, number>> = {
   Fauche: 0.06,
   Plaque: CHOC,
   'Encaisse coupe': CHOC,
+  Embroche: CHOC,
   Revient: 0,
   ...Object.fromEntries(ATTAQUES.map((nom) => [nom, 0.12])),
   ...Object.fromEntries(Object.values(VOLS).map((nom) => [nom, 0.06])),
