@@ -38,6 +38,8 @@ const DUREE_DE_GERBE = 0.34
 const POITRINE = 1.15
 /** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
+/** Écrasé à moins de cette distance de lui, un mannequin est sous ses pieds. En mètres. */
+const SOUS_SES_PIEDS = 0.8
 /** Sa lame laisse un trait au moins aussi large. Le fendoir s'enfonce dans le sol. */
 const [LARGE_COMME_LA_LAME, DANS_LE_SOL] = [1.8, 'Lame fendoir'] as const
 /** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
@@ -92,6 +94,11 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Mitraille: { membre: 'forme', cote: 'GD', trait: [0.1, 0.62], large: 0.2, sens: [0, 0.15, 1] },
   Pique: { membre: 'forme', cote: 'D', trait: [0.25, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   Ciseaux: { membre: 'forme', cote: 'GD', trait: [0.27, 0.5], large: 0.4, sens: [0, 0.2, 1] },
+  // Ce sont les pieux qui frappent : voir `Pieux`.
+  Pieux: { membre: 'forme', cote: 'GD', trait: [0.15, 0.25], large: 0.4, sens: [0, 1, 0.1] },
+  Couronne: { membre: 'forme', cote: 'GD', trait: [0.28, 0.39], large: 0.4, sens: [0, 1, 0.1] },
+  Harpon: { membre: 'pied', cote: 'D', trait: [0.37, 0.54], large: 0.9, sens: [0, 0.2, 1] },
+  Echasses: { membre: 'pied', cote: 'GD', trait: [0.4, 0.54], large: 0.6, sens: [0, -1, 0.1] },
   Toupie: { membre: 'forme', cote: 'GD', trait: [0.2, 0.7], large: 0.4, sens: [0.9, 0.4, 0.4] },
   'Air fouet': { membre: 'forme', cote: 'D', trait: [0.24, 0.5], large: 0.4, sens: [0, -0.4, 1] },
   'Air ciseaux': { membre: 'forme', cote: 'GD', trait: [0.28, 0.56], large: 0.4, sens: [0, 0.4, 1] },
@@ -193,7 +200,9 @@ export class EffetDesCoups {
         const fort = mur || choc > 14
         const ou = OU.set(ici.x, ici.y + (mur ? 0.9 : 0.02), ici.z)
         // Le mur garde la tache, et l'encre en jaillit.
-        this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1)
+        // S'il est debout dessus, elle reste basse : elle ne doit pas le cacher.
+        const dessus = !mur && Math.hypot(ici.x - x, ici.z - z) < SOUS_SES_PIEDS
+        this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
         if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
         else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
         this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], 4, 22, ici.y)
@@ -295,11 +304,11 @@ export class EffetDesCoups {
     if (plein) this.gouttes.eclater([BOUT.x, sol + 0.1, BOUT.z], EN_L_AIR, 7, 20, sol)
   }
 
-  private jaillir(ou: THREE.Vector3, sens: THREE.Vector3, taille: number, duree?: number): void {
+  private jaillir(ou: THREE.Vector3, sens: THREE.Vector3, taille: number, duree?: number, aplati?: number): void {
     const gerbe = this.gerbes[this.gerbe]!
     this.gerbe = (this.gerbe + 1) % GERBES
     gerbe.ou.copy(ou)
-    gerbe.eclat.jaillir(sens, taille, duree)
+    gerbe.eclat.jaillir(sens, taille, duree, aplati)
   }
 }
 

@@ -42,6 +42,8 @@ export interface Frappe {
   dz: number
   /** La hauteur d'où il est parti, puis celle où il a touché. */
   y: number
+  /** Là où son tentacule a accroché sa cible. */
+  depuis: { x: number; y: number; z: number }
   /** À quelle distance de sa cible il doit être quand ça touche, en mètres. */
   distance: number
   /** Le temps qu'il met à l'atteindre, et où en est son geste, de 0 à 1. */
@@ -63,7 +65,7 @@ export interface Frappe {
 
 /** Un coup qui part. Ce qui n'est pas précisé commence à zéro. */
 export const nouvelleFrappe = (choix: Partial<Frappe>): Frappe => ({
-  ...{ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, distance: 0, approche: 0, porte: false },
+  ...{ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, depuis: { x: 0, y: 0, z: 0 }, distance: 0, approche: 0, porte: false },
   ...{ place: 0, touche: false, pare: false, arret: 0, charge: 0, encore: 0, lie: false },
   ...choix,
 })

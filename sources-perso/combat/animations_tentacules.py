@@ -11,6 +11,7 @@ from animations_formes import GARDE_TENTACULES
 # Où chaque coup touche, de 0 à 1 dans son animation. À garder d'accord avec coups-formes.ts. « Mitraille » : le premier de ses cinq coups.
 # « Attrape » : quand il écrase au sol celui qu'il a saisi.
 IMPACT = {"Fouette": .31, "Fouette revers": .3, "Claque": .38, "Mitraille": .16, "Ciseaux": .36, "Pique": .3, "Toupie": .4, "Attrape": .64,
+          "Pieux": .36, "Couronne": .4, "Harpon": .46, "Echasses": .48,
           "Air fouet": .36, "Air ciseaux": .4, "Massue": .48}
 
 # Enroulé vers sa gauche, le bras gauche déjà loin derrière lui : la fin du fouet, et l'élan du retour
@@ -142,7 +143,68 @@ def clips():
         (.83, plus(g, bassin=[12, 0, 722], depl=[0, 20, -92], torse=[8, 0, 0], tete=[-14, 0, 0], bras=[-10, 16, 0], pasG=[10, 60, 0], pasD=[10, -50, 0])),
         (1, tourne(g, 720))], vent=9)
 
-    # Attrapé : le bras droit l'accroche, il s'assoit sur ses appuis pour l'arracher, saute avec lui, cambré, et l'abat de tout son poids
+    # Pour finir, les pieux : dressé sur la pointe des pieds, les deux bras au ciel, il les plante dans le sol devant lui. Ils ressortent plus loin, sous l'autre
+    dresse = pose(depl=[0, 10, 4], bassin=[-12], dos=[-12], torse=[-22], tete=[12], poing=-.3, pasG=[96, 120, 102], planteG=[32, 10, 0], pasD=[98, -90, 106], planteD=[36, 22, 0], bras=[-196, 22, 0], coude=12, epaule=[-6, 28])
+    plante = pose(depl=[0, 130, -284], bassin=[54], dos=[20], torse=[26], tete=[-70], poing=.6, pasG=[112, 250, 68], planteG=[0, 18, 0], pasD=[102, -110, 118], planteD=[50, 24, 0], bras=[-108, 10, 0], coude=4, epaule=[30, -4])
+    ajout("Pieux", .88, [
+        (0, g),
+        (.19, dresse),
+        (.24, plus(dresse, depl=[0, 40, -60], bassin=[24], torse=[10], tete=[-34], bras=[20, -4, 0], coude=-6)),
+        (.31, plante),
+        (.36, plus(plante, depl=[0, 8, -14], bassin=[5], torse=[4], tete=[-8])),
+        (.52, plus(plante, depl=[0, 2, -2], bassin=[1], tete=[-2])),
+        (.66, pose(depl=[0, 60, -120], bassin=[-8], dos=[-8], torse=[-18], tete=[10], poing=-.3, pasG=[108, 240, 68], planteG=[0, 18, 0], pasD=[102, -80, 84], planteD=[18, 26, 0], bras=[-150, 56, 0], coude=16, epaule=[-6, 24])),
+        (1, plus(g, depl=[0, 90, 0], pasG=[0, 90, 0], pasD=[0, 90, 0]))], vent=8)
+
+    # Entouré, la couronne : il bondit, cambré, et retombe les deux poings dans le sol. Les pieux sortent tout autour de lui
+    haut = pose(LIBRE, depl=[0, 10, 340], bassin=[-20], dos=[-14], torse=[-26], tete=[16], poing=-.4, bras=[-190, 40, 0], coude=16, epaule=[-6, 26], cuisseG=[-34, 14, 0], genouG=112, piedG=[40], cuisseD=[18, 14, 0], genouD=100, piedD=[50])
+    plaque = pose(depl=[0, 30, -304], bassin=[50], dos=[20], torse=[24], tete=[-50], poing=1, pasG=[196, 90, 68], planteG=[0, 40, 0], pasD=[196, -70, 76], planteD=[12, 44, 0], bras=[-96, 24, 0], coude=6, epaule=[30, -6])
+    ajout("Couronne", 1.04, [
+        (0, g),
+        (.16, pose(depl=[0, -10, -232], bassin=[36], dos=[14], torse=[16], tete=[-46], poing=.4, pasG=[104, 70, 68], planteG=[0, 18, 0], pasD=[104, -70, 72], planteD=[6, 26, 0], bras=[58, 40, 0], coude=20)),
+        (.26, haut),
+        (.33, plus(haut, depl=[0, 6, 16], bassin=[12], tete=[-18], cuisse=[-16, 0, 0])),
+        (.4, plaque),
+        (.5, plus(plaque, depl=[0, 0, -12], bassin=[4], torse=[4])),
+        (.62, plaque),
+        (.77, pose(depl=[0, 10, -130], bassin=[-6], dos=[-8], torse=[-18], tete=[8], poing=-.4, pasG=[170, 80, 68], planteG=[0, 30, 0], pasD=[170, -60, 72], planteD=[6, 36, 0], bras=[-70, 108, 0], coude=10, epaule=[-8, 22])),
+        (1, g)], vent=8)
+
+    # Le harpon : le bras droit l'accroche, il se vrille en arrière pour l'arracher du sol, et sa ruade le cueille en plein vol
+    lance = pose(depl=[10, 150, -150], bassin=[32, 0, 26], dos=[6, 0, 8], torse=[10, 0, 22], tete=[-40, 0, -48], poing=-.5, pasG=[92, 290, 68], planteG=[0, 6, 0], pasD=[92, -150, 104], planteD=[38, 26, 0],
+                 brasD=[-118, 8, 0], coudeD=2, epauleD=[28, 4], brasG=[52, 44, 0], coudeG=16)
+    ruade = pose(caleD=0, depl=[0, 130, -74], bassin=[64, 0, -184], dos=[0, 0, -2], torse=[-6, 0, -12], tete=[-34, 0, -58], poing=.8, pasG=[10, 90, 88], planteG=[22, -178, 0], planteD=[0, 180, 0], cuisseD=[34, 6, 0], genouD=2, piedD=[-24],
+                 brasD=[14, 56, 0], coudeD=40, brasG=[-76, 44, 0], coudeG=36)
+    ajout("Harpon", .92, [
+        (0, g),
+        (.19, pose(depl=[-16, -50, -150], bassin=[12, 0, -36], dos=[0, 0, -8], torse=[-4, 0, -22], tete=[-14, 0, 60], poing=.4, pasG=[96, 130, 82], planteG=[-8, 0, 0], pasD=[98, -130, 68], planteD=[0, 50, 0], brasD=[52, 70, 0], coudeD=30, epauleD=[-14, 10], brasG=[-50, 20, 0], coudeG=40)),
+        (.26, lance),
+        (.3, plus(lance, depl=[0, -10, -6], bassin=[2, 0, -4], brasD=[6, 0, 0], coudeD=6)),
+        (.36, pose(depl=[-16, 0, -196], bassin=[10, 0, -72], dos=[6, 0, -10], torse=[10, 0, -34], tete=[-18, 0, 96], poing=1, pasG=[40, 170, 68], planteG=[0, -60, 0], pasD=[104, -110, 88], planteD=[20, 66, 0], brasD=[-24, 40, 0], coudeD=100, epauleD=[-18, 8], brasG=[-74, 20, 0], coudeG=50)),
+        (.415, pose(caleD=0, depl=[0, 90, -104], bassin=[40, 0, -158], dos=[6, 0, -4], torse=[8, 0, -10], tete=[-20, 0, -58], poing=1, pasG=[14, 100, 74], planteG=[6, -150, 0], planteD=[0, 150, 0], cuisseD=[-76, 8, 0], genouD=122, piedD=[-10],
+                   brasD=[-40, 36, 0], coudeD=100, brasG=[-56, 36, 0], coudeG=80)),
+        (.46, ruade),
+        (.56, plus(ruade, depl=[0, 12, -8], bassin=[4, 0, -6], cuisseD=[5, 0, 0])),
+        (.7, pose(depl=[0, 130, -140], bassin=[20, 0, -292], dos=[8], torse=[10, 0, -10], tete=[-28, 0, -34], poing=.4, pasG=[70, 60, 78], planteG=[10, -310, 0], pasD=[84, 200, 70], planteD=[2, 300, 0], brasD=[-20, 60, 0], coudeD=40, brasG=[10, 60, 0], coudeG=30)),
+        (1, plus(tourne(g, -360), depl=[0, 120, 0], pasG=[0, 120, 0], pasD=[0, 120, 0], planteG=[0, -360, 0], planteD=[0, 360, 0]))], vent=8)
+
+    # Les échasses : ses deux bras se plantent dans le sol et le soulèvent. De là-haut il se laisse tomber sur l'autre, à pieds joints
+    perche = pose(LIBRE, depl=[0, 40, 1120], bassin=[12], dos=[4], torse=[4], tete=[-40], poing=.4, bras=[-14, 42, 0], coude=4, epaule=[0, 34], cuisseG=[-94, 12, 0], genouG=112, piedG=[30], cuisseD=[-46, 12, 0], genouD=100, piedD=[44])
+    tombe = pose(LIBRE, depl=[0, 190, 600], bassin=[-16], dos=[8], torse=[10], tete=[-24], poing=1, bras=[-158, 48, 0], coude=22, epaule=[0, 28], cuisse=[-26, 5, 0], genou=20, pied=[-10])
+    ecrase = pose(depl=[0, 200, -284], bassin=[44], dos=[18], torse=[20], tete=[-62], poing=.4, pasG=[96, 230, 68], planteG=[0, 24, 0], pasD=[96, 170, 68], planteD=[0, 26, 0], bras=[-40, 74, 0], coude=16, epaule=[14, 6])
+    ajout("Echasses", .96, [
+        (0, g),
+        (.2, pose(depl=[0, 10, -226], bassin=[32], dos=[12], torse=[12], tete=[-40], poing=.3, pasG=[92, 60, 68], planteG=[0, 14, 0], pasD=[92, -50, 72], planteD=[6, 22, 0], bras=[-34, 62, 0], coude=12, epaule=[12, -8])),
+        (.265, plus(perche, depl=[0, -30, -560], bassin=[4], cuisse=[52, 0, 0], genou=-70)),
+        (.34, perche),
+        (.41, plus(perche, depl=[0, 80, 70], bassin=[10], torse=[10], cuisseG=[-20, 0, 0], genouG=14, cuisseD=[-66, 0, 0], genouD=26, bras=[-90, 20, 0], coude=20)),
+        (.48, tombe),
+        (.55, ecrase),
+        (.64, plus(ecrase, depl=[0, 2, -16], bassin=[6], torse=[4], bras=[14, 6, 0])),
+        (.78, plus(ecrase, depl=[0, -4, 60], bassin=[-12], tete=[12], bras=[10, 0, 0])),
+        (1, plus(g, depl=[0, 160, 0], pasG=[0, 160, 0], pasD=[0, 160, 0]))], vent=9)
+
+    # Touche gardée : le bras droit l'accroche, il s'assoit sur ses appuis pour l'arracher, saute avec lui, cambré, et l'abat de tout son poids
     jette = pose(depl=[10, 150, -150], bassin=[32, 0, 26], dos=[6, 0, 8], torse=[10, 0, 22], tete=[-40, 0, -48], poing=-.5, pasG=[92, 290, 68], planteG=[0, 6, 0], pasD=[92, -150, 104], planteD=[38, 26, 0],
                  brasD=[-118, 8, 0], coudeD=2, epauleD=[28, 4], brasG=[52, 44, 0], coudeG=16)
     tire = pose(depl=[-20, -110, -226], bassin=[2, 0, -34], dos=[4, 0, -6], torse=[8, 0, -26], tete=[-16, 0, 56], poing=1, pasG=[104, 170, 80], planteG=[-10, 14, 0], pasD=[112, -90, 68], planteD=[0, 50, 0],

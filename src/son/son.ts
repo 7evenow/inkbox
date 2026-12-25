@@ -13,7 +13,9 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque']
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses']
+/** Ceux-là crèvent le sol. */
+const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
 const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
 const AU_TENTACULE: readonly string[] = TOUS_AUX_TENTACULES.map(({ nom }) => nom)
 
@@ -159,6 +161,11 @@ export class Son {
         // La lame tranche net. Le bout du fouet claque avant le choc.
         if (A_LA_LAME.includes(coup)) atelier.souffle({ de: 6200, vers: 2400, duree: 0.09, force: 0.8, finesse: 1.2 })
         if (AU_TENTACULE.includes(coup)) atelier.souffle({ de: 4200, vers: 1400, duree: 0.045, force: 1, finesse: 0.7 })
+        // Le sol gronde, et les pieux fusent l'un après l'autre.
+        if (SOUS_LE_SOL.includes(coup)) {
+          atelier.note({ de: 74, vers: 32, duree: 0.45, force: 0.6 })
+          for (let i = 0; i < 4; i++) atelier.souffle({ de: 700, vers: atelier.entre(3600, 5600), duree: 0.08, force: 0.7, finesse: 1.3, retard: 0.022 * i })
+        }
         atelier.note({ de: fort ? 170 : 220, vers: fort ? 38 : 70, duree: fort ? 0.24 : 0.1, force: fort ? 0.55 : 0.36 })
         atelier.souffle({ de: atelier.entre(2600, 3400), vers: 700, duree: fort ? 0.09 : 0.06, force: fort ? 1 : 0.8, finesse: 0.7 })
         atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })

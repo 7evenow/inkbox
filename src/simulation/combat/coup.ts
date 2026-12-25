@@ -1,4 +1,4 @@
-import { angleCourt, approcher, borner, palier } from '../../commun/maths'
+import { angleCourt, approcher, borner, melanger, palier } from '../../commun/maths'
 import { MARCHE, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
@@ -25,7 +25,9 @@ const MONTE = 2.1
 /** L'appui : il pousse des deux pieds et repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Lame eclair', 'Toupie']
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses']
+/** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
+const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
 /** Il enchaîne si le coup d'avant a fini il y a moins de ce temps, en secondes. */
@@ -77,8 +79,11 @@ export const coup: Mouvement = {
     jeu.signaler({ nom: 'coup', coup: choisi.nom })
   },
 
-  finir({ combat }) {
-    if (combat.frappe.cible) combat.frappe.cible.vise = false
+  finir({ combat, terrain, reglages }) {
+    const { cible } = combat.frappe
+    if (cible) cible.vise = false
+    // Interrompu pendant qu'il l'amène à lui, il le lâche.
+    if (cible?.etat === 'tenu') cible.poser(terrain, reglages.combat.suspension)
     combat.enchainement.depuis = 0
   },
 
@@ -101,7 +106,8 @@ export const coup: Mouvement = {
       frappe.place = Math.min(touche, avant + (touche * dt) / frappe.approche)
       jeu.tournerVers(frappe.dx, frappe.dz, dt * (PIVOT / 18))
       const choc = cible ? null : porter(jeu, dt)
-      if (cible) foncer(jeu, cible, avant, dt)
+      if (cible && geste.accroche) amener(jeu, cible, geste.accroche, dt)
+      else if (cible) foncer(jeu, cible, avant, dt)
       if (choc !== null) return seRecevoir(jeu, choc)
       if (frappe.place >= touche - 1e-6) toucher(jeu)
       return null
@@ -173,6 +179,22 @@ function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   const pas = Math.min(part, (reglages.combat.elan * POINTE * dt) / (Math.hypot(ex, ey, ez) || 1))
   corps.porter(x + ex * pas, y + ey * pas, z + ez * pas, dt)
   corps.sortirDesMurs(terrain)
+}
+
+/** Son tentacule l'a accrochée : elle vole jusqu'à lui, de plus en plus vite, et arrive pile quand son coup part. */
+function amener({ corps, terrain, combat: { frappe } }: Jeu, cible: Mannequin, accroche: number, dt: number): void {
+  const { place, coup: { touche }, dx, dz, distance } = frappe
+  corps.filer(corps.direction, 0)
+  if (corps.auSol) corps.suivreLeSol(terrain, dt)
+  if (place < accroche) {
+    frappe.depuis = { x: cible.x, y: cible.y, z: cible.z }
+    return
+  }
+  const { x, y, z } = frappe.depuis
+  const part = (place - accroche) / (touche - accroche)
+  const vient = part ** TIRE
+  cible.porter(melanger(x, corps.x + dx * distance, vient), melanger(y, corps.y, vient) + ARRACHE * Math.sin(Math.PI * part), melanger(z, corps.z + dz * distance, vient), dt)
+  cible.cap = Math.atan2(-dx, -dz)
 }
 
 /** Elle est trop loin pour que son coup porte. */

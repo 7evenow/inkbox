@@ -37,6 +37,10 @@ export type NomDeCoup =
   | 'Pique'
   | 'Ciseaux'
   | 'Toupie'
+  | 'Pieux'
+  | 'Couronne'
+  | 'Harpon'
+  | 'Echasses'
   | 'Air fouet'
   | 'Air ciseaux'
   | 'Massue'
@@ -73,6 +77,8 @@ export interface Coup {
   readonly dessus: number
   /** Il ne s'élance qu'à cette part de sa préparation. Avant, il ne bouge pas. */
   readonly attend?: number
+  /** Il ne va pas à elle : son tentacule l'accroche à cette part du geste, et l'amène à lui juste quand il frappe. */
+  readonly accroche?: number
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean

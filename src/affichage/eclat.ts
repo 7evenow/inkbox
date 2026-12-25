@@ -21,6 +21,7 @@ export class Eclat {
   private readonly coups: { angle: number; ouvert: number; haut: number; penche: number; retard: number }[]
   private age = Infinity
   private taille = 1
+  private aplati = 1
   private duree = DUREE
   /** La direction dans laquelle elle jaillit, et les deux autres : elle s'ouvre autour. */
   private readonly haut = new THREE.Vector3(0, 1, 0)
@@ -54,11 +55,12 @@ export class Eclat {
     peindreEnGerbe(rendu, this.forme, this.uniformes)
   }
 
-  /** `sens` : la direction du choc. Vers le haut, si rien n'est précisé. */
-  jaillir(sens: Readonly<THREE.Vector3> = HAUT_DE_LA_VILLE, taille = 1, duree = DUREE): void {
+  /** `sens` : la direction du choc. Vers le haut, si rien n'est précisé. `aplati` : la part de sa hauteur qu'elle garde. */
+  jaillir(sens: Readonly<THREE.Vector3> = HAUT_DE_LA_VILLE, taille = 1, duree = DUREE, aplati = 1): void {
     this.age = 0
     this.duree = duree
     this.taille = taille
+    this.aplati = aplati
     this.haut.copy(sens).normalize()
     this.cote.set(this.haut.z, 0, -this.haut.x)
     if (this.cote.lengthSq() < 1e-4) this.cote.set(1, 0, 0)
@@ -76,7 +78,7 @@ export class Eclat {
     if (this.age > this.duree) return this.effacer()
     this.age += dt
     this.uniformes.uImage.value = Math.floor(this.age * CADENCE)
-    const { cote, avant, haut: monte, taille } = this
+    const { cote, avant, haut: monte, taille, aplati } = this
     let k = 0
     this.coups.forEach(({ angle, ouvert, haut, penche, retard }, n) => {
       const part = Math.max(0, this.age / this.duree - retard) / (1 - retard)
@@ -91,7 +93,7 @@ export class Eclat {
         for (let i = 0; i < TRAVERS; i++) {
           const u = i / (TRAVERS - 1)
           const loin = ouvre * (0.45 + 0.75 * u * u * penche * plein)
-          const [a1, a2, a3] = [Math.sin(ici) * loin * taille, Math.cos(ici) * loin * taille, (0.02 + leve * plein * Math.sin(u * Math.PI * 0.62)) * taille]
+          const [a1, a2, a3] = [Math.sin(ici) * loin * taille, Math.cos(ici) * loin * taille, (0.02 + leve * plein * Math.sin(u * Math.PI * 0.62)) * taille * aplati]
           this.positions[k] = x + cote.x * a1 + avant.x * a2 + monte.x * a3
           this.positions[k + 1] = y + cote.y * a1 + avant.y * a2 + monte.y * a3
           this.positions[k + 2] = z + cote.z * a1 + avant.z * a2 + monte.z * a3

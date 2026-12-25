@@ -141,6 +141,38 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 1 },
   ]),
 
+  // Jetés au ciel, puis plantés dans le sol devant lui : ce qui en ressort sous l'autre est dans `pieux.ts`.
+  Pieux: plongent(0.3, 0.52),
+  Couronne: plongent(0.4, 0.62),
+  // Le droit part comme un harpon, s'enroule, et le ramène d'un coup sec. Il le lâche juste avant la ruade.
+  Harpon: {
+    D: [
+      { quand: 0 },
+      { quand: 0.19, long: 1.4, raide: 26, plie: 0, crochet: 1, poids: 0.15 },
+      { quand: 0.23, long: 0, atteint: 0.6, raide: 44, plie: 0, crochet: 0, poids: 0, front: 0.5 },
+      { quand: 0.26, long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1 },
+      { quand: 0.3, long: 0.1, atteint: 1, raide: 9, plie: 0, crochet: 0, poids: 0.3, accroche: 1, enroule: 1 },
+      { quand: 0.34, long: 0.02, atteint: 1, raide: 8, plie: 0, crochet: 0, poids: 0.1, accroche: 1, enroule: 1 },
+      { quand: 0.42, long: 0.3, atteint: 1, raide: 8, plie: 0, crochet: 0, poids: 0.1, accroche: 1, enroule: 1 },
+      { quand: 0.47, long: 1.6, raide: 12, plie: 0, crochet: 0.6, poids: 0.1, gerbe: 0.5 },
+      { quand: 0.7, long: 1.9, raide: 15, plie: 0, crochet: 0.6, poids: 0.4 },
+      { quand: 1 },
+    ],
+    G: [{ quand: 0 }, { quand: 0.24, long: 1.3, raide: 20, plie: 0.2, crochet: 1, poids: 0.2, gerbe: 0.4 }, { quand: 0.42, long: 1.5, raide: 16, plie: 0, crochet: 0.9, poids: 0.1 }, { quand: 0.62, long: 1.9, raide: 14, plie: 0, crochet: 0.5, poids: 0.3 }, { quand: 1 }],
+  },
+  // Plantés de chaque côté, ils le soulèvent, raides, puis lâchent : ils traînent au-dessus de lui pendant qu'il tombe, et claquent après lui.
+  Echasses: deuxBras([
+    { quand: 0 },
+    { quand: 0.19, long: 1.3, raide: 40, plie: 0, crochet: 0, poids: 0.2 },
+    { quand: 0.22, long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1 },
+    { quand: 0.36, long: 0, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1 },
+    { quand: 0.43, long: 2.4, raide: 14, plie: 0, crochet: 0.6, poids: 0 },
+    { quand: 0.5, long: 2, raide: 12, plie: 0, crochet: 0.4, poids: 0.2, gerbe: 0.4 },
+    { quand: 0.6, long: 1.9, raide: 15, plie: 0, crochet: 0, poids: 1 },
+    { quand: 0.76, long: 1.7, raide: 14, plie: 0, crochet: 0.7, poids: 0.8 },
+    { quand: 1 },
+  ]),
+
   // Il se jette sur lui, s'enroule, et tire comme une corde jusqu'à l'écraser au sol.
   Attrape: {
     D: [
@@ -168,6 +200,21 @@ function deuxBras(poses: readonly Pose[]): { G: readonly Pose[]; D: readonly Pos
 /** Le geste du bras droit, et le même en miroir : ils se croisent. */
 function enMiroir(poses: readonly Pose[]): { G: readonly Pose[]; D: readonly Pose[] } {
   return { D: poses, G: poses.map((pose) => ({ ...pose, tourne: -(pose.tourne ?? 0), tourneBout: -(pose.tourneBout ?? 0) })) }
+}
+
+/** Les deux bras au ciel, puis dans le sol à `touche`. Ils y restent plantés, et s'en arrachent à `sort`. */
+function plongent(touche: number, sort: number): { G: readonly Pose[]; D: readonly Pose[] } {
+  const plante: Partial<Geste> = { long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1, vrille: 0.7 }
+  return deuxBras([
+    { quand: 0 },
+    { quand: touche - 0.12, long: 1.9, raide: 26, plie: 0, crochet: 0.2, poids: 0, vrille: 0.4 },
+    { quand: touche - 0.04, long: 0, atteint: 0.7, raide: 40, plie: 0, crochet: 0, poids: 0, front: 0.8, vrille: 0.7 },
+    { quand: touche, ...plante },
+    { quand: sort, ...plante },
+    { quand: sort + 0.09, long: 1.8, raide: 18, plie: 0, crochet: 0.4, poids: 0.1, gerbe: 0.6 },
+    { quand: sort + 0.26, long: 1.4, raide: 17, plie: 0.2, crochet: 1.6 },
+    { quand: 1 },
+  ])
 }
 
 /** Un bras grand ouvert qui fait deux tours. `decale` : en avance de tant de degrés sur le droit. */

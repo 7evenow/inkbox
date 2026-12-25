@@ -54,8 +54,17 @@ const MITRAILLE: Coup = {
 const CISEAUX: Coup = { ...coup('Ciseaux', 0.76, 0.36, 0.64, [3.1, 0], 0.1, recule(2.6, 'ventre')), pres: 1.9, zone: { rayon: 4.2, angle: 1.3, cote: 0 } }
 /** De loin. */
 export const PIQUE: Coup = { ...coup('Pique', 0.64, 0.3, 0.64, [7, 0], 0.08, recule(1.8, 'ventre')), pres: 2.3, zone: { rayon: 8, angle: 0.14, cote: 0 } }
-/** Pour finir, entouré : ils tournent autour de lui et les emportent tous. S'il est seul, il l'attrape, le soulève et l'écrase : voir `ecrasement.ts`. */
+/**
+ * Pour finir, chacun son tour, et tous aussi vifs que les autres coups. Il plante ses bras dans le sol, et ils ressortent en pieux sous l'autre :
+ * il s'envole, à lui de le suivre. Il l'arrache du sol et l'accueille d'une ruade. Ou ils le soulèvent comme des échasses, et il lui retombe dessus.
+ */
+export const PIEUX: Coup = { ...coup('Pieux', 0.88, 0.36, 0.6, [3.1, 0], 0.14, { genre: 'suspend', plie: false, pousse: 0.3, monte: 2.7, tourne: true }), pres: 1.7, perce: true, zone: { rayon: 4.4, angle: 0.4, cote: 0 } }
+const HARPON: Coup = { ...coup('Harpon', 0.92, 0.46, 0.7, [1.12, 0], 0.15, { genre: 'projette', plie: true, pousse: 13, monte: 4.2, vol: 'culbute' }), accroche: 0.2, perce: true }
+export const ECHASSES: Coup = { ...coup('Echasses', 0.96, 0.48, 0.72, [0.36, 0], 0.16, { genre: 'projette', plie: false, pousse: 0.4, monte: -14 }), attend: 0.15, perce: true }
+/** Entouré : les pieux sortent tout autour de lui, et tous s'envolent. Ou ses bras tournent, et les emportent tous. */
+const COURONNE: Coup = { ...coup('Couronne', 1.04, 0.4, 0.7, [2.6, 0], 0.15, { genre: 'suspend', plie: false, pousse: 0.6, monte: 2.4, tourne: true }), pres: 1.4, perce: true, zone: { rayon: 4.4, angle: AUTOUR, cote: 0 } }
 export const TOUPIE: Coup = { ...coup('Toupie', 1.02, 0.4, 0.78, [3, 0], 0.12, { genre: 'projette', plie: true, pousse: 9.5, monte: 4.8, vol: 'vrille' }), pres: 1.5, zone: { rayon: 4.4, angle: AUTOUR, cote: 1 } }
+/** Touche gardée : il l'attrape, le soulève et l'écrase. Voir `ecrasement.ts`. */
 export const ATTRAPE: Coup = coup('Attrape', 1.16, 0.64, 0.84, [2.9, 0], 0.15, { genre: 'projette', plie: true, pousse: 0, monte: -16 })
 
 /** Touche gardée : il se ramasse, la lame en arrière. Lâché, il bondit et l'abat sur tous ceux qui sont devant lui, garde ouverte. Chargé à fond, rien ne l'arrête. */
@@ -87,6 +96,8 @@ export const SUITES_AUX_TENTACULES: readonly (readonly Coup[])[] = [
   [FOUETTE, FOUETTE_REVERS, MITRAILLE],
   [FOUETTE, FOUETTE_REVERS, CISEAUX],
 ]
+export const FINS_AUX_TENTACULES: readonly Coup[] = [PIEUX, HARPON, ECHASSES]
+export const FINS_ENTOURE: readonly Coup[] = [TOUPIE, COURONNE]
 
 /** En l'air : deux qui le gardent là-haut, et un qui l'écrase au sol. */
 const AIR_TAILLE = coup('Lame air taille', 0.5, 0.34, 0.72, [1.5, -0.2], 0.07, { genre: 'suspend', plie: false, pousse: 1.2, monte: 0.25, tourne: false })
@@ -111,4 +122,4 @@ export const TENTACULES_EN_LAIR: readonly (readonly Coup[])[] = [[
 
 /** Tous ceux de chaque arme, pour leur donner une image et un son. */
 export const TOUS_A_LA_LAME: readonly Coup[] = [...new Set([...SUITES_A_LA_LAME.flat(), RUEE, ...FINS_A_LA_LAME, MOISSON, ...LAME_EN_LAIR.flat()])]
-export const TOUS_AUX_TENTACULES: readonly Coup[] = [...new Set([...SUITES_AUX_TENTACULES.flat(), PIQUE, TOUPIE, ATTRAPE, ...TENTACULES_EN_LAIR.flat()])]
+export const TOUS_AUX_TENTACULES: readonly Coup[] = [...new Set([...SUITES_AUX_TENTACULES.flat(), PIQUE, ...FINS_AUX_TENTACULES, ...FINS_ENTOURE, ATTRAPE, ...TENTACULES_EN_LAIR.flat()])]

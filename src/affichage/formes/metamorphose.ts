@@ -15,6 +15,7 @@ import { type Perso, SANS_ENCRE, uniformesFondu } from '../perso'
 import type { Rendu } from '../rendu'
 import type { Vue } from '../vue'
 import { Lame } from './lame'
+import { Pieux } from './pieux'
 import { type Cible, Tentacules } from './tentacules'
 
 /** Elle jaillit comme un ressort, un peu trop loin d'abord, et rentre en ce temps, en secondes. */
@@ -47,13 +48,20 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
 /** Personne à frapper : elles visent devant lui, à cette distance et à cette hauteur. La pique traverse celui qu'elle touche, de tant. En mètres. */
 const [DEVANT, POITRINE, TRAVERSE] = [3.4, 1.1, 1.25]
 /** Celui qu'elles tiennent bouge avec elles. Après un autre coup, elles gardent leur but, là où elles l'ont touché. */
-const TIENNENT: readonly string[] = ['Attrape', 'Mitraille']
+const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille']
 const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille']
+/** Dans ces coups, chaque bras se plante dans le sol : à cette distance sur le côté, et devant lui, en mètres. S'il part de là, il s'y plante dès le départ et n'en bouge plus. */
+const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; dePartir?: boolean }>> = {
+  Pieux: { cote: 0.2, devant: 0.72 },
+  Couronne: { cote: 0.34, devant: 0.42 },
+  Echasses: { cote: 0.8, devant: 1, dePartir: true },
+}
 
 /** Son bras droit devient une lame, ou ses deux bras des tentacules. Quand ses mains servent à autre chose, tout rentre un instant. */
 export class Metamorphose {
   private readonly lame: Lame
   private readonly tentacules: readonly Tentacules[]
+  private readonly pieux: Pieux
   private readonly eclats: { eclat: Eclat; ou: THREE.Vector3 }[]
   private eclat = 0
   /** La forme à l'image, en retard sur celle du jeu : l'ancienne rentre d'abord. */
@@ -66,7 +74,12 @@ export class Metamorphose {
   private levees = false
   /** Son coup lourd vient d'être chargé à fond. */
   private pleine = false
-  private readonly cible: { vise: THREE.Vector3; debout: THREE.Vector3 } = { vise: new THREE.Vector3(), debout: new THREE.Vector3(0, 1, 0) }
+  /** Le coup qui vient de faire sortir ses pieux du sol. */
+  private perce: NomDeCoup | null = null
+  private readonly cible = uneCible()
+  private readonly plantes: Readonly<Record<Main, ReturnType<typeof uneCible>>> = { G: uneCible(), D: uneCible() }
+  /** Où en était son geste à l'image d'avant : plus loin qu'à celle-ci, c'est un nouveau coup. */
+  private avant = Infinity
 
   constructor(
     rendu: Rendu,
@@ -78,12 +91,14 @@ export class Metamorphose {
   ) {
     this.lame = new Lame(rendu, perso)
     this.tentacules = [new Tentacules(rendu, perso, 'G'), new Tentacules(rendu, perso, 'D')]
+    this.pieux = new Pieux(rendu)
     this.eclats = [0, 1].map(() => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
   reagir(evenement: Evenement): void {
     if (evenement.nom === 'forme') this.neuve = evenement.forme !== 'normale'
     else if (evenement.nom === 'chargé') this.pleine = true
+    else if (evenement.nom === 'touché' && (evenement.coup === 'Pieux' || evenement.coup === 'Couronne')) this.perce = evenement.coup
     else if (evenement.nom === 'retour') this.effacer()
   }
 
@@ -119,6 +134,8 @@ export class Metamorphose {
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
     this.fouetter(vue, nom, place, dt)
     if (this.pleine) this.luire(vue, camera)
+    if (this.perce) this.percer(this.perce, vue, camera)
+    this.pieux.avancer(dt)
     if (nom === 'Tentacules poussent' && place >= CLAQUENT && this.levees) this.claquer(vue, camera)
     for (const { eclat, ou } of this.eclats) eclat.avancer(ou.x, ou.y, ou.z, dt)
   }
@@ -126,6 +143,8 @@ export class Metamorphose {
   effacer(): void {
     this.rentrer('normale')
     this.neuve = false
+    this.perce = null
+    this.pieux.effacer()
     for (const { eclat } of this.eclats) eclat.effacer()
   }
 
@@ -168,6 +187,26 @@ export class Metamorphose {
     camera.secouer(0.4)
   }
 
+  /** Ses bras ressortent du sol : sous celui qu'il frappe, ou tout autour de lui. */
+  private percer(coup: NomDeCoup, vue: Vue, camera: Camera): void {
+    this.perce = null
+    const autre = vue.mannequins[vue.frappe.cible]
+    const { x, z } = coup === 'Couronne' || !autre ? vue : autre
+    const ou = OU.set(x, this.solSous(vue, x, z), z)
+    if (coup === 'Couronne') this.pieux.enCouronne(ou, camera.oeil.position)
+    else this.pieux.enBouquet(ou)
+    // Autour de lui, elle reste basse : elle ne doit pas le cacher.
+    if (coup === 'Couronne') this.eclabousser(ou.setY(ou.y + 0.02), HAUT, 1.8, 0.3)
+    else this.eclabousser(ou.setY(ou.y + 0.02), HAUT, 1)
+    this.gouttes.tacher([ou.x, ou.y, ou.z], [0, 1, 0], 18)
+    this.gouttes.eclater([ou.x, ou.y + 0.1, ou.z], [0, 1, 0], 7, 20, ou.y)
+    camera.secouer(1)
+  }
+
+  private solSous({ y }: Vue, x: number, z: number): number {
+    return this.terrain.sol(x, z, 0.2, y + 0.5)?.hauteur ?? y
+  }
+
   private claquer({ y }: Vue, camera: Camera): void {
     this.levees = false
     for (const { bout } of this.tentacules) {
@@ -178,11 +217,11 @@ export class Metamorphose {
     camera.secouer(0.7)
   }
 
-  private eclabousser(ou: THREE.Vector3, sens: THREE.Vector3, taille: number): void {
+  private eclabousser(ou: THREE.Vector3, sens: THREE.Vector3, taille: number, aplati = 1): void {
     const suivant = this.eclats[this.eclat]!
     this.eclat = (this.eclat + 1) % this.eclats.length
     suivant.ou.copy(ou)
-    suivant.eclat.jaillir(sens, taille, 0.22)
+    suivant.eclat.jaillir(sens, taille, 0.22, aplati)
   }
 
   /** Son bras reste couvert d'encre, même quand tout est rentré. Remplacé par des tentacules, il ne se voit plus. */
@@ -199,7 +238,23 @@ export class Metamorphose {
     if (this.montree !== 'tentacules') return
     const cible = vue.mouvement === 'coup' || vue.mouvement === 'écrasement' ? this.viser(vue) : null
     const sol = this.terrain.sol(vue.x, vue.z, 0.2, vue.y + 0.5)?.hauteur ?? vue.y - 50
-    for (const tentacule of this.tentacules) tentacule.avancer(nom, place, cible, sol, Math.max(0, this.pousse), dt)
+    const part = vue.frappe.place < this.avant
+    this.avant = cible ? vue.frappe.place : Infinity
+    this.tentacules.forEach((tentacule, n) => tentacule.avancer(nom, place, cible && this.planter(vue, n === 0 ? 'G' : 'D', cible, part), sol, Math.max(0, this.pousse), dt))
+  }
+
+  /** Le point du sol où ce bras se plante, si son coup le veut. Sinon, la même cible que l'autre. `part` : son coup vient de partir. */
+  private planter(vue: Vue, main: Main, cible: Cible, part: boolean): Cible {
+    const plante = PLANTES[vue.frappe.nom]
+    if (!plante) return cible
+    const { vise, debout } = this.plantes[main]
+    if (!part && (plante.dePartir || vue.frappe.touche)) return this.plantes[main]
+    const cote = main === 'G' ? plante.cote : -plante.cote
+    const [sin, cos] = [Math.sin(vue.cap), Math.cos(vue.cap)]
+    const [x, z] = [vue.x + sin * plante.devant + cos * cote, vue.z + cos * plante.devant - sin * cote]
+    vise.set(x, this.solSous(vue, x, z), z)
+    debout.copy(HAUT)
+    return this.plantes[main]
   }
 
   private viser({ x, y, z, cap, frappe, mannequins }: Vue): Cible {
@@ -223,4 +278,5 @@ export class Metamorphose {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0)
+const uneCible = (): { vise: THREE.Vector3; debout: THREE.Vector3 } => ({ vise: new THREE.Vector3(), debout: new THREE.Vector3(0, 1, 0) })
 const [OU, SENS] = [new THREE.Vector3(), new THREE.Vector3()]

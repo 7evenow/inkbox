@@ -58,7 +58,7 @@ describe('son arme', () => {
 describe('mélanger les deux touches', () => {
   it.each([
     ['lame', 'Lame fendoir'],
-    ['tentacules', 'Attrape'],
+    ['tentacules', 'Pieux'],
   ] as const)('%s : trois coups rapides, et elle finit', (arme, fin) => {
     const robot = armer(calme([[2]]), arme)
     taper(robot, 3)
@@ -77,7 +77,7 @@ describe('mélanger les deux touches', () => {
     const robot = calme([[2]])
     taper(robot, 3, 'arme')
     robot.jeu.changerDArme()
-    expect(taper(robot, 1, 'arme').coups).toEqual(['Attrape'])
+    expect(taper(robot, 1, 'arme').coups).toEqual(['Pieux'])
   })
 })
 
@@ -247,11 +247,19 @@ describe('les tentacules', () => {
     expect(robot.jeu.combat.mannequins.every(({ z }) => z > 3.1)).toBe(true)
   })
 
-  it('pour finir, ils l’attrapent, le montent plus haut que lui et l’écrasent', () => {
+  it('entouré, un enchaînement sur deux, des pieux sortent tout autour de lui et les envoient tous en l’air', () => {
+    const robot = finir(1, armer(calme([[2.5], [2.5, 1.5], [-2.5]]), 'tentacules'))
+    expect(taper(robot, 4, 'arme').coups.at(-1)).toBe('Couronne')
+    robot.jouer(0.3)
+    expect(robot.jeu.combat.mannequins.every(({ y }) => y > 1.5)).toBe(true)
+  })
+
+  it('touche gardée, ils l’attrapent, le montent plus haut que lui et l’écrasent', () => {
     const robot = armer(calme([[3]]), 'tentacules')
-    taper(robot, 3, 'arme')
     robot.jeu.demanderFrappe('arme')
+    robot.jeu.ordres.armeGardee = true
     robot.jusqua(() => robot.jeu.mouvement === 'écrasement', 1)
+    robot.jeu.ordres.armeGardee = false
     let haut = 0
     robot.jusqua(() => {
       haut = Math.max(haut, seul(robot).y)
@@ -264,12 +272,80 @@ describe('les tentacules', () => {
 
   it('l’onde emporte celui qui était à côté', () => {
     const robot = armer(calme([[3], [5.4]]), 'tentacules')
-    robot.jusqua(() => {
-      if (robot.jeu.combat.demande <= 0) robot.jeu.demanderFrappe('arme')
-      return robot.jeu.mouvement === 'écrasement'
-    }, 6)
+    robot.jeu.demanderFrappe('arme')
+    robot.jeu.ordres.armeGardee = true
+    robot.jusqua(() => robot.jeu.mouvement === 'écrasement', 1)
+    robot.jeu.ordres.armeGardee = false
     robot.jusqua(() => robot.jeu.combat.prise === null, 2)
     expect(aTerre(robot)).toEqual([0, 1])
+  })
+})
+
+/** Celle de ses fins qui vient après tant d'autres. */
+function finir(combien: number, robot = armer(calme([[3]]), 'tentacules')): Robot {
+  Object.assign(robot.jeu.combat.enchainement, { fin: combien })
+  return robot
+}
+
+describe('les tentacules finissent chaque fois autrement', () => {
+  it('jamais deux fois de suite pareil, et un même enchaînement ne finit pas toujours pareil', () => {
+    const fins = Array.from({ length: 9 }, (_, n) => taper(finir(n), 4, 'arme').coups.at(-1)!)
+    expect(fins.slice(0, 3)).toEqual(['Pieux', 'Harpon', 'Echasses'])
+    expect(fins.every((fin, n) => fin !== fins[n - 1])).toBe(true)
+    expect(new Set([fins[0], fins[3], fins[6]]).size).toBe(3)
+  })
+
+  it('aucune ne casse le rythme : elle touche moins de trois quarts de seconde après l’appui, et il enchaîne aussitôt', () => {
+    for (const n of [0, 1, 2]) {
+      const robot = finir(n)
+      taper(robot, 3, 'arme')
+      robot.jeu.demanderFrappe('arme')
+      const debut = robot.jeu.combat.frappe
+      const touche = () => robot.jeu.combat.frappe !== debut && robot.jeu.combat.frappe.touche
+      expect(robot.jusqua(touche, 2)).toBeLessThan(0.8)
+      robot.jeu.demanderFrappe('arme')
+      const fin = robot.jeu.combat.frappe
+      expect(robot.jusqua(() => robot.jeu.combat.frappe !== fin, 2)).toBeLessThan(0.5)
+    }
+  })
+
+  it('les pieux ne le finissent pas : il s’envole, et la suite se joue là-haut', () => {
+    const robot = finir(0)
+    taper(robot, 4, 'arme')
+    robot.jouer(0.25)
+    expect([seul(robot).enLAir, seul(robot).y > 1.5]).toEqual([true, true])
+    expect(taper(robot, 3, 'arme').touches).toEqual(['Air fouet', 'Air ciseaux', 'Massue'])
+  })
+
+  it('le harpon l’amène à lui sans qu’il avance, et sa ruade l’envoie au loin', () => {
+    const robot = finir(1)
+    taper(robot, 3, 'arme')
+    robot.jeu.demanderFrappe('arme')
+    robot.jusqua(() => robot.jeu.combat.frappe.coup.nom === 'Harpon', 1)
+    const [ici, la] = [robot.corps.z, seul(robot).z]
+    robot.jusqua(() => robot.jeu.combat.frappe.touche, 1)
+    expect(robot.corps.z).toBeCloseTo(ici, 1)
+    expect(seul(robot).z).toBeLessThan(la - 1)
+    robot.jouer(0.6)
+    expect(seul(robot).z).toBeGreaterThan(la + 3)
+  })
+
+  it('une esquive en plein harpon le lâche', () => {
+    const robot = finir(1, armer(calme([[3], [3, 4.5]]), 'tentacules'))
+    taper(robot, 3, 'arme')
+    robot.jeu.demanderFrappe('arme')
+    robot.jusqua(() => seul(robot).etat === 'tenu', 1)
+    expect(seul(robot).etat).toBe('tenu')
+    robot.jeu.demanderGlisse()
+    robot.jouer(0.1)
+    expect([robot.jeu.mouvement, seul(robot).etat === 'tenu', seul(robot).vise]).toEqual(['esquive', false, false])
+  })
+
+  it('les échasses le portent au-dessus de l’autre, et il l’écrase', () => {
+    const robot = finir(2)
+    expect(taper(robot, 4, 'arme').touches.at(-1)).toBe('Echasses')
+    expect(robot.jusqua(() => seul(robot).etat === 'écrasé', 1)).toBeLessThan(0.2)
+    expect(robot.corps.z).toBeCloseTo(seul(robot).z, 0)
   })
 })
 

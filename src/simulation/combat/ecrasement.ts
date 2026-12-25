@@ -3,7 +3,7 @@ import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { nouvelleFrappe } from './combat'
 import type { Effet } from './coups'
-import { ATTRAPE, GRAND_TOUR } from './coups-formes'
+import { ATTRAPE } from './coups-formes'
 import type { Mannequin } from './mannequin'
 
 /** Dans l'animation « Attrape » : le tentacule le tient, l'arrache du sol, le monte tout en haut, puis l'abat. Comme dans animations_formes.py et gestes.ts. */
@@ -20,7 +20,7 @@ const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 7, monte: 4 }
 /** Ses pieds décollent un peu du sol dès qu'il est tenu. */
 const DECOLLE = 0.14
 
-/** Pour finir au tentacule, ou touche gardée : il l'attrape de loin, l'arrache du sol, saute avec lui et l'écrase devant lui. */
+/** Aux tentacules, touche gardée : il l'attrape de loin, l'arrache du sol, saute avec lui et l'écrase devant lui. */
 export const ecrasement: Mouvement = {
   nom: 'écrasement',
   tient: true,
@@ -81,14 +81,10 @@ export const ecrasement: Mouvement = {
   },
 }
 
-/** Ses tentacules peuvent finir celui qu'il vise, seul de son côté. Touche gardée, ils attrapent n'importe qui, même couvert. */
+/** Touche gardée, ses tentacules attrapent n'importe qui, même couvert. */
 export function peutLEcraser(jeu: Jeu): boolean {
   const { corps, combat, terrain } = jeu
-  if (combat.style !== 'tentacules' || !corps.auSol || !corps.peutSeRelever(terrain)) return false
-  const cible = combat.viser(jeu)
-  if (!cible) return false
-  if (combat.veutAppuyerFort(jeu)) return cible.surSesPieds
-  return cible.etat !== 'couvert' && combat.enchainement.finit(cible, 'tentacules') && !combat.autresAutour(jeu, cible, GRAND_TOUR)
+  return combat.style === 'tentacules' && corps.auSol && corps.peutSeRelever(terrain) && combat.veutAppuyerFort(jeu) && combat.viser(jeu)?.surSesPieds === true
 }
 
 /** Au bout du tentacule, il monte en arc jusque derrière le perso, puis redescend de plus en plus vite. */

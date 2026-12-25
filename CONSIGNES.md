@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 1 h 15.
+Dernière mise à jour : 25 décembre 2026, 1 h 27.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -38,9 +38,11 @@ Dans cet ordre, quel que soit le Claude :
 1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les armes ont maintenant leurs propres gestes, onze de plus, demandés par Théo le 25 décembre parce qu'elles reprenaient ceux des poings : à essayer par lui.
 2. **En cours, demandé par Théo le 25 décembre à 0 h 32** : une grosse passe sur toutes les animations de combat, « plus coherent spectaculaire », avec autant d'animations que nécessaire. Partie par partie, chacune mise en ligne dès qu'elle est prête (« j'aime beaucoup ce systeme de push partie par partie »).
    - Tentacules : fait. « C'est top pour les coup de base sur le fouet. »
-   - Lame, et réactions des mannequins : fait, à essayer par lui.
-   - La prise des tentacules : « le probleme c'est le grab qui tu directement qui est toujours le meme finish qui casse completement le rythme et qui est hyper redondant ». À refaire, juste après la lame.
-   - Puis les poings, les coups de grâce, et l'esquive (ci-dessous).
+   - Lame, et réactions des mannequins : fait. « La lame c'est vraiment cool. » C'est la référence pour la suite.
+   - La prise des tentacules, « toujours le meme finish qui casse completement le rythme » : remplacée par quatre fins courtes, à essayer par lui. Elle ne reste que sur la touche gardée.
+   - **Demandé à 1 h 21** : revoir les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau ».
+   - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ».
+   - Puis les coups de grâce, et l'esquive (ci-dessous).
 3. La liste « Ensuite ».
 
 ### 1. L'esquive
