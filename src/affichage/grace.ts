@@ -9,7 +9,7 @@ import type { Rendu } from './rendu'
 const RALENTIS = {
   un: { lent: 0.35, tient: 0.06, revient: 0.2 },
   dernier: { lent: 0.22, tient: 0.14, revient: 0.28 },
-  finisher: { lent: 0.12, tient: 0.34, revient: 0.4 },
+  finisher: { lent: 0.14, tient: 0.2, revient: 0.26 },
   entree: { lent: 0.3, tient: 0.14, revient: 0.16 },
   esquive: { lent: 0.25, tient: 0.13, revient: 0.14 },
   contre: { lent: 0.4, tient: 0.03, revient: 0.1 },

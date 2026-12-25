@@ -107,7 +107,7 @@ export const coup: Mouvement = {
       frappe.arret -= dt
       return null
     }
-    // Un finisher va jusqu'au bout : rien ne l'arrête, et rien ne le presse.
+    // Un finisher va jusqu'au coup qui l'achève : rien ne l'arrête, et rien ne le presse. Ensuite, c'est un coup comme un autre.
     const { scene } = combat.finisher
     // La touche reste enfoncée : ce coup devient celui qui envoie en l'air, ou en appelle un lourd.
     if (!scene && combat.veutLeSoulever(jeu)) return 'coup'
@@ -131,7 +131,7 @@ export const coup: Mouvement = {
     frappe.place = Math.min(1, frappe.place + dt / duree)
     retoucher(jeu)
     const fini = frappe.place >= geste.suite
-    if (scene && fini) return combat.finisher.suite(jeu) ? 'coup' : poser(jeu, scene.lui)
+    if (scene && fini) return combat.finisher.suite(jeu) ? 'coup' : sortir(jeu)
     if (!scene && combat.demande > 0 && fini) return frapper(jeu)
     // Dès que le coup a porté, un saut le relance où il veut.
     if (!scene && jeu.sautDemande > 0 && jeu.appuiNeuf) {
@@ -385,14 +385,6 @@ function porter(jeu: Jeu, dt: number): number | null {
   if (geste.envole && touche && porte) return poursuivre(jeu, dt)
   dirigerEnLair(jeu, dt)
   return corps.voler(terrain, reglages.saut.chute * (porte ? LEGER : 1), reglages.saut.chuteMax, dt)
-}
-
-/** Le finisher est fini : il tourne le dos à sa victime. S'il est déjà pressé, ou en l'air, il repart. */
-function poser(jeu: Jeu, lui: Mannequin): string {
-  const { combat, corps, ordres } = jeu
-  if (!corps.auSol || ordres.force > 0) return sortir(jeu)
-  combat.victoire = { forme: combat.style, lui }
-  return 'victoire'
 }
 
 /** Il reprend sa course ou sa chute, sans temps mort. */
