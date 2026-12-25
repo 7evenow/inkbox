@@ -36,6 +36,8 @@ const COUP_DE_REINS = 0.34
 const CLOCHE = 0.4
 /** Il se tourne vers celui qui le tire, à cette vivacité. */
 const FAIT_FACE = 16
+/** En l'air, l'autre arrivé, il repart un peu vers le haut, à cette vitesse, en m/s. */
+const PORTE = 3.4
 /** Pendant ce temps, il ralentit. En l'air, il tombe à peine. Part perdue par seconde. */
 const [RETIENT, SUSPEND] = [5, 12]
 
@@ -158,6 +160,8 @@ export const attraper: Mouvement = {
     enrouler(jeu, cible)
     if (vol < 1) return null
     signaler(jeu, cible, 'arrivé')
+    // En l'air, l'élan le porte encore un instant à sa hauteur : il peut l'y frapper.
+    if (!corps.auSol) corps.vy = Math.max(corps.vy, PORTE)
     // Un coup déjà demandé part aussitôt.
     return combat.demande > 0 ? frapper(jeu) : corps.auSol ? 'course' : 'chute'
   },

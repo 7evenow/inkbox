@@ -84,6 +84,19 @@ describe('le fouet dans un combat', () => {
     expect(seul(robot).z).toBeCloseTo(1.35, 1)
   })
 
+  it('en sautant aussi : l’autre le rejoint là-haut, et il peut l’y frapper', () => {
+    const robot = calme([[6]])
+    robot.presser()
+    robot.jouer(0.2)
+    expect(robot.corps.auSol).toBe(false)
+    garder(robot)
+    expect(robot.corps.auSol).toBe(false)
+    expect(seul(robot).enLAir).toBe(true)
+    robot.jouer(0.2)
+    expect(Math.abs(seul(robot).y - robot.corps.y)).toBeLessThan(0.5)
+    expect(taper(robot, 1).touches).toEqual(['Air direct'])
+  })
+
   it('en combat, ils passent avant le décor, même loin du centre de l’image', () => {
     for (const regard of [-0.9, -0.5, 0, 0.5, 0.9]) {
       const robot = enPleinCombat(calme([[10]], IMMEUBLE))
