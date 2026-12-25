@@ -20,6 +20,8 @@ const EN_MASSE = ['course d’encre', 'mur d’encre', 'franchir', 'monter', 'sa
 const EN_LAIR = 0.07
 /** Ses gerbes d'encre, quand il vole ou qu'il s'accroche : cette part de ce qu'elles sont en course. */
 const GERBES_EN_LAIR = 0.5
+/** L'esquive parfaite le change en la même encre, entre ces deux moments du geste. */
+const [PLONGE, EMERGE] = [0.06, 0.6]
 /** Temps entre deux gouttes laissées en route. */
 const RYTHME = 0.045
 /** Le milieu de son corps, au-dessus de ses pieds, et son écart avec le mur, de là où le jeu le place. */
@@ -34,6 +36,8 @@ export class EffetDeLaCourse {
   /** De 0 à 1 : à quel point il est en encre, et à quel point son corps a fondu dans la masse. */
   private force = 0
   private fondu = 0
+  /** L'encre lui vient d'une esquive, et non de sa course. */
+  private esquive = false
   private horsSol = Infinity
   private attente = 0
   private readonly dessus = new THREE.Vector3(0, 1, 0)
@@ -83,11 +87,14 @@ export class EffetDeLaCourse {
     const { chemin, rebond } = this
     const court = vue.liquide && EN_MASSE.includes(vue.mouvement)
     this.horsSol = court ? 0 : this.horsSol + dt
-    this.force = approcher(this.force, vue.liquide ? 1 : 0, dt / (vue.liquide ? NOIRCIT : REVIENT))
+    const esquive = vue.mouvement === 'esquive' && vue.esquive.parfaite && vue.placeDEsquive > PLONGE && vue.placeDEsquive < EMERGE
+    if (esquive !== this.esquive && (esquive || vue.liquide || this.force === 0)) this.esquive = esquive
+    const enEncre = vue.liquide || esquive
+    this.force = approcher(this.force, enEncre ? 1 : 0, dt / (enEncre ? NOIRCIT : REVIENT))
     const coule = court || (vue.liquide && this.horsSol < EN_LAIR && !vue.auSol)
     this.fondu = approcher(this.fondu, coule ? 1 : 0, dt / (coule ? FOND : RESSORT))
 
-    const { uSens, uNoirceur, uMasse, uPieds } = uniformesFondu
+    const { uSens, uNoirceur, uLiquide, uMasse, uPieds } = uniformesFondu
     const { vx, vy, vz } = vue
     const allure = Math.hypot(vx, vy, vz)
     if (this.force > 0 && vue.mouvement !== 'dash' && allure > 1) {
@@ -98,7 +105,8 @@ export class EffetDeLaCourse {
     this.seTourner(vue, allure, dt)
 
     // L'encre le recouvre, puis il a sa forme transformée. Au retour, ses couleurs percent peu à peu.
-    const transforme = this.force >= 1
+    const transforme = this.force >= 1 && !this.esquive
+    uLiquide.value = this.esquive ? 1 : 0
     this.perso.transformer(transforme)
     if (!transforme) uNoirceur.value = Math.max(uNoirceur.value, this.force)
 
@@ -111,11 +119,11 @@ export class EffetDeLaCourse {
     rebond.avancer(court, allure, dt)
     CENTRE.set(vue.x, vue.y + MILIEU, vue.z)
     DOS.set(-Math.sin(vue.cap), 0, -Math.cos(vue.cap))
-    this.masse.avancer(this.force, palier(0, 1, this.fondu), chemin, rebond, CENTRE, uSens.value, ELAN.set(vx, vy, vz), DOS, dt)
+    this.masse.avancer(this.force, palier(0, 1, this.fondu), this.esquive, chemin, rebond, CENTRE, uSens.value, ELAN.set(vx, vy, vz), DOS, dt)
     const { coeur } = this.masse
     uMasse.value.set(coeur.x, coeur.y, coeur.z, this.force > 0 ? this.fondu : 0)
     uPieds.value = vue.y
-    this.vague.avancer(this.force * melanger(GERBES_EN_LAIR, 1, this.fondu) * palier(2, 9, allure), chemin, rebond)
+    this.vague.avancer(this.esquive ? 0 : this.force * melanger(GERBES_EN_LAIR, 1, this.fondu) * palier(2, 9, allure), chemin, rebond)
 
     if (this.rebondit) this.gicler(allure)
     this.goutter(vue, allure, dt)

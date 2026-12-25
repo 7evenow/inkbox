@@ -1,7 +1,6 @@
 // Le perso fond dans l'encre et en ressort : par longs filets, dans le sens de sa course.
 
 uniform float uNoirceur;  // 0 : ses couleurs, 1 : tout en encre
-uniform float uVive;      // 1 : cette encre est violette, parcourue de filets blancs. Noire, elle se perdrait sur celle d'un mannequin
 uniform float uVide;      // 0 : entier, 1 : disparu
 uniform vec3 uSens;
 
@@ -41,14 +40,9 @@ void fondre(vec3 p) {
 }
 
 /** L'encre recouvre ses couleurs, puis s'en va par taches. */
-vec3 encrer(vec3 teinte, vec3 p) {
+vec3 encrer(vec3 teinte, vec3 encre, vec3 p) {
   if (uNoirceur <= 0.) return teinte;
   float tache = filet(p + 7.);
-  vec3 encre = vec3(.085, .07, .115);
-  if (uVive > 0.) {
-    float coule = abs(filet(p * .75 + 19.) - .5);
-    encre = mix(encre, coule < .03 ? vec3(.98, .97, .95) : coule < .1 ? vec3(.65, .53, .98) : vec3(.4, .25, .74), uVive);
-  }
   return mix(teinte, encre, smoothstep(tache - .08, tache + .08, uNoirceur * 1.16 - .08));
 }
 
