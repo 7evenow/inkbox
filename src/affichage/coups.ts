@@ -41,8 +41,9 @@ const POITRINE = 1.15
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
 /** Écrasé à moins de cette distance de lui, un mannequin est sous ses pieds. En mètres. */
 const SOUS_SES_PIEDS = 0.8
-/** Sa lame laisse un trait au moins aussi large. Le fendoir s'enfonce dans le sol. */
-const [LARGE_COMME_LA_LAME, DANS_LE_SOL] = [1.8, 'Lame fendoir'] as const
+/** Sa lame laisse un trait au moins aussi large. Ces coups-là s'enfoncent dans le sol. */
+const LARGE_COMME_LA_LAME = 1.8
+const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
 /** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
 const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 
@@ -97,6 +98,9 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Lame fendoir': { membre: 'forme', cote: 'D', trait: [0.28, 0.58], large: 2.6, sens: [0, -1, 0.3] },
   'Lame eclair': { membre: 'forme', cote: 'D', trait: [0.24, 0.4], large: 2.6, sens: [-0.4, 0.5, 0.3] },
   'Lame moisson': { membre: 'forme', cote: 'D', trait: [0.2, 0.76], large: 2.6, sens: [0.9, 0.4, 0.5] },
+  'Lame guillotine': { membre: 'forme', cote: 'D', trait: [0.2, 0.47], large: 3.2, sens: [0, -1, 0.4] },
+  'Lame croissant': { membre: 'forme', cote: 'D', trait: [0.09, 0.36], large: 3.2, sens: [-0.8, 0.3, 0.7] },
+  'Lame geyser': { membre: 'forme', cote: 'D', trait: [0.1, 0.36], large: 3, sens: [0.1, 1, 0.4] },
   'Lame air taille': { membre: 'forme', cote: 'D', trait: [0.18, 0.56], large: 2.6, sens: [0.4, 1, 0.5] },
   'Lame air vrille': { membre: 'forme', cote: 'D', trait: [0.18, 0.7], large: 2.6, sens: [-0.9, 0.3, 0.5] },
   'Lame air roue': { membre: 'forme', cote: 'D', trait: [0.1, 0.62], large: 2.2, sens: [0, -0.5, 1] },
@@ -189,6 +193,18 @@ export class EffetDesCoups {
         camera.secouer(casse ? 1 : 0.2)
         break
       }
+      case 'lâché':
+        camera.secouer(evenement.plein ? 0.6 : 0.25)
+        break
+      case 'onde arrêtée': {
+        const { nx, nz } = evenement
+        OU.set(evenement.x, evenement.y + POITRINE, evenement.z)
+        this.jaillir(OU, SENS.set(nx, 0.2, nz), 1.3)
+        this.gouttes.tacher([OU.x, OU.y, OU.z], [nx, 0, nz], 14)
+        this.gouttes.eclater([OU.x + nx * 0.1, OU.y, OU.z + nz * 0.1], [nx, 0.4, nz], 5, 18, evenement.y)
+        camera.secouer(0.8)
+        break
+      }
       case 'mannequin heurté': {
         const { dx, dz } = evenement
         OU.set(evenement.x, evenement.y, evenement.z)
@@ -239,7 +255,7 @@ export class EffetDesCoups {
     this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
     this.grossir(vue)
     if (this.choc) this.eclater(this.choc, vue)
-    if (this.fendu && this.suivre(DANS_LE_SOL, 'D')) this.fendreLeSol(vue)
+    if (this.fendu && this.suivre(vue.frappe.nom, 'D')) this.fendreLeSol(vue)
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)
@@ -314,12 +330,12 @@ export class EffetDesCoups {
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
     if (this.suivre(coup, cote === 'GD' ? this.devant(coup, dx, dz) : cote) && touche) {
-      if (coup === DANS_LE_SOL) this.fendreLeSol(vue)
+      if (DANS_LE_SOL.includes(coup)) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }
     if (vue.forme !== 'lame' || !this.balafres.tracer(BOUT, coup, rang, fort, this.deFace)) this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
     // Traversé, l'autre ne saigne pas encore.
-    if (coup === 'Lame eclair') return
+    if (coup === 'Lame eclair' || touche?.etat === 'tranché') return
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)

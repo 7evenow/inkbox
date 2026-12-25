@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { angleCourt, approcher, borner, lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { RETENU } from '../simulation/combat/combat'
 import { COUPS } from '../simulation/combat/coups'
-import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
+import { CHARGES, TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
@@ -82,8 +83,9 @@ const ESQUIVES: Record<GenreDEsquive, string> = { cote: 'Esquive', arriere: 'Esq
 const TOUCHE = 'Encaisse'
 /** Les mouvements du combat : l'animation y fait tout, son élan ne le penche pas. */
 const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
-/** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. */
+/** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. Sauf si ce coup est déjà un bond. */
 const [PRES, LOIN] = [1.5, 3.5]
+const BONDS: readonly string[] = ['Lame guillotine']
 /** Ce que fait son corps dans chaque forme : quand elle pousse, à l'arrêt, puis en courant, où seuls ses bras changent. */
 const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: RegExp }>> = {
   lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)D$/ },
@@ -179,7 +181,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, calque: new Calque(perso, enCourse, (os) => bras.test(os)), place: 0, part: 0 }))
@@ -238,6 +240,7 @@ export class Gestes {
         this.pousse = evenement.forme !== 'normale' && this.arrete(vue) ? { nom: FORMES[evenement.forme]!.pousse, place: 0 } : null
         break
       case 'coup':
+      case 'lâché':
       case 'esquive':
         this.nouveauCoup = true
         break
@@ -467,10 +470,11 @@ export class Gestes {
     this.depuisReception = this.depuisDemiTour = this.depuisBas = Infinity
   }
 
-  /** Le jeu dit où en est son geste : il touche à l'image exacte où le coup porte. */
-  private frapper({ frappe: { nom, place, touche, loin } }: Vue): void {
+  /** Le jeu dit où en est son geste : il touche à l'image exacte où le coup porte. Tant qu'il retient un coup lourd, c'est la charge qu'on voit. */
+  private frapper({ frappe: { nom, place, touche, loin, retenu, charge } }: Vue): void {
+    if (retenu) return this.tenirLeGeste(retenu, charge / RETENU)
     this.tenirLeGeste(nom, place)
-    if (touche) return
+    if (touche || BONDS.includes(nom)) return
     this.piste('Dash').place = DASH.plat
     this.animations.remplacer('Dash', palier(PRES, LOIN, loin))
   }

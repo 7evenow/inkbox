@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { approcher } from '../../commun/maths'
-import type { NomDeCoup } from '../../simulation/combat/coups'
+import { approcher, borner } from '../../commun/maths'
+import type { NomDeCharge, NomDeCoup } from '../../simulation/combat/coups'
 import type { Forme } from '../../simulation/combat/formes'
 import type { Evenement } from '../../simulation/jeu'
 import type { Terrain } from '../../simulation/terrain'
@@ -14,7 +14,9 @@ import type { Mannequins } from '../mannequins'
 import { type Perso, SANS_ENCRE, uniformesFondu } from '../perso'
 import type { Rendu } from '../rendu'
 import type { Vue } from '../vue'
+import { Aspire } from './aspire'
 import { Lame } from './lame'
+import { OndesDEncre } from './ondes'
 import { Pieux } from './pieux'
 import { type Cible, Tentacules } from './tentacules'
 
@@ -40,6 +42,9 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame hachure': new THREE.Vector3(0.6, 0.8, 0),
   'Lame vrille': new THREE.Vector3(0, 1, 0),
   'Lame moisson': new THREE.Vector3(0, 1, 0),
+  'Lame guillotine': new THREE.Vector3(1, 0, 0),
+  'Lame croissant': new THREE.Vector3(0, -1, 0.3),
+  'Lame geyser': new THREE.Vector3(-1, 0, 0),
   'Lame air taille': new THREE.Vector3(-1, 0.8, 0),
   'Lame air vrille': new THREE.Vector3(0, -1, 0),
   'Lame air roue': new THREE.Vector3(1, 0, 0),
@@ -57,11 +62,23 @@ const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; deParti
   Echasses: { cote: 0.8, devant: 1, dePartir: true },
 }
 
+/** Il charge : son arme grossit de cette part, puis d'un coup, comme un ressort, à fond. Lâchée, elle garde sa taille jusqu'à cette part du coup, après avoir touché. */
+const GONFLE = { peu_a_peu: 0.72, raideur: 330, frein: 17, garde: 0.24 }
+/** Dans cette charge, son arme est plantée dans le sol : l'encre y descend. */
+const PLANTEE: NomDeCharge = 'Charge geyser'
+/** Ce coup-là fend le sol en deux devant lui. */
+const FEND: NomDeCoup = 'Lame guillotine'
+
 /** Son bras droit devient une lame, ou ses deux bras des tentacules. Quand ses mains servent à autre chose, tout rentre un instant. */
 export class Metamorphose {
   private readonly lame: Lame
   private readonly tentacules: readonly Tentacules[]
   private readonly pieux: Pieux
+  private readonly ondes: OndesDEncre
+  private readonly aspire: Aspire
+  /** Combien son arme est gorgée d'encre, de 0 à 1, et à quelle vitesse elle grossit. */
+  private gorgee = 0
+  private gonfle = 0
   private readonly eclats: { eclat: Eclat; ou: THREE.Vector3 }[]
   private eclat = 0
   /** La forme à l'image, en retard sur celle du jeu : l'ancienne rentre d'abord. */
@@ -76,6 +93,8 @@ export class Metamorphose {
   private pleine = false
   /** Le coup qui vient de faire sortir ses pieux du sol. */
   private perce: NomDeCoup | null = null
+  /** Sa lame vient de s'abattre dans le sol. */
+  private fendu = false
   private readonly cible = uneCible()
   private readonly plantes: Readonly<Record<Main, ReturnType<typeof uneCible>>> = { G: uneCible(), D: uneCible() }
   /** Où en était son geste à l'image d'avant : plus loin qu'à celle-ci, c'est un nouveau coup. */
@@ -92,6 +111,8 @@ export class Metamorphose {
     this.lame = new Lame(rendu, perso)
     this.tentacules = [new Tentacules(rendu, perso, 'G'), new Tentacules(rendu, perso, 'D')]
     this.pieux = new Pieux(rendu)
+    this.ondes = new OndesDEncre(rendu, gouttes, terrain)
+    this.aspire = new Aspire(rendu)
     this.eclats = [0, 1].map(() => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
@@ -99,6 +120,7 @@ export class Metamorphose {
     if (evenement.nom === 'forme') this.neuve = evenement.forme !== 'normale'
     else if (evenement.nom === 'chargé') this.pleine = true
     else if (evenement.nom === 'touché' && (evenement.coup === 'Pieux' || evenement.coup === 'Couronne')) this.perce = evenement.coup
+    else if (evenement.nom === 'sol fendu' || (evenement.nom === 'touché' || evenement.nom === 'paré') && evenement.coup === FEND) this.fendu = true
     else if (evenement.nom === 'retour') this.effacer()
   }
 
@@ -131,9 +153,13 @@ export class Metamorphose {
     this.lueur += dt * LUEUR.vite
     this.lame.axe = (vue.mouvement === 'coup' && AXES[vue.frappe.nom]) || null
     this.lame.charge = vue.mouvement === 'coup' ? vue.frappe.charge : 0
+    this.gorger(vue, dt)
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
     this.fouetter(vue, nom, place, dt)
     if (this.pleine) this.luire(vue, camera)
+    this.aspirer(vue, dt)
+    if (this.fendu) this.fendre(vue)
+    this.ondes.avancer(vue, camera, dt)
     if (this.perce) this.percer(this.perce, vue, camera)
     this.pieux.avancer(dt)
     if (nom === 'Tentacules poussent' && place >= CLAQUENT && this.levees) this.claquer(vue, camera)
@@ -142,10 +168,41 @@ export class Metamorphose {
 
   effacer(): void {
     this.rentrer('normale')
-    this.neuve = false
+    this.neuve = this.fendu = false
     this.perce = null
     this.pieux.effacer()
+    this.ondes.effacer()
+    this.aspire.effacer()
     for (const { eclat } of this.eclats) eclat.effacer()
+  }
+
+  /** L'encre s'accumule dans son arme tant qu'il charge. Elle la quitte une fois le coup porté. */
+  private gorger({ mouvement, frappe: { charge, retenu, place, contacts } }: Vue, dt: number): void {
+    const garde = mouvement === 'coup' && charge > 0 && (retenu !== null || place < contacts[0]! + GONFLE.garde)
+    const voulu = !garde ? 0 : charge >= 1 ? 1 : charge * GONFLE.peu_a_peu
+    const pas = Math.max(1, Math.ceil(dt * 240))
+    for (let i = 0; i < pas; i++) {
+      this.gonfle += ((voulu - this.gorgee) * GONFLE.raideur - this.gonfle * GONFLE.frein) * (dt / pas)
+      this.gorgee += this.gonfle * (dt / pas)
+    }
+    this.lame.grande = Math.max(0, this.gorgee)
+  }
+
+  /** L'encre du sol monte jusqu'à son arme. Plantée, c'est elle qui coule dans le sol. */
+  private aspirer(vue: Vue, dt: number): void {
+    const { mouvement, frappe: { charge, retenu }, x, y, z, cap } = vue
+    if (mouvement !== 'coup' || !retenu || !this.prendre(OU, SENS)) return this.aspire.effacer()
+    const part = borner(charge, 0, 1)
+    if (retenu !== PLANTEE) return this.aspire.monter(SENS.set(x, y, z), OU, part, dt)
+    // Là où sa lame entre dans le sol. Pas encore plantée, l'encre attend.
+    if (SENS.y > -0.2 || OU.y > y + 0.2) return this.aspire.effacer()
+    this.aspire.ramper(OU.addScaledVector(SENS, (y - OU.y) / SENS.y), cap, part, dt)
+  }
+
+  /** Sa lame s'est abattue jusque dans le sol : il s'ouvre en deux devant lui. */
+  private fendre(vue: Vue): void {
+    this.fendu = false
+    if (vue.frappe.nom === FEND) this.ondes.fendre(vue)
   }
 
   /** Tout a disparu : la suivante peut pousser. */

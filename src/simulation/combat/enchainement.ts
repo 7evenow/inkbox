@@ -1,7 +1,7 @@
 import { angleCourt } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, FINS_DANS_LE_TAS, GENOU_SAUTE, REPOUSSE, SUITES, UPPERCUT } from './coups'
-import { ECHASSES, ECLAIR, FENDOIR, FENDOIR_LOURD, FINS_A_LA_LAME, FINS_AUX_TENTACULES, FINS_ENTOURE, GRAND_TOUR, LAME_EN_LAIR, MOISSON, PIEUX, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE_LOURDE } from './coups-formes'
+import { ECHASSES, ECLAIR, FENDOIR, FINS_A_LA_LAME, FINS_AUX_TENTACULES, FINS_ENTOURE, GRAND_TOUR, LAME_EN_LAIR, LOURDS_A_LA_LAME, MOISSON, PIEUX, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE_LOURDE } from './coups-formes'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
 
@@ -18,6 +18,8 @@ const [MUR, DE_FACE, HAUTEURS] = [4.2, 0.6, [0.6, 1.5]] as const
 
 /** Au tentacule, plus loin que ça, il pique d'abord. En mètres. */
 const PIQUE_DABORD = 4.4
+/** Un coup lourd qui n'envoie rien devant lui ne va pas plus loin que ça. En mètres. */
+const HORS_DE_PORTEE = 5
 /** Avec quoi il frappe : ses suites. */
 const DE_CHAQUE_FORME: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: SUITES, lame: SUITES_A_LA_LAME, tentacules: SUITES_AUX_TENTACULES }
 const DANS_LES_AIRS: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: EN_LAIR, lame: LAME_EN_LAIR, tentacules: TENTACULES_EN_LAIR }
@@ -33,6 +35,7 @@ export class Enchainement {
   private rang = 0
   private suite = 0
   private fin = 0
+  private lourd = 0
   /** Combien de fois il s'est battu en l'air : à chaque fois une autre suite. */
   private envol = -1
   private haut = false
@@ -42,7 +45,7 @@ export class Enchainement {
   depuis = Infinity
 
   revenir(): void {
-    this.rang = this.suite = this.fin = 0
+    this.rang = this.suite = this.fin = this.lourd = 0
     this.envol = -1
     this.haut = false
     this.fouetPret = true
@@ -77,12 +80,21 @@ export class Enchainement {
     return fins[(n + (fins.length > 2 ? Math.floor(n / fins.length) : 0)) % fins.length]!
   }
 
+  /** Un coup lourd, chacun son tour, parmi ceux qui vont assez loin. */
+  private unLourd(lourds: readonly Coup[], loin: number): Coup {
+    const assez = lourds.map((_, n) => lourds[(this.lourd + n) % lourds.length]!).find(({ onde }) => loin < (onde?.loin ?? HORS_DE_PORTEE))
+    const choix = assez ?? lourds[this.lourd % lourds.length]!
+    this.lourd = lourds.indexOf(choix) + 1
+    return choix
+  }
+
   /** `forme` : ce avec quoi il frappe. `garde` : la touche reste enfoncée. */
   choisir(jeu: Jeu, cible: Mannequin | null, forme: Forme, garde: boolean): Coup {
     if (this.depuis > ENCHAINE && this.rang > 0) this.recommencer()
+    const loin = cible ? Math.hypot(cible.x - jeu.corps.x, cible.z - jeu.corps.z) : 0
     if (garde) {
       this.recommencer()
-      return forme === 'normale' ? UPPERCUT : forme === 'lame' ? FENDOIR_LOURD : TOUPIE_LOURDE
+      return forme === 'normale' ? UPPERCUT : forme === 'lame' ? this.unLourd(LOURDS_A_LA_LAME, loin) : TOUPIE_LOURDE
     }
     const haut = cible ? enHaut(jeu, cible) : !jeu.corps.auSol
     if (haut !== this.haut) this.rang = 0
@@ -111,7 +123,6 @@ export class Enchainement {
     }
     if (this.rang >= this.enCours(forme).length) this.recommencer()
     const rang = this.rang++
-    const loin = cible ? Math.hypot(cible.x - jeu.corps.x, cible.z - jeu.corps.z) : 0
     if (forme === 'lame' && rang === 0 && loin > LOIN) return RUEE
     if (forme === 'tentacules' && rang === 0 && loin > PIQUE_DABORD) return PIQUE
     return (forme === 'normale' && cible && selonLaPlace(jeu, cible, rang === 0)) || this.enCours(forme)[rang]!

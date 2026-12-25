@@ -16,10 +16,10 @@ const aTerre = ({ jeu }: Robot): number[] => jeu.combat.mannequins.flatMap(({ su
 
 /** Garde la touche de l'arme, jusqu'à ce que son coup lourd soit chargé de tant, puis la lâche. */
 function charger(robot: Robot, charge: number): void {
-  const { jeu } = robot
+  const { jeu, jeu: { combat: { frappe: avant } } } = robot
   jeu.demanderFrappe('arme')
   jeu.ordres.armeGardee = true
-  expect(robot.jusqua(() => jeu.combat.frappe.charge >= charge, 2.5)).toBeLessThan(2.5)
+  expect(robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.charge >= charge, 2.5)).toBeLessThan(2.5)
   jeu.ordres.armeGardee = false
 }
 
@@ -413,6 +413,117 @@ describe('la touche de l’arme gardée', () => {
     robot.jusqua(() => jeu.combat.prise === null, 1)
     // Chargé, le choc porte plus loin.
     expect(aTerre(robot)).toEqual([0, 1])
+  })
+})
+
+/** Le coup lourd de la lame qui vient après tant d'autres : il le charge de tant, le lâche, et attend qu'il touche ou tombe dans le vide. */
+function lourdement(robot: Robot, combien: number, charge = 1): Robot {
+  Object.assign(robot.jeu.combat.enchainement, { lourd: combien })
+  charger(robot, charge)
+  robot.jusqua(() => robot.jeu.combat.frappe.touche, 2)
+  return robot
+}
+
+describe('les coups lourds de la lame', () => {
+  const [GUILLOTINE, CROISSANT, GEYSER] = [0, 1, 2]
+
+  it('jamais deux fois de suite le même', () => {
+    const robot = calme([[2]])
+    const coups = [0, 1, 2, 3].map(() => {
+      charger(robot, 0.3)
+      robot.jusqua(() => robot.jeu.combat.frappe.touche, 2)
+      const { nom } = robot.jeu.combat.frappe.coup
+      robot.jouer(4)
+      return nom
+    })
+    expect(coups).toEqual(['Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame guillotine'])
+  })
+
+  it('même lâché tout de suite, il se ramasse d’abord', () => {
+    const robot = calme([[2]])
+    charger(robot, 0.01)
+    expect(robot.jusqua(() => !robot.jeu.combat.frappe.retenu, 1)).toBeGreaterThan(0.12)
+    expect(robot.jeu.combat.frappe.touche).toBe(false)
+  })
+
+  it('tant qu’il le retient, il reste sur place et peut encore changer de cible', () => {
+    const robot = calme([[2], [0, 3]])
+    charger(robot, 0.4)
+    robot.jeu.ordres.armeGardee = true
+    const { x, z } = robot.corps
+    Object.assign(robot.jeu.ordres, { x: 1, z: 0, force: 1 })
+    robot.jouer(0.3)
+    expect(Math.hypot(robot.corps.x - x, robot.corps.z - z)).toBeLessThan(0.3)
+    expect(robot.jeu.combat.mannequins.map(({ vise }) => vise)).toEqual([false, true])
+    expect(robot.corps.cap).toBeGreaterThan(1)
+  })
+
+  it('le croissant file tout droit, traverse tous ceux qui sont devant lui, et laisse les autres', () => {
+    const robot = lourdement(calme([[2], [7], [12, 1], [9, 5]]), CROISSANT)
+    robot.jouer(0.6)
+    expect(robot.jeu.combat.mannequins.map(({ etat }) => etat === 'tranché')).toEqual([true, true, true, false])
+    robot.jouer(1)
+    expect(aTerre(robot)).toEqual([0, 1, 2])
+    expect(robot.jeu.combat.ondes.enRoute).toEqual([])
+  })
+
+  it('il s’arrête au premier mur', () => {
+    const robot = lourdement(calme([[2], [9]], { forme: 'boite', x: 0, y: 0, z: 6, largeur: 8, hauteur: 4, profondeur: 1, matiere: 'mur' }), CROISSANT)
+    robot.jouer(0.6)
+    const arret = robot.jeu.relever().find((vu) => vu.nom === 'onde arrêtée')
+    expect(arret).toMatchObject({ nz: -1 })
+    expect(arret && 'z' in arret && arret.z).toBeCloseTo(5.5, 1)
+    expect(robot.jeu.combat.mannequins[1]!.etat).not.toBe('tranché')
+  })
+
+  it('lâché tôt, il ouvre la garde de ceux qu’il atteint. Chargé à fond, rien ne l’arrête', () => {
+    for (const [charge, etat] of [[0.3, 'ouvert'], [1, 'tranché']] as const) {
+      const robot = calme([[2], [7]])
+      Object.assign(robot.jeu.combat.enchainement, { lourd: CROISSANT })
+      charger(robot, charge)
+      const loin = robot.jeu.combat.mannequins[1]!
+      loin.seCouvrir()
+      robot.jusqua(() => loin.etat !== 'couvert', 2)
+      expect(loin.etat).toBe(etat)
+    }
+  })
+
+  it('le geyser soulève toute la rangée, et la suite se joue là-haut', () => {
+    const robot = lourdement(calme([[2], [5], [8]]), GEYSER)
+    robot.jouer(0.45)
+    expect(robot.jeu.combat.mannequins.every(({ enLAir, y }) => enLAir && y > 1)).toBe(true)
+    robot.jeu.relever()
+    expect(taper(robot, 1, 'arme').touches).toEqual(['Lame air taille'])
+  })
+
+  it('le geyser suit le sol et ne passe pas le bord d’un toit', () => {
+    const robot = calme([[2], [6]], { forme: 'boite', x: 0, y: 0, z: 0, largeur: 8, hauteur: 5, profondeur: 8, matiere: 'beton' })
+    robot.corps.placer(0, 5, 0, 0)
+    seul(robot).y = 5
+    lourdement(robot, GEYSER)
+    robot.jouer(0.6)
+    expect(robot.jeu.combat.mannequins.map(({ surSesPieds }) => surSesPieds)).toEqual([false, true])
+    expect(robot.jeu.combat.ondes.enRoute).toEqual([])
+  })
+
+  it('de loin, il ne fonce pas : c’est l’encre qui fait le chemin', () => {
+    for (const [loin, combien, nom] of [[10, GUILLOTINE, 'Lame croissant'], [10, GEYSER, 'Lame croissant'], [7.8, GEYSER, 'Lame geyser']] as const) {
+      const robot = calme([[loin, 0.5]])
+      robot.reglages.combat.portee = 5
+      lourdement(robot, combien)
+      expect(robot.jeu.combat.frappe.coup.nom).toBe(nom)
+      expect(robot.corps.z).toBeLessThan(2.5)
+      robot.jouer(0.6)
+      expect(seul(robot).surSesPieds && seul(robot).etat !== 'tranché').toBe(false)
+    }
+  })
+
+  it('repartir au départ efface l’onde en route', () => {
+    const robot = lourdement(calme([[2], [12]]), CROISSANT)
+    robot.jouer(0.1)
+    expect(robot.jeu.combat.ondes.enRoute).toHaveLength(1)
+    robot.jeu.revenir()
+    expect(robot.jeu.combat.ondes.enRoute).toEqual([])
   })
 })
 

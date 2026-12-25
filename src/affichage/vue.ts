@@ -1,10 +1,11 @@
 import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import { chercherQuelquUn } from '../simulation/combat/attraper'
-import type { NomDeCoup, Reaction, Vol } from '../simulation/combat/coups'
+import type { NomDeCharge, NomDeCoup, Reaction, Vol } from '../simulation/combat/coups'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
 import { type EtatDeMannequin, type Mannequin, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
+import type { Onde } from '../simulation/combat/ondes'
 import type { Jeu } from '../simulation/jeu'
 import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
@@ -67,7 +68,8 @@ export interface VueDeCoup {
   touche: boolean
   cible: number
   loin: number
-  /** Combien il l'a chargé, touche gardée : à 1, à fond. */
+  /** Ce qu'il fait tant qu'il retient un coup lourd, et combien il l'a chargé, touche gardée : à 1, à fond. */
+  retenu: NomDeCharge | null
   charge: number
   /** Les moments du geste où il touche : plusieurs pour une rafale. */
   contacts: readonly number[]
@@ -130,7 +132,9 @@ export class Vue {
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
-  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, charge: 0, contacts: [] }
+  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
+  /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
+  ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
   /** L'arme sortie, ou lui-même. */
   forme: Forme = 'normale'
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
@@ -226,7 +230,7 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, menace, formes }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
@@ -234,7 +238,8 @@ export class Vue {
     const quelquUn = menace.reste < Infinity && !intouchable ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
-    const { coup, cible, touche, distance, charge, lie } = frappe
+    this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
+    const { coup, cible, touche, distance, retenu, charge, lie } = frappe
     const place = melanger(frappe === this.avantFrappe ? this.avantPlace : 0, frappe.place, part)
     this.frappe = {
       nom: coup.nom,
@@ -242,6 +247,7 @@ export class Vue {
       touche,
       cible: cible ? mannequins.indexOf(cible) : -1,
       loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,
+      retenu: retenu ? coup.charge!.geste : null,
       charge,
       contacts: [coup.touche, ...(coup.encore ?? []).map(({ a }) => a)],
     }

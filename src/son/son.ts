@@ -13,7 +13,7 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses']
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses']
 /** Ceux-là crèvent le sol. */
 const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
 const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
@@ -215,6 +215,19 @@ export class Son {
         atelier.note({ de: 660, vers: 990, duree: 0.2, force: 0.16, onde: 'triangle' })
         atelier.note({ de: 60, vers: 96, duree: 0.3, force: 0.34 })
         break
+      case 'lâché': {
+        // Tout ce qu'il retenait part d'un coup : l'air s'ouvre, et ce qu'il envoie file loin.
+        const force = evenement.plein ? 1 : 0.6
+        atelier.note({ de: 58, vers: 150, duree: 0.2, force: 0.4 * force })
+        atelier.souffle({ de: 420, vers: 5200, duree: 0.26, force, finesse: 0.9 })
+        if (evenement.coup === 'Lame croissant') atelier.souffle({ de: 6400, vers: 1500, duree: 0.6, force: 0.7 * force, finesse: 1.5, retard: 0.16 })
+        if (evenement.coup === 'Lame geyser') for (let i = 0; i < 9; i++) atelier.souffle({ de: 500, vers: atelier.entre(2600, 5200), duree: 0.09, force: 0.75 * force, finesse: 1.2, retard: 0.19 + 0.035 * i })
+        break
+      }
+      case 'onde arrêtée':
+        atelier.note({ de: 160, vers: 40, duree: 0.24, force: 0.5 })
+        atelier.souffle({ de: 3600, vers: 420, duree: 0.34, force: 0.9, finesse: 0.7 })
+        break
       case 'sol fendu':
         atelier.note({ de: 150, vers: 38, duree: 0.22, force: 0.5 })
         atelier.souffle({ de: 2400, vers: 500, duree: 0.2, force: 0.8, finesse: 0.7 })
@@ -320,7 +333,9 @@ export class Son {
     // L'encre qui file : un bouillonnement plus aigu quand il monte.
     // Ses jets, quand il plane, bouillonnent aussi.
     const coule = Math.max(vue.liquide ? palier(3, 20, vitesse) : 0, vue.mouvement === 'planer' ? 0.8 : 0)
-    this.courant!(coule * 0.3, 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
+    // Et celle qui monte jusqu'à son arme, tant qu'il charge : de plus en plus haut, puis elle tient.
+    const charge = vue.mouvement === 'coup' && vue.frappe.retenu ? Math.min(1, vue.frappe.charge) : 0
+    this.courant!(coule * 0.3 + charge * 0.24, charge > 0 ? 240 + 980 * charge ** 1.6 : 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()
     this.mouvement = vue.mouvement

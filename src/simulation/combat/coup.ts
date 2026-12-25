@@ -32,8 +32,12 @@ const [TIRE, ARRACHE] = [1.7, 0.45]
 const REDESCEND = 5
 /** Il enchaîne si le coup d'avant a fini il y a moins de ce temps, en secondes. */
 const LIE = 0.05
-/** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². */
-const CAMPE = 40
+/** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². Même lâché tout de suite, il se ramasse d'abord : il le charge de cette part. */
+const [CAMPE, RAMASSE] = [40, 0.28]
+/** Plus loin que ça, ce que son coup lourd envoie devant lui fait seul le chemin. Il vise alors jusque-là. En mètres. */
+const [TOUT_SEUL, AU_LOIN] = [3.4, 14]
+/** Sans personne dessous, ces coups-là finissent dans le sol. */
+const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
 
 /** Frapper : il file vers le mannequin le plus proche, et chaque coup appelle le suivant. */
 export const coup: Mouvement = {
@@ -52,20 +56,16 @@ export const coup: Mouvement = {
   commencer(jeu) {
     const { combat, corps } = jeu
     const garde = combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu)
-    const cible = combat.viser(jeu)
-    const { x, y, z, vitesse } = corps
-    const [ex, ez] = cible ? [cible.x - x, cible.z - z] : versOu(jeu)
-    const loin = Math.hypot(ex, ez)
-    const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
+    const cible = combat.viser(jeu, garde && combat.style === 'lame' ? AU_LOIN : undefined)
+    const { dx, dz } = versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
     const choisi = combat.enchainement.choisir(jeu, cible, combat.style, garde)
-    const distance = borner(loin, choisi.pres ?? choisi.distance, choisi.distance)
-    const chemin = cible ? Math.hypot(Math.max(0, loin - distance), cible.y - y) : 0
-    const approche = Math.max(choisi.duree * choisi.touche, chemin / jeu.reglages.combat.elan)
+    const retenu = choisi.charge !== undefined
     combat.demande = 0
     if (garde) combat.depuisAppui = Infinity
     // Un coup lourd, lui, prend le temps de s'armer.
-    const lie = combat.enchainement.depuis < LIE && !choisi.charge
-    combat.frappe = nouvelleFrappe({ coup: choisi, cible, dx, dz, y, distance, approche, porte: combat.repose, lie })
+    const lie = combat.enchainement.depuis < LIE && !retenu
+    combat.frappe = nouvelleFrappe({ coup: choisi, cible, dx, dz, y: corps.y, porte: combat.repose, lie, retenu })
+    mesurer(jeu)
     if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
     else combat.formes.sortir(jeu, true)
     combat.repose = false
@@ -73,7 +73,7 @@ export const coup: Mouvement = {
     // Il arrive de dos : l'animation part déjà tournée.
     if (choisi === COUDE) corps.cap = Math.atan2(dx, dz)
     if (cible) cible.vise = true
-    else if (corps.auSol) corps.filer(Math.atan2(dx, dz), Math.max(ALLURE, vitesse * 0.7))
+    else if (corps.auSol) corps.filer(Math.atan2(dx, dz), Math.max(ALLURE, corps.vitesse * 0.7))
     if (!corps.auSol || (cible && cible.enLAir)) corps.quitterLeSol()
     jeu.verrou = 0
     jeu.signaler({ nom: 'coup', coup: choisi.nom })
@@ -135,24 +135,57 @@ function prevenir(jeu: Jeu, cible: Mannequin, choisi: Coup): void {
   else if (!choisi.casse && choisi !== COUDE && jeu.combat.menace.seCouvre(jeu, cible)) cible.seCouvrir()
 }
 
-/** Touche gardée, il retient son coup lourd, campé sur ses jambes, et suit sa cible. Vrai tant qu'il le retient. */
+/** Vers sa cible, ou là où veut le joueur. Null s'il est déjà sur elle. */
+function versElle(jeu: Jeu, cible: Mannequin | null): { dx: number; dz: number } | null {
+  const [ex, ez] = cible ? [cible.x - jeu.corps.x, cible.z - jeu.corps.z] : versOu(jeu)
+  const loin = Math.hypot(ex, ez)
+  return loin > 0.05 ? { dx: ex / loin, dz: ez / loin } : null
+}
+
+/** D'ici : à quelle distance d'elle son coup touchera, et le temps qu'il met à y arriver. */
+function mesurer({ corps, reglages, combat: { frappe } }: Jeu): void {
+  const { cible, coup: { distance, pres = distance, duree, touche } } = frappe
+  const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
+  frappe.distance = borner(loin, pres, distance)
+  const chemin = cible ? Math.hypot(Math.max(0, loin - frappe.distance), cible.y - corps.y) : 0
+  frappe.approche = Math.max(duree * touche, chemin / reglages.combat.elan)
+}
+
+/** Touche gardée, il retient son coup lourd, campé sur ses jambes. Il peut encore changer de cible. Vrai tant qu'il le retient. */
 function retenir(jeu: Jeu, dt: number): boolean {
   const { combat, corps, terrain } = jeu
   const { frappe } = combat
-  const { charge, ...lache } = frappe.coup
-  if (!charge || frappe.place < charge.a) return false
-  if (!combat.charger(jeu, dt)) {
-    // Lâché, il part pour de bon.
-    frappe.coup = frappe.charge >= 1 ? charge.plein : lache
+  if (!frappe.retenu) return false
+  const cible = combat.viser(jeu, frappe.coup.onde ? AU_LOIN : undefined)
+  if (frappe.cible) frappe.cible.vise = false
+  if (cible) cible.vise = true
+  Object.assign(frappe, { cible }, versElle(jeu, cible))
+  if (!combat.charger(jeu, dt, RAMASSE)) {
+    lacher(jeu)
     return false
   }
-  const { cible } = frappe
-  const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
-  if (cible && loin > 0.05) Object.assign(frappe, { dx: (cible.x - corps.x) / loin, dz: (cible.z - corps.z) / loin })
   jeu.tournerVers(frappe.dx, frappe.dz, dt)
   corps.filer(corps.direction, approcher(corps.vitesse, 0, CAMPE * dt))
   corps.suivreLeSol(terrain, dt)
   return true
+}
+
+/** Son coup lourd part pour de bon, à fond ou non. */
+function lacher(jeu: Jeu): void {
+  const { combat, corps } = jeu
+  const { frappe } = combat
+  const { charge, ...leger } = frappe.coup
+  const plein = frappe.charge >= 1
+  frappe.retenu = false
+  frappe.coup = plein ? charge!.plein : leger
+  const { cible, dx, dz } = frappe
+  if (cible && frappe.coup.onde && Math.hypot(cible.x - corps.x, cible.z - corps.z) > TOUT_SEUL) {
+    cible.vise = false
+    frappe.cible = null
+  }
+  if (!frappe.cible) corps.filer(Math.atan2(dx, dz), corps.vitesse)
+  mesurer(jeu)
+  jeu.signaler({ nom: 'lâché', coup: frappe.coup.nom, plein })
 }
 
 /** Personne à portée : là où il pousse, sinon là où regarde le joueur. */
@@ -211,9 +244,10 @@ function toucher(jeu: Jeu): void {
     cible.vise = false
     cible = frappe.cible = null
   }
+  combat.ondes.lancer(jeu)
   if (!cible) {
     if (geste === UPPERCUT) corps.quitterLeSol()
-    if (geste.nom === 'Lame fendoir') jeu.signaler({ nom: 'sol fendu' })
+    if (DANS_LE_SOL.includes(geste.nom)) jeu.signaler({ nom: 'sol fendu' })
     return
   }
   combat.repose = true

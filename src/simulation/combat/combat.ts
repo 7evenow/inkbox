@@ -7,6 +7,7 @@ import { type Esquive, sansEsquive } from './esquive'
 import { type Forme, Formes } from './formes'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
+import { Ondes } from './ondes'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
 const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
@@ -28,7 +29,7 @@ const HEURTE = 0.9
 const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 }
 const ARRET = 0.08
 /** Chargé à fond, il peut encore retenir son coup : en tout, tant de fois le temps de charge. */
-const RETENU = 2.2
+export const RETENU = 2.2
 
 /** Les deux touches pour frapper : coups rapides, ou l'arme en main. */
 export type Attaque = 'rapide' | 'arme'
@@ -55,7 +56,8 @@ export interface Frappe {
   /** Sa cible a paré, ou ce coup vient d'ouvrir sa garde : elle reste au sol. */
   pare: boolean
   arret: number
-  /** Combien il l'a chargé, touche gardée : à 1, à fond. */
+  /** Il retient un coup lourd, et combien il l'a chargé, touche gardée : à 1, à fond. */
+  retenu: boolean
   charge: number
   /** Une rafale : combien de fois il a déjà retouché. */
   encore: number
@@ -66,7 +68,7 @@ export interface Frappe {
 /** Un coup qui part. Ce qui n'est pas précisé commence à zéro. */
 export const nouvelleFrappe = (choix: Partial<Frappe>): Frappe => ({
   ...{ coup: SUITES[0]![0]!, cible: null, dx: 0, dz: 1, y: 0, depuis: { x: 0, y: 0, z: 0 }, distance: 0, approche: 0, porte: false },
-  ...{ place: 0, touche: false, pare: false, arret: 0, charge: 0, encore: 0, lie: false },
+  ...{ place: 0, touche: false, pare: false, arret: 0, retenu: false, charge: 0, encore: 0, lie: false },
   ...choix,
 })
 /** Il n'a encore rien frappé. */
@@ -89,6 +91,8 @@ export class Combat {
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
   esquive: Esquive = sansEsquive()
   readonly menace = new Menace()
+  /** Ce que ses coups lourds ont envoyé devant lui. */
+  readonly ondes = new Ondes()
   /** Il a touché le sol ou quelqu'un depuis son dernier coup dans le vide. */
   repose = true
 
@@ -121,10 +125,10 @@ export class Combat {
     return this.appuie(jeu) && this.depuisAppui >= temps && this.depuisAppui < Infinity
   }
 
-  /** Il arme son coup, touche gardée. Vrai tant qu'il le retient. */
-  charger(jeu: Jeu, dt: number): boolean {
+  /** Il charge son coup, touche gardée. Vrai tant qu'il le retient. `auMoins` : même lâché tout de suite, il le charge de tant. */
+  charger(jeu: Jeu, dt: number, auMoins = 0): boolean {
     const { frappe } = this
-    if (!this.appuie(jeu) || frappe.charge >= RETENU) return false
+    if ((!this.appuie(jeu) && frappe.charge >= auMoins) || frappe.charge >= RETENU) return false
     const avant = frappe.charge
     frappe.charge += dt / jeu.reglages.combat.charge
     if (avant < 1 && frappe.charge >= 1) jeu.signaler({ nom: 'chargé' })
@@ -147,6 +151,7 @@ export class Combat {
     this.prise = null
     this.esquive = sansEsquive()
     this.menace.revenir()
+    this.ondes.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
   }
 
@@ -165,6 +170,7 @@ export class Combat {
       }
       if (mannequin.ouvre) jeu.signaler({ nom: 'mannequin ouvert', x: mannequin.x, y: mannequin.y + TORSE, z: mannequin.z })
     })
+    this.ondes.avancer(jeu, dt)
     this.bousculer(jeu)
     this.ecarter()
     this.menace.avancer(jeu, dt)
@@ -215,9 +221,9 @@ export class Combat {
     return this.mannequins.some((autre) => autre !== cible && autre.surSesPieds && Math.hypot(autre.x - corps.x, autre.z - corps.z) < rayon && Math.abs(autre.y - corps.y) < 1)
   }
 
-  /** Le mannequin vers lequel il se jette : le plus proche, là où il pousse, sinon là où regarde le joueur. */
-  viser(jeu: Jeu): Mannequin | null {
-    const { corps, ordres, reglages } = jeu
+  /** Le mannequin vers lequel il se jette : le plus proche, là où il pousse, sinon là où regarde le joueur. `portee` : jusqu'où, en mètres. */
+  viser(jeu: Jeu, portee = jeu.reglages.combat.portee): Mannequin | null {
+    const { corps, ordres } = jeu
     const pousse = ordres.force > 0.2
     const vers = pousse ? Math.atan2(ordres.x, ordres.z) : (ordres.regard ?? corps.cap)
     let choix: Mannequin | null = null
@@ -226,7 +232,7 @@ export class Combat {
       if (!mannequin.debout) continue
       const [ex, ey, ez] = [mannequin.x - corps.x, mannequin.y - corps.y, mannequin.z - corps.z]
       const loin = Math.hypot(ex, ez)
-      if (Math.hypot(ex, ey, ez) > reglages.combat.portee || Math.abs(ey) > ECART_MAX) continue
+      if (Math.hypot(ex, ey, ez) > portee || Math.abs(ey) > ECART_MAX) continue
       const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
       if (pousse && angle > AILLEURS && loin > CONTRE_LUI) continue
       const meme = !pousse && mannequin === this.frappe.cible && this.enchainement.depuis < ENCHAINE

@@ -36,6 +36,9 @@ export type NomDeCoup =
   | 'Lame fendoir'
   | 'Lame eclair'
   | 'Lame moisson'
+  | 'Lame guillotine'
+  | 'Lame croissant'
+  | 'Lame geyser'
   | 'Lame air taille'
   | 'Lame air vrille'
   | 'Lame air roue'
@@ -55,6 +58,9 @@ export type NomDeCoup =
   | 'Air ciseaux'
   | 'Massue'
   | 'Attrape'
+
+/** Ce qu'il fait tant qu'il retient un coup lourd. */
+export type NomDeCharge = 'Charge guillotine' | 'Charge croissant' | 'Charge geyser' | 'Charge toupie'
 
 /** Où un coup le prend : sa tête part de côté, ou en arrière ; il se plie en deux ; il tourne sur lui-même ; il s'effondre ; il tressaute ; il s'envole et glisse sur ses pieds. */
 export type Reaction = 'côté' | 'visage' | 'ventre' | 'tour' | 'dessus' | 'secousse' | 'fort'
@@ -96,12 +102,24 @@ export interface Coup {
   /** Il ouvre une garde. `perce` : aucune garde ne l'arrête. */
   readonly casse?: true
   readonly perce?: true
-  /** Tant que la touche est gardée, il reste armé à cette part du geste. Assez longtemps, il devient `plein`. */
-  readonly charge?: { readonly a: number; readonly plein: Coup }
+  /** Un coup lourd : tant que la touche est gardée, il fait d'abord ce geste-là. Assez longtemps, le coup devient `plein`. */
+  readonly charge?: { readonly geste: NomDeCharge; readonly plein: Coup }
+  /** Ce qu'il envoie droit devant lui au moment où il touche. */
+  readonly onde?: Lance
   /** Une rafale : il touche encore, à ces parts du geste. Chaque fois avec son propre effet. */
   readonly encore?: readonly Encore[]
   /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. */
   readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number }
+}
+
+/** Un croissant d'encre qui file à plat, ou des lames qui sortent du sol l'une après l'autre. Voir `ondes.ts`. */
+export interface Lance {
+  readonly genre: 'croissant' | 'geyser'
+  /** Jusqu'où, en mètres, à quelle vitesse, en m/s, et ce qu'il emporte de chaque côté, en mètres. */
+  readonly loin: number
+  readonly vite: number
+  readonly large: number
+  readonly effet: Effet
 }
 
 /** Un arrêt plus long que ça : c'est un coup fort. En secondes. */

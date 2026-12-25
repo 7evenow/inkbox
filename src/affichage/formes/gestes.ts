@@ -106,6 +106,13 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
 
   // Grands ouverts, ils tournent avec lui comme une hélice : le droit passe sur celui qu'il vise au moment où ça touche, le gauche est à l'opposé.
   Toupie: { D: helice(0), G: helice(180) },
+  // Il la retient : ramenées contre lui, elles se tressent serré.
+  'Charge toupie': deuxBras([
+    { quand: 0 },
+    { quand: 0.13, long: 1.35, raide: 24, plie: 0, crochet: 1.7, poids: 0.2 },
+    { quand: 0.45, long: 1.25, raide: 32, plie: 0, crochet: 2.4, poids: 0, vrille: 0.8 },
+    { quand: 1, long: 1.25, raide: 32, plie: 0, crochet: 2.4, poids: 0, vrille: 0.8 },
+  ]),
 
   // En l'air. Le bras droit passe par-dessus sa tête et claque de haut en bas ; l'autre s'ouvre derrière lui.
   'Air fouet': {

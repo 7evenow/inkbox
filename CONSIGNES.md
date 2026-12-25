@@ -40,12 +40,15 @@ Dans cet ordre, quel que soit le Claude :
    - Tentacules : fait. « C'est top pour les coup de base sur le fouet. »
    - Lame, et réactions des mannequins : fait. « La lame c'est vraiment cool. » À reprendre quand même, voir plus bas.
    - La prise des tentacules, « toujours le meme finish qui casse completement le rythme » : remplacée par quatre fins courtes, puis il a dit « c'est vraiment top, c'est encore mieux que ce que ta fais pour la lame ». La prise ne reste que sur la touche gardée. **Les tentacules sont maintenant la référence.**
-   - Les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau » : tous refaits, six enchaînements au sol, deux en l'air, deux fins de plus. À essayer par lui.
-   - **Demandé à 1 h 29** : les coups lourds, « toujours les meme », et leur charge, « une animation trop bizzare ou le perso ce secoue ». La secousse est enlevée. Il faut une vraie animation de charge, et plusieurs coups lourds par arme.
+   - Les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau » : tous refaits, six enchaînements au sol, deux en l'air, deux fins de plus. « Beaucoup mieux », « j'aime beaucoup les animations et le dynamisme ». Des retouches demandées, voir plus bas.
+   - **Demandé à 1 h 29** : les coups lourds, « toujours les meme », et leur charge, « une animation trop bizzare ou le perso ce secoue ». Pour la lame : trois coups lourds et trois charges, faits, à essayer par lui. Restent ceux des tentacules.
    - **Demandé à 1 h 29** : repasser sur la lame « pour l'amener au meme niveau dans les finish et le nombre de finish ».
    - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ».
+   - **Demandé à 1 h 56** : au corps à corps, « sur certain enchainement ca ralentit », et les coups en l'air sont « a revoir ».
    - Puis les coups de grâce, et l'esquive (ci-dessous).
 3. La liste « Ensuite ».
+
+Quand Théo demande une chose nouvelle, « pas la peine de te jeter dessus ajoute simplement a la liste des chose a faire » (25 décembre, 1 h 57). Le travail en cours continue.
 
 ### 1. L'esquive
 

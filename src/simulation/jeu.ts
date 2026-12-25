@@ -94,9 +94,13 @@ export type Evenement =
   | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
   /** Son corps change : une lame, des tentacules, ou lui-même. `enFrappant` : dans le mouvement d'un coup. */
   | { nom: 'forme'; forme: Forme; enFrappant: boolean }
-  /** Touche gardée : son coup lourd est chargé à fond. Puis sa lame tombe, sans personne dessous. */
+  /** Touche gardée : son coup lourd est chargé à fond. Puis il le lâche, à fond ou non. */
   | { nom: 'chargé' }
+  | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
+  /** Sa lame tombe, sans personne dessous. */
   | { nom: 'sol fendu' }
+  /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
+  | { nom: 'onde arrêtée'; x: number; y: number; z: number; nx: number; nz: number }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
   | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
   /** Celui que sa lame avait traversé s'ouvre enfin. */

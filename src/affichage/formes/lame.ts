@@ -43,6 +43,9 @@ const CORNE = 2
 const TOURNE = 22
 const REPOS = new THREE.Vector3(0.55, -0.6, -0.6).normalize()
 
+/** Gorgée d'encre, elle grandit au-delà de son poignet : de cette part en longueur, puis en largeur et en épaisseur. */
+const [POIGNET, PLUS_LONGUE, PLUS_LARGE] = [0.1, 0.62, 0.5]
+
 /** Son bras droit devenu lame. */
 export class Lame {
   /** Le bout de la lame et son milieu, pour les traits et les éclairs. */
@@ -50,8 +53,9 @@ export class Lame {
   readonly milieu = new THREE.Vector3()
   /** Pendant un coup, l'axe autour duquel tourne son bras : à sa gauche, vers le haut, devant. */
   axe: THREE.Vector3 | null = null
-  /** Il retient un coup lourd : de 0 à 1, à fond. */
+  /** Il retient un coup lourd : de 0 à 1, à fond. Et combien elle a grandi, de 0 à 1. */
   charge = 0
+  grande = 0
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array(TRANCHES * PAR_TRANCHE * 3)
   private readonly fibres: Fibres
@@ -152,7 +156,8 @@ export class Lame {
   private placer(a: number, b: number, c: number, vers: THREE.Vector3): THREE.Vector3 {
     this.traine.retrouver(RETARD * Math.max(0, a), TOUR)
     const ecart = a < -0.05 ? this.dehors * CORNE * (Math.max(a, -0.42) + 0.05) ** 2 : 0
-    return vers.set(a, b, c + ecart).applyQuaternion(TOUR).add(COUDE)
+    const [long, large] = [1 + PLUS_LONGUE * this.grande, 1 + PLUS_LARGE * this.grande * palier(-0.3, 0.3, a)]
+    return vers.set(a > POIGNET ? POIGNET + (a - POIGNET) * long : a, b * large, c * large + ecart).applyQuaternion(TOUR).add(COUDE)
   }
 
   private forger(pousse: number): void {
