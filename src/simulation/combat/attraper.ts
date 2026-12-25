@@ -1,4 +1,4 @@
-import { angleCourt, melanger, palier } from '../../commun/maths'
+import { angleCourt, borner, melanger, palier } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { sansFouet } from '../pouvoirs/fouet'
@@ -7,8 +7,12 @@ import { auBoutDuFouet } from './coups-au-fouet'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
-/** Le fouet atteint le mannequin, puis le tire jusqu'à lui. En secondes. */
-const [LANCER, TIRER] = [0.09, 0.26]
+/** Le fouet atteint le mannequin. En secondes. */
+const LANCER = 0.09
+/** Pour l'attirer, il prend d'abord appui et tend l'encre : l'autre n'a bougé que de tant de mètres quand part le coup de reins. En secondes. */
+const [S_ARME, CEDE] = [0.17, 0.3]
+/** Puis l'autre vole jusqu'à lui en ce temps, et tant de plus par mètre. Lourd, il démarre lentement : 1, il partirait tout de suite. */
+const [VOLE, PAR_METRE, LOURD] = [0.24, 0.009, 1.2]
 /** Il le lâche à cette distance de lui, en mètres. */
 const DEVANT = 1.35
 /**
@@ -24,8 +28,14 @@ const PRES = 7
 const [LOINTAIN, COUCHE] = [0.5, 1]
 /** Il vise depuis ses yeux, vers la poitrine. */
 const [YEUX, POITRINE] = [1.4, 1]
-/** Il monte un peu en venant, puis redescend. */
-const CLOCHE = 0.5
+/** Plus bas que ça, en mètres, ses pieds touchent le sol. */
+const RAS_DU_SOL = 0.3
+/** Le coup de reins, dans leurs deux gestes, « Fouet attire » et « Ramene ». Comme dans animations_fouet.py. */
+const COUP_DE_REINS = 0.34
+/** Il monte un peu en venant, puis redescend : il pèse. */
+const CLOCHE = 0.4
+/** Il se tourne vers celui qui le tire, à cette vivacité. */
+const FAIT_FACE = 16
 /** Pendant ce temps, il ralentit. En l'air, il tombe à peine. Part perdue par seconde. */
 const [RETIENT, SUSPEND] = [5, 12]
 
@@ -123,7 +133,7 @@ export const attraper: Mouvement = {
     const loin = Math.hypot(ex, ez) || 1
     jeu.tournerVers(ex, ez, dt)
     ralentir(jeu, dt)
-    fouet.coup = palier(LANCER * 0.5, LANCER + TIRER * 0.6, depuisDebut)
+    fouet.coup = palier(LANCER * 0.5, LANCER + S_ARME, depuisDebut)
     if (prise.tire === null) {
       enrouler(jeu, cible)
       if (depuisDebut < LANCER) return null
@@ -133,12 +143,21 @@ export const attraper: Mouvement = {
       if (depuisDebut < reglages.combat.attirer) return null
       Object.assign(prise, { x: cible.x, y: cible.y, z: cible.z, tire: depuisDebut, ouvert: cible.sansDefense })
     }
-    const part = palier(0, 1, (depuisDebut - prise.tire!) / TIRER)
+    const depuis = depuisDebut - prise.tire!
+    const vol = borner((depuis - S_ARME) / (VOLE + PAR_METRE * loin), 0, 1)
+    if (vol > 0 && fouet.fait <= COUP_DE_REINS) signaler(jeu, cible, 'arraché')
+    fouet.charge = vol > 0 ? 0 : palier(0, S_ARME, depuis)
+    fouet.fait = vol > 0 ? melanger(COUP_DE_REINS, 1, vol) : COUP_DE_REINS * Math.min(1, depuis / S_ARME)
+    // L'encre se tend et l'ébranle à peine, puis il décolle, et vient de plus en plus vite.
+    const ebranle = Math.min(0.5, CEDE / loin) * palier(S_ARME * 0.5, S_ARME, depuis)
+    const part = melanger(ebranle, 1, palier(0, 1, vol ** LOURD))
     const [butX, butZ] = [corps.x + (ex / loin) * DEVANT, corps.z + (ez / loin) * DEVANT]
     const haut = Math.max(corps.y, terrain.sol(butX, butZ, 0.2, corps.y + 1)?.hauteur ?? corps.y)
-    cible.porter(melanger(prise.x, butX, part), melanger(prise.y, haut, part) + CLOCHE * Math.sin(Math.PI * part), melanger(prise.z, butZ, part), dt)
+    cible.porter(melanger(prise.x, butX, part), melanger(prise.y, haut, part) + CLOCHE * Math.sin(Math.PI * vol ** LOURD), melanger(prise.z, butZ, part), dt, fouet.fait)
+    cible.cap += angleCourt(Math.atan2(-ex, -ez) - cible.cap) * (1 - Math.exp(-FAIT_FACE * dt))
     enrouler(jeu, cible)
-    if (part < 1) return null
+    if (vol < 1) return null
+    signaler(jeu, cible, 'arrivé')
     // Un coup déjà demandé part aussitôt.
     return combat.demande > 0 ? frapper(jeu) : corps.auSol ? 'course' : 'chute'
   },
@@ -150,6 +169,14 @@ function yAller({ combat }: Jeu, lui: Mannequin): string {
   combat.attaque = formes.actuelle === 'lame' ? 'arme' : 'rapide'
   combat.riposte = { coup: auBoutDuFouet(lui, combat.style, combat.vols++), lui }
   return 'coup'
+}
+
+/** Le coup de reins l'arrache du sol, puis il arrive devant lui. */
+function signaler(jeu: Jeu, { x, y, z }: Mannequin, genre: 'arraché' | 'arrivé'): void {
+  const { corps, terrain } = jeu
+  const loin = Math.hypot(corps.x - x, corps.z - z) || 1
+  const auSol = y - (terrain.sol(x, z, 0.2, y + 0.5)?.hauteur ?? -Infinity) < RAS_DU_SOL
+  jeu.signaler({ nom: 'attiré', genre, auSol, x, y, z, dx: (corps.x - x) / loin, dz: (corps.z - z) / loin })
 }
 
 /** L'encre se décroche. */

@@ -337,12 +337,14 @@ export class Mannequin {
     this.passer('suspendu')
   }
 
-  /** Le fouet le tire jusque-là. */
-  porter(x: number, y: number, z: number, dt: number): void {
+  /** Le fouet le tire jusque-là. `arrache` : où en est son geste quand le perso l'attire, de 0 à 1. */
+  porter(x: number, y: number, z: number, dt: number, arrache: number | null = null): void {
     this.vx = (x - this.x) / dt
     this.vz = (z - this.z) / dt
     Object.assign(this, { x, y, z, plie: true, vol: null })
     if (this.etat !== 'tenu') this.passer('tenu')
+    this.geste = arrache === null ? 'Emporte' : 'Ramene'
+    this.placeDuGeste = arrache ?? 0
   }
 
   /** Lâché devant lui, encore sonné. `ouvert` : il était déjà sans défense, et le reste. */

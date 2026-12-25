@@ -6,8 +6,8 @@ from animations import LIBRE, cles, pose
 from animations_combat import GARDE, plus
 from animations_formes import GARDE_LAME
 
-# Où chacun touche, de 0 à 1. À garder d'accord avec coups-au-fouet.ts
-IMPACT = {"Fouet pieds": .42, "Fouet poing": .42, "Fouet lame": .42}
+# Où chacun touche, de 0 à 1. À garder d'accord avec coups-au-fouet.ts. Et le coup de reins, quand il attire : COUP_DE_REINS, dans attraper.ts
+IMPACT = {"Fouet pieds": .42, "Fouet poing": .42, "Fouet lame": .42, "Fouet attire": .34, "Ramene": .34}
 
 
 def clips():
@@ -66,6 +66,31 @@ def clips():
         (.76, pose(depl=[-10, 170, -186], bassin=[24, 0, 44], dos=[10, 0, 10], torse=[12, 0, 20], tete=[-34, 0, -64], poing=1, pasG=[88, 260, 68], planteG=[0, 24, 0], pasD=[84, -60, 100], planteD=[36, 30, 0],
                    brasD=[-96, -10, 20], coudeD=30, epauleD=[16, 10], brasG=[20, 56, 0], coudeG=50)),
         (1, plus(GARDE_LAME, depl=[0, 110, 0], pasG=[0, 110, 0], pasD=[0, 110, 0]))])
+
+    # Il l'attire. D'abord il va chercher l'encre loin devant, des deux mains, tout le poids sur le pied avant.
+    # Puis le coup de reins : le bassin part le premier, le dos suit, et ses deux mains passent devant lui jusque derrière sa hanche droite
+    cherche = pose(depl=[0, 90, -150], bassin=[30, 0, -30], dos=[12, 0, -4], torse=[18, 0, -8], tete=[-40, 0, 40], poing=1, pasG=[70, 220, 68], planteG=[0, 14, 0], pasD=[88, -150, 96], planteD=[30, 40, 0],
+                   brasG=[-88, -4, 0], coudeG=6, epauleG=[24, 0], brasD=[-84, -22, 0], coudeD=24, epauleD=[22, 0])
+    tend = pose(depl=[0, -60, -190], bassin=[-14, 0, -44], dos=[-4, 0, -4], torse=[-2, 0, -10], tete=[2, 0, 54], poing=1, pasG=[74, 230, 68], planteG=[-14, 14, 0], pasD=[92, -170, 68], planteD=[0, 60, 0],
+                brasG=[-92, -8, 0], coudeG=3, epauleG=[30, 0], brasD=[-84, -30, 0], coudeD=26, epauleD=[20, 0])
+    reins = pose(depl=[-20, -150, -210], bassin=[-20, 0, -84], dos=[-4, 0, -14], torse=[2, 0, -34], tete=[-2, 0, 116], poing=1, pasG=[60, 220, 74], planteG=[-22, 0, 0], pasD=[96, -210, 68], planteD=[0, 84, 0],
+                 brasG=[-66, -40, 0], coudeG=50, epauleG=[22, 0], brasD=[-4, 40, 0], coudeD=92, epauleD=[-20, 8])
+    ajout("Fouet attire", .5, [
+        (0, cherche),
+        (.16, plus(cherche, depl=[0, 24, -14], bassin=[4, 0, 0])),
+        (.34, tend),
+        (.46, plus(reins, depl=[6, 50, 14], bassin=[2, 0, 18], torse=[0, 0, 14], tete=[0, 0, -32], brasG=[-14, 18, 0], coudeG=-24, brasD=[-34, -30, 0], coudeD=-30)),
+        (.62, reins),
+        (.78, plus(reins, depl=[-6, -16, -10], bassin=[8, 0, -12], torse=[8, 0, -10], tete=[-8, 0, 18], brasG=[18, -10, 0], coudeG=20, brasD=[20, 6, 0])),
+        (1, plus(GARDE, bassin=[4, 0, -16], torse=[2, 0, -10], tete=[-4, 0, 22]))], 6)
+
+    # Celui qu'il ramène : l'encre lui prend la poitrine, ses talons raclent, puis il décolle. Tout le reste traîne derrière, et ses pieds repassent devant pour retomber
+    ajout("Ramene", .5, [
+        (0, pose(depl=[0, 0, -90], bassin=[14], dos=[10], torse=[14], tete=[10], poing=.2, brasG=[-40, 26, 0], coudeG=80, brasD=[-34, 30, 0], coudeD=84, pasG=[84, 80, 68], planteG=[0, 10, 0], pasD=[88, -90, 76], planteD=[10, 24, 0])),
+        (.34, pose(LIBRE, depl=[0, 60, -80], bassin=[26, 0, 6], dos=[-14], torse=[-24, 0, 6], tete=[30, 0, -4], poing=-.2, brasG=[34, 44, 0], coudeG=30, brasD=[44, 36, 0], coudeD=36, cuisseG=[-14, 8, 0], genouG=44, piedG=[34], cuisseD=[18, 8, 0], genouD=40, piedD=[48])),
+        (.52, pose(LIBRE, depl=[0, 40, -40], bassin=[58, 0, 8], dos=[-18], torse=[-24, 0, 4], tete=[24, 6, 0], poing=-.3, brasG=[62, 36, 0], coudeG=20, brasD=[72, 28, 0], coudeD=26, cuisseG=[16, 10, 0], genouG=36, cuisseD=[30, 8, 0], genouD=24, pied=[52])),
+        (.76, pose(LIBRE, depl=[0, 10, -40], bassin=[44, 0, 4], dos=[-10], torse=[-10, 0, 0], tete=[-6, -4, 0], poing=-.2, brasG=[30, 60, 0], coudeG=24, brasD=[40, 54, 0], coudeD=30, cuisseG=[-40, 10, 0], genouG=70, cuisseD=[4, 8, 0], genouD=60, pied=[30])),
+        (1, pose(depl=[0, -30, -210], bassin=[36, 0, 0], dos=[22], torse=[28], tete=[4], poing=.1, brasG=[-40, 34, 0], coudeG=30, brasD=[-30, 40, 0], coudeD=36, pasG=[88, 130, 68], planteG=[-10, 14, 0], pasD=[92, -60, 84], planteD=[18, 26, 0]))], 6)
     return C
 
 
