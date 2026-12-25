@@ -67,7 +67,7 @@ describe('le fouet', () => {
     }
   })
 
-  it('Espace au bon moment le propulse droit devant, un peu avant comme juste après', () => {
+  it('Espace au bon moment le propulse en un grand arc vers l’avant, un peu avant comme juste après', () => {
     for (const reste of [0.36, 0.12, 0.03, null]) {
       const robot = devant(8, 0.55, immeuble(12, 9))
       const { corps, jeu } = robot
@@ -80,8 +80,10 @@ describe('le fouet', () => {
         jeu.demanderSaut()
       }
       robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'propulsion'), 1)
-      expect(corps.vitesse).toBeGreaterThan(30)
-      expect(corps.vy).toBeLessThan(corps.vitesse / 4)
+      // Bien plus vers l'avant que vers le haut, sans filer à plat.
+      expect(corps.vitesse).toBeGreaterThan(25)
+      expect(corps.vy / corps.vitesse).toBeGreaterThan(0.3)
+      expect(corps.vy / corps.vitesse).toBeLessThan(0.5)
       expect([jeu.sautsEnLAir, jeu.jets]).toEqual([1, robot.reglages.planer.duree])
       jeu.ordres.sautGarde = false
       const [y, z] = [corps.y, corps.z]
@@ -90,8 +92,9 @@ describe('le fouet', () => {
         haut = Math.max(haut, corps.y - y)
         return corps.y < y && corps.vy < 0
       }, 3)
-      expect(haut).toBeLessThan(3)
-      expect(corps.z - z).toBeGreaterThan(26)
+      expect(haut).toBeGreaterThan(4)
+      expect(haut).toBeLessThan(6.5)
+      expect(corps.z - z).toBeGreaterThan(28)
     }
   })
 
@@ -105,7 +108,7 @@ describe('le fouet', () => {
       robot.jusqua(() => jeu.mouvement === 'fusée', 1)
       const voulu = x === 0 && z === 0 ? 0 : Math.atan2(x, z)
       expect(corps.direction).toBeCloseTo(voulu, 1)
-      expect(corps.vitesse).toBeGreaterThan(30)
+      expect(corps.vitesse).toBeGreaterThan(25)
     }
   })
 
@@ -128,7 +131,7 @@ describe('le fouet', () => {
 
   it('pressé un peu trop tôt, il part dès qu’il est prêt ; bien trop tôt, il le dit', () => {
     const { attente } = new Robot().reglages.grappins
-    for (const [avant, part] of [[0.25, true], [0.6, false]] as const) {
+    for (const [avant, part] of [[0.25, true], [0.45, false]] as const) {
       const robot = devant(0, 0.4, immeuble(12, 6))
       const { jeu } = robot
       jeu.depuisFouet = attente - avant

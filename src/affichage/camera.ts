@@ -244,7 +244,7 @@ export class Camera {
     // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
     const surLeMur = vue.mouvement === 'mur d’encre'
     const emporte = ['catapulte', 'propulsion', 'fusée', 'rail', 'coup', 'finisher'].includes(vue.mouvement) || surLeMur || (vue.liquide && vue.vy > 4)
-    const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
+    const chute = vue.auSol ? 0 : file ? palier(...RATTRAPE, vue.depuisDebut) : emporte ? 1 : palier(9, 16, -vue.vy)
     const grand = (vue.mouvement === 'coup' || vue.mouvement === 'écrasement') && GRANDS_COUPS.includes(vue.frappe.nom)
     this.grand = lisser(this.grand, grand ? 1 : 0, 4, dt)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)

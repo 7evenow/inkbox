@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 23 h 25.
+Dernière mise à jour : 25 décembre 2026, 23 h 50.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -92,8 +92,8 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 ## Le grappin (demandé par Théo le 25 décembre à 22 h 56 ; fait, à essayer par lui)
 
-- **Pas de spam** : « on doit pas pouvoir le spam pour bouger ». Son fouet se reforme en 1,5 s après chaque vol (choix de Claude, réglage « Fouet : temps entre deux »). Jamais d'attente sur un adversaire.
-- **La propulsion vers l'avant** : « la propulsion doit nous envoyer vers l'avant avec plus une sensation de propulsion, là ça envoie presque vers le haut que vers l'avant ». Il se ramasse sur le bord, puis part comme une fusée, couché sur sa vitesse. Le vol du fouet lui-même est plus couché aussi.
+- **Pas de spam** : « on doit pas pouvoir le spam pour bouger ». Son fouet se reforme en 0,5 s après chaque vol (réglage « Fouet : temps entre deux »). Un premier essai à 1,5 s était trop long : « le délai devrait être raccourci, genre 0,5 s » (23 h 26). Jamais d'attente sur un adversaire.
+- **La propulsion vers l'avant** : « la propulsion doit nous envoyer vers l'avant avec plus une sensation de propulsion, là ça envoie presque vers le haut que vers l'avant ». Un premier essai, presque à plat (9° au départ), a été refusé à 23 h 26 : « c'est trop vers l'avant, prends le jeu Spider-Man comme exemple ». Maintenant, un arc entre l'ancien et celui-là : il se ramasse sur le bord, part étiré dans le sens de son vol (23°), et flotte en haut, les bras grands ouverts. Le vol du fouet lui-même est plus couché aussi.
 
 ## Ensuite, un par un
 
