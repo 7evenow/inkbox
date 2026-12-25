@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 23 h 50.
+Dernière mise à jour : 25 décembre 2026, 23 h 35.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
