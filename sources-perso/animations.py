@@ -296,9 +296,12 @@ def clips():
                                              cuisseD=[-50, 4, 0], genouD=16, piedD=[-10], poing=.3)),
                                   (.82, ajoute(miroir(course0), depl=[0, 0, -16])), (.91, pose(miroir(course0), depl=[0, -4, -86], torse=[16, 0, -10], pasD=[42, 10, 68], planteD=[0, 6, 0], pasG=[50, -120, 262], planteG=[88, 6, 0], brasD=[20, 26, 0], brasG=[-20, 26, 0])),
                                   (1, pose(miroir(course0), depl=[0, 0, -40], pasD=[42, -110, 78], planteD=[24, 6, 0], pasG=[50, 90, 230], planteG=[30, 6, 0], brasD=[-20, 12, 0], brasG=[20, 12, 0]))], vitesse=4.4)
-    ajout("Chute", .7, [(0, pose(tombe, depl=[0, 0, 60])), (.25, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[-14, 12, 0], brasD=[10, -10, 0], cuisseG=[14, 0, 0], cuisseD=[-14, 0, 0], torse=[0, 4, 0])),
-                        (.5, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[12, 4, 0], brasD=[14, 2, 0], cuisseG=[4, 0, 0], cuisseD=[-4, 0, 0])),
-                        (.75, ajoute(pose(tombe, depl=[0, 0, 60]), brasG=[10, -12, 0], brasD=[-14, 12, 0], cuisseG=[-12, 0, 0], cuisseD=[12, 0, 0], torse=[0, -4, 0]))], True)
+    # une longue chute : un genou devant, les bras pliés près du corps, qui cherchent son équilibre
+    chute = pose(LIBRE, depl=[0, 0, 60], bassin=[10, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[16, 26, 0], coudeG=62, brasD=[-24, 24, 0], coudeD=58, poing=.4,
+                 cuisseG=[-62, 8, 0], genouG=66, piedG=[4], cuisseD=[-14, 8, 0], genouD=52, piedD=[24])
+    ajout("Chute", .7, [(0, chute), (.25, ajoute(chute, brasG=[-10, 5, 0], coudeG=-8, brasD=[8, -3, 0], coudeD=8, cuisseG=[10, 0, 0], genouG=-8, cuisseD=[-10, 0, 0], genouD=8, torse=[0, 3, 0])),
+                        (.5, ajoute(chute, brasG=[4, 3, 0], brasD=[8, 3, 0], cuisseG=[4, 0, 0], cuisseD=[-4, 0, 0])),
+                        (.75, ajoute(chute, brasG=[10, -4, 0], coudeG=8, brasD=[-10, 5, 0], coudeD=-8, cuisseG=[-10, 0, 0], genouG=8, cuisseD=[10, 0, 0], genouD=-8, torse=[0, -3, 0]))], True)
     ajout("Atterrissage", .62, [(0, touche), (.2, RECEPTION), (.34, ajoute(RECEPTION, depl=[0, 0, -8])), (.72, fin), (1, I)])
 
     def tourne(P, a, **r):

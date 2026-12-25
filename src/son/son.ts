@@ -337,6 +337,11 @@ export class Son {
           atelier.souffle({ de: 3000, vers: 700, duree: 0.05, force: 0.9, finesse: 0.8, retard: 0.06 })
           atelier.note({ de: 120, vers: 250, duree: 0.13, force: 0.2, onde: 'triangle', retard: 0.08 })
         } else if (evenement.genre === 'ratée') atelier.souffle({ de: 900, vers: 2600, duree: 0.1, force: 0.4, finesse: 0.9 })
+        else if (evenement.genre === 'pas prête') {
+          // Un petit bruit sourd et mouillé : l'encre n'est pas revenue.
+          atelier.note({ de: 150, vers: 95, duree: 0.08, force: 0.2 })
+          atelier.souffle({ de: 700, vers: 300, duree: 0.06, force: 0.3, finesse: 0.9 })
+        }
         break
       case 'attiré':
         if (evenement.genre === 'arraché') {
@@ -362,10 +367,11 @@ export class Son {
         atelier.note({ de: 130 + 190 * evenement.force, vers: 170 + 230 * evenement.force, duree: 0.12, force: 0.1 + 0.08 * evenement.force, onde: 'triangle' })
         break
       case 'propulsion':
-        // Un coup sourd, l'air qui s'ouvre, et une note claire : c'était le bon moment.
-        atelier.note({ de: 130, vers: 46, duree: 0.2, force: 0.44 })
-        atelier.souffle({ de: 340, vers: 3400, duree: 0.42, force: 0.9, finesse: 0.7 })
-        atelier.note({ de: 660, vers: 990, duree: 0.24, force: 0.16, onde: 'triangle' })
+        // Un coup sourd, l'air qui claque puis file longtemps derrière lui, et une note claire : c'était le bon moment.
+        atelier.note({ de: 120, vers: 34, duree: 0.3, force: 0.55 })
+        atelier.souffle({ de: 500, vers: 5200, duree: 0.12, force: 1, finesse: 0.6 })
+        atelier.souffle({ de: 4200, vers: 420, duree: 0.6, force: 0.9, finesse: 0.6, retard: 0.09 })
+        atelier.note({ de: 660, vers: 990, duree: 0.24, force: 0.14, onde: 'triangle' })
         break
       case 'course d’encre':
         if (evenement.genre === 'fin') {

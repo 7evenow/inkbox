@@ -1,24 +1,29 @@
+import { borner } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import { barre } from '../mouvements/barre'
 import type { Mouvement } from '../mouvements/contrat'
-import { appuiGarde, monter, seRecevoir } from '../mouvements/en-lair'
+import { appuiGarde, seRecevoir } from '../mouvements/en-lair'
 import { poteau } from '../mouvements/poteau'
 import { secondSaut } from '../mouvements/second-saut'
 
 /** Il part d'un coup, puis l'air le freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
-const FREIN = 1
-/** Ce qui le fait retomber pendant ce vol. Sous un plafond, il file presque droit. En m/s². */
-const [PESE, PESE_PEU] = [26, 3]
-/** Le vol le plus court et le plus long, en secondes, et la vitesse à laquelle il peut encore monter en passant le bord. */
-const [VOL_MIN, VOL_MAX, MONTE_ENCORE] = [0.3, 1.4, 4]
-/** Il part toujours vers le haut, au moins à cette vitesse. */
-const DECOLLE = 5
+const FREIN = 0.8
+/** En passant le bord, il ne monte plus que de cette part de son allure, et au plus à cette vitesse : le reste va vers l'avant. */
+const [MONTE_ENCORE, MONTE_AU_PLUS] = [0.4, 4]
+/** Ce qui courbe son vol pour y arriver, entre ces deux valeurs. En m/s². */
+const [PESE_MIN, PESE_MAX] = [6, 40]
+/** Quelque chose l'arrêterait en chemin : il passe par-dessus, en cloche. Sous un plafond, il file presque droit. */
+const DETOURS = [26, 3]
+/** Le vol le plus court et le plus long, en secondes. */
+const [VOL_MIN, VOL_MAX] = [0.3, 1.4]
+/** Il part toujours un peu vers le haut, au moins à cette vitesse. */
+const DECOLLE = 3.5
 /** Il passe un peu au-dessus du bord. */
 const MARGE = 0.25
 /** Bien tendu : ce qui s'ajoute à sa vitesse, en part, et le bond qu'il prend sur le bord. */
 const [PLUS_VITE, PLUS_HAUT] = [0.3, 6]
-/** Sur le bord, il pose le pied : il ne tombe pas plus vite que ça, et avance au moins à cette allure. */
-const [POSE, SORTIE_MIN] = [-3, 8]
+/** Sur le bord, il pose le pied : il ne tombe pas plus vite que ça, et en repart à une allure entre ces deux-là, pour ne pas dépasser le toit. */
+const [POSE, SORTIE_MIN, SORTIE_MAX] = [-3, 11, 15]
 /** Pousser ailleurs, ou sauter en route, lui rend la main. Il garde son élan, jusqu'à ces vitesses à plat et en montée. */
 const [LIBRE_MAX, MONTE_MAX] = [22, 15]
 const PROTEGE = 0.15
@@ -26,8 +31,8 @@ const PROTEGE = 0.15
 const [PATIENCE, BLOQUE] = [0.1, 0.35]
 /** Propulsé, bien tendu, il repart plus fort d'autant. */
 const PLUS_FORT = 0.3
-/** Propulsé sans direction, il monte surtout. */
-const SANS_DIRECTION = 0.4
+/** Il se ramasse d'abord sur le bord, ce temps-là, et n'y garde que cette part de sa vitesse : le départ n'en claque que plus. */
+const [SE_RAMASSE, RETENU] = [0.1, 0.3]
 
 /** Ce qu'il attrape en arrivant. */
 const PRISES = { barre, poteau }
@@ -47,14 +52,12 @@ export const catapulte: Mouvement = {
     const [ex, ey, ez] = [fouet.piedsX - corps.x, fouet.piedsY + MARGE - corps.y, fouet.piedsZ - corps.z]
     const allure = reglages.grappins.traction * (1 + PLUS_VITE * fouet.charge)
     let duree = Math.max(VOL_MIN, Math.hypot(ex, ey, ez) / allure)
-    // Presque à la verticale, il dépasserait trop le bord : il prend un peu plus de temps.
-    while (duree < VOL_MAX && arriveA(monte(ey, PESE, duree), PESE, duree) > MONTE_ENCORE) duree *= 1.08
+    // Au pied d'un mur, ou bien au-dessus du bord, son vol serait trop cassé : il prend un peu plus de temps.
+    while (duree < VOL_MAX && courbe(ey, duree) > PESE_MAX) duree *= 1.08
     const frein = FREIN / duree
     const parcouru = (1 - Math.exp(-FREIN)) / frein
-    // Vers un bord plus bas, il décolle quand même franchement, et retombe plus vite.
-    const plonge = (frein * (DECOLLE * parcouru - ey)) / (duree - parcouru)
-    const lourd = Math.max(PESE, plonge)
-    const pese = passe(jeu, ex, ez, monte(ey, lourd, duree), lourd, frein, duree) ? lourd : PESE_PEU
+    const courbes = [courbe(ey, duree), ...DETOURS]
+    const pese = courbes.find((essai) => passe(jeu, ex, ez, monte(ey, essai, duree), essai, frein, duree)) ?? DETOURS.at(-1)!
     const auSol = corps.auSol
     corps.quitterLeSol()
     corps.vx = ex / parcouru
@@ -69,12 +72,15 @@ export const catapulte: Mouvement = {
   avancer(jeu, dt) {
     const { corps, fouet, terrain, reglages } = jeu
     const { duree, frein, pese } = fouet
-    if (jeu.lache || pousseAilleurs(jeu)) return reprendreLaMain(jeu)
-    // En approchant du bord, Espace est retenu : il en repartira en le touchant. Avant, c'est un saut comme un autre.
+    jeu.depuisFouet = 0
+    if (jeu.lache) return reprendreLaMain(jeu)
+    // En approchant du bord, Espace est retenu : il en repartira en le touchant, là où il poussera alors. Avant, c'est un saut comme un autre.
     if (jeu.appuiNeuf && fouet.reste < reglages.grappins.enAvance) {
       fouet.pret = true
       jeu.appuiNeuf = false
       jeu.sautDemande = 0
+    } else if (!fouet.pret && pousseAilleurs(jeu)) {
+      return reprendreLaMain(jeu)
     } else if (secondSaut.peutCommencer(jeu)) {
       reprendreLaMain(jeu)
       return 'second saut'
@@ -116,10 +122,15 @@ function monte(haut: number, pese: number, duree: number): number {
   return ((haut + (pese * duree) / frein) * frein) / (1 - Math.exp(-FREIN)) - pese / frein
 }
 
-/** Et sa vitesse vers le haut au bout de ce temps. */
-function arriveA(vy: number, pese: number, duree: number): number {
-  const limite = (pese * duree) / FREIN
-  return (vy + limite) * Math.exp(-FREIN) - limite
+/** Ce qu'il doit peser pour être `haut` plus haut au bout de ce temps, et y passer déjà presque à plat. Vers un bord plus bas, il décolle quand même un peu. */
+function courbe(haut: number, duree: number): number {
+  const frein = FREIN / duree
+  const parcouru = (1 - Math.exp(-FREIN)) / frein
+  const ouvre = Math.exp(FREIN) - 1
+  const encore = borner((MONTE_ENCORE * haut) / duree, 0, MONTE_AU_PLUS)
+  const couche = (haut * frein - encore * ouvre) / (ouvre / frein - duree)
+  const plonge = (frein * (DECOLLE * parcouru - haut)) / (duree - parcouru)
+  return Math.max(PESE_MIN, couche, plonge)
 }
 
 /** Rien ne l'arrêterait en chemin, des pieds à la tête, s'il partait comme ça. */
@@ -162,26 +173,27 @@ function arriver(jeu: Jeu, choc: number | null): string {
   if (fouet.pret) return repartir(jeu)
   if (fouet.genre !== 'bord') return 'chute'
   if (corps.vitesse < SORTIE_MIN) corps.filer(Math.atan2(-fouet.nx, -fouet.nz), SORTIE_MIN)
+  else if (fouet.charge === 0) corps.filer(corps.direction, Math.min(corps.vitesse, SORTIE_MAX))
   if (choc !== null && fouet.charge === 0) return seRecevoir(jeu, choc)
   corps.quitterLeSol()
-  corps.vy = Math.max(corps.vy, POSE + (PLUS_HAUT - POSE) * fouet.charge)
+  corps.vy = borner(corps.vy, POSE, 0) + (PLUS_HAUT - POSE) * fouet.charge
   return corps.vy > 0 ? 'envol' : 'chute'
 }
 
-/** Espace au bon moment, un peu avant ou juste après être arrivé : il repart du bord, plus haut et plus vite. */
+/** Espace au bon moment, un peu avant ou juste après être arrivé : il se ramasse sur le bord, et part comme une fusée, voir `fusee`. */
 export const propulsion: Mouvement = {
   nom: 'propulsion',
+  tient: true,
   coupe: true,
 
   peutCommencer: (jeu) => jeu.appuiNeuf && jeu.sautDemande > 0 && jeu.depuisRebord < jeu.reglages.grappins.enRetard,
 
   commencer(jeu) {
-    const { corps, ordres, reglages } = jeu
-    const plus = 1 + PLUS_FORT * jeu.fouet.charge
-    const [propulseVite, propulseHaut] = [reglages.grappins.propulseVite * plus, reglages.grappins.propulseHaut * plus]
-    if (ordres.force > 0) corps.filer(Math.atan2(ordres.x, ordres.z), propulseVite * ordres.force)
-    else corps.filer(corps.direction, Math.min(corps.vitesse, propulseVite) * SANS_DIRECTION)
-    corps.vy = propulseHaut
+    const { corps, ordres } = jeu
+    // Là où il pousse. Sans direction, droit devant : là où le fouet l'emmenait.
+    const direction = ordres.force > 0 ? Math.atan2(ordres.x, ordres.z) : corps.direction
+    corps.filer(direction, corps.vitesse * RETENU)
+    corps.vy = 0
     corps.quitterLeSol()
     jeu.depuisRebord = Infinity
     jeu.depuisLacher = 0
@@ -189,8 +201,17 @@ export const propulsion: Mouvement = {
     jeu.appuiNeuf = false
     jeu.verrou = 0
     jeu.rendreLesSauts()
-    jeu.signaler({ nom: 'propulsion' })
   },
 
-  avancer: (jeu, dt) => monter(jeu, dt, true) ?? 'envol',
+  avancer(jeu, dt) {
+    const { corps, terrain, reglages } = jeu
+    jeu.tournerVers(corps.vx, corps.vz, dt)
+    if (corps.voler(terrain, 0, Infinity, dt) !== null) corps.quitterLeSol()
+    if (jeu.depuisDebut < SE_RAMASSE) return null
+    const plus = 1 + PLUS_FORT * jeu.fouet.charge
+    corps.filer(corps.direction, reglages.grappins.propulseVite * plus)
+    corps.vy = reglages.grappins.propulseHaut * plus
+    jeu.signaler({ nom: 'propulsion' })
+    return 'fusée'
+  },
 }

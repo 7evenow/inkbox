@@ -25,7 +25,7 @@ describe('l’avenue', () => {
         if (!parti) {
           jeu.diriger(ex / loin, ez / loin)
           jeu.regarder(Math.atan2(ex, ez), Math.atan2(y - corps.y - 1.4, loin))
-          if (Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) > 0.1) return false
+          if (!jeu.fouetPret || Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) > 0.1) return false
           jeu.demanderFouet()
           robot.pas()
           parti = jeu.mouvement === 'fouet'
@@ -33,7 +33,7 @@ describe('l’avenue', () => {
         }
         if (jeu.mouvement === 'catapulte' && rebond && jeu.fouet.reste < 0.08) jeu.demanderSaut()
         if (jeu.mouvement === 'fouet' || jeu.mouvement === 'catapulte') return false
-        return rebond ? jeu.mouvement === 'envol' : corps.auSol
+        return rebond ? jeu.mouvement === 'fusée' : corps.auSol
       }, 8)
       expect(corps.y).toBeGreaterThan(y - 0.6)
     }

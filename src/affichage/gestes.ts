@@ -671,7 +671,7 @@ export class Gestes {
     // Elle ne revient jamais en arrière et ne saute aucune image.
     piste.place = approcher(piste.place, Math.max(piste.place, melanger(pose, touche, prepare)), 4.5 * dt)
 
-    // Une longue chute a sa propre pose, les bras écartés.
+    // Une longue chute a sa propre pose, les bras pliés près du corps.
     const longue = palier(9.5, 15, -vue.vy) * (1 - prepare)
     piste.but = 1 - longue
     this.piste('Chute').but = longue

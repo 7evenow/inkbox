@@ -143,12 +143,13 @@ export const FICHES = {
     titre: 'Grappins',
     fiches: {
       fouet: fiche('Fouet : portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
-      traction: fiche('Fouet : vitesse', 27, [8, 60, 1], 'm/s', 'En moyenne : il part d’un coup, puis ralentit.'),
+      traction: fiche('Fouet : vitesse', 30, [8, 60, 1], 'm/s', 'En moyenne : il part d’un coup, puis ralentit.'),
+      attente: fiche('Fouet : temps entre deux', 0.5, [0, 6, 0.1], 's', 'Une fois arrivé, il se reforme. Sur un adversaire, jamais d’attente. À 0 : aucune.'),
       tendre: fiche('Fouet : temps pour tendre', 0.9, [0.1, 3, 0.05], 's', 'E gardé au sol, pour partir de toutes ses forces.'),
-      enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, il part en touchant le bord. Plus haut : plus facile.'),
-      enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
-      propulseHaut: fiche('Rebond : hauteur', 14, [5, 30, 0.5], 'm/s', 'Vers le haut, en repartant du bord.'),
-      propulseVite: fiche('Rebond : vitesse', 18, [5, 35, 0.5], 'm/s', 'Vers là où tu pousses.'),
+      enAvance: fiche('Propulsion : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, il part en touchant le bord. Plus haut : plus facile.'),
+      enRetard: fiche('Propulsion : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
+      propulseVite: fiche('Propulsion : vitesse', 30, [10, 70, 1], 'm/s', 'Au départ du bord, vers là où tu pousses.'),
+      propulseHaut: fiche('Propulsion : hauteur', 12.5, [0, 30, 0.5], 'm/s', 'Plus bas : il file plus à plat. Plus haut : un plus grand arc.'),
     },
   },
   combat: {

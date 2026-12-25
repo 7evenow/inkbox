@@ -26,6 +26,8 @@ import { sansTrajet, type Trajet } from './trajet'
 const PIVOT = 18
 /** Un appui sur le dash reste valable ce temps-là, en secondes : de quoi en enchaîner deux. */
 const PATIENCE = 0.2
+/** Pressé un peu avant que son fouet soit prêt, il part dès qu'il l'est. */
+const PRESQUE_PRET = 0.3
 
 /** Ce que le joueur demande, quelle que soit la commande : clavier, doigts ou manette. */
 export interface Ordres {
@@ -48,7 +50,7 @@ export interface Ordres {
 }
 
 export type GenreDeSaut = 'simple' | 'super'
-export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée'
+export type GenreDeGrappin = 'accrochée' | 'lâchée' | 'ratée' | 'pas prête'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
 
 /** Ce qui vient de se passer. Les effets et le son y réagissent, sans rien changer au jeu. */
@@ -72,7 +74,7 @@ export type Evenement =
   | { nom: 'dash' }
   /** Il se change en encre pour courir, puis redevient lui-même. */
   | { nom: 'course d’encre'; genre: 'départ' | 'mur' | 'envol' | 'fin' }
-  /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée. */
+  /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée, ou il se reforme encore. */
   | { nom: 'fouet'; genre: GenreDeGrappin }
   /** Dans un combat, il en attire un : il l'arrache de là, puis l'autre arrive devant lui. Il va dans cette direction. `auSol` : ses pieds y touchent le sol. */
   | { nom: 'attiré'; genre: 'arraché' | 'arrivé'; auSol: boolean; x: number; y: number; z: number; dx: number; dz: number }
@@ -166,9 +168,10 @@ export class Jeu {
   /** Le même temps pour le dash, et celui passé depuis le dernier. */
   dashDemande = 0
   depuisDash = Infinity
-  /** Le même temps pour le fouet, et celui passé depuis qu'il l'a mené quelque part. */
+  /** Le même temps pour le fouet, celui passé depuis qu'il l'a mené quelque part, et celui passé depuis qu'il ne l'emporte plus. */
   fouetDemande = 0
   depuisRebord = Infinity
+  depuisFouet = Infinity
   /** Le même temps pour le rail. */
   railDemande = 0
   readonly encre = new Encre()
@@ -262,6 +265,16 @@ export class Jeu {
     return this.ordres.glisseGarde
   }
 
+  /** De 0 à 1 : son fouet se reforme, après l'avoir emporté quelque part. Sur un adversaire, il n'attend jamais. */
+  get fouetReforme(): number {
+    const { attente } = this.reglages.grappins
+    return attente > 0 ? Math.min(1, this.depuisFouet / attente) : 1
+  }
+
+  get fouetPret(): boolean {
+    return this.fouetReforme === 1
+  }
+
   /** De combien il est au-dessus du sol. */
   hauteurDuSol(): number {
     return hauteurLibre(this.terrain, this.corps)
@@ -308,6 +321,7 @@ export class Jeu {
     this.fouetDemande -= PAS
     this.railDemande -= PAS
     this.depuisRebord += PAS
+    this.depuisFouet += PAS
     this.depuisDash += PAS
     this.depuisLacher += PAS
     this.suivreLaReprise()
@@ -353,7 +367,11 @@ export class Jeu {
   /** Un appui sur le fouet : il part vers le bord que regarde le joueur, s'il y en a un. */
   demanderFouet(): void {
     this.fouetDemande = PATIENCE
-    if (chercherQuelquUn(this) === null && chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
+    if (chercherQuelquUn(this) !== null) return
+    const reste = (1 - this.fouetReforme) * this.reglages.grappins.attente
+    if (reste > PRESQUE_PRET) this.signaler({ nom: 'fouet', genre: 'pas prête' })
+    else if (chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
+    else this.fouetDemande += reste
   }
 
   /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
@@ -423,7 +441,7 @@ export class Jeu {
     this.appuiNeuf = false
     this.tempsEnLAir = 0
     this.sommet = y
-    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = this.depuisRebord = Infinity
+    this.tempsDepuisLeBord = this.depuisReception = this.depuisLacher = this.depuisDash = this.depuisRebord = this.depuisFouet = Infinity
     this.priseLachee = null
     this.verrou = 0
     this.liquide = false

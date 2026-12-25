@@ -55,7 +55,7 @@ export const fouet: Mouvement = {
 
   peutCommencer(jeu) {
     const { corps, terrain } = jeu
-    if (jeu.fouetDemande <= 0 || jeu.lache || !corps.peutSeRelever(terrain)) return false
+    if (jeu.fouetDemande <= 0 || !jeu.fouetPret || jeu.lache || !corps.peutSeRelever(terrain)) return false
     // Au milieu d'un obstacle qu'il franchit, il attend d'en être sorti.
     if (terrain.mur(corps.x, corps.z, RAYON * 0.8, corps.y + MARCHE_EN_LAIR, corps.y + corps.debout)) return false
     return chercherUnBord(jeu) !== null
@@ -77,6 +77,7 @@ export const fouet: Mouvement = {
   },
 
   avancer(jeu, dt) {
+    jeu.depuisFouet = 0
     const suite = jeu.lache ? lacher(jeu) : tendre(jeu, dt)
     if (suite) jeu.signaler({ nom: 'fouet', genre: 'lâchée' })
     return suite

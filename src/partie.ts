@@ -16,6 +16,7 @@ import { Manches } from './affichage/manches'
 import { Mannequins } from './affichage/mannequins'
 import type { Perso } from './affichage/perso'
 import { Poussiere } from './affichage/poussiere'
+import { EffetDeLaPropulsion } from './affichage/propulsion'
 import { RailDEncre } from './affichage/rail'
 import { Rendu } from './affichage/rendu'
 import { MiseEnScene } from './affichage/scenes'
@@ -45,6 +46,7 @@ export class Partie {
   readonly gouttes: Gouttes
   readonly dash: EffetDuDash
   readonly corde: CordeDEncre
+  readonly propulsion: EffetDeLaPropulsion
   readonly course: EffetDeLaCourse
   readonly rail: RailDEncre
   readonly jambes: JambesDEncre
@@ -82,6 +84,7 @@ export class Partie {
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
+    this.propulsion = new EffetDeLaPropulsion(this.rendu, this.gouttes)
     this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
     this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
     this.jambes = new JambesDEncre(this.rendu, perso, this.gouttes)
@@ -102,7 +105,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
     grace.avancer(reglages, camera, dt)
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
@@ -142,6 +145,7 @@ export class Partie {
       gouttes.reagir(evenement, vue)
       dash.reagir(evenement, vue, camera)
       corde.reagir(evenement, vue)
+      propulsion.reagir(evenement, vue, camera)
       course.reagir(evenement, vue)
       rail.reagir(evenement, vue)
       jambes.reagir(evenement, vue)
@@ -165,6 +169,7 @@ export class Partie {
     gestes.avancer(vue, reglages, dtJeu)
     mannequins.avancer(vue, scene, dtJeu)
     corde.avancer(vue, dtJeu)
+    propulsion.avancer(vue, dtJeu)
     course.avancer(vue, dtJeu)
     jambes.couler(dtJeu)
     rail.avancer(vue, gestes.mainDevant, dtJeu)

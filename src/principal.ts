@@ -54,8 +54,10 @@ async function lancer(): Promise<void> {
   const reserve = new Reserve()
   const visee = new Visee()
   const barre = new Barre()
-  partie.quandArrive = ({ nom }) => {
+  partie.quandArrive = (evenement) => {
+    const { nom } = evenement
     if (nom === 'à sec') reserve.refuser()
+    if (nom === 'fouet' && evenement.genre === 'pas prête') visee.refuser()
     if (nom === 'propulsion') visee.eclater()
     if (nom === 'finisher prêt') barre.annoncer()
     if (nom === 'finisher refusé') barre.refuser()
@@ -195,7 +197,7 @@ async function lancer(): Promise<void> {
     const but = tend || vole || arrive ? fouet : vue.vise
     const ou = but && camera.situer(but.x, but.y, but.z)
     const reste = arrive ? 0 : vole ? fouet.reste : null
-    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, enAvance, tend ? fouet.charge : 0, vole && fouet.pret)
+    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, enAvance, tend ? fouet.charge : 0, vole && fouet.pret, tend || vole || arrive ? 1 : vue.reforme)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(vue.vitesse, mesures.dernier, dtReel)

@@ -448,6 +448,11 @@ kbd {
   visibility: inherit;
 }
 
+/* Son fouet se reforme : le losange se remplit depuis sa pointe du bas. */
+.visee.reforme i {
+  background: linear-gradient(315deg, var(--corail) calc(var(--plein) * 100%), var(--papier) 0);
+}
+
 .visee.maintenant i {
   background: var(--jaune);
 }

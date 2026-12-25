@@ -23,7 +23,7 @@ function rejoindre(robot: Robot, [x, y, z]: Point, rebond: boolean): number {
     if (!parti) {
       jeu.diriger(ex / loin, ez / loin)
       jeu.regarder(Math.atan2(ex, ez), Math.atan2(y - corps.y - 1.4, loin))
-      if (Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) < 0.1) {
+      if (jeu.fouetPret && Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) < 0.1) {
         jeu.demanderFouet()
         robot.pas()
         parti = jeu.mouvement === 'fouet'
@@ -35,7 +35,7 @@ function rejoindre(robot: Robot, [x, y, z]: Point, rebond: boolean): number {
       if (rebond && jeu.fouet.reste < 0.08) jeu.demanderSaut()
       return false
     }
-    return rebond ? jeu.mouvement === 'propulsion' || jeu.mouvement === 'envol' : corps.auSol
+    return rebond ? jeu.mouvement === 'fusée' : corps.auSol
   }, 6)
 }
 
