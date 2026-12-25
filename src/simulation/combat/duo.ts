@@ -5,7 +5,7 @@ import type { Mouvement } from '../mouvements/contrat'
 import type { Sol } from '../terrain'
 import { nouvelleFrappe } from './combat'
 import { type Coup, coup, type Effet, type NomDeCoup, recule } from './coups'
-import type { Mannequin } from './mannequin'
+import type { Mannequin, Placement } from './mannequin'
 import { type Contact, type Geste, lire, lireLeGeste, type Partition, reprend, type Role } from './partition'
 
 /** Un mur les retient à cette distance. On le cherche à cette hauteur. En mètres. */
@@ -189,15 +189,30 @@ function mePlacer(jeu: Jeu, scene: Duo, dt: number): void {
 }
 
 function lePlacer(jeu: Jeu, scene: Duo): void {
-  const { lui, temps, elan, depart, tasse, partition: { lui: role } } = scene
-  const ici = ouEst(jeu, scene, lire(role.sol, temps))
-  if (ici) Object.assign(lui, { x: ici.x, z: ici.z })
-  lui.y = (ici?.sol.hauteur ?? scene.y) + (role.haut ? lire(role.haut, temps)[0]! : 0) * tasse
-  const cap = Math.atan2(scene.dx, scene.dz) + enRadians(role.cap ? lire(role.cap, temps)[0]! : 180)
-  lui.cap = temps < 0 ? depart.capDeLui + angleCourt(cap - depart.capDeLui) * palier(-elan, -elan * 0.3, temps) : cap
-  const [penche, roulis] = role.bascule ? lire(role.bascule, temps) : [0, 0]
-  lui.penche = enRadians(penche!)
-  lui.roulis = enRadians(roulis!)
+  const { lui, temps, elan, depart, partition: { lui: role, dechire } } = scene
+  Object.assign(lui, ouIlEst(jeu, scene, role, lui))
+  if (temps < 0) lui.cap = depart.capDeLui + angleCourt(lui.cap - depart.capDeLui) * palier(-elan, -elan * 0.3, temps)
+  lui.etire = role.etire ? lire(role.etire, temps)[0]! : 1
+  if (!dechire || temps < dechire.quand) return
+  const jambes = ouIlEst(jeu, scene, dechire.jambes, lui.jambes ?? lui)
+  const loin = Math.hypot(lui.x - jambes.x, lui.z - jambes.z)
+  if (!lui.jambes) jeu.signaler({ nom: 'mannequin déchiré', x: lui.x, y: lui.y + POITRINE, z: lui.z, dx: loin > 0 ? (lui.x - jambes.x) / loin : Math.sin(lui.cap), dz: loin > 0 ? (lui.z - jambes.z) / loin : Math.cos(lui.cap) })
+  lui.jambes = jambes
+}
+
+/** Sa place à cet instant, selon ce rôle. Au bord du vide, il garde celle d'avant. */
+function ouIlEst(jeu: Jeu, scene: Duo, { sol, haut, cap, bascule }: Omit<Role, 'gestes'>, avant: Placement): Placement {
+  const { temps, tasse, dx, dz } = scene
+  const ici = ouEst(jeu, scene, lire(sol, temps))
+  const [penche, roulis] = bascule ? lire(bascule, temps) : [0, 0]
+  return {
+    x: ici?.x ?? avant.x,
+    y: (ici?.sol.hauteur ?? scene.y) + (haut ? lire(haut, temps)[0]! : 0) * tasse,
+    z: ici?.z ?? avant.z,
+    cap: Math.atan2(dx, dz) + enRadians(cap ? lire(cap, temps)[0]! : 180),
+    penche: enRadians(penche!),
+    roulis: enRadians(roulis!),
+  }
 }
 
 /** Chacun joue son geste. Un nouveau s'annonce ; la suite du même, non. */
@@ -235,7 +250,7 @@ function leCoup({ contacts, duree }: Partition, suite: readonly Geste<NomDeCoup>
   return { ...coup(nom, 1, touche, 1, [0, 0], 0, recule(0, 'secousse')), encore: encore.map((a) => ({ a, arret: 0, effet: recule(0, 'secousse') })) }
 }
 
-function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, fracas }: Contact): void {
+function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, fracas, broie }: Contact): void {
   const { combat, corps, reglages } = jeu
   const { lui, partition } = scene
   const dernier = ++scene.contacts === partition.contacts.length
@@ -245,7 +260,8 @@ function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, f
   const loin = Math.hypot(ex, ez)
   const [dx, dz] = loin > 0.3 ? [ex / loin, ez / loin] : [scene.dx, scene.dz]
   jeu.signaler({ nom: 'touché', coup, fort: fort === true, rang, dx, dz })
-  if (fracas) jeu.signaler({ nom: 'mannequin écrasé', x: lui.x, y: scene.y, z: lui.z, cap: lui.cap, mur: false, choc: fracas, sonne: false })
+  if (fracas) for (const { x, z, cap } of lui.jambes ? [lui, lui.jambes] : [lui]) jeu.signaler({ nom: 'mannequin écrasé', x, y: scene.y, z, cap, mur: false, choc: fracas, sonne: false })
+  if (broie) jeu.signaler({ nom: 'mannequin broyé', x: lui.x, y: lui.y + POITRINE, z: lui.z })
   if (souffle) emporter(jeu, souffle.autourDeLui ? lui : corps, souffle.rayon, souffle.effet, lui, pause)
   if (!dernier) {
     lui.arret = pause
@@ -253,7 +269,7 @@ function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, f
   }
   const sens = Math.atan2(scene.dx, scene.dz) + enRadians(partition.fin.sens ?? 0)
   lui.vise = false
-  lui.y = Math.max(lui.y, jeu.terrain.sol(lui.x, lui.z, RAYON_PIEDS, scene.y + MARCHE)?.hauteur ?? lui.y)
+  if (partition.fin.effet.genre !== 'eclate') lui.y = Math.max(lui.y, jeu.terrain.sol(lui.x, lui.z, RAYON_PIEDS, scene.y + MARCHE)?.hauteur ?? lui.y)
   lui.recevoir(partition.fin.effet, Math.sin(sens), Math.cos(sens), pause, 0)
   jeu.rendreLesSauts()
   combat.achever(jeu, lui, pause)

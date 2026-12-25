@@ -275,6 +275,37 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
   ]),
   // Un seul tour, au ras du sol. Le gauche est à l'opposé du droit.
   'Riposte ras': { D: ras(0), G: ras(180) },
+  // Elles se jettent sur lui, s'enroulent, et ne le lâchent qu'une fois qu'il est dans le sol.
+  'Final fleau': deuxBras([
+    { quand: 0, long: 1.5, raide: 22, plie: 0, crochet: 1, poids: 0.3 },
+    { quand: 0.05, long: 0, atteint: 0.7, raide: 44, plie: 0, crochet: 0, poids: 0, front: 0.8 },
+    { quand: 0.083, ...LIGOTE, raide: 20, front: 0.6, enroule: 0.5 },
+    { quand: 0.12, ...LIGOTE },
+    { quand: 0.2, ...LIGOTE, long: 0.5 },
+    { quand: 0.78, ...LIGOTE, long: 0.4 },
+    { quand: 0.82, ...LIGOTE },
+    { quand: 0.88, long: 1.9, raide: 16, plie: 0, crochet: 0.5, poids: 0.6, gerbe: 0.5 },
+    { quand: 1 },
+  ]),
+  // Une à chaque bout, elles tirent jusqu'à ce qu'il cède, et ne lâchent les morceaux qu'au sol.
+  'Final dechire': deuxBras([
+    { quand: 0, long: 1.5, raide: 22, plie: 0, crochet: 1, poids: 0.3 },
+    { quand: 0.06, long: 0, atteint: 0.7, raide: 44, plie: 0, crochet: 0, poids: 0, front: 0.8 },
+    { quand: 0.108, ...LIGOTE, raide: 20, front: 0.6, enroule: 0.5 },
+    { quand: 0.14, ...LIGOTE },
+    { quand: 0.24, ...LIGOTE, long: 0.4 },
+    { quand: 0.4, ...LIGOTE },
+    { quand: 0.7, ...LIGOTE },
+    { quand: 0.78, long: 1.9, raide: 16, plie: 0, crochet: 0.5, poids: 0.6, gerbe: 0.5 },
+    { quand: 1 },
+  ]),
+  // Elles portent la main géante, du départ jusqu'à ce qu'elle ait fondu.
+  'Final poigne': deuxBras([
+    { quand: 0, ...AU_POIGNET, raide: 24 },
+    { quand: 0.86, ...AU_POIGNET },
+    { quand: 0.95, long: 1.6, raide: 16, plie: 0, crochet: 0.9, poids: 0.3, gerbe: 0.4 },
+    { quand: 1 },
+  ]),
   // Tressées en une seule mèche contre sa hanche, elles le percent, reculent d'un rien, et le percent encore. La dernière fois, elles éclatent en gerbe.
   'Final foreuse': deuxBras([
     { quand: 0 },

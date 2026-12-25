@@ -19,6 +19,8 @@ export interface Role<Nom extends string = string> {
   readonly cap?: readonly Etape[]
   /** Couché en avant, et penché à sa gauche, en degrés, autour du milieu de son corps. */
   readonly bascule?: readonly Etape[]
+  /** Étiré dans sa longueur : à 1, tel quel. */
+  readonly etire?: readonly Etape[]
 }
 
 /** Le temps ralentit : à quelle part de sa vitesse, combien de temps, et combien il met à en revenir. En secondes. `dessine` : l'image n'est plus que de l'encre sur du papier, tant qu'il tient. */
@@ -42,6 +44,8 @@ export interface Contact {
   readonly souffle?: { readonly rayon: number; readonly effet: Effet; readonly autourDeLui?: true }
   /** Il s'écrase par terre : le sol gicle, à cette vitesse, en m/s. */
   readonly fracas?: number
+  /** Il l'écrase dans son poing : l'encre jaillit de partout. */
+  readonly broie?: true
 }
 
 /** Une scène réglée à deux, comme une cascade : chacun a son rôle, et ils jouent sur la même horloge. Le dernier contact l'achève. */
@@ -51,6 +55,8 @@ export interface Partition {
   readonly elan: { readonly geste: Geste<NomDeCoup>; readonly duree: number }
   readonly moi: Role<NomDeCoup>
   readonly lui: Role
+  /** Il se déchire en deux à la taille, à ce moment-là : `lui` n'est plus que le haut de son corps, et ses jambes suivent leur propre rôle. */
+  readonly dechire?: { readonly quand: number; readonly jambes: Omit<Role, 'gestes' | 'etire'> }
   readonly contacts: readonly Contact[]
   /** À ces moments-là, le temps se suspend. */
   readonly ralentis?: readonly (readonly [quand: number, ralenti: Ralenti])[]

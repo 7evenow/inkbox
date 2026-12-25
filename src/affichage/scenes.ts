@@ -68,7 +68,28 @@ const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
       [0.36, plan(118, 4.6, 0.5, 0.45, 1, 62, -4, -20, 0, 10)],
     ],
   ],
-  tentacules: [[[-9, plan(60, 3, 1, 0.5, 1.2, 55)]], [[-9, plan(60, 3, 1, 0.5, 1.2, 55)]], [[-9, plan(60, 3, 1, 0.5, 1.2, 55)]]],
+  tentacules: [
+    // De face, au ras du sol : il s'abat d'un côté de l'image, puis de l'autre. Elle passe dessous quand il saute, et finit dans son dos.
+    [
+      [-9, plan(58, 3, 0.9, 0.55, 1.2, 54, -5)],
+      [0.04, plan(150, 4.9, 0.45, 0.25, 1.5, 62, 5, 0, 0, 10)],
+      [0.78, plan(74, 3.5, 0.4, 0.5, 1.4, 64, -7, -40, 0.5, 11)],
+      [1.06, plan(48, 3.7, 0.3, 0.55, 1.1, 66, 7, 0, 0, 18)],
+    ],
+    // De profil pour le genou, puis dans son dos, au ras du sol : il le déchire au-dessus d'elle, et une moitié s'abat de chaque côté de l'image.
+    [
+      [-9, plan(60, 2.8, 0.9, 0.55, 1.2, 54, -5)],
+      [0.02, plan(86, 2.7, 0.5, 0.45, 1.15, 56, 6, 0, 0, 10)],
+      [0.21, plan(36, 3.9, 0.25, 0.45, 1.55, 64, -6, -10, 0.1, 10)],
+      [0.6, plan(14, 5, 0.6, 0, 1.3, 66, 3, 0, 0, 15)],
+    ],
+    // Au ras du sol, elle lève les yeux vers le poing. Elle recule d'un coup quand tout éclate.
+    [
+      [-9, plan(62, 3, 0.8, 0.5, 1.2, 54, -5)],
+      [0.02, plan(50, 3.2, 0.25, 0.7, 1.15, 60, -7, -20, 0.2, 10)],
+      [0.44, plan(26, 5, 0.4, 0.5, 1.3, 68, 4, 0, 0.1, 18)],
+    ],
+  ],
 }
 
 /** Le dernier coup porté, elle le regarde encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite derrière lui. */

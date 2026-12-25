@@ -94,6 +94,16 @@ export interface Vis {
   readonly z: number
 }
 
+/** Où il est, et comment il est tourné, en radians. */
+export interface Placement {
+  x: number
+  y: number
+  z: number
+  cap: number
+  penche: number
+  roulis: number
+}
+
 /** Un adversaire d'encre pour s'entraîner. Il encaisse, vole, éclate, puis se reforme à sa place. Provoqué, il se défend : `Menace` décide quand. */
 export class Mannequin {
   x = 0
@@ -154,6 +164,11 @@ export class Mannequin {
   roulis = 0
   geste = ''
   placeDuGeste = 0
+  /** Dans une scène, il s'étire dans sa longueur, de cette part. Déchiré en deux, ses jambes sont ailleurs. */
+  etire = 1
+  jambes: Placement | null = null
+  /** Il se défait dans la pose où la scène l'a laissé. */
+  enPlace = false
   /** Coupé en deux : vers où part sa première moitié, de longueur 1, et à quelle vitesse. L'autre part à l'opposé. `vole` : il était en l'air. */
   coupe: { x: number; y: number; z: number; ecarte: number; vole: boolean } | null = null
   /** Suspendu : à cette hauteur, et pendant ce temps. */
@@ -255,13 +270,18 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
   /** Un coup le touche. `dx`, `dz` : sa direction. `suspension` : combien de temps il peut rester en l'air. */
   recevoir(effet: Effet, dx: number, dz: number, arret: number, suspension: number): void {
     this.arret = arret
+    if (effet.genre === 'eclate') {
+      this.enPlace = true
+      this.arret = 0
+      return this.passer('défait')
+    }
     this.vx = dx * effet.pousse
     this.vz = dz * effet.pousse
     this.vy = 0
@@ -446,7 +466,8 @@ export class Mannequin {
     // Défait, il garde ce qu'il avait : écrasé au sol, ou éclaté contre un mur.
     if (etat !== 'défait') this.auSol = !this.enLAir
     this.depuis = 0
-    this.penche = this.roulis = 0
+    this.etire = 1
+    if (!this.enPlace) this.penche = this.roulis = 0
     if (etat === 'plaqué') this.contreUnMur = true
     if (etat === 'relève') this.contreUnMur = this.seReleve = false
   }

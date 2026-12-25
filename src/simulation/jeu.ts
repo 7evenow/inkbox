@@ -122,6 +122,10 @@ export type Evenement =
   | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean }
   /** Celui que sa lame avait traversé s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
+  /** Un finisher le déchire en deux à la taille : le haut de son corps part vers là. */
+  | { nom: 'mannequin déchiré'; x: number; y: number; z: number; dx: number; dz: number }
+  /** Un poing géant se referme sur lui : il éclate. */
+  | { nom: 'mannequin broyé'; x: number; y: number; z: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
   /** Le sol ou une prise lui a rendu de l'encre. */

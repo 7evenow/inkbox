@@ -104,6 +104,23 @@ describe('le finisher', () => {
     }
   })
 
+  it('déchiré en deux, chaque moitié s’écrase de son côté, puis il revient entier', () => {
+    const robot = pret(calme([[3]]), 'tentacules')
+    const lui = seul(robot)
+    const laquelle = SCENES.tentacules.findIndex(({ dechire }) => dechire)
+    Object.assign(robot.jeu.combat.finisher, { tour: { normale: 0, lame: 0, tentacules: laquelle } })
+    expect(robot.jeu.demanderFinisher()).toBe(true)
+    const { noms } = jouerLaScene(robot)
+    expect(noms.filter((nom) => nom === 'mannequin déchiré')).toHaveLength(1)
+    expect(noms.filter((nom) => nom === 'mannequin écrasé')).toHaveLength(2)
+    expect(lui.etat).toBe('défait')
+    // Le perso est au milieu.
+    expect(lui.x - robot.corps.x).toBeGreaterThan(1.5)
+    expect(robot.corps.x - lui.jambes!.x).toBeGreaterThan(1.5)
+    robot.jusqua(() => lui.etat === 'garde', 10)
+    expect(lui).toMatchObject({ jambes: null, enPlace: false, etire: 1, penche: 0, roulis: 0 })
+  })
+
   it('demande une barre pleine, et quelqu’un à portée', () => {
     const vide = calme([[2]])
     expect(vide.jeu.demanderFinisher()).toBe(false)

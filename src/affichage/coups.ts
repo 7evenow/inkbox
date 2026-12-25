@@ -31,8 +31,10 @@ type Membre = keyof typeof MEMBRES
 const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
 const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air pied', 'Repousse', 'Lame estoc', 'Lame ruee']
+/** Il fait tourner quelqu'un au bout de ses bras : le trait s'étale comme un éventail, de lui vers celui qu'il tient. */
+const EN_EVENTAIL: readonly NomDeCoup[] = ['Final fleau', 'Final dechire']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
-const GERBES = 4
+const GERBES = 8
 const DUREE_DE_GERBE = 0.34
 
 /** Un coup le touche à cette hauteur, en mètres. */
@@ -151,6 +153,9 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Final embroche': { membre: 'forme', cote: 'D', trait: [0.1, 0.72], large: 2, sens: [0, 0.2, 1] },
   'Final lune': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 3.2, sens: [0, 1, 0.3] },
   'Final iai': { membre: 'forme', cote: 'D', trait: [0.13, 0.33], large: 3.4, sens: [-0.8, 0.1, 0.4] },
+  'Final fleau': { membre: 'forme', cote: 'D', trait: [0.2, 0.775], large: 3.2, sens: [0, 1, 0.1] },
+  'Final dechire': { membre: 'forme', cote: 'GD', trait: [0.56, 0.7], large: 3.2, sens: [0, 1, 0.1] },
+  'Final poigne': { membre: 'forme', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 1, 0.1] },
   'Final foreuse': { membre: 'forme', cote: 'D', trait: [0.14, 0.7], large: 0.3, sens: [0, 0.1, 1] },
   'Final etau': { membre: 'forme', cote: 'GD', trait: [0.14, 0.64], large: 0.4, sens: [0, 1, 0.1] },
   'Final corolle': { membre: 'forme', cote: 'GD', trait: [0.14, 0.74], large: 0.4, sens: [0.8, 0.4, 0.4] },
@@ -281,6 +286,30 @@ export class EffetDesCoups {
         this.gouttes.eclater([OU.x, OU.y, OU.z], EN_L_AIR, 7, 24, OU.y - POITRINE)
         camera.secouer(1)
         break
+      case 'mannequin déchiré': {
+        // L'encre part des deux côtés, vers le ciel, et retombe en pluie.
+        const { dx, dz } = evenement
+        OU.set(evenement.x, evenement.y, evenement.z)
+        this.flash.jaillir(OU, EN_HAUT, 1.5)
+        for (const sens of [1, -1]) this.jaillir(OU, SENS.set(dx * sens, 0.35, dz * sens), 1.25, 0.42)
+        this.jaillir(OU, EN_HAUT, 1.5, 0.42)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [0, 1, 0], 7, 34, y)
+        this.gouttes.tacher([OU.x, y + 0.02, OU.z], EN_L_AIR, 14)
+        camera.secouer(1.3)
+        break
+      }
+      case 'mannequin broyé': {
+        // L'encre gicle entre les doigts, de tous les côtés, et retombe en pluie.
+        OU.set(evenement.x, evenement.y, evenement.z)
+        this.flash.jaillir(OU, EN_HAUT, 2)
+        this.jaillir(OU, EN_HAUT, 2.3, 0.6)
+        for (let i = 0; i < 5; i++) this.jaillir(OU, SENS.set(Math.sin(i * 1.257), i % 2 ? -0.45 : 0.3, Math.cos(i * 1.257)), 1.9, 0.5)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [0, 1, 0], 7, 40, y)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [0, 1, 0], 2, 26, y)
+        this.gouttes.tacher([OU.x, y + 0.02, OU.z], EN_L_AIR, 26)
+        camera.secouer(1.6)
+        break
+      }
       case 'mannequin écrasé': {
         const { mur, choc, cap, sonne } = evenement
         const ici = evenement
@@ -299,7 +328,7 @@ export class EffetDesCoups {
         // S'il est debout dessus, elle reste basse : elle ne doit pas le cacher.
         const dessus = !mur && Math.hypot(ici.x - x, ici.z - z) < SOUS_SES_PIEDS
         if (enorme) this.jaillir(ou, EN_HAUT, 3.1, 0.75, 0.32)
-        this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
+        this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, enorme && !dessus ? 2.5 : fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
         if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
         else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], enorme ? 30 : 16)
         this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], enorme ? 7 : 4, enorme ? 34 : 22, ici.y)
@@ -349,6 +378,7 @@ export class EffetDesCoups {
       const trace = sert && place > debut && place < fin
       const enLame = trace && this.suivre(nom, main) && vue.forme === 'lame'
       if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
+      else if (trace && EN_EVENTAIL.includes(nom)) LONG.set(vue.x, vue.y + POITRINE, vue.z).subVectors(BOUT, LONG).normalize()
       this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame ? 1 : 0)
     }
   }

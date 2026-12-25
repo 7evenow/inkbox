@@ -65,6 +65,8 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
 const [DEVANT, POITRINE, TRAVERSE] = [3.4, 1.1, 1.25]
 /** Celui qu'elles tiennent bouge avec elles. Après un autre coup, elles gardent leur but, là où elles l'ont touché. */
 const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille', 'Riposte belier', 'Riposte arrache', 'Riposte ras', 'Final foreuse', 'Final etau', 'Final corolle']
+/** Dans ce coup, elles le prennent par les deux bouts : le gauche par la poitrine, le droit par les jambes. */
+const PAR_LES_DEUX_BOUTS: readonly string[] = ['Final dechire']
 const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte belier', 'Final foreuse']
 /** Dans ces coups, chaque bras se plante dans le sol : à cette distance sur le côté, et devant lui, en mètres. S'il part de là, il s'y plante dès le départ et n'en bouge plus. */
 const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; dePartir?: boolean }>> = {
@@ -374,6 +376,7 @@ export class Metamorphose {
   /** Le point du sol où ce bras se plante, si son coup le veut. Sinon, la même cible que l'autre. `part` : son coup vient de partir. */
   private planter(vue: Vue, main: Main, cible: Cible, part: boolean): Cible {
     if (this.paume.sortie) return this.paume.prises[main]
+    if (main === 'D' && PAR_LES_DEUX_BOUTS.includes(vue.frappe.nom)) return this.viserLesJambes(vue.frappe.cible) ?? cible
     const plante = PLANTES[vue.frappe.nom]
     if (!plante) return cible
     const { vise, debout } = this.plantes[main]
@@ -389,9 +392,21 @@ export class Metamorphose {
     return this.plantes[main]
   }
 
-  private viser({ x, y, z, cap, frappe, mannequins }: Vue): Cible {
+  /** Autour de ses deux cuisses. */
+  private viserLesJambes(cible: number): Cible | null {
+    if (cible < 0) return null
+    const { vise, debout } = this.plantes.D
+    const corps = this.mannequins.jambesDe(cible)
+    vise.setFromMatrixPosition(corps.os('molletG').matrixWorld).add(OU.setFromMatrixPosition(corps.os('molletD').matrixWorld)).multiplyScalar(0.5)
+    debout.setFromMatrixPosition(corps.os('bassin').matrixWorld).sub(vise)
+    vise.addScaledVector(debout, 0.5)
+    debout.normalize()
+    return this.plantes.D
+  }
+
+  private viser({ x, y, z, cap, mouvement, frappe, mannequins }: Vue): Cible {
     const { vise, debout } = this.cible
-    if (frappe.touche && !TIENNENT.includes(frappe.nom)) return this.cible
+    if (frappe.touche && mouvement !== 'finisher' && !TIENNENT.includes(frappe.nom)) return this.cible
     const quelquUn = mannequins[frappe.cible]
     if (!quelquUn) {
       debout.copy(HAUT)
