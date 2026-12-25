@@ -1,6 +1,7 @@
 import { angleCourt, hasard } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import { libre } from './combat'
+import { arreter } from './garde'
 import type { Mannequin } from './mannequin'
 
 /** Frappés, ils se défendent, et se calment au bout de ce temps sans coup, en secondes. */
@@ -104,6 +105,7 @@ export class Menace {
     // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
     if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
     this.attendre(Math.max(this.attente, REPIT))
+    if (jeu.mouvement === 'garde') return arreter(jeu, dx, dz)
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
     jeu.encaisser(dx, dz)
   }

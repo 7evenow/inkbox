@@ -104,6 +104,10 @@ export class Clavier {
     return this.enfoncees.has('KeyL')
   }
 
+  get contreGarde(): boolean {
+    return this.enfoncees.has('KeyX')
+  }
+
   private get ctrl(): boolean {
     return this.enfoncees.has('ControlLeft') || this.enfoncees.has('ControlRight')
   }

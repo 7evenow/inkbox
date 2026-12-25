@@ -43,6 +43,7 @@ export interface Ordres {
   railGarde: boolean
   frappeGardee: boolean
   armeGardee: boolean
+  contreGarde: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -89,6 +90,8 @@ export type Evenement =
   | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
   /** Il dévie le coup qui arrive, là où les deux se touchent. L'autre est dans cette direction. */
   | { nom: 'contre'; forme: Forme; x: number; y: number; z: number; dx: number; dz: number }
+  /** Un coup s'arrête sur sa garde. Il allait dans cette direction. */
+  | { nom: 'bloqué'; forme: Forme; dx: number; dz: number }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
@@ -122,7 +125,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false, contreGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -209,10 +212,9 @@ export class Jeu {
     return this.actuel.nom
   }
 
-  /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. Un contre dans le vide ne protège de rien. */
+  /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
   get intouchable(): boolean {
-    const dansLeVide = this.mouvement === 'contre' && this.combat.contre.lui === null
-    return (this.actuel.intouchable === true && !dansLeVide) || this.liquide
+    return this.actuel.intouchable === true || this.liquide
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -333,7 +335,7 @@ export class Jeu {
     this.combat.demander(attaque)
   }
 
-  /** Un appui sur la touche du contre : il compte tout de suite, ou pas du tout. */
+  /** Un appui sur la touche du contre : pile dans le jaune, il dévie le coup. Sinon, il se couvre, tant qu'elle est gardée. */
   demanderContre(): void {
     this.combat.demanderContre(this)
   }

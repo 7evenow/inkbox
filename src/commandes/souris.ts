@@ -16,7 +16,7 @@ const BOUTONS: Partial<Record<number, 'frappe' | 'arme' | 'contre'>> = { 0: 'fra
 const MOLETTE = 250
 
 /**
- * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, la molette pour en changer, et son clic pour contrer. Un clic la capture ; si le navigateur refuse,
+ * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, la molette pour en changer, et son clic pour se couvrir ou contrer. Un clic la capture ; si le navigateur refuse,
  * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
@@ -30,7 +30,7 @@ export class Souris {
   private tangage = 0
   private auBord = 0
   private bouton = false
-  /** Les boutons gardés, qui servent à frapper. */
+  /** Les boutons gardés, qui servent à se battre. */
   private readonly gardes = new Set<Action>()
   private molette = -Infinity
   /** Ce clic ne fait que reprendre la souris, perdue un instant. Là où elle ne se capture jamais, chaque clic compte. */
@@ -99,6 +99,10 @@ export class Souris {
 
   get armeGardee(): boolean {
     return this.gardes.has('arme') && !this.libre
+  }
+
+  get contreGarde(): boolean {
+    return this.gardes.has('contre') && !this.libre
   }
 
   /** Doit être appelée pendant un clic ou un appui. Un refus n'est pas une erreur. */

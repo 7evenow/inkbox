@@ -18,7 +18,9 @@ describe('les gestes des tentacules', () => {
   })
 
   const charge = (nom: string) => (CHARGES as readonly string[]).includes(nom)
-  it.each(Object.keys(GESTES).filter((nom) => !charge(nom)))('%s : finit comme la garde, sans saut', (nom) => {
+  // Sa garde haute se tient, elle aussi.
+  const EN_GARDE = ['Garde haute tentacules', 'Bloque tentacules']
+  it.each(Object.keys(GESTES).filter((nom) => !charge(nom) && !EN_GARDE.includes(nom)))('%s : finit comme la garde, sans saut', (nom) => {
     for (const cote of ['G', 'D'] as const) expect(lire(nom, cote, 1)).toEqual(repos())
   })
 

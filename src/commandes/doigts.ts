@@ -101,6 +101,10 @@ export class Doigts {
     return this.gardes.has('arme')
   }
 
+  get contreGarde(): boolean {
+    return this.gardes.has('contre')
+  }
+
   /** Le mouvement du regard depuis la dernière image. */
   relever(): { lacet: number; tangage: number } {
     const regard = { lacet: this.lacet, tangage: this.tangage }

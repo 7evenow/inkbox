@@ -204,6 +204,16 @@ export class EffetDesCoups {
         camera.secouer(0.8)
         break
       }
+      case 'bloqué': {
+        // Le coup s'écrase sur sa garde : quelques gouttes, et une petite secousse.
+        const { dx, dz } = evenement
+        OU.set(x - dx * DEVANT_LUI, y + POITRINE, z - dz * DEVANT_LUI)
+        this.flash.jaillir(OU, SENS.set(-dx, 0.2, -dz), 0.34)
+        this.jaillir(OU, SENS.set(dx * 0.3, 0.6, dz * 0.3), 0.4, 0.24)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [-dx, 0.5, -dz], 3, 6, y)
+        camera.secouer(0.45)
+        break
+      }
       case 'lâché':
         camera.secouer(evenement.plein ? 0.6 : 0.25)
         break

@@ -20,7 +20,7 @@ describe('la manette', () => {
       manette.lire(1 / 60)
       manette.lire(1 / 60)
       expect(faites).toEqual([action])
-      expect([manette.frappeGardee, manette.armeGardee, manette.railGarde, manette.encreGardee, manette.fouetGarde, manette.glisseGarde, manette.sautGarde]).toEqual(['frappe', 'arme', 'rail', 'encre', 'fouet', 'glisse', 'saut'].map((garde) => garde === action))
+      expect([manette.frappeGardee, manette.armeGardee, manette.contreGarde, manette.railGarde, manette.encreGardee, manette.fouetGarde, manette.glisseGarde, manette.sautGarde]).toEqual(['frappe', 'arme', 'contre', 'rail', 'encre', 'fouet', 'glisse', 'saut'].map((garde) => garde === action))
       brancher({})
       manette.lire(1 / 60)
       expect(manette.encreGardee || manette.fouetGarde || manette.glisseGarde || manette.sautGarde).toBe(false)

@@ -21,6 +21,7 @@ export interface Demande {
   railGarde: boolean
   frappeGardee: boolean
   armeGardee: boolean
+  contreGarde: boolean
   /** Regard depuis la dernière image, en radians : vers la gauche, vers le haut de la caméra. */
   lacet: number
   tangage: number
@@ -83,6 +84,7 @@ export class Commandes {
       railGarde: sources.some((source) => source.railGarde),
       frappeGardee: this.souris.frappeGardee || sources.some((source) => source.frappeGardee),
       armeGardee: this.souris.armeGardee || sources.some((source) => source.armeGardee),
+      contreGarde: this.souris.contreGarde || sources.some((source) => source.contreGarde),
       lacet: regards.reduce((somme, regard) => somme + regard.lacet, 0) * sensibilite,
       tangage: regards.reduce((somme, regard) => somme + regard.tangage, 0) * sensibilite,
     }

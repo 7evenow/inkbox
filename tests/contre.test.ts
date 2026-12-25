@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Arme } from '../src/simulation/combat/formes'
-import { calme, face, noms, seul, taper } from './combattre'
+import { face, noms, seul, taper } from './combattre'
 import type { Robot } from './robots'
 
 /** Il le provoque d'un coup, puis attend sans frapper que le sien soit à ce temps d'arriver. */
@@ -46,16 +46,15 @@ describe('le contre', () => {
     robot.jusqua(() => noms(robot).includes('touché'), 2)
   })
 
-  it('trop tôt, le signe encore blanc : le geste part dans le vide', () => {
+  it('trop tôt, le signe encore blanc : il se couvre, et le coup s’arrête sur sa garde', () => {
     const robot = face([[2]])
     attendre(robot, 0.6)
+    robot.jeu.ordres.contreGarde = true
     robot.jeu.demanderContre()
     robot.pas()
-    expect(robot.jeu.mouvement).toBe('contre')
-    expect(robot.jeu.combat.contre.lui).toBe(null)
-    expect(robot.jeu.intouchable).toBe(false)
-    robot.jusqua(() => robot.jeu.mouvement !== 'contre', 0.4)
-    expect(noms(robot)).not.toContain('contre')
+    expect(robot.jeu.mouvement).toBe('garde')
+    robot.jusqua(() => noms(robot).includes('bloqué'), 1)
+    expect(robot.jeu.mouvement).toBe('garde')
   })
 
   it('en plein enchaînement sur un autre, il contre celui qui attaque', () => {
@@ -115,16 +114,6 @@ describe('le contre', () => {
     robot.reglages.combat.contre = 0
     robot.jeu.demanderContre()
     robot.pas()
-    expect(robot.jeu.mouvement).not.toBe('contre')
-  })
-
-  it('sans personne qui attaque, le geste part dans le vide, et un coup peut le couper', () => {
-    const robot = calme([[2]])
-    robot.jouer(1)
-    robot.jeu.demanderContre()
-    robot.pas()
-    expect(robot.jeu.mouvement).toBe('contre')
-    robot.jeu.demanderFrappe()
-    robot.jusqua(() => robot.jeu.mouvement === 'coup', 0.4)
+    expect(robot.jeu.mouvement).toBe('garde')
   })
 })

@@ -25,7 +25,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
 | Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
 | Attaque de l'arme ; gardé : coup lourd, qui part quand on lâche | Clic droit ou L | Bouton Arme | Y |
-| Contre, juste avant un coup | X ou clic molette | Bouton Contre | LB |
+| Se protéger, tant qu'on garde ; juste avant un coup : contrer | X ou clic molette | Bouton Contre | LB |
 | Changer d'arme : lame ou tentacules | A ou molette | Bouton Change | Croix, haut |
 | Dash, vers là où on regarde | F ou K | Bouton Dash | LT |
 | Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB |
@@ -76,7 +76,8 @@ Le combat. Les mannequins sont à gauche du départ :
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
 | Esquive | Ctrl près d'un adversaire en colère | Un pas glissé en arrière, sur le côté, ou dans son dos, selon où l'on pousse. Rien ne le touche |
 | Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | Il se suspend en plein salto, en encre, et le coup le traverse. L'adversaire reste sonné, et le coup suivant le finit |
-| Contre | X, clic molette, bouton Contre ou LB, quand ces traits sont jaunes. Marteler la touche ne marche pas | Même en plein enchaînement sur un autre, il dévie le coup de celui qui attaque et le finit dans le même geste, avec ce qu'il a en main. Trop tôt, le geste part dans le vide |
+| Garde | X, clic molette, bouton Contre ou LB, gardé | Il se couvre de ses bras, de sa lame ou de ses tentacules : les coups s'arrêtent dessus, il recule à peine et son enchaînement continue. Frapper, esquiver ou sauter en sort aussitôt |
+| Contre | La même touche, pressée quand ces traits sont jaunes. Marteler la touche ne marche pas | Même en plein enchaînement sur un autre, il dévie le coup de celui qui attaque et le finit dans le même geste, avec ce qu'il a en main. Trop tôt, il est seulement en garde |
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 

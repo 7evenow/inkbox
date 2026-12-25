@@ -17,6 +17,7 @@ import animations_contre  # noqa: E402
 import animations_coups  # noqa: E402
 import animations_esquive  # noqa: E402
 import animations_formes  # noqa: E402
+import animations_garde  # noqa: E402
 import animations_lame  # noqa: E402
 import animations_lourds  # noqa: E402
 import animations_lourds_tentacules  # noqa: E402
@@ -38,6 +39,7 @@ animations_reactions.installer(animations)
 animations_formes.installer(animations)
 animations_lame.installer(animations)
 animations_contre.installer(animations)
+animations_garde.installer(animations)
 animations_tentacules.installer(animations)
 animations_lourds.installer(animations)
 animations_lourds_tentacules.installer(animations)

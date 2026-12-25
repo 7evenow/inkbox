@@ -20,9 +20,12 @@
   - la caméra se décale de côté pendant toute esquive (`ESQUIVE_DE_BIAIS`, `camera.ts`) ;
   - celui qu'il a trompé est visé avant tous les autres, tant qu'il est sonné.
 - **Le contre** (`contre.ts`, `animations_contre.py`), sur sa propre touche depuis le 25 décembre à midi : L1 / LB, X ou clic molette, bouton Contre. **Essai demandé par Théo, à juger par lui.** Il craignait que le contre parte tout seul ou refuse de partir, et une mesure lui a donné raison : sur la touche d'attaque, 1 attaque sur 10 était contrée sans le vouloir, et 1 essai sur 4 seulement marchait. Maintenant : 0, et 19 sur 20.
-  - Appui dans le jaune (`parfaite`, 0,32 s, plus 0,08 s d'avance permise) : il coupe tout, vise celui qui attaque, va au-devant s'il est loin, redescend s'il est à peine en l'air, dévie, puis la fin de ce qu'il a en main part toute seule. Trop tôt ou sans personne, le geste part dans le vide et un coup peut le couper. Il faut 0,45 s entre deux appuis (réglage « Contre : temps entre deux »).
+  - Appui dans le jaune (`parfaite`, 0,32 s, plus 0,08 s d'avance permise) : il coupe tout, vise celui qui attaque, va au-devant s'il est loin, redescend s'il est à peine en l'air, dévie, puis la fin de ce qu'il a en main part toute seule. Trop tôt ou sans personne, il se couvre (voir la garde). Il faut 0,45 s entre deux appuis (réglage « Contre : temps entre deux »).
   - Pourquoi L1 : comme Spider-Man 2, sa référence pour le feeling. L1 gardé avec un autre bouton reste libre, pour plus tard. Refusés : L2 (gardé pour viser des projectiles quand le dash partira), changer d'arme et contrer du même appui (« un petit peu bizarre »), garder L1 pour une des armes.
-  - L'arme se change donc sur la croix, en haut, à la manette seulement. **Sa crainte** : perdre la fluidité, car le pouce lâche le manche. À lui demander. La capuche passe à gauche de la croix, le rail en bas ou à droite.
+  - L'arme se change donc sur la croix, en haut, à la manette seulement. Sa crainte était de perdre la fluidité ; après essai : « le feeling sur L1 est pas mal, le changement d'arme sur la flèche du haut est pas dramatique ». La capuche passe à gauche de la croix, le rail en bas ou à droite.
+- **La garde** (`garde.ts`, `animations_garde.py`, 25 décembre, 13 h), demandée par Théo : « L1 ne peut pas juste être le contre […] Si on appuie juste sur L1, il faudrait qu'on puisse se protéger ». La même touche : dans le jaune elle contre, sinon il se couvre, tant qu'elle est gardée (0,28 s au moins).
+  - Un coup s'arrête dessus (`arreter`, événement « bloqué ») : un pas de recul, l'enchaînement continue. Pas encore de vie, donc rien d'autre à perdre. Tout en sort aussitôt : coup, esquive, dash, saut, fouet, rail, et un nouvel appui dans le jaune. La touche toujours gardée, il y revient. Garder la touche ne coupe jamais un enchaînement ; un nouvel appui, si, et seulement quand un coup arrive.
+  - Trois gardes en boucle, trois chocs. Aux poings, ramassé derrière ses avant-bras. À la lame, elle barre son corps en travers. Aux tentacules, une spirale de chaque côté, pour qu'on les voie aussi de dos, qui se referment sous le choc.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
 - GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
 - L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur l'autre compte de Théo : seul le Claude de ce compte peut la mettre à jour (à jour avec les touches du combat).
@@ -133,7 +136,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Rail d'encre (garder) | V | Croix, bas ou droite |
 | Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1 |
 | Attaque de l'arme ; gardé : coup lourd | Clic droit ou L | Y / triangle |
-| Contre, dans le jaune | X ou clic molette | LB / L1 |
+| Se protéger (garder) ; dans le jaune : contrer | X ou clic molette | LB / L1 |
 | Changer d'arme : lame ou tentacules | A ou molette | Croix haut |
 | Dash, là où regarde le joueur | F ou K | LT / L2 |
 | Capuche | H | Croix gauche |

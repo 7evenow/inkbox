@@ -449,6 +449,7 @@ describe('la boucle', () => {
         if (tirage() < 0.008) jeu.demanderGlisse()
         jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
         jeu.ordres.armeGardee = Math.sin(temps * 0.8 + numero * 6) > 0.3
+        jeu.ordres.contreGarde = bagarreur && Math.sin(temps * 1.5 + numero) > 0.6
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)

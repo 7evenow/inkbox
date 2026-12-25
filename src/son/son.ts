@@ -212,6 +212,12 @@ export class Son {
         atelier.note({ de: 150, vers: 42, duree: 0.2, force: 0.5 })
         atelier.souffle({ de: 1900, vers: 420, duree: 0.14, force: 0.9, finesse: 0.7 })
         break
+      case 'bloqué':
+        // Sourd et court, comme un coup dans un sac. La lame tinte à peine.
+        atelier.souffle({ de: 1100, vers: 360, duree: 0.09, force: 0.9, finesse: 0.6 })
+        atelier.note({ de: 150, vers: 58, duree: 0.14, force: 0.5 })
+        if (evenement.forme === 'lame') atelier.note({ de: 1480, vers: 1400, duree: 0.16, force: 0.07, onde: 'triangle' })
+        break
       case 'contre':
         // Un claquement net, et une note qui sonne clair. À la lame, elle tinte plus haut ; aux tentacules, elle claque comme un fouet.
         atelier.souffle({ de: 5200, vers: 1500, duree: 0.07, force: 1, finesse: 0.8 })

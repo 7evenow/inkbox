@@ -6,6 +6,7 @@ import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
 import { type Forme, Formes } from './formes'
+import { type Garde, sansGarde } from './garde'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
 import { Ondes } from './ondes'
@@ -87,15 +88,18 @@ export class Combat {
   demande = 0
   attaque: Attaque = 'rapide'
   depuisAppui = Infinity
-  /** Temps depuis le dernier appui sur la touche du contre, et ce que donne celui-ci. */
+  /** Temps depuis le dernier appui sur la touche du contre. Le nouveau dévie le coup, ou bien il se couvre. */
   private depuisContre = Infinity
-  contrera: ReturnType<typeof vaContrer> = null
+  contrera = false
+  seCouvre = false
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
   esquive: Esquive = sansEsquive()
   /** Son contre en cours, ou le dernier. */
   contre: Contre = sansContre()
+  /** Sa garde, ou la dernière. */
+  garde: Garde = sansGarde()
   readonly menace = new Menace()
   /** Ce que ses coups lourds ont envoyé devant lui. */
   readonly ondes = new Ondes()
@@ -118,16 +122,16 @@ export class Combat {
 
   /** Coup rapide gardé au sol : celui qui l'envoie en l'air. Il ne part qu'une fois par appui. */
   veutLeSoulever(jeu: Jeu): boolean {
-    return this.attaque === 'rapide' && jeu.corps.auSol && !this.frappe.coup.envole && this.garde(jeu, jeu.reglages.combat.garde)
+    return this.attaque === 'rapide' && jeu.corps.auSol && !this.frappe.coup.envole && this.gardeDepuis(jeu, jeu.reglages.combat.garde)
   }
 
   /** Coup d'arme gardé au sol : une fois le premier porté, le lourd. */
   veutAppuyerFort(jeu: Jeu): boolean {
-    return this.attaque === 'arme' && jeu.corps.auSol && this.frappe.touche && this.frappe.arret <= 0 && this.garde(jeu, jeu.reglages.combat.lourd)
+    return this.attaque === 'arme' && jeu.corps.auSol && this.frappe.touche && this.frappe.arret <= 0 && this.gardeDepuis(jeu, jeu.reglages.combat.lourd)
   }
 
   /** Un appui gardé ne sert qu'une fois : `depuisAppui` devient alors infini. */
-  private garde(jeu: Jeu, temps: number): boolean {
+  private gardeDepuis(jeu: Jeu, temps: number): boolean {
     return this.appuie(jeu) && this.depuisAppui >= temps && this.depuisAppui < Infinity
   }
 
@@ -143,6 +147,9 @@ export class Combat {
 
   demanderContre(jeu: Jeu): void {
     this.contrera = vaContrer(jeu, this.depuisContre)
+    this.seCouvre = !this.contrera
+    // Un coup arrive : se couvrir passe avant celui qu'il allait donner.
+    if (this.menace.attaquant) this.demande = 0
     this.depuisContre = 0
   }
 
@@ -156,13 +163,14 @@ export class Combat {
     this.demande = 0
     this.attaque = 'rapide'
     this.depuisAppui = this.depuisContre = Infinity
-    this.contrera = null
+    this.contrera = this.seCouvre = false
     this.formes.revenir()
     this.enchainement.revenir()
     this.frappe = sansFrappe()
     this.prise = null
     this.esquive = sansEsquive()
     this.contre = sansContre()
+    this.garde = sansGarde()
     this.menace.revenir()
     this.ondes.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
@@ -177,7 +185,7 @@ export class Combat {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
     this.depuisContre += dt
-    this.contrera = null
+    this.contrera = this.seCouvre = false
     const frappe = EN_FRAPPANT.includes(jeu.mouvement)
     this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
     this.formes.avancer(jeu, frappe, dt)
