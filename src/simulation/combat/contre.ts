@@ -29,7 +29,7 @@ const PIVOT = 2
 export interface Contre {
   forme: Forme
   lui: Mannequin | null
-  /** Comment il va le finir. Elle dit aussi comment il dévie le coup. */
+  /** Comment il va le renverser. Elle dit aussi comment il dévie le coup. */
   riposte: Coup | null
   /** Le temps avant qu'il ne dévie le coup, et où en est son geste, de 0 à 1. */
   attend: number
@@ -58,7 +58,7 @@ export function vaContrer(jeu: Jeu, depuisLAppui: number): boolean {
   return calme > 0 && depuisLAppui >= calme && tombePile(jeu)
 }
 
-/** Sa touche, pile quand le coup arrive : il le dévie, ouvre la garde de l'autre, et le finit d'une riposte, avec ce qu'il a en main. */
+/** Sa touche, pile quand le coup arrive : il le dévie, ouvre la garde de l'autre, et le met au sol d'une riposte, avec ce qu'il a en main. */
 export const contre: Mouvement = {
   nom: 'contre',
   tient: true,

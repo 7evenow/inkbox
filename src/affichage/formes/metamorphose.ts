@@ -51,15 +51,17 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame air vrille': new THREE.Vector3(0, -1, 0),
   'Lame air roue': new THREE.Vector3(1, 0, 0),
   'Lame plongeon': new THREE.Vector3(1, 0, 0),
-  'Riposte embroche': new THREE.Vector3(-1, 0, 0),
-  'Riposte lune': new THREE.Vector3(-1, 0, 0),
-  'Riposte iai': new THREE.Vector3(0, -1, 0),
+  'Riposte croissant': new THREE.Vector3(-1, 0, 0),
+  'Riposte cercle': new THREE.Vector3(0, -1, 0),
+  'Final embroche': new THREE.Vector3(-1, 0, 0),
+  'Final lune': new THREE.Vector3(-1, 0, 0),
+  'Final iai': new THREE.Vector3(0, -1, 0),
 }
 /** Personne à frapper : elles visent devant lui, à cette distance et à cette hauteur. La pique traverse celui qu'elle touche, de tant. En mètres. */
 const [DEVANT, POITRINE, TRAVERSE] = [3.4, 1.1, 1.25]
 /** Celui qu'elles tiennent bouge avec elles. Après un autre coup, elles gardent leur but, là où elles l'ont touché. */
-const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille', 'Riposte foreuse', 'Riposte etau', 'Riposte corolle']
-const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte foreuse']
+const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille', 'Riposte belier', 'Riposte arrache', 'Riposte ras', 'Final foreuse', 'Final etau', 'Final corolle']
+const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte belier', 'Final foreuse']
 /** Dans ces coups, chaque bras se plante dans le sol : à cette distance sur le côté, et devant lui, en mètres. S'il part de là, il s'y plante dès le départ et n'en bouge plus. */
 const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; dePartir?: boolean }>> = {
   Pieux: { cote: 0.2, devant: 0.72 },

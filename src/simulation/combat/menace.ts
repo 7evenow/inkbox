@@ -16,6 +16,8 @@ const VARIE = 0.35
 const RIPOSTE = 3
 /** Touché, il a au moins ce temps-là pour se reprendre, en secondes. */
 const REPIT = 1.6
+/** À peine relevé, il laisse passer ce temps avant d'attaquer, en secondes. */
+const REMIS = 0.9
 /** Esquiver sert dans un combat : quelqu'un debout, à cette distance. */
 const AUTOUR = 6.5
 
@@ -80,7 +82,7 @@ export class Menace {
     const las = jeu.combat.mannequins.find(({ etat, pares, arret }) => etat === 'couvert' && pares >= RIPOSTE && arret <= 0)
     if (las) return this.designer(jeu, las)
     if (this.attente > 0) return
-    const prets = jeu.combat.mannequins.filter((mannequin) => mannequin.etat === 'garde' && this.aPortee(jeu, mannequin, LOIN, A_SA_HAUTEUR) && libre(jeu, mannequin))
+    const prets = jeu.combat.mannequins.filter((mannequin) => mannequin.etat === 'garde' && mannequin.depuisReleve > REMIS && this.aPortee(jeu, mannequin, LOIN, A_SA_HAUTEUR) && libre(jeu, mannequin))
     if (prets.length === 0) return
     // Plutôt un autre que celui qu'il frappe.
     const autres = prets.filter((mannequin) => mannequin !== jeu.combat.frappe.cible)

@@ -196,8 +196,8 @@ export class Combat {
     const { retour } = jeu.reglages.combat
     this.mannequins.forEach((mannequin) => {
       if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, retour, dt)) {
-        const { x, y, z, cap, etat, choc } = mannequin
-        jeu.signaler({ nom: 'mannequin écrasé', x, y, z, cap, mur: etat !== 'écrasé', choc })
+        const { x, y, z, cap, etat, choc, seReleve } = mannequin
+        jeu.signaler({ nom: 'mannequin écrasé', x, y, z, cap, mur: etat !== 'écrasé', choc, sonne: seReleve })
       }
       if (mannequin.ouvre) jeu.signaler({ nom: 'mannequin ouvert', x: mannequin.x, y: mannequin.y + TORSE, z: mannequin.z })
     })

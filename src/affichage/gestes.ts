@@ -7,6 +7,7 @@ import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-
 import { CHARGES } from '../simulation/combat/coups-lourds'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
+import { TOUS_LES_FINALS } from '../simulation/combat/finals'
 import { TOUTES_LES_RIPOSTES } from '../simulation/combat/ripostes'
 import type { Forme } from '../simulation/combat/formes'
 import type { Evenement } from '../simulation/jeu'
@@ -91,15 +92,15 @@ const quelleEsquive = ({ genre, miroir, parfaite }: Vue['esquive']): string => c
 const TOUCHE = 'Encaisse'
 /** Il dévie un coup, avec ce qu'il a en main : à chaque riposte sa façon de l'armer. */
 const CONTRES: Partial<Record<NomDeCoup, string>> = {
-  'Riposte dragon': 'Contre poing',
-  'Riposte voltige': 'Contre poing voltige',
-  'Riposte helices': 'Contre poing helices',
-  'Riposte embroche': 'Contre lame',
-  'Riposte lune': 'Contre lame lune',
-  'Riposte iai': 'Contre lame iai',
-  'Riposte foreuse': 'Contre tentacules',
-  'Riposte etau': 'Contre tentacules etau',
-  'Riposte corolle': 'Contre tentacules corolle',
+  'Riposte coude': 'Contre poing',
+  'Riposte paumes': 'Contre poing voltige',
+  'Riposte helice': 'Contre poing helices',
+  'Riposte epaule': 'Contre lame',
+  'Riposte croissant': 'Contre lame lune',
+  'Riposte cercle': 'Contre lame iai',
+  'Riposte belier': 'Contre tentacules',
+  'Riposte arrache': 'Contre tentacules etau',
+  'Riposte ras': 'Contre tentacules corolle',
 }
 /** Il se couvre, puis arrête un coup, en ce temps-là, en secondes. */
 const GARDES: Readonly<Record<Forme, readonly [tient: string, bloque: string]>> = {
@@ -212,7 +213,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES, ...TOUS_LES_FINALS].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
