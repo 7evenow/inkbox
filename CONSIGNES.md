@@ -93,7 +93,8 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 ## Le grappin (demandé par Théo le 25 décembre à 22 h 56 ; fait, à essayer par lui)
 
 - **Pas de spam** : « on doit pas pouvoir le spam pour bouger ». Son fouet se reforme en 0,5 s après chaque vol (réglage « Fouet : temps entre deux »). Un premier essai à 1,5 s était trop long : « le délai devrait être raccourci, genre 0,5 s » (23 h 26). Jamais d'attente sur un adversaire.
-- **La propulsion vers l'avant** : « la propulsion doit nous envoyer vers l'avant avec plus une sensation de propulsion, là ça envoie presque vers le haut que vers l'avant ». Un premier essai, presque à plat (9° au départ), a été refusé à 23 h 26 : « c'est trop vers l'avant, prends le jeu Spider-Man comme exemple ». Maintenant, un arc entre l'ancien et celui-là : il se ramasse sur le bord, part étiré dans le sens de son vol (23°), et flotte en haut, les bras grands ouverts. Le vol du fouet lui-même est plus couché aussi.
+- **La propulsion vers l'avant** : « la propulsion doit nous envoyer vers l'avant avec plus une sensation de propulsion, là ça envoie presque vers le haut que vers l'avant ». Un premier essai, presque à plat (9° au départ), a été refusé à 23 h 26 : « c'est trop vers l'avant, prends le jeu Spider-Man comme exemple ». Maintenant, un arc entre l'ancien et celui-là : il se ramasse sur le bord, part étiré dans le sens de son vol (23°), et passe le haut en une grande foulée. Le vol du fouet lui-même est plus couché aussi.
+- **Pas de bras en croix** : il flottait en haut de l'arc les bras grands ouverts, « ça fait ridicule » (23 h 49). Du vol vers le bord jusqu'à l'atterrissage, ses bras restent pliés, près de lui. La longue chute, partout dans le jeu, avait la même pose : elle a changé aussi. Le saut courant les ouvre encore un peu en redescendant : à lui de dire.
 
 ## Ensuite, un par un
 
