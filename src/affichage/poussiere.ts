@@ -35,6 +35,8 @@ interface Nuage {
   duree: number
 }
 
+type Ici = Pick<Vue, 'x' | 'y' | 'z'> & Partial<Pick<Vue, 'vx' | 'vz'>>
+
 /** De petits nuages blancs, cernés d'encre comme le reste : ils montrent les appuis, les glissades et les chocs. */
 export class Poussiere {
   private readonly nuages: Nuage[] = Array.from({ length: PLACES }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, taille: 0, age: 0, duree: 0 }))
@@ -109,6 +111,9 @@ export class Poussiere {
       case 'rebond':
         this.surLeMur(vue, 7, 2.2, 0.15, 0.36)
         break
+      case 'mannequin écrasé':
+        if (evenement.sonne && !evenement.mur) this.couronne(evenement, 7, 2.2, 0.15, 0.4)
+        break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
     }
@@ -147,7 +152,7 @@ export class Poussiere {
   }
 
   /** Un anneau qui s'écarte de ses pieds. */
-  private couronne(vue: Vue, nombre: number, vitesse: number, taille: number, duree: number): void {
+  private couronne(vue: Ici, nombre: number, vitesse: number, taille: number, duree: number): void {
     const depart = this.tirage() * Math.PI
     for (let i = 0; i < nombre; i++) {
       const angle = depart + ((i + this.entre(-0.2, 0.2)) / nombre) * Math.PI * 2
@@ -208,8 +213,8 @@ export class Poussiere {
   }
 
   /** `ex`, `ez` : écart avec ses pieds. `emporte` : part de sa vitesse que le nuage garde. */
-  private lacher(vue: Vue, ex: number, ez: number, vx: number, vz: number, emporte: number, taille: number, duree: number): void {
-    this.poser(vue.x + ex, vue.y + taille * 0.35, vue.z + ez, vx + vue.vx * emporte, this.entre(0.2, 0.6), vz + vue.vz * emporte, taille, duree)
+  private lacher(vue: Ici, ex: number, ez: number, vx: number, vz: number, emporte: number, taille: number, duree: number): void {
+    this.poser(vue.x + ex, vue.y + taille * 0.35, vue.z + ez, vx + (vue.vx ?? 0) * emporte, this.entre(0.2, 0.6), vz + (vue.vz ?? 0) * emporte, taille, duree)
   }
 
   private poser(x: number, y: number, z: number, vx: number, vy: number, vz: number, taille: number, duree: number): void {

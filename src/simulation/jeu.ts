@@ -113,7 +113,7 @@ export type Evenement =
   /** Celui que sa lame avait traversé s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
-  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number }
+  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */

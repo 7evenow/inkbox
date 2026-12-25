@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { lisser, melanger, palier } from '../commun/maths'
 import type { Reaction, Vol } from '../simulation/combat/coups'
-import { ENCAISSE, FAUCHE, OUVERT, PLAQUE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
+import { ENCAISSE, FAUCHE, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
 import type { Evenement } from '../simulation/jeu'
 import { Animations, cote } from './animations'
 import type { Perso } from './perso'
@@ -45,6 +45,8 @@ const GESTES: Readonly<Record<string, number>> = {
   Emporte: 0.06,
   Ecrase: 0.06,
   Roule: 0.08,
+  'Sonne au sol': 0.25,
+  'Se releve': 0.14,
   Bloque: 0.09,
   'Bloque touche': CHOC,
   'Garde cassee': CHOC,
@@ -61,6 +63,8 @@ const AU_PLUS_FORT = 0.08
 /** Ces gestes-là ne se répètent pas : au bout, il reste dans sa pose. */
 const UNE_FOIS: readonly string[] = ['Air cambre', 'Air plie', 'Ecrase', 'Roule', 'Encaisse coupe', ...Object.values(VOLS)]
 
+/** Tombé sur le dos, il a fini de rebondir après ce temps, en secondes. */
+const RETOMBE = 0.55
 /** Un coup paré le secoue pendant ce temps, en secondes. Le perso lui tient la tête : il est plié, comme à cet endroit de « Garde cassee ». */
 const [PARE, PLIE] = [0.34, 0.62]
 
@@ -180,6 +184,7 @@ export class Mannequins {
     else if (etat === 'saisi') piste.place = PLIE
     else if (nom === 'Fauche') piste.place = Math.min(1, depuis / FAUCHE)
     else if (nom === 'Plaque') piste.place = etat === 'défait' ? 1 : Math.min(1, depuis / PLAQUE)
+    else if (etat === 'relève') piste.place = Math.min(1, depuis / RELEVE)
     else if (etat === 'revient') piste.place = Math.min(1, depuis / REVIENT)
     else if (UNE_FOIS.includes(nom)) piste.place = Math.min(1, piste.place + dt / piste.duree)
     else piste.boucler(dt)
@@ -188,7 +193,7 @@ export class Mannequins {
 
 const [BOUT, LONG] = [new THREE.Vector3(), new THREE.Vector3()]
 
-function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare }: VueDeMannequin): string {
+function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, seReleve, depuis }: VueDeMannequin): string {
   const enVol = vol ? VOLS[vol] : plie ? 'Emporte' : 'Souleve'
   switch (etat) {
     case 'encaisse':
@@ -214,7 +219,10 @@ function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, con
       return enVol
     case 'tenu':
       return 'Emporte'
+    case 'relève':
+      return 'Se releve'
     case 'écrasé':
+      if (seReleve && depuis > RETOMBE) return 'Sonne au sol'
       return roule ? 'Roule' : 'Ecrase'
     // Il se défait dans la pose où il était : contre un mur, au sol, ou en plein vol.
     case 'défait':

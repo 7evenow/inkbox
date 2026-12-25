@@ -50,6 +50,8 @@ export interface VueDeMannequin {
   plie: boolean
   vol: Vol | null
   roule: boolean
+  /** Au sol, il n'est que sonné. */
+  seReleve: boolean
   /** Laquelle de ses attaques il donne. */
   attaque: number
   /** Il touche ou touchait le sol quand il s'est défait. */
@@ -265,14 +267,14 @@ export class Vue {
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: { x: number; y: number; z: number; cap: number }, part: number): VueDeMannequin {
-    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, penche } = mannequin
+    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       x: melanger(avant.x, x, part),
       y: melanger(avant.y, y, part),
       z: melanger(avant.z, z, part),
       cap: avant.cap + angleCourt(cap - avant.cap) * part,
-      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, penche },
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche },
     }
   }
 

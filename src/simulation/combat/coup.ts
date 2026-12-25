@@ -5,6 +5,7 @@ import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { libre, nouvelleFrappe } from './combat'
 import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
+import { TOUS_LES_FINALS } from './finals'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 import { TOUTES_LES_RIPOSTES } from './ripostes'
@@ -15,8 +16,8 @@ const [ALLURE, LEGER] = [3.5, 0.25]
 const [DANS_LA_FOULEE, SUIT] = [2.4, 1.2]
 /** Il pousse ailleurs : il repart en courant à cette part de sa vitesse de croisière. */
 const RELANCE = 0.8
-/** Celui que ces effets-là emportent ne se relève pas. */
-const ACHEVENT: readonly Effet['genre'][] = ['projette', 'fauche']
+/** Celui que ces effets-là emportent ne se relève pas, sauf si c'est écrit. */
+const acheve = (effet: Effet): boolean => (effet.genre === 'projette' || effet.genre === 'fauche') && !effet.releve
 /** Il n'a pas la place de descendre plus que ça pour frapper au sol. */
 const DESCEND = 6
 /** Il se tourne vers sa cible à cette vitesse, en radians par seconde. */
@@ -27,7 +28,7 @@ const [POINTE, MANQUE] = [1.6, 0.8]
 const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...[...TOUTES_LES_RIPOSTES, ...TOUS_LES_FINALS].map(({ nom }) => nom)]
 /** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
 const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
@@ -291,7 +292,7 @@ function toucher(jeu: Jeu): void {
   if (frappe.pare) jeu.signaler({ nom: 'paré', casse: geste.casse === true, dx, dz, coup: geste.nom })
   else {
     jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, rang: 0, dx, dz })
-    if (ACHEVENT.includes(geste.effet.genre)) combat.achever(jeu, cible, frappe.arret)
+    if (acheve(geste.effet)) combat.achever(jeu, cible, frappe.arret)
   }
 }
 
@@ -308,7 +309,7 @@ function retoucher(jeu: Jeu): void {
   porterA(jeu, cible, dx, dz, suivant.effet)
   if (geste.zone) balayer(jeu, cible, geste.zone, suivant.effet)
   jeu.signaler({ nom: 'touché', coup: geste.nom, fort: suivant.arret > FORT, rang: frappe.encore, dx, dz })
-  if (ACHEVENT.includes(suivant.effet.genre)) combat.achever(jeu, cible, frappe.arret)
+  if (acheve(suivant.effet)) combat.achever(jeu, cible, frappe.arret)
 }
 
 /** Sa garde arrête tout, sauf une jambe au ras du sol et un coup chargé à fond. Un coup gardé l'ouvre. */

@@ -254,8 +254,29 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
       { quand: 1 },
     ],
   },
+  // Tressées en bélier : une seule fois, et loin.
+  'Riposte belier': deuxBras([
+    { quand: 0 },
+    { quand: 0.2, long: 1.2, raide: 40, plie: 0, crochet: 1.6, poids: 0, vrille: 1 },
+    { quand: 0.36, ...MECHE },
+    { quand: 0.46, ...MECHE, long: 0.3, gerbe: 0.6 },
+    { quand: 0.7, long: 1.8, raide: 15, plie: 0, crochet: 0.7, poids: 0.4 },
+    { quand: 1 },
+  ]),
+  // Du ras du sol vers le ciel : il est retourné en l'air.
+  'Riposte arrache': deuxBras([
+    { quand: 0, long: 1.5, raide: 22, plie: 0, crochet: 1, poids: 0.5 },
+    { quand: 0.18, long: 1.9, raide: 26, plie: 0, crochet: 0.3, poids: 0.2, front: 0.4, leve: -40, leveBout: -76 },
+    { quand: 0.28, long: 0.2, atteint: 0.8, raide: 34, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: -26, leveBout: -52 },
+    { quand: 0.36, long: 0.4, atteint: 1, raide: 38, plie: 0, crochet: 0, poids: 0, front: 1, leve: 6, leveBout: -6 },
+    { quand: 0.5, long: 2.2, raide: 28, plie: 0, crochet: 0, poids: 0, front: 0.7, leve: 66, leveBout: 74 },
+    { quand: 0.74, long: 1.8, raide: 15, plie: 0, crochet: 0.7, poids: 0.4 },
+    { quand: 1 },
+  ]),
+  // Un seul tour, au ras du sol. Le gauche est à l'opposé du droit.
+  'Riposte ras': { D: ras(0), G: ras(180) },
   // Tressées en une seule mèche contre sa hanche, elles le percent, reculent d'un rien, et le percent encore. La dernière fois, elles éclatent en gerbe.
-  'Riposte foreuse': deuxBras([
+  'Final foreuse': deuxBras([
     { quand: 0 },
     { quand: 0.12, long: 1.2, raide: 40, plie: 0, crochet: 1.6, poids: 0, vrille: 1 },
     { quand: 0.2, ...MECHE },
@@ -272,7 +293,7 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 1 },
   ]),
   // Du ras du sol jusqu'au ciel, des deux bras, puis du ciel jusqu'au sol.
-  'Riposte etau': deuxBras([
+  'Final etau': deuxBras([
     { quand: 0, long: 1.5, raide: 22, plie: 0, crochet: 1, poids: 0.5 },
     { quand: 0.12, long: 1.9, raide: 26, plie: 0, crochet: 0.3, poids: 0.2, front: 0.4, leve: -40, leveBout: -76 },
     { quand: 0.18, long: 0.2, atteint: 0.8, raide: 34, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: -26, leveBout: -52 },
@@ -286,7 +307,7 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 1 },
   ]),
   // Un tour au ras du sol dans un sens, puis un autre plus haut dans l'autre sens. Le gauche est toujours à l'opposé.
-  'Riposte corolle': { D: corolle(0), G: corolle(180) },
+  'Final corolle': { D: corolle(0), G: corolle(180) },
 
   // Tant qu'il le bat contre le sol, elles ne le lâchent pas.
   'Charge battage': deuxBras([{ quand: 0, ...LIGOTE }]),
@@ -329,6 +350,20 @@ function helice(decale: number): readonly Pose[] {
     tour(0.51, -200, 60, { long: 0.5, atteint: 1, front: 1 }),
     tour(0.62, -110, 60, { long: 2.2, front: 0.5, poids: 0.2 }),
     tour(0.74, -80, 20, { long: 1.8, raide: 14, crochet: 0.7, poids: 0.5 }),
+    { quand: 1 },
+  ]
+}
+
+/** Un bras au ras du sol : il fait un tour, et passe sur l'autre quand ça touche. `decale` : en avance de tant de degrés sur le droit. */
+function ras(decale: number): readonly Pose[] {
+  const tour = (quand: number, angle: number, traine: number, reste: Partial<Geste>): Pose => ({ quand, raide: 30, plie: 0, crochet: 0, poids: 0, front: 1, tourne: angle + decale, tourneBout: angle + decale - traine, ...reste })
+  return [
+    tour(0, -300, 0, { long: 1.3, raide: 24, crochet: 1.6, poids: 0.3, front: 0 }),
+    tour(0.12, -310, 20, { long: 1.5, crochet: 1, front: 0.4, leve: -14, leveBout: -20 }),
+    tour(0.24, -180, 70, { long: 0.2, atteint: 1, leve: -16, leveBout: -18 }),
+    tour(0.36, 0, 20, { long: 0.5, atteint: 1, leve: -16, leveBout: -18 }),
+    tour(0.5, 150, 40, { long: 0.5, atteint: 1, leve: -10, leveBout: -14 }),
+    tour(0.7, 230, 20, { long: 1.8, raide: 15, crochet: 0.6, front: 0.2, poids: 0.4 }),
     { quand: 1 },
   ]
 }

@@ -23,6 +23,8 @@ export type EtatDeMannequin =
   | 'fauché'
   | 'plaqué'
   | 'écrasé'
+  /** Il n'était que sonné : il se remet debout. */
+  | 'relève'
   | 'défait'
   | 'revient'
 
@@ -46,6 +48,9 @@ const [EPAISSEUR, SOL_PROCHE] = [0.24, 2.5]
 /** Écrasé, il reste au sol ce temps-là avant de se défaire en encre, et se reforme en ce temps. */
 const AU_SOL = 0.75
 export const REVIENT = 0.7
+/** Sonné sur le dos, il y reste ce temps-là, puis se relève en ce temps. À partir de cette part, il est assez debout pour prendre un coup. En secondes. */
+export const [AU_TAPIS, RELEVE] = [1.3, 0.8]
+const PRESQUE_DEBOUT = 0.6
 /** Arrivé au sol plus vite que ça, à plat, il roule plus longtemps. En m/s et en secondes. */
 const [ROULE_DES, ROULE] = [5, 1.1]
 /** Son attaque : où elle touche dans son animation, comme `IMPACT` dans animations_combat.py, et le temps qu'il met ensuite à se reprendre. */
@@ -102,6 +107,10 @@ export class Mannequin {
   plie = false
   vol: Vol | null = null
   roule = false
+  /** Renversé par une riposte : il se relèvera. */
+  seReleve = false
+  /** Temps depuis qu'il est de nouveau debout. */
+  depuisReleve = Infinity
   /** Laquelle de ses attaques il donne : chacune son tour. */
   attaque = 0
   /** Temps depuis qu'un coup le fait tourner sur lui-même. */
@@ -151,12 +160,12 @@ export class Mannequin {
   }
 
   get surSesPieds(): boolean {
-    return ['garde', 'encaisse', 'attaque', 'couvert', 'ouvert', 'sonné', 'saisi'].includes(this.etat)
+    return ['garde', 'encaisse', 'attaque', 'couvert', 'ouvert', 'sonné', 'saisi'].includes(this.etat) || (this.etat === 'relève' && this.depuis > RELEVE * PRESQUE_DEBOUT)
   }
 
   /** Il ne se relèvera pas : il éclate, ou il a déjà éclaté. */
   get fini(): boolean {
-    return ['projeté', 'fauché', 'plaqué', 'écrasé', 'défait', 'revient'].includes(this.etat)
+    return !this.seReleve && ['projeté', 'fauché', 'plaqué', 'écrasé', 'défait', 'revient'].includes(this.etat)
   }
 
   /** Le prochain coup peut le finir. */
@@ -207,7 +216,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
@@ -220,6 +229,7 @@ export class Mannequin {
     this.cap = Math.atan2(-dx, -dz)
     this.depuisTour = Infinity
     this.vol = null
+    this.seReleve = 'releve' in effet && effet.releve === true
     if (effet.genre === 'encaisse') {
       this.reaction = effet.reaction
       this.miroir = effet.miroir
@@ -280,6 +290,7 @@ export class Mannequin {
     this.depuis += dt
     this.depuisTour += dt
     this.depuisPare += dt
+    this.depuisReleve += dt
     switch (this.etat) {
       case 'garde':
       case 'encaisse':
@@ -339,12 +350,23 @@ export class Mannequin {
       case 'plaqué':
         this.vy = Math.max(-GLISSE, this.vy - GRAVITE * dt)
         this.y = Math.max(terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)?.hauteur ?? -Infinity, this.y + this.vy * dt)
-        if (this.depuis >= PLAQUE) this.passer('défait')
+        if (this.depuis >= PLAQUE) this.passer(this.seReleve ? 'relève' : 'défait')
         return false
       case 'écrasé':
         this.freiner(dt, this.roule ? GLISSADE : USURE)
         this.glisser(terrain, dt)
-        if (this.depuis >= (this.roule ? ROULE : AU_SOL)) this.passer('défait')
+        if (this.seReleve) {
+          if (this.depuis >= AU_TAPIS) this.passer('relève')
+        } else if (this.depuis >= (this.roule ? ROULE : AU_SOL)) this.passer('défait')
+        return false
+      case 'relève':
+        this.regarder(perso, dt)
+        this.freiner(dt)
+        this.glisser(terrain, dt)
+        this.suivreLeSol(terrain)
+        if (this.depuis < RELEVE) return false
+        this.depuisReleve = 0
+        this.passer('garde')
         return false
       case 'défait':
         if (this.depuis >= retour) {
@@ -365,6 +387,7 @@ export class Mannequin {
     this.depuis = 0
     this.penche = 0
     if (etat === 'plaqué') this.contreUnMur = true
+    if (etat === 'relève') this.contreUnMur = this.seReleve = false
   }
 
   /** Il suit le perso des yeux, puis s'élance là où il était à cet instant : après, bouger suffit pour l'éviter. */
@@ -413,6 +436,7 @@ export class Mannequin {
     const mur = this.glisser(terrain, dt)
     this.y += this.vy * dt
     if (this.y < fond) {
+      this.seReleve = false
       this.passer('défait')
       return false
     }
@@ -436,7 +460,10 @@ export class Mannequin {
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)
     this.cap = Math.atan2(mur.x, mur.z)
     this.vx = this.vy = this.vz = 0
-    if (!sol || this.y - sol.hauteur > SOL_PROCHE) return this.passer('défait')
+    if (!sol || this.y - sol.hauteur > SOL_PROCHE) {
+      this.seReleve = false
+      return this.passer('défait')
+    }
     this.x -= mur.x * (RAYON - EPAISSEUR)
     this.z -= mur.z * (RAYON - EPAISSEUR)
     this.passer('plaqué')

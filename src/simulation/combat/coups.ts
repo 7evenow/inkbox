@@ -64,15 +64,24 @@ export type NomDeCoup =
   | 'Fronde'
   | 'Attrape'
   | 'Cyclone'
-  | 'Riposte dragon'
-  | 'Riposte voltige'
-  | 'Riposte helices'
-  | 'Riposte embroche'
-  | 'Riposte lune'
-  | 'Riposte iai'
-  | 'Riposte foreuse'
-  | 'Riposte etau'
-  | 'Riposte corolle'
+  | 'Riposte coude'
+  | 'Riposte paumes'
+  | 'Riposte helice'
+  | 'Riposte epaule'
+  | 'Riposte croissant'
+  | 'Riposte cercle'
+  | 'Riposte belier'
+  | 'Riposte arrache'
+  | 'Riposte ras'
+  | 'Final dragon'
+  | 'Final voltige'
+  | 'Final helices'
+  | 'Final embroche'
+  | 'Final lune'
+  | 'Final iai'
+  | 'Final foreuse'
+  | 'Final etau'
+  | 'Final corolle'
 
 /** Ce qu'il fait tant qu'il retient un coup lourd. */
 export type NomDeCharge = 'Charge guillotine' | 'Charge croissant' | 'Charge geyser' | 'Charge paume' | 'Charge fronde' | 'Charge battage' | 'Charge cyclone'
@@ -88,10 +97,10 @@ export type Effet =
   | { genre: 'encaisse'; reaction: Reaction; miroir: boolean; pousse: number }
   /** Il reste en l'air, sans tomber, `monte` mètres plus haut. Plié en deux, ou cambré en arrière. */
   | { genre: 'suspend'; plie: boolean; pousse: number; monte: number; tourne: boolean }
-  /** Il est projeté, et éclate en touchant le sol ou un mur. */
-  | { genre: 'projette'; plie: boolean; pousse: number; monte: number; vol?: Vol }
-  /** Ses jambes partent : il tombe à plat dos. */
-  | { genre: 'fauche'; pousse: number }
+  /** Il est projeté, et éclate en touchant le sol ou un mur. `releve` : il reste sonné sur le dos, puis se relève. */
+  | { genre: 'projette'; plie: boolean; pousse: number; monte: number; vol?: Vol; releve?: true }
+  /** Ses jambes partent : il tombe à plat dos. `releve` : le même. */
+  | { genre: 'fauche'; pousse: number; releve?: true }
   /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. */
   | { genre: 'tranche'; pousse: number }
 
