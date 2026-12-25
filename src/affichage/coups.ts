@@ -30,7 +30,7 @@ const MEMBRES = {
 type Membre = keyof typeof MEMBRES
 const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
-const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air rafale', 'Repousse', 'Lame estoc', 'Lame ruee']
+const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air pied', 'Repousse', 'Lame estoc', 'Lame ruee']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
@@ -84,11 +84,13 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Lasso: { membre: 'main', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 0, 1] },
   Uppercut: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0, 1, 0.25] },
   Soleil: { membre: 'pied', cote: 'D', trait: [0.2, 0.62], large: 1.2, sens: [0, 1, 0.3], ample: 1.4 },
-  'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
-  'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
-  'Air rafale': { membre: 'pied', cote: 'GD', trait: [0.12, 0.7], large: 0.6, sens: [0, 0.1, 1] },
-  'Air talon': { membre: 'pied', cote: 'D', trait: [0.2, 0.6], large: 1.2, sens: [0, -1, 0.2] },
-  Marteau: { membre: 'main', cote: 'GD', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
+  'Air direct': { membre: 'main', cote: 'D', trait: [0.14, 0.36], large: 0.6, sens: [0, 0.15, 1] },
+  'Air revers': { membre: 'main', cote: 'G', trait: [0.2, 0.56], large: 1.1, sens: [0.9, 0.1, 0.8] },
+  'Air fleche': { membre: 'pied', cote: 'D', trait: [0.18, 0.48], large: 1.2, sens: [0, 1, 0.5], ample: 1.3 },
+  Marteau: { membre: 'main', cote: 'GD', trait: [0.22, 0.52], large: 1, sens: [0, -1, 0.2], ample: 1.3 },
+  'Air pied': { membre: 'pied', cote: 'D', trait: [0.18, 0.42], large: 1.1, sens: [0, 0.1, 1] },
+  'Air helice': { membre: 'pied', cote: 'GD', trait: [0.1, 0.66], large: 1, sens: [0.8, 0.2, 0.5] },
+  'Air talon': { membre: 'pied', cote: 'D', trait: [0.2, 0.6], large: 1.3, sens: [0, -1, 0.2], ample: 1.4 },
   'Lame taille': { membre: 'forme', cote: 'D', trait: [0.2, 0.58], large: 2.6, sens: [0.8, 0.1, 0.7] },
   'Lame revers': { membre: 'forme', cote: 'D', trait: [0.17, 0.58], large: 2.6, sens: [-0.8, 0.5, 0.8] },
   'Lame estoc': { membre: 'forme', cote: 'D', trait: [0.24, 0.42], large: 1.2, sens: [0, 0.1, 1] },

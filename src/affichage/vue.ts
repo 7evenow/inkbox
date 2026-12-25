@@ -1,7 +1,7 @@
 import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import { chercherQuelquUn } from '../simulation/combat/attraper'
-import type { NomDeCharge, NomDeCoup, Reaction, Vol } from '../simulation/combat/coups'
+import { DEJA_ARME, type NomDeCharge, type NomDeCoup, type Reaction, type Vol } from '../simulation/combat/coups'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
 import { type EtatDeMannequin, type Mannequin, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
@@ -57,9 +57,6 @@ export interface VueDeMannequin {
   /** Tenu par un tentacule, il se couche de cet angle. */
   penche: number
 }
-
-/** Quand il enchaîne, son geste commence déjà à cette part de son élan : il va droit d'un coup à l'autre, sans revenir en garde. */
-const DEJA_ARME = 0.4
 
 /** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
 export interface VueDeCoup {

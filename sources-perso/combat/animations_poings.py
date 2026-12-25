@@ -1,4 +1,4 @@
-"""Les coups à mains nues, au sol, et ceux qui varient en l'air.
+"""Les coups à mains nues, au sol.
 
 Il ne revient pas en garde entre deux coups. Un coup de la droite le laisse vrillé vers sa gauche (`A_GAUCHE`), et c'est l'élan du coup de la gauche,
 qui le laisse vrillé vers sa droite (`A_DROITE`). Il frappe avec tout le corps : bas sur ses jambes, le pied arrière loin derrière,
@@ -9,9 +9,9 @@ Le buste vrillé, « pencher en avant » ne penche plus vers l'autre : c'est le 
 from animations import LIBRE, cles, pose
 from animations_combat import GARDE, plus
 
-# Où chaque coup touche, de 0 à 1 dans son animation. « Rafale », « Tornade » et « Air rafale » : le premier de leurs coups.
+# Où chaque coup touche, de 0 à 1 dans son animation. « Rafale » et « Tornade » : le premier de leurs coups.
 IMPACT = {"Gauche": .28, "Direct": .3, "Crochet": .34, "Revers": .4, "Foie": .36, "Genou": .38, "Pied": .38, "Haut": .4, "Talon": .44, "Roue": .46, "Rafale": .13,
-          "Boulet": .44, "Tornade": .34, "Air rafale": .2, "Air talon": .46}
+          "Boulet": .44, "Tornade": .34}
 
 # Le poing droit vient de passer : le poids sur la jambe gauche, le gauche déjà armé loin derrière
 A_GAUCHE = pose(depl=[26, 150, -172], bassin=[18, -4, 48], dos=[8, -2, 14], torse=[12, -4, 30], tete=[-28, 4, -84], poing=1,
@@ -152,7 +152,7 @@ def clips():
     # Le talon : la jambe monte droit au ciel, y reste un instant, et tombe comme une hache
     ciel = pose(caleD=0, depl=[0, 90, 20], bassin=[-28, 8, 10], dos=[-6], torse=[-6, 0, -4], tete=[20, -4, -4], poing=-.2, pasG=[40, 80, 116], planteG=[46, 30, 0], cuisseD=[-162, 4, 0], genouD=2, piedD=[-18],
                 brasG=[-30, 96, 0], coudeG=14, brasD=[10, 92, 0], coudeD=12)
-    ajout("Talon", .68, [
+    ajout("Talon", .62, [
         (0, A_DROITE),
         (.18, pose(depl=[0, 90, -178], bassin=[24, 0, -10], dos=[10], torse=[14, 0, -6], tete=[-36, 0, 14], poing=.6, pasG=[66, 170, 68], planteG=[0, 10, 0], pasD=[76, -110, 124], planteD=[50, 14, 0], brasG=[10, 60, 0], coudeG=40, brasD=[20, 64, 0], coudeD=40)),
         (.32, plus(ciel, depl=[0, 0, -20], bassin=[8, 0, -4], cuisseD=[34, 0, 0], tete=[-6, 0, 0])),
@@ -168,7 +168,7 @@ def clips():
     # La roue : il se jette sur ses mains, de côté, et la jambe droite passe par-dessus pour lui tomber sur la tête
     mains = pose(LIBRE, depl=[0, 60, 84], bassin=[0, 172, -84], dos=[0, 6, 0], torse=[-4, 8, 0], tete=[-30, 0, 0], poing=-.4, brasG=[-168, 20, 0], brasD=[-172, 24, 0], coude=6, epaule=[0, 22],
                  cuisseD=[-6, 72, 0], genouD=3, piedD=[14], cuisseG=[8, 66, 0], genouG=22, piedG=[40])
-    ajout("Roue", .78, [
+    ajout("Roue", .7, [
         (0, A_GAUCHE),
         (.16, pose(depl=[30, 130, -214], bassin=[24, 40, -20], dos=[8, 16, -8], torse=[10, 18, -10], tete=[-30, -20, 20], poing=-.3, pasG=[80, 240, 68], planteG=[0, 10, 0], pasD=[70, -120, 140], planteD=[60, 0, 0],
                    brasG=[-120, 40, 0], coudeG=14, brasD=[-150, 60, 0], coudeD=20)),
@@ -224,30 +224,6 @@ def clips():
         (.82, pose(LIBRE, depl=[0, 30, 60], bassin=[262, 0, 720], dos=[14], torse=[14], tete=[-6], poing=.1, bras=[-90, 40, 0], coude=30, cuisse=[-92, 14, 0], genou=90, pied=[20])),
         (.91, pose(GARDE, depl=[0, 40, -200], bassin=[384, 0, 712], dos=[12], torse=[14, 0, -8], tete=[-36, 0, 22], poing=.7, brasG=[-36, 60, 0], coudeG=36, brasD=[0, 64, 0], coudeD=34)),
         (1, plus(GARDE, bassin=[360, 0, 720]))], vent=9)
-
-    # ================================================================ en l'air
-    # Il pédale sur lui, couché sur le dos dans le vide : trois coups de pied, et le dernier des deux
-    pedale = pose(LIBRE, depl=[0, 0, 0], bassin=[-46], dos=[12], torse=[18], tete=[30], poing=1, brasG=[-26, 62, 0], coudeG=70, brasD=[4, 72, 0], coudeD=50, cuisse=[-76, 6, 0], genou=112, pied=[6])
-    droit = plus(pedale, bassin=[-4, 0, 16], torse=[0, 0, -8], cuisseD=[30, 0, 0], genouD=-110, piedD=[-22], cuisseG=[-24, 0, 0])
-    gauche = plus(pedale, bassin=[-4, 0, -16], torse=[0, 0, 8], cuisseG=[30, 0, 0], genouG=-110, piedG=[-22], cuisseD=[-24, 0, 0])
-    ajout("Air rafale", .82, [
-        (0, pose(LIBRE, bassin=[14], dos=[8], torse=[8], tete=[-16], poing=1, brasG=[-50, 30, 0], brasD=[-30, 36, 0], coude=86, cuisse=[-64, 8, 0], genou=96, pied=[22])),
-        (.1, pedale),
-        (.2, droit), (.31, gauche), (.42, plus(droit, depl=[0, 6, 6])),
-        (.52, plus(pedale, depl=[0, -30, 0], bassin=[10, 0, 0], cuisse=[-26, 0, 0], genou=12)),
-        (.62, plus(pedale, depl=[0, 50, 6], bassin=[-20, 0, 0], torse=[-6, 0, 0], cuisse=[42, -2, 0], genou=-110, pied=[-20], brasG=[30, 10, 0], brasD=[20, 10, 0], coude=-40)),
-        (.72, plus(pedale, depl=[0, 56, 0], bassin=[-24, 0, 0], torse=[-6, 0, 0], cuisse=[44, -2, 0], genou=-108, pied=[-18], brasG=[34, 12, 0], brasD=[24, 12, 0], coude=-40)),
-        (1, pose(LIBRE, bassin=[4], dos=[4], torse=[2], tete=[-10], poing=1, bras=[-90, 26, 0], coude=66, cuisseG=[-70, 8, 0], genouG=94, cuisseD=[-50, 8, 0], genouD=100, pied=[24]))], vent=8)
-    # Un salto serré, et le talon l'écrase au sol avec toute la vitesse du tour
-    frappe = pose(LIBRE, depl=[0, 20, 10], bassin=[316, 0, 6], dos=[10], torse=[14, 0, -6], tete=[22], poing=1, cuisseD=[-52, 0, 0], genouD=2, piedD=[-16], cuisseG=[-40, 14, 0], genouG=116, piedG=[34], brasG=[-16, 76, 0], coudeG=24, brasD=[30, 70, 0], coudeD=20)
-    ajout("Air talon", .7, [
-        (0, pose(LIBRE, bassin=[4], dos=[4], torse=[2], tete=[-10], poing=1, bras=[-90, 26, 0], coude=66, cuisseG=[-70, 8, 0], genouG=94, cuisseD=[-50, 8, 0], genouD=100, pied=[24])),
-        (.14, pose(LIBRE, depl=[0, 0, 30], bassin=[40], dos=[-6], torse=[-10], tete=[-10], poing=.7, bras=[-176, 16, 0], coude=16, cuisse=[10, 6, 0], genou=40, pied=[48])),
-        (.28, pose(LIBRE, depl=[0, 0, 40], bassin=[158], dos=[26], torse=[30], tete=[24], poing=1, bras=[-60, 16, 0], coude=90, cuisse=[-120, 5, 0], genou=124, pied=[34])),
-        (.38, pose(LIBRE, depl=[0, 10, 30], bassin=[246, 0, 4], dos=[18], torse=[20], tete=[26], poing=1, bras=[-40, 50, 0], coude=50, cuisseD=[-64, 0, 0], genouD=14, piedD=[-6], cuisseG=[-104, 10, 0], genouG=126, piedG=[32])),
-        (.46, frappe),
-        (.56, plus(frappe, depl=[0, 6, -20], bassin=[26, 0, 0], tete=[-20, 0, 0], cuisseD=[12, 0, 0], cuisseG=[16, 0, 0])),
-        (1, pose(LIBRE, bassin=[374], dos=[8], torse=[8], tete=[-12], poing=.6, brasG=[-36, 60, 0], brasD=[-28, 66, 0], coude=40, cuisseG=[-60, 8, 0], genouG=68, piedG=[8], cuisseD=[-34, 8, 0], genouD=70, piedD=[20]))], vent=8)
     return C
 
 

@@ -73,6 +73,15 @@ const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
 const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
 const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
 
+/**
+ * En l'air, il frappe droit devant lui : vu de dos, il cacherait l'autre. Elle passe de côté, au moins à cet angle de leur ligne, en radians,
+ * et se rapproche au lieu de reculer, de tant de mètres. Elle y va à cette vivacité, et revient plus doucement.
+ */
+const [DE_PROFIL, SE_RAPPROCHE] = [0.85, 1.2]
+const [VA_DE_COTE, EN_REVIENT] = [6, 2.6]
+/** Elle y reste encore ce temps après le dernier coup, en secondes. */
+const A_SUIVRE = 0.35
+
 /** Un coup fait trembler l'image : de combien, en mètres, et à quelle vitesse ça se calme. */
 const [TREMBLE, SE_CALME] = [0.075, 9]
 
@@ -112,6 +121,10 @@ export class Camera {
   private cote = 1
   private depuisRegard = Infinity
   private depuisCoup = Infinity
+  /** De combien elle doit tourner autour de lui pour voir un duel en l'air de côté, et de combien elle l'a fait. */
+  private deCote = 0
+  private readonly profil = new Ressort()
+  private duel = 0
   /** De 0 à 1 : à quel point elle fait de la place à un grand coup. */
   private grand = 0
   /** De 0 à 1 : ce qui la fait encore trembler. */
@@ -151,7 +164,8 @@ export class Camera {
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
     this.depuisCoup = Infinity
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = this.duel = 0
+    this.profil.poser(0)
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
@@ -201,12 +215,14 @@ export class Camera {
     this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
     const retient = vue.mouvement === 'coup' && vue.frappe.retenu !== null && !grand
     this.depuisCoup = vue.menace || EN_COMBAT.includes(vue.mouvement) ? 0 : this.depuisCoup + dt
-    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + ((this.depuisCoup < SE_BAT && !retient ? RECULE : 0) + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, 3.4, dt)
+    const enDuel = this.passerDeCote(vue, dt)
+    const place = enDuel ? -SE_RAPPROCHE : this.depuisCoup < SE_BAT && !retient ? RECULE : 0
+    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (place + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
     if (surLeMur && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
-    const lacet = this.lacet + this.cadre.tour + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
+    const lacet = this.lacet + this.cadre.tour + this.profil.valeur + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
     const tangage = borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
     const cp = Math.cos(tangage)
     const dy = Math.sin(tangage)
@@ -266,6 +282,20 @@ export class Camera {
     // Le sinus la laisse tranquille quand il court droit vers elle.
     this.lacet += reglages.camera.retour * Math.sin(ecart) * allure * rampe * dt
     this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
+  }
+
+  /** Il se bat en l'air : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure ce duel. */
+  private passerDeCote({ mouvement, frappe, auSol, mannequins, x, z }: Vue, dt: number): boolean {
+    const cible = mannequins[frappe.cible]
+    const duel = mouvement === 'coup' && !auSol && cible !== undefined && cible.etat === 'suspendu'
+    if (duel && this.duel === 0) {
+      const ecart = angleCourt(Math.atan2(cible.x - x, cible.z - z) - this.lacet)
+      const vu = Math.abs(ecart)
+      this.deCote = (ecart < 0 ? -1 : 1) * (vu - borner(vu, DE_PROFIL, Math.PI - DE_PROFIL))
+    }
+    this.duel = duel ? A_SUIVRE : Math.max(0, this.duel - dt)
+    this.profil.avancer(this.duel > 0 ? this.deCote : 0, this.duel > 0 ? VA_DE_COTE : EN_REVIENT, dt)
+    return this.duel > 0
   }
 
   /** Le point visé traîne un peu derrière lui, ou le dépasse quand il s'arrête net : on le sort des murs, sans à-coup. */

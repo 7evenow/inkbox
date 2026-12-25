@@ -39,6 +39,8 @@ const CHOC = 0.045
 const GESTES: Readonly<Record<string, number>> = {
   Garde: 0.2,
   Sonne: 0.16,
+  'Air cambre': CHOC,
+  'Air plie': CHOC,
   Souleve: 0.08,
   Emporte: 0.06,
   Ecrase: 0.06,
@@ -57,7 +59,7 @@ const GESTES: Readonly<Record<string, number>> = {
 /** Pendant que tout s'arrête, on voit déjà le plus fort du choc : chaque réaction commence là, de 0 à 1. */
 const AU_PLUS_FORT = 0.08
 /** Ces gestes-là ne se répètent pas : au bout, il reste dans sa pose. */
-const UNE_FOIS: readonly string[] = ['Ecrase', 'Roule', 'Encaisse coupe', ...Object.values(VOLS)]
+const UNE_FOIS: readonly string[] = ['Air cambre', 'Air plie', 'Ecrase', 'Roule', 'Encaisse coupe', ...Object.values(VOLS)]
 
 /** Un coup paré le secoue pendant ce temps, en secondes. Le perso lui tient la tête : il est plié, comme à cet endroit de « Garde cassee ». */
 const [PARE, PLIE] = [0.34, 0.62]
@@ -207,6 +209,7 @@ function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, con
     case 'tranché':
       return 'Encaisse coupe'
     case 'suspendu':
+      return plie ? 'Air plie' : 'Air cambre'
     case 'projeté':
       return enVol
     case 'tenu':

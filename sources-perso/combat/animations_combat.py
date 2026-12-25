@@ -1,4 +1,4 @@
-"""Animations du combat : la garde, un coup de grâce, celui qui envoie en l'air, trois coups en l'air, ceux qu'on encaisse, et l'esquive. Les coups de base sont dans animations_poings.py.
+"""Animations du combat : la garde, un coup de grâce, celui qui envoie en l'air, ceux qu'on encaisse, et l'esquive. Les coups de base sont dans animations_poings.py, ceux en l'air dans animations_air.py.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne vers sa cible.
 Chaque coup a quatre temps : il s'arme, il touche (IMPACT), il va un peu trop loin, puis il revient en garde.
@@ -7,7 +7,7 @@ La garde de la fin d'un coup est l'élan du suivant : enchaînés, ils ne font q
 from animations import LIBRE, ajoute, cles, pose
 
 # Où chaque coup touche, de 0 à 1 dans son animation. Le jeu s'en sert : à garder d'accord avec lui.
-IMPACT = {"Retourne": .4, "Uppercut": .36, "Air direct": .3, "Air pied": .4, "Marteau": .42, "Attaque": .65}
+IMPACT = {"Retourne": .4, "Uppercut": .36, "Attaque": .65}
 
 
 def plus(P, **r):
@@ -72,41 +72,6 @@ def clips():
         (.68, plus(leve, depl=[0, 0, 10], bassin=[2, 0, 8], torse=[2, 0, 4], brasD=[4, 4, 0], coudeD=8, cuisseG=[6, 0, 0], cuisseD=[-14, 0, 0], genouD=26)),
         (1, pose(LIBRE, depl=[0, 40, 20], bassin=[6, 0, 4], dos=[4], torse=[2, 0, 4], tete=[-6, 0, -6], poing=.9, brasD=[-86, 30, 0], coudeD=74, brasG=[-30, 44, 0], coudeG=78,
                  cuisseG=[-74, 8, 0], genouG=92, piedG=[18], cuisseD=[-24, 8, 0], genouD=76, piedD=[34]))], vent=5)
-
-    # ---------------------------------------------------------------- en l'air : ramassé, puis grand ouvert à l'impact
-    ramasse = pose(LIBRE, bassin=[12, 0, -14], dos=[8], torse=[8, 0, -14], tete=[-16, 0, 26], poing=1, brasG=[-58, 26, 0], coudeG=84, brasD=[6, 30, 0], coudeD=118,
-                   cuisseG=[-82, 8, 0], genouG=98, piedG=[18], cuisseD=[-30, 8, 0], genouD=88, piedD=[34])
-    touche = pose(LIBRE, depl=[0, 40, 0], bassin=[44, 0, 26], dos=[4, 0, 12], torse=[2, 0, 30], tete=[-44, 0, -50], poing=1, brasD=[-128, -2, 62], coudeD=3, epauleD=[24, 8], brasG=[48, 34, 0], coudeG=86,
-                  cuisseG=[-46, 6, 0], genouG=96, piedG=[34], cuisseD=[24, 6, 0], genouD=24, piedD=[50])
-    ajout("Air direct", .42, [
-        (0, ramasse),
-        (.13, plus(ramasse, bassin=[-8, 0, -16], torse=[-6, 0, -22], tete=[8, 0, 34], brasD=[34, 12, 0], coudeD=8, brasG=[-28, -8, 10], coudeG=-30)),
-        (.3, touche),
-        (.44, plus(touche, depl=[0, 12, 0], torse=[0, 0, 8], tete=[0, 0, -8], cuisseD=[6, 0, 0])),
-        (1, pose(LIBRE, bassin=[14, 0, 30], dos=[8, 0, 6], torse=[8, 0, 20], tete=[-20, 0, -48], poing=1, brasD=[-50, 24, 10], coudeD=86, brasG=[20, 42, 0], coudeG=90,
-                 cuisseG=[-58, 8, 0], genouG=88, piedG=[20], cuisseD=[-44, 8, 0], genouD=96, piedD=[30]))], vent=8)
-
-    # il se retourne en l'air et fauche du pied gauche : l'autre côté que le coup de pied au sol
-    tendu = pose(LIBRE, depl=[0, 30, 0], bassin=[-4, -44, -96], dos=[4, -8, -6], torse=[4, -10, -12], tete=[-4, 34, 74], poing=1, cuisseG=[-8, 60, 0], genouG=3, piedG=[24], cuisseD=[-44, 12, 0], genouD=106, piedD=[34],
-                 brasG=[24, 54, 0], coudeG=28, brasD=[-62, 42, 0], coudeD=76)
-    ajout("Air pied", .56, [
-        (0, pose(LIBRE, bassin=[14, 0, 30], dos=[8, 0, 6], torse=[8, 0, 20], tete=[-20, 0, -48], poing=1, brasD=[-50, 24, 10], coudeD=86, brasG=[20, 42, 0], coudeG=90,
-                 cuisseG=[-58, 8, 0], genouG=88, piedG=[20], cuisseD=[-44, 8, 0], genouD=96, piedD=[30])),
-        (.2, pose(LIBRE, bassin=[10, -18, -20], dos=[8, 0, -8], torse=[6, -4, -22], tete=[-16, 12, 40], poing=1, brasD=[-64, 40, 0], coudeD=62, brasG=[12, 66, 0], coudeG=50,
-                  cuisseG=[-70, 40, 0], genouG=116, piedG=[28], cuisseD=[-40, 8, 0], genouD=92, piedD=[34])),
-        (.4, tendu),
-        (.52, plus(tendu, bassin=[0, 6, -46], tete=[0, -6, 8], cuisseG=[6, -4, 0], genouG=8)),
-        (.76, pose(LIBRE, bassin=[10, -8, -262], dos=[8], torse=[8, 0, -10], tete=[-14, 4, 20], poing=1, brasG=[-40, 44, 0], coudeG=70, brasD=[-30, 48, 0], coudeD=66,
-                   cuisseG=[-70, 14, 0], genouG=94, piedG=[20], cuisseD=[-60, 10, 0], genouD=100, piedD=[28])),
-        (1, pose(LIBRE, bassin=[8, 0, -360], dos=[2], torse=[-2], tete=[-14], poing=1, bras=[-120, 16, 0], coude=70, cuisseG=[-70, 8, 0], genouG=96, cuisseD=[-50, 8, 0], genouD=100, pied=[24]))], vent=8)
-
-    # les deux poings joints, cambré comme un arc, puis refermé d'un coup vers le sol
-    ajout("Marteau", .6, [
-        (0, pose(LIBRE, bassin=[8], dos=[2], torse=[-2], tete=[-14], poing=1, bras=[-120, 16, 0], coude=70, cuisseG=[-70, 8, 0], genouG=96, cuisseD=[-50, 8, 0], genouD=100, pied=[24])),
-        (.26, pose(LIBRE, depl=[0, -10, 16], bassin=[-14], dos=[-18], torse=[-26], tete=[-2], poing=1, bras=[-196, -10, 0], coude=62, epaule=[0, 18], cuisseG=[24, 8, 0], genouG=88, cuisseD=[12, 8, 0], genouD=104, pied=[40])),
-        (.42, pose(LIBRE, depl=[0, 24, 0], bassin=[36], dos=[22], torse=[28], tete=[-52], poing=1, bras=[-76, -16, 0], coude=4, epaule=[18, 0], cuisseG=[-76, 8, 0], genouG=58, cuisseD=[-58, 8, 0], genouD=70, pied=[34])),
-        (.55, pose(LIBRE, depl=[0, 30, -6], bassin=[52], dos=[28], torse=[34], tete=[-60], poing=1, bras=[-34, -10, 0], coude=8, epaule=[14, 0], cuisseG=[-96, 8, 0], genouG=82, cuisseD=[-80, 8, 0], genouD=94, pied=[28])),
-        (1, pose(LIBRE, bassin=[14], dos=[8], torse=[8], tete=[-12], poing=.6, brasG=[-36, 60, 0], brasD=[-28, 66, 0], coude=40, cuisseG=[-60, 8, 0], genouG=68, piedG=[8], cuisseD=[-34, 8, 0], genouD=70, piedD=[20]))], vent=7)
 
     # ---------------------------------------------------------------- celui qui les reçoit
     # Un coup vu de face, venu de sa gauche : la tête part d'abord, le reste suit. Le jeu a le miroir.

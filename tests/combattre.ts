@@ -1,6 +1,8 @@
 import type { Attaque } from '../src/simulation/combat/combat'
+import type { Coup } from '../src/simulation/combat/coups'
 import type { Arme } from '../src/simulation/combat/formes'
 import type { Mannequin } from '../src/simulation/combat/mannequin'
+import { PAS } from '../src/simulation/horloge'
 import type { Evenement } from '../src/simulation/jeu'
 import type { Element } from '../src/ville/elements'
 import { Robot, terrainVague } from './robots'
@@ -42,12 +44,29 @@ export function taper(robot: Robot, fois: number, attaque: Attaque = 'rapide'): 
   }
 }
 
+/** Presse la touche sans arrêt, tant que ces coups-là n'ont pas tous touché. Rend le temps de chacun au suivant, en secondes. */
+export function rythme(robot: Robot, coups: readonly Coup[]): number[] {
+  const fois = coups.reduce((total, { encore = [] }) => total + 1 + encore.length, 0)
+  const temps: number[] = []
+  let depuis = 0
+  robot.jusqua(() => {
+    if (noms(robot).includes('touché')) {
+      temps.push(depuis)
+      depuis = 0
+    }
+    robot.jeu.demanderFrappe()
+    depuis += PAS
+    return temps.length === fois
+  }, 6)
+  return temps
+}
+
 /** Garde la touche assez longtemps pour l'envoyer en l'air, et attend que le coup touche. */
 export function soulever(robot: Robot): void {
   const { jeu, jeu: { combat: { frappe: avant } } } = robot
   jeu.demanderFrappe()
   jeu.ordres.frappeGardee = true
-  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.coup.envole === true && jeu.combat.frappe.touche, 1.5)
+  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.coup.envole !== undefined && jeu.combat.frappe.touche, 1.5)
   jeu.ordres.frappeGardee = false
   jeu.relever()
 }

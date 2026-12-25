@@ -65,7 +65,7 @@ def clips():
     # Salto marteau : un salto avant, et à la sortie la jambe droite s'abat tendue, avec toute la vitesse du tour
     frappe = pose(LIBRE, depl=[0, 110, 262], bassin=[318, 0, 6], dos=[10], torse=[14, 0, -6], tete=[22, 0, 0], poing=1, cuisseD=[-46, 0, 0], genouD=2, piedD=[-16], cuisseG=[-46, 14, 0], genouG=116, piedG=[34],
                   brasG=[-16, 76, 0], coudeG=24, brasD=[30, 70, 0], coudeD=20)
-    ajout("Salto marteau", .84, [
+    ajout("Salto marteau", .76, [
         (0, GARDE),
         (.13, pose(depl=[0, 40, -214], bassin=[36, 0, -10], dos=[16], torse=[18, 0, -6], tete=[-46, 0, 14], poing=.6, pasG=[72, 110, 68], pasD=[78, -70, 82], planteD=[20, 20, 0], bras=[54, 24, 0], coude=24)),
         (.24, pose(LIBRE, depl=[0, 60, 110], bassin=[30, 0, 0], dos=[-4], torse=[-6], tete=[-20], poing=.6, bras=[-168, 14, 0], coude=16, cuisseG=[-8, 4, 0], genouG=16, cuisseD=[18, 4, 0], genouD=28, pied=[52])),

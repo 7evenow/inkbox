@@ -4,7 +4,7 @@ import { Vue } from '../src/affichage/vue'
 import { angleCourt, borner, hasard } from '../src/commun/maths'
 import { PAS } from '../src/simulation/horloge'
 import type { Solide } from '../src/simulation/terrain'
-import type { Ville } from '../src/ville/elements'
+import type { Element, Ville } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
 import { faireLaBoucle } from './boucle'
 import { Robot, terrainVague } from './robots'
@@ -152,6 +152,30 @@ describe('la caméra', () => {
       expect(robot.camera.oeil.position.distanceTo(avant)).toBeLessThan(0.1)
     }
     expect(robot.jeu.mouvement).toBe('barre')
+  })
+
+  it('montre un duel en l’air de côté, sans toucher aux commandes, puis revient dans son dos', () => {
+    const mannequins = [{ x: 0, y: 0, z: 2, cap: 180 }]
+    const mur: Element = { forme: 'boite', x: 1.7, y: 0, z: 3, largeur: 1, hauteur: 9, profondeur: 20, matiere: 'mur' }
+    // Loin de tout, puis avec un mur juste du côté où elle voudrait passer.
+    const decales = [terrainVague(), terrainVague(mur)].map((ville) => {
+      const robot = new RobotFilme({ ...ville, mannequins })
+      const { camera, vue, jeu } = robot
+      Object.assign(robot.reglages.combat, { attaque: 0, parade: 0 })
+      let decale = 0
+      for (let i = 0; i < 60 * 5; i++) {
+        jeu.ordres.frappeGardee = i < 24
+        if (i === 0 || (i < 100 && !robot.corps.auSol)) jeu.demanderFrappe()
+        robot.image()
+        const { x, z } = camera.oeil.position
+        decale = Math.max(decale, Math.abs(Math.atan2(x - vue.x, vue.z - z)))
+        expect(robot.cache, `image ${i}`).toBe(false)
+      }
+      expect(camera.lacet).toBeCloseTo(0, 5)
+      expect(camera.oeil.position.x).toBeCloseTo(0, 1)
+      return decale
+    })
+    expect(decales[0]).toBeGreaterThan(0.7)
   })
 
   it('ne tremble pas : sa vitesse change toujours en douceur', () => {

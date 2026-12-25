@@ -98,6 +98,24 @@ def clips():
         (.52, plus(raide, depl=[0, 8, -16], bassin=[6, 0, 0], torse=[6, 0, 0], tete=[18, 8, 0], bras=[-4, -4, 0])),
         (1, plus(raide, depl=[0, 30, -90], bassin=[24, 0, 0], dos=[8, 0, 0], torse=[14, 0, 0], tete=[30, 12, 0], bras=[-10, -4, 0]))], vent=1)
 
+    # ---------------------------------------------------------------- en l'air, à chaque coup
+    # Cambré : la poitrine part d'abord, les bras et les jambes restent tendus vers le coup, puis tout s'ouvre et flotte
+    ouvert = pose(LIBRE, bassin=[-30, 0, 0], dos=[-10], torse=[-12], tete=[-22], poing=-.6, brasG=[-10, 86, 0], brasD=[8, 80, 0], coude=16, cuisseG=[-14, 26, 0], genouG=42, cuisseD=[20, 24, 0], genouD=26, pied=[40])
+    ajout("Air cambre", 1.1, [
+        (0, plus(ouvert, bassin=[6, 0, 0], dos=[-12, 0, 0], torse=[-16, 0, 0], tete=[-26, 0, 0], brasG=[-54, -30, 0], brasD=[-66, -26, 0], coude=-10, cuisseG=[-44, -8, 0], genouG=-24, cuisseD=[-62, -6, 0], genouD=-8)),
+        (.09, plus(ouvert, bassin=[-6, 0, 0], dos=[-8, 0, 0], torse=[-10, 0, 0], tete=[-16, 0, 0], brasG=[-20, 6, 0], brasD=[-34, 6, 0], cuisseG=[-24, 0, 0], genouG=-10, cuisseD=[-30, 0, 0])),
+        (.28, ouvert),
+        (.6, plus(ouvert, bassin=[-4, 6, 0], brasG=[10, 8, 0], brasD=[-10, 4, 0], cuisseG=[-8, 0, 0], genouG=10, tete=[-4, 6, 0])),
+        (1, plus(ouvert, bassin=[-2, -4, 0], brasG=[4, -8, 0], brasD=[8, -10, 0], cuisseD=[-10, 0, 0], genouD=12, tete=[4, -4, 0]))], vent=5)
+    # Plié en deux autour du coup, les mains et les pieds devant lui, puis il se déplie à moitié
+    autour = pose(LIBRE, bassin=[4, 0, 0], dos=[18], torse=[22], tete=[26], poing=-.4, brasG=[-58, 46, 0], brasD=[-40, 52, 0], coude=20, cuisseG=[-58, 22, 0], genouG=46, cuisseD=[-34, 20, 0], genouD=52, pied=[34])
+    ajout("Air plie", 1.1, [
+        (0, plus(autour, bassin=[-16, 0, 0], dos=[14, 0, 0], torse=[20, 0, 0], tete=[14, 0, 0], brasG=[-58, -26, 0], brasD=[-66, -26, 0], coude=-14, cuisseG=[-36, -8, 0], genouG=-36, cuisseD=[-50, -6, 0], genouD=-36)),
+        (.1, plus(autour, bassin=[-14, 0, 0], dos=[8, 0, 0], torse=[14, 0, 0], tete=[10, 0, 0], brasG=[-36, -10, 0], brasD=[-46, -10, 0], cuisseG=[-26, 0, 0], genouG=-22, cuisseD=[-34, 0, 0], genouD=-20)),
+        (.32, autour),
+        (.65, plus(autour, bassin=[6, 5, 0], brasG=[14, 6, 0], brasD=[8, 6, 0], cuisseG=[10, 0, 0], tete=[4, 6, 0])),
+        (1, plus(autour, bassin=[8, -3, 0], brasG=[18, -4, 0], brasD=[22, -2, 0], cuisseG=[14, 0, 0], cuisseD=[8, 0, 0], tete=[2, -4, 0]))], vent=5)
+
     # ---------------------------------------------------------------- en vol
     # En vrille : le corps à plat, il tourne comme une toupie couchée, bras et jambes arrachés
     vrille = pose(LIBRE, depl=[0, 0, 20], bassin=[-70, 0, 0], dos=[-8], torse=[-12], tete=[-24], poing=-.4, brasG=[-30, 88, 0], brasD=[-150, 40, 0], coude=16, cuisseG=[-30, 22, 0], genouG=46, cuisseD=[10, 16, 0], genouD=24, pied=[40])

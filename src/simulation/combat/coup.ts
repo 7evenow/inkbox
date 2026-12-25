@@ -4,7 +4,7 @@ import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { libre, nouvelleFrappe } from './combat'
-import { BALAYAGE, COUDE, type Coup, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
+import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
@@ -20,8 +20,6 @@ const DESCEND = 6
 const PIVOT = 30
 /** Un mur l'a retardé : il rattrape sa cible au plus à tant de fois sa vitesse. Encore plus loin que ça d'elle, en mètres, il la manque. */
 const [POINTE, MANQUE] = [1.6, 0.8]
-/** Il s'envole avec sa cible, jusqu'à cette hauteur. */
-const MONTE = 2.1
 /** Ces coups-là la poussent des deux pieds : il repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
 const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
 const [RECULE, REPOSE] = [3.4, 0.88]
@@ -148,12 +146,14 @@ function versElle(jeu: Jeu, cible: Mannequin | null): { dx: number; dz: number }
 }
 
 /** D'ici : à quelle distance d'elle son coup touchera, et le temps qu'il met à y arriver. */
-function mesurer({ corps, reglages, combat: { frappe } }: Jeu): void {
-  const { cible, coup: { distance, pres = distance, duree, touche } } = frappe
+function mesurer({ corps, reglages, combat: { frappe, style } }: Jeu): void {
+  const { cible, lie, coup: { distance, pres = distance, duree, touche } } = frappe
   const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
   frappe.distance = borner(loin, pres, distance)
   const chemin = cible ? Math.hypot(Math.max(0, loin - frappe.distance), cible.y - corps.y) : 0
-  frappe.approche = Math.max(duree * touche, chemin / reglages.combat.elan)
+  // À mains nues, l'élan déjà pris est autant de temps gagné : sans ça, chaque coup enchaîné partirait au ralenti.
+  const reste = lie && style === 'normale' ? 1 - DEJA_ARME : 1
+  frappe.approche = Math.max(duree * touche * reste, chemin / reglages.combat.elan)
 }
 
 /** Touche gardée, il retient son coup lourd, campé sur ses jambes. Il peut encore changer de cible. Vrai tant qu'il le retient. */
@@ -336,7 +336,7 @@ function poursuivre(jeu: Jeu, dt: number): number | null {
   const direction = Math.atan2(dx, dz)
   if (geste.envole && !pare) {
     const part = Math.min(1, (place - geste.touche) / (1 - geste.touche) / 0.8)
-    corps.vy = (y + MONTE * (1 - (1 - part) ** 2.4) - corps.y) / dt
+    corps.vy = (y + geste.envole * (1 - (1 - part) ** 2.4) - corps.y) / dt
     corps.voler(terrain, 0, Infinity, dt)
     corps.quitterLeSol()
     jeu.sommet = corps.y
@@ -357,15 +357,15 @@ function poursuivre(jeu: Jeu, dt: number): number | null {
 /** Il frappe dans le vide sans s'arrêter. */
 function porter(jeu: Jeu, dt: number): number | null {
   const { corps, terrain, reglages, combat } = jeu
-  const { coup: geste, touche } = combat.frappe
+  const { coup: geste, touche, porte } = combat.frappe
   if (corps.auSol) {
     corps.filer(corps.direction, approcher(corps.vitesse, ALLURE, 12 * dt))
     corps.suivreLeSol(terrain, dt)
     return null
   }
-  if (geste.envole && touche) return poursuivre(jeu, dt)
+  if (geste.envole && touche && porte) return poursuivre(jeu, dt)
   dirigerEnLair(jeu, dt)
-  return corps.voler(terrain, reglages.saut.chute * (combat.frappe.porte ? LEGER : 1), reglages.saut.chuteMax, dt)
+  return corps.voler(terrain, reglages.saut.chute * (porte ? LEGER : 1), reglages.saut.chuteMax, dt)
 }
 
 /** Il reprend sa course ou sa chute, sans temps mort. */

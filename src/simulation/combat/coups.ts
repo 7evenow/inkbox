@@ -23,10 +23,12 @@ export type NomDeCoup =
   | 'Uppercut'
   | 'Soleil'
   | 'Air direct'
-  | 'Air pied'
-  | 'Air rafale'
-  | 'Air talon'
+  | 'Air revers'
+  | 'Air fleche'
   | 'Marteau'
+  | 'Air pied'
+  | 'Air helice'
+  | 'Air talon'
   | 'Lame taille'
   | 'Lame revers'
   | 'Lame estoc'
@@ -110,8 +112,8 @@ export interface Coup {
   readonly charge?: { readonly geste: NomDeCharge; readonly plein: Coup; readonly recule?: number }
   /** Touche gardée, il va chercher sa cible jusque-là, en mètres. */
   readonly loin?: number
-  /** Il s'envole avec elle, et reste à sa hauteur. */
-  readonly envole?: true
+  /** Il s'envole avec elle, de tant de mètres. */
+  readonly envole?: number
   /** Ce qu'il envoie droit devant lui au moment où il touche. */
   readonly onde?: Lance
   /** Une rafale : il touche encore, à ces parts du geste. Chaque fois avec son propre effet. */
@@ -134,6 +136,8 @@ export interface Lance {
 export const AUTOUR = Math.PI
 /** Un arrêt plus long que ça : c'est un coup fort. En secondes. */
 export const FORT = 0.1
+/** Quand il enchaîne, son geste commence déjà à cette part de son élan : il va droit d'un coup à l'autre, sans revenir en garde. */
+export const DEJA_ARME = 0.4
 
 /** Un des coups d'une rafale, après le premier. */
 export interface Encore {
@@ -147,27 +151,29 @@ export const coup = (nom: NomDeCoup, duree: number, touche: number, suite: numbe
   fort: arret > FORT,
 })
 export const recule = (pousse: number, reaction: Reaction, miroir = false): Effet => ({ genre: 'encaisse', reaction, miroir, pousse })
+/** Il le garde en l'air. */
+const garde = (pousse: number, monte: number, comment?: 'plié' | 'tourne'): Effet => ({ genre: 'suspend', plie: comment === 'plié', pousse, monte, tourne: comment === 'tourne' })
 
 /**
- * À mains nues, les coups les plus courts de tous : il se passe un tiers de seconde de l'un à l'autre. Un poing, puis l'autre :
- * celui qui vient de passer a déjà armé le suivant. Le gauche, le droit, le crochet du gauche, le revers du droit en tournant, le gauche au foie.
+ * À mains nues, les coups les plus courts de tous, et un rythme égal d'un bout à l'autre : à peine plus d'un quart de seconde de l'un au suivant.
+ * Un poing, puis l'autre : celui qui vient de passer a déjà armé le suivant. Le gauche, le droit, le crochet du gauche, le revers du droit en tournant, le gauche au foie.
  */
-const GAUCHE = coup('Gauche', 0.36, 0.28, 0.6, [1.32, 0], 0.045, recule(1, 'secousse'))
-const DIRECT = coup('Direct', 0.42, 0.3, 0.62, [1.42, 0], 0.055, recule(1.6, 'visage'))
-const CROCHET = coup('Crochet', 0.46, 0.34, 0.64, [1.22, 0], 0.06, recule(1.6, 'côté', true))
-const REVERS = coup('Revers', 0.54, 0.4, 0.66, [1.2, 0], 0.07, recule(1.8, 'tour', true))
-const FOIE = coup('Foie', 0.5, 0.36, 0.66, [1.16, 0], 0.07, recule(1.2, 'ventre'))
+const GAUCHE = coup('Gauche', 0.36, 0.28, 0.66, [1.32, 0], 0.045, recule(1, 'secousse'))
+const DIRECT = coup('Direct', 0.42, 0.3, 0.6, [1.42, 0], 0.055, recule(1.6, 'visage'))
+const CROCHET = coup('Crochet', 0.46, 0.34, 0.6, [1.22, 0], 0.06, recule(1.6, 'côté', true))
+const REVERS = coup('Revers', 0.54, 0.4, 0.6, [1.2, 0], 0.07, recule(1.8, 'tour', true))
+const FOIE = coup('Foie', 0.5, 0.36, 0.62, [1.16, 0], 0.07, recule(1.2, 'ventre'))
 /** Et ceux qui ferment un enchaînement. Il lui attrape la tête, et la ramène sur son genou. */
-export const GENOU = coup('Genou', 0.54, 0.38, 0.7, [0.7, 0], 0.09, recule(2.4, 'visage'))
+export const GENOU = coup('Genou', 0.54, 0.38, 0.62, [0.7, 0], 0.09, recule(2.4, 'visage'))
 /** La jambe tendue comme un piston, à la tête, en hache, ou en faisant la roue. */
-const PIED = coup('Pied', 0.56, 0.38, 0.7, [1.06, 0], 0.09, recule(4.2, 'fort'))
-const HAUT = coup('Haut', 0.58, 0.4, 0.7, [0.98, 0], 0.09, recule(2.4, 'tour'))
-const TALON = coup('Talon', 0.68, 0.44, 0.76, [0.92, 0], 0.1, recule(1.4, 'dessus'))
-const ROUE = coup('Roue', 0.78, 0.46, 0.8, [1, 0], 0.1, recule(1.6, 'dessus'))
+const PIED = coup('Pied', 0.56, 0.38, 0.62, [1.06, 0], 0.09, recule(4.2, 'fort'))
+const HAUT = coup('Haut', 0.58, 0.4, 0.62, [0.98, 0], 0.09, recule(2.4, 'tour'))
+const TALON = coup('Talon', 0.62, 0.44, 0.66, [0.92, 0], 0.1, recule(1.4, 'dessus'))
+const ROUE = coup('Roue', 0.7, 0.46, 0.68, [1, 0], 0.1, recule(1.6, 'dessus'))
 /** Cinq coups de poing à la suite, puis un pas immense et le droit avec tout son poids. */
 const PETIT_POING = 0.025
 const RAFALE: Coup = {
-  ...coup('Rafale', 0.86, 0.13, 0.82, [1.28, 0], PETIT_POING, recule(0.5, 'secousse')),
+  ...coup('Rafale', 0.86, 0.13, 0.8, [1.28, 0], PETIT_POING, recule(0.5, 'secousse')),
   encore: [
     { a: 0.22, arret: PETIT_POING, effet: recule(0.5, 'secousse', true) },
     { a: 0.31, arret: PETIT_POING, effet: recule(0.5, 'secousse') },
@@ -193,7 +199,7 @@ export const COUDE = coup('Coude', 0.56, 0.42, 0.8, [1.05, 0], 0.11, recule(1.6,
 /** Pour finir, chacun son tour. */
 export const APPUI = coup('Appui', 0.86, 0.36, 0.9, [0.91, 0], 0.11, { genre: 'projette', plie: true, pousse: 10, monte: 3.4, vol: 'culbute' })
 export const FINS: readonly Coup[] = [
-  coup('Salto marteau', 0.84, 0.54, 0.84, [1.25, 0], 0.15, { genre: 'projette', plie: false, pousse: 0.8, monte: -14 }),
+  coup('Salto marteau', 0.76, 0.54, 0.84, [1.25, 0], 0.15, { genre: 'projette', plie: false, pousse: 0.8, monte: -14 }),
   coup('Retourne', 0.74, 0.4, 0.84, [1.13, 0], 0.12, { genre: 'projette', plie: true, pousse: 11, monte: 4.6, vol: 'vrille' }),
   coup('Boulet', 0.82, 0.44, 0.76, [1.62, 0], 0.16, { genre: 'projette', plie: true, pousse: 15, monte: 3, vol: 'culbute' }),
   APPUI,
@@ -209,29 +215,30 @@ export const LASSO = coup('Lasso', 1.16, 0.74, 0.86, [2.4, 0], 0, { genre: 'proj
 
 /** Touche gardée : il l'envoie en l'air, et monte avec lui. Derrière son poing, ou d'un salto arrière, le pied sous son menton : chacun son tour. */
 export const LANCEURS: readonly Coup[] = [
-  { ...coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false }), casse: true, envole: true },
-  { ...coup('Soleil', 0.7, 0.36, 0.76, [0.72, 0], 0.13, { genre: 'suspend', plie: false, pousse: 0.3, monte: 2.5, tourne: true }), casse: true, envole: true },
+  { ...coup('Uppercut', 0.66, 0.36, 0.62, [0.5, 0], 0.12, garde(0, 2.4)), casse: true, envole: 2.1 },
+  { ...coup('Soleil', 0.7, 0.36, 0.62, [0.72, 0], 0.13, garde(0.3, 2.5, 'tourne')), casse: true, envole: 2.1 },
 ]
-/** En l'air : deux qui le gardent là-haut, et un qui l'écrase au sol. Une fois sur deux, il pédale sur lui, puis l'écrase du talon. */
-const AIR_DIRECT = coup('Air direct', 0.42, 0.3, 0.8, [1.12, -0.36], 0.06, { genre: 'suspend', plie: true, pousse: 1.4, monte: 0, tourne: false })
-const DANS_LES_AIRS: Effet = { genre: 'suspend', plie: true, pousse: 0.5, monte: 0.05, tourne: false }
+/**
+ * En l'air, chaque coup renvoie l'autre assez loin pour qu'il file derrière lui, et chacun a sa ligne. Une fois les poings : droit devant, en tournant,
+ * vers le ciel, vers le sol. Une fois les pieds : couché derrière son talon, en hélice, et la roue qui l'écrase. Le rythme est celui du sol.
+ */
 export const EN_LAIR: readonly (readonly Coup[])[] = [
   [
-    AIR_DIRECT,
-    coup('Air pied', 0.56, 0.4, 0.84, [0.94, -0.22], 0.07, { genre: 'suspend', plie: false, pousse: 1.5, monte: 0.25, tourne: true }),
-    coup('Marteau', 0.6, 0.42, 0.74, [0.68, 0.65], 0.14, { genre: 'projette', plie: false, pousse: 2.5, monte: -19 }),
+    coup('Air direct', 0.38, 0.3, 0.64, [1.2, -0.1], 0.055, garde(4.2, 0.1)),
+    coup('Air revers', 0.5, 0.38, 0.64, [1, -0.1], 0.06, garde(4, 0.15, 'tourne')),
+    { ...coup('Air fleche', 0.46, 0.36, 0.64, [0.75, -0.35], 0.08, garde(2, 1.2)), envole: 0.5 },
+    coup('Marteau', 0.62, 0.4, 0.8, [0.95, 0.5], 0.14, { genre: 'projette', plie: false, pousse: 2.5, monte: -21 }),
   ],
   [
-    AIR_DIRECT,
+    coup('Air pied', 0.48, 0.36, 0.64, [0.95, 0.1], 0.06, garde(4.4, 0.15, 'plié')),
     {
-      ...coup('Air rafale', 0.82, 0.2, 0.8, [0.9, 0], 0.03, DANS_LES_AIRS),
+      ...coup('Air helice', 0.72, 0.2, 0.74, [0.92, 0.05], 0.03, garde(1, 0.12)),
       encore: [
-        { a: 0.31, arret: 0.03, effet: DANS_LES_AIRS },
-        { a: 0.42, arret: 0.03, effet: DANS_LES_AIRS },
-        { a: 0.62, arret: 0.09, effet: { genre: 'suspend', plie: false, pousse: 2, monte: 0.35, tourne: true } },
+        { a: 0.38, arret: 0.03, effet: garde(1, 0.12) },
+        { a: 0.56, arret: 0.07, effet: garde(3.4, 0.3, 'tourne') },
       ],
     },
-    coup('Air talon', 0.7, 0.46, 0.76, [0.86, 0.35], 0.15, { genre: 'projette', plie: false, pousse: 2, monte: -21 }),
+    coup('Air talon', 0.62, 0.46, 0.8, [0.74, 0.3], 0.15, { genre: 'projette', plie: false, pousse: 2, monte: -21 }),
   ],
 ]
 

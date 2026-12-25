@@ -71,7 +71,7 @@ Le combat. Les mannequins sont à gauche du départ :
 | Genou sauté, coude | Le même appui | Le jeu les choisit : l'adversaire est loin, ou dans son dos |
 | La fin | Le dernier appui | Un salto coup de pied marteau, un coup de pied retourné, un poing énorme qui l'envoie rouler, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche, ou tourne sur les mains et les envoie tous en l'air. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
 | L'envoyer en l'air | Touche gardée, au sol | D'un uppercut, ou d'un salto arrière le pied sous le menton, chacun son tour. Il monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
-| Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol, des deux poings ou du talon |
+| Trois ou quatre coups en l'air | Un appui par coup, là-haut | Une fois des poings : droit devant, en tournant, la jambe au ciel, puis les deux poings qui l'écrasent au sol. Une fois des pieds : couché derrière son talon, en hélice, puis le talon qui l'écrase. La caméra se met de côté pour les montrer tous les deux |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
 | Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
 | Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant le finit |
