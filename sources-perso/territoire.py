@@ -31,12 +31,13 @@ class Meches:
     def __init__(self, debut=0):
         self.liste, self.rang = [], debut
 
-    def une(self, pts, larg, epais, haut=None, n=6, racine=.55, ventre=.42, bout=1.0, sur=None, nait=1.0):
+    def une(self, pts, larg, epais, haut=None, n=6, racine=.55, ventre=.42, bout=1.0, sur=None, colle=(.2, .45), marge=(3.5, 3.5), nait=1.0):
         """Une arête nette sur le dessus, des bords coupants, un dessous creux, une pointe tranchante.
 
         `larg` et `epais` : demi-largeur et épaisseur au plus gros. `racine` : sa largeur au départ. `ventre` : où elle est
-        la plus large. `bout` : plus il est grand, plus la pointe est fine. `sur` : une masse sur laquelle elle se couche, au lieu
-        d'y entrer. `nait` : plus il est grand, plus son trait commence tard.
+        la plus large. `bout` : plus il est grand, plus la pointe est fine. `nait` : plus il est grand, plus son trait commence tard.
+        `sur` : une masse sur laquelle elle se couche, au lieu d'y entrer. `marge` : de combien elle la dépasse, au milieu puis
+        à la pointe. `colle` : elle la suit jusque-là, puis s'en détache peu à peu jusque-là.
         """
         c = courbe(pts, n)
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
@@ -45,8 +46,9 @@ class Meches:
         monte = np.clip(s / ventre, 0, 1) ** (1 if racine > .1 else 2.1)          # une racine fine sort de la masse comme un fer de lance
         l = np.where(s < ventre, racine + (1 - racine) * np.sin(np.pi / 2 * monte), (1 - t ** 1.6) ** bout)
         l = np.maximum(l, .012)
+        tient = degre(s, colle[1], colle[0]) if sur else np.zeros(len(c))         # 1 : couchée sur la masse
         if sur:
-            c = self.coucher(c, larg * l, sur)
+            c = self.coucher(c, larg * l, sur, marge[0] + (marge[1] - marge[0]) * degre(s, .5, 1) - 7 * degre(s, .12, 0), tient)
         if haut is None:                  # le dessus regarde à l'opposé du milieu de la tête
             haut = c - np.array([310, 770, 190])
             haut = haut / np.linalg.norm(haut, axis=1)[:, None]
@@ -54,18 +56,18 @@ class Meches:
         coupe = np.array([(-1, 0), (-.52, .7), (0, 1), (.52, .7), (1, 0), (.5, -.3), (0, -.38), (-.5, -.3)])
         dessous = coupe[:, 1] < 0
         e = epais * np.maximum(l, .02) ** .9
-        quille = 26 * degre(s, .75, .35) if sur else np.zeros(len(c))             # couchée sur une masse, elle y descend : aucun jour dessous
+        quille = 26 * tient * degre(s, .95, .7)                                   # dessous, elle descend dans la masse : aucun jour
         rangs = []
         for i in range(len(c)):
-            p = c[i] + np.outer(coupe[:, 0] * larg * l[i], bi[i]) + np.outer(coupe[:, 1] * (e[i] + dessous * quille[i]), no[i])
+            galbe = tient[i] * (coupe[:, 0] * larg * l[i]) ** 2 / 190             # ses bords suivent la rondeur de la tête
+            p = c[i] + np.outer(coupe[:, 0] * larg * l[i], bi[i]) + np.outer(coupe[:, 1] * (e[i] + dessous * quille[i]) - galbe, no[i])
             rangs.append(np.column_stack([p, np.full(8, max(s[i] ** nait, .001)), (self.rang + .5 + .45 * coupe[:, 0]) / NOMBRE]))
         self.rang += 1
         self.liste.append(tube(rangs, (True, True)))
         return self.liste[-1]
 
     @staticmethod
-    def coucher(c, larg, masse):
-        marge = -2 + 5.5 * degre(np.linspace(0, 1, len(c)), 0, .12)               # la racine sort de la masse, puis court dessus
+    def coucher(c, larg, masse, marge, tient):
         coeur = np.array([310, 770, 150.0])
         vers = c - coeur
         loin = np.linalg.norm(vers, axis=1)
@@ -73,12 +75,16 @@ class Meches:
         cotes = np.cross(np.gradient(c, axis=0), vers)
         cotes /= np.linalg.norm(cotes, axis=1)[:, None]
         for i in range(len(c)):
+            touches = []
             for k in (-1, -.7, -.35, 0, .35, .7, 1):
                 w = c[i] + cotes[i] * k * larg[i] - coeur
                 w /= np.linalg.norm(w)
                 touche = masse.ray_cast(Vector(coeur + 400 * w), Vector(-w), 400)[0]
                 if touche:
-                    loin[i] = max(loin[i], (np.array(touche) - coeur) @ vers[i] + marge[i])
+                    touches.append((np.array(touche) - coeur) @ vers[i])
+            if touches:
+                pose = max(touches) + marge[i]
+                loin[i] = tient[i] * pose + (1 - tient[i]) * max(loin[i], pose)
         for _ in range(6):
             bord = np.r_[2 * loin[0] - loin[1], loin, loin[-1]]
             loin = bord[:-2] / 4 + loin / 2 + bord[2:] / 4
@@ -98,7 +104,7 @@ class Meches:
 
 def calotte():
     """Sous les mèches : le crâne ne se voit jamais entre elles."""
-    cles = [sym(68, 236, 746, 226, 682, 232), sym(88, 205, 772, 196, 664, 200), sym(93, 160, 800, 156, 653, 160), sym(91, 118, 826, 116, 657, 116), sym(76, 66, 822, 74, 680, 68), sym(46, 34, 798, 38, 722, 34), sym(8, 24, 768, 24, 758, 24)]
+    cles = [sym(58, 214, 742, 206, 690, 222), sym(84, 198, 772, 190, 666, 200), sym(93, 160, 800, 156, 653, 160), sym(91, 118, 826, 116, 657, 116), sym(76, 66, 822, 74, 680, 68), sym(46, 34, 798, 38, 722, 34), sym(8, 24, 768, 24, 758, 24)]
     v, f = tube([anneau(k, tour(36), 2.2) for k in adoucir(adoucir(cles, .25), .25)], (False, True))
     return np.column_stack([v, np.full(len(v), .001), np.full(len(v), (NOMBRE - .5) / NOMBRE)]), f
 
@@ -115,28 +121,34 @@ def criniere():
     m.une([(314, 714, 54), (312, 630, 86), (300, 570, 188), (294, 548, 280), (302, 550, 350), (286, 516, 416)], 41, 25)
     m.deux([(350, 728, 62), (393, 667, 100), (416, 616, 194), (424, 602, 274), (444, 604, 326), (460, 572, 362)], 37, 22)
     m.deux([(372, 752, 76), (420, 712, 112), (448, 674, 196), (456, 664, 258), (482, 662, 300), (508, 638, 326)], 33, 19)
-    # dessus : elles naissent sur les mèches de devant, fines comme un trait, et partent en arrière
+    # dessus : elles naissent sur les mèches de devant, fines comme un trait, longent le crâne et partent en arrière
     devant = [(v[:, :3], f) for v, f in (franges(), calotte())]
-    r = dict(racine=.03, ventre=.42, sur=bvh(*devant))
-    m.deux([(338, 796, -2), (360, 746, 8), (380, 694, 24), (397, 646, 62), (412, 604, 116), (430, 564, 146), (458, 532, 140)], 34, 18, **r)
-    m.deux([(362, 806, 18), (390, 762, 20), (412, 714, 38), (433, 686, 80), (452, 654, 136), (468, 616, 178), (498, 582, 188)], 32, 17, **r)
-    m.deux([(388, 812, 40), (414, 776, 42), (430, 742, 58), (444, 728, 102), (456, 702, 162), (465, 662, 212), (492, 628, 250)], 30, 16, **r)
+    r = dict(racine=.03, ventre=.42, sur=bvh(*devant), colle=(.3, .62), marge=(3, 3))
+    m.deux([(338, 796, 16), (360, 746, 24), (380, 694, 42), (398, 644, 74), (412, 602, 122), (430, 564, 150), (458, 532, 144)], 34, 16, **r)
+    m.deux([(360, 806, 32), (386, 762, 36), (408, 714, 54), (430, 682, 92), (450, 652, 142), (468, 616, 182), (498, 582, 192)], 32, 16, **r)
+    m.deux([(386, 812, 54), (406, 776, 56), (420, 742, 74), (440, 724, 114), (455, 698, 168), (465, 662, 214), (492, 628, 252)], 30, 15, **r)
     # la crête : une seule finit en l'air, deux feraient des oreilles
-    m.une([(326, 792, -8), (336, 754, -14), (348, 710, -6), (362, 660, 4), (378, 606, 30), (392, 564, 48), (412, 530, 46)], 27, 16, **r)
-    m.une([(286, 796, -8), (274, 758, -14), (258, 716, -4), (246, 672, 8), (232, 624, 40), (216, 584, 66), (196, 552, 78)], 27, 16, **r)
-    m.une([(303, 808, -6), (304, 770, -14), (308, 722, -16), (314, 668, -12), (322, 610, 2), (322, 560, 6), (310, 518, -20)], 32, 20, **r)
+    m.une([(326, 792, 12), (336, 754, 12), (348, 708, 20), (362, 656, 32), (378, 606, 52), (392, 564, 64), (412, 530, 58)], 27, 15, **r)
+    m.une([(286, 796, 12), (274, 758, 12), (258, 714, 22), (246, 668, 36), (232, 622, 60), (216, 584, 80), (196, 552, 86)], 27, 15, **r)
+    m.une([(303, 806, 14), (304, 768, 8), (308, 720, 10), (314, 664, 16), (322, 608, 24), (322, 560, 18), (310, 518, -12)], 32, 17, **r)
     return m.masse()
 
 
 def franges():
-    """Devant : des mèches larges qui viennent de l'arrière du crâne, en pointe juste au-dessus de ses yeux, puis de chaque côté du visage."""
+    """Devant : des mèches larges qui partent de l'arrière du crâne et se couchent sur le front, en pointe sur les yeux, puis d'autres qui longent les joues."""
     m = Meches(40)
-    r = dict(racine=.4, ventre=.5, bout=1.05, nait=1.35)
-    m.une([(306, 716, 66), (306, 770, 10), (311, 838, 18), (316, 880, 58), (318, 892, 106), (302, 880, 164)], 27, 19, **r)
-    m.deux([(324, 716, 66), (336, 772, 14), (348, 832, 26), (357, 866, 62), (360, 874, 108), (346, 866, 162)], 26, 15, **r)
-    m.deux([(338, 718, 68), (364, 766, 18), (384, 818, 36), (399, 850, 72), (403, 860, 104), (392, 858, 132)], 27, 19, **r)
-    m.deux([(346, 724, 72), (388, 756, 28), (412, 794, 54), (424, 814, 98), (424, 822, 152), (410, 826, 206)], 24, 15, **r)
-    m.deux([(354, 730, 78), (408, 748, 46), (436, 770, 102), (440, 784, 170), (427, 804, 238), (400, 832, 300)], 24, 18, **r)
+    tete = bvh(visage(), (calotte()[0][:, :3], calotte()[1]))
+    r = dict(racine=.05, ventre=.5, bout=1.05, nait=1.35, sur=tete)
+    front = dict(r, colle=(2, 3))
+    m.deux([(322, 702, 50), (335, 768, 22), (347, 820, 46), (355, 846, 86), (357, 850, 126), (345, 852, 164)], 27, 12, marge=(7, 3), **front)
+    m.une([(306, 700, 50), (306, 765, 20), (310, 825, 45), (315, 855, 90), (315, 858, 130), (303, 856, 168)], 28, 14, marge=(11, 4), **front)
+    m.deux([(336, 706, 54), (362, 756, 29), (380, 794, 53), (388, 814, 84), (386, 824, 113), (374, 834, 146)], 27, 14, marge=(10, 5), **front)
+    # les côtés : elles longent les joues, puis tombent droit
+    m.deux([(344, 712, 58), (384, 756, 36), (404, 790, 66), (410, 806, 112), (408, 812, 166), (397, 822, 218)], 23, 12, marge=(7, 5), colle=(.75, 1.1), **r)
+    m.deux([(350, 722, 64), (398, 746, 56), (412, 758, 106), (414, 768, 170), (409, 784, 236), (394, 812, 296)], 23, 14, marge=(11, 8), colle=(.55, .85), **r)
+    # la nuque : le bas du crâne finit en pointes
+    m.deux([(392, 742, 128), (400, 738, 176), (399, 730, 222), (388, 716, 266)], 19, 11)
+    m.deux([(376, 706, 140), (384, 698, 190), (383, 690, 236), (370, 680, 280)], 20, 12)
     return m.masse()
 
 
@@ -149,15 +161,10 @@ def visage():
 
 
 def oeil():
-    """La lame blanche du dessin."""
-    dessus = courbe([(392, 112), (379, 136), (362, 158), (341, 181), (321, 197)], 8)
-    dessous = courbe([(321, 197), (328, 205), (342, 208), (357, 202), (369, 185), (379, 160), (387, 134), (392, 112)], 6)
-    forme = Polygon(np.vstack([dessus, dessous[1:-1]])).buffer(0)
-
-    def fond(x, y):
-        e = abs(x - 310)
-        return x, 858 - .0042 * e * e, y
-    return poser(forme, "face", None, 0, 4, bombe=4, rayon=8, fond=fond)
+    """La lame blanche du dessin, posée sur le visage : elle en fait le tour jusqu'à la tempe."""
+    dessus = courbe([(375, 112), (368, 136), (356, 158), (339, 181), (321, 197)], 8)
+    dessous = courbe([(321, 197), (328, 205), (342, 208), (357, 202), (368, 185), (376, 160), (379, 136), (375, 112)], 6)
+    return poser(Polygon(np.vstack([dessus, dessous[1:-1]])).buffer(0), "face", bvh(visage()), 1.5, 3, bombe=3, rayon=8)
 
 
 # ------------------------------------------------------------------ les griffes

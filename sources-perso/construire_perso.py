@@ -44,10 +44,10 @@ CH = [(311, 690, 175), (317, 614, 160), (340, 632, 44), (338, 508, 18), (314, 42
 OS |= {"arriere": ("tete", (310, 712, 140), (310, 660, 246)), "frange": ("tete", (310, 836, 96), (310, 862, 176)), "epi": ("tete", (304, 762, 62), (364, 822, 8)),
        "sac": ("torse", (310, 706, 292), (310, 640, 350)), "capuchon": ("tete", (310, 690, 150), (310, 598, 232)), "pan": ("bassin", (340, 848, 538), (416, 840, 590))}
 # Sa crinière, dans son territoire. Aucune animation ne la tient : le jeu la fait vivre (src/affichage/criniere.ts).
-CRINS = {"crin_milieu": [(310, 650, 150), (311, 596, 260), (312, 590, 370), (316, 568, 500)], "crin_crete": [(309, 730, -12), (316, 662, -8), (321, 604, 4), (314, 530, -8)]}
+CRINS = {"crin_milieu": [(310, 650, 150), (311, 596, 260), (312, 590, 370), (316, 568, 500)], "crin_crete": [(309, 716, 10), (316, 656, 16), (321, 602, 24), (314, 530, -2)]}
 for cote, s in (("G", 1), ("D", -1)):
     for nom, pts in (("crin_dos", [(366, 655, 160), (375, 604, 262), (380, 600, 360), (396, 576, 462)]), ("crin_cote", [(400, 684, 170), (424, 646, 260), (440, 640, 330), (486, 616, 400)]),
-                     ("crin_haut", [(384, 696, 26), (418, 646, 82), (442, 606, 138), (480, 556, 170)])):
+                     ("crin_haut", [(384, 692, 44), (418, 644, 92), (442, 604, 142), (480, 556, 172)])):
         CRINS[nom + cote] = [(CX + s * (x - CX), d, y) for x, d, y in pts]
 for nom, pts in CRINS.items():
     for i in range(3):
@@ -168,8 +168,8 @@ def poids(groupe, p):
         w = {k: v / total for k, v in w.items()}
         return w | {"tete": 1 - sum(w.values())}
     if groupe == "crin_devant":
-        cote_ = degre(ecart, 84, 100) * degre(y, 130, 290) * .9
-        front = degre(ecart, 90, 70) * degre(y, 80, 165) * degre(d, 800, 850) * .8
+        cote_ = degre(ecart, 80, 96) * degre(y, 180, 300) * .6                   # seules les pointes bougent, le reste tient au crâne
+        front = degre(ecart, 90, 70) * degre(y, 125, 170) * degre(d, 800, 850) * .25
         return {"tete": 1 - cote_ - front, "frange": front, "cote.G": cote_ * (x > CX), "cote.D": cote_ * (x <= CX)}
     if groupe == "meche":
         return chaine(p, ["tete", "meche1", "meche2", "meche3", "meche4"], [16, 22, 14, 16])
