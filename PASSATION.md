@@ -4,10 +4,10 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, en cours. `main` contient tout, finishers compris (25 décembre, 15 h 56). Théo ne teste que la version publique : pour les contres et les finishers, il a demandé d'y mettre chaque partie dès qu'elle était prête (« push le sur la version public », « Mets en ligne partie par partie »).
-- Partir de cette branche tant qu'elle n'est pas fusionnée. Ne fusionner que si Théo le dit.
+- **Dernière version** : `main` contient tout (25 décembre, 22 h 43, pull request 10, fusionnée à la demande de Théo) : les coups depuis le parkour, le territoire d'encre, la forme qu'il y prend et la correction de la manette de PS5 en plus de ce qui y était déjà. Théo ne teste que la version publique : il aime qu'on y mette chaque partie dès qu'elle est prête (« push le sur la version public », « Mets en ligne partie par partie »).
+- Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
-- **Au tour de l'autre Claude** (25 décembre, 3 h 42). Théo : « On a plus beaucoup de token ici donc on passe la suite a l'autre claude sur la suite de ce que tu devais faire apres le corp a corp dans les air ». Le corps à corps est fini, vérifié (388 tests) et en ligne. Rien n'est en cours, rien n'est à moitié fait.
+- **Au tour du Claude du fil « Construire les systèmes de combat »**, depuis le 25 décembre à 20 h (« On va reprendre ici la suite le combas a bien avancer avec l'autre claude »). Rien n'est en cours, rien n'est à moitié fait. On attend l'avis de Théo sur la forme du territoire, et sur le territoire lui-même : ses pouvoirs y sont gratuits douze secondes, c'est peut-être trop fort.
 - La grosse passe sur les animations de combat, mise en ligne partie par partie, comme Théo l'aime. Faits : les tentacules (« c'est top pour les coup de base »), les réactions des mannequins, la lame (« c'est vraiment cool »), les fins des tentacules (« vraiment top », la nouvelle référence), les coups de poing et de pied (« beaucoup mieux », « j'aime beaucoup les animations et le dynamisme »). Faits, à essayer par lui : tous les coups lourds, la course de base, et les retouches du corps à corps (« sur certain enchainement ca ralentit », les coups en l'air « a revoir »). La lame est finie : il a annulé sa deuxième passe, « c'est bien comme ca ».
 - **La suite, dans cet ordre**, une partie à la fois, chacune mise en ligne avec un court message :
   1. Ses avis sur ces trois dernières parties, s'il en donne.
@@ -79,7 +79,10 @@
 | 5. Animations de combat | Fusionnées, montrées en vidéo : « c'est trop bien » |
 | 5. Combat, première étape | Fusionné. « ok c'est une tres bonne base » |
 | 5. Combat, deuxième étape : l'esquive | Fusionné. « ok bien », et il a demandé la suite |
-| 5. Combat, troisième étape : plus de coups, des fins, une garde | Dans la pull request 9, à essayer par lui |
+| 5. Combat, troisième étape : plus de coups, des fins, une garde | Fusionné |
+| 5. Contre, finishers, fouet en combat, quartier des combats | Fusionnés. « tout va bien sur les dernier ajout » |
+| 5. Frapper depuis le parkour | Fusionné, à essayer par lui |
+| 5. Le territoire d'encre et la forme qu'il y prend | Fusionnés à sa demande, avis attendu sur la frange refaite à 22 h 42 |
 | 4. Manette refaite | Validée, fusionnée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.

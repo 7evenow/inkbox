@@ -6,13 +6,13 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 20 h.
+Dernière mise à jour : 25 décembre 2026, 22 h 45.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
 
-Les armes sont finies et les deux branches réunies : la base commune est `claude/project-thread-v05nbm`, en attendant l'accord de Théo pour `main`.
+Tout est sur `main`, fusionné à la demande de Théo le 25 décembre à 22 h 43 (« push et merge tout ca »). La branche commune reste `claude/project-thread-v05nbm` : partir de `main`, y travailler, et attendre son accord avant la fusion suivante.
 
 Pour chaque relais (proposé) :
 
