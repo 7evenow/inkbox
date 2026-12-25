@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 2 h 57.
+Dernière mise à jour : 25 décembre 2026, 3 h 15.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -43,7 +43,7 @@ Dans cet ordre, quel que soit le Claude :
    - Les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau » : tous refaits, six enchaînements au sol, deux en l'air, deux fins de plus. « Beaucoup mieux », « j'aime beaucoup les animations et le dynamisme ». Des retouches demandées, voir plus bas.
    - **Demandé à 1 h 29** : les coups lourds, « toujours les meme », et leur charge, « une animation trop bizzare ou le perso ce secoue ». Trois coups lourds à la lame, quatre aux tentacules, chacun avec sa charge : faits, à essayer par lui.
    - La lame, deuxième passe : **annulée par Théo** à 2 h 56, après avoir réessayé : « oublie l'amélioration de la lame au final j'ai retester c'est bien comme ca ». Ne plus y toucher. Sa règle pour tout le reste, à 2 h 55 : « le tout doit rester fluide est coherent faut pas trop en faire », et une arme ne doit pas être au-dessus de l'autre.
-   - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ».
+   - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ». Marche, course et sprint refaits : faits, à essayer par lui.
    - **Demandé à 1 h 56** : au corps à corps, « sur certain enchainement ca ralentit », et les coups en l'air sont « a revoir ».
    - Puis les coups de grâce, et l'esquive (ci-dessous).
 3. La liste « Ensuite ».

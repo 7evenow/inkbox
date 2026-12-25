@@ -183,30 +183,55 @@ TAU = 2 * math.pi
 
 
 def marche():
-    f = foulee(118, 268, .6, [(0, -20), (.13, 0), (.55, 0), (.8, 18), (1, 46)],
-               [(.68, -112, 168, 58), (.8, 28, 128, 22), (.92, 138, 100, -16)], (56, 62))
+    """Marcher : de grands pas tranquilles. Les épaules roulent à l'inverse des hanches, les mains suivent en retard."""
+    f = foulee(150, 400, .58, [(0, -22), (.12, 0), (.5, 0), (.78, 20), (1, 50)],
+               [(.66, -150, 176, 62), (.78, -4, 148, 30), (.9, 156, 112, -14)], (50, 58))
 
     def corps(u):
-        c, s = math.cos(TAU * u), math.sin(TAU * u)
-        return dict(depl=[13 * math.sin(TAU * (u + .02)), 4 * math.cos(2 * TAU * u), -17 - 11 * math.cos(2 * TAU * (u - .04))],
-                    bassin=[3, 4.5 * math.sin(TAU * (u + .03)), -9 * c], dos=[2, -3 * s, 6 * c],
-                    torse=[2 + 1.5 * math.cos(2 * TAU * (u - .1)), -4 * s, 12 * c], tete=[-3 + 3.5 * math.cos(2 * TAU * (u - .16)), 3 * s, -8 * c], poing=.55, serre=.2)
-    return allure(f, lambda k: [4 + 27 * k, 9, -6], lambda k: 26 - 15 * k, corps, 0, .4)
+        c, s = math.cos(TAU * (u + .03)), math.sin(TAU * u)
+        w = math.cos(2 * TAU * (u - .06))
+        return dict(depl=[17 * math.sin(TAU * (u + .02)), 0, -20 - 13 * w], bassin=[4 + w, -5 * s, -12 * c], dos=[2, 3 * s, 7 * c],
+                    torse=[1 + 1.5 * math.cos(2 * TAU * (u - .12)), 5 * s, 18 * c], tete=[-2 + 3 * math.cos(2 * TAU * (u - .18)), -2 * s, -12 * c], poing=.42, serre=.2)
+    return allure(f, lambda k: [3 + 27 * k, 12 + 2 * k, -4 + 4 * k], lambda k: 20 - 8 * k, corps, 0, .6)
 
 
-def course(dur=.54, tenue=.27, avant=130, long=318, penche=1.0, haut=1.0, elan=1.0):
-    f = foulee(avant, long, tenue, [(0, -9), (.2, 0), (.5, 0), (.75, 20), (1, 48)],
-               [(tenue + .07, -224 * haut, 196, 78), (tenue + .2, -140, 268 * haut, 88), (tenue + .33, 26, 262 * haut, 52),
-                (tenue + .47, 168 * haut, 208, 4), (.92, 178 * haut, 118, -14)], (40, 50))
-    m = tenue * .45
+def course(duree, tenue, long, elan=0.0):
+    """Courir : il tombe en avant et se rattrape. Le pied se pose sous lui, pousse loin derrière, et chaque foulée finit en bond.
+    Jambe G posée à u = 0, D à u = .5 ; chaque bras part avec la jambe d'en face. `elan` : 0 il court, 1 il sprinte."""
+    def e(a, b):
+        return np.array(a, float) * (1 - elan) + np.array(b, float) * elan
 
-    def corps(u):
-        c, s = math.cos(TAU * (u + .06)), math.sin(TAU * u)
-        w = math.cos(2 * TAU * (u - m))
-        return dict(depl=[5 * s, 0, -14 - 23 * w], bassin=[9 * penche + 2 * w, 4 * s, -13 * c], dos=[7 * penche + 2 * w, -2 * s, 8 * c],
-                    torse=[7 * penche + 2.5 * math.cos(2 * TAU * (u - m - .05)), -3 * s, 18 * math.cos(TAU * (u + .02))],
-                    tete=[-17 * penche - 4 * math.cos(2 * TAU * (u - m - .08)), 2 * s, -12 * math.cos(TAU * (u - .01))], poing=.78, serre=.6, aile=[18, 62, 8, 30])
-    return allure(f, lambda k: [10 + 52 * elan * k, 25 + 5 * k, 7 - 13 * k], lambda k: 82 - 24 * k, corps, .1, 1.0)
+    # la cheville en l'air : elle traîne derrière lui, remonte sous la fesse, passe sous le genou, puis se déplie devant
+    temps = np.array([.07, .19, .33, .45, .58, .70, .82, .92])
+    vol = e([(-230, 180, 88), (-196, 250, 106), (-84, 272, 96), (24, 256, 60), (118, 256, 22), (172, 226, 2), (190, 164, -12), (132, 102, -8)],
+            [(-248, 190, 96), (-230, 292, 122), (-132, 344, 126), (10, 290, 88), (132, 300, 28), (204, 284, 4), (232, 200, -14), (154, 108, -6)])
+    pas = foulee(float(e(62, 46)), long, tenue, [(0, float(e(4, 8))), (.3, 0), (.5, float(e(2, 4))), (.75, float(e(20, 26))), (1, float(e(52, 62)))],
+                 [(tenue + (1 - tenue) * t, *cheville) for t, cheville in zip(temps, vol)], e((34, 56), (30, 58)))
+
+    def bras(k, coude):
+        """-1 : la main devant sa poitrine ; 1 : le coude haut derrière lui."""
+        return dict(bras=[float(e(-7, -14) + e(46, 60) * k), 24 + float(e(8, 12)) * k, 2 + 12 * k], coude=[coude], main=[14 * k, 0, 0], epaule=[-14 * k, 6 + 4 * k], poing=[.46 - .16 * k])
+
+    def buste(depl, bassin, dos, torse, k, coudes):
+        """Le haut du corps, pied gauche au sol ou juste après. Sa tête reste droite, tournée vers sa route."""
+        tronc = np.array([bassin, dos, torse], float) + np.outer(e((10, 7, 8), (17, 11, 12)), (1, 0, 0))
+        penche, cote, tour = tronc.sum(0)
+        G, D = bras(k, coudes[0]), bras(-k, coudes[1])
+        return pose(depl=depl, bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[7 - .95 * penche, -.7 * cote, -.9 * tour], serre=.6, aile=[18, 62, 8, 30],
+                    **{n + "G": v for n, v in G.items()}, **{n + "D": v for n, v in D.items()})
+    foulee_g = [(0, buste(e((8, -4, -16), (8, -4, -12)), (-1, 1, -4), (0, 0, 2), (0, 0, 0), .1, (84, 76))),
+                (tenue / 2, buste(e((20, 0, -50), (20, 2, -46)), (2, -8, 4), (3, 6, -3), (2, 8, -10), -.45, (90, 58))),
+                (tenue, buste(e((14, 6, -14), (14, 10, -8)), (1, -6, 14), (-1, 4, -8), (-1, 6, -24), -.85, (82, 44))),
+                (tenue + .4 * (.5 - tenue), buste(e((2, 4, 14), (2, 6, 26)), (-1, -1, 17), (-2, 1, -10), (-2, 2, -32), -1, (74, 40)))]
+    haut = cles(foulee_g + [(t + .5, miroir(P)) for t, P in foulee_g], True, duree)
+
+    def fn(u):
+        P = haut(u)
+        for c, d in (("G", 0), ("D", .5)):
+            a, h, p, x = pas(u + d)
+            P["pas" + c], P["plante" + c] = np.array([x, a, h]), np.array([p, 6, 0])
+        return P
+    return fn
 
 
 # Poses réutilisées
@@ -247,9 +272,9 @@ def clips():
                            (.66, pose(I, depl=[0, 6, 2], bassin=[-6, 0, 0], dos=[-9], torse=[-12], tete=[-18, 0, 0], bras=[-172, 12, 0], coude=16, pas=[78, 0, 68], poing=.95)),
                            (.77, pose(I, depl=[0, 6, 2], bassin=[-6, 0, 0], dos=[-9, 5, 0], torse=[-13, 9, 0], tete=[-18, 6, 0], bras=[-176, 14, 0], coude=10, pas=[78, 0, 68], poing=1)),
                            (.88, pose(I, depl=[-10, 0, -28], torse=[9], tete=[11], bras=[-24, 26, 0], coude=30))], True, tendu=True)
-    ajout("Marche", .96, marche(), True, 268 / (.6 * .96) * ech)
-    ajout("Course", .54, course(), True, 318 / (.27 * .54) * ech)
-    ajout("Sprint", .42, course(.42, .25, 128, 332, 1.75, 1.1, 1.2), True, 332 / (.25 * .42) * ech)
+    ajout("Marche", .74, marche(), True, 400 / (.58 * .74) * ech)
+    ajout("Course", .475, course(.475, .23, 341), True, 341 / (.23 * .475) * ech)
+    ajout("Sprint", .41, course(.41, .14, 366, 1), True, 366 / (.14 * .41) * ech)
 
     # sauts : on se ramasse, on s'étire, on se groupe, on cherche le sol, on encaisse
     envol = pose(LIBRE, depl=[0, 30, 30], bassin=[14], dos=[-4], torse=[-6], tete=[-12], brasG=[-150, 14, 0], brasD=[-128, 22, 0], coude=24, cuisseD=[22, 4, 0], genouD=16, piedD=[46],
@@ -310,7 +335,7 @@ def clips():
                                    pasD=[96, -22, 68], planteD=[0, 44, 0], poing=.1))], True, 2.4)
 
     # murs et obstacles
-    base = course(.46, .27, 118, 290, .7)
+    base = course(.46, .27, 290)
 
     def mur(u):
         """Mur à sa droite (côté D) : les pieds poussent dessus, le buste reste presque droit, un peu dégagé du mur."""

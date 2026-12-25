@@ -11,6 +11,7 @@ import type { Forme } from '../simulation/combat/formes'
 import type { Evenement } from '../simulation/jeu'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, Calque, cote, type Piste } from './animations'
+import { Epaules } from './epaules'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
 import { Posture } from './posture'
@@ -20,7 +21,7 @@ import type { Vue } from './vue'
 /** Les quatre allures, de l'arrêt au sprint : la vitesse du jeu à laquelle chacune se voit seule. */
 const ALLURES = [
   { nom: 'Repos', vitesse: 0.2 },
-  { nom: 'Marche', vitesse: 2.4 },
+  { nom: 'Marche', vitesse: 1.7 },
   { nom: 'Course', vitesse: 5.5 },
   { nom: 'Sprint', vitesse: 11.8 },
 ] as const
@@ -88,10 +89,12 @@ const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
 const [PRES, LOIN] = [1.5, 3.5]
 const BONDS: readonly string[] = ['Lame guillotine', 'Fronde']
 /** Ce que fait son corps dans chaque forme : quand elle pousse, à l'arrêt, puis en courant, où seuls ses bras changent. */
-const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: RegExp }>> = {
-  lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)D$/ },
-  tentacules: { pousse: 'Tentacules poussent', garde: 'Garde tentacules', enCourse: 'Tentacules en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)[GD]$/ },
+const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: readonly ('G' | 'D')[] }>> = {
+  lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: ['D'] },
+  tentacules: { pousse: 'Tentacules poussent', garde: 'Garde tentacules', enCourse: 'Tentacules en course', bras: ['G', 'D'] },
 }
+/** Les os d'un bras, de l'épaule au bout des doigts. */
+const BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)(?=[GD]$)/
 /** Ses bras prennent cette pose, puis la quittent, à cette vivacité. */
 const CHANGE_DE_BRAS = 14
 /** Après un coup, à l'arrêt, il reste en garde ce temps-là, puis se détend. En secondes. */
@@ -157,7 +160,8 @@ export class Gestes {
   /** Sa forme pousse, à l'arrêt : l'animation, et où elle en est. */
   private pousse: { nom: string; place: number } | null = null
   /** Ses bras en courant, dans chaque forme : leur animation, où elle en est, et sa part. */
-  private readonly calques: { forme: string; calque: Calque; place: number; part: number }[]
+  private readonly calques: { forme: string; bras: readonly ('G' | 'D')[]; calque: Calque; place: number; part: number }[]
+  private readonly epaules: Epaules
   private occupees = false
   private geste = { nom: 'Repos', place: 0 }
 
@@ -185,7 +189,8 @@ export class Gestes {
     const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
-    this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, calque: new Calque(perso, enCourse, (os) => bras.test(os)), place: 0, part: 0 }))
+    this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
+    this.epaules = new Epaules(perso)
     this.regard = [
       { nom: 'torse', part: 0.45 },
       { nom: 'tete', part: 0.55 },
@@ -451,7 +456,9 @@ export class Gestes {
     for (const calque of this.calques) {
       calque.part = lisser(calque.part, calque.forme === forme && !pris ? enMouvement : 0, CHANGE_DE_BRAS, dt)
       calque.place = (calque.place + dt / calque.calque.duree) % 1
-      if (calque.part > 0.01) calque.calque.poser(calque.place, calque.part)
+      if (calque.part <= 0.01) continue
+      calque.calque.poser(calque.place, calque.part)
+      this.epaules.retenir(calque.bras, calque.part)
     }
   }
 
