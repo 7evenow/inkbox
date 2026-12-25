@@ -12,7 +12,7 @@ const CADENCE = 12
 
 /** Le coup de pinceau que laisse un poing ou un pied qui frappe. */
 export class Sillage {
-  private readonly uniformes = { uImage: { value: 0 } }
+  private readonly uniformes = { uImage: { value: 0 }, uClair: { value: 0 } }
   private readonly ruban: Ruban
   /** De la plus ancienne à la plus récente. */
   private places: { ou: THREE.Vector3; cote: THREE.Vector3; large: number; loin: number; age: number }[] = []
@@ -27,9 +27,13 @@ export class Sillage {
     this.ruban.montrer(0)
   }
 
-  /** `bout` : ce qui frappe, ou `null` quand le coup est fini. `long` : la direction du membre, en travers du trait. `large` : la largeur du trait, de 0 à 1. */
-  avancer(bout: THREE.Vector3 | null, long: THREE.Vector3, large: number, dt: number): void {
+  /**
+   * `bout` : ce qui frappe, ou `null` quand le coup est fini. `long` : la direction du membre, en travers du trait. `large` : la largeur du trait, de 0 à 1.
+   * `clair` : un trait de papier. Noir, celui d'un poing se perdrait sur l'autre, qui est noir aussi.
+   */
+  avancer(bout: THREE.Vector3 | null, long: THREE.Vector3, large: number, dt: number, clair = false): void {
     this.temps += dt
+    if (bout) this.uniformes.uClair.value = clair ? 1 : 0
     this.uniformes.uImage.value = Math.floor(this.temps * CADENCE)
     for (const place of this.places) place.age += dt
     this.places = this.places.filter(({ age }) => age < DUREE).slice(-PLACES + 1)

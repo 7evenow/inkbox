@@ -67,18 +67,18 @@ Le combat. Les mannequins sont à gauche du départ :
 
 | Coup | Quand | Ce que ça donne |
 | --- | --- | --- |
-| Trois coups au sol, puis une fin | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Les coups changent à chaque fois. Le quatrième appui le finit |
+| Trois ou quatre coups au sol, puis une fin | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Six enchaînements, chacun son tour : des poings, puis un genou, un coup de pied à la tête, un talon qui s'abat, une roue, ou une rafale de six coups. L'appui suivant le finit |
 | Genou sauté, coude | Le même appui | Le jeu les choisit : l'adversaire est loin, ou dans son dos |
-| La fin | Le quatrième appui | Un salto coup de pied marteau, un coup de pied retourné, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
+| La fin | Le dernier appui | Un salto coup de pied marteau, un coup de pied retourné, un poing énorme qui l'envoie rouler, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche, ou tourne sur les mains et les envoie tous en l'air. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
 | Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
-| Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol |
+| Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol, des deux poings ou du talon |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
 | Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
 | Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant le finit |
 
 Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
 
-Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : trois coups rapides, puis l'arme, et c'est elle qui finit.
+Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : trois ou quatre coups rapides, puis l'arme, et c'est elle qui finit.
 
 | Arme | Les trois premiers appuis | La fin | En l'air | Touche gardée |
 | --- | --- | --- | --- | --- |

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Evenement } from '../simulation/jeu'
+import { Ampleur } from './ampleur'
 import { Balafres } from './balafres'
 import type { Main } from './bras'
 import type { Camera } from './camera'
@@ -29,7 +30,7 @@ const MEMBRES = {
 type Membre = keyof typeof MEMBRES
 const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
-const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse', 'Lame estoc', 'Lame ruee']
+const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air rafale', 'Repousse', 'Lame estoc', 'Lame ruee']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
@@ -53,26 +54,38 @@ interface Dessin {
   trait: readonly [debut: number, fin: number]
   large: number
   sens: readonly [gauche: number, haut: number, devant: number]
+  /** Combien ce qui frappe grossit. 1, si rien n'est précisé. */
+  ample?: number
 }
 
 const DESSINS: Record<NomDeCoup, Dessin> = {
-  Direct: { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
-  Crochet: { membre: 'main', cote: 'G', trait: [0.16, 0.42], large: 0.6, sens: [-0.7, 0.15, 1] },
+  Gauche: { membre: 'main', cote: 'G', trait: [0.14, 0.36], large: 0.5, sens: [0, 0.1, 1] },
+  Direct: { membre: 'main', cote: 'D', trait: [0.15, 0.36], large: 0.6, sens: [0, 0.15, 1] },
+  Crochet: { membre: 'main', cote: 'G', trait: [0.17, 0.5], large: 1, sens: [-0.8, 0.15, 0.8] },
+  Foie: { membre: 'main', cote: 'G', trait: [0.18, 0.5], large: 1, sens: [-0.2, 0.7, 0.8] },
   Retourne: { membre: 'pied', cote: 'D', trait: [0.24, 0.52], large: 1, sens: [-0.4, 0.15, 1] },
-  Revers: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0.7, 0.1, 1] },
-  Genou: { membre: 'genou', cote: 'D', trait: [0.22, 0.42], large: 0.8, sens: [0, 0.8, 0.7] },
-  Pied: { membre: 'pied', cote: 'D', trait: [0.26, 0.46], large: 1, sens: [0, 0.15, 1] },
+  Revers: { membre: 'main', cote: 'D', trait: [0.22, 0.54], large: 1, sens: [-0.9, 0.1, 0.8] },
+  Genou: { membre: 'genou', cote: 'D', trait: [0.22, 0.46], large: 1, sens: [0, 0.8, 0.7] },
+  Pied: { membre: 'pied', cote: 'D', trait: [0.22, 0.46], large: 1.1, sens: [0, 0.1, 1] },
+  Haut: { membre: 'pied', cote: 'D', trait: [0.22, 0.56], large: 1.3, sens: [0.9, 0.2, 0.7], ample: 1.3 },
+  Talon: { membre: 'pied', cote: 'D', trait: [0.3, 0.58], large: 1.3, sens: [0, -1, 0.4], ample: 1.4 },
+  Roue: { membre: 'pied', cote: 'D', trait: [0.24, 0.64], large: 1.3, sens: [0, -1, 0.5] },
+  Rafale: { membre: 'main', cote: 'GD', trait: [0.07, 0.74], large: 0.45, sens: [0, 0.1, 1] },
   'Genou saute': { membre: 'genou', cote: 'D', trait: [0.14, 0.42], large: 1, sens: [0, 0.3, 1] },
   Coude: { membre: 'coude', cote: 'D', trait: [0.2, 0.52], large: 0.7, sens: [0.8, 0.1, 1] },
   'Salto marteau': { membre: 'pied', cote: 'D', trait: [0.36, 0.62], large: 1, sens: [0, -1, 0.2] },
   Appui: { membre: 'pied', cote: 'D', trait: [0.1, 0.38], large: 1, sens: [0, 0.1, 1] },
+  Boulet: { membre: 'main', cote: 'G', trait: [0.32, 0.52], large: 1.4, sens: [0, 0.15, 1], ample: 2.6 },
   Repousse: { membre: 'main', cote: 'GD', trait: [0.2, 0.38], large: 0.6, sens: [0, 0.1, 1] },
   Balayage: { membre: 'pied', cote: 'D', trait: [0.28, 0.74], large: 1, sens: [0.8, 0.3, 0.4] },
+  Tornade: { membre: 'pied', cote: 'GD', trait: [0.2, 0.74], large: 1.2, sens: [0.8, 0.4, 0.5] },
   // Son trait, c'est le fouet.
   Lasso: { membre: 'main', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 0, 1] },
   Uppercut: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0, 1, 0.25] },
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
+  'Air rafale': { membre: 'pied', cote: 'GD', trait: [0.12, 0.7], large: 0.6, sens: [0, 0.1, 1] },
+  'Air talon': { membre: 'pied', cote: 'D', trait: [0.2, 0.6], large: 1.2, sens: [0, -1, 0.2] },
   Marteau: { membre: 'main', cote: 'GD', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
   'Lame taille': { membre: 'forme', cote: 'D', trait: [0.2, 0.58], large: 2.6, sens: [0.8, 0.1, 0.7] },
   'Lame revers': { membre: 'forme', cote: 'D', trait: [0.17, 0.58], large: 2.6, sens: [-0.8, 0.5, 0.8] },
@@ -111,6 +124,7 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
 export class EffetDesCoups {
   private readonly flash: Flash
   private readonly balafres: Balafres
+  private readonly ampleur: Ampleur
   private readonly sillages: Readonly<Record<Main, Sillage>>
   private readonly gerbes: { eclat: Eclat; ou: THREE.Vector3 }[]
   private gerbe = 0
@@ -130,6 +144,7 @@ export class EffetDesCoups {
   ) {
     this.flash = new Flash(rendu)
     this.balafres = new Balafres(rendu)
+    this.ampleur = new Ampleur(perso)
     this.sillages = { G: new Sillage(rendu), D: new Sillage(rendu) }
     this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
@@ -222,6 +237,7 @@ export class EffetDesCoups {
   avancer(vue: Vue, oeil: THREE.Camera, dt: number): void {
     // Sa gauche est à droite de l'image quand on le voit de devant.
     this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
+    this.grossir(vue)
     if (this.choc) this.eclater(this.choc, vue)
     if (this.fendu && this.suivre(DANS_LE_SOL, 'D')) this.fendreLeSol(vue)
     this.choc = null
@@ -230,6 +246,11 @@ export class EffetDesCoups {
     this.flash.avancer(oeil, dt)
     this.balafres.avancer(dt)
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
+  }
+
+  private grossir({ mouvement, frappe: { nom, place, contacts } }: Vue): void {
+    const { membre, cote, ample = 1 } = DESSINS[nom]
+    this.ampleur.avancer(mouvement === 'coup' && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
@@ -245,7 +266,7 @@ export class EffetDesCoups {
       const trace = sert && place > debut && place < fin
       const enLame = trace && this.suivre(nom, main) && vue.forme === 'lame'
       if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
-      this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt)
+      this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame)
     }
   }
 
@@ -260,6 +281,15 @@ export class EffetDesCoups {
       if (trace) this.prendre('pied', pied)
       this.sillages[main].avancer(trace ? BOUT : null, LONG, LARGE, dt)
     }
+  }
+
+  /** Il frappe des deux côtés : celui qui est le plus loin devant. */
+  private devant(nom: NomDeCoup, dx: number, dz: number): Main {
+    const [gauche, droit] = MAINS.map((main) => {
+      this.suivre(nom, main)
+      return BOUT.x * dx + BOUT.z * dz
+    }) as [number, number]
+    return gauche > droit ? 'G' : 'D'
   }
 
   /** Le bout du membre qui frappe de ce côté, et sa direction. Vrai si c'est sa lame ou ses tentacules. */
@@ -283,7 +313,7 @@ export class EffetDesCoups {
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
-    if (this.suivre(coup, cote === 'G' ? 'G' : 'D') && touche) {
+    if (this.suivre(coup, cote === 'GD' ? this.devant(coup, dx, dz) : cote) && touche) {
       if (coup === DANS_LE_SOL) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }

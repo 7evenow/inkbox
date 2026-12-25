@@ -1,6 +1,6 @@
 import { angleCourt } from '../../commun/maths'
 import type { Jeu } from '../jeu'
-import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, GENOU_SAUTE, REPOUSSE, SUITES, UPPERCUT } from './coups'
+import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, FINS_DANS_LE_TAS, GENOU_SAUTE, REPOUSSE, SUITES, UPPERCUT } from './coups'
 import { ECHASSES, ECLAIR, FENDOIR, FENDOIR_LOURD, FINS_A_LA_LAME, FINS_AUX_TENTACULES, FINS_ENTOURE, GRAND_TOUR, LAME_EN_LAIR, MOISSON, PIEUX, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE_LOURDE } from './coups-formes'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
@@ -20,7 +20,7 @@ const [MUR, DE_FACE, HAUTEURS] = [4.2, 0.6, [0.6, 1.5]] as const
 const PIQUE_DABORD = 4.4
 /** Avec quoi il frappe : ses suites. */
 const DE_CHAQUE_FORME: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: SUITES, lame: SUITES_A_LA_LAME, tentacules: SUITES_AUX_TENTACULES }
-const DANS_LES_AIRS: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: [EN_LAIR], lame: LAME_EN_LAIR, tentacules: TENTACULES_EN_LAIR }
+const DANS_LES_AIRS: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: EN_LAIR, lame: LAME_EN_LAIR, tentacules: TENTACULES_EN_LAIR }
 /** Pour le traverser, il lui faut cette place derrière l'autre. Pour se hisser sur ses tentacules, cette hauteur libre. En mètres. */
 const [DERRIERE, AU_DESSUS] = [2.9, 3.8]
 
@@ -96,7 +96,10 @@ export class Enchainement {
     if (cible && this.finit(cible, forme)) {
       this.recommencer()
       this.fouetPret = true
-      if (forme === 'normale') return dansCetteSituation(jeu, cible) ?? this.uneFin(FINS)
+      if (forme === 'normale') {
+        const fin = dansCetteSituation(jeu, cible)
+        return fin === BALAYAGE ? this.uneFin(FINS_DANS_LE_TAS) : (fin ?? this.uneFin(FINS))
+      }
       const entoure = jeu.combat.autresAutour(jeu, cible, GRAND_TOUR)
       if (forme === 'tentacules') {
         const fin = this.uneFin(entoure ? FINS_ENTOURE : FINS_AUX_TENTACULES)

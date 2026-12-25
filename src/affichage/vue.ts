@@ -69,6 +69,8 @@ export interface VueDeCoup {
   loin: number
   /** Combien il l'a chargé, touche gardée : à 1, à fond. */
   charge: number
+  /** Les moments du geste où il touche : plusieurs pour une rafale. */
+  contacts: readonly number[]
 }
 
 /** Celui qui se prépare à le frapper, et s'il est temps d'esquiver. */
@@ -128,7 +130,7 @@ export class Vue {
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
-  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, charge: 0 }
+  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, charge: 0, contacts: [] }
   /** L'arme sortie, ou lui-même. */
   forme: Forme = 'normale'
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
@@ -241,6 +243,7 @@ export class Vue {
       cible: cible ? mannequins.indexOf(cible) : -1,
       loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,
       charge,
+      contacts: [coup.touche, ...(coup.encore ?? []).map(({ a }) => a)],
     }
   }
 

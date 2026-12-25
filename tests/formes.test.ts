@@ -68,7 +68,7 @@ describe('mélanger les deux touches', () => {
   it('deux coups de lame, puis les poings continuent et finissent', () => {
     const robot = calme([[2]])
     expect(taper(robot, 2, 'arme').touches).toEqual(['Lame taille', 'Lame revers'])
-    expect(['Genou', 'Pied']).toContain(taper(robot, 1).touches[0])
+    expect(taper(robot, 2).touches).toEqual(['Crochet', 'Genou'])
     taper(robot, 1)
     expect(robot.jusqua(() => !seul(robot).surSesPieds, 0.5)).toBeLessThan(0.5)
   })

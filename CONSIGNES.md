@@ -38,9 +38,11 @@ Dans cet ordre, quel que soit le Claude :
 1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les armes ont maintenant leurs propres gestes, onze de plus, demandés par Théo le 25 décembre parce qu'elles reprenaient ceux des poings : à essayer par lui.
 2. **En cours, demandé par Théo le 25 décembre à 0 h 32** : une grosse passe sur toutes les animations de combat, « plus coherent spectaculaire », avec autant d'animations que nécessaire. Partie par partie, chacune mise en ligne dès qu'elle est prête (« j'aime beaucoup ce systeme de push partie par partie »).
    - Tentacules : fait. « C'est top pour les coup de base sur le fouet. »
-   - Lame, et réactions des mannequins : fait. « La lame c'est vraiment cool. » C'est la référence pour la suite.
-   - La prise des tentacules, « toujours le meme finish qui casse completement le rythme » : remplacée par quatre fins courtes, à essayer par lui. Elle ne reste que sur la touche gardée.
-   - **Demandé à 1 h 21** : revoir les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau ».
+   - Lame, et réactions des mannequins : fait. « La lame c'est vraiment cool. » À reprendre quand même, voir plus bas.
+   - La prise des tentacules, « toujours le meme finish qui casse completement le rythme » : remplacée par quatre fins courtes, puis il a dit « c'est vraiment top, c'est encore mieux que ce que ta fais pour la lame ». La prise ne reste que sur la touche gardée. **Les tentacules sont maintenant la référence.**
+   - Les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau » : tous refaits, six enchaînements au sol, deux en l'air, deux fins de plus. À essayer par lui.
+   - **Demandé à 1 h 29** : les coups lourds, « toujours les meme », et leur charge, « une animation trop bizzare ou le perso ce secoue ». La secousse est enlevée. Il faut une vraie animation de charge, et plusieurs coups lourds par arme.
+   - **Demandé à 1 h 29** : repasser sur la lame « pour l'amener au meme niveau dans les finish et le nombre de finish ».
    - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ».
    - Puis les coups de grâce, et l'esquive (ci-dessous).
 3. La liste « Ensuite ».

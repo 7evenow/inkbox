@@ -1,4 +1,4 @@
-"""Animations du combat : trois coups qui s'enchaînent, celui qui envoie en l'air, trois coups en l'air, ceux qu'on encaisse, et l'esquive.
+"""Animations du combat : la garde, un coup de grâce, celui qui envoie en l'air, trois coups en l'air, ceux qu'on encaisse, et l'esquive. Les coups de base sont dans animations_poings.py.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne vers sa cible.
 Chaque coup a quatre temps : il s'arme, il touche (IMPACT), il va un peu trop loin, puis il revient en garde.
@@ -7,7 +7,7 @@ La garde de la fin d'un coup est l'élan du suivant : enchaînés, ils ne font q
 from animations import LIBRE, ajoute, cles, pose
 
 # Où chaque coup touche, de 0 à 1 dans son animation. Le jeu s'en sert : à garder d'accord avec lui.
-IMPACT = {"Direct": .3, "Crochet": .32, "Retourne": .4, "Uppercut": .36, "Air direct": .3, "Air pied": .4, "Marteau": .42, "Attaque": .65}
+IMPACT = {"Retourne": .4, "Uppercut": .36, "Air direct": .3, "Air pied": .4, "Marteau": .42, "Attaque": .65}
 
 
 def plus(P, **r):
@@ -38,37 +38,6 @@ def clips():
         (.25, plus(garde, depl=[8, 4, -16], bassin=[2, 1, 3], torse=[2, 1, 4], tete=[-3, -1, -6], brasG=[4, 0, 0], brasD=[4, 0, 0], coudeG=6)),
         (.5, plus(garde, depl=[14, 0, 6], bassin=[-1, 2, 0], torse=[-1, 0, -2], tete=[1, -2, 2], brasG=[-5, 2, 0], coudeG=-5, brasD=[-4, 2, 0])),
         (.75, plus(garde, depl=[4, -4, -14], bassin=[2, 0, -3], torse=[2, -1, -4], tete=[-3, 1, 6], brasG=[3, 0, 0], brasD=[5, 0, 0], coudeD=-5))], True, 1)
-
-    # Direct du droit : tout part du pied arrière, passe par la hanche, et finit dans le poing
-    touche = pose(depl=[0, 96, -112], bassin=[18, 0, 34], dos=[8, 0, 14], torse=[10, 0, 30], tete=[-22, 0, -70], poing=1,
-                  pasG=[74, 196, 68], planteG=[0, 6, 0], pasD=[66, -196, 116], planteD=[44, 16, 0],
-                  brasD=[-112, -4, 74], coudeD=3, epauleD=[24, 6], brasG=[44, 26, 0], coudeG=112)
-    ajout("Direct", .46, [
-        (0, garde),
-        (.14, pose(garde, depl=[0, -26, -92], bassin=[8, 0, -40], dos=[4, 0, -12], torse=[4, 0, -30], tete=[-12, 0, 70], pasG=[70, 150, 108], planteG=[-14, 8, 0],
-                   brasD=[34, 40, 0], coudeD=128, brasG=[-84, 14, 26], coudeG=44)),
-        (.3, touche),
-        (.42, plus(touche, depl=[0, 16, -6], torse=[2, 0, 7], tete=[0, 0, -7], brasD=[0, 0, 4], pasD=[0, 16, 14])),
-        (.62, plus(touche, depl=[0, 4, 4], torse=[-2, 0, -4], tete=[2, 0, 4], brasD=[10, 4, 0], coudeD=22)),
-        # il reste vrillé vers sa gauche : c'est l'élan du crochet
-        (1, pose(depl=[-10, 50, -88], bassin=[14, 0, 26], dos=[8, 0, 8], torse=[10, 0, 20], tete=[-18, 0, -52], poing=1, pasG=[76, 150, 68], planteG=[0, 12, 0], pasD=[78, -110, 84], planteD=[18, 24, 0],
-                 brasD=[-60, 14, 26], coudeD=96, brasG=[14, 48, 0], coudeG=108))], vent=6)
-
-    # Crochet du gauche : le corps se dévrille d'un coup, le poing fait un grand arc à plat
-    touche = pose(depl=[-34, 104, -96], bassin=[12, -7, -46], dos=[6, -4, -16], torse=[8, -5, -36], tete=[-14, 8, 88], poing=1,
-                  pasG=[86, 150, 88], planteG=[24, -52, 0], pasD=[92, 34, 68], planteD=[0, 30, 0],
-                  brasG=[-8, 90, -10], coudeG=82, epauleG=[22, 10], brasD=[-34, 20, 10], coudeD=126)
-    ajout("Crochet", .5, [
-        (0, pose(depl=[-10, 50, -88], bassin=[14, 0, 26], dos=[8, 0, 8], torse=[10, 0, 20], tete=[-18, 0, -52], poing=1, pasG=[76, 150, 68], planteG=[0, 12, 0], pasD=[78, -110, 84], planteD=[18, 24, 0],
-                 brasD=[-60, 14, 26], coudeD=96, brasG=[14, 48, 0], coudeG=108)),
-        (.15, pose(depl=[18, 40, -122], bassin=[18, 8, 44], dos=[8, 4, 14], torse=[10, 6, 34], tete=[-20, -8, -84], poing=1, pasG=[80, 150, 68], planteG=[0, 20, 0], pasD=[80, -30, 128], planteD=[26, 18, 0],
-                   brasD=[-72, 10, 30], coudeD=104, brasG=[30, 74, 26], coudeG=74)),
-        (.32, touche),
-        (.45, plus(touche, bassin=[0, 0, -10], torse=[2, 0, -14], tete=[0, 0, 20], brasG=[0, 0, -22], coudeG=14)),
-        (.64, plus(touche, bassin=[0, 0, -12], torse=[0, 0, -10], tete=[0, 0, 18], brasG=[-18, -30, -24], coudeG=22, depl=[0, 0, 8])),
-        # tourné loin vers sa droite, ramassé : c'est l'élan du coup de pied
-        (1, pose(depl=[-10, 60, -118], bassin=[16, 0, -56], dos=[10, 0, -12], torse=[12, 0, -26], tete=[-18, 0, 84], poing=1, pasG=[80, 110, 68], planteG=[0, -30, 0], pasD=[92, 4, 72], planteD=[4, 40, 0],
-                 brasG=[-70, 6, -10], coudeG=96, brasD=[30, 34, 0], coudeD=88))], vent=6)
 
     # Coup de pied retourné : il décolle, la jambe fauche à hauteur de tête, et le tour l'emmène jusqu'en garde
     tendu = pose(LIBRE, depl=[0, 120, 92], bassin=[-6, 40, 96], dos=[4, 10, 6], torse=[4, 12, 14], tete=[-4, -34, -76], poing=1,

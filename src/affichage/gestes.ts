@@ -100,8 +100,6 @@ const PREPARATION = 0.13
 const PLONGEON = 0.2
 /** Sans bouger pendant ce temps, il s'impatiente. */
 const PATIENCE = 6
-/** En chargeant un coup, son geste va et vient de cette part. */
-const TREMBLE = 0.007
 /** Il repart d'un demi-tour en poussant sur le pied qui freinait : le gauche, à ce moment de la foulée. */
 const POUSSEE = 0.2
 
@@ -470,10 +468,8 @@ export class Gestes {
   }
 
   /** Le jeu dit où en est son geste : il touche à l'image exacte où le coup porte. */
-  private frapper({ frappe: { nom, place, touche, loin, charge }, depuisDebut }: Vue): void {
-    // Il retient un coup lourd : ses bras tremblent, de plus en plus.
-    const tremble = touche ? 0 : TREMBLE * Math.min(1, charge) * Math.sin(depuisDebut * 95)
-    this.tenirLeGeste(nom, place + tremble)
+  private frapper({ frappe: { nom, place, touche, loin } }: Vue): void {
+    this.tenirLeGeste(nom, place)
     if (touche) return
     this.piste('Dash').place = DASH.plat
     this.animations.remplacer('Dash', palier(PRES, LOIN, loin))

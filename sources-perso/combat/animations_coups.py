@@ -6,7 +6,7 @@ from animations import LIBRE, cles, pose
 from animations_combat import GARDE, plus
 
 # Où chaque coup touche, de 0 à 1 dans son animation. « Lasso » : quand il lâche celui qu'il fait tourner.
-IMPACT = {"Revers": .36, "Genou": .38, "Pied": .4, "Salto marteau": .54, "Genou saute": .4, "Coude": .42, "Balayage": .46, "Repousse": .36, "Appui": .36, "Lasso": .74}
+IMPACT = {"Salto marteau": .54, "Genou saute": .4, "Coude": .42, "Balayage": .46, "Repousse": .36, "Appui": .36, "Lasso": .74}
 
 
 def clips():
@@ -17,48 +17,6 @@ def clips():
         fn = cles(suite, boucle, duree, tendu)
         fn.porte = True
         C[nom] = fn, duree, boucle, vent
-
-    # ---------------------------------------------------------------- pour varier l'enchaînement
-    # Revers du droit : le bras replié contre lui se déplie comme un fouet
-    touche = pose(depl=[-10, 110, -104], bassin=[12, 0, -8], dos=[6, 0, -4], torse=[8, 0, -16], tete=[-18, 0, 30], poing=1,
-                  pasG=[78, 190, 68], planteG=[0, 0, 0], pasD=[80, -120, 100], planteD=[34, 26, 0],
-                  brasD=[-86, 30, 0], coudeD=6, epauleD=[16, 8], brasG=[30, 34, 0], coudeG=100)
-    ajout("Revers", .5, [
-        (0, GARDE),
-        (.18, pose(depl=[-6, 30, -122], bassin=[16, 0, 44], dos=[8, 0, 14], torse=[10, 0, 34], tete=[-20, 0, -88], poing=1, pasG=[78, 150, 68], planteG=[0, 16, 0], pasD=[78, -90, 92], planteD=[26, 20, 0],
-                   brasD=[-84, -30, 40], coudeD=122, epauleD=[20, 0], brasG=[-30, 40, 0], coudeG=104)),
-        (.36, touche),
-        (.48, plus(touche, bassin=[0, 0, -12], torse=[0, 0, -14], tete=[0, 0, 24], brasD=[14, 36, 0], coudeD=6)),
-        (.68, plus(touche, bassin=[2, 0, -16], torse=[2, 0, -12], tete=[-2, 0, 24], brasD=[34, 26, 0], coudeD=50, depl=[0, -10, 8])),
-        (1, plus(GARDE, depl=[0, 80, 0], pasG=[0, 80, 0], pasD=[0, 80, 0]))], vent=7)
-
-    # Genou : il attrape la tête des deux mains et la ramène sur son genou
-    tire = pose(caleD=0, depl=[0, 130, -34], bassin=[-12, 0, 26], dos=[12, 0, 0], torse=[22, 0, -8], tete=[-6, 0, -18], poing=.9,
-                pasG=[50, 130, 92], planteG=[26, 10, 0], cuisseD=[-122, 2, 0], genouD=126, piedD=[36],
-                bras=[-52, 0, -14], coude=66, epaule=[8, 0])
-    ajout("Genou", .54, [
-        (0, GARDE),
-        (.2, pose(depl=[0, 40, -100], bassin=[8, 0, -20], dos=[2, 0, 0], torse=[2, 0, -4], tete=[-12, 0, 24], poing=.1, pasG=[66, 130, 68], planteG=[0, 8, 0], pasD=[78, -130, 116], planteD=[44, 20, 0],
-                  bras=[-124, 6, -8], coude=22, epaule=[16, 8])),
-        (.38, tire),
-        (.5, plus(tire, depl=[0, 6, 10], cuisseD=[-6, 0, 0], torse=[6, 0, 0], bras=[14, 6, 0])),
-        (.72, pose(depl=[0, 100, -90], bassin=[14, 0, 10], dos=[8], torse=[10, 0, 0], tete=[-24, 0, -4], poing=.9, pasG=[64, 130, 68], planteG=[0, 10, 0], pasD=[80, 110, 124], planteD=[10, 10, 0],
-                   brasG=[-40, 30, 0], coudeG=90, brasD=[-24, 30, 0], coudeD=100)),
-        (1, plus(GARDE, depl=[0, 80, 0], pasG=[0, 80, 0], pasD=[0, 80, 0]))], vent=5)
-
-    # Coup de pied droit devant : le genou monte, puis la jambe claque
-    claque = pose(caleD=0, depl=[0, 40, -26], bassin=[-34, 6, 34], dos=[-2, 0, 0], torse=[6, 0, -12], tete=[12, -4, -22], poing=1,
-                  pasG=[56, 60, 72], planteG=[4, 44, 0], cuisseD=[-74, 6, 0], genouD=3, piedD=[-14],
-                  brasG=[-60, 34, 0], coudeG=86, brasD=[28, 52, 0], coudeD=40)
-    ajout("Pied", .58, [
-        (0, GARDE),
-        (.22, pose(caleD=0, depl=[0, 40, -54], bassin=[-6, 0, 8], dos=[8], torse=[14, 0, -8], tete=[-16, 0, 0], poing=1, pasG=[60, 60, 68], planteG=[0, 24, 0], cuisseD=[-116, 8, 0], genouD=122, piedD=[-6],
-                   brasG=[-70, 24, 0], coudeG=96, brasD=[-20, 34, 0], coudeD=96)),
-        (.4, claque),
-        (.5, plus(claque, depl=[0, 10, 4], bassin=[-4, 0, 4], genouD=3)),
-        (.68, pose(caleD=0, depl=[0, 60, -44], bassin=[-4, 0, 14], dos=[6], torse=[12, 0, -6], tete=[-14, 0, -8], poing=1, pasG=[60, 60, 68], planteG=[0, 30, 0], cuisseD=[-96, 8, 0], genouD=104, piedD=[4],
-                   brasG=[-60, 30, 0], coudeG=92, brasD=[0, 40, 0], coudeD=70)),
-        (1, plus(GARDE, depl=[0, 60, 0], pasG=[0, 60, 0], pasD=[0, 60, 0]))], vent=6)
 
     # ---------------------------------------------------------------- selon où est l'autre
     # Loin devant : il arrive en vol, le genou le premier
@@ -107,7 +65,7 @@ def clips():
     # Salto marteau : un salto avant, et à la sortie la jambe droite s'abat tendue, avec toute la vitesse du tour
     frappe = pose(LIBRE, depl=[0, 110, 262], bassin=[318, 0, 6], dos=[10], torse=[14, 0, -6], tete=[22, 0, 0], poing=1, cuisseD=[-46, 0, 0], genouD=2, piedD=[-16], cuisseG=[-46, 14, 0], genouG=116, piedG=[34],
                   brasG=[-16, 76, 0], coudeG=24, brasD=[30, 70, 0], coudeD=20)
-    ajout("Salto marteau", .94, [
+    ajout("Salto marteau", .84, [
         (0, GARDE),
         (.13, pose(depl=[0, 40, -214], bassin=[36, 0, -10], dos=[16], torse=[18, 0, -6], tete=[-46, 0, 14], poing=.6, pasG=[72, 110, 68], pasD=[78, -70, 82], planteD=[20, 20, 0], bras=[54, 24, 0], coude=24)),
         (.24, pose(LIBRE, depl=[0, 60, 110], bassin=[30, 0, 0], dos=[-4], torse=[-6], tete=[-20], poing=.6, bras=[-168, 14, 0], coude=16, cuisseG=[-8, 4, 0], genouG=16, cuisseD=[18, 4, 0], genouD=28, pied=[52])),
