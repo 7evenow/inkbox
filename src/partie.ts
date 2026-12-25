@@ -3,8 +3,11 @@ import { CordeDEncre } from './affichage/corde'
 import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
+import { Metamorphose } from './affichage/formes/metamorphose'
+import { EffetDeLEsquive } from './affichage/esquive'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
+import { CoupDeGrace } from './affichage/grace'
 import { JambesDEncre } from './affichage/jambes'
 import { JetsDEncre } from './affichage/jets'
 import { Manches } from './affichage/manches'
@@ -44,8 +47,11 @@ export class Partie {
   readonly jambes: JambesDEncre
   readonly jets: JetsDEncre
   readonly coups: EffetDesCoups
+  readonly esquive: EffetDeLEsquive
   readonly signe: Signe
   readonly mannequins: Mannequins
+  readonly metamorphose: Metamorphose
+  readonly grace = new CoupDeGrace()
   private readonly manches = new Manches()
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
@@ -73,7 +79,9 @@ export class Partie {
     this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
     this.jambes = new JambesDEncre(this.rendu, perso, this.gouttes)
     this.jets = new JetsDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
-    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes)
+    this.metamorphose = new Metamorphose(this.rendu, perso, this.mannequins, this.gouttes, this.manches, this.jeu.terrain)
+    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes, this.metamorphose)
+    this.esquive = new EffetDeLEsquive(this.rendu, perso, this.gouttes)
     this.signe = new Signe(this.rendu, perso)
   }
 
@@ -85,8 +93,9 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, manches, reglages, perso, son } = this
-    const dtJeu = (dt * reglages.temps.vitesse) / 100
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, mannequins, metamorphose, grace, manches, reglages, perso, son } = this
+    grace.avancer(reglages, camera, dt)
+    const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
     const devantX = Math.sin(camera.lacet)
@@ -99,6 +108,7 @@ export class Partie {
     jeu.ordres.encreGardee = demande.encreGardee
     jeu.ordres.railGarde = demande.railGarde
     jeu.ordres.frappeGardee = demande.frappeGardee
+    jeu.ordres.armeGardee = demande.armeGardee
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -114,6 +124,7 @@ export class Partie {
         camera.poser(vue, reglages)
         this.mesures.oublier()
         manches.effacer()
+        esquive.effacer()
       }
       gestes.reagir(evenement, vue)
       poussiere.reagir(evenement, vue)
@@ -124,8 +135,10 @@ export class Partie {
       rail.reagir(evenement, vue)
       jambes.reagir(evenement, vue)
       jets.reagir(evenement)
+      metamorphose.reagir(evenement)
       coups.reagir(evenement, vue, camera)
       mannequins.reagir(evenement)
+      grace.reagir(evenement)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -142,7 +155,9 @@ export class Partie {
     jambes.couler(dtJeu)
     rail.avancer(vue, gestes.mainDevant, dtJeu)
     jets.avancer(vue, camera.oeil.position, dtJeu)
+    metamorphose.avancer(vue, gestes, camera, dtJeu)
     coups.avancer(vue, camera.oeil, dtJeu)
+    esquive.avancer(vue, dtJeu)
     signe.avancer(vue, camera.oeil, dtJeu)
     manches.avancer(dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
@@ -155,6 +170,7 @@ export class Partie {
     son.suivre(vue, reglages)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)
+    grace.eclairer(reglages, camera, this.rendu)
     this.temps += dtJeu
   }
 

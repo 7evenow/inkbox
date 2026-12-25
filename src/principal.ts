@@ -47,6 +47,7 @@ async function lancer(): Promise<void> {
   const toile = trouver<HTMLCanvasElement>('#toile')
   const partie = new Partie(toile, salleEssai(), perso, reglages, { legere: tactile })
   const { camera, jeu, mesures, son, vue } = partie
+  partie.grace.calme = calme
   const trace = new Trace(partie.rendu)
   const releve = new Releve()
   const reserve = new Reserve()
@@ -74,7 +75,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonArme: trouver('#armer'), boutonChanger: trouver('#changer'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -103,6 +104,12 @@ async function lancer(): Promise<void> {
         break
       case 'frappe':
         jeu.demanderFrappe()
+        break
+      case 'arme':
+        jeu.demanderFrappe('arme')
+        break
+      case 'changer':
+        jeu.changerDArme()
         break
       case 'rail':
         jeu.demanderRail()
@@ -161,7 +168,7 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false })
+      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false })
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)

@@ -2,7 +2,7 @@
 
 Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
 
-Aujourd'hui : **le combat**, deuxième étape : trois mannequins d'encre qui se défendent, et l'esquive. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
+Aujourd'hui : **le combat**, troisième étape : une quinzaine de coups, choisis selon la situation, des bras qui deviennent lame ou tentacules, et trois mannequins d'encre qui se couvrent et ripostent. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
 ## Jouer sur son ordinateur
 
@@ -23,11 +23,13 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
 | Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
-| Frapper ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
-| Dash, vers là où on regarde | Clic droit ou K | Bouton Dash | LB |
-| Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB ou Y |
+| Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
+| Attaque de l'arme ; gardé : coup lourd, qui part quand on lâche | Clic droit ou L | Bouton Arme | Y |
+| Changer d'arme : lame ou tentacules | A ou molette | Bouton Change | LB |
+| Dash, vers là où on regarde | F ou K | Bouton Dash | LT |
+| Fouet, vers le bord marqué ; Espace en arrivant propulse | E | Bouton Fouet | RB |
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
-| Rail d'encre, tant qu'on le garde ; Espace pour en sauter | F | Bouton Rail | LT |
+| Rail d'encre, tant qu'on le garde ; Espace pour en sauter | V | Bouton Rail | Croix, bas ou côtés |
 | Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
@@ -65,14 +67,29 @@ Le combat. Les mannequins sont à gauche du départ :
 
 | Coup | Quand | Ce que ça donne |
 | --- | --- | --- |
-| Trois coups au sol | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Le troisième l'envoie au loin |
-| Uppercut | Touche gardée, au sol | Il l'envoie en l'air et monte avec lui |
-| Trois coups en l'air | Un appui par coup, là-haut | Le troisième l'écrase au sol |
+| Trois ou quatre coups au sol, puis une fin | Un appui par coup | Il se jette sur l'adversaire le plus proche, à 8 m au plus, ou sur celui vers lequel on pousse. Six enchaînements, chacun son tour : des poings, puis un genou, un coup de pied à la tête, un talon qui s'abat, une roue, ou une rafale de six coups. L'appui suivant le finit |
+| Genou sauté, coude | Le même appui | Le jeu les choisit : l'adversaire est loin, ou dans son dos |
+| La fin | Le dernier appui | Un salto coup de pied marteau, un coup de pied retourné, un poing énorme qui l'envoie rouler, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche, ou tourne sur les mains et les envoie tous en l'air. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
+| L'envoyer en l'air | Touche gardée, au sol | D'un uppercut, ou d'un salto arrière le pied sous le menton, chacun son tour. Il monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
+| Trois ou quatre coups en l'air | Un appui par coup, là-haut | Une fois des poings : droit devant, en tournant, la jambe au ciel, puis les deux poings qui l'écrasent au sol. Une fois des pieds : couché derrière son talon, en hélice, puis le talon qui l'écrase. La caméra se met de côté pour les montrer tous les deux |
 | Fouet | E en le regardant, à 16 m au plus | Il le ramène devant lui |
 | Esquive | Ctrl près d'un adversaire en colère | Il se jette en arrière, sur le côté, ou par-dessus lui, selon où l'on pousse. Rien ne le touche |
-| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant l'envoie au loin |
+| Esquive parfaite | Juste avant le coup, quand les traits autour de sa tête sont jaunes | L'adversaire reste sonné, et le coup suivant le finit |
 
-Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se défendent, un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
+Un saut ou un dash coupe un coup qui a touché. Toucher quelqu'un rend le second saut. Une fois frappés, les mannequins se couvrent parfois les bras devant eux : les coups simples ne leur font plus rien, et au bout de trois ils ripostent. Ils attaquent un à la fois ; des traits autour de la tête du perso préviennent, plus longs du côté du danger.
+
+Ses armes. Elles ne coûtent rien : l'arme choisie jaillit quand il frappe avec, et rentre quand il frappe des poings, ou 6 s après s'en être servi. En changer en plein coup attend la fin de ce coup. Les deux touches comptent dans le même enchaînement : trois ou quatre coups rapides, puis l'arme, et c'est elle qui finit.
+
+| Arme | Les trois premiers appuis | La fin | En l'air | Touche gardée |
+| --- | --- | --- | --- | --- |
+| Lame | Quatre enchaînements, chacun son tour. Il fauche ou il plante, revient ou arrache la lame du sol, puis tourne en l'air avec elle ou hachure l'autre de cinq coupures. Il touche tous ceux qui sont devant lui. De loin, il commence par une ruée, la pointe en avant | Une fois il l'abat sur l'adversaire, une fois il le traverse d'un trait : l'autre ne s'ouvre qu'un instant après, dans son dos. Un autre tout près : deux tours au ras du sol, qui les envoient tous au loin | Une taille qui monte, une vrille couchée ou une grande roue, puis un plongeon à deux mains | Trois coups lourds, chacun son tour. Un saut périlleux avant, et il l'abat : le sol s'ouvre en deux devant lui. Un trait presque au sol, et l'encre continue seule, en croissant, jusqu'à 15 m. Ou la lame plantée, puis arrachée : des lames sortent du sol l'une après l'autre et soulèvent toute la rangée |
+| Tentacules | Un coup de fouet d'un bras, un de l'autre, puis chacun son tour : les deux bras qui s'abattent, une rafale de piques, ou des ciseaux. De loin, la pique part d'abord : 7 m, sans avancer | Chaque fois une autre fin, aussi vive que le reste : des pieux sortent du sol sous l'adversaire et l'envoient en l'air, à toi de le suivre ; ou il le harponne, l'arrache du sol et l'accueille d'une ruade ; ou ses tentacules le soulèvent comme des échasses et il lui retombe dessus. Un autre tout près : une couronne de pieux autour de lui, ou les deux bras ouverts qui tournent | Un fouet, des ciseaux, puis les deux bras tressés en massue | Quatre coups lourds, chacun son tour. Ses bras portent une main plus grande que lui, et il l'abat : elle écrase tous ceux qui sont dessous. Ils se plantent loin devant et il recule : l'élastique le lance les pieds en avant, jusqu'à 14 m. Il attrape quelqu'un, même couvert, et le bat contre le sol à droite puis à gauche tant qu'on garde la touche. Entouré, il se tord comme un ressort et devient un cyclone, qui les soulève tous et les jette au loin |
+
+Chaque coup part d'où finit celui d'avant. Celui qui l'encaisse réagit selon l'endroit touché : la tête qui part, le ventre plié, un tour sur lui-même, les genoux qui lâchent, ou des mètres de glissade sur les talons.
+
+Le coup lourd : le premier coup part dès l'appui, le lourd vient ensuite si la touche reste gardée. Tant qu'il le retient, il se ramasse, l'encre du sol monte vers son arme et elle grandit ; il peut encore changer de cible. Lâché tôt, il repousse et ouvre une garde. Chargé à fond (0,55 s, une note et un éclat le disent), aucune garde ne l'arrête et il emporte tout le monde. À la lame, si l'adversaire est loin, c'est le croissant ou le geyser qui part : ils vont le chercher, lui ne bouge pas. Un mur les arrête. Une esquive annule la charge, un coup reçu aussi, sauf quand les tentacules tiennent quelqu'un.
+
+Dès que ses mains servent à grimper, à se balancer ou à un autre pouvoir, l'arme rentre dans sa manche, puis ressort.
 
 Les pouvoirs. Le dash et le rail coûtent de l'encre :
 
@@ -103,7 +120,7 @@ src/
   commandes/      clavier, souris, doigts, manette
   simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir, le combat
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins
+  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins, formes
   son/            les bruitages, calculés sans aucun fichier
   interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
 tests/            des robots qui jouent sans écran
@@ -133,7 +150,7 @@ Chaque étape arrive dans une pull request avec une version jouable, et rejoint 
 2. **À pied** : course, virages, sauts, glissade, roulade, caméra.
 3. **Le parkour** : franchir, se hisser, courir sur les murs, barres et poteaux.
 4. **Les pouvoirs**, un par un : le dash, le fouet, la course d'encre, le rail d'encre et le vol plané.
-5. **Le combat** : trois mannequins d'encre, l'esquive, puis de vrais adversaires.
+5. **Le combat** : trois mannequins d'encre, l'esquive, la lame et les tentacules, puis de vrais adversaires.
 6. **Le skate** : rouler, grinder, figures de planche.
 7. **La ville** : un premier quartier dessiné à la main, puis d'autres.
 8. **L'habillage** : coloriage, jour et nuit, musique, menus.

@@ -18,8 +18,12 @@ const ACTIONS: Record<string, Action> = {
   ControlRight: 'glisse',
   KeyC: 'glisse',
   KeyE: 'fouet',
-  KeyF: 'rail',
+  KeyF: 'dash',
+  KeyV: 'rail',
   KeyJ: 'frappe',
+  KeyL: 'arme',
+  /** Le A d'un clavier français. */
+  KeyQ: 'changer',
   ShiftLeft: 'encre',
   ShiftRight: 'encre',
   Tab: 'menu',
@@ -88,11 +92,15 @@ export class Clavier {
   }
 
   get railGarde(): boolean {
-    return this.enfoncees.has('KeyF')
+    return this.enfoncees.has('KeyV')
   }
 
   get frappeGardee(): boolean {
     return this.enfoncees.has('KeyJ')
+  }
+
+  get armeGardee(): boolean {
+    return this.enfoncees.has('KeyL')
   }
 
   private get ctrl(): boolean {

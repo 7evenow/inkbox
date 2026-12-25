@@ -1,17 +1,23 @@
 import type { Vue } from '../affichage/vue'
-import { borner, palier } from '../commun/maths'
+import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import type { Evenement } from '../simulation/jeu'
 import { Atelier } from './atelier'
 
 /** Chaque bond enchaîné monte d'une note, sur une gamme sans fausse note. */
 const GAMME = [0, 3, 5, 7, 10, 12]
 const PREMIERE_NOTE = 330
-/** Le vent se lève à partir de cette vitesse. */
-const DEBUT_DU_VENT = 6
 
 /** Le métal résonne sur deux notes à la fois : une barre creuse, un poteau plus gros, une gouttière mince. */
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
+
+/** Ces coups brassent plus d'air. */
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone']
+/** Ceux-là crèvent le sol. */
+const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
+const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
+const AU_TENTACULE: readonly string[] = TOUS_AUX_TENTACULES.map(({ nom }) => nom)
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
@@ -19,7 +25,6 @@ const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(r
 export class Son {
   muet = false
   private atelier: Atelier | null = null
-  private vent: ReturnType<Atelier['boucle']> | null = null
   private frottement: ReturnType<Atelier['boucle']> | null = null
   private courant: ReturnType<Atelier['boucle']> | null = null
   /** Force donnée aux pas dans les réglages. */
@@ -32,7 +37,6 @@ export class Son {
   demarrer(contexte: BaseAudioContext | null = ouvrir()): void {
     if (!contexte || this.atelier) return
     this.atelier = new Atelier(contexte)
-    this.vent = this.atelier.boucle(0.7)
     this.frottement = this.atelier.boucle(0.9)
     this.courant = this.atelier.boucle(3)
   }
@@ -118,16 +122,84 @@ export class Son {
         break
       case 'coup':
         // Le poing ou la jambe fend l'air.
-        atelier.souffle({ de: 700, vers: evenement.coup === 'Retourne' || evenement.coup === 'Marteau' ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
+        atelier.souffle({ de: 700, vers: GRANDS_GESTES.includes(evenement.coup) ? 2100 : 2900, duree: 0.13, force: 0.4, finesse: 0.8 })
+        // La lame siffle, longue et fine. Les tentacules se tendent dans un grincement mouillé.
+        if (A_LA_LAME.includes(evenement.coup)) atelier.souffle({ de: 1500, vers: 5200, duree: 0.24, force: 0.55, finesse: 1.4, retard: 0.06 })
+        if (AU_TENTACULE.includes(evenement.coup)) {
+          atelier.note({ de: 90, vers: 210, duree: 0.24, force: 0.16, onde: 'triangle' })
+          atelier.souffle({ de: 380, vers: 2600, duree: 0.34, force: 0.5, finesse: 0.8 })
+        }
+        break
+      case 'forme':
+        // En plein coup, le coup a déjà son bruit : à peine un froissement.
+        if (evenement.enFrappant) {
+          atelier.souffle(evenement.forme === 'normale' ? { de: 1800, vers: 400, duree: 0.1, force: 0.22, finesse: 0.8 } : { de: 700, vers: 3600, duree: 0.12, force: 0.36, finesse: 1 })
+          break
+        }
+        // L'encre bout, puis la lame se tend d'un trait clair, ou les tentacules éclosent. Rentrées, elles s'aspirent.
+        if (evenement.forme === 'normale') {
+          atelier.souffle({ de: 2400, vers: 300, duree: 0.24, force: 0.5, finesse: 0.8 })
+          atelier.note({ de: 300, vers: 110, duree: 0.14, force: 0.16 })
+          break
+        }
+        atelier.note({ de: 70, vers: 150, duree: 0.24, force: 0.36 })
+        atelier.souffle({ de: 300, vers: 2800, duree: 0.26, force: 0.7, finesse: 0.7 })
+        if (evenement.forme === 'lame') {
+          atelier.souffle({ de: 2600, vers: 6200, duree: 0.2, force: 0.5, finesse: 1.6, retard: 0.12 })
+          atelier.note({ de: 1480, vers: 1660, duree: 0.3, force: 0.06, onde: 'triangle', retard: 0.14 })
+        } else for (const [retard, de] of [[0.08, 180], [0.14, 240], [0.21, 320]] as const) atelier.note({ de, vers: de * 1.8, duree: 0.08, force: 0.14, retard })
         break
       case 'touché': {
         // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
-        const { fort } = evenement
+        const { fort, coup } = evenement
+        // Il vient de le traverser : un fil clair, et plus rien. Le reste viendra après le silence.
+        if (coup === 'Lame eclair') {
+          atelier.souffle({ de: 1800, vers: 7600, duree: 0.16, force: 1, finesse: 1.8 })
+          atelier.note({ de: 2100, vers: 2080, duree: 0.7, force: 0.07, onde: 'triangle', retard: 0.03 })
+          break
+        }
+        // La lame tranche net. Le bout du fouet claque avant le choc.
+        if (A_LA_LAME.includes(coup)) atelier.souffle({ de: 6200, vers: 2400, duree: 0.09, force: 0.8, finesse: 1.2 })
+        if (AU_TENTACULE.includes(coup)) atelier.souffle({ de: 4200, vers: 1400, duree: 0.045, force: 1, finesse: 0.7 })
+        // Une masse énorme s'aplatit : le sol tremble, et l'encre retombe longtemps.
+        if (coup === 'Paume') {
+          atelier.note({ de: 92, vers: 25, duree: 0.6, force: 0.8 })
+          atelier.souffle({ de: 1100, vers: 130, duree: 0.55, force: 1, finesse: 0.6 })
+        }
+        // Le sol gronde, et les pieux fusent l'un après l'autre.
+        if (SOUS_LE_SOL.includes(coup)) {
+          atelier.note({ de: 74, vers: 32, duree: 0.45, force: 0.6 })
+          for (let i = 0; i < 4; i++) atelier.souffle({ de: 700, vers: atelier.entre(3600, 5600), duree: 0.08, force: 0.7, finesse: 1.3, retard: 0.022 * i })
+        }
         atelier.note({ de: fort ? 170 : 220, vers: fort ? 38 : 70, duree: fort ? 0.24 : 0.1, force: fort ? 0.55 : 0.36 })
         atelier.souffle({ de: atelier.entre(2600, 3400), vers: 700, duree: fort ? 0.09 : 0.06, force: fort ? 1 : 0.8, finesse: 0.7 })
         atelier.souffle({ de: 1500, vers: 380, duree: fort ? 0.3 : 0.16, force: fort ? 0.6 : 0.35, finesse: 0.8, retard: 0.03 })
         break
       }
+      case 'paré':
+        // Mat et court : le coup s'arrête sur ses bras. Sa garde ouverte craque, puis l'encre gicle.
+        atelier.note({ de: 260, vers: 130, duree: 0.07, force: 0.32, onde: 'triangle' })
+        atelier.souffle({ de: 900, vers: 500, duree: 0.05, force: 0.7, finesse: 0.6 })
+        if (!evenement.casse) break
+        atelier.note({ de: 180, vers: 40, duree: 0.26, force: 0.55 })
+        atelier.souffle({ de: 4200, vers: 900, duree: 0.12, force: 1, finesse: 0.6, retard: 0.02 })
+        atelier.souffle({ de: 1700, vers: 380, duree: 0.32, force: 0.6, finesse: 0.8, retard: 0.05 })
+        break
+      case 'mannequin ouvert':
+        // Un déchirement, puis le choc sourd.
+        atelier.souffle({ de: 7200, vers: 1800, duree: 0.14, force: 1, finesse: 1.2 })
+        atelier.note({ de: 180, vers: 34, duree: 0.34, force: 0.6 })
+        atelier.souffle({ de: 1700, vers: 300, duree: 0.42, force: 0.8, finesse: 0.8, retard: 0.04 })
+        break
+      case 'coup de grâce':
+        // Sous le bruit du coup, un grondement qui descend et l'air qu'on aspire. Pour le dernier, plus long.
+        atelier.note({ de: 96, vers: 27, duree: evenement.dernier ? 0.8 : 0.4, force: evenement.dernier ? 0.6 : 0.36, retard: 0.02 })
+        atelier.souffle({ de: 1400, vers: 160, duree: evenement.dernier ? 0.7 : 0.34, force: 0.45, finesse: 0.7, retard: 0.05 })
+        break
+      case 'mannequin heurté':
+        atelier.note({ de: 190, vers: 44, duree: 0.2, force: 0.5 })
+        atelier.souffle({ de: 2400, vers: 420, duree: 0.2, force: 0.9, finesse: 0.7 })
+        break
       case 'menace':
         // Un frisson : deux notes tendues qui montent.
         atelier.note({ de: 740, vers: 1180, duree: 0.13, force: 0.11, onde: 'triangle' })
@@ -147,6 +219,35 @@ export class Son {
         atelier.note({ de: 90, vers: 44, duree: 0.34, force: 0.4 })
         atelier.note({ de: 990, vers: 1320, duree: 0.34, force: 0.15, onde: 'triangle', retard: 0.03 })
         atelier.souffle({ de: 4200, vers: 500, duree: 0.4, force: 0.55, finesse: 0.8 })
+        break
+      case 'chargé':
+        // Une note claire qui monte : il peut lâcher.
+        atelier.note({ de: 660, vers: 990, duree: 0.2, force: 0.16, onde: 'triangle' })
+        atelier.note({ de: 60, vers: 96, duree: 0.3, force: 0.34 })
+        break
+      case 'lâché': {
+        // Tout ce qu'il retenait part d'un coup : l'air s'ouvre, et ce qu'il envoie file loin.
+        const force = evenement.plein ? 1 : 0.6
+        atelier.note({ de: 58, vers: 150, duree: 0.2, force: 0.4 * force })
+        atelier.souffle({ de: 420, vers: 5200, duree: 0.26, force, finesse: 0.9 })
+        if (evenement.coup === 'Lame croissant') atelier.souffle({ de: 6400, vers: 1500, duree: 0.6, force: 0.7 * force, finesse: 1.5, retard: 0.16 })
+        // La main tombe de haut. L'élastique lâche, et il file. Le vent tourne autour de lui, d'une oreille à l'autre.
+        if (evenement.coup === 'Paume') atelier.souffle({ de: 1900, vers: 260, duree: 0.3, force, finesse: 0.8, retard: 0.06 })
+        if (evenement.coup === 'Fronde') {
+          atelier.note({ de: 210, vers: 760, duree: 0.12, force: 0.36 * force })
+          atelier.note({ de: 620, vers: 190, duree: 0.24, force: 0.24 * force, onde: 'triangle', retard: 0.08 })
+        }
+        if (evenement.coup === 'Cyclone') for (let i = 0; i < 6; i++) atelier.souffle({ de: 420 + 130 * i, vers: 1300 + 420 * i, duree: 0.22, force: 0.7 * force, finesse: 0.9, retard: 0.12 * i, cote: i % 2 === 0 ? -0.6 : 0.6 })
+        if (evenement.coup === 'Lame geyser') for (let i = 0; i < 9; i++) atelier.souffle({ de: 500, vers: atelier.entre(2600, 5200), duree: 0.09, force: 0.75 * force, finesse: 1.2, retard: 0.19 + 0.035 * i })
+        break
+      }
+      case 'onde arrêtée':
+        atelier.note({ de: 160, vers: 40, duree: 0.24, force: 0.5 })
+        atelier.souffle({ de: 3600, vers: 420, duree: 0.34, force: 0.9, finesse: 0.7 })
+        break
+      case 'sol fendu':
+        atelier.note({ de: 150, vers: 38, duree: 0.22, force: 0.5 })
+        atelier.souffle({ de: 2400, vers: 500, duree: 0.2, force: 0.8, finesse: 0.7 })
         break
       case 'mannequin écrasé':
         // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.
@@ -231,7 +332,7 @@ export class Son {
     atelier.souffle({ de: atelier.entre(1300, 1700), vers: 420, duree: 0.13, force: 0.5 * dose, finesse: 0.8 })
   }
 
-  /** À appeler à chaque image : le vent et le frottement suivent la vitesse. */
+  /** À appeler à chaque image : les frottements et l’encre qui coule suivent la vitesse. */
   suivre(vue: Vue, { son }: Reglages): void {
     const { atelier } = this
     if (!atelier) return
@@ -239,7 +340,6 @@ export class Son {
     this.pas = son.pas / 100
 
     const vitesse = Math.hypot(vue.vitesse, vue.auSol ? 0 : vue.vy)
-    this.vent!(borner((vitesse - DEBUT_DU_VENT) * 0.022, 0, 0.32) * (son.vent / 100), 260 + vitesse * 42)
     // Le long d'un mur, il freine de tout son poids : ça frotte plus bas que sur le sol.
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
     const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
@@ -250,7 +350,9 @@ export class Son {
     // L'encre qui file : un bouillonnement plus aigu quand il monte.
     // Ses jets, quand il plane, bouillonnent aussi.
     const coule = Math.max(vue.liquide ? palier(3, 20, vitesse) : 0, vue.mouvement === 'planer' ? 0.8 : 0)
-    this.courant!(coule * 0.3, 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
+    // Et celle qui monte jusqu'à son arme, tant qu'il charge : de plus en plus haut, puis elle tient.
+    const charge = vue.mouvement === 'coup' && vue.frappe.retenu ? Math.min(1, vue.frappe.charge) : 0
+    this.courant!(coule * 0.3 + charge * 0.24, charge > 0 ? 240 + 980 * charge ** 1.6 : 520 + vitesse * 26 + 180 * Math.sin(vue.y * 1.7 + vue.x * 0.9 + vue.z * 0.9))
 
     if (vue.mouvement !== this.mouvement && vue.mouvement === 'demi-tour') this.crisser()
     this.mouvement = vue.mouvement

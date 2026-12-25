@@ -40,6 +40,8 @@ export const SANS_ENCRE = -0.3
 const fondu = () => ({
   uNoirceur: { value: 0 },
   uVide: { value: 0 },
+  /** Son encre est violette, plutôt que noire. */
+  uVive: { value: 0 },
   uSens: { value: new THREE.Vector3(0, 0, 1) },
   /** Le cœur de sa masse d'encre, à quel point il s'y est fondu, et la hauteur de ses pieds. */
   uMasse: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -47,6 +49,8 @@ const fondu = () => ({
   /** L'encre de son pouvoir : jusqu'où elle grimpe sur son bras gauche et sur le droit, en mètres depuis le poignet. */
   uManche: { value: new THREE.Vector2(SANS_ENCRE, SANS_ENCRE) },
   uCoule: { value: 0 },
+  /** Jusqu'où ses bras ont laissé place à une lame ou à des tentacules : ce qui est plus près des doigts ne se voit plus. */
+  uSansBras: { value: new THREE.Vector2(SANS_ENCRE, SANS_ENCRE) },
   /** La même, sur ses jambes : jusqu'à quelle hauteur, depuis la semelle. Et le sol sous lequel rien ne se voit, quand elles ont éclaté. */
   uJambes: { value: SANS_ENCRE },
   uSol: { value: -1e6 },

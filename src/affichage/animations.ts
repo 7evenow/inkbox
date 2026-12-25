@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { borner, melanger, Ressort } from '../commun/maths'
+import { Elan } from './elan'
 import type { Perso } from './perso'
 
 /** Un fondu est presque fini au bout de la durée demandée. */
@@ -15,11 +16,13 @@ class Canal {
   private readonly repos: number[]
   private readonly somme: number[]
   private total = 0
+  private readonly elan: Elan
 
   constructor(private readonly valeur: THREE.Quaternion | THREE.Vector3) {
     this.repos = valeur.toArray()
     this.avant = [...this.repos]
     this.somme = this.repos.map(() => 0)
+    this.elan = new Elan(this.repos.length === 4)
   }
 
   ajouter(valeurs: ArrayLike<number>, part: number, signe: number): void {
@@ -27,13 +30,15 @@ class Canal {
     this.total += part
   }
 
-  /** Écrit le mélange dans le squelette. Un os que personne n'anime garde sa place au repos. */
-  poser(): void {
-    const { somme, avant, repos } = this
+  /** Écrit le mélange dans le squelette. Un os que personne n'anime garde sa place au repos. `coupe` et `fondu` : voir `Animations.couper`. */
+  poser(coupe: boolean, fondu: number, dt: number): void {
+    const { somme, avant, repos, elan } = this
     this.ajouter(repos, Math.max(0, 1 - this.total), accord(repos, avant))
     const longueur = avant.length === 4 ? Math.hypot(...somme) || 1 : 1
+    for (let i = 0; i < somme.length; i++) somme[i]! /= longueur
+    elan.suivre(somme, coupe, fondu, dt)
     for (let i = 0; i < somme.length; i++) {
-      avant[i] = somme[i]! / longueur
+      avant[i] = somme[i]!
       somme[i] = 0
     }
     this.total = 0
@@ -99,6 +104,9 @@ export class Piste {
 export class Animations {
   private readonly pistes = new Map<string, Piste>()
   private readonly canaux = new Map<string, Canal>()
+  /** Le temps que met son élan à se fondre dans le nouveau geste, en secondes, et s'il vient d'en changer. */
+  private fondu = 0
+  private coupe = false
 
   /** `sauts` : les animations où le corps monte tout seul, et les moments où il quitte le sol et le retrouve. */
   constructor(
@@ -134,16 +142,28 @@ export class Animations {
     this.piste(nom).but += part
   }
 
+  /**
+   * Le geste change d'un coup : à cette image, le nouveau prend toute la place. Mais chaque os garde son élan,
+   * et rejoint la nouvelle pose en `duree` secondes. Un vrai fondu l'arrêterait en chemin.
+   */
+  couper(duree: number): void {
+    this.coupe = true
+    this.fondu = duree
+  }
+
   /** Passe d'une pose à l'autre sans coupure, en `duree` secondes, et l'écrit dans le squelette. */
   poser(duree: number, dt: number): void {
+    const { coupe, fondu } = this
+    this.coupe = false
     let total = 0
     for (const { part, but } of this.pistes.values()) {
-      part.avancer(but, FONDU / Math.max(0.005, duree), dt)
+      if (coupe) part.poser(but)
+      else part.avancer(but, FONDU / Math.max(0.005, duree), dt)
       if (part.valeur < 0.002 && but === 0) part.poser(0)
       total += Math.max(0, part.valeur)
     }
     if (total > 0) for (const piste of this.pistes.values()) piste.ajouter(total)
-    for (const canal of this.canaux.values()) canal.poser()
+    for (const canal of this.canaux.values()) canal.poser(coupe, fondu, dt)
   }
 
   /** `nom` : l'os et ce qui change, comme « tete.quaternion ». */
@@ -157,6 +177,29 @@ export class Animations {
     return canal
   }
 }
+
+/** Une animation posée par-dessus les autres, mais seulement sur quelques os. */
+export class Calque {
+  readonly duree: number
+  private readonly courbes: { os: THREE.Object3D; lecture: ReturnType<typeof lecteur> }[]
+
+  constructor(perso: Perso, nom: string, choisir: (os: string) => boolean) {
+    const animation = perso.animations.find(({ name }) => name === nom)
+    if (!animation) throw new Error(`Animation introuvable : ${nom}`)
+    this.duree = animation.duration
+    this.courbes = animation.tracks.flatMap((trace) => {
+      const [os = '', propriete] = trace.name.split('.')
+      return propriete === 'quaternion' && choisir(os) ? [{ os: perso.os(os), lecture: lecteur(trace) }] : []
+    })
+  }
+
+  /** À appeler une fois la pose écrite. `place` et `part` : de 0 à 1. */
+  poser(place: number, part: number): void {
+    for (const { os, lecture } of this.courbes) os.quaternion.slerp(TOUR.fromArray(lecture.evaluate(place * this.duree) as number[]), part)
+  }
+}
+
+const TOUR = new THREE.Quaternion()
 
 /** Lit les valeurs entre deux clés. Three.js sait le faire, mais ses types ne le disent pas. */
 const lecteur = (piste: THREE.KeyframeTrack) =>

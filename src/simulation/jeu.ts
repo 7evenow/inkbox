@@ -3,8 +3,9 @@ import type { Place, Ville } from '../ville/elements'
 import { angleCourt, borner, enRadians } from '../commun/maths'
 import { hauteurLibre } from './abords'
 import { chercherQuelquUn } from './combat/attraper'
-import { Combat } from './combat/combat'
+import { type Attaque, Combat } from './combat/combat'
 import type { NomDeCoup } from './combat/coups'
+import type { Forme } from './combat/formes'
 import { Corps } from './corps'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
@@ -41,6 +42,7 @@ export interface Ordres {
   encreGardee: boolean
   railGarde: boolean
   frappeGardee: boolean
+  armeGardee: boolean
 }
 
 export type GenreDeSaut = 'simple' | 'super'
@@ -83,13 +85,30 @@ export type Evenement =
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
   | { nom: 'menace' }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
-  /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné. */
-  | { nom: 'esquive'; parfaite: boolean }
-  /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. */
+  /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné, et là où son coup va passer. */
+  | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
+  /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
-  | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
-  /** Un mannequin s'écrase au sol à cette vitesse, ou éclate contre un mur. */
-  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; mur: boolean; choc: number }
+  | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
+  /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
+  | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
+  /** Son corps change : une lame, des tentacules, ou lui-même. `enFrappant` : dans le mouvement d'un coup. */
+  | { nom: 'forme'; forme: Forme; enFrappant: boolean }
+  /** Touche gardée : son coup lourd est chargé à fond. Puis il le lâche, à fond ou non. */
+  | { nom: 'chargé' }
+  | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
+  /** Sa lame tombe, sans personne dessous. */
+  | { nom: 'sol fendu' }
+  /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
+  | { nom: 'onde arrêtée'; x: number; y: number; z: number; nx: number; nz: number }
+  /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
+  | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
+  /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
+  /** Celui que sa lame avait traversé s'ouvre enfin. */
+  | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
+  /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
+  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number }
   /** Le sol ou une prise lui a rendu de l'encre. */
   | { nom: 'encre' }
   /** Il demande un pouvoir, et n'a plus d'encre. */
@@ -101,7 +120,7 @@ export class Jeu {
   readonly corps = new Corps()
   readonly terrain: Terrain
   readonly prises: Prises
-  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false }
+  readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -306,9 +325,14 @@ export class Jeu {
     if (chercherQuelquUn(this) === null && chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
   }
 
-  /** Un appui pour frapper : il attend la fin du coup en cours. Gardé, il envoie en l'air. */
-  demanderFrappe(): void {
-    this.combat.demander()
+  /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
+  demanderFrappe(attaque: Attaque = 'rapide'): void {
+    this.combat.demander(attaque)
+  }
+
+  /** Un appui pour changer d'arme : l'autre sort aussitôt, ou dès la fin du coup en cours. */
+  changerDArme(): void {
+    this.combat.formes.changer()
   }
 
   /** Un coup le touche, dans cette direction : il lui fait face, et recule. */

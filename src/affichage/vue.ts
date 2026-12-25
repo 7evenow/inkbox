@@ -1,9 +1,11 @@
 import { angleCourt, melanger } from '../commun/maths'
 import { PAS } from '../simulation/horloge'
 import { chercherQuelquUn } from '../simulation/combat/attraper'
-import type { NomDeCoup } from '../simulation/combat/coups'
+import { DEJA_ARME, type NomDeCharge, type NomDeCoup, type Reaction, type Vol } from '../simulation/combat/coups'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
+import type { Forme } from '../simulation/combat/formes'
 import { type EtatDeMannequin, type Mannequin, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
+import type { Onde } from '../simulation/combat/ondes'
 import type { Jeu } from '../simulation/jeu'
 import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
@@ -41,18 +43,33 @@ export interface VueDeMannequin {
   place: number
   depuisTour: number
   arret: number
+  reaction: Reaction
   miroir: boolean
   plie: boolean
+  vol: Vol | null
+  roule: boolean
+  /** Laquelle de ses attaques il donne. */
+  attaque: number
   /** Il touche ou touchait le sol quand il s'est défait. */
   auSol: boolean
+  contreUnMur: boolean
+  depuisPare: number
+  /** Tenu par un tentacule, il se couche de cet angle. */
+  penche: number
 }
 
-/** Le coup qu'il donne : où en est son geste, de 0 à 1, et la distance qui le sépare de sa cible. */
+/** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
 export interface VueDeCoup {
   nom: NomDeCoup
   place: number
   touche: boolean
+  cible: number
   loin: number
+  /** Ce qu'il fait tant qu'il retient un coup lourd, et combien il l'a chargé, touche gardée : à 1, à fond. */
+  retenu: NomDeCharge | null
+  charge: number
+  /** Les moments du geste où il touche : plusieurs pour une rafale. */
+  contacts: readonly number[]
 }
 
 /** Celui qui se prépare à le frapper, et s'il est temps d'esquiver. */
@@ -112,7 +129,11 @@ export class Vue {
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
-  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, loin: 0 }
+  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
+  /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
+  ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
+  /** L'arme sortie, ou lui-même. */
+  forme: Forme = 'normale'
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
   esquive: Readonly<Esquive> = sansEsquive()
   placeDEsquive = 1
@@ -188,7 +209,7 @@ export class Vue {
     this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
     this.fouet = jeu.fouet
     this.rail = jeu.rail
-    this.vise = ['fouet', 'catapulte', 'attraper'].includes(jeu.mouvement) ? null : this.viser(jeu)
+    this.vise = ['fouet', 'catapulte', 'attraper', 'lasso', 'écrasement'].includes(jeu.mouvement) ? null : this.viser(jeu)
     this.suivreLeCombat(jeu, part)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
@@ -206,31 +227,38 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, menace }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
     this.placeDEsquive = melanger(esquive === this.avantEsquive ? this.avantPlaceDEsquive : 0, esquive.place, part)
-    const quelquUn = menace.reste < Infinity && !intouchable ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
+    const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
-    const { coup, cible, touche, place } = frappe
+    this.forme = formes.actuelle
+    this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
+    const { coup, cible, touche, distance, retenu, charge, lie } = frappe
+    const place = melanger(frappe === this.avantFrappe ? this.avantPlace : 0, frappe.place, part)
     this.frappe = {
       nom: coup.nom,
-      place: melanger(frappe === this.avantFrappe ? this.avantPlace : 0, place, part),
+      place: lie && place < coup.touche ? melanger(DEJA_ARME * coup.touche, coup.touche, place / coup.touche) : place,
       touche,
-      loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) : 0,
+      cible: cible ? mannequins.indexOf(cible) : -1,
+      loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,
+      retenu: retenu ? coup.charge!.geste : null,
+      charge,
+      contacts: [coup.touche, ...(coup.encore ?? []).map(({ a }) => a)],
     }
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: { x: number; y: number; z: number; cap: number }, part: number): VueDeMannequin {
-    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, miroir, plie, auSol } = mannequin
+    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, penche } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       x: melanger(avant.x, x, part),
       y: melanger(avant.y, y, part),
       z: melanger(avant.z, z, part),
       cap: avant.cap + angleCourt(cap - avant.cap) * part,
-      ...{ etat, depuis, place, depuisTour, arret, miroir, plie, auSol },
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, penche },
     }
   }
 

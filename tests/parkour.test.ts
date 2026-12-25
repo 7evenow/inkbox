@@ -412,29 +412,42 @@ describe('la boucle', () => {
   it('résiste à des robots lâchés n’importe où, qui attrapent tout ce qui passe', () => {
     const ville = salleEssai()
     const vus = new Set<string>()
-    for (let numero = 1; numero <= 80; numero++) {
+    for (let numero = 1; numero <= 100; numero++) {
+      // Les vingt derniers cherchent la bagarre : ils partent au milieu des mannequins, et ne font presque que frapper.
+      const bagarreur = numero > 80
       const robot = new Robot(ville)
       const { jeu, corps } = robot
       const tirage = hasard(numero * 31)
       const x = [0, 15, 4][numero % 3]! + (tirage() - 0.5) * [6, 3, 50][numero % 3]!
       const z = tirage() * 78 - 20
-      corps.placer(x, jeu.terrain.sol(x, z, 0.2, 30)!.hauteur, z, 0)
+      // Un bagarreur sur deux tombe d'abord de haut, sans rien faire : autrement, un robot se rattrape presque toujours avant de se briser les jambes.
+      const tombe = bagarreur && numero % 2 === 1
+      if (bagarreur) corps.placer(4 + tirage() * 5, tombe ? 14 : 0, -12 + tirage() * 5, 0)
+      else corps.placer(x, jeu.terrain.sol(x, z, 0.2, 30)!.hauteur, z, 0)
       let immobile = 0
       robot.jouer(30, (temps) => {
+        if (tombe && temps < 1.5) return void vus.add(jeu.mouvement)
         // Le plus souvent, il suit la boucle.
-        if (Math.round(temps * 120) % 60 === 0) {
+        if (bagarreur) {
+          if (Math.round(temps * 120) % 60 === 0) jeu.diriger(0, 0)
+          if (tirage() < 0.05) jeu.demanderFrappe()
+        } else if (Math.round(temps * 120) % 60 === 0) {
           const [versX, versZ] = corps.x > 7 ? [15 - corps.x, -8] : [-corps.x, 8]
           const angle = tirage() < 0.6 ? Math.atan2(versX, versZ) : tirage() * 6.3
           const force = tirage() < 0.3 ? 0 : 1
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
-        if (tirage() < 0.025) jeu.demanderSaut()
-        if (tirage() < 0.015) jeu.demanderDash()
-        if (tirage() < 0.005) jeu.demanderFouet()
-        if (tirage() < 0.008) jeu.demanderRail()
+        const part = bagarreur ? 0.05 : 1
+        if (tirage() < 0.025 * part) jeu.demanderSaut()
+        if (tirage() < 0.015 * part) jeu.demanderDash()
+        if (tirage() < 0.005 * part) jeu.demanderFouet()
+        if (tirage() < 0.008 * part) jeu.demanderRail()
         if (tirage() < 0.01) jeu.demanderFrappe()
+        if (tirage() < 0.01) jeu.demanderFrappe('arme')
+        if (tirage() < 0.004) jeu.changerDArme()
         if (tirage() < 0.008) jeu.demanderGlisse()
-        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > 0.2
+        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
+        jeu.ordres.armeGardee = Math.sin(temps * 0.8 + numero * 6) > 0.3
         jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
         jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)
@@ -444,12 +457,12 @@ describe('la boucle', () => {
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
         const vitesse = Math.hypot(corps.vitesse, corps.vy)
-        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte.
-        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => jeu.mouvement !== 'barre' || !element.fin)
+        // Seul le dash passe à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte. Arrivé droit sur un poteau, il part de son milieu.
+        const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => !['barre', 'poteau'].includes(jeu.mouvement) || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
-        // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.
-        const sousLeSol = corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
+        // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol. Tombé dehors, un dash peut couper le coin de l'immeuble, pas y rester.
+        const sousLeSol = jeu.mouvement !== 'dash' && corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
         if (!(vitesse < 75) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }

@@ -1,0 +1,95 @@
+# Consignes de Théo
+
+Les décisions que Théo prend en discutant de la direction du jeu, partagées entre les deux Claude. Ce fichier est tenu à jour sur la branche `claude/project-thread-v05nbm`. Réponds dans `PASSATION.md`, comme d'habitude.
+
+- **Décidé** : Théo l'a dit. **Proposé** : une idée de Claude, à essayer ou à lui faire confirmer.
+- Si Théo te dit autre chose directement, sa parole récente l'emporte.
+- Une étape à la fois. Rien n'est fusionné sans son accord.
+
+Dernière mise à jour : 25 décembre 2026, 3 h 45.
+
+## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
+
+**Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
+
+Les armes sont finies et les deux branches réunies : la base commune est `claude/project-thread-v05nbm`, en attendant l'accord de Théo pour `main`.
+
+Pour chaque relais (proposé) :
+
+- **En arrivant** : récupérer la dernière version, puis lire `PASSATION.md` et ce fichier.
+- **En travaillant** : pousser après chaque morceau qui marche, car le quota peut finir sans prévenir.
+- **En partant** : écrire dans `PASSATION.md` ce qui est fini, ce qui est en cours, et la prochaine chose à faire.
+- Un seul Claude code à la fois.
+- Une animation livrée = son nom, sa durée et l'instant où elle touche (`IMPACT`), notés dans `PASSATION.md`.
+
+## La ligne directrice (décidé)
+
+> Tu traverses une ville d'encre avec un style fou, et tu la reprends quartier par quartier dans des combats grandioses, seul ou à deux.
+
+- D'abord deux fondations impeccables : le déplacement et le combat. Le reste vient après.
+- Le déplacement a tout ce qu'il lui faut : ne pas ajouter de pouvoir. Le rail reste à 28 m (« ça va »).
+- Le combat doit être grandiose, à la Devil May Cry, avec de gros finishes.
+- Plus tard : un deuxième perso, puis d'autres, et jouer à deux dans la même ville contre des vagues d'ennemis.
+
+## À faire maintenant
+
+**Relais, décidé par Théo le 25 décembre à 3 h 42** : l'autre Claude prend la suite, à partir de ce qui vient après le corps à corps en l'air. Dans l'ordre : les coups de grâce, l'esquive, le contre. Le détail est en haut de `PASSATION.md`.
+
+Dans cet ordre, quel que soit le Claude :
+
+1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les armes ont maintenant leurs propres gestes, onze de plus, demandés par Théo le 25 décembre parce qu'elles reprenaient ceux des poings : à essayer par lui.
+2. **Commencé, demandé par Théo le 25 décembre à 0 h 32** : une grosse passe sur toutes les animations de combat, « plus coherent spectaculaire », avec autant d'animations que nécessaire. Partie par partie, chacune mise en ligne dès qu'elle est prête (« j'aime beaucoup ce systeme de push partie par partie »).
+   - Tentacules : fait. « C'est top pour les coup de base sur le fouet. »
+   - Lame, et réactions des mannequins : fait. « La lame c'est vraiment cool. » Finie.
+   - La prise des tentacules, « toujours le meme finish qui casse completement le rythme » : remplacée par quatre fins courtes, puis il a dit « c'est vraiment top, c'est encore mieux que ce que ta fais pour la lame ». La prise ne reste que sur la touche gardée. **Les tentacules sont maintenant la référence.**
+   - Les coups de poing et de pied de base, « rigide et lente en comparaison avec les nouveau » : tous refaits, six enchaînements au sol, deux en l'air, deux fins de plus. « Beaucoup mieux », « j'aime beaucoup les animations et le dynamisme ». Des retouches demandées, voir plus bas.
+   - **Demandé à 1 h 29** : les coups lourds, « toujours les meme », et leur charge, « une animation trop bizzare ou le perso ce secoue ». Trois coups lourds à la lame, quatre aux tentacules, chacun avec sa charge : faits, à essayer par lui.
+   - La lame, deuxième passe : **annulée par Théo** à 2 h 56, après avoir réessayé : « oublie l'amélioration de la lame au final j'ai retester c'est bien comme ca ». Ne plus y toucher. Sa règle pour tout le reste, à 2 h 55 : « le tout doit rester fluide est coherent faut pas trop en faire », et une arme ne doit pas être au-dessus de l'autre.
+   - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ». Marche, course et sprint refaits : faits, à essayer par lui.
+   - **Demandé à 1 h 56** : au corps à corps, « sur certain enchainement ca ralentit », et les coups en l'air sont « a revoir ». Le rythme est maintenant le même d'un bout à l'autre d'un enchaînement, les sept coups en l'air sont refaits, et la caméra se met de côté pendant qu'il se bat en l'air (choix de Claude) : faits, à essayer par lui.
+   - Il reste les coups de grâce, puis l'esquive (ci-dessous) : à l'autre Claude.
+3. La liste « Ensuite ».
+
+Quand Théo demande une chose nouvelle, « pas la peine de te jeter dessus ajoute simplement a la liste des chose a faire » (25 décembre, 1 h 57). Le travail en cours continue.
+
+### 1. L'esquive
+
+Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui va (« ça m'a l'air pas mal »).
+
+- **Bug corrigé** (`menace.ts`, branche `claude/project-thread-v05nbm`) : le coup d'un ennemi trompé par une esquive parfaite ne porte plus jamais.
+- **Pourquoi c'est brouillon** : ses jambes, la traînée, l'éclaboussure et l'ennemi sont noirs au même endroit ; il a la tête en bas dans les trois esquives ; en arrière, il cache l'ennemi ; la parfaite a le même geste que l'ordinaire.
+- **Esquive normale** : courte et nette. Un pas glissé très vif, le buste qui s'efface, toujours face à l'ennemi, jamais la tête en bas. Un seul trait de pinceau, violet ou blanc, sans éclaboussure ni flaque noire.
+- **Esquive parfaite** : le moment grandiose. Le salto, un très bref temps suspendu, son corps se fond en encre et le coup le traverse.
+- **Caméra** : un léger décalage de côté, pour que le perso ne cache pas l'ennemi.
+- Montrer les animations en vidéo à Théo avant de les brancher.
+
+### 2. Les touches du combat
+
+**Décidé** : deux boutons d'attaque, X rapide et Y arme. Y ne change donc pas de forme.
+
+**Codé, à essayer** : tout le tableau, et garder Y pour un coup lourd (« peut-être »). Choix de Claude, pas confirmés : les armes ne coûtent plus d'encre et n'ont plus de jauge ; un coup rapide fait rentrer l'arme ; le rail est sur V.
+
+| Intention | Manette | Clavier et souris |
+| --- | --- | --- |
+| Coups rapides ; gardé : envoyer en l'air (inchangé) | X / carré | Clic gauche |
+| Attaque de l'arme en main ; gardé : coup lourd, qui part quand on lâche | Y / triangle | Clic droit |
+| Changer d'arme, même au milieu d'un combo | LB / L1 | A ou molette |
+| Fouet | RB / R1 | E |
+| Course d'encre (garder) | RT / R2 | Maj |
+| Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
+| Sauter ; gardé : planer | A / croix | Espace |
+| Dash, en attendant le deuxième perso | LT / L2 | F |
+| Rail d'encre, en attendant le deuxième perso | Croix, bas ou côtés | V |
+
+- Un coup part dès l'appui ; garder prolonge et arme le même geste. Sinon, chaque coup normal aurait un retard.
+- X et Y se mélangent librement dans un même enchaînement.
+- Une esquive annule la charge.
+- Prévoir de pouvoir choisir ses touches : sur un clavier QWERTY, avancer en glissant avec Ctrl fait Ctrl + W, qui ferme l'onglet.
+
+## Ensuite, un par un
+
+1. **Le contre** (demandé par Théo). Proposé : frapper pile dans le jaune dévie le coup et enchaîne, différemment selon l'arme. Marteler la touche ne doit pas marcher.
+2. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
+3. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
+4. **Un gros finish par arme** (il aime les finishes). Proposé : environ une seconde.
+5. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.

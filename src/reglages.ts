@@ -157,15 +157,27 @@ export const FICHES = {
       portee: fiche('Portée des coups', 8, [2, 20, 0.5], 'm', 'Il file jusqu’à un adversaire à cette distance.'),
       elan: fiche('Vitesse pour l’atteindre', 24, [8, 60, 1], 'm/s', 'Plus haut : il est sur lui plus vite.'),
       garde: fiche('Temps pour l’envoyer en l’air', 0.2, [0.1, 0.6, 0.01], 's', 'Touche gardée au moins ce temps-là.'),
+      lourd: fiche('Temps pour le coup lourd', 0.32, [0.1, 1, 0.01], 's', 'Touche de l’arme gardée au moins ce temps-là.'),
+      charge: fiche('Temps pour le charger à fond', 0.55, [0.1, 2, 0.05], 's', 'Toujours gardée : aucune garde ne l’arrête plus.'),
       suspension: fiche('Temps en l’air', 1.1, [0.3, 4, 0.1], 's', 'Avant qu’un adversaire soulevé retombe. Chaque coup le remet à zéro.'),
       arret: fiche('Arrêt à l’impact', 100, [0, 300, 5], '%', 'Plus haut : on sent plus le choc. À 0 : aucun.'),
+      ralenti: fiche('Coup de grâce : ralenti', 100, [0, 300, 10], '%', 'Un court instant, quand un coup en achève un. À 0 : aucun.'),
+      zoom: fiche('Coup de grâce : caméra', 100, [0, 200, 10], '%', 'De combien elle se rapproche. À 0 : elle ne bouge pas.'),
+      eclair: fiche('Coup de grâce : éclair', 100, [0, 100, 10], '%', 'L’image qui claque en noir et blanc. À 0 : aucun éclair.'),
       secousse: fiche('Secousse de l’image', 100, [0, 300, 5], '%', 'À chaque coup qui touche.'),
       fouet: fiche('Fouet : portée sur eux', 16, [4, 40, 1], 'm', 'Pour en ramener un devant toi.'),
       attaque: fiche('Temps entre deux attaques', 1.8, [0, 8, 0.1], 's', 'Une fois frappés, ils se défendent. À 0 : jamais.'),
       signe: fiche('Temps pour réagir', 0.75, [0.3, 2, 0.05], 's', 'Entre le signe et le coup.'),
+      parade: fiche('Ils se couvrent', 25, [0, 100, 5], '%', 'Une fois frappés. Le coup gardé ouvre leur garde.'),
       esquive: fiche('Longueur de l’esquive', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou B, près d’un adversaire.'),
       parfaite: fiche('Esquive parfaite', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup : l’adversaire en reste sonné.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
+    },
+  },
+  formes: {
+    titre: 'Armes',
+    fiches: {
+      duree: fiche('Arme dehors', 6, [0, 60, 1], 's', 'Après son dernier coup d’arme, elle rentre. À 0 : elle reste dehors.'),
     },
   },
   camera: {
@@ -212,7 +224,6 @@ export const FICHES = {
     fiches: {
       volume: fiche('Volume', 70, [0, 100, 5], '%', 'Tous les bruitages. M coupe ou remet le son.'),
       pas: fiche('Bruit des pas', 100, [0, 200, 5], '%', 'Plus il court vite, plus ils claquent.'),
-      vent: fiche('Vent', 100, [0, 200, 5], '%', 'Il monte avec la vitesse.'),
     },
   },
   temps: {
