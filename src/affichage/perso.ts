@@ -40,6 +40,8 @@ export const SANS_ENCRE = -0.3
 const fondu = () => ({
   uNoirceur: { value: 0 },
   uVide: { value: 0 },
+  /** Son encre est violette, plutôt que noire. */
+  uVive: { value: 0 },
   uSens: { value: new THREE.Vector3(0, 0, 1) },
   /** Le cœur de sa masse d'encre, à quel point il s'y est fondu, et la hauteur de ses pieds. */
   uMasse: { value: new THREE.Vector4(0, 0, 0, 0) },

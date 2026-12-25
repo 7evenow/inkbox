@@ -53,6 +53,8 @@ export const TOUCHE = 0.65
 export const SE_REPREND = 0.5
 /** Il s'élance à la fin de sa préparation, pendant ce temps, sur cette distance au plus, et vise à cette distance du perso. */
 const [ELAN, BOND, ALLONGE] = [0.15, 3.4, 1.2]
+/** Trompé, il vise plus près : son poing traverse le perso. Lui aussi peut alors lui passer au travers, pendant ce temps après le coup. En mètres et en secondes. */
+const [AU_TRAVERS, LE_TRAVERSE] = [0.8, 0.4]
 /** Trompé par une esquive parfaite, il titube pendant ce temps. */
 const TITUBE = 1.8
 /** Combien de temps il reste ainsi, sans rien d'autre pour l'en sortir. */
@@ -126,6 +128,8 @@ export class Mannequin {
   pares = 0
   /** Le perso a esquivé au dernier moment : son coup va l'emporter. */
   trompe = false
+  /** Le perso a esquivé : il frappe là où il était. */
+  perdu = false
   /** Un coup part vers lui : il lui fait face. */
   vise = false
   /** Tenu au bout d'un tentacule, il se couche en arrière de cet angle, en radians. */
@@ -173,7 +177,7 @@ export class Mannequin {
   attaquer(prepare: number): void {
     this.prepare = prepare
     this.attaque++
-    this.trompe = false
+    this.trompe = this.perdu = false
     this.passer('attaque')
   }
 
@@ -203,7 +207,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, contreUnMur: false, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
@@ -367,12 +371,13 @@ export class Mannequin {
   private frapper(perso: Vis, dt: number): void {
     const { depuis, prepare } = this
     if (depuis < prepare - ELAN) {
+      this.vx = this.vz = 0
+      if (this.perdu) return
       this.regarder(perso, dt, PIVOT)
       const loin = Math.hypot(perso.x - this.x, perso.z - this.z)
-      const vite = borner(loin - ALLONGE, 0, BOND) / ELAN
+      const vite = borner(loin - (this.trompe ? AU_TRAVERS : ALLONGE), 0, BOND) / ELAN
       this.elanX = Math.sin(this.cap) * vite
       this.elanZ = Math.cos(this.cap) * vite
-      this.vx = this.vz = 0
     } else if (depuis < prepare) {
       this.vx = this.elanX
       this.vz = this.elanZ
@@ -396,7 +401,7 @@ export class Mannequin {
   private laisserPasser({ x, y, z }: Vis): void {
     const [ex, ez] = [this.x - x, this.z - z]
     const loin = Math.hypot(ex, ez)
-    if (this.vise || loin >= LARGEUR || Math.abs(y - this.y) > HAUTEUR) return
+    if (this.vise || (this.etat === 'sonné' && this.depuis < LE_TRAVERSE) || loin >= LARGEUR || Math.abs(y - this.y) > HAUTEUR) return
     const [dx, dz] = loin > 0.01 ? [ex / loin, ez / loin] : [1, 0]
     this.x = x + dx * LARGEUR
     this.z = z + dz * LARGEUR

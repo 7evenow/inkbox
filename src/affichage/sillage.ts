@@ -5,6 +5,8 @@ import { Ruban } from './ruban'
 
 /** L'encre reste dans l'air ce temps-là derrière un coup, en secondes. */
 const DUREE = 0.16
+/** Noir, clair et bordé d'encre, ou sans aucun noir. */
+export type Ton = 0 | 1 | 2
 /** Places retenues, et tranches de pinceau entre deux places : la courbe reste ronde même quand le coup est très rapide. */
 const [PLACES, ENTRE] = [24, 5]
 /** Dessins par seconde, comme le reste de son encre. */
@@ -18,7 +20,7 @@ export class Sillage {
   private places: { ou: THREE.Vector3; cote: THREE.Vector3; large: number; loin: number; age: number }[] = []
   private temps = 0
 
-  constructor(rendu: Rendu) {
+  constructor(rendu: Rendu, private readonly duree = DUREE) {
     this.ruban = new Ruban(rendu, PLACES * ENTRE, this.uniformes, false)
   }
 
@@ -29,14 +31,14 @@ export class Sillage {
 
   /**
    * `bout` : ce qui frappe, ou `null` quand le coup est fini. `long` : la direction du membre, en travers du trait. `large` : la largeur du trait, de 0 à 1.
-   * `clair` : un trait de papier. Noir, celui d'un poing se perdrait sur l'autre, qui est noir aussi.
+   * `ton` : à 1, un trait de papier. Noir, celui d'un poing se perdrait sur l'autre, qui est noir aussi.
    */
-  avancer(bout: THREE.Vector3 | null, long: THREE.Vector3, large: number, dt: number, clair = false): void {
+  avancer(bout: THREE.Vector3 | null, long: THREE.Vector3, large: number, dt: number, ton: Ton = 0): void {
     this.temps += dt
-    if (bout) this.uniformes.uClair.value = clair ? 1 : 0
+    if (bout) this.uniformes.uClair.value = ton
     this.uniformes.uImage.value = Math.floor(this.temps * CADENCE)
     for (const place of this.places) place.age += dt
-    this.places = this.places.filter(({ age }) => age < DUREE).slice(-PLACES + 1)
+    this.places = this.places.filter(({ age }) => age < this.duree).slice(-PLACES + 1)
     const dernier = this.places[this.places.length - 1]
     if (bout && dt > 0) {
       const ecart = dernier ? dernier.ou.distanceTo(bout) : 0
@@ -50,6 +52,8 @@ export class Sillage {
     if (places.length < 3) return this.ruban.montrer(0)
     let tranche = 0
     const total = (places.length - 1) * ENTRE
+    // Celui d'une esquive s'effile en entier une fois le pas fini, au lieu de laisser un morceau derrière lui.
+    const reste = this.uniformes.uClair.value === 2 ? 1 - palier(0, this.duree * 0.8, places[places.length - 1]!.age) : 1
     for (let n = 0; n < places.length - 1; n++) {
       const [a, b, c, d] = [places[Math.max(0, n - 1)]!, places[n]!, places[n + 1]!, places[Math.min(places.length - 1, n + 2)]!]
       for (let i = 0; i < ENTRE; i++) {
@@ -58,7 +62,7 @@ export class Sillage {
         courbe(MILIEU, a.ou, b.ou, c.ou, d.ou, t)
         COTE.lerpVectors(b.cote, c.cote, t)
         // En pointe au départ, plein vers le coup : le geste se lit d'un regard.
-        const force = b.large * palier(0, 0.75, place) * (1 - 0.35 * palier(0.9, 1, place))
+        const force = reste * b.large * palier(0, 0.75, place) * (1 - 0.35 * palier(0.9, 1, place))
         this.ruban.poser(tranche++, MILIEU, COTE, b.loin + (c.loin - b.loin) * t, force, 0.75 * (1 - place) ** 1.5)
       }
     }

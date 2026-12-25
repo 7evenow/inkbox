@@ -44,8 +44,6 @@ const SOUS_SES_PIEDS = 0.8
 /** Sa lame laisse un trait au moins aussi large. Ces coups-là s'enfoncent dans le sol. */
 const LARGE_COMME_LA_LAME = 1.8
 const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
-/** Pendant une esquive, son pied laisse un trait entre ces deux moments, de cette largeur. */
-const [ESQUIVE, LARGE] = [[0.12, 0.8], 0.55]
 
 /** À l'image, un coup : le membre qui frappe, de quand à quand il laisse son trait, la largeur du trait, et la direction du choc (à sa gauche, vers le haut, devant). */
 interface Dessin {
@@ -174,12 +172,6 @@ export class EffetDesCoups {
         camera.secouer(1)
         break
       }
-      case 'esquive':
-        // Il pousse sur le sol : son encre y gicle. Au bon moment, elle éclate tout autour de lui.
-        this.gouttes.tacher([x, y + 0.02, z], EN_L_AIR, evenement.parfaite ? 14 : 7, evenement.parfaite ? 0.7 : 0.35)
-        this.gouttes.eclater([x, y + 0.1, z], EN_L_AIR, evenement.parfaite ? 4 : 2, evenement.parfaite ? 18 : 8, y)
-        if (evenement.parfaite) this.jaillir(OU.set(x, y + 0.02, z), EN_HAUT, 0.7)
-        break
       case 'touché':
         this.choc = evenement
         camera.secouer(evenement.fort ? 1 : 0.4)
@@ -279,7 +271,6 @@ export class EffetDesCoups {
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
-    if (mouvement === 'esquive') return this.peindreLEsquive(vue, dt)
     const frappe = ['coup', 'lasso', 'écrasement'].includes(mouvement)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     if (frappe && (membre === 'pied' || membre === 'genou')) this.jambes.couvrir(SUR_LA_JAMBE)
@@ -289,20 +280,7 @@ export class EffetDesCoups {
       const trace = sert && place > debut && place < fin
       const enLame = trace && this.suivre(nom, main) && vue.forme === 'lame'
       if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
-      this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame)
-    }
-  }
-
-  /** Ses mains et ses jambes se couvrent d'encre, et un pied dessine toute sa figure. */
-  private peindreLEsquive({ placeDEsquive: place, esquive: { miroir } }: Vue, dt: number): void {
-    this.manches.couvrir('G', SUR_LE_BRAS)
-    this.manches.couvrir('D', SUR_LE_BRAS)
-    this.jambes.couvrir(SUR_LA_JAMBE)
-    const pied = miroir ? 'D' : 'G'
-    for (const main of MAINS) {
-      const trace = main === pied && place > ESQUIVE[0]! && place < ESQUIVE[1]!
-      if (trace) this.prendre('pied', pied)
-      this.sillages[main].avancer(trace ? BOUT : null, LONG, LARGE, dt)
+      this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame ? 1 : 0)
     }
   }
 

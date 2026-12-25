@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EN_LAIR, FINS, SUITES } from '../src/simulation/combat/coups'
+import { PARFAITE, TRAVERSE } from '../src/simulation/combat/esquive'
 import type { Element } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
 import { calme, face, noms, rythme, seul, soulever, taper } from './combattre'
@@ -304,7 +305,7 @@ describe('la défense', () => {
     ['en arrière', 0, 0],
     ['à gauche', 1, 0],
     ['à droite', -1, 0],
-    ['par-dessus lui', 0, 1],
+    ['dans son dos', 0, 1],
   ])('esquive %s : rien ne le touche', (_, x, z) => {
     const robot = face([[2]])
     provoquer(robot)
@@ -323,6 +324,44 @@ describe('la défense', () => {
     expect(Math.hypot(robot.corps.x - depart.x, robot.corps.z - depart.z)).toBeGreaterThan(2)
     // Passé derrière lui, il lui refait face.
     if (z > 0) expect(Math.sin(robot.corps.cap - lui.cap)).toBeCloseTo(0, 0)
+  })
+
+  it('l’esquive ordinaire est brève, il ne le quitte pas des yeux, et l’autre frappe là où il était', () => {
+    for (const [x, z] of [[0, 0], [1, 0], [-1, 0], [0, 1]] as const) {
+      const robot = face([[2]])
+      provoquer(robot)
+      const lui = seul(robot)
+      robot.jusqua(() => lui.avantLeCoup < 0.45, 2)
+      robot.jeu.diriger(x, z)
+      robot.jeu.demanderGlisse()
+      robot.pas()
+      expect(robot.jeu.combat.esquive.parfaite).toBe(false)
+      robot.jeu.diriger(0, 0)
+      let ecart = 0
+      const duree = robot.jusqua(() => {
+        // Le temps de se retourner quand il passe dans son dos.
+        if (z === 0) ecart = Math.max(ecart, Math.abs(Math.sin(robot.corps.cap - Math.atan2(lui.x - robot.corps.x, lui.z - robot.corps.z))))
+        return robot.jeu.mouvement !== 'esquive'
+      }, 1)
+      expect(duree).toBeLessThan(0.52)
+      expect(ecart).toBeLessThan(0.3)
+      robot.jusqua(() => lui.etat === 'garde', 1.5)
+      expect(robot.jeu.relever().some((vu) => vu.nom === 'touché' || (vu.nom === 'attaque' && vu.touche))).toBe(false)
+    }
+  })
+
+  it('dans l’esquive parfaite, le coup le traverse toujours au même moment du salto', () => {
+    for (const quand of [0.32, 0.25, 0.15, 0.05]) {
+      const robot = face([[2]])
+      provoquer(robot)
+      const lui = seul(robot)
+      robot.jusqua(() => lui.avantLeCoup <= quand, 2)
+      robot.jeu.demanderGlisse()
+      robot.jusqua(() => robot.jeu.relever().some(({ nom }) => nom === 'attaque'), 1)
+      expect(robot.jeu.combat.esquive.place * PARFAITE).toBeCloseTo(TRAVERSE, 1)
+      // Il est encore là où le poing passe.
+      expect(Math.hypot(robot.corps.x - lui.x, robot.corps.z - lui.z)).toBeLessThan(1.5)
+    }
   })
 
   it('après une esquive parfaite, le coup de celui qu’il a trompé ne porte jamais', () => {

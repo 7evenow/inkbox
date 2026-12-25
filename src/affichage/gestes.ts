@@ -80,8 +80,13 @@ const EN_PLANANT = 'Planer'
 const [FONDU_DE_COUP, RETOUR_AU_CALME, SANS_FONDU] = [0.1, 0.2, 0]
 /** Il se jette vers sa cible, puis se redresse pour frapper : ce fondu-là, en secondes. */
 const SE_REDRESSE = 0.045
-/** Ses esquives : sur le côté, l'animation part à sa gauche. Et le geste quand un coup le touche. */
-const ESQUIVES: Record<GenreDEsquive, string> = { cote: 'Esquive', arriere: 'Esquive arriere', avant: 'Esquive avant' }
+/** Ses esquives, l'ordinaire et la parfaite : l'animation part à sa gauche. Et le geste quand un coup le touche. */
+const ESQUIVES: Record<GenreDEsquive, readonly [string, string]> = {
+  cote: ['Esquive', 'Parfaite'],
+  arriere: ['Esquive arriere', 'Parfaite arriere'],
+  avant: ['Esquive avant', 'Parfaite avant'],
+}
+const quelleEsquive = ({ genre, miroir, parfaite }: Vue['esquive']): string => cote(ESQUIVES[genre][parfaite ? 1 : 0], miroir)
 const TOUCHE = 'Encaisse'
 /** Les mouvements du combat : l'animation y fait tout, son élan ne le penche pas. */
 const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
@@ -186,7 +191,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES), cote(ESQUIVES.cote, true), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
@@ -326,7 +331,7 @@ export class Gestes {
     else if (vue.mouvement === 'coup') this.frapper(vue)
     else if (vue.mouvement === 'écrasement' && vue.frappe.retenu) this.tenirLeGeste(vue.frappe.retenu, vue.frappe.charge / RETENU)
     else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
-    else if (vue.mouvement === 'esquive') this.tenirLeGeste(cote(ESQUIVES[vue.esquive.genre], vue.esquive.miroir), vue.placeDEsquive)
+    else if (vue.mouvement === 'esquive') this.tenirLeGeste(quelleEsquive(vue.esquive), vue.placeDEsquive)
     else if (vue.mouvement === 'encaisser') this.tenirLeGeste(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))
     else if (enParkour) this.suivreLeParkour()
     else if (vue.mouvement === 'rail') this.tenirLaPose(cote(SUR_LE_RAIL, this.droitier), 0.6, dt)

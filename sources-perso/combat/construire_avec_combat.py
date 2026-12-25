@@ -14,6 +14,7 @@ import animations  # noqa: E402
 import animations_air  # noqa: E402
 import animations_combat  # noqa: E402
 import animations_coups  # noqa: E402
+import animations_esquive  # noqa: E402
 import animations_formes  # noqa: E402
 import animations_lame  # noqa: E402
 import animations_lourds  # noqa: E402
@@ -28,6 +29,7 @@ import construire_perso  # noqa: E402
 animations_parkour.installer(animations)
 animations_pouvoirs.installer(animations)
 animations_combat.installer(animations)
+animations_esquive.installer(animations)
 animations_coups.installer(animations)
 animations_poings.installer(animations)
 animations_air.installer(animations)

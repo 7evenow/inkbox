@@ -232,7 +232,7 @@ export class Vue {
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
     this.placeDEsquive = melanger(esquive === this.avantEsquive ? this.avantPlaceDEsquive : 0, esquive.place, part)
-    const quelquUn = menace.reste < Infinity && !intouchable ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
+    const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))

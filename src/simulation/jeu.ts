@@ -85,8 +85,8 @@ export type Evenement =
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
   | { nom: 'menace' }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
-  /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné. */
-  | { nom: 'esquive'; parfaite: boolean }
+  /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné, et là où son coup va passer. */
+  | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }

@@ -81,6 +81,8 @@ const [DE_PROFIL, SE_RAPPROCHE] = [0.85, 1.2]
 const [VA_DE_COTE, EN_REVIENT] = [6, 2.6]
 /** Elle y reste encore ce temps après le dernier coup, en secondes. */
 const A_SUIVRE = 0.35
+/** Quand il esquive, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite, un peu plus. */
+const ESQUIVE_DE_BIAIS = { ordinaire: 0.6, parfaite: 0.9 }
 
 /** Pour un coup de grâce, elle se rapproche de cette part, resserre le champ de cet angle, et se tourne vers le choc de cette part. */
 const [SE_COLLE, RESSERRE, VERS_LE_CHOC] = [0.3, 7, 0.35]
@@ -131,6 +133,8 @@ export class Camera {
   private deCote = 0
   private readonly profil = new Ressort()
   private duel = 0
+  /** Il se bat en l'air, plutôt qu'il n'esquive. */
+  private enLAir = false
   /** De 0 à 1 : à quel point elle fait de la place à un grand coup. */
   private grand = 0
   /** De 0 à 1 : à quel point elle est venue voir un coup de grâce, et où il a touché. */
@@ -307,14 +311,18 @@ export class Camera {
     this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
-  /** Il se bat en l'air : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure ce duel. */
-  private passerDeCote({ mouvement, frappe, auSol, mannequins, x, z }: Vue, dt: number): boolean {
+  /** Il se bat en l'air, ou esquive : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure un duel en l'air. */
+  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, x, z }: Vue, dt: number): boolean {
     const cible = mannequins[frappe.cible]
-    const duel = mouvement === 'coup' && !auSol && cible !== undefined && cible.etat === 'suspendu'
-    if (duel && this.duel === 0) this.deCote = this.sEcarter(cible.x - x, cible.z - z, DE_PROFIL)
-    this.duel = duel ? A_SUIVRE : Math.max(0, this.duel - dt)
+    const enLAir = mouvement === 'coup' && !auSol && cible?.etat === 'suspendu'
+    const lui = enLAir ? cible : mouvement === 'esquive' ? esquive.lui : null
+    if (lui && (this.duel === 0 || enLAir !== this.enLAir)) {
+      this.deCote = this.sEcarter(lui.x - x, lui.z - z, enLAir ? DE_PROFIL : ESQUIVE_DE_BIAIS[esquive.parfaite ? 'parfaite' : 'ordinaire'])
+      this.enLAir = enLAir
+    }
+    this.duel = lui ? A_SUIVRE : Math.max(0, this.duel - dt)
     this.profil.avancer(this.duel > 0 ? this.deCote : 0, this.duel > 0 ? VA_DE_COTE : EN_REVIENT, dt)
-    return this.duel > 0
+    return this.duel > 0 && this.enLAir
   }
 
   /** De combien tourner autour de lui pour que cette ligne-là soit vue au moins de cet angle, par le plus court. */

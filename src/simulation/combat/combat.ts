@@ -16,8 +16,8 @@ const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
 /** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
 const [TORSE, ECART_MAX] = [1, 5]
-/** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, ou qu'il vient de tromper, comme plus près. */
-const [DE_TRAVERS, LE_MEME, SONNE] = [3, 3, 5]
+/** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, comme plus près. Celui qui est sans défense passe avant tous les autres. */
+const [DE_TRAVERS, LE_MEME, SONNE] = [3, 3, 14]
 /** Il pousse le manche ailleurs : ceux qui sont à plus que cet angle ne l'intéressent pas, sauf s'ils sont contre lui. */
 const [AILLEURS, CONTRE_LUI] = [1.1, 1.6]
 /** L'écart que deux mannequins gardent entre eux, en mètres. */

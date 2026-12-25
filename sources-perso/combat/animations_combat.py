@@ -1,4 +1,4 @@
-"""Animations du combat : la garde, un coup de grâce, celui qui envoie en l'air, ceux qu'on encaisse, et l'esquive. Les coups de base sont dans animations_poings.py, ceux en l'air dans animations_air.py.
+"""Animations du combat : la garde, un coup de grâce, celui qui envoie en l'air, et ceux qu'on encaisse. L'esquive est dans animations_esquive.py, les coups de base dans animations_poings.py, ceux en l'air dans animations_air.py.
 
 Mêmes poses clés et mêmes réglages que animations_parkour.py : le jeu porte le corps, et le tourne vers sa cible.
 Chaque coup a quatre temps : il s'arme, il touche (IMPACT), il va un peu trop loin, puis il revient en garde.
@@ -128,41 +128,6 @@ def clips():
         (.25, plus(vague, depl=[0, 34, -14], bassin=[8, 0, 0], torse=[10, 0, 0], tete=[16, 0, 0], brasG=[-18, 0, 0], brasD=[-16, 0, 0])),
         (.5, plus(vague, depl=[-34, 0, 0], bassin=[0, -7, -6], torse=[0, -8, -8], tete=[0, -16, -10], brasG=[6, -4, 0], brasD=[4, 16, 0])),
         (.75, plus(vague, depl=[0, -30, 8], bassin=[-12, 0, 0], dos=[-10, 0, 0], torse=[-16, 0, 0], tete=[-26, 0, 0], brasG=[20, 6, 0], brasD=[18, 6, 0]))], True, 1)
-
-    # ---------------------------------------------------------------- l'esquive : le jeu le déplace, il tourne autour de ses hanches
-    # Vers sa gauche : une roue sans les mains. Le jeu a le miroir.
-    ajout("Esquive", .54, [
-        (0, garde),
-        (.13, pose(depl=[70, 0, -186], bassin=[18, 22, -10], dos=[8, 10, 0], torse=[10, 14, 10], tete=[-24, -20, 10], poing=.6, pasG=[120, 40, 68], planteG=[0, 26, 0], pasD=[110, -60, 84], planteD=[10, 24, 0],
-                   brasG=[-20, 70, 0], coudeG=40, brasD=[-60, 60, 0], coudeD=50)),
-        (.3, pose(LIBRE, depl=[60, 0, 128], bassin=[10, 104, 0], dos=[4, 14, 0], torse=[4, 16, 0], tete=[-14, 10, 0], poing=.3, brasG=[-50, 36, 0], coudeG=70, brasD=[-70, 30, 0], coudeD=64,
-                  cuisseG=[-20, 34, 0], genouG=14, piedG=[40], cuisseD=[8, 74, 0], genouD=6, piedD=[42])),
-        (.5, pose(LIBRE, depl=[20, 0, 220], bassin=[14, 204, 0], dos=[8, 8, 0], torse=[10, 10, 0], tete=[-20, 6, 0], poing=.4, brasG=[-64, 20, 0], coudeG=92, brasD=[-56, 26, 0], coudeD=86,
-                  cuisseG=[-50, 62, 0], genouG=46, piedG=[36], cuisseD=[-24, 48, 0], genouD=38, piedD=[36])),
-        (.7, pose(LIBRE, depl=[0, 0, 110], bassin=[14, 308, 0], dos=[6], torse=[8], tete=[-16, -6, 0], poing=.5, brasG=[-40, 64, 0], coudeG=40, brasD=[-20, 80, 0], coudeD=26,
-                  cuisseG=[-46, 26, 0], genouG=52, piedG=[14], cuisseD=[-30, 40, 0], genouD=60, piedD=[20])),
-        (.83, pose(garde, depl=[-26, 0, -186], bassin=[24, 356, -16], dos=[10, -4, 0], torse=[14, -6, -10], tete=[-30, 4, 26], poing=.7, brasG=[-30, 60, 0], coudeG=40, brasD=[10, 62, 0], coudeD=36,
-                   pasG=[96, 96, 68], pasD=[116, -110, 72])),
-        (1, plus(garde, bassin=[0, 360, 0]))], vent=8)
-    # En arrière : il se jette sur ses mains, et ses jambes passent par-dessus
-    ajout("Esquive arriere", .6, [
-        (0, garde),
-        (.13, pose(depl=[0, -60, -190], bassin=[20, 0, 0], dos=[14], torse=[16], tete=[-26], poing=.2, pasG=[76, 60, 68], pasD=[78, -20, 68], bras=[56, 14, 0], coude=10)),
-        (.29, pose(LIBRE, depl=[0, -40, 40], bassin=[-74, 0, 0], dos=[-18], torse=[-22], tete=[-34], poing=-.2, bras=[-168, 12, 0], coude=8, epaule=[0, 18], cuisseG=[14, 6, 0], genouG=14, cuisseD=[22, 8, 0], genouD=20, pied=[48])),
-        (.47, pose(LIBRE, depl=[0, 0, 128], bassin=[-172, 0, 0], dos=[-12], torse=[-14], tete=[-30], poing=-.4, bras=[-176, 8, 0], coude=6, epaule=[0, 22], cuisseG=[-14, 10, 0], genouG=22, cuisseD=[16, 12, 0], genouD=30, pied=[46])),
-        (.66, pose(LIBRE, depl=[0, 0, 88], bassin=[-272, 0, 0], dos=[10], torse=[14], tete=[-10], poing=0, bras=[-150, 22, 0], coude=16, cuisseG=[-74, 10, 0], genouG=34, cuisseD=[-60, 12, 0], genouD=46, pied=[20])),
-        (.82, pose(garde, depl=[0, 24, -196], bassin=[-326, 0, -8], dos=[14], torse=[14, 0, -6], tete=[-36, 0, 16], poing=.4, brasG=[-60, 44, 0], coudeG=30, brasD=[-30, 60, 0], coudeD=34, pasG=[84, 110, 68], pasD=[96, -90, 74])),
-        (1, plus(garde, bassin=[-360, 0, 0]))], vent=8)
-    # En avant : les mains sur les épaules de l'autre, il passe par-dessus la tête en bas
-    ajout("Esquive avant", .68, [
-        (0, garde),
-        (.12, pose(depl=[0, 40, -176], bassin=[26, 0, 0], dos=[12], torse=[14], tete=[-40], poing=.1, pasG=[74, 110, 68], pasD=[78, -90, 92], planteD=[34, 10, 0], bras=[40, 20, 0], coude=24)),
-        (.27, pose(LIBRE, depl=[0, 20, 20], bassin=[66, 0, 0], dos=[4], torse=[4], tete=[-40], poing=-.3, bras=[-150, 10, 0], coude=14, cuisseG=[26, 8, 0], genouG=18, cuisseD=[8, 8, 0], genouD=46, pied=[46])),
-        (.43, pose(LIBRE, depl=[0, 0, 40], bassin=[162, 0, 0], dos=[-8], torse=[-10], tete=[-26], poing=-.4, bras=[-172, 12, 0], coude=8, epaule=[0, 20], cuisseG=[-20, 40, 0], genouG=12, cuisseD=[-12, 44, 0], genouD=14, pied=[46])),
-        (.6, pose(LIBRE, depl=[0, 0, 40], bassin=[262, 0, 0], dos=[14], torse=[16], tete=[10], poing=.2, bras=[-70, 44, 0], coude=40, cuisseG=[-88, 14, 0], genouG=84, cuisseD=[-78, 14, 0], genouD=94, pied=[28])),
-        (.74, pose(LIBRE, depl=[0, 0, 20], bassin=[334, 0, 0], dos=[6], torse=[6], tete=[-14], poing=.3, brasG=[-40, 72, 0], brasD=[-20, 80, 0], coude=24, cuisseG=[-42, 12, 0], genouG=44, cuisseD=[-20, 12, 0], genouD=50, pied=[18])),
-        (.85, pose(garde, depl=[0, 10, -190], bassin=[384, 0, -10], dos=[10], torse=[12, 0, -8], tete=[-34, 0, 22], poing=.6, brasG=[-30, 60, 0], coudeG=36, brasD=[6, 64, 0], coudeD=34)),
-        (1, plus(garde, bassin=[360, 0, 0]))], vent=8)
     return C
 
 
