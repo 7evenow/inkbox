@@ -101,6 +101,8 @@ export type Evenement =
   | { nom: 'sol fendu' }
   /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
   | { nom: 'onde arrêtée'; x: number; y: number; z: number; nx: number; nz: number }
+  /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
+  | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
   | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
   /** Celui que sa lame avait traversé s'ouvre enfin. */

@@ -155,6 +155,11 @@ export class Combat {
     for (const mannequin of this.mannequins) mannequin.revenir()
   }
 
+  /** Il vient d'en achever un, à cet endroit. */
+  achever(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, arret: number): void {
+    jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every(({ fini }) => fini) })
+  }
+
   avancer(jeu: Jeu, dt: number): void {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
@@ -170,6 +175,9 @@ export class Combat {
       }
       if (mannequin.ouvre) jeu.signaler({ nom: 'mannequin ouvert', x: mannequin.x, y: mannequin.y + TORSE, z: mannequin.z })
     })
+    // Sa lame peut en ouvrir plusieurs au même instant : un seul coup de grâce.
+    const ouvert = this.mannequins.find(({ ouvre }) => ouvre)
+    if (ouvert) this.achever(jeu, ouvert, ouvert.arret)
     this.ondes.avancer(jeu, dt)
     this.bousculer(jeu)
     this.ecarter()
@@ -186,6 +194,8 @@ export class Combat {
         if (!autre.surSesPieds || loin > HEURTE || Math.abs(ey) > TORSE * 1.5) continue
         const [dx, dz] = loin > 0.01 ? [ex / loin, ez / loin] : [Math.sin(lance.cap), Math.cos(lance.cap)]
         autre.recevoir(EMPORTE, dx, dz, ARRET, 0)
+        if (lance.jete) this.achever(jeu, autre, ARRET)
+        lance.jete = false
         autre.lance = true
         lance.arret = ARRET
         lance.vx *= 0.5

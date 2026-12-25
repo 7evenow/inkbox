@@ -191,6 +191,11 @@ export class Son {
         atelier.note({ de: 180, vers: 34, duree: 0.34, force: 0.6 })
         atelier.souffle({ de: 1700, vers: 300, duree: 0.42, force: 0.8, finesse: 0.8, retard: 0.04 })
         break
+      case 'coup de grâce':
+        // Sous le bruit du coup, un grondement qui descend et l'air qu'on aspire. Pour le dernier, plus long.
+        atelier.note({ de: 96, vers: 27, duree: evenement.dernier ? 0.8 : 0.4, force: evenement.dernier ? 0.6 : 0.36, retard: 0.02 })
+        atelier.souffle({ de: 1400, vers: 160, duree: evenement.dernier ? 0.7 : 0.34, force: 0.45, finesse: 0.7, retard: 0.05 })
+        break
       case 'mannequin heurté':
         atelier.note({ de: 190, vers: 44, duree: 0.2, force: 0.5 })
         atelier.souffle({ de: 2400, vers: 420, duree: 0.2, force: 0.9, finesse: 0.7 })

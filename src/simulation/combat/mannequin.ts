@@ -119,6 +119,8 @@ export class Mannequin {
   contreUnMur = false
   /** Lancé au bout du fouet : ceux qu'il heurte partent avec lui. */
   lance = false
+  /** C'est le perso qui vient de le jeter : il n'a encore heurté personne. */
+  jete = false
   /** Temps depuis le dernier coup paré, et combien il en a paré depuis qu'il se couvre. */
   depuisPare = Infinity
   pares = 0
@@ -146,6 +148,11 @@ export class Mannequin {
 
   get surSesPieds(): boolean {
     return ['garde', 'encaisse', 'attaque', 'couvert', 'ouvert', 'sonné', 'saisi'].includes(this.etat)
+  }
+
+  /** Il ne se relèvera pas : il éclate, ou il a déjà éclaté. */
+  get fini(): boolean {
+    return ['projeté', 'fauché', 'plaqué', 'écrasé', 'défait', 'revient'].includes(this.etat)
   }
 
   /** Le prochain coup peut le finir. */
@@ -196,7 +203,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, contreUnMur: false, lance: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, contreUnMur: false, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
@@ -228,7 +235,7 @@ export class Mannequin {
 
   /** Le fouet le lâche à toute vitesse. */
   lancer(vx: number, vy: number, vz: number): void {
-    Object.assign(this, { vx, vy, vz, plie: true, vol: 'vrille', lance: true })
+    Object.assign(this, { vx, vy, vz, plie: true, vol: 'vrille', lance: true, jete: true })
     this.passer('projeté')
   }
 
@@ -409,7 +416,7 @@ export class Mannequin {
     if (pose) this.y = sol.hauteur
     // Projeté contre un mur, il y éclate.
     if (!pose && !(mur && vite > 5)) return false
-    this.lance = false
+    this.lance = this.jete = false
     this.choc = Math.hypot(vite, this.vy)
     this.roule = vite > ROULE_DES && this.vol !== null
     this.vx *= 0.8

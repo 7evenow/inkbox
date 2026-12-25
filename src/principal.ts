@@ -47,6 +47,7 @@ async function lancer(): Promise<void> {
   const toile = trouver<HTMLCanvasElement>('#toile')
   const partie = new Partie(toile, salleEssai(), perso, reglages, { legere: tactile })
   const { camera, jeu, mesures, son, vue } = partie
+  partie.grace.calme = calme
   const trace = new Trace(partie.rendu)
   const releve = new Releve()
   const reserve = new Reserve()

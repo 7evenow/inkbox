@@ -2,12 +2,9 @@
 // Autour de chaque pixel, on regarde un petit cercle : si une partie du cercle tombe sur une
 // autre pièce, plus loin, ou sur une face tournée autrement, on est au bord de quelque chose.
 
-in vec2 vEcran;
-
 uniform sampler2D uCouleur;
 uniform sampler2D uEncre;
 uniform sampler2D uProfondeur;
-uniform vec2 uPixel;       // taille d'un pixel
 uniform vec2 uPlans;       // distances visibles, au plus près et au plus loin
 uniform float uMaille;     // taille d'un pixel vu à un mètre, en mètres
 uniform float uTrait;      // demi-épaisseur du trait du décor, en pixels
@@ -35,12 +32,6 @@ vec3 normale(vec2 plat) {
 
 float distanceDe(float profondeur) {
   return uPlans.x * uPlans.y / (uPlans.y - profondeur * (uPlans.y - uPlans.x));
-}
-
-float hacher(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
 }
 
 /** La rue se perd dans la brume : de 0 à 1 selon la hauteur de ce qu'on voit à cette distance. */
@@ -111,5 +102,8 @@ void main() {
     float sombre = 1. - smoothstep(.16, .24, dot(teinte, vec3(.33)));
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
   }
-  couleur = vec4(mix(teinte, plume, trait * mix(1., .75, lointain) * (1. - brume(proche))), 1.);
+  float pose = trait * mix(1., .75, lointain) * (1. - brume(proche));
+  teinte = mix(teinte, plume, pose);
+  if (uEclair.z > 0.) teinte = mix(teinte, eclair(famille, ici.z * 255., proche, teinte, pose), uEclair.z);
+  couleur = vec4(teinte, 1.);
 }

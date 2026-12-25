@@ -9,6 +9,7 @@ import COMPOSITION from './nuanceurs/composition.frag.glsl?raw'
 import DECOR_ENCRE from './nuanceurs/decor-encre.frag.glsl?raw'
 import DECOR from './nuanceurs/decor.frag.glsl?raw'
 import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
+import ECLAIR from './nuanceurs/eclair.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import FONDU from './nuanceurs/fondu.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
@@ -67,6 +68,8 @@ export class Rendu {
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   /** Quelqu'un d'autre est tout près de lui : son ombre se dessine aussi. */
   entoure = false
+  /** L'image d'un coup de grâce : sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. */
+  readonly eclair = { force: 0, dessin: 0, x: 0.5, y: 0.5 }
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
   private readonly ombrePerso = new CarteOmbre(2048, SEUL, 20)
@@ -128,7 +131,7 @@ export class Rendu {
     const pixel = { uPixel: { value: this.pixel } }
     this.trait = materiau(
       PLEIN_ECRAN,
-      COMPOSITION,
+      [ECLAIR, COMPOSITION],
       {
         ...pixel,
         ...air,
@@ -143,6 +146,7 @@ export class Rendu {
         uVersMonde: { value: this.versMonde },
         uBrume: { value: new THREE.Vector2(ville.brume, ville.brume - EPAISSEUR_DE_LA_BRUME) },
         uHauteur: { value: 0 },
+        uEclair: { value: new THREE.Vector4() },
       },
       A_PLAT,
     )
@@ -177,6 +181,8 @@ export class Rendu {
     trait.uMaille!.value = (2 * Math.tan(enRadians(oeil.fov / 2))) / this.encre.height
     this.ciel.uniforms.uTemps!.value = temps
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
+    const { force, dessin: lequel, x, y } = this.eclair
+    trait.uEclair!.value.set(x, y, force, lequel)
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 

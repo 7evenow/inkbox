@@ -184,6 +184,7 @@ function ecraser(jeu: Jeu, cible: Mannequin): void {
   renverser(jeu, cible, frappe.charge >= 1 ? GRANDE_ONDE : ONDE)
   jeu.rendreLesSauts()
   jeu.signaler({ nom: 'touché', coup: coup.nom, fort: true, rang: 0, dx, dz })
+  combat.achever(jeu, cible, frappe.arret)
 }
 
 /** Le choc emporte tous ceux qui sont debout autour de là. */

@@ -6,6 +6,7 @@ import { EffetDuDash } from './affichage/dash'
 import { Metamorphose } from './affichage/formes/metamorphose'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
+import { CoupDeGrace } from './affichage/grace'
 import { JambesDEncre } from './affichage/jambes'
 import { JetsDEncre } from './affichage/jets'
 import { Manches } from './affichage/manches'
@@ -48,6 +49,7 @@ export class Partie {
   readonly signe: Signe
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
+  readonly grace = new CoupDeGrace()
   private readonly manches = new Manches()
   readonly son = new Son()
   /** Prévient la page de ce qui arrive dans le jeu. */
@@ -88,8 +90,9 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, metamorphose, manches, reglages, perso, son } = this
-    const dtJeu = (dt * reglages.temps.vitesse) / 100
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, signe, mannequins, metamorphose, grace, manches, reglages, perso, son } = this
+    grace.avancer(reglages, camera, dt)
+    const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
     const devantX = Math.sin(camera.lacet)
@@ -131,6 +134,7 @@ export class Partie {
       metamorphose.reagir(evenement)
       coups.reagir(evenement, vue, camera)
       mannequins.reagir(evenement)
+      grace.reagir(evenement)
       son.reagir(evenement)
       this.quandArrive(evenement)
     }
@@ -161,6 +165,7 @@ export class Partie {
     son.suivre(vue, reglages)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)
+    grace.eclairer(reglages, camera, this.rendu)
     this.temps += dtJeu
   }
 
