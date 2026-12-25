@@ -4,7 +4,7 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, en cours. `main` contient tout jusqu'à l'esquive (« Merge et push l'ensemble sur main », 4 h 28) ; le contre et la nouvelle encre de l'esquive parfaite attendent son accord.
+- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, en cours. `main` contient tout, contre compris (fusions demandées par Théo le 25 décembre à 4 h 28 et 12 h 23). Il ne teste pour l'instant que la version publique.
 - Partir de cette branche tant qu'elle n'est pas fusionnée. Ne fusionner que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
 - **Au tour de l'autre Claude** (25 décembre, 3 h 42). Théo : « On a plus beaucoup de token ici donc on passe la suite a l'autre claude sur la suite de ce que tu devais faire apres le corp a corp dans les air ». Le corps à corps est fini, vérifié (388 tests) et en ligne. Rien n'est en cours, rien n'est à moitié fait.
@@ -12,8 +12,8 @@
 - **La suite, dans cet ordre**, une partie à la fois, chacune mise en ligne avec un court message :
   1. Ses avis sur ces trois dernières parties, s'il en donne.
   2. **Les coups de grâce** : faits le 25 décembre, à essayer par lui (détail dans la grosse passe).
-  3. **L'esquive**, refaite le 25 décembre d'après la direction de `CONSIGNES.md` : fusionnée sur `main` à sa demande à 4 h 28, puis l'encre de la parfaite refaite sur la branche (détail ci-dessous).
-  4. **Le contre** : codé le 25 décembre, dans la version privée et montré en vidéo, pas encore sur `main` (détail ci-dessous). Puis une vérification d'ensemble.
+  3. **L'esquive**, refaite le 25 décembre d'après la direction de `CONSIGNES.md` : fusionnée sur `main` à sa demande à 4 h 28, puis à nouveau à 12 h 23 avec l'encre de la parfaite refaite (détail ci-dessous).
+  4. **Le contre** : codé le 25 décembre, montré en vidéo, fusionné sur `main` à 12 h 23, à essayer par lui (détail ci-dessous). Vérification d'ensemble faite.
 - **L'esquive refaite** (`esquive.ts` dans `simulation/combat/` et dans `affichage/`, `animations_esquive.py`) :
   - l'ordinaire : un pas glissé de 0,42 s, face à l'autre tout du long, et un seul trait blanc et violet. Vers l'autre, il plonge sous son bras et passe dans son dos (0,5 s). Celui qui allait frapper ne le suit plus : il frappe là où il était (`perdu`) ;
   - la parfaite, 0,8 s : un salto où il se suspend. Le coup de l'autre attend pour arriver toujours à 0,34 s (`TRAVERSE`), et passe à travers son corps d'encre. Cette encre est celle de sa course : Théo a refusé une encre violette à part (« la texture va pas dutout, on déjà des belles texture d'encre tu doit les reprendre »). Une seule recette, `nuanceurs/liquide.glsl`, pour la course et l'esquive ; `course-encre.ts` le recouvre, avec des gouttes plus fines et sans le ruban, pour que le salto se lise. Vers l'autre, il lui passe au travers. Le ralenti est dans `grace.ts` ;
