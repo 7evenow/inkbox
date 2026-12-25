@@ -119,13 +119,15 @@ export type Evenement =
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
   | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
-  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean }
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean; /** Il était sur son chemin : c'est son corps qui l'a percuté. */ percute?: true }
   /** Celui que sa lame avait traversé s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Un finisher le déchire en deux à la taille : le haut de son corps part vers là. */
   | { nom: 'mannequin déchiré'; x: number; y: number; z: number; dx: number; dz: number }
   /** Un poing géant se referme sur lui : il éclate. */
   | { nom: 'mannequin broyé'; x: number; y: number; z: number }
+  /** Un poing géant l'envoie dans cette direction, comme un boulet de canon. */
+  | { nom: 'mannequin envoyé'; x: number; y: number; z: number; dx: number; dz: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
   /** Le sol ou une prise lui a rendu de l'encre. */

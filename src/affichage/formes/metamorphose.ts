@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { angleCourt, approcher, borner, palier } from '../../commun/maths'
+import { angleCourt, approcher, borner, lisser, palier } from '../../commun/maths'
 import type { NomDeCharge, NomDeCoup } from '../../simulation/combat/coups'
 import type { Forme } from '../../simulation/combat/formes'
+import { type Etape, lire } from '../../simulation/combat/partition'
 import type { Evenement } from '../../simulation/jeu'
 import type { Terrain } from '../../simulation/terrain'
 import type { Main } from '../bras'
@@ -19,6 +20,7 @@ import { Lame } from './lame'
 import { OndesDEncre } from './ondes'
 import { Paume } from './paume'
 import { Pieux } from './pieux'
+import { Poing } from './poing'
 import { type Cible, Tentacules } from './tentacules'
 import { Tourbillon } from './tourbillon'
 
@@ -55,19 +57,16 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Riposte cercle': new THREE.Vector3(0, -1, 0),
   'Final tempete': new THREE.Vector3(0, 1, 0),
   'Final couperet': new THREE.Vector3(1, 0, 0),
-  'Final broche': new THREE.Vector3(0, 1, 0),
+  'Final demesure': new THREE.Vector3(-1, 0, 0),
   'Final eclair': new THREE.Vector3(0, -1, 0),
-  'Final embroche': new THREE.Vector3(-1, 0, 0),
-  'Final lune': new THREE.Vector3(-1, 0, 0),
-  'Final iai': new THREE.Vector3(0, -1, 0),
 }
 /** Personne à frapper : elles visent devant lui, à cette distance et à cette hauteur. La pique traverse celui qu'elle touche, de tant. En mètres. */
 const [DEVANT, POITRINE, TRAVERSE] = [3.4, 1.1, 1.25]
 /** Celui qu'elles tiennent bouge avec elles. Après un autre coup, elles gardent leur but, là où elles l'ont touché. */
-const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille', 'Riposte belier', 'Riposte arrache', 'Riposte ras', 'Final foreuse', 'Final etau', 'Final corolle']
+const TIENNENT: readonly string[] = ['Attrape', 'Harpon', 'Mitraille', 'Riposte belier', 'Riposte arrache', 'Riposte ras']
 /** Dans ce coup, elles le prennent par les deux bouts : le gauche par la poitrine, le droit par les jambes. */
 const PAR_LES_DEUX_BOUTS: readonly string[] = ['Final dechire']
-const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte belier', 'Final foreuse']
+const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte belier']
 /** Dans ces coups, chaque bras se plante dans le sol : à cette distance sur le côté, et devant lui, en mètres. S'il part de là, il s'y plante dès le départ et n'en bouge plus. */
 const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; dePartir?: boolean }>> = {
   Pieux: { cote: 0.2, devant: 0.72 },
@@ -80,11 +79,16 @@ const SE_REPLANTE = 0.4
 
 /** Il charge : son arme grossit de cette part, puis d'un coup, comme un ressort, à fond. Lâchée, elle garde sa taille jusqu'à cette part du coup, après avoir touché. */
 const GONFLE = { peu_a_peu: 0.72, raideur: 330, frein: 17, garde: 0.24 }
+/** Dans ce finisher, sa lame n'en finit pas de grandir, par à-coups, puis rentre : à quelle part du geste, et combien de fois ce qu'elle prend chargée à fond. Interrompu, elle rentre à cette vivacité. */
+const GEANTE: Partial<Record<NomDeCoup, readonly Etape[]>> = {
+  'Final demesure': [[0.12, [0]], [0.2, [1.6], 'vif'], [0.24, [1.4]], [0.3, [3.4], 'vif'], [0.34, [3.1]], [0.42, [5.4], 'vif'], [0.48, [5]], [0.68, [5]], [0.81, [0], 'doux']],
+}
+const RETRECIT = 16
 /** Dans cette charge, son arme est plantée dans le sol : l'encre y descend. Dans celle-là, il ne tient qu'à elle : rien n'y monte. */
 const PLANTEE: NomDeCharge = 'Charge geyser'
 const TENDUE: NomDeCharge = 'Charge fronde'
 /** Ces coups-là fendent le sol en deux devant lui, à cette touche. Celui-là y laisse l'empreinte d'une main. */
-const FENDENT: Partial<Record<NomDeCoup, number>> = { 'Lame guillotine': 0, 'Final couperet': 1 }
+const FENDENT: Partial<Record<NomDeCoup, number>> = { 'Lame guillotine': 0, 'Final couperet': 1, 'Final demesure': 0 }
 const ECRASE: NomDeCoup = 'Paume'
 /** Ce coup-là le lance comme une pierre. */
 const LANCE: NomDeCoup = 'Fronde'
@@ -99,6 +103,7 @@ export class Metamorphose {
   private readonly ondes: OndesDEncre
   private readonly aspire: Aspire
   private readonly paume: Paume
+  private readonly poing: Poing
   private readonly tourbillon: Tourbillon
   /** Combien son arme est gorgée d'encre, de 0 à 1, et à quelle vitesse elle grossit. */
   private gorgee = 0
@@ -143,6 +148,7 @@ export class Metamorphose {
     this.ondes = new OndesDEncre(rendu, gouttes, terrain)
     this.aspire = new Aspire(rendu)
     this.paume = new Paume(rendu)
+    this.poing = new Poing(rendu, perso, manches)
     this.tourbillon = new Tourbillon(rendu)
     this.eclats = [0, 1].map(() => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
@@ -162,6 +168,11 @@ export class Metamorphose {
 
   /** Ce qui frappe à la place de sa main, et sa direction. Faux s'il a sa main. */
   prendre(bout: THREE.Vector3, long: THREE.Vector3, main: Main = 'D'): boolean {
+    if (main === 'G' && this.poing.sorti) {
+      bout.copy(this.poing.milieu)
+      long.copy(HAUT)
+      return true
+    }
     if (this.pousse <= 0) return false
     if (this.montree === 'lame') {
       if (main === 'G') return false
@@ -192,6 +203,7 @@ export class Metamorphose {
     this.gorger(vue, dt)
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
     this.paume.avancer(vue, this.gorgee, (x, z) => this.solSous(vue, x, z), dt)
+    this.poing.avancer(vue, dt)
     this.fouetter(vue, nom, place, dt)
     this.tourner(vue, dt)
     if (this.pleine) this.luire(vue, camera)
@@ -214,12 +226,13 @@ export class Metamorphose {
     this.ondes.effacer()
     this.aspire.effacer()
     this.paume.effacer()
+    this.poing.effacer()
     this.tourbillon.effacer()
     for (const { eclat } of this.eclats) eclat.effacer()
   }
 
   /** L'encre s'accumule dans son arme tant qu'il charge. Elle la quitte une fois le coup porté. */
-  private gorger({ mouvement, frappe: { charge, retenu, place, contacts } }: Vue, dt: number): void {
+  private gorger({ mouvement, frappe: { nom, charge, retenu, place, contacts } }: Vue, dt: number): void {
     const garde = mouvement === 'coup' && charge > 0 && (retenu !== null || place < contacts[0]! + GONFLE.garde)
     const voulu = !garde ? 0 : charge >= 1 ? 1 : charge * GONFLE.peu_a_peu
     const pas = Math.max(1, Math.ceil(dt * 240))
@@ -227,6 +240,8 @@ export class Metamorphose {
       this.gonfle += ((voulu - this.gorgee) * GONFLE.raideur - this.gonfle * GONFLE.frein) * (dt / pas)
       this.gorgee += this.gonfle * (dt / pas)
     }
+    const tailles = mouvement === 'finisher' && GEANTE[nom]
+    this.lame.geante = tailles ? lire(tailles, place)[0]! : lisser(this.lame.geante, 0, RETRECIT, dt)
     this.lame.grande = Math.max(0, this.gorgee)
     for (const tentacule of this.tentacules) tentacule.gorgee = Math.max(0, this.gorgee)
   }

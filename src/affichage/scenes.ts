@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser } from '../commun/maths'
+import { SCENES } from '../simulation/combat/finisher'
 import type { Forme } from '../simulation/combat/formes'
+import { lire, type Partition } from '../simulation/combat/partition'
 import type { Evenement } from '../simulation/jeu'
 import type { Impact, Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
@@ -33,17 +35,25 @@ const [PASSE, ENTRE, SORT] = [7.5, 9, 5.5]
 /** Dans l'ordre de `SCENES`, dans `finisher.ts`. */
 const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
   normale: [
-    // D'en bas, elle les regarde s'envoler, monte au-dessus d'eux, puis retombe au ras du sol juste avant l'impact.
+    // D'en bas, elle les regarde s'envoler, tourne autour d'eux pendant qu'il le martèle, monte au-dessus, puis retombe au ras du sol juste avant l'impact.
     [
-      [-9, plan(64, 2.9, 0.9, 0.55, 1.3, 54, -5)],
-      [0.1, plan(96, 4.2, 0.5, 0.5, 1.1, 60, 7, 14, 0.4)],
-      [0.66, plan(128, 3.4, 2.4, 0.4, 0.9, 62, -8, 30, 1, 11)],
-      [0.99, plan(92, 5, 0.35, 0.6, 0.5, 64, 6, 0, 0, 20)],
+      [-9, plan(64, 2.9, 0.7, 0.55, 1.3, 54, -5)],
+      [0.02, plan(84, 3.4, 0.35, 0.5, 1.3, 58, 6, 0, 0.75, 11)],
+      [0.24, plan(62, 2.7, 0.1, 0.5, 1.35, 56, -7, 90, 0.9)],
+      [0.68, plan(128, 3, 2.2, 0.4, 0.9, 62, -8, 30, 1, 11)],
+      [1.01, plan(92, 4.5, 0.35, 0.6, 0.55, 66, 6, 0, 0, 20)],
+      [1.16, plan(80, 5.4, 1.9, 0.5, 0.45, 68, 3, 0, 0, 10)],
     ],
     // Tout près de ses poings, puis au ras du sol : le dragon monte dans l'image.
     [[-9, plan(62, 2.5, 1.5, 0.6, 1.25, 50, -6, 14)], [0.58, plan(112, 2.3, 1.1, 0.6, 1.2, 50, 5)], [0.88, plan(98, 4, 0.3, 0.45, 1.55, 62, 8, -14)]],
-    // Elle descend, puis tourne avec ses jambes.
-    [[-9, plan(70, 2.3, 1.2, 0.6, 1.2, 50, 5)], [0.13, plan(96, 3, 0.6, 0.5, 1.3, 56, -6)], [0.61, plan(76, 4.3, 1.2, 0.4, 1.2, 58, 5, -18)]],
+    // Elle tombe au sol avec eux et file à côté de la tête qui laboure. Il le brandit : elle passe dessous. Puis elle est derrière son poing quand il part.
+    [
+      [-9, plan(66, 2.7, 1, 0.55, 1.3, 52, -5)],
+      [0.02, plan(118, 3.4, 0.35, 0.5, 0.7, 62, 6, -40, 0, 11)],
+      [0.48, plan(64, 3, 0.35, 0.55, 1.45, 60, -7, -20, 0, 10)],
+      [0.62, plan(78, 4.2, 0.35, 0.45, 1.05, 66, 5, 0, 0, 13)],
+      [0.87, plan(18, 4.4, 0.8, 0.3, 1.25, 72, 4, 0, 0, 9)],
+    ],
   ],
   lame: [
     // Elle se cale sur celui qui est suspendu, et tourne à contresens. Puis elle s'effondre au sol pour voir la lame tomber.
@@ -53,13 +63,12 @@ const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
       [0.97, plan(42, 3.2, 0.5, 0.3, 1.1, 62, -9, -14, 0.66, 11)],
       [1.25, plan(17, 3.8, 0.6, 0.4, 1.2, 66, 4, 0, 0, 18)],
     ],
-    // Elle court à côté d'eux, plonge sous lui quand il le soulève, prend de la hauteur pour le tour, et retombe dans son dos.
+    // De profil, au ras du sol : la lame grandit d'un bord de l'image à l'autre. Puis elle lève les yeux, et la regarde monter jusqu'au ciel.
     [
-      [-9, plan(72, 2.7, 1, 0.55, 1.2, 52, -5)],
-      [0.04, plan(98, 3.3, 0.6, 0.5, 1.05, 62, 6, 0, 0, 9)],
-      [0.48, plan(76, 2.9, 0.3, 0.35, 1.4, 64, -8, -20, 0.25)],
-      [0.78, plan(60, 4, 2.1, 0.2, 1, 62, 5, -50)],
-      [1.18, plan(46, 3.2, 0.45, 0.55, 1.35, 64, -6, 0, 0, 16)],
+      [-9, plan(72, 2.8, 0.8, 0.55, 1.2, 54, -5)],
+      [0.03, plan(122, 4, 0.4, 0.2, 1.05, 62, 6, 0, 0, 10)],
+      [0.36, plan(138, 3.3, 0.35, 0.12, 0.95, 62, 7, 0, 0, 11)],
+      [0.53, plan(74, 5.6, 0.3, 0.3, 2.4, 70, -5, 0, 0, 18)],
     ],
     // Tout contre lui, au ras du sol. Puis elle tourne autour d'eux pendant que le temps est figé, et s'écarte pour les voir tous s'ouvrir.
     [
@@ -91,6 +100,10 @@ const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
     ],
   ],
 }
+
+/** Le rang de celles qu'on voit bien mieux de sa gauche : sa lame ou son poing géant y est tout entier dans l'image. Elle n'en change que si on l'y gêne plus que ça. */
+const A_SA_GAUCHE: Readonly<Record<Forme, readonly number[]>> = { normale: [2], lame: [1], tentacules: [] }
+const PREFERE = 1.2
 
 /** Le dernier coup porté, elle le regarde encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite derrière lui. */
 const RESTE = 0.3
@@ -139,12 +152,13 @@ export class MiseEnScene {
 
   reagir(evenement: Evenement, vue: Vue): void {
     if (evenement.nom === 'finisher') {
-      this.plans = PLANS[evenement.forme][evenement.laquelle]!
-      this.axe = Math.atan2(evenement.dx, evenement.dz)
+      const { forme, laquelle, dx, dz } = evenement
+      this.plans = PLANS[forme][laquelle]!
+      this.axe = Math.atan2(dx, dz)
       this.rang = -1
       this.enCours = true
       this.depuisLaFin = 0
-      this.choisirSonCote(vue)
+      this.choisirSonCote(vue, SCENES[forme][laquelle]!, A_SA_GAUCHE[forme].includes(laquelle) ? PREFERE : 0)
     } else if (evenement.nom === 'finisher fini') this.enCours = false
     else if (evenement.nom === 'retour') {
       this.enCours = false
@@ -236,12 +250,18 @@ export class MiseEnScene {
     return this.enCours || Math.hypot(lui.x - x, lui.z - z) < LOIN
   }
 
-  /** Le côté où rien ne la gêne : ni un mur, ni quelqu'un d'autre. À égalité, celui d'où le joueur les regarde déjà. */
-  private choisirSonCote({ x, y, z, mannequins, frappe }: Vue): void {
+  /** Le côté où rien ne la gêne, tout au long de la scène : ni un mur, ni quelqu'un d'autre. À égalité, celui d'où le joueur les regarde déjà. `aGauche` : de combien il vaut mieux être à sa gauche. */
+  private choisirSonCote(vue: Vue, { moi }: Partition, aGauche: number): void {
+    const { y, mannequins, frappe } = vue
+    const lui = mannequins[frappe.cible] ?? vue
+    const [sin, cos] = [Math.sin(this.axe), Math.cos(this.axe)]
     let [choix, meilleure] = [1, -Infinity]
     for (const cote of [1, -1]) {
-      let note = 0
-      for (const [, { tour, loin, haut }] of this.plans) {
+      let note = cote > 0 ? aGauche : 0
+      for (const [quand, { tour, loin, haut }] of this.plans) {
+        // Là où il sera à ce moment-là.
+        const [avance, ecarte] = lire(moi.sol, quand) as [number, number]
+        const [x, z] = quand < 0 ? [vue.x, vue.z] : [lui.x + sin * avance + cos * ecarte, lui.z + cos * avance - sin * ecarte]
         const angle = this.axe + Math.PI - cote * tour * DEGRES
         const [dx, dz] = [Math.sin(angle), Math.cos(angle)]
         const mur = this.terrain.rayon(x, y + 1, z, dx, 0, dz, loin, arrete)

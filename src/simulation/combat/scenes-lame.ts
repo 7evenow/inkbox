@@ -1,6 +1,5 @@
-import type { Effet } from './coups'
 import type { Geste, Partition } from './partition'
-import { type Bout, milieux, tourner, traversees } from './trajectoires'
+import { type Bout, milieux, traversees } from './trajectoires'
 
 /** Les scènes à la lame. Les moments où ses gestes touchent sont ceux de animations_lame.py et animations_finishers.py. */
 
@@ -60,41 +59,30 @@ const TEMPETE: Partition = {
   duree: 1.76,
 }
 
-/** La broche : il la lui plante dans le ventre, court avec, le soulève à bout de bras, et tourne avec lui au bout de la lame : il balaie tous les autres. Puis il s'en débarrasse vers le ciel, et le tour d'après passe à plat. */
-const COURSE = 3
-/** Une seule animation d'un bout à l'autre : il la plante à cette part. */
-const PLANTE = 0.059
-const TOURNE = tourner({ de: 0.8, a: 1.2, autour: [COURSE, 0], rayon: [0.8, 1.25], angle: [0, 360] })
-const BALAIE: Effet = { genre: 'projette', plie: true, pousse: 9, monte: 4.4, vol: 'vrille' }
-const BROCHE: Partition = {
-  nom: 'Broche',
-  elan: { geste: [0, 'Final broche', 0, PLANTE], duree: 0.18 },
+/** La démesure : une botte en plein ventre l'envoie au loin. Il file derrière elle, et sa lame laboure le sol dans son dos : elle n'en finit pas de grandir. Il plante son pied, le temps se suspend, et il l'arrache à la terre jusqu'au ciel. Le sol se fend, et tous les autres s'envolent. */
+const DEMESURE: Partition = {
+  nom: 'Démesure',
+  elan: { geste: [0, 'Final demesure', 0, 0.103], duree: 0.18 },
   moi: {
-    gestes: [[0, 'Final broche', PLANTE, 1]],
-    sol: [[0, [-1.15, 0]], [0.07, [-0.9, 0]], [0.44, [COURSE - 0.5, 0]], [0.55, [COURSE, 0], 'vif'], [1.2, [COURSE, 0]], [1.45, [COURSE + 0.5, 0], 'doux'], [1.6, [COURSE + 1, 0], 'vif']],
-    cap: [[0, [0]], [0.8, [0]], [1.2, [360]], [1.42, [720]]],
+    gestes: [[0, 'Final demesure', 0.103, 1]],
+    sol: [[0, [-1.1, 0]], [0.07, [-0.95, 0]], [0.44, [4.5, 0]], [0.54, [5, 0], 'vif'], [0.65, [5.3, 0]], [0.8, [5.9, 0]], [1.02, [6.7, 0]], [1.22, [7.3, 0]]],
+    haut: [[0, [0]], [0.62, [0]], [0.79, [1.3], 'vif'], [1.02, [0], 'lourd']],
   },
   lui: {
-    gestes: [
-      [0, 'Embroche', 0, 0.5],
-      [0.56, 'Embroche', 0.5, 0.8],
-      [0.84, 'Souleve', 0, 0.5],
-      [1.22, 'Vole vrille', 0, 0.4],
-    ],
-    sol: [[0, [0, 0]], [0.07, [0.25, 0]], [0.44, [COURSE + 0.62, 0]], [0.55, [COURSE + 1.12, 0], 'vif'], [0.6, [COURSE + 0.95, 0]], [0.66, [COURSE - 0.3, 0]], [0.74, [COURSE - 0.45, 0]], ...TOURNE.sol, [1.42, [COURSE + 1.7, 0]]],
-    haut: [[0, [0]], [0.07, [0.16]], [0.55, [0.1]], [0.6, [0.7]], [0.66, [1.42]], [0.76, [1.5]], [0.88, [0.5], 'doux'], [1.2, [0.42]], [1.31, [0.75], 'vif'], [1.42, [0.4], 'lourd']],
-    cap: [[0, [180]], ...TOURNE.cap, [1.42, [600]]],
-    bascule: [[0, [0, 0]], [0.53, [0, 0]], [0.66, [86, 0]], [0.76, [84, 0]], [0.9, [-34, 0], 'doux'], [1.2, [-40, 0]], [1.42, [0, 0]]],
+    gestes: [[0, 'Emporte', 0, 0.8], [0.42, 'Air cambre', 0, 0.3]],
+    sol: [[0, [0, 0]], [0.5, [6.7, 0], 'vif'], [0.65, [7.5, 0]]],
+    haut: [[0, [0]], [0.14, [0.55], 'vif'], [0.4, [0.8]], [0.65, [1.3]]],
+    bascule: [[0, [0, 0]], [0.16, [-20, 0]], [0.4, [-34, 0]], [0.65, [-10, 0]]],
   },
   contacts: [
-    { quand: 0, coup: 'Final broche', arret: 0.1, fort: true },
-    { quand: 1.02, coup: 'Final broche', rang: 1, arret: 0.05, souffle: { rayon: 3.6, effet: BALAIE } },
-    { quand: 1.42, coup: 'Final broche', rang: 2, arret: 0.17, fort: true },
+    { quand: 0, coup: 'Pied', arret: 0.09, fort: true },
+    { quand: 0.65, coup: 'Final demesure', arret: 0.17, fort: true, fracas: 27, souffle: { rayon: 6, effet: { genre: 'projette', plie: true, pousse: 7, monte: 8.5, vol: 'culbute' } } },
   ],
-  ralentis: [[0.66, { lent: 0.35, tient: 0.08, revient: 0.08 }]],
-  fin: { effet: { genre: 'fend', angle: 80, pousse: 3, monte: 3.4, ecarte: 7 } },
-  libre: 1.56,
-  duree: 1.64,
+  fonce: [0.1, 0.5],
+  ralentis: [[0.47, { lent: 0.18, tient: 0.16, revient: 0.05 }]],
+  fin: { effet: { genre: 'fend', angle: 18, pousse: 2.5, monte: 8.5, ecarte: 5 } },
+  libre: 1.02,
+  duree: 1.22,
 }
 
 /** L'éclair : tassé au ras du sol, il disparaît. Un seul trait, le temps se fige, tout n'est plus que de l'encre sur du papier. Il glisse déjà de l'autre côté quand sa lame claque : elle s'ouvre en deux, et tous les autres avec. */
@@ -131,4 +119,4 @@ const ECLAIR: Partition = {
   duree: 1,
 }
 
-export const A_LA_LAME: readonly Partition[] = [TEMPETE, BROCHE, ECLAIR]
+export const A_LA_LAME: readonly Partition[] = [TEMPETE, DEMESURE, ECLAIR]

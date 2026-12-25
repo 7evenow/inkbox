@@ -33,14 +33,11 @@ const ANGLES: Partial<Record<NomDeCoup, readonly number[]>> = {
   'Riposte cercle': [178],
   'Final tempete': [36, 152, -20, 196, 60, 118],
   'Final couperet': [-90],
-  'Final broche': [90, 0, 176],
+  'Final demesure': [76],
   'Final eclair': [-24, -24],
-  'Final embroche': [90, 80, -100],
-  'Final lune': [92],
-  'Final iai': [178],
 }
 /** Ceux-là tranchent d'un bout à l'autre, à partir de cette touche. */
-const IMMENSES: Partial<Record<NomDeCoup, number>> = { 'Lame eclair': 0, 'Final iai': 0, 'Final couperet': 0, 'Final broche': 2, 'Final eclair': 0 }
+const IMMENSES: Partial<Record<NomDeCoup, number>> = { 'Lame eclair': 0, 'Final couperet': 0, 'Final demesure': 0, 'Final eclair': 0 }
 /** Celui-là traverse toute l'image : le temps est figé, on ne voit que lui. */
 const LE_TRAIT: NomDeCoup = 'Final eclair'
 /** La moitié de la longueur et de la largeur d'une coupure, en mètres, et le temps qu'elle reste, en secondes : petite, grande, immense, et d'un bord à l'autre de l'image. */

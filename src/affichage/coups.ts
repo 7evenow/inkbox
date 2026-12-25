@@ -24,6 +24,7 @@ const MEMBRES = {
   coude: ['avantbras', 'bras', 0.03],
   pied: ['pied', 'mollet', 0.02],
   genou: ['mollet', 'cuisse', 0.03],
+  tete: ['tete', 'torse', 0.24],
   /** Sa lame, ou le bout de ses tentacules : voir `Metamorphose`. */
   forme: ['main', 'avantbras', 0.08],
 } as const
@@ -33,8 +34,17 @@ const MAINS: readonly Main[] = ['G', 'D']
 const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air pied', 'Repousse', 'Lame estoc', 'Lame ruee']
 /** Il fait tourner quelqu'un au bout de ses bras : le trait s'étale comme un éventail, de lui vers celui qu'il tient. */
 const EN_EVENTAIL: readonly NomDeCoup[] = ['Final fleau', 'Final dechire']
+/** Dans ces gestes-là, quelque chose laboure le sol entre ces deux moments : sa lame, ou la tête de celui qu'il traîne. L'encre en jaillit tous les tant de mètres, en gerbes de cette taille. */
+const LABOURENT: Partial<Record<NomDeCoup, { readonly de: number; readonly a: number; readonly tous: number; readonly gros: number }>> = {
+  'Final demesure': { de: 0.19, a: 0.5, tous: 0.75, gros: 1.7 },
+  'Final traine': { de: 0.14, a: 0.39, tous: 0.65, gros: 1.5 },
+}
+/** Traîné sur le dos, sa tête est à cette distance de ses pieds, en mètres. */
+const SA_TETE = 0.65
+/** Projeté plus vite que ça, en m/s, il arrache l'encre du sol sous lui, tous les tant de mètres. */
+const BOULET = { vite: 20, tous: 1.5 }
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
-const GERBES = 8
+const GERBES = 12
 const DUREE_DE_GERBE = 0.34
 
 /** Un coup le touche à cette hauteur, en mètres. */
@@ -63,6 +73,8 @@ interface Dessin {
   sens: readonly [gauche: number, haut: number, devant: number]
   /** Combien ce qui frappe grossit. 1, si rien n'est précisé. */
   ample?: number
+  /** À ce contact-là, c'est autre chose qui frappe. */
+  sauf?: { rang: number; membre: Membre }
 }
 
 const DESSINS: Record<NomDeCoup, Dessin> = {
@@ -143,22 +155,17 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Riposte arrache': { membre: 'forme', cote: 'GD', trait: [0.2, 0.56], large: 0.4, sens: [0, 1, 0.1] },
   'Riposte ras': { membre: 'forme', cote: 'GD', trait: [0.18, 0.54], large: 0.4, sens: [0.8, 0.2, 0.4] },
   'Final dragon': { membre: 'main', cote: 'D', trait: [0.32, 0.58], large: 1.3, sens: [0, 1, 0.3], ample: 1.5 },
+  'Final envol': { membre: 'main', cote: 'D', trait: [0.1, 0.72], large: 0.7, sens: [0, 0.5, 1], ample: 1.5, sauf: { rang: 5, membre: 'tete' } },
   'Final comete': { membre: 'pied', cote: 'GD', trait: [0.24, 0.48], large: 1.4, sens: [0, -1, 0.2], ample: 1.5 },
+  // Son poing géant : voir `Poing`.
+  'Final traine': { membre: 'forme', cote: 'G', trait: [0.59, 0.68], large: 1.3, sens: [0, 0.1, 1] },
   'Final tempete': { membre: 'forme', cote: 'D', trait: [0, 1], large: 3, sens: [0.6, 0.3, 1] },
   'Final couperet': { membre: 'forme', cote: 'D', trait: [0.48, 0.72], large: 3.4, sens: [0, -1, 0.3] },
-  'Final broche': { membre: 'forme', cote: 'D', trait: [0.4, 0.96], large: 2.8, sens: [0.4, 0.2, 1] },
+  'Final demesure': { membre: 'forme', cote: 'D', trait: [0.5, 0.7], large: 9, sens: [0, 1, 0.3] },
   'Final eclair': { membre: 'forme', cote: 'D', trait: [0.28, 0.76], large: 3.4, sens: [-0.4, 0.3, 0.6] },
-  'Final voltige': { membre: 'pied', cote: 'D', trait: [0.5, 0.68], large: 1.2, sens: [0, 0.2, -1], ample: 1.3 },
-  'Final helices': { membre: 'pied', cote: 'D', trait: [0.18, 0.66], large: 1.3, sens: [0.8, 0.3, 0.5], ample: 1.3 },
-  'Final embroche': { membre: 'forme', cote: 'D', trait: [0.1, 0.72], large: 2, sens: [0, 0.2, 1] },
-  'Final lune': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 3.2, sens: [0, 1, 0.3] },
-  'Final iai': { membre: 'forme', cote: 'D', trait: [0.13, 0.33], large: 3.4, sens: [-0.8, 0.1, 0.4] },
   'Final fleau': { membre: 'forme', cote: 'D', trait: [0.2, 0.775], large: 3.2, sens: [0, 1, 0.1] },
   'Final dechire': { membre: 'forme', cote: 'GD', trait: [0.56, 0.7], large: 3.2, sens: [0, 1, 0.1] },
   'Final poigne': { membre: 'forme', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 1, 0.1] },
-  'Final foreuse': { membre: 'forme', cote: 'D', trait: [0.14, 0.7], large: 0.3, sens: [0, 0.1, 1] },
-  'Final etau': { membre: 'forme', cote: 'GD', trait: [0.14, 0.64], large: 0.4, sens: [0, 1, 0.1] },
-  'Final corolle': { membre: 'forme', cote: 'GD', trait: [0.14, 0.74], large: 0.4, sens: [0.8, 0.4, 0.4] },
   // C'est celui qu'il tient qui laisse une trace.
   Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
 }
@@ -178,6 +185,10 @@ export class EffetDesCoups {
   private choc: (Evenement & { nom: 'touché' }) | null = null
   /** Les autres que sa lame vient de traverser. Ils ne saignent pas encore : ils n'ont que leur trait. */
   private readonly traverses: THREE.Vector3[] = []
+  /** Là où la dernière gerbe est sortie du sillon, et de quel côté. */
+  private readonly sillon = { ouvert: false, ou: new THREE.Vector3(), cote: 1 }
+  /** Pour chaque mannequin projeté : là où la dernière est sortie du sol sous lui, et depuis combien de temps. */
+  private readonly boulets = new Map<number, { x: number; z: number; age: number }>()
 
   constructor(
     rendu: Rendu,
@@ -271,7 +282,7 @@ export class EffetDesCoups {
           break
         }
         if (deLoin) {
-          if (vue.forme !== 'lame' || !this.balafres.tracer(OU, vue.frappe.nom, 1, true, this.deFace)) this.flash.jaillir(OU, SENS, 0.8)
+          if (evenement.percute || vue.forme !== 'lame' || !this.balafres.tracer(OU, vue.frappe.nom, 1, true, this.deFace)) this.flash.jaillir(OU, SENS, 0.8)
           this.jaillir(OU, SENS, 0.75, DUREE_DE_GERBE)
         }
         this.gouttes.eclater([OU.x, OU.y, OU.z], [dx, 0.4, dz], 5, 16, y)
@@ -310,6 +321,19 @@ export class EffetDesCoups {
         camera.secouer(1.6)
         break
       }
+      case 'mannequin envoyé': {
+        // L'encre part avec lui, droit devant, en trois souffles.
+        const { dx, dz } = evenement
+        SENS.set(dx, 0.08, dz)
+        for (const [loin, taille] of [[0, 2.3], [1.6, 1.9], [3.2, 1.4]] as const) this.jaillir(OU.set(evenement.x + dx * loin, evenement.y, evenement.z + dz * loin), SENS, taille, 0.5)
+        OU.set(evenement.x, evenement.y, evenement.z)
+        this.flash.jaillir(OU, SENS, 2.2)
+        this.jaillir(OU.setY(y + 0.02), EN_HAUT, 2.2, 0.5, 0.45)
+        this.gouttes.eclater([evenement.x, evenement.y, evenement.z], [dx, 0.1, dz], 15, 40, y)
+        this.gouttes.tacher([evenement.x, y + 0.02, evenement.z], EN_L_AIR, 20)
+        camera.secouer(1.6)
+        break
+      }
       case 'mannequin écrasé': {
         const { mur, choc, cap, sonne } = evenement
         const ici = evenement
@@ -328,6 +352,8 @@ export class EffetDesCoups {
         // S'il est debout dessus, elle reste basse : elle ne doit pas le cacher.
         const dessus = !mur && Math.hypot(ici.x - x, ici.z - z) < SOUS_SES_PIEDS
         if (enorme) this.jaillir(ou, EN_HAUT, 3.1, 0.75, 0.32)
+        // Une vague au ras du sol en part, tout autour de lui.
+        if (enorme && dessus) this.jaillir(ou, EN_HAUT, 6, 0.6, 0.13)
         this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, enorme && !dessus ? 2.5 : fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
         if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
         else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], enorme ? 30 : 16)
@@ -339,6 +365,8 @@ export class EffetDesCoups {
         this.choc = null
         this.flash.effacer()
         this.balafres.effacer()
+        this.sillon.ouvert = false
+        this.boulets.clear()
         for (const main of MAINS) this.sillages[main].effacer()
         for (const { eclat } of this.gerbes) eclat.effacer()
     }
@@ -355,6 +383,8 @@ export class EffetDesCoups {
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)
+    this.labourer(vue)
+    this.arracher(vue, dt)
     this.flash.avancer(oeil, dt)
     this.balafres.avancer(dtDessin)
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
@@ -362,7 +392,7 @@ export class EffetDesCoups {
 
   private grossir({ mouvement, frappe: { nom, place, contacts } }: Vue): void {
     const { membre, cote, ample = 1 } = DESSINS[nom]
-    this.ampleur.avancer(['coup', 'finisher'].includes(mouvement) && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
+    this.ampleur.avancer(['coup', 'finisher'].includes(mouvement) && membre !== 'forme' && membre !== 'tete' ? membre : null, cote, contacts, place, ample)
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
@@ -381,6 +411,43 @@ export class EffetDesCoups {
       else if (trace && EN_EVENTAIL.includes(nom)) LONG.set(vue.x, vue.y + POITRINE, vue.z).subVectors(BOUT, LONG).normalize()
       this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame ? 1 : 0)
     }
+  }
+
+  /** L'encre jaillit du sillon, tantôt d'un côté, tantôt de l'autre, de plus en plus haut. */
+  private labourer({ mouvement, y, cap, frappe: { nom, place, cible }, mannequins }: Vue): void {
+    const { sillon } = this
+    const laboure = mouvement === 'finisher' ? LABOURENT[nom] : undefined
+    if (!laboure || place < laboure.de || place > laboure.a) return void (sillon.ouvert = false)
+    const lui = mannequins[cible]
+    if (this.suivre(nom, 'D') || !lui) OU.set(BOUT.x, y + 0.02, BOUT.z)
+    else OU.set(lui.x - Math.sin(lui.cap) * SA_TETE, y + 0.02, lui.z - Math.cos(lui.cap) * SA_TETE)
+    if (!sillon.ouvert) Object.assign(sillon, { ouvert: true, ou: sillon.ou.copy(OU) })
+    if (sillon.ou.distanceTo(OU) < laboure.tous) return
+    sillon.ou.copy(OU)
+    sillon.cote = -sillon.cote
+    const [sin, cos, plein] = [Math.sin(cap), Math.cos(cap), (place - laboure.de) / (laboure.a - laboure.de)]
+    SENS.set(cos * sillon.cote * 0.6 - sin * 0.5, 1, -sin * sillon.cote * 0.6 - cos * 0.5)
+    this.jaillir(OU, SENS, laboure.gros * (0.6 + 0.4 * plein), 0.42)
+    this.gouttes.tacher([OU.x, OU.y, OU.z], EN_L_AIR, 5)
+    this.gouttes.eclater([OU.x, OU.y + 0.1, OU.z], [SENS.x, 1, SENS.z], 4, 5, y)
+  }
+
+  /** Projeté comme un boulet, il arrache l'encre du sol sous lui. */
+  private arracher({ y, mannequins }: Vue, dt: number): void {
+    mannequins.forEach((lui, n) => {
+      const avant = this.boulets.get(n)
+      if (lui.etat !== 'projeté') return void this.boulets.delete(n)
+      if (!avant) return void this.boulets.set(n, { x: lui.x, z: lui.z, age: 0 })
+      avant.age += dt
+      const loin = Math.hypot(lui.x - avant.x, lui.z - avant.z)
+      if (loin < BOULET.tous) return
+      if (loin > BOULET.vite * avant.age) {
+        SENS.set((lui.x - avant.x) / loin, 1.3, (lui.z - avant.z) / loin)
+        this.jaillir(OU.set(lui.x, y + 0.02, lui.z), SENS, 1, 0.4)
+        this.gouttes.tacher([lui.x, y + 0.02, lui.z], EN_L_AIR, 5)
+      }
+      Object.assign(avant, { x: lui.x, z: lui.z, age: 0 })
+    })
   }
 
   /** Le bras qui dévie le coup laisse son trait. Avec les tentacules, les deux. */
@@ -405,8 +472,7 @@ export class EffetDesCoups {
   }
 
   /** Le bout du membre qui frappe de ce côté, et sa direction. Vrai si c'est sa lame ou ses tentacules. */
-  private suivre(nom: NomDeCoup, main: Main): boolean {
-    const { membre } = DESSINS[nom]
+  private suivre(nom: NomDeCoup, main: Main, membre = DESSINS[nom].membre): boolean {
     if ((membre === 'forme' || (membre === 'main' && main === 'D')) && this.metamorphose.prendre(BOUT, LONG, main)) return true
     this.prendre(membre, main)
     return false
@@ -414,24 +480,26 @@ export class EffetDesCoups {
 
   private prendre(membre: Membre, cote: 'G' | 'D'): void {
     const [bout, racine, depasse] = MEMBRES[membre]
-    BOUT.setFromMatrixPosition(this.perso.os(bout + cote).matrixWorld)
-    LONG.setFromMatrixPosition(this.perso.os(racine + cote).matrixWorld).subVectors(BOUT, LONG).normalize()
+    // Il n'a qu'une tête.
+    const de = membre === 'tete' ? '' : cote
+    BOUT.setFromMatrixPosition(this.perso.os(bout + de).matrixWorld)
+    LONG.setFromMatrixPosition(this.perso.os(racine + de).matrixWorld).subVectors(BOUT, LONG).normalize()
     BOUT.addScaledVector(LONG, depasse)
   }
 
   private eclater({ coup, fort, rang, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
     const { y, frappe, mannequins } = vue
-    const { cote, sens: [gauche, haut, devant] } = DESSINS[coup]
+    const { cote, membre, sauf, sens: [gauche, haut, devant] } = DESSINS[coup]
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
-    if (this.suivre(coup, cote === 'GD' ? this.devant(coup, dx, dz) : cote) && touche) {
+    if (this.suivre(coup, cote === 'GD' ? this.devant(coup, dx, dz) : cote, sauf?.rang === rang ? sauf.membre : membre) && touche) {
       if (DANS_LE_SOL.includes(coup) && vue.auSol) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }
     if (vue.forme !== 'lame' || !this.balafres.tracer(BOUT, coup, rang, fort, this.deFace)) this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
     // Traversé, l'autre ne saigne pas encore.
-    if (coup === 'Lame eclair' || coup === 'Final iai' || (coup === 'Final eclair' && rang === 0) || touche?.etat === 'tranché') return
+    if (coup === 'Lame eclair' || (coup === 'Final eclair' && rang === 0) || touche?.etat === 'tranché') return
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)

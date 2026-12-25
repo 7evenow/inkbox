@@ -8,8 +8,8 @@ import { type Coup, coup, type Effet, type NomDeCoup, recule } from './coups'
 import type { Mannequin, Placement } from './mannequin'
 import { type Contact, type Geste, lire, lireLeGeste, type Partition, reprend, type Role } from './partition'
 
-/** Un mur les retient à cette distance. On le cherche à cette hauteur. En mètres. */
-const [EPAIS, POITRINE] = [0.4, 1]
+/** Un mur les retient à cette distance. On le cherche à hauteur de poitrine, et aussi de genou : un muret arrête celui qui court. En mètres. */
+const [EPAIS, POITRINE, GENOU] = [0.4, 1, MARCHE + 0.05]
 /** On cherche le bord du vide de proche en proche, tous les tant de mètres. */
 const SONDE = 0.4
 /** Un plafond doit laisser cette place au-dessus de leurs pieds, au plus haut de la scène. En mètres. */
@@ -18,6 +18,9 @@ const DESSOUS = 2
 const AU_RAS = 0.02
 /** Il pousse ailleurs : il repart en courant à cette part de sa vitesse de croisière. */
 const RELANCE = 0.8
+/** Lancé, il bouscule tous ceux qui sont à cette distance de lui, en mètres. */
+const CHEMIN = 1.2
+const BOUSCULE: Effet = { genre: 'projette', plie: true, pousse: 6.5, monte: 4.2, vol: 'vrille' }
 
 /** Une scène en train de se jouer. */
 export interface Duo {
@@ -68,12 +71,19 @@ export function preparer(jeu: Jeu, partition: Partition, lui: Mannequin): Duo {
   }
 }
 
-/** Jusqu'où ils peuvent aller droit devant, en mètres. */
+/** Il y a assez de place devant sa victime pour jouer celle-là en entier. */
+export function aLaPlace(jeu: Jeu, partition: Partition, lui: Mannequin): boolean {
+  const [ex, ez] = [lui.x - jeu.corps.x, lui.z - jeu.corps.z]
+  const loin = Math.hypot(ex, ez) || 1
+  return placeDevant(jeu, partition, lui, ex / loin, ez / loin) === Infinity
+}
+
+/** Jusqu'où ils peuvent aller droit devant, en mètres. Infini si rien ne les retient. */
 function placeDevant({ terrain }: Jeu, { moi, lui: role }: Partition, { x, y, z }: Mannequin, dx: number, dz: number): number {
   const jusque = Math.max(...[...moi.sol, ...role.sol].map(([, [devant]]) => devant!))
   if (jusque <= 0) return Infinity
-  const mur = terrain.rayon(x, y + POITRINE, z, dx, 0, dz, jusque + EPAIS)
-  const libre = mur ? Math.max(0, mur.distance - EPAIS) : Infinity
+  const mur = Math.min(...[GENOU, POITRINE].map((haut) => terrain.rayon(x, y + haut, z, dx, 0, dz, jusque + EPAIS)?.distance ?? Infinity))
+  const libre = Math.max(0, mur - EPAIS)
   for (let loin = 0; loin < Math.min(jusque, libre); loin += SONDE) {
     const sol = terrain.sol(x + dx * loin, z + dz * loin, RAYON_PIEDS, y + MARCHE)
     if (!sol || sol.hauteur < y - 2 * MARCHE) return Math.max(0, loin - SONDE)
@@ -127,6 +137,8 @@ export const duo: Mouvement = {
     mePlacer(jeu, scene, dt)
     if (!scene.acheve) lePlacer(jeu, scene)
     jouer(jeu)
+    const [de, a] = scene.partition.fonce ?? [Infinity, 0]
+    if (scene.temps >= de && scene.temps <= a) bousculer(jeu, scene)
     const [quand, ralenti] = scene.partition.ralentis?.[scene.ralentis] ?? [Infinity, null]
     if (ralenti && scene.temps >= quand) {
       scene.ralentis++
@@ -241,16 +253,16 @@ function jouer(jeu: Jeu): void {
   lui.jouer(sien.nom, sien.place, nouveau)
 }
 
-/** Ses gestes sont ceux d'un coup : l'image et le son les traitent pareil. `touche` : la part de l'animation où tombe son premier contact. */
+/** Ses gestes sont ceux d'un coup : l'image et le son les traitent pareil. `touche` : la part de l'animation où tombe son premier contact. Ceux qui ont l'éclat d'un autre coup n'en sont pas. */
 function leCoup({ contacts, duree }: Partition, suite: readonly Geste<NomDeCoup>[], rang: number, nom: NomDeCoup): Coup {
   let fin = rang
   while (suite[fin + 1] && reprend(suite, fin + 1)) fin++
   const limite = suite[fin + 1]?.[0] ?? duree
-  const [touche = 2, ...encore] = contacts.filter(({ quand }) => quand >= suite[rang]![0] && quand < limite).map(({ quand }) => lireLeGeste(suite, quand, duree).place)
+  const [touche = 2, ...encore] = contacts.filter((contact) => contact.coup === nom && contact.quand >= suite[rang]![0] && contact.quand < limite).map(({ quand }) => lireLeGeste(suite, quand, duree).place)
   return { ...coup(nom, 1, touche, 1, [0, 0], 0, recule(0, 'secousse')), encore: encore.map((a) => ({ a, arret: 0, effet: recule(0, 'secousse') })) }
 }
 
-function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, fracas, broie }: Contact): void {
+function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, fracas, broie, canon }: Contact): void {
   const { combat, corps, reglages } = jeu
   const { lui, partition } = scene
   const dernier = ++scene.contacts === partition.contacts.length
@@ -262,6 +274,7 @@ function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, f
   jeu.signaler({ nom: 'touché', coup, fort: fort === true, rang, dx, dz })
   if (fracas) for (const { x, z, cap } of lui.jambes ? [lui, lui.jambes] : [lui]) jeu.signaler({ nom: 'mannequin écrasé', x, y: scene.y, z, cap, mur: false, choc: fracas, sonne: false })
   if (broie) jeu.signaler({ nom: 'mannequin broyé', x: lui.x, y: lui.y + POITRINE, z: lui.z })
+  if (canon) jeu.signaler({ nom: 'mannequin envoyé', x: lui.x, y: lui.y + POITRINE, z: lui.z, dx, dz })
   if (souffle) emporter(jeu, souffle.autourDeLui ? lui : corps, souffle.rayon, souffle.effet, lui, pause)
   if (!dernier) {
     lui.arret = pause
@@ -274,6 +287,19 @@ function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, f
   jeu.rendreLesSauts()
   combat.achever(jeu, lui, pause)
   combat.finisher.finir(jeu)
+}
+
+/** Ceux qui sont sur son chemin partent chacun de son côté. */
+function bousculer(jeu: Jeu, { lui, dx, dz }: Duo): void {
+  const { combat, corps, reglages } = jeu
+  for (const autre of combat.mannequins) {
+    const [ex, ez] = [autre.x - corps.x, autre.z - corps.z]
+    if (autre === lui || !autre.surSesPieds || Math.hypot(ex, ez) > CHEMIN || Math.abs(autre.y - corps.y) > 1.5) continue
+    const cote = ex * dz - ez * dx < 0 ? -0.9 : 0.9
+    const [vx, vz] = [dz * cote + dx * 0.44, dz * 0.44 - dx * cote]
+    autre.recevoir(BOUSCULE, vx, vz, 0, reglages.combat.suspension)
+    jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: vx, dz: vz, percute: true })
+  }
 }
 
 /** Tous ceux qui sont debout autour de là partent avec. */

@@ -3,6 +3,7 @@ import type { Action } from '../src/commandes/commandes'
 import { Manette } from '../src/commandes/manette'
 import { SCENES } from '../src/simulation/combat/finisher'
 import type { Forme } from '../src/simulation/combat/formes'
+import { lire } from '../src/simulation/combat/partition'
 import type { Element } from '../src/ville/elements'
 import { armer, calme, face, seul, taper } from './combattre'
 import type { Robot } from './robots'
@@ -101,6 +102,37 @@ describe('le finisher', () => {
           expect(robot.corps.y, scene.nom).toBeCloseTo(robot === acule ? 0 : 10)
         }
       })
+    }
+  })
+
+  it('quand il court, il bouscule ceux qui sont sur son chemin, et pas les autres', () => {
+    for (const forme of ['normale', 'lame', 'tentacules'] satisfies Forme[]) {
+      SCENES[forme].forEach(({ nom, fonce, moi }, n) => {
+        if (!fonce) return
+        const robot = pret(calme([[3], [5.5, 0.3], [5.5, 12]]), forme)
+        const [, surSonChemin, ailleurs] = robot.jeu.combat.mannequins
+        Object.assign(robot.jeu.combat.finisher, { tour: { normale: n, lame: n, tentacules: n } })
+        expect(robot.jeu.demanderFinisher(), nom).toBe(true)
+        robot.jusqua(() => (robot.jeu.combat.finisher.duo?.temps ?? Infinity) >= fonce[1], 6)
+        expect(robot.corps.z, nom).toBeCloseTo(3 + lire(moi.sol, fonce[1])[0]!, 0)
+        expect(surSonChemin!.surSesPieds, nom).toBe(false)
+        expect(Math.abs(surSonChemin!.x), nom).toBeGreaterThan(0.5)
+        expect(ailleurs!.surSesPieds, nom).toBe(true)
+      })
+    }
+  })
+
+  it('sans la place de courir, une autre scène prend le tour de celle-là', () => {
+    const muret: Element = { forme: 'boite', x: 0, y: 0, z: 10, largeur: 20, hauteur: 0.8, profondeur: 1, matiere: 'mur' }
+    for (const forme of ['normale', 'lame'] satisfies Forme[]) {
+      const court = SCENES[forme].findIndex(({ fonce }) => fonce)
+      const suivante = (court + 1) % SCENES[forme].length
+      for (const [robot, attendue] of [[calme([[3]]), court], [calme([[3]], muret), suivante]] as const) {
+        pret(robot, forme)
+        Object.assign(robot.jeu.combat.finisher, { tour: { normale: court, lame: court, tentacules: 0 } })
+        expect(robot.jeu.demanderFinisher()).toBe(true)
+        expect(robot.jeu.combat.finisher.duo!.partition.nom).toBe(SCENES[forme][attendue]!.nom)
+      }
     }
   })
 
