@@ -40,11 +40,10 @@ void fondre(vec3 p) {
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
 }
 
-/** L'encre recouvre ses couleurs, puis s'en va par taches. */
-vec3 encrer(vec3 teinte, vec3 encre, vec3 p) {
+/** L'encre recouvre ses couleurs, puis s'en va par taches. `rang` : de 0 à 1, quand elle arrive là. */
+vec3 encrer(vec3 teinte, vec3 encre, float rang) {
   if (uNoirceur <= 0.) return teinte;
-  float tache = filet(p + 7.);
-  return mix(teinte, encre, smoothstep(tache - .08, tache + .08, uNoirceur * 1.16 - .08));
+  return mix(teinte, encre, smoothstep(rang - .08, rang + .08, uNoirceur * 1.16 - .08));
 }
 
 uniform vec2 uManche;   // jusqu'où l'encre est montée sur chaque bras, en mètres depuis le poignet : le gauche, le droit

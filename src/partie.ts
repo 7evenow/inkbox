@@ -91,7 +91,7 @@ export class Partie {
     this.esquive = new EffetDeLEsquive(this.rendu, perso, this.gouttes)
     this.signe = new Signe(this.rendu, perso)
     this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
-    this.possession = new Possession(this.rendu, perso, this.gouttes)
+    this.possession = new Possession(perso, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */

@@ -21,6 +21,8 @@ const vec3 ENCRE = vec3(.085, .07, .115);
 const vec3 ENCRE_LOIN = vec3(.44, .41, .66);
 const vec3 ENCRE_CHEVEUX = vec3(.27, .22, .2);
 const vec3 ENCRE_CLAIRE = vec3(.47, .42, .58);
+const vec3 ENCRE_CRINIERE = vec3(.17, .11, .31);
+const vec3 CONTOUR = vec3(.72, .62, 1.);  // autour de lui, dans son territoire
 
 vec3 normale(vec2 plat) {
   vec2 p = plat * 2. - 1.;
@@ -29,6 +31,13 @@ vec3 normale(vec2 plat) {
   n.xy -= t * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
   return normalize(n);
 }
+
+/** Ses cheveux, au trait brun. */
+vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(205.)); }
+/** Lui, dans son territoire. */
+vec2 possede(vec2 familles) { return step(vec2(205.), familles); }
+/** Où on en est le long d'une mèche de sa crinière, de 0 à 1. Ailleurs : 1. */
+vec2 avance(vec2 familles) { return mix(vec2(1.), (familles - 211.) / 24., step(vec2(210.5), familles)); }
 
 float distanceDe(float profondeur) {
   return uPlans.x * uPlans.y / (uPlans.y - profondeur * (uPlans.y - uPlans.x));
@@ -54,7 +63,8 @@ void main() {
   float famille = floor(ici.w * 255. + .5);
   float proche = distanceDe(d);
   float bords = 0., dedans = 0.;
-  float perso = step(199.5, famille), cheveux = step(200.5, famille), deCheveux = 0.;
+  float perso = step(199.5, famille), cheveux = cheveu(vec2(famille)).x, deCheveux = 0.;
+  float lui = possede(vec2(famille)).x, crin = step(210.5, famille), deCrin = 0., autour = 0., fond = 1.;
 
   for (int i = 0; i < 8; i++) {
     float angle = 3.14159265 * (float(i) + .25) / 8.;
@@ -63,14 +73,22 @@ void main() {
     vec4 b = textureLod(uEncre, vEcran - pas, 0.);
     float da = textureLod(uProfondeur, vEcran + pas, 0.).r;
     float db = textureLod(uProfondeur, vEcran - pas, 0.).r;
-    vec2 autre = step(vec2(.002), vec2(abs(a.z - ici.z) + abs(a.w - ici.w), abs(b.z - ici.z) + abs(b.w - ici.w)));
+    vec2 familles = floor(vec2(a.w, b.w) * 255. + .5);
+    vec2 cheveuxLa = cheveu(familles), luiLa = possede(familles);
+    vec2 autre = step(vec2(.002), abs(vec2(a.z, b.z) - ici.z) + abs(vec2(a.w, b.w) - ici.w) * (1. - lui * luiLa));
     float plusProche = min(d, min(da, db));
     float z = distanceDe(plusProche);
     proche = min(proche, z);
 
-    vec2 familles = floor(vec2(a.w, b.w) * 255. + .5);
     perso = max(perso, max(step(199.5, familles.x), step(199.5, familles.y)));
-    deCheveux += min(1., cheveux + step(200.5, familles.x) + step(200.5, familles.y));
+    deCheveux += min(1., cheveux + cheveuxLa.x + cheveuxLa.y);
+    // Là où il s'arrête : combien de fois, et ce qu'il y a de plus sombre derrière lui.
+    if (lui + luiLa.x + luiLa.y > .5) {
+      vec2 ailleurs = 1. - luiLa;
+      autour += ailleurs.x + ailleurs.y;
+      if (ailleurs.x > .5) fond = min(fond, dot(textureLod(uCouleur, vEcran + pas, 0.).rgb, vec3(.33)));
+      if (ailleurs.y > .5) fond = min(fond, dot(textureLod(uCouleur, vEcran - pas, 0.).rgb, vec3(.33)));
+    }
 
     // Écart de distance que n'explique pas l'inclinaison de la surface, en mètres.
     // Vu de loin, le cercle couvre plus de matière : seuls les vrais reliefs gardent leur trait.
@@ -83,10 +101,26 @@ void main() {
     pli = perso > .5 ? smoothstep(vec2(.62), vec2(.8), pli) * .7 * smoothstep(.014, .005, portee) : smoothstep(vec2(.12), vec2(.2), pli);
 
     vec2 trouve = max(autre, max(vec2(saut), pli * (1. - autre)));
+    // Dans sa crinière, un trait naît et s'épaissit avec la mèche qui le porte : celle de devant.
+    if (lui > .5) {
+      vec2 porte = mix(avance(vec2(famille)), avance(familles), step(vec2(da, db), vec2(d)));
+      trouve *= mix(vec2(1.), smoothstep(vec2(.08), vec2(.4), porte), luiLa);
+      deCrin += min(1., crin + step(210.5, familles.x) + step(210.5, familles.y));
+    }
     bords += trouve.x + trouve.y;
     dedans += (1. - max(autre.x, autre.y)) * max(saut, max(pli.x, pli.y));
   }
   bords /= 16.;
+  // Juste en dedans de son contour clair, pas de second trait : il ferait des pointillés.
+  if (lui > .5 && autour < .5 && bords > 0.) {
+    for (int i = 0; i < 4; i++) {
+      float angle = 3.14159265 * (float(i) + .5) / 4.;
+      vec2 pas = vec2(cos(angle), sin(angle)) * rayon * 2. * uPixel;
+      vec2 ailleurs = 1. - possede(floor(vec2(textureLod(uEncre, vEcran + pas, 0.).w, textureLod(uEncre, vEcran - pas, 0.).w) * 255. + .5));
+      if (ailleurs.x > .5 && dot(textureLod(uCouleur, vEcran + pas, 0.).rgb, vec3(.33)) < .2) bords = 0.;
+      if (ailleurs.y > .5 && dot(textureLod(uCouleur, vEcran - pas, 0.).rgb, vec3(.33)) < .2) bords = 0.;
+    }
+  }
 
   // Le trait s'affine au loin pour ne pas tout noircir.
   float demi = perso > .5 ? uTraitPerso : uTrait * mix(1., .42, smoothstep(6., 90., proche));
@@ -98,9 +132,11 @@ void main() {
   vec3 plume = mix(ENCRE, ENCRE_LOIN, lointain);
   if (perso > .5) {
     plume = mix(ENCRE * .5, ENCRE_CHEVEUX, clamp(deCheveux / 2., 0., 1.));
+    plume = mix(plume, ENCRE_CRINIERE, clamp(deCrin / 2., 0., 1.));
     // Sur une pièce déjà sombre, un trait noir ne se verrait pas : il devient clair.
     float sombre = 1. - smoothstep(.16, .24, dot(teinte, vec3(.33)));
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
+    if (autour > .5) plume = mix(CONTOUR, plume, smoothstep(.16, .3, fond));
   }
   float pose = trait * mix(1., .75, lointain) * (1. - brume(proche));
   teinte = mix(teinte, plume, pose);

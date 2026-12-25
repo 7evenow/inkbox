@@ -3,6 +3,7 @@ in vec3 vNormale;
 in vec3 vVersOeil;
 flat in int vMatiere;
 flat in float vNumero;
+in vec2 vMeche;
 
 uniform vec3 uClair[MATIERES];
 uniform vec3 uOmbre[MATIERES];
@@ -16,8 +17,8 @@ uniform float uMenace;  // de 0 à 1 : il va frapper, son encre rougit
 const vec3 CORAIL = vec3(1., .42, .26);
 #define REFLET mix(vec3(.4, .31, .66), CORAIL, uMenace)  // plus vif : deux silhouettes noires l'une devant l'autre se distinguent
 #else
-const vec3 REFLET = vec3(.24, .19, .36);
-uniform float uPossede;  // 0 : comme d'habitude, 1 : dans son territoire
+uniform float uPossede;
+#define REFLET mix(vec3(.24, .19, .36), vec3(.42, .33, .7), uPossede)  // sur l'encre de son territoire, plus vif
 #endif
 
 void main() {
@@ -44,6 +45,15 @@ void main() {
   float bord = 1. - abs(dot(n, normalize(vVersOeil)));
   float lisere = smoothstep(.66, .72, bord) * step(.12, l) * (noir ? 1. : uReglage[vMatiere].y);
   vec3 teinte = (noir ? mix(vec3(.02, .016, .031), vec3(.085, .07, .115), soleil) : mix(uOmbre[vMatiere], uClair[vMatiere], soleil)) + lisere * REFLET;
+#ifndef MANNEQUIN
+  if (vMeche.x > 0.) {
+    // Le bout de ses mèches trempe dans l'encre, comme celui d'un pinceau : chaque poil en a bu plus ou moins.
+    float poil = filetFixe(vec3(vMeche.y * 64. * 5., vMeche.x * 1.6, 4.)) * .7 + filetFixe(vec3(vMeche.y * 64. * 13., vMeche.x * 3., 9.)) * .3;
+    float bu = vMeche.x + (poil - .5) * .5;
+    if (bu > .7) teinte = mix(vec3(.4, .27, .72), VIOLET, soleil);
+    if (bu > .93) teinte = mix(vec3(.2, .13, .36), vec3(.34, .2, .54), soleil);
+  }
+#endif
   if (liquide) {
 #ifdef MANNEQUIN
     vec3 FILET = mix(vec3(.65, .53, .98), CORAIL, uMenace);
@@ -62,23 +72,15 @@ void main() {
     if (abs(filetFixe(q) - .5) < .024 * trait) teinte = vec3(.98, .97, .95);
     else if (abs(filetFixe(q * vec3(1.6, 1., 1.6) + 31.) - .56) < .02 * trait) teinte = FILET;
   }
-#ifndef MANNEQUIN
-  if (uPossede > .5) {
-    // Dans son territoire, tout s'inverse : de la lumière, où coulent des coups de pinceau noirs, et des yeux d'encre.
-    vec3 q = vMembre.xyz * vec3(5.4, 1.7, 5.4) - vec3(0., uCoule * 2.4, 0.);
-    q.xz += (vec2(filetFixe(q + 3.), filetFixe(q + 11.)) - .5) * 1.6;
-    float vide = filetFixe(vMembre.xyz * vec3(6., 3., 6.) + 17.);
-    teinte = mix(vec3(.74, .65, .99), PAPIER, soleil);
-    if (abs(filetFixe(q * vec3(1.5, 1., 1.5) + 31.) - .55) < .04 * vide) teinte = VIOLET;
-    if (abs(filetFixe(q) - .5) < .09 * vide * vide) teinte = NOIR;
-    if (vMatiere == YEUX) teinte = vec3(.3, .1, .8);
-  }
-#endif
   vec3 encre = NOIR;
   if (uLiquide > 0.) {
     vec3 q = vMembre.xyz * vec3(4.6, 1.9, 4.6) + vec3(0., uCoule * 2.2, 0.);
     q.xz += (vec2(grain(q * .8 + 3.), grain(q * .8 + 11.)) - .5) * 1.6;
     encre = encreLiquide(n, normalize(vVersOeil), q, .03 * grain(vMembre.xyz * 9. + floor(uCoule * 12.)) + .012, 0.);
   }
-  couleur = vec4(encrer(teinte, encre, vPosition), 1.);
+  float rang = filet(vPosition + 7.);
+#ifndef MANNEQUIN
+  if (vMeche.x > 0.) rang = mix(1. - vMeche.x, rang, .25);  // elle monte dans ses mèches par la pointe, et en repart par là
+#endif
+  couleur = vec4(encrer(teinte, encre, rang), 1.);
 }
