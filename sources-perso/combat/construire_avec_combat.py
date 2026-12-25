@@ -15,6 +15,7 @@ import animations_air  # noqa: E402
 import animations_combat  # noqa: E402
 import animations_contre  # noqa: E402
 import animations_coups  # noqa: E402
+import animations_elans  # noqa: E402
 import animations_esquive  # noqa: E402
 import animations_finishers  # noqa: E402
 import animations_formes  # noqa: E402
@@ -45,6 +46,7 @@ animations_contre.installer(animations)
 animations_garde.installer(animations)
 animations_ripostes.installer(animations)
 animations_fouet.installer(animations)
+animations_elans.installer(animations)
 animations_finishers.installer(animations)
 animations_tentacules.installer(animations)
 animations_lourds.installer(animations)

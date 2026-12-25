@@ -34,7 +34,7 @@ Pour chaque relais (proposé) :
 
 ## À faire maintenant
 
-**Relais, le 25 décembre à 20 h** : Théo reprend avec le Claude du fil « Construire les systèmes de combat ». Les coups de grâce, l'esquive, le contre, la garde, les finishers, le fouet en combat et le quartier sont faits. La suite est la liste « Ensuite », dans l'ordre que Théo choisit.
+**Relais, le 25 décembre à 20 h** : Théo reprend avec le Claude du fil « Construire les systèmes de combat ». Les coups de grâce, l'esquive, le contre, la garde, les finishers, le fouet en combat et le quartier sont faits. La suite est la liste « Ensuite », dans l'ordre que Théo choisit. Il a tout essayé : « tout va bien sur les dernier ajout ».
 
 Dans cet ordre, quel que soit le Claude :
 
@@ -103,7 +103,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Le moteur de ces scènes ne sert qu'aux combats, pour l'instant.
    - À lui demander : la riposte à mains nues contre plusieurs (« Riposte helice ») est un tour en l'air, la jambe à plat. Il n'en a pas parlé, mais elle ressemble à ce qu'il n'aime pas dans les finishers.
 3. **Le fouet dans les combats** (demandé par Théo le 25 décembre à 16 h 03 ; fait, à juger par lui). Il ne doit plus « piller le décor » : en combat, les ennemis d'abord. Un appui, on va sur eux avec un coup ; gardé, on les attire, et on doit sentir leur poids : le perso tire de tout son corps, « un peu comme avec le grappin ».
-4. **Les coups spéciaux** (demandés par Théo, « après, on pensera à ») : L1 + carré, le coup normal ; L1 + triangle, le coup avec l'arme. À concevoir avec lui avant de coder. L1 seul protège déjà.
+4. **Les coups spéciaux** (demandés par Théo, « après, on pensera à ») : L1 + carré, le coup normal ; L1 + triangle, le coup avec l'arme. À concevoir avec lui avant de coder. L1 seul protège déjà. **C'est la suite**, choisie par lui le 25 décembre à 20 h 04.
 5. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
-6. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche. Pendant la traction du fouet, coup de pied lancé : fait. Après un coup qui touche, tout déplacement peut partir aussitôt.
+6. **Lier les mouvements au combat** (demandé ; choisi par Théo le 25 décembre à 20 h 04, avant les coups spéciaux). Fait, à essayer par lui, sans touche en plus : frapper en tombant écrase le sol, avec un geste par arme ; en course d'encre, il percute le groupe ; depuis un mur, il plonge le pied en avant ; en glissade, il fauche et les fait décoller. Pendant la traction du fouet, coup de pied lancé : fait. Après un coup qui touche, tout déplacement peut partir aussitôt.
 7. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.

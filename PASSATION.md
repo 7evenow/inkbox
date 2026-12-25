@@ -146,6 +146,11 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - Un mannequin a un `groupe`. Battu, le groupe ne se reforme que si le perso est à plus de 26 m (`PARTI`, `combat.ts`). Le « dernier » coup de grâce se compte par groupe. Loin de lui, un groupe au repos ne calcule rien. Les trois du départ, sans groupe, reviennent toujours après 2,5 s.
   - Fluidité : hors de l'image, un mannequin ne se dessine pas (`perso.etendue`) ; à plus de 16 m, il a un corps allégé (`perso.legers`, calculé au chargement).
   - Ils ne marchent toujours pas vers lui : ils se tournent, et attaquent s'il est à moins de 6 m. Les faire approcher et l'encercler est la suite logique, à lui proposer.
+- **Fait, à essayer par lui : frapper depuis le parkour** (choisi par lui le 25 décembre à 20 h 04 : « on peux faire C et B », C étant ceci, B les coups spéciaux). Aucune touche en plus : le mouvement d'où il vient choisit le coup.
+  - Les coups : `coups-elances.ts` et `animations_elans.py`. Le choix et le plongeon : `elan.ts`.
+  - En chute, à plus de 2,4 m du sol (`plonge`) : il s'arme 0,15 s, puis fond à 32 m/s sur celui d'en dessous. Le geste attend à .23 tant qu'il tombe. Une version par arme. Sans personne, il frappe quand même le sol. À plus de 7 m, ils ne se relèvent pas (choix de Claude).
+  - Depuis un mur (14 m), en glissade (7 m), en course d'encre (12 m) : seulement au coup rapide, et s'il y a quelqu'un. Sinon, comme avant.
+  - Corrigé au passage : depuis le quartier, il pouvait se hisser sur la fresque à travers la limite invisible (`chercherRebord`).
 - **Ensuite** : il veut approfondir le système de combat plus tard. Pistes : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.

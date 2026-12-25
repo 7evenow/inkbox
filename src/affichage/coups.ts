@@ -94,6 +94,12 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Fouet pieds': { membre: 'pied', cote: 'GD', trait: [0.3, 0.46], large: 0.9, sens: [0, 0.1, 1], ample: 1.2 },
   'Fouet poing': { membre: 'main', cote: 'D', trait: [0.28, 0.48], large: 1.2, sens: [0, 0.1, 1], ample: 1.9 },
   'Fouet lame': { membre: 'forme', cote: 'D', trait: [0.29, 0.58], large: 2.6, sens: [0.7, 0.7, 0.6] },
+  'Chute poing': { membre: 'main', cote: 'D', trait: [0.3, 0.5], large: 1.4, sens: [0, -1, 0.2], ample: 1.8 },
+  'Chute lame': { membre: 'forme', cote: 'D', trait: [0.24, 0.46], large: 2.2, sens: [0, -1, 0.1] },
+  'Chute massue': { membre: 'forme', cote: 'GD', trait: [0.33, 0.5], large: 0.5, sens: [0, -1, 0.3] },
+  'Mur pied': { membre: 'pied', cote: 'D', trait: [0.24, 0.5], large: 1.2, sens: [0, -0.1, 1], ample: 1.5 },
+  'Glisse fauche': { membre: 'pied', cote: 'D', trait: [0.24, 0.62], large: 1.2, sens: [0.8, 0.5, 0.4], ample: 1.2 },
+  'Encre belier': { membre: 'main', cote: 'GD', trait: [0.28, 0.54], large: 1.3, sens: [0, 0.3, 1], ample: 1.5 },
   Coude: { membre: 'coude', cote: 'D', trait: [0.2, 0.52], large: 0.7, sens: [0.8, 0.1, 1] },
   'Salto marteau': { membre: 'pied', cote: 'D', trait: [0.36, 0.62], large: 1, sens: [0, -1, 0.2] },
   Appui: { membre: 'pied', cote: 'D', trait: [0.1, 0.38], large: 1, sens: [0, 0.1, 1] },
@@ -241,6 +247,18 @@ export class EffetDesCoups {
         this.fendu = true
         camera.secouer(1)
         break
+      case 'sol écrasé': {
+        // Une vague basse part tout autour, jusqu'où elle emporte les autres. L'encre retombe en couronne.
+        const { rayon } = evenement
+        this.jaillir(OU.set(evenement.x, evenement.y + 0.03, evenement.z), EN_HAUT, rayon * 1.2, 0.4, 0.1)
+        for (let i = 0; i < 6; i++) {
+          const angle = (i / 6) * Math.PI * 2 + evenement.x
+          const [sx, sz] = [Math.sin(angle), Math.cos(angle)]
+          this.gouttes.eclater([evenement.x + sx * 0.6, evenement.y + 0.1, evenement.z + sz * 0.6], [sx, 0.7, sz], 4, 9, evenement.y)
+        }
+        camera.secouer(1)
+        break
+      }
       case 'paré': {
         // Ses bras arrêtent le coup : à peine quelques gouttes. Sa garde ouverte, son encre part de tous les côtés.
         const { casse, dx, dz } = evenement

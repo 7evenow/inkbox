@@ -4,6 +4,7 @@ import type { Reglages } from '../reglages'
 import { RETENU } from '../simulation/combat/combat'
 import { COUPS, type NomDeCoup } from '../simulation/combat/coups'
 import { TOUS_AU_FOUET } from '../simulation/combat/coups-au-fouet'
+import { TOUS_ELANCES } from '../simulation/combat/coups-elances'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { CHARGES } from '../simulation/combat/coups-lourds'
 import { SONNE } from '../simulation/combat/encaisser'
@@ -118,7 +119,7 @@ const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'finisher', 'esquive', 'contr
 const EN_SCENE = Object.values(SCENES).flat().flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => nom))
 /** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. Sauf si ce coup est déjà un bond. */
 const [PRES, LOIN] = [1.5, 3.5]
-const BONDS: readonly string[] = ['Lame guillotine', 'Fronde']
+const BONDS: readonly string[] = ['Lame guillotine', 'Fronde', ...TOUS_ELANCES.map(({ nom }) => nom)]
 /** Ce que fait son corps dans chaque forme : quand elle pousse, à l'arrêt, puis en courant, où seuls ses bras changent. */
 const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: readonly ('G' | 'D')[] }>> = {
   lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: ['D'] },
@@ -220,7 +221,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES, ...TOUS_AU_FOUET].map(({ nom }) => nom), ...EN_SCENE, ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES, ...TOUS_AU_FOUET, ...TOUS_ELANCES].map(({ nom }) => nom), ...EN_SCENE, ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))

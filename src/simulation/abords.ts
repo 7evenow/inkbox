@@ -139,6 +139,10 @@ export function chercherRebord(terrain: Terrain, corps: Corps, dx: number, dz: n
   const pied = terrain.sol(bx + nx * DERRIERE, bz + nz * DERRIERE, 0.02, dessus)
   if (pied && pied.hauteur > dessus - MARCHE) return null
   if (terrain.mur(bx - nx * 0.1, bz - nz * 0.1, 0.08, dessus + 0.05, dessus + PLACE_DES_MAINS)) return null
+  // Le bord du terrain passe entre lui et ce rebord : il ne le traverse pas en montant.
+  for (let avance = 0; avance < ecart; avance += SONDE) {
+    if (terrain.mur(x - nx * avance, z - nz * avance, SONDE, dessus, dessus + PLACE_DES_MAINS, (solide) => !accrochable(solide))) return null
+  }
   const recul = RAYON + DERRIERE
   return { x: bx, y: dessus, z: bz, nx, nz, libre: degage(terrain, bx - nx * recul, bz - nz * recul, dessus + 0.15, corps.debout - 0.15) }
 }

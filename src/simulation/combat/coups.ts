@@ -67,6 +67,12 @@ export type NomDeCoup =
   | 'Fouet pieds'
   | 'Fouet poing'
   | 'Fouet lame'
+  | 'Chute poing'
+  | 'Chute lame'
+  | 'Chute massue'
+  | 'Mur pied'
+  | 'Glisse fauche'
+  | 'Encre belier'
   | 'Riposte coude'
   | 'Riposte paumes'
   | 'Riposte helice'
@@ -130,6 +136,8 @@ export interface Coup {
   readonly accroche?: number
   /** Quelque chose le lance : il file à cette vitesse, plus vite que d'habitude. En m/s. */
   readonly vite?: number
+  /** Il se laisse tomber sur le sol, et touche quand il y est : voir `elan.ts`. */
+  readonly plonge?: true
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean

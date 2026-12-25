@@ -74,6 +74,10 @@ Le combat. Les mannequins sont à gauche du départ :
 | La fin | Le dernier appui | Un salto coup de pied marteau, un coup de pied retourné, un poing énorme qui l'envoie rouler, ou un appui des deux pieds sur lui. Un mur derrière lui : il l'y pousse. Plusieurs autour : il les fauche, ou tourne sur les mains et les envoie tous en l'air. Un autre plus loin : il attrape le premier au fouet et le lui jette dessus |
 | L'envoyer en l'air | Touche gardée, au sol | D'un uppercut, ou d'un salto arrière le pied sous le menton, chacun son tour. Il monte avec lui. S'il se couvrait, sa garde s'ouvre, et le coup suivant le finit |
 | Trois ou quatre coups en l'air | Un appui par coup, là-haut | Une fois des poings : droit devant, en tournant, la jambe au ciel, puis les deux poings qui l'écrasent au sol. Une fois des pieds : couché derrière son talon, en hélice, puis le talon qui l'écrase. La caméra se met de côté pour les montrer tous les deux |
+| Écraser le sol | Un coup en tombant, à plus de 2,4 m du sol | Il fond sur le plus proche en dessous, et tous ceux d'autour volent. Avec l'arme, un autre geste. De plus de 7 m, ils ne se relèvent pas |
+| Depuis un mur | Coup rapide, en courant dessus ou accroché | Il se détend et arrive le pied en avant, à 14 m au plus |
+| En glissade | Coup rapide | Il fauche ceux de devant, qui décollent à portée de ses poings |
+| En course d'encre | Coup rapide | Il percute le groupe et ses bras s'ouvrent : ils volent de chaque côté |
 | Fouet, un appui | E vers lui, à 16 m au plus | L'encre l'arrache du sol et il lui tombe dessus : les deux pieds joints, puis le poing armé, chacun son tour. Sa lame dehors, il taille en arrivant. Pressé en plein coup, il part dès que ce coup a porté |
 | Fouet, touche gardée | E | Il l'attire devant lui. En combat, les adversaires passent toujours avant le décor : pour s'échapper vers un bord, regarder bien au-dessus d'eux |
 | Esquive | Ctrl près d'un adversaire en colère | Un pas glissé en arrière, sur le côté, ou dans son dos, selon où l'on pousse. Rien ne le touche |

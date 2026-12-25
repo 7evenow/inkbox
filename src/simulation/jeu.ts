@@ -116,6 +116,8 @@ export type Evenement =
   | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
   /** Sa lame tombe, sans personne dessous. */
   | { nom: 'sol fendu' }
+  /** Il s'est laissé tomber : le sol éclate sous lui, et tout le monde vole jusqu'à cette distance. */
+  | { nom: 'sol écrasé'; coup: NomDeCoup; x: number; y: number; z: number; rayon: number }
   /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
   | { nom: 'onde arrêtée'; x: number; y: number; z: number; nx: number; nz: number }
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
