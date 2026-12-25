@@ -16,6 +16,9 @@ const [AUTOUR, TOURS, LIGOTE, TENU] = [0.27, 1.4, 0.5, 0.36]
 /** Son bras droit ou gauche au repos, de l'épaule au bout, en mètres : plus long, le faisceau s'amincit. */
 const NATUREL = 1.08
 
+/** Gorgées d'encre, chacune grossit de cette part. */
+const GROSSIT = 0.55
+
 /** Celui qu'elles frappent ou qu'elles tiennent. */
 export interface Cible {
   /** Où elles visent, et son axe, des pieds à la tête : elles s'enroulent autour. */
@@ -27,6 +30,8 @@ export interface Cible {
 export class Tentacules {
   /** Leur bout, pour les traits et les éclairs. */
   readonly bout = new THREE.Vector3()
+  /** De 0 à 1 : l'encre que son coup lourd y a ramassée. */
+  gorgee = 0
   private readonly fibres: Fibres
   private readonly brins: { angle: number; loin: number; fin: number; onde: number; gros: number; crochet: number; tard: number; ouvre: number }[]
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
@@ -129,7 +134,7 @@ export class Tentacules {
     const folle = n >= FIBRES - FOLLES
     const etage = ((n * 7) % FIBRES) / (FIBRES - 1) - 0.5
     // Elles ne poussent pas toutes ensemble : quelques-unes crèvent le bras d'abord, les autres les rattrapent.
-    const mince = melanger(1, Math.sqrt(NATUREL / Math.max(NATUREL, long)), 0.35)
+    const mince = melanger(1, Math.sqrt(NATUREL / Math.max(NATUREL, long)), 0.35) * (1 + GROSSIT * this.gorgee)
     const poussee = borner(pousse * 1.45 - 0.45 * tard, 0, 1)
     this.points.forEach((point, a) => {
       const s = a / (ANNEAUX - 1)

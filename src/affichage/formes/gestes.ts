@@ -29,6 +29,11 @@ const NOMS = Object.keys(REPOS) as (keyof Geste)[]
 
 /** Un bras jeté derrière lui, long, prêt à claquer au coup suivant. */
 const ARME: Partial<Geste> = { long: 1.9, raide: 20, plie: 0, crochet: 0.4, poids: 0.15 }
+/** Enroulées autour du poignet de la main géante ; plantées dans le sol et tendues ; ou autour de celui qu'il tient au bout de ses bras. */
+const TENU: Partial<Geste> = { plie: 0, crochet: 0, poids: 0, atteint: 1, accroche: 1 }
+const AU_POIGNET: Partial<Geste> = { ...TENU, long: 0.12, raide: 16, enroule: 0.8, vrille: 0.4 }
+const TENDUES: Partial<Geste> = { ...TENU, long: 0, raide: 40, front: 1, vrille: 0.6 }
+const LIGOTE: Partial<Geste> = { ...TENU, long: 0.06, raide: 6, enroule: 1 }
 /** Le dernier coup de la rafale, des deux bras. Comme dans animations_tentacules.py et coups-formes.ts. */
 const DERNIERE = 0.6
 
@@ -106,12 +111,42 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
 
   // Grands ouverts, ils tournent avec lui comme une hélice : le droit passe sur celui qu'il vise au moment où ça touche, le gauche est à l'opposé.
   Toupie: { D: helice(0), G: helice(180) },
-  // Il la retient : ramenées contre lui, elles se tressent serré.
-  'Charge toupie': deuxBras([
+  // Il retient le cyclone : ramenées contre lui, elles se tressent serré. Puis elles font trois tours avec lui, de plus en plus haut, et s'ouvrent.
+  'Charge cyclone': deuxBras([
     { quand: 0 },
     { quand: 0.13, long: 1.35, raide: 24, plie: 0, crochet: 1.7, poids: 0.2 },
     { quand: 0.45, long: 1.25, raide: 32, plie: 0, crochet: 2.4, poids: 0, vrille: 0.8 },
     { quand: 1, long: 1.25, raide: 32, plie: 0, crochet: 2.4, poids: 0, vrille: 0.8 },
+  ]),
+  Cyclone: { D: tourbillonne(0), G: tourbillonne(180) },
+
+  // Elles portent la main géante par le poignet, enroulées autour, et la lâchent une fois qu'elle a fondu. Voir `paume.ts`.
+  'Charge paume': deuxBras([
+    { quand: 0 },
+    { quand: 0.05, ...AU_POIGNET },
+    { quand: 1, ...AU_POIGNET },
+  ]),
+  Paume: deuxBras([
+    { quand: 0, ...AU_POIGNET },
+    { quand: 0.56, ...AU_POIGNET },
+    { quand: 0.7, long: 1.9, raide: 15, plie: 0, crochet: 0.6, poids: 0.3, gerbe: 0.6 },
+    { quand: 0.88, long: 1.4, raide: 18, plie: 0.3, crochet: 1.8 },
+    { quand: 1 },
+  ]),
+  // Plantées loin devant lui, tendues comme des élastiques. Il passe entre les deux, et elles s'arrachent du sol derrière lui.
+  'Charge fronde': deuxBras([
+    { quand: 0 },
+    { quand: 0.06, long: 1.5, raide: 34, plie: 0, crochet: 0.2, poids: 0 },
+    { quand: 0.12, ...TENDUES },
+    { quand: 1, ...TENDUES },
+  ]),
+  Fronde: deuxBras([
+    { quand: 0, ...TENDUES },
+    { quand: 0.17, ...TENDUES, front: 0, raide: 12, long: 0.25 },
+    { quand: 0.27, long: 2.2, raide: 13, plie: 0, crochet: 0.2, poids: 0 },
+    { quand: 0.42, long: 2.1, raide: 14, plie: 0, crochet: 0.5, poids: 0.1, gerbe: 0.5 },
+    { quand: 0.7, long: 1.8, raide: 15, plie: 0, crochet: 0.7, poids: 0.3 },
+    { quand: 1 },
   ]),
 
   // En l'air. Le bras droit passe par-dessus sa tête et claque de haut en bas ; l'autre s'ouvre derrière lui.
@@ -180,7 +215,7 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 1 },
   ]),
 
-  // Il se jette sur lui, s'enroule, et tire comme une corde jusqu'à l'écraser au sol.
+  // Le droit se jette sur lui et s'enroule, le gauche le rejoint, et ils tirent comme des cordes jusqu'à l'écraser au sol.
   Attrape: {
     D: [
       { quand: 0 },
@@ -188,15 +223,26 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
       { quand: 0.12, long: 0, atteint: 0.6, raide: 44, plie: 0, crochet: 0, poids: 0, front: 0.5 },
       { quand: 0.15, long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1 },
       { quand: 0.19, long: 0.08, atteint: 1, raide: 9, plie: 0, crochet: 0, poids: 0.3, front: 0, accroche: 1, enroule: 1 },
-      { quand: 0.29, long: 0.02, atteint: 1, raide: 6, plie: 0, crochet: 0, poids: 0.2, accroche: 1, enroule: 1 },
-      { quand: 0.54, long: 0.12, atteint: 1, raide: 6, plie: 0, crochet: 0, poids: 0, accroche: 1, enroule: 1 },
-      { quand: 0.66, long: 0.15, atteint: 1, raide: 6, plie: 0, crochet: 0, poids: 0.2, accroche: 1, enroule: 1 },
+      { quand: 0.29, ...LIGOTE },
+      { quand: 0.66, ...LIGOTE },
       { quand: 0.72, long: 2, raide: 12, plie: 0, crochet: 0.5, poids: 0.8, gerbe: 0.4 },
       { quand: 0.87, long: 1.25, raide: 19, crochet: 1.8 },
       { quand: 1 },
     ],
-    G: [{ quand: 0 }, { quand: 0.15, long: 1.25, raide: 19, plie: 0.2, crochet: 1, poids: 0.2, gerbe: 0.4 }, { quand: 0.5, long: 1.25, raide: 17, plie: 0.2, crochet: 1.2, poids: 0.2 }, { quand: 0.66, long: 1.25, raide: 17, plie: 0.3, crochet: 1, poids: 0.5 }, { quand: 1 }],
+    G: [
+      { quand: 0 },
+      { quand: 0.15, long: 1.25, raide: 19, plie: 0.2, crochet: 1, poids: 0.2, gerbe: 0.4 },
+      { quand: 0.2, long: 0, atteint: 0.7, raide: 40, plie: 0, crochet: 0, poids: 0, front: 0.8 },
+      { quand: 0.24, long: 0.06, atteint: 1, raide: 12, plie: 0, crochet: 0, poids: 0, front: 0.4, accroche: 1, enroule: 0.6 },
+      { quand: 0.3, ...LIGOTE },
+      { quand: 0.67, ...LIGOTE },
+      { quand: 0.75, long: 1.9, raide: 13, plie: 0, crochet: 0.6, poids: 0.7, gerbe: 0.4 },
+      { quand: 0.9, long: 1.25, raide: 19, crochet: 1.8 },
+      { quand: 1 },
+    ],
   },
+  // Tant qu'il le bat contre le sol, elles ne le lâchent pas.
+  'Charge battage': deuxBras([{ quand: 0, ...LIGOTE }]),
 }
 
 /** Le même geste des deux côtés. Le droit part un peu plus tard, pour que rien ne soit jumeau. */
@@ -236,6 +282,24 @@ function helice(decale: number): readonly Pose[] {
     tour(0.51, -200, 60, { long: 0.5, atteint: 1, front: 1 }),
     tour(0.62, -110, 60, { long: 2.2, front: 0.5, poids: 0.2 }),
     tour(0.74, -80, 20, { long: 1.8, raide: 14, crochet: 0.7, poids: 0.5 }),
+    { quand: 1 },
+  ]
+}
+
+/** Un bras du cyclone : trois tours grand ouvert, du ras du sol jusqu'au-dessus de lui. Il passe sur l'autre aux deux moments où ça touche. `decale` : en avance de tant de degrés sur le droit. */
+function tourbillonne(decale: number): readonly Pose[] {
+  const tour = (quand: number, angle: number, leve: number, long: number, reste: Partial<Geste> = {}): Pose => ({ quand, long, raide: 30, plie: 0, crochet: 0, poids: 0, front: 1, tourne: angle + decale, tourneBout: angle + decale - 75, leve, leveBout: leve, ...reste })
+  return [
+    { ...tour(0, -1180, 0, 1.25), front: 0, raide: 32, crochet: 2.4, vrille: 0.8 },
+    tour(0.07, -1110, -6, 1.7, { front: 0.4 }),
+    tour(0.15, -920, -10, 3),
+    tour(0.24, -660, -6, 3.9),
+    tour(0.34, -360, 6, 4),
+    tour(0.44, -60, 20, 3.9),
+    tour(0.53, 220, 28, 3.8),
+    tour(0.6, 435, 10, 4.5, { raide: 34 }),
+    tour(0.68, 500, 0, 3.6, { front: 0.6, raide: 18, gerbe: 0.5, tourneBout: 500 + decale - 30 }),
+    tour(0.8, 520, 0, 2, { front: 0, raide: 14, crochet: 0.7, poids: 0.5, tourneBout: 520 + decale }),
     { quand: 1 },
   ]
 }

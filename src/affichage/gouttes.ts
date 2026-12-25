@@ -7,7 +7,7 @@ import type { Rendu } from './rendu'
 import type { Vue } from './vue'
 
 /** Gouttes visibles en même temps. */
-const PLACES = 48
+const PLACES = 96
 /** Après les numéros des filets. */
 const PREMIER_NUMERO = 49_200
 const PESANTEUR = 16
@@ -133,6 +133,11 @@ export class Gouttes {
         tache: normale,
       })
     }
+  }
+
+  /** Une seule tache, exactement là, de cette taille : pour y laisser une empreinte. */
+  marquer([x, y, z]: Point, normale: Point, taille: number, duree = 2 * SECHAGE): void {
+    this.lancer({ ...{ x, y, z, vx: 0, vy: 0, vz: 0 }, ...{ taille, duree: duree * this.entre(0.85, 1.15), sol: -Infinity, tache: normale } })
   }
 
   effacer(): void {

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { approcher, borner } from '../../commun/maths'
+import { angleCourt, approcher, borner, palier } from '../../commun/maths'
 import type { NomDeCharge, NomDeCoup } from '../../simulation/combat/coups'
 import type { Forme } from '../../simulation/combat/formes'
 import type { Evenement } from '../../simulation/jeu'
@@ -17,8 +17,10 @@ import type { Vue } from '../vue'
 import { Aspire } from './aspire'
 import { Lame } from './lame'
 import { OndesDEncre } from './ondes'
+import { Paume } from './paume'
 import { Pieux } from './pieux'
 import { type Cible, Tentacules } from './tentacules'
+import { Tourbillon } from './tourbillon'
 
 /** Elle jaillit comme un ressort, un peu trop loin d'abord, et rentre en ce temps, en secondes. */
 const [RAIDEUR, FREIN, RENTRE] = [420, 24, 0.1]
@@ -60,14 +62,23 @@ const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; deParti
   Pieux: { cote: 0.2, devant: 0.72 },
   Couronne: { cote: 0.34, devant: 0.42 },
   Echasses: { cote: 0.8, devant: 1, dePartir: true },
+  Fronde: { cote: 1.8, devant: 2.4, dePartir: true },
 }
+/** Tant qu'il charge, ils se replantent s'il vise ailleurs de plus que cet angle, en radians. */
+const SE_REPLANTE = 0.4
 
 /** Il charge : son arme grossit de cette part, puis d'un coup, comme un ressort, à fond. Lâchée, elle garde sa taille jusqu'à cette part du coup, après avoir touché. */
 const GONFLE = { peu_a_peu: 0.72, raideur: 330, frein: 17, garde: 0.24 }
-/** Dans cette charge, son arme est plantée dans le sol : l'encre y descend. */
+/** Dans cette charge, son arme est plantée dans le sol : l'encre y descend. Dans celle-là, il ne tient qu'à elle : rien n'y monte. */
 const PLANTEE: NomDeCharge = 'Charge geyser'
-/** Ce coup-là fend le sol en deux devant lui. */
+const TENDUE: NomDeCharge = 'Charge fronde'
+/** Ce coup-là fend le sol en deux devant lui. Celui-là y laisse l'empreinte d'une main. */
 const FEND: NomDeCoup = 'Lame guillotine'
+const ECRASE: NomDeCoup = 'Paume'
+/** Ce coup-là le lance comme une pierre. */
+const LANCE: NomDeCoup = 'Fronde'
+/** Dans le cyclone : quand le vent d'encre se lève, puis se défait. Comme dans animations_lourds_tentacules.py. */
+const [SE_LEVE, SE_DEFAIT] = [[0.06, 0.5], [0.6, 0.8]] as const
 
 /** Son bras droit devient une lame, ou ses deux bras des tentacules. Quand ses mains servent à autre chose, tout rentre un instant. */
 export class Metamorphose {
@@ -76,6 +87,8 @@ export class Metamorphose {
   private readonly pieux: Pieux
   private readonly ondes: OndesDEncre
   private readonly aspire: Aspire
+  private readonly paume: Paume
+  private readonly tourbillon: Tourbillon
   /** Combien son arme est gorgée d'encre, de 0 à 1, et à quelle vitesse elle grossit. */
   private gorgee = 0
   private gonfle = 0
@@ -93,10 +106,15 @@ export class Metamorphose {
   private pleine = false
   /** Le coup qui vient de faire sortir ses pieux du sol. */
   private perce: NomDeCoup | null = null
-  /** Sa lame vient de s'abattre dans le sol. */
+  /** Sa lame vient de s'abattre dans le sol, ou sa main géante. */
   private fendu = false
+  private ecrase = false
+  /** L'élastique vient de lâcher : il s'envole. */
+  private lance = false
   private readonly cible = uneCible()
   private readonly plantes: Readonly<Record<Main, ReturnType<typeof uneCible>>> = { G: uneCible(), D: uneCible() }
+  /** Vers où il était tourné quand ses bras se sont plantés. */
+  private plantesVers = 0
   /** Où en était son geste à l'image d'avant : plus loin qu'à celle-ci, c'est un nouveau coup. */
   private avant = Infinity
 
@@ -113,6 +131,8 @@ export class Metamorphose {
     this.pieux = new Pieux(rendu)
     this.ondes = new OndesDEncre(rendu, gouttes, terrain)
     this.aspire = new Aspire(rendu)
+    this.paume = new Paume(rendu)
+    this.tourbillon = new Tourbillon(rendu)
     this.eclats = [0, 1].map(() => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
@@ -120,7 +140,12 @@ export class Metamorphose {
     if (evenement.nom === 'forme') this.neuve = evenement.forme !== 'normale'
     else if (evenement.nom === 'chargé') this.pleine = true
     else if (evenement.nom === 'touché' && (evenement.coup === 'Pieux' || evenement.coup === 'Couronne')) this.perce = evenement.coup
-    else if (evenement.nom === 'sol fendu' || (evenement.nom === 'touché' || evenement.nom === 'paré') && evenement.coup === FEND) this.fendu = true
+    else if (evenement.nom === 'lâché') this.lance = evenement.coup === LANCE
+    else if (evenement.nom === 'sol fendu') this.fendu = this.ecrase = true
+    else if (evenement.nom === 'touché' || evenement.nom === 'paré') {
+      this.fendu ||= evenement.coup === FEND
+      this.ecrase ||= evenement.coup === ECRASE
+    }
     else if (evenement.nom === 'retour') this.effacer()
   }
 
@@ -155,10 +180,14 @@ export class Metamorphose {
     this.lame.charge = vue.mouvement === 'coup' ? vue.frappe.charge : 0
     this.gorger(vue, dt)
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
+    this.paume.avancer(vue, this.gorgee, (x, z) => this.solSous(vue, x, z), dt)
     this.fouetter(vue, nom, place, dt)
+    this.tourner(vue, dt)
     if (this.pleine) this.luire(vue, camera)
     this.aspirer(vue, dt)
     if (this.fendu) this.fendre(vue)
+    if (this.ecrase) this.imprimer(vue, camera)
+    if (this.lance) this.decoller(vue)
     this.ondes.avancer(vue, camera, dt)
     if (this.perce) this.percer(this.perce, vue, camera)
     this.pieux.avancer(dt)
@@ -168,11 +197,13 @@ export class Metamorphose {
 
   effacer(): void {
     this.rentrer('normale')
-    this.neuve = this.fendu = false
+    this.neuve = this.fendu = this.ecrase = this.lance = false
     this.perce = null
     this.pieux.effacer()
     this.ondes.effacer()
     this.aspire.effacer()
+    this.paume.effacer()
+    this.tourbillon.effacer()
     for (const { eclat } of this.eclats) eclat.effacer()
   }
 
@@ -186,12 +217,13 @@ export class Metamorphose {
       this.gorgee += this.gonfle * (dt / pas)
     }
     this.lame.grande = Math.max(0, this.gorgee)
+    for (const tentacule of this.tentacules) tentacule.gorgee = Math.max(0, this.gorgee)
   }
 
   /** L'encre du sol monte jusqu'à son arme. Plantée, c'est elle qui coule dans le sol. */
   private aspirer(vue: Vue, dt: number): void {
     const { mouvement, frappe: { charge, retenu }, x, y, z, cap } = vue
-    if (mouvement !== 'coup' || !retenu || !this.prendre(OU, SENS)) return this.aspire.effacer()
+    if (mouvement !== 'coup' || !retenu || retenu === TENDUE || !this.prendre(OU, SENS)) return this.aspire.effacer()
     const part = borner(charge, 0, 1)
     if (retenu !== PLANTEE) return this.aspire.monter(SENS.set(x, y, z), OU, part, dt)
     // Là où sa lame entre dans le sol. Pas encore plantée, l'encre attend.
@@ -203,6 +235,36 @@ export class Metamorphose {
   private fendre(vue: Vue): void {
     this.fendu = false
     if (vue.frappe.nom === FEND) this.ondes.fendre(vue)
+  }
+
+  /** Sa main géante s'est abattue : l'encre gicle tout autour, et le sol en garde l'empreinte. */
+  private imprimer({ y, frappe: { nom, charge } }: Vue, camera: Camera): void {
+    this.ecrase = false
+    if (nom !== ECRASE || !this.paume.sortie) return
+    const plein = charge >= 1
+    const ou = this.paume.empreinte
+    this.eclabousser(OU.copy(ou).setY(ou.y + 0.02), HAUT, plein ? 2.6 : 1.5, 0.24)
+    this.gouttes.eclater([ou.x, ou.y + 0.15, ou.z], [0, 1, 0], plein ? 6 : 4, plein ? 24 : 14, y)
+    this.paume.marquer((point, taille) => this.gouttes.marquer([point.x, ou.y + 0.012, point.z], [0, 1, 0], taille))
+    camera.secouer(1)
+  }
+
+  /** Lancé par ses tentacules, il laisse une gerbe derrière lui, et ils s'arrachent du sol. */
+  private decoller({ x, y, z, cap }: Vue): void {
+    this.lance = false
+    this.eclabousser(OU.set(x, y + 0.02, z), SENS.set(-Math.sin(cap), 0.7, -Math.cos(cap)), 1.1)
+    this.gouttes.tacher([x, y + 0.02, z], [0, 1, 0], 12)
+    for (const main of ['G', 'D'] as const) {
+      const { vise } = this.plantes[main]
+      this.gouttes.tacher([vise.x, vise.y + 0.02, vise.z], [0, 1, 0], 6)
+      this.gouttes.eclater([vise.x, vise.y + 0.05, vise.z], [0, 1, 0], 4, 8, vise.y)
+    }
+  }
+
+  /** Le vent d'encre du cyclone se lève autour de lui, puis se défait quand il jette tout le monde. */
+  private tourner({ mouvement, frappe: { nom, retenu, place }, x, y, z }: Vue, dt: number): void {
+    if (mouvement !== 'coup' || nom !== 'Cyclone' || retenu) return this.tourbillon.effacer()
+    this.tourbillon.avancer(x, y, z, palier(SE_LEVE[0], SE_LEVE[1], place), palier(SE_DEFAIT[0], SE_DEFAIT[1], place), dt)
   }
 
   /** Tout a disparu : la suivante peut pousser. */
@@ -302,10 +364,14 @@ export class Metamorphose {
 
   /** Le point du sol où ce bras se plante, si son coup le veut. Sinon, la même cible que l'autre. `part` : son coup vient de partir. */
   private planter(vue: Vue, main: Main, cible: Cible, part: boolean): Cible {
+    if (this.paume.sortie) return this.paume.prises[main]
     const plante = PLANTES[vue.frappe.nom]
     if (!plante) return cible
     const { vise, debout } = this.plantes[main]
-    if (!part && (plante.dePartir || vue.frappe.touche)) return this.plantes[main]
+    const ailleurs = vue.frappe.retenu !== null && Math.abs(angleCourt(vue.cap - this.plantesVers)) > SE_REPLANTE
+    if (!part && !ailleurs && (plante.dePartir || vue.frappe.touche)) return this.plantes[main]
+    // Le gauche se plante d'abord : le droit suit au même instant.
+    if (main === 'D') this.plantesVers = vue.cap
     const cote = main === 'G' ? plante.cote : -plante.cote
     const [sin, cos] = [Math.sin(vue.cap), Math.cos(vue.cap)]
     const [x, z] = [vue.x + sin * plante.devant + cos * cote, vue.z + cos * plante.devant - sin * cote]

@@ -1,4 +1,5 @@
 import type { Attaque } from '../src/simulation/combat/combat'
+import type { Arme } from '../src/simulation/combat/formes'
 import type { Mannequin } from '../src/simulation/combat/mannequin'
 import type { Evenement } from '../src/simulation/jeu'
 import type { Element } from '../src/ville/elements'
@@ -41,12 +42,12 @@ export function taper(robot: Robot, fois: number, attaque: Attaque = 'rapide'): 
   }
 }
 
-/** Garde la touche assez longtemps pour l'uppercut, et attend qu'il touche. */
+/** Garde la touche assez longtemps pour l'envoyer en l'air, et attend que le coup touche. */
 export function soulever(robot: Robot): void {
-  const { jeu } = robot
+  const { jeu, jeu: { combat: { frappe: avant } } } = robot
   jeu.demanderFrappe()
   jeu.ordres.frappeGardee = true
-  robot.jusqua(() => jeu.combat.frappe.coup.nom === 'Uppercut' && jeu.combat.frappe.touche, 1.5)
+  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.coup.envole === true && jeu.combat.frappe.touche, 1.5)
   jeu.ordres.frappeGardee = false
   jeu.relever()
 }
@@ -55,3 +56,22 @@ export function soulever(robot: Robot): void {
 export const seul = ({ jeu }: Robot): Mannequin => jeu.combat.mannequins[0]!
 /** Ce qui est arrivé depuis la dernière fois. */
 export const noms = ({ jeu }: Robot): string[] => jeu.relever().map(({ nom }) => nom)
+
+/** Il a cette arme, rentrée, et on oublie ce qui est arrivé avant. */
+export function armer(robot: Robot, arme: Arme): Robot {
+  robot.jeu.combat.formes.arme = arme
+  robot.jeu.relever()
+  return robot
+}
+
+/** Garde la touche de l'arme, jusqu'à ce que son coup lourd soit chargé de tant, puis la lâche. */
+export function charger(robot: Robot, charge: number): void {
+  const { jeu, jeu: { combat: { frappe: avant } } } = robot
+  jeu.demanderFrappe('arme')
+  jeu.ordres.armeGardee = true
+  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.charge >= charge, 2.5)
+  jeu.ordres.armeGardee = false
+}
+
+/** Ceux qui ne sont plus debout, par leur numéro. */
+export const aTerre = ({ jeu }: Robot): number[] => jeu.combat.mannequins.flatMap(({ surSesPieds }, n) => (surSesPieds ? [] : [n]))

@@ -3,7 +3,8 @@ import { angleCourt, approcher, borner, lisser, melanger, palier } from '../comm
 import type { Reglages } from '../reglages'
 import { RETENU } from '../simulation/combat/combat'
 import { COUPS } from '../simulation/combat/coups'
-import { CHARGES, TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
+import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
+import { CHARGES } from '../simulation/combat/coups-lourds'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
@@ -85,7 +86,7 @@ const TOUCHE = 'Encaisse'
 const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
 /** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. Sauf si ce coup est déjà un bond. */
 const [PRES, LOIN] = [1.5, 3.5]
-const BONDS: readonly string[] = ['Lame guillotine']
+const BONDS: readonly string[] = ['Lame guillotine', 'Fronde']
 /** Ce que fait son corps dans chaque forme : quand elle pousse, à l'arrêt, puis en courant, où seuls ses bras changent. */
 const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: string; bras: RegExp }>> = {
   lame: { pousse: 'Lame pousse', garde: 'Garde lame', enCourse: 'Lame en course', bras: /^(epaule|bras|avantbras|main|doigts|bouts|pouce)D$/ },
@@ -318,6 +319,7 @@ export class Gestes {
     this.depuisCoup = seBat ? 0 : this.depuisCoup + dt
     if (vue.mouvement === 'dash') this.filer()
     else if (vue.mouvement === 'coup') this.frapper(vue)
+    else if (vue.mouvement === 'écrasement' && vue.frappe.retenu) this.tenirLeGeste(vue.frappe.retenu, vue.frappe.charge / RETENU)
     else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
     else if (vue.mouvement === 'esquive') this.tenirLeGeste(cote(ESQUIVES[vue.esquive.genre], vue.esquive.miroir), vue.placeDEsquive)
     else if (vue.mouvement === 'encaisser') this.tenirLeGeste(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))

@@ -4,7 +4,7 @@ import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { libre, nouvelleFrappe } from './combat'
-import { APPUI, BALAYAGE, COUDE, type Coup, type Effet, FORT, GENOU, type NomDeCoup, UPPERCUT } from './coups'
+import { BALAYAGE, COUDE, type Coup, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 
@@ -20,12 +20,13 @@ const DESCEND = 6
 const PIVOT = 30
 /** Un mur l'a retardé : il rattrape sa cible au plus à tant de fois sa vitesse. Encore plus loin que ça d'elle, en mètres, il la manque. */
 const [POINTE, MANQUE] = [1.6, 0.8]
-/** L'uppercut : il monte derrière son poing jusqu'à cette hauteur. */
+/** Il s'envole avec sa cible, jusqu'à cette hauteur. */
 const MONTE = 2.1
-/** L'appui : il pousse des deux pieds et repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
+/** Ces coups-là la poussent des deux pieds : il repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
+const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses']
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone']
 /** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
 const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
@@ -34,10 +35,14 @@ const REDESCEND = 5
 const LIE = 0.05
 /** Il retient un coup lourd : il s'arrête à cette vivacité, en m/s². Même lâché tout de suite, il se ramasse d'abord : il le charge de cette part. */
 const [CAMPE, RAMASSE] = [40, 0.28]
-/** Plus loin que ça, ce que son coup lourd envoie devant lui fait seul le chemin. Il vise alors jusque-là. En mètres. */
+/** Quand il recule en chargeant, il lui faut du sol à cette distance derrière lui, en mètres. */
+const UN_PAS = 0.6
+/** Plus loin que ça, ce que son coup lourd envoie devant lui fait seul le chemin. Un coup lourd vise jusque-là. En mètres. */
 const [TOUT_SEUL, AU_LOIN] = [3.4, 14]
 /** Sans personne dessous, ces coups-là finissent dans le sol. */
-const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
+const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine', 'Paume']
+/** Un coup qui touche encore reprend ceux qui sont à cette hauteur au-dessus de lui, en mètres. */
+const EN_L_AIR = 3
 
 /** Frapper : il file vers le mannequin le plus proche, et chaque coup appelle le suivant. */
 export const coup: Mouvement = {
@@ -56,7 +61,7 @@ export const coup: Mouvement = {
   commencer(jeu) {
     const { combat, corps } = jeu
     const garde = combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu)
-    const cible = combat.viser(jeu, garde && combat.style === 'lame' ? AU_LOIN : undefined)
+    const cible = combat.viser(jeu, garde && combat.style !== 'normale' ? AU_LOIN : undefined)
     const { dx, dz } = versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
     const choisi = combat.enchainement.choisir(jeu, cible, combat.style, garde)
     const retenu = choisi.charge !== undefined
@@ -156,18 +161,28 @@ function retenir(jeu: Jeu, dt: number): boolean {
   const { combat, corps, terrain } = jeu
   const { frappe } = combat
   if (!frappe.retenu) return false
-  const cible = combat.viser(jeu, frappe.coup.onde ? AU_LOIN : undefined)
+  const { onde, loin, charge } = frappe.coup
+  const cible = combat.viser(jeu, onde || loin ? AU_LOIN : undefined)
   if (frappe.cible) frappe.cible.vise = false
   if (cible) cible.vise = true
   Object.assign(frappe, { cible }, versElle(jeu, cible))
+  const deja = frappe.charge
   if (!combat.charger(jeu, dt, RAMASSE)) {
     lacher(jeu)
     return false
   }
   jeu.tournerVers(frappe.dx, frappe.dz, dt)
-  corps.filer(corps.direction, approcher(corps.vitesse, 0, CAMPE * dt))
+  const recule = (charge!.recule ?? 0) * (palier(0, 1, frappe.charge) - palier(0, 1, deja))
+  if (recule > 0 && duSolDerriere(jeu)) corps.filer(Math.atan2(-frappe.dx, -frappe.dz), recule / dt)
+  else corps.filer(corps.direction, approcher(corps.vitesse, 0, CAMPE * dt))
   corps.suivreLeSol(terrain, dt)
   return true
+}
+
+/** Il peut reculer d'un pas sans tomber. */
+function duSolDerriere({ corps, terrain, combat: { frappe } }: Jeu): boolean {
+  const sol = terrain.sol(corps.x - frappe.dx * UN_PAS, corps.z - frappe.dz * UN_PAS, RAYON_PIEDS, corps.y + MARCHE)
+  return sol !== null && corps.y - sol.hauteur < MARCHE
 }
 
 /** Son coup lourd part pour de bon, à fond ou non. */
@@ -246,7 +261,7 @@ function toucher(jeu: Jeu): void {
   }
   combat.ondes.lancer(jeu)
   if (!cible) {
-    if (geste === UPPERCUT) corps.quitterLeSol()
+    if (geste.envole) corps.quitterLeSol()
     if (DANS_LE_SOL.includes(geste.nom)) jeu.signaler({ nom: 'sol fendu' })
     return
   }
@@ -260,7 +275,7 @@ function toucher(jeu: Jeu): void {
   corps.filer(Math.atan2(dx, dz), 0)
   corps.vy = 0
   corps.sortirDesMurs(terrain)
-  const monte = geste === UPPERCUT && !frappe.pare
+  const monte = geste.envole && !frappe.pare
   const sol = monte || cible.enLAir && geste.dessus !== 0 ? null : terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)
   if (sol && sol.hauteur > corps.y - MARCHE) corps.prendrePied(sol)
   else corps.quitterLeSol()
@@ -297,15 +312,18 @@ function porterA({ combat: { frappe: { coup: geste, arret } }, reglages }: Jeu, 
   mannequin.recevoir(effet, (dx + dz * cote) / loin, (dz - dx * cote) / loin, arret, reglages.combat.suspension)
 }
 
-/** Un grand geste touche aussi les autres. */
-function balayer(jeu: Jeu, cible: Mannequin, { rayon, angle }: NonNullable<Coup['zone']>, effet?: Effet): void {
+/** Un grand geste touche aussi les autres. `encore` : ce n'est pas la première fois. */
+function balayer(jeu: Jeu, cible: Mannequin, { rayon, angle, surElle }: NonNullable<Coup['zone']>, encore?: Effet): void {
   const { combat, corps } = jeu
+  const milieu = surElle ? cible : corps
   const devant = Math.atan2(combat.frappe.dx, combat.frappe.dz)
   for (const autre of combat.mannequins) {
-    const [ex, ez] = [autre.x - corps.x, autre.z - corps.z]
+    const [ex, ez] = [autre.x - milieu.x, autre.z - milieu.z]
     const loin = Math.hypot(ex, ez) || 1
-    if (autre === cible || !autre.surSesPieds || loin > rayon || Math.abs(autre.y - corps.y) > 1 || Math.abs(angleCourt(Math.atan2(ex, ez) - devant)) > angle || !libre(jeu, autre)) continue
-    porterA(jeu, autre, ex / loin, ez / loin, effet)
+    // Ceux qu'il a déjà soulevés, il les reprend en l'air.
+    if (autre === cible || !(encore ? autre.debout : autre.surSesPieds) || loin > rayon || Math.abs(autre.y - corps.y) > (encore ? EN_L_AIR : 1)) continue
+    if (Math.abs(angleCourt(Math.atan2(ex, ez) - devant)) > angle || !libre(jeu, autre)) continue
+    porterA(jeu, autre, ex / loin, ez / loin, encore)
     jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin })
   }
 }
@@ -316,7 +334,7 @@ function poursuivre(jeu: Jeu, dt: number): number | null {
   const { frappe } = combat
   const { coup: geste, dx, dz, place, y, pare } = frappe
   const direction = Math.atan2(dx, dz)
-  if (geste === UPPERCUT && !pare) {
+  if (geste.envole && !pare) {
     const part = Math.min(1, (place - geste.touche) / (1 - geste.touche) / 0.8)
     corps.vy = (y + MONTE * (1 - (1 - part) ** 2.4) - corps.y) / dt
     corps.voler(terrain, 0, Infinity, dt)
@@ -325,7 +343,7 @@ function poursuivre(jeu: Jeu, dt: number): number | null {
     return null
   }
   if (corps.auSol) {
-    if (geste === APPUI) corps.filer(direction + Math.PI, place < REPOSE ? RECULE : 0)
+    if (PIEDS_JOINTS.includes(geste.nom)) corps.filer(direction + Math.PI, place < REPOSE ? RECULE : 0)
     else corps.filer(direction, approcher(corps.vitesse, pare || SUR_PLACE.includes(geste.nom) ? 0 : DANS_LA_FOULEE, 20 * dt))
     corps.suivreLeSol(terrain, dt)
     return null
@@ -345,7 +363,7 @@ function porter(jeu: Jeu, dt: number): number | null {
     corps.suivreLeSol(terrain, dt)
     return null
   }
-  if (geste === UPPERCUT && touche) return poursuivre(jeu, dt)
+  if (geste.envole && touche) return poursuivre(jeu, dt)
   dirigerEnLair(jeu, dt)
   return corps.voler(terrain, reglages.saut.chute * (combat.frappe.porte ? LEGER : 1), reglages.saut.chuteMax, dt)
 }

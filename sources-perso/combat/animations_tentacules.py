@@ -9,8 +9,7 @@ from animations_combat import plus
 from animations_formes import GARDE_TENTACULES
 
 # Où chaque coup touche, de 0 à 1 dans son animation. À garder d'accord avec coups-formes.ts. « Mitraille » : le premier de ses cinq coups.
-# « Attrape » : quand il écrase au sol celui qu'il a saisi.
-IMPACT = {"Fouette": .31, "Fouette revers": .3, "Claque": .38, "Mitraille": .16, "Ciseaux": .36, "Pique": .3, "Toupie": .4, "Attrape": .64,
+IMPACT = {"Fouette": .31, "Fouette revers": .3, "Claque": .38, "Mitraille": .16, "Ciseaux": .36, "Pique": .3, "Toupie": .4,
           "Pieux": .36, "Couronne": .4, "Harpon": .46, "Echasses": .48,
           "Air fouet": .36, "Air ciseaux": .4, "Massue": .48}
 
@@ -203,29 +202,6 @@ def clips():
         (.64, plus(ecrase, depl=[0, 2, -16], bassin=[6], torse=[4], bras=[14, 6, 0])),
         (.78, plus(ecrase, depl=[0, -4, 60], bassin=[-12], tete=[12], bras=[10, 0, 0])),
         (1, plus(g, depl=[0, 160, 0], pasG=[0, 160, 0], pasD=[0, 160, 0]))], vent=9)
-
-    # Touche gardée : le bras droit l'accroche, il s'assoit sur ses appuis pour l'arracher, saute avec lui, cambré, et l'abat de tout son poids
-    jette = pose(depl=[10, 150, -150], bassin=[32, 0, 26], dos=[6, 0, 8], torse=[10, 0, 22], tete=[-40, 0, -48], poing=-.5, pasG=[92, 290, 68], planteG=[0, 6, 0], pasD=[92, -150, 104], planteD=[38, 26, 0],
-                 brasD=[-118, 8, 0], coudeD=2, epauleD=[28, 4], brasG=[52, 44, 0], coudeG=16)
-    tire = pose(depl=[-20, -110, -226], bassin=[2, 0, -34], dos=[4, 0, -6], torse=[8, 0, -26], tete=[-16, 0, 56], poing=1, pasG=[104, 170, 80], planteG=[-10, 14, 0], pasD=[112, -90, 68], planteD=[0, 50, 0],
-                brasD=[-62, 26, 0], coudeD=40, epauleD=[-10, 6], brasG=[-50, 34, 0], coudeG=40)
-    vole = pose(LIBRE, depl=[0, 20, 250], bassin=[-22, 0, -10], dos=[-14, 0, -4], torse=[-24, 0, -12], tete=[4, 0, 18], poing=1, brasD=[-176, 14, 0], coudeD=14, epauleD=[8, 30], brasG=[-30, 84, 0], coudeG=20,
-                cuisseG=[-40, 12, 0], genouG=88, piedG=[30], cuisseD=[22, 14, 0], genouD=74, piedD=[40])
-    abat = pose(depl=[0, 100, -258], bassin=[56, 0, 14], dos=[20, 0, 4], torse=[24, 0, 12], tete=[-72, 0, -20], poing=1, pasG=[112, 220, 68], planteG=[0, 18, 0], pasD=[104, -90, 110], planteD=[42, 26, 0],
-                brasD=[-60, 4, 0], coudeD=4, epauleD=[22, 0], brasG=[44, 60, 0], coudeG=20)
-    ajout("Attrape", 1.16, [
-        (0, g),
-        (.08, pose(depl=[-16, -50, -150], bassin=[12, 0, -36], dos=[0, 0, -8], torse=[-4, 0, -22], tete=[-14, 0, 60], poing=.4, pasG=[96, 130, 82], planteG=[-8, 0, 0], pasD=[98, -130, 68], planteD=[0, 50, 0], brasD=[52, 70, 0], coudeD=30, epauleD=[-14, 10], brasG=[-50, 20, 0], coudeG=40)),
-        (.14, jette),
-        (.21, plus(jette, depl=[0, -10, -6], bassin=[2, 0, -4], brasD=[6, 0, 0], coudeD=6)),
-        (.29, tire),
-        (.35, plus(tire, depl=[0, 40, 40], bassin=[-10, 0, 10], torse=[-16, 0, 8], brasD=[-60, -8, 0], coudeD=-20)),
-        (.45, vole),
-        (.54, plus(vole, depl=[0, 20, 26], bassin=[4], torse=[-6], brasD=[-10, 0, 0], cuisse=[-8, 0, 0])),
-        (.64, abat),
-        (.7, plus(abat, depl=[0, 8, -14], bassin=[4])),
-        (.85, plus(abat, depl=[0, -20, 90], bassin=[-26], torse=[-10], tete=[26], brasD=[14, 26, 0], coudeD=16, brasG=[-24, 0, 0])),
-        (1, plus(g, depl=[0, 60, 0], pasG=[0, 60, 0], pasD=[0, 60, 0]))], vent=5)
 
     # ================================================================ en l'air
     # Un : le bras droit claque de haut en bas, tout le corps se referme derrière lui

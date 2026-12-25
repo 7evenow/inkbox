@@ -21,6 +21,7 @@ export type NomDeCoup =
   | 'Tornade'
   | 'Lasso'
   | 'Uppercut'
+  | 'Soleil'
   | 'Air direct'
   | 'Air pied'
   | 'Air rafale'
@@ -57,10 +58,13 @@ export type NomDeCoup =
   | 'Air fouet'
   | 'Air ciseaux'
   | 'Massue'
+  | 'Paume'
+  | 'Fronde'
   | 'Attrape'
+  | 'Cyclone'
 
 /** Ce qu'il fait tant qu'il retient un coup lourd. */
-export type NomDeCharge = 'Charge guillotine' | 'Charge croissant' | 'Charge geyser' | 'Charge toupie'
+export type NomDeCharge = 'Charge guillotine' | 'Charge croissant' | 'Charge geyser' | 'Charge paume' | 'Charge fronde' | 'Charge battage' | 'Charge cyclone'
 
 /** Où un coup le prend : sa tête part de côté, ou en arrière ; il se plie en deux ; il tourne sur lui-même ; il s'effondre ; il tressaute ; il s'envole et glisse sur ses pieds. */
 export type Reaction = 'côté' | 'visage' | 'ventre' | 'tour' | 'dessus' | 'secousse' | 'fort'
@@ -102,14 +106,18 @@ export interface Coup {
   /** Il ouvre une garde. `perce` : aucune garde ne l'arrête. */
   readonly casse?: true
   readonly perce?: true
-  /** Un coup lourd : tant que la touche est gardée, il fait d'abord ce geste-là. Assez longtemps, le coup devient `plein`. */
-  readonly charge?: { readonly geste: NomDeCharge; readonly plein: Coup }
+  /** Un coup lourd : tant que la touche est gardée, il fait d'abord ce geste-là. Assez longtemps, le coup devient `plein`. `recule` : de combien il recule en le chargeant, en mètres. */
+  readonly charge?: { readonly geste: NomDeCharge; readonly plein: Coup; readonly recule?: number }
+  /** Touche gardée, il va chercher sa cible jusque-là, en mètres. */
+  readonly loin?: number
+  /** Il s'envole avec elle, et reste à sa hauteur. */
+  readonly envole?: true
   /** Ce qu'il envoie droit devant lui au moment où il touche. */
   readonly onde?: Lance
   /** Une rafale : il touche encore, à ces parts du geste. Chaque fois avec son propre effet. */
   readonly encore?: readonly Encore[]
-  /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. */
-  readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number }
+  /** Il touche aussi tous ceux qui sont à cette distance de lui, à cet angle de chaque côté. `cote` : de combien il les emporte vers sa gauche. `surElle` : autour de sa cible, et non de lui. */
+  readonly zone?: { readonly rayon: number; readonly angle: number; readonly cote: number; readonly surElle?: true }
 }
 
 /** Un croissant d'encre qui file à plat, ou des lames qui sortent du sol l'une après l'autre. Voir `ondes.ts`. */
@@ -122,6 +130,8 @@ export interface Lance {
   readonly effet: Effet
 }
 
+/** Tout autour de lui. */
+export const AUTOUR = Math.PI
 /** Un arrêt plus long que ça : c'est un coup fort. En secondes. */
 export const FORT = 0.1
 
@@ -191,14 +201,17 @@ export const FINS: readonly Coup[] = [
 /** Pour finir, quand un mur est derrière l'autre, quand ils sont plusieurs autour de lui, et avec le fouet. */
 export const REPOUSSE = coup('Repousse', 0.66, 0.36, 0.88, [1.3, 0], 0.11, { genre: 'projette', plie: true, pousse: 12, monte: 2.4 })
 /** Sa jambe fait tout le tour : ceux qui sont autour de lui tombent tous. */
-export const BALAYAGE: Coup = { ...coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0], 0.12, { genre: 'fauche', pousse: 2.2 }), zone: { rayon: 2.3, angle: Math.PI, cote: 0 } }
+export const BALAYAGE: Coup = { ...coup('Balayage', 0.76, 0.46, 0.88, [0.88, 0], 0.12, { genre: 'fauche', pousse: 2.2 }), zone: { rayon: 2.3, angle: AUTOUR, cote: 0 } }
 /** Ou bien il plonge sur ses mains et tourne, la tête en bas, les jambes grandes ouvertes : ils volent tous. */
-export const TORNADE: Coup = { ...coup('Tornade', 1.08, 0.34, 0.86, [0.95, 0], 0.12, { genre: 'projette', plie: true, pousse: 7.5, monte: 4.4, vol: 'vrille' }), zone: { rayon: 2.4, angle: Math.PI, cote: 0.6 } }
+export const TORNADE: Coup = { ...coup('Tornade', 1.08, 0.34, 0.86, [0.95, 0], 0.12, { genre: 'projette', plie: true, pousse: 7.5, monte: 4.4, vol: 'vrille' }), zone: { rayon: 2.4, angle: AUTOUR, cote: 0.6 } }
 export const FINS_DANS_LE_TAS: readonly Coup[] = [BALAYAGE, TORNADE]
 export const LASSO = coup('Lasso', 1.16, 0.74, 0.86, [2.4, 0], 0, { genre: 'projette', plie: true, pousse: 17, monte: 0 })
 
-/** Touche gardée : il l'envoie en l'air, et monte avec lui. */
-export const UPPERCUT: Coup = { ...coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false }), casse: true }
+/** Touche gardée : il l'envoie en l'air, et monte avec lui. Derrière son poing, ou d'un salto arrière, le pied sous son menton : chacun son tour. */
+export const LANCEURS: readonly Coup[] = [
+  { ...coup('Uppercut', 0.66, 0.36, 0.78, [0.5, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0, monte: 2.4, tourne: false }), casse: true, envole: true },
+  { ...coup('Soleil', 0.7, 0.36, 0.76, [0.72, 0], 0.13, { genre: 'suspend', plie: false, pousse: 0.3, monte: 2.5, tourne: true }), casse: true, envole: true },
+]
 /** En l'air : deux qui le gardent là-haut, et un qui l'écrase au sol. Une fois sur deux, il pédale sur lui, puis l'écrase du talon. */
 const AIR_DIRECT = coup('Air direct', 0.42, 0.3, 0.8, [1.12, -0.36], 0.06, { genre: 'suspend', plie: true, pousse: 1.4, monte: 0, tourne: false })
 const DANS_LES_AIRS: Effet = { genre: 'suspend', plie: true, pousse: 0.5, monte: 0.05, tourne: false }
@@ -223,4 +236,4 @@ export const EN_LAIR: readonly (readonly Coup[])[] = [
 ]
 
 /** Tous ceux de sa forme normale, pour leur donner une image. */
-export const COUPS: readonly Coup[] = [...new Set([...SUITES.flat(), GENOU_SAUTE, COUDE, ...FINS, REPOUSSE, ...FINS_DANS_LE_TAS, LASSO, UPPERCUT, ...EN_LAIR.flat()])]
+export const COUPS: readonly Coup[] = [...new Set([...SUITES.flat(), GENOU_SAUTE, COUDE, ...FINS, REPOUSSE, ...FINS_DANS_LE_TAS, LASSO, ...LANCEURS, ...EN_LAIR.flat()])]

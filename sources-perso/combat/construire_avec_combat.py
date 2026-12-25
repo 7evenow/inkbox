@@ -16,6 +16,7 @@ import animations_coups  # noqa: E402
 import animations_formes  # noqa: E402
 import animations_lame  # noqa: E402
 import animations_lourds  # noqa: E402
+import animations_lourds_tentacules  # noqa: E402
 import animations_parkour  # noqa: E402
 import animations_poings  # noqa: E402
 import animations_pouvoirs  # noqa: E402
@@ -33,4 +34,5 @@ animations_formes.installer(animations)
 animations_lame.installer(animations)
 animations_tentacules.installer(animations)
 animations_lourds.installer(animations)
+animations_lourds_tentacules.installer(animations)
 construire_perso.construire(Path(sys.argv[1]).resolve())

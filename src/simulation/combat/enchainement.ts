@@ -1,7 +1,8 @@
 import { angleCourt } from '../../commun/maths'
 import type { Jeu } from '../jeu'
-import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, FINS_DANS_LE_TAS, GENOU_SAUTE, REPOUSSE, SUITES, UPPERCUT } from './coups'
-import { ECHASSES, ECLAIR, FENDOIR, FINS_A_LA_LAME, FINS_AUX_TENTACULES, FINS_ENTOURE, GRAND_TOUR, LAME_EN_LAIR, LOURDS_A_LA_LAME, MOISSON, PIEUX, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE_LOURDE } from './coups-formes'
+import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, FINS_DANS_LE_TAS, GENOU_SAUTE, LANCEURS, REPOUSSE, SUITES } from './coups'
+import { ECHASSES, ECLAIR, FENDOIR, FINS_A_LA_LAME, FINS_AUX_TENTACULES, FINS_ENTOURE, GRAND_TOUR, LAME_EN_LAIR, MOISSON, PIEUX, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR } from './coups-formes'
+import { ATTRAPE, CYCLONE, FRONDE, LOURDS_A_LA_LAME, LOURDS_AUX_TENTACULES } from './coups-lourds'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
 
@@ -23,6 +24,8 @@ const HORS_DE_PORTEE = 5
 /** Avec quoi il frappe : ses suites. */
 const DE_CHAQUE_FORME: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: SUITES, lame: SUITES_A_LA_LAME, tentacules: SUITES_AUX_TENTACULES }
 const DANS_LES_AIRS: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: EN_LAIR, lame: LAME_EN_LAIR, tentacules: TENTACULES_EN_LAIR }
+/** Et touche gardée. */
+const LOURDS: Readonly<Record<Forme, readonly Coup[]>> = { normale: LANCEURS, lame: LOURDS_A_LA_LAME, tentacules: LOURDS_AUX_TENTACULES }
 /** Pour le traverser, il lui faut cette place derrière l'autre. Pour se hisser sur ses tentacules, cette hauteur libre. En mètres. */
 const [DERRIERE, AU_DESSUS] = [2.9, 3.8]
 
@@ -35,7 +38,8 @@ export class Enchainement {
   private rang = 0
   private suite = 0
   private fin = 0
-  private lourd = 0
+  /** Combien de coups lourds il a donnés avec chaque arme : lequel vient ensuite. */
+  private lourds: Record<Forme, number> = { normale: 0, lame: 0, tentacules: 0 }
   /** Combien de fois il s'est battu en l'air : à chaque fois une autre suite. */
   private envol = -1
   private haut = false
@@ -45,7 +49,8 @@ export class Enchainement {
   depuis = Infinity
 
   revenir(): void {
-    this.rang = this.suite = this.fin = this.lourd = 0
+    this.rang = this.suite = this.fin = 0
+    this.lourds = { normale: 0, lame: 0, tentacules: 0 }
     this.envol = -1
     this.haut = false
     this.fouetPret = true
@@ -80,22 +85,31 @@ export class Enchainement {
     return fins[(n + (fins.length > 2 ? Math.floor(n / fins.length) : 0)) % fins.length]!
   }
 
-  /** Un coup lourd, chacun son tour, parmi ceux qui vont assez loin. */
-  private unLourd(lourds: readonly Coup[], loin: number): Coup {
-    const assez = lourds.map((_, n) => lourds[(this.lourd + n) % lourds.length]!).find(({ onde }) => loin < (onde?.loin ?? HORS_DE_PORTEE))
-    const choix = assez ?? lourds[this.lourd % lourds.length]!
-    this.lourd = lourds.indexOf(choix) + 1
-    return choix
+  /** Le coup lourd qui vient ensuite : chacun son tour, parmi ceux qui conviennent ici. */
+  private prochainLourd(jeu: Jeu, cible: Mannequin | null, forme: Forme, sauf?: Coup): Coup {
+    const lourds = LOURDS[forme]
+    const tour = this.lourds[forme]
+    return lourds.map((_, n) => lourds[(tour + n) % lourds.length]!).find((lourd) => lourd !== sauf && convient(jeu, lourd, cible)) ?? lourds[0]!
+  }
+
+  /** C'est au tour de celui qui l'attrape. */
+  vaAttraper(jeu: Jeu, cible: Mannequin): boolean {
+    return this.prochainLourd(jeu, cible, 'tentacules') === ATTRAPE
+  }
+
+  /** Il part : un autre viendra après lui. */
+  lourdParti(lourd: Coup, forme: Forme): Coup {
+    this.lourds[forme] = LOURDS[forme].indexOf(lourd) + 1
+    this.recommencer()
+    return lourd
   }
 
   /** `forme` : ce avec quoi il frappe. `garde` : la touche reste enfoncée. */
   choisir(jeu: Jeu, cible: Mannequin | null, forme: Forme, garde: boolean): Coup {
     if (this.depuis > ENCHAINE && this.rang > 0) this.recommencer()
+    // Attraper est un mouvement à part : voir `ecrasement.ts`.
+    if (garde) return this.lourdParti(this.prochainLourd(jeu, cible, forme, ATTRAPE), forme)
     const loin = cible ? Math.hypot(cible.x - jeu.corps.x, cible.z - jeu.corps.z) : 0
-    if (garde) {
-      this.recommencer()
-      return forme === 'normale' ? UPPERCUT : forme === 'lame' ? this.unLourd(LOURDS_A_LA_LAME, loin) : TOUPIE_LOURDE
-    }
     const haut = cible ? enHaut(jeu, cible) : !jeu.corps.auSol
     if (haut !== this.haut) this.rang = 0
     if (haut && this.rang === 0) this.envol++
@@ -131,6 +145,13 @@ export class Enchainement {
 
 function enHaut({ terrain }: Jeu, { enLAir, x, y, z }: Mannequin): boolean {
   return enLAir && y - (terrain.sol(x, z, 0.2, y + 0.2)?.hauteur ?? -Infinity) > EN_HAUT
+}
+
+/** Celui-là va assez loin, et a de quoi faire. */
+function convient(jeu: Jeu, lourd: Coup, cible: Mannequin | null): boolean {
+  if (!cible) return lourd !== ATTRAPE && lourd !== FRONDE
+  if (Math.hypot(cible.x - jeu.corps.x, cible.z - jeu.corps.z) >= (lourd.loin ?? lourd.onde?.loin ?? HORS_DE_PORTEE)) return false
+  return lourd === ATTRAPE ? cible.surSesPieds : lourd !== CYCLONE || jeu.combat.autresAutour(jeu, cible, GRAND_TOUR)
 }
 
 /** L'autre est dans son dos, ou loin. */

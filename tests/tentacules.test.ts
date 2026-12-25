@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { GESTES, LECTURES, repos } from '../src/affichage/formes/gestes'
-import { CHARGES } from '../src/simulation/combat/coups-formes'
+import { CHARGES } from '../src/simulation/combat/coups-lourds'
 import { MAILLONS, Muscle } from '../src/affichage/formes/muscle'
 
 const lire = (geste: string, cote: 'G' | 'D', u: number) => {
@@ -24,7 +24,8 @@ describe('les gestes des tentacules', () => {
 
   it.each(Object.keys(GESTES).filter(charge))('%s : part de la garde, et à fond il ne bouge plus', (nom) => {
     for (const cote of ['G', 'D'] as const) {
-      expect(lire(nom, cote, 0)).toEqual(repos())
+      // Celui qu'il bat, il le tient déjà.
+      if (nom !== 'Charge battage') expect(lire(nom, cote, 0)).toEqual(repos())
       const [presque, fin] = [lire(nom, cote, 0.5), lire(nom, cote, 1)]
       for (const reglage of Object.keys(fin) as (keyof typeof fin)[]) expect(presque[reglage]).toBeCloseTo(fin[reglage], 5)
     }

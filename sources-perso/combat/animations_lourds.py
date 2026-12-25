@@ -1,4 +1,4 @@
-"""Les coups lourds : d'abord la charge, touche gardée, puis le coup.
+"""Les coups lourds de la lame : d'abord la charge, touche gardée, puis le coup. Ceux des tentacules sont dans animations_lourds_tentacules.py.
 
 Une charge dure tant qu'il retient son coup : il se ramasse vite, s'enfonce encore, lentement, et à fond il ne fait plus que respirer.
 Il ne tremble jamais. Elle finit dans la pose d'où part le coup qui la suit : lâché plus tôt, il part de là où il en est.
@@ -110,14 +110,6 @@ def clips():
         (.44, plus(ciel, depl=[0, 10, 30], bassin=[-4, 0, -10], torse=[-2, 0, -6], tete=[0, 0, 14], brasD=[-20, 10, 0], coudeD=20)),
         (.68, plus(LAME_HAUTE, depl=[0, 60, -60], pasG=[0, 60, 0], pasD=[0, 80, 0], bassin=[10, 0, 0], tete=[-6, 0, 0])),
         (1, plus(g, depl=[0, 90, 0], pasG=[0, 90, 0], pasD=[0, 90, 0]))], vent=9)
-    # ================================================================ la toupie des tentacules
-    # Tordu sur ses jambes comme un ressort, ses deux bras ramenés contre lui. La toupie part de là
-    tordu = pose(depl=[0, 10, -230], bassin=[36, 0, -66], dos=[16, 0, -12], torse=[20, 0, -36], tete=[-44, 0, 90], poing=.6, pasG=[96, 130, 80], planteG=[0, -34, 0], pasD=[104, -90, 68], planteD=[0, 40, 0],
-                 brasD=[40, 50, 0], coudeD=30, brasG=[-60, -26, 40], coudeG=60, epaule=[8, -4])
-    ajout("Charge toupie", RETENU, [
-        (0, plus(tordu, depl=[0, 0, 100], bassin=[-14, 0, 40], torse=[-6, 0, 20], tete=[16, 0, -50])),
-        *charge(tordu, dict(depl=[0, -10, -44], bassin=[6, 0, -22], dos=[2, 0, -4], torse=[2, 0, -10], tete=[-6, 0, 28], brasD=[6, 6, 0], brasG=[0, -4, 6]),
-                dict(depl=[0, 0, -9], bassin=[1, 0, -2], torse=[2, 0, -2], tete=[-2, 0, 3]))], vent=2)
     return C
 
 

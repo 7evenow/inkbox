@@ -1,7 +1,6 @@
-import { type Coup, coup, type Effet, type NomDeCharge, recule } from './coups'
+import { AUTOUR, type Coup, coup, recule } from './coups'
+import { LOURDS_A_LA_LAME, LOURDS_AUX_TENTACULES } from './coups-lourds'
 
-/** Tout autour de lui. */
-const AUTOUR = Math.PI
 /** Un autre à cette distance de lui suffit pour qu'il finisse d'un grand tour. En mètres. */
 export const GRAND_TOUR = 3.4
 
@@ -64,59 +63,6 @@ export const ECHASSES: Coup = { ...coup('Echasses', 0.96, 0.48, 0.72, [0.36, 0],
 /** Entouré : les pieux sortent tout autour de lui, et tous s'envolent. Ou ses bras tournent, et les emportent tous. */
 const COURONNE: Coup = { ...coup('Couronne', 1.04, 0.4, 0.7, [2.6, 0], 0.15, { genre: 'suspend', plie: false, pousse: 0.6, monte: 2.4, tourne: true }), pres: 1.4, perce: true, zone: { rayon: 4.4, angle: AUTOUR, cote: 0 } }
 export const TOUPIE: Coup = { ...coup('Toupie', 1.02, 0.4, 0.78, [3, 0], 0.12, { genre: 'projette', plie: true, pousse: 9.5, monte: 4.8, vol: 'vrille' }), pres: 1.5, zone: { rayon: 4.4, angle: AUTOUR, cote: 1 } }
-/** Touche gardée : il l'attrape, le soulève et l'écrase. Voir `ecrasement.ts`. */
-export const ATTRAPE: Coup = coup('Attrape', 1.16, 0.64, 0.84, [2.9, 0], 0.15, { genre: 'projette', plie: true, pousse: 0, monte: -16 })
-
-/**
- * Touche gardée : trois coups lourds, chacun son tour. Il se ramasse, et sa lame grandit. Lâché, le coup ouvre une garde ; chargé à fond, rien ne l'arrête.
- * La guillotine : il roule en l'air, un tour entier, et l'abat jusque dans le sol, sur tous ceux qui sont devant lui.
- */
-const GUILLOTINE_BASE = coup('Lame guillotine', 0.92, 0.4, 0.76, [2.05, 0], 0.16, recule(5, 'fort'))
-export const GUILLOTINE: Coup = {
-  ...GUILLOTINE_BASE,
-  casse: true,
-  zone: { rayon: 2.8, angle: 0.9, cote: 0 },
-  charge: {
-    geste: 'Charge guillotine',
-    plein: { ...GUILLOTINE_BASE, arret: 0.22, perce: true, effet: { genre: 'projette', plie: true, pousse: 8, monte: 5, vol: 'culbute' }, zone: { rayon: 3.8, angle: 1.7, cote: 0 } },
-  },
-}
-/** Le croissant : presque au sol, la lame contre sa hanche. Il la tire d'un trait, et l'encre continue toute seule, à plat, loin devant lui. */
-const CROISSANT_BASE = coup('Lame croissant', 0.92, 0.2, 0.62, [1.9, 0], 0.1, recule(5, 'tour'))
-const EN_CROISSANT = { genre: 'croissant', loin: 15, vite: 27, large: 1.7 } as const
-export const CROISSANT: Coup = {
-  ...CROISSANT_BASE,
-  casse: true,
-  zone: { rayon: 2.9, angle: 1.2, cote: -0.4 },
-  onde: { ...EN_CROISSANT, effet: recule(5, 'tour') },
-  charge: {
-    geste: 'Charge croissant',
-    plein: { ...CROISSANT_BASE, arret: 0.16, perce: true, effet: { genre: 'tranche', pousse: 0 }, zone: { rayon: 3.4, angle: 1.4, cote: 0 }, onde: { ...EN_CROISSANT, large: 2.4, effet: { genre: 'tranche', pousse: 0 } } },
-  },
-}
-/** Le geyser : la lame plantée dans le sol, il y pousse son encre, puis l'arrache vers le ciel. Des lames sortent du sol l'une après l'autre et soulèvent tout le monde. */
-const HAUT_DANS_LE_CIEL: Effet = { genre: 'suspend', plie: false, pousse: 0.6, monte: 2.6, tourne: true }
-const GEYSER_BASE = coup('Lame geyser', 0.9, 0.22, 0.56, [1.75, 0], 0.12, { genre: 'suspend', plie: false, pousse: 0.6, monte: 1.9, tourne: false })
-const EN_GEYSER = { genre: 'geyser', loin: 8, vite: 23, large: 1 } as const
-export const GEYSER: Coup = {
-  ...GEYSER_BASE,
-  casse: true,
-  zone: { rayon: 2.4, angle: 0.7, cote: 0 },
-  onde: { ...EN_GEYSER, effet: GEYSER_BASE.effet },
-  charge: {
-    geste: 'Charge geyser',
-    plein: { ...GEYSER_BASE, arret: 0.18, perce: true, effet: HAUT_DANS_LE_CIEL, zone: { rayon: 2.8, angle: 1, cote: 0 }, onde: { ...EN_GEYSER, loin: 11, large: 1.5, effet: HAUT_DANS_LE_CIEL } },
-  },
-}
-export const LOURDS_A_LA_LAME: readonly Coup[] = [GUILLOTINE, CROISSANT, GEYSER]
-/** Personne à attraper : il se tord sur ses jambes, ses tentacules ramenés contre lui, puis lâche la toupie. */
-export const TOUPIE_LOURDE: Coup = {
-  ...TOUPIE,
-  effet: recule(5, 'fort'),
-  casse: true,
-  charge: { geste: 'Charge toupie', plein: { ...TOUPIE, arret: 0.18, perce: true, zone: { rayon: 5, angle: AUTOUR, cote: 1 } } },
-}
-
 /** Avec chaque arme, trois coups avant celui qui finit. À chaque fois une autre suite, et chaque coup part d'où finit celui d'avant. */
 export const SUITES_A_LA_LAME: readonly (readonly Coup[])[] = [
   [TAILLE, REVERS_DE_LAME, VRILLE],
@@ -156,6 +102,4 @@ export const TENTACULES_EN_LAIR: readonly (readonly Coup[])[] = [[
 
 /** Tous ceux de chaque arme, pour leur donner une image et un son. */
 export const TOUS_A_LA_LAME: readonly Coup[] = [...new Set([...SUITES_A_LA_LAME.flat(), RUEE, ...FINS_A_LA_LAME, MOISSON, ...LOURDS_A_LA_LAME, ...LAME_EN_LAIR.flat()])]
-/** Ce qu'il fait tant qu'il retient un coup lourd. */
-export const CHARGES: readonly NomDeCharge[] = [...LOURDS_A_LA_LAME, TOUPIE_LOURDE].map(({ charge }) => charge!.geste)
-export const TOUS_AUX_TENTACULES: readonly Coup[] = [...new Set([...SUITES_AUX_TENTACULES.flat(), PIQUE, ...FINS_AUX_TENTACULES, ...FINS_ENTOURE, ATTRAPE, ...TENTACULES_EN_LAIR.flat()])]
+export const TOUS_AUX_TENTACULES: readonly Coup[] = [...new Set([...SUITES_AUX_TENTACULES.flat(), PIQUE, ...FINS_AUX_TENTACULES, ...FINS_ENTOURE, ...LOURDS_AUX_TENTACULES, ...TENTACULES_EN_LAIR.flat()])]

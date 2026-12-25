@@ -83,6 +83,7 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   // Son trait, c'est le fouet.
   Lasso: { membre: 'main', cote: 'GD', trait: [1, 1], large: 0, sens: [0, 0, 1] },
   Uppercut: { membre: 'main', cote: 'D', trait: [0.2, 0.46], large: 0.6, sens: [0, 1, 0.25] },
+  Soleil: { membre: 'pied', cote: 'D', trait: [0.2, 0.62], large: 1.2, sens: [0, 1, 0.3], ample: 1.4 },
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
   'Air rafale': { membre: 'pied', cote: 'GD', trait: [0.12, 0.7], large: 0.6, sens: [0, 0.1, 1] },
@@ -120,6 +121,10 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Air fouet': { membre: 'forme', cote: 'D', trait: [0.24, 0.5], large: 0.4, sens: [0, -0.4, 1] },
   'Air ciseaux': { membre: 'forme', cote: 'GD', trait: [0.28, 0.56], large: 0.4, sens: [0, 0.4, 1] },
   Massue: { membre: 'forme', cote: 'D', trait: [0.36, 0.62], large: 0.6, sens: [0, -1, 0.2] },
+  // La main géante n'en a pas besoin : voir `Paume`.
+  Paume: { membre: 'forme', cote: 'GD', trait: [1, 1], large: 0, sens: [0, -1, 0.1] },
+  Fronde: { membre: 'pied', cote: 'GD', trait: [0.1, 0.44], large: 1.1, sens: [0, 0.1, 1], ample: 1.5 },
+  Cyclone: { membre: 'forme', cote: 'GD', trait: [0.1, 0.66], large: 0.45, sens: [0.9, 0.5, 0.4] },
   // C'est celui qu'il tient qui laisse une trace.
   Attrape: { membre: 'forme', cote: 'D', trait: [1, 1], large: 0, sens: [0, 1, 0.2] },
 }
@@ -255,7 +260,7 @@ export class EffetDesCoups {
     this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
     this.grossir(vue)
     if (this.choc) this.eclater(this.choc, vue)
-    if (this.fendu && this.suivre(vue.frappe.nom, 'D')) this.fendreLeSol(vue)
+    if (this.fendu && DANS_LE_SOL.includes(vue.frappe.nom) && this.suivre(vue.frappe.nom, 'D')) this.fendreLeSol(vue)
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)

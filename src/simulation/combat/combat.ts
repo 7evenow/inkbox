@@ -1,7 +1,7 @@
 import { angleCourt } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
-import { type Coup, type Effet, SUITES, UPPERCUT } from './coups'
+import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Esquive, sansEsquive } from './esquive'
 import { type Forme, Formes } from './formes'
@@ -110,9 +110,9 @@ export class Combat {
     return this.attaque === 'arme' ? ordres.armeGardee : ordres.frappeGardee
   }
 
-  /** Coup rapide gardé au sol : l'uppercut. Il ne part qu'une fois par appui. */
+  /** Coup rapide gardé au sol : celui qui l'envoie en l'air. Il ne part qu'une fois par appui. */
   veutLeSoulever(jeu: Jeu): boolean {
-    return this.attaque === 'rapide' && jeu.corps.auSol && this.frappe.coup !== UPPERCUT && this.garde(jeu, jeu.reglages.combat.garde)
+    return this.attaque === 'rapide' && jeu.corps.auSol && !this.frappe.coup.envole && this.garde(jeu, jeu.reglages.combat.garde)
   }
 
   /** Coup d'arme gardé au sol : une fois le premier porté, le lourd. */

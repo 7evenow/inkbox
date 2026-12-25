@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser, melanger, palier, Ressort } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Impact, Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
 
@@ -68,6 +69,9 @@ const [COUP_DU_RAIL, COUP_LOURD] = [0.4, 0.9]
 /** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
 const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
+/** Ces coups-là montent bien plus haut que lui : elle recule encore d'autant, et lève les yeux. En mètres. */
+const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
+const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
 
 /** Un coup fait trembler l'image : de combien, en mètres, et à quelle vitesse ça se calme. */
 const [TREMBLE, SE_CALME] = [0.075, 9]
@@ -108,6 +112,8 @@ export class Camera {
   private cote = 1
   private depuisRegard = Infinity
   private depuisCoup = Infinity
+  /** De 0 à 1 : à quel point elle fait de la place à un grand coup. */
+  private grand = 0
   /** De 0 à 1 : ce qui la fait encore trembler. */
   private secousse = 0
   private temps = 0
@@ -145,7 +151,7 @@ export class Camera {
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
     this.depuisCoup = Infinity
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = 0
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
@@ -184,15 +190,18 @@ export class Camera {
     const surLeMur = vue.mouvement === 'mur d’encre'
     const emporte = vue.mouvement === 'catapulte' || vue.mouvement === 'rail' || vue.mouvement === 'coup' || surLeMur || (vue.liquide && vue.vy > 4)
     const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
+    const grand = (vue.mouvement === 'coup' || vue.mouvement === 'écrasement') && GRANDS_COUPS.includes(vue.frappe.nom)
+    this.grand = lisser(this.grand, grand ? 1 : 0, 4, dt)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
+    this.cible.y += LEVE_LES_YEUX * this.grand
 
     const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide || vue.mouvement === 'rail' ? vue.vy : 0)
     this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
-    const retient = vue.mouvement === 'coup' && vue.frappe.retenu !== null
+    const retient = vue.mouvement === 'coup' && vue.frappe.retenu !== null && !grand
     this.depuisCoup = vue.menace || EN_COMBAT.includes(vue.mouvement) ? 0 : this.depuisCoup + dt
-    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (this.depuisCoup < SE_BAT && !retient ? RECULE * this.cadre.zoom : 0), 3.4, dt)
+    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + ((this.depuisCoup < SE_BAT && !retient ? RECULE : 0) + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, 3.4, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
