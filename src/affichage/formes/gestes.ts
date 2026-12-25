@@ -34,8 +34,8 @@ const TENU: Partial<Geste> = { plie: 0, crochet: 0, poids: 0, atteint: 1, accroc
 const AU_POIGNET: Partial<Geste> = { ...TENU, long: 0.12, raide: 16, enroule: 0.8, vrille: 0.4 }
 const TENDUES: Partial<Geste> = { ...TENU, long: 0, raide: 40, front: 1, vrille: 0.6 }
 const LIGOTE: Partial<Geste> = { ...TENU, long: 0.06, raide: 6, enroule: 1 }
-/** Enroulées devant lui comme deux boucliers. */
-const BOUCLIER: Partial<Geste> = { long: 1.6, raide: 32, plie: 0, crochet: 3.7, poids: 0, vrille: 0.6 }
+/** Pliées comme deux avant-bras de boxeur, debout devant son visage, le bout roulé en poing. */
+const BOUCLIER: Partial<Geste> = { long: 1.08, raide: 60, plie: -4.4, crochet: -4, poids: 0, vrille: 0.5 }
 /** Raides, tressées l'une contre l'autre, plantées dans celui qu'elles visent. */
 const MECHE: Partial<Geste> = { long: 0, atteint: 1, raide: 60, plie: 0, crochet: 0, poids: 0, vrille: 1, front: 1 }
 /** Le dernier coup de la rafale, des deux bras. Comme dans animations_tentacules.py et coups-formes.ts. */
@@ -44,11 +44,11 @@ const DERNIERE = 0.6
 export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> = {
   'Garde tentacules': { G: [{ quand: 0 }], D: [{ quand: 0 }] },
 
-  // Il se couvre : une spirale de chaque côté. Un coup les referme l'une contre l'autre, serrées, puis elles se rouvrent.
+  // Il se couvre derrière elles. Un coup les tasse contre lui, serrées, puis elles se redéploient.
   'Garde haute tentacules': deuxBras([{ quand: 0, ...BOUCLIER }]),
   'Bloque tentacules': deuxBras([
     { quand: 0, ...BOUCLIER },
-    { quand: 0.16, ...BOUCLIER, long: 1.25, raide: 40, crochet: 4.8, gerbe: 0.3 },
+    { quand: 0.16, ...BOUCLIER, long: 0.95, raide: 66, plie: -4.8, crochet: -4.4, gerbe: 0.2 },
     { quand: 0.55, ...BOUCLIER, gerbe: 0.1 },
     { quand: 1, ...BOUCLIER },
   ]),

@@ -18,10 +18,10 @@ HAUTE_LAME = pose(depl=[-6, -6, -128], bassin=[14, 0, 14], dos=[8, 0, 6], torse=
                   pasG=[88, 130, 68], planteG=[0, 16, 0], pasD=[94, -120, 80], planteD=[14, 38, 0],
                   brasD=[-43, 57, -12], coudeD=117, epauleD=[14, 6], brasG=[-48, 62, -70], coudeG=107, epauleG=[10, 4])
 
-# Aux tentacules : les deux bras ouverts devant lui, qu'on les voie aussi de dos. Elles s'y enroulent en deux boucliers, et se referment sous le choc : voir src/affichage/formes/gestes.ts
-HAUTE_TENTACULES = pose(depl=[0, -10, -140], bassin=[20], dos=[14], torse=[16], tete=[-34], poing=.5,
-                        pasG=[100, 100, 68], planteG=[0, 22, 0], pasD=[100, -96, 76], planteD=[10, 30, 0],
-                        bras=[-106, 57, -20], coude=67, epaule=[12, 6])
+# Aux tentacules : ses coudes rentrés devant lui. Elles se replient debout devant son visage, comme deux avant-bras de boxeur : voir src/affichage/formes/gestes.ts
+HAUTE_TENTACULES = pose(depl=[0, -10, -140], bassin=[16, 0, -8], dos=[12, 0, -2], torse=[14, 0, -2], tete=[-24, 0, 12], poing=.8,
+                        pasG=[90, 120, 68], planteG=[0, 14, 0], pasD=[96, -110, 78], planteD=[14, 34, 0],
+                        brasD=[-20, 81, -81], coudeD=22, brasG=[-33, 76, -59], coudeG=22, epaule=[14, 4])
 
 
 def clips():
@@ -45,8 +45,8 @@ def clips():
           dict(depl=[0, -64, -40], bassin=[-4, 0, -4], dos=[-4, 0, 0], torse=[-10, 0, -8], tete=[12, 0, 6], bras=[10, -4, 6], coude=10, epaule=[-10, 4]))
     garde("lame", HAUTE_LAME, dict(depl=[0, 2, 6], torse=[-2], brasD=[3, 0, -2], coudeD=-3, brasG=[3, 0, 0]),
           dict(depl=[0, -66, -36], bassin=[-4, 0, 4], dos=[-4, 0, 2], torse=[-10, 0, 10], tete=[10, 0, -8], brasD=[12, 0, 4], coudeD=16, brasG=[10, 0, 4], coudeG=20, epaule=[-10, 0]))
-    garde("tentacules", HAUTE_TENTACULES, dict(depl=[0, 2, 8], torse=[-3], bras=[4, 4, 0], coude=-4),
-          dict(depl=[0, -58, -46], bassin=[-4], dos=[-6], torse=[-10], tete=[12], bras=[0, -42, 38], coude=10, epaule=[-6, 0]))
+    garde("tentacules", HAUTE_TENTACULES, dict(depl=[0, 2, 8], torse=[-3], coude=-4),
+          dict(depl=[0, -58, -46], bassin=[-4], dos=[-6], torse=[-10], tete=[12], coude=20, epaule=[-12, 2]))
     return C
 
 
