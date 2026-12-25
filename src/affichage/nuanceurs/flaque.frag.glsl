@@ -1,36 +1,26 @@
-// L'encre au sol : violette et profonde, cernée de noir. Des veines noires y coulent lentement, et chaque pas y fait des ronds.
+// L'encre au sol : la même que celle de sa course, noire et luisante. Les coups de pinceau y tournent en spirale autour du milieu, et ses pas y font des ronds.
 
-in vec3 vPosition;
-in float vBord;
-
-uniform float uTemps;
-uniform vec4 uPas;  // là où il a les pieds, depuis quand, et de quelle force
+uniform float uImage;  // le dessin change douze fois par seconde
+uniform vec4 uPas;     // là où il a les pieds, le temps, et leur force
 
 out vec4 couleur;
 
-const vec3 NOIR = vec3(.085, .07, .115), PAPIER = vec3(.98, .97, .95), VIOLET = vec3(.6, .48, .93), PROFOND = vec3(.34, .24, .62);
-
-/** 1 dans la bande, avec un bord net et lisse. */
-float bande(float valeur, float milieu, float demi) {
-  float pixel = fwidth(valeur) + 1e-4;
-  return 1. - smoothstep(demi - pixel, demi + pixel, abs(valeur - milieu));
-}
-
 void main() {
-  vec2 p = vPosition.xz, v = p * 1.15;
-  for (int i = 0; i < 3; i++) v += .62 * sin(v.yx * 1.45 + float(i) * 1.9 + uTemps * .55);
-  float veine = sin(v.x) + sin(v.y * 1.2);
-  vec3 teinte = mix(PROFOND, VIOLET, bande(veine, 1.35, .22));
-  teinte = mix(teinte, NOIR, bande(veine, -.7, .3));
+  if (horsDuTrait()) discard;
+  vec3 s = enSpirale(.12);
+  // De longs filets, qui se tordent et changent de largeur comme un pinceau qui se vide.
+  vec3 q = vec3(s.xy * (.9 + .32 * s.z), s.z * 2.1);
+  q += (vec3(grain(q * .8 + 3.), grain(q * .8 + 11.), grain(q * .7 + 23.)) - .5) * 1.9;
+  float vide = grain(vec3(s.xy * 3., s.z * 5. + uImage * .15));
+  float plume = .012 + .085 * vide * vide;
+  vec3 teinte = NOIR;
+  float g = grain(q), h = grain(q * vec3(1.3, 1.3, 1.) + 31.);
+  // Au loin, un filet plus fin qu'un pixel ne ferait que des pointillés.
+  if (abs(h - .56) < plume * 1.5 && plume * 1.5 > fwidth(h) * .7) teinte = VIOLET;
+  if (abs(g - .5) < plume * .6 && plume * .6 > fwidth(g) * .7) teinte = PAPIER;
 
-  float loin = distance(p, uPas.xy);
-  float rond = sin(loin * 11. - uTemps * 16.);
-  teinte = mix(teinte, VIOLET, uPas.w * step(loin, 1.5) * step(.25, loin) * bande(rond, .95, .35 * (1.6 - loin)));
-
-  // Le bord est noir, plus large par endroits, avec un reflet de papier qui s'interrompt.
-  float marge = .13 + .05 * sin(v.x * 1.7);
-  float pixel = fwidth(vBord) + 1e-4;
-  teinte = mix(teinte, NOIR, smoothstep(1. - marge - pixel, 1. - marge + pixel, vBord));
-  teinte = mix(teinte, PAPIER, bande(vBord, .945, .011) * step(.35, sin(v.y * 1.6 + 1.)));
+  float loin = distance(vPosition.xz, uPas.xy);
+  float rond = abs(fract(loin * 1.7 - uTemps * 2.4) - .5);
+  if (loin > .22 && loin < 1.5 && rond < .16 * uPas.w * (1.5 - loin)) teinte = PAPIER;
   couleur = vec4(teinte, 1.);
 }

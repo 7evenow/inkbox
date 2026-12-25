@@ -10,7 +10,9 @@ import { attributVif, materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import ENCRE_DE_FLAQUE from './nuanceurs/flaque-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/flaque.frag.glsl?raw'
+import TRAIT from './nuanceurs/flaque.glsl?raw'
 import SOMMETS from './nuanceurs/flaque.vert.glsl?raw'
+import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
 
@@ -29,7 +31,7 @@ export class EncreAuSol {
   private readonly positions = new Float32Array((TOUR * ANNEAUX + 1) * 3)
   /** La hauteur du sol sous chaque point, une fois la flaque étalée. */
   private readonly sols = new Float32Array(TOUR * ANNEAUX + 1)
-  private readonly uniformes = { uTemps: { value: 0 }, uPas: { value: new THREE.Vector4() } }
+  private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() }, uPas: { value: new THREE.Vector4() } }
   private readonly jaillissement: Jaillissement
   private readonly tirage = hasard(51)
   private attente = 0
@@ -52,7 +54,7 @@ export class EncreAuSol {
     this.forme.setIndex(triangles)
     this.forme.setDrawRange(0, 0)
     const options = { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }
-    rendu.ajouter({ aplats: materiau(SOMMETS, COULEURS, this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_FLAQUE], {}, options) })(this.forme)
+    rendu.ajouter({ aplats: materiau(SOMMETS, [LIQUIDE, TRAIT, COULEURS], this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_FLAQUE], this.uniformes, options) })(this.forme)
     this.jaillissement = new Jaillissement(rendu)
   }
 
@@ -71,8 +73,10 @@ export class EncreAuSol {
   avancer({ flaque, jets, retenus, x, y, z, vitesse, auSol }: Vue, dt: number): void {
     const etendue = flaque?.etendue ?? 0
     this.uniformes.uTemps.value += dt
+    this.uniformes.uImage.value = Math.floor(this.uniformes.uTemps.value * 12)
     if (flaque && etendue > 0) {
       if (this.neuve) this.arpenter(flaque)
+      this.uniformes.uMilieu.value.set(flaque.x, flaque.y, flaque.z)
       const dedans = auSol && flaque.contient({ x, y, z })
       this.uniformes.uPas.value.set(x, z, 0, dedans ? palier(1, 8, vitesse) : 0)
       this.etaler(flaque, etendue)
