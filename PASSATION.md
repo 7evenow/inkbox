@@ -158,6 +158,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - Choix de Claude : deux gouttes d'encre, donc toute la réserve de départ ; ils se relèvent, comme après un contre, puisque l'encre revient seule ; il est intouchable pendant la traversée.
   - À l'image (`dash.ts`), il redevient lui-même, en couleurs, 0,075 s avant chaque coup : tout en noir devant des ennemis noirs, on ne voyait pas ses gestes.
   - Corrigé au passage : tombé juste sous un bord, il traversait le sol pour rejoindre celui d'en haut (`foncer`, `coup.ts`).
+- **Manette de PS5 ignorée** (signalé le 25 décembre à 20 h 49 : « ma manette de ps5 ne marche plus »). La cause chez lui n'est pas confirmée. Deux cas trouvés avec de fausses manettes, corrigés dans `branchee.ts` : une autre manette, que personne ne touche (Steam, DS4Windows), passait devant la sienne ; et certains navigateurs donnent celle de PS5 dans son ordre à elle. L'accueil dit maintenant s'il la voit, et pourquoi sinon.
 - **Ensuite** : il veut approfondir le système de combat plus tard. Pistes : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.

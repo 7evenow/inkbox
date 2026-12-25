@@ -1,15 +1,37 @@
+import { Branchee, type Etat } from '../commandes/branchee'
 import { trouver } from './elements'
+
+/** Ce qu'il dit de la manette. Sans manette, rien : beaucoup jouent au clavier. */
+const MANETTE: Record<Etat, string> = {
+  aucune: '',
+  lue: 'Manette prête.',
+  inconnue: 'Ta manette est branchée, mais ce navigateur ne la reconnaît pas bien. Essaie avec Chrome ou Edge.',
+  interdite: 'Cette page bloque les manettes. Ouvre le jeu dans un onglet à lui.',
+}
+
+/** Il regarde aussi souvent, en millisecondes. */
+const GUET = 250
 
 /** L'écran d'accueil : le chargement, puis le bouton pour jouer. */
 export class Accueil {
   readonly racine = trouver('#accueil')
   private readonly barre = trouver('.chargement', this.racine)
   private readonly bouton = trouver<HTMLButtonElement>('#jouer')
+  private readonly manette = trouver('.manette', this.racine)
   private readonly panne = trouver('.panne', this.racine)
 
   constructor() {
     // Une manette branchée, dès qu'on touche un de ses boutons : ses commandes remplacent celles du clavier.
     addEventListener('gamepadconnected', () => this.racine.classList.add('a-la-manette'))
+    this.guetter(new Branchee())
+  }
+
+  /** Dit s'il voit la manette, tant que l'accueil est là. */
+  private guetter(branchee: Branchee): void {
+    branchee.lire()
+    const texte = MANETTE[branchee.etat]
+    if (this.manette.textContent !== texte) this.manette.textContent = texte
+    if (!this.racine.classList.contains('parti')) setTimeout(() => this.guetter(branchee), GUET)
   }
 
   /** Tout est prêt : attend que le joueur se lance. */
