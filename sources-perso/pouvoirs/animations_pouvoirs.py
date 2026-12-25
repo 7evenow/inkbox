@@ -46,22 +46,22 @@ def clips():
         (1, pose(LIBRE, bassin=[-4], dos=[10], torse=[10], tete=[-8], brasG=[-38, 26, 0], coudeG=58, poingG=.6, brasD=[6, 28, 0], coudeD=54, poingD=.5,
                  cuisseG=[-92, 10, 0], genouG=58, piedG=[2], cuisseD=[-64, 10, 0], genouD=66, piedD=[10]))], vent=9)
 
-    # propulsé du rebord, un grand arc vers l'avant : 0 ramassé sur le bord, .07 il pousse de toute sa jambe, .2 tendu dans le sens de son vol, les bras le long du corps,
-    # .34 une grande foulée dans le vide, .54 suspendu en haut de l'arc, .76 il se ramasse, 1 ses jambes redescendent chercher le sol : la pose de « Chute ».
-    # D'un bout à l'autre, ses bras restent pliés, près de lui.
+    # propulsé du rebord, un bond vers l'avant : 0 ramassé sur le bord, les bras en arrière, .08 il pousse de tout son corps et jette les bras devant lui, .16 il file, étiré,
+    # .32 il s'ouvre, .54 un genou devant en haut de l'arc, les bras reviennent, .76 il se ramasse, 1 ses jambes redescendent chercher le sol : la pose de « Chute ».
+    # Les bras ne restent jamais grands ouverts : de dos, ils le mettraient en croix.
     ajout("Propulsion", 1.5, [
         (0, pose(LIBRE, depl=[0, 0, -190], bassin=[46], dos=[16], torse=[10], tete=[-58], brasG=[58, 18, 0], brasD=[50, 22, 0], coude=24, poing=.5,
                  cuisseG=[-128, 12, 0], genouG=124, piedG=[18], cuisseD=[-96, 14, 0], genouD=128, piedD=[30])),
-        (.07, pose(LIBRE, depl=[0, 0, -30], bassin=[52, 0, -6], dos=[-6], torse=[-12, 0, 8], tete=[-36, 0, -2], brasG=[32, 15, 0], brasD=[42, 14, 0], coude=12, poing=.8,
-                   cuisseG=[12, 4, 0], genouG=4, piedG=[56], cuisseD=[-96, 8, 0], genouD=112, piedD=[30])),
-        (.2, pose(LIBRE, bassin=[58, 4, 4], dos=[-8], torse=[-10, 0, -4], tete=[-42], brasG=[6, 11, 0], brasD=[14, 12, 0], coude=16, poing=.6,
-                  cuisseG=[10, 5, 0], genouG=8, cuisseD=[-20, 7, 0], genouD=48, pied=[54])),
-        (.34, pose(LIBRE, bassin=[42, 4, 12], dos=[0], torse=[-2, 0, 14], tete=[-32, 0, -14], brasG=[50, 16, 0], coudeG=58, brasD=[-44, 10, -12], coudeD=78, poing=.8,
-                   cuisseG=[-88, 8, 0], genouG=104, piedG=[26], cuisseD=[20, 6, 0], genouD=30, piedD=[54])),
-        (.54, pose(LIBRE, bassin=[28, 0, 14], dos=[4], torse=[2, 0, 18], tete=[-22, 0, -18], brasG=[48, 20, 0], coudeG=76, brasD=[-60, 10, -16], coudeD=86, poing=.8,
-                   cuisseG=[-106, 8, 0], genouG=102, piedG=[22], cuisseD=[26, 7, 0], genouD=58, piedD=[52])),
-        (.76, pose(LIBRE, bassin=[16, -2, 10], dos=[12], torse=[10, 0, 12], tete=[-14, 0, -12], brasG=[34, 22, 0], coudeG=74, brasD=[-44, 16, -8], coudeD=74, poing=.6,
-                   cuisseG=[-96, 8, 0], genouG=108, piedG=[14], cuisseD=[-30, 8, 0], genouD=96, piedD=[40])),
+        (.08, pose(LIBRE, bassin=[14], dos=[-10], torse=[-16], tete=[-22], brasG=[-164, 18, 20], brasD=[-150, 26, 20], coude=12, poing=.3,
+                   cuisseG=[30, 6, 0], genouG=10, cuisseD=[18, 6, 0], genouD=30, pied=[50])),
+        (.16, pose(LIBRE, bassin=[14, -2, 2], dos=[-10], torse=[-16, -2, 0], tete=[-20, 2, 0], brasG=[-154, 30, 14], brasD=[-136, 40, 12], coude=10, poing=.2,
+                   cuisseG=[22, 10, 0], genouG=12, cuisseD=[26, 10, 0], genouD=40, pied=[48])),
+        (.32, pose(LIBRE, bassin=[8, -8, 6], dos=[-8], torse=[-12, -6, 0], tete=[-10, 8, 0], brasG=[-104, 70, 0], brasD=[-74, 78, 0], coude=16, poing=.05,
+                   cuisseG=[-44, 24, 0], genouG=38, cuisseD=[28, 18, 0], genouD=56, pied=[42])),
+        (.54, pose(LIBRE, bassin=[14, -4, 8], dos=[2], torse=[0, -2, 10], tete=[-16, 2, -8], brasG=[-22, 38, 0], coudeG=48, brasD=[-60, 34, -6], coudeD=52, poing=.3,
+                   cuisseG=[-98, 12, 0], genouG=94, piedG=[18], cuisseD=[16, 10, 0], genouD=66, piedD=[46])),
+        (.76, pose(LIBRE, bassin=[14, -2, 8], dos=[10], torse=[8, 0, 10], tete=[-12, 0, -10], brasG=[22, 26, 0], coudeG=66, brasD=[-42, 20, -6], coudeD=68, poing=.5,
+                   cuisseG=[-92, 9, 0], genouG=102, piedG=[14], cuisseD=[-20, 8, 0], genouD=84, piedD=[38])),
         (1, pose(LIBRE, bassin=[10, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[16, 26, 0], coudeG=62, brasD=[-24, 24, 0], coudeD=58, poing=.4,
                  cuisseG=[-62, 8, 0], genouG=66, piedG=[4], cuisseD=[-14, 8, 0], genouD=52, piedD=[24]))], vent=12)
 
