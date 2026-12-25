@@ -209,9 +209,10 @@ export class Jeu {
     return this.actuel.nom
   }
 
-  /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
+  /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. Un contre dans le vide ne protège de rien. */
   get intouchable(): boolean {
-    return this.actuel.intouchable === true || this.liquide
+    const dansLeVide = this.mouvement === 'contre' && this.combat.contre.lui === null
+    return (this.actuel.intouchable === true && !dansLeVide) || this.liquide
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -327,9 +328,14 @@ export class Jeu {
     if (chercherQuelquUn(this) === null && chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
   }
 
-  /** Un appui pour frapper : il attend la fin du coup en cours. Pile quand un coup arrive, il le contre. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
+  /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
   demanderFrappe(attaque: Attaque = 'rapide'): void {
-    this.combat.demander(this, attaque)
+    this.combat.demander(attaque)
+  }
+
+  /** Un appui sur la touche du contre : il compte tout de suite, ou pas du tout. */
+  demanderContre(): void {
+    this.combat.demanderContre(this)
   }
 
   /** Un appui pour changer d'arme : l'autre sort aussitôt, ou dès la fin du coup en cours. */

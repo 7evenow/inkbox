@@ -75,7 +75,7 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonArme: trouver('#armer'), boutonChanger: trouver('#changer'), manche: trouver('#manche') },
+    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonArme: trouver('#armer'), boutonChanger: trouver('#changer'), boutonContre: trouver('#contrer'), manche: trouver('#manche') },
     agir,
   )
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
@@ -107,6 +107,9 @@ async function lancer(): Promise<void> {
         break
       case 'arme':
         jeu.demanderFrappe('arme')
+        break
+      case 'contre':
+        jeu.demanderContre()
         break
       case 'changer':
         jeu.changerDArme()

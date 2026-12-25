@@ -87,9 +87,9 @@ export class Combat {
   demande = 0
   attaque: Attaque = 'rapide'
   depuisAppui = Infinity
-  /** Temps depuis le dernier appui, même déjà servi, et si celui-ci est tombé pile pour contrer. */
-  private depuisDemande = Infinity
-  contrera = false
+  /** Temps depuis le dernier appui sur la touche du contre, et ce que donne celui-ci. */
+  private depuisContre = Infinity
+  contrera: ReturnType<typeof vaContrer> = null
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
@@ -141,9 +141,12 @@ export class Combat {
     return true
   }
 
-  demander(jeu: Jeu, attaque: Attaque): void {
-    this.contrera = vaContrer(jeu, this.depuisDemande)
-    this.depuisDemande = 0
+  demanderContre(jeu: Jeu): void {
+    this.contrera = vaContrer(jeu, this.depuisContre)
+    this.depuisContre = 0
+  }
+
+  demander(attaque: Attaque): void {
     this.attaque = attaque
     this.demande = PATIENCE
     this.depuisAppui = 0
@@ -152,8 +155,8 @@ export class Combat {
   revenir(): void {
     this.demande = 0
     this.attaque = 'rapide'
-    this.depuisAppui = this.depuisDemande = Infinity
-    this.contrera = false
+    this.depuisAppui = this.depuisContre = Infinity
+    this.contrera = null
     this.formes.revenir()
     this.enchainement.revenir()
     this.frappe = sansFrappe()
@@ -173,8 +176,8 @@ export class Combat {
   avancer(jeu: Jeu, dt: number): void {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
     this.depuisAppui += dt
-    this.depuisDemande += dt
-    this.contrera = false
+    this.depuisContre += dt
+    this.contrera = null
     const frappe = EN_FRAPPANT.includes(jeu.mouvement)
     this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
     this.formes.avancer(jeu, frappe, dt)

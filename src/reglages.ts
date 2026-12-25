@@ -171,7 +171,7 @@ export const FICHES = {
       parade: fiche('Ils se couvrent', 25, [0, 100, 5], '%', 'Une fois frappés. Le coup gardé ouvre leur garde.'),
       esquive: fiche('Longueur de l’esquive', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou B, près d’un adversaire.'),
       parfaite: fiche('Esquive parfaite', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup : l’adversaire en reste sonné.'),
-      contre: fiche('Contre : calme avant', 0.45, [0, 1.5, 0.05], 's', 'Sans frapper, avant de frapper pile dans le jaune. À 0 : aucun contre.'),
+      contre: fiche('Contre : temps entre deux', 0.45, [0, 1.5, 0.05], 's', 'Marteler la touche ne contre jamais. À 0 : aucun contre.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
     },
   },

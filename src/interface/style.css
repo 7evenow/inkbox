@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #armer, #changer, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #armer, #changer, #contrer, #releve) {
   visibility: hidden;
 }
 
@@ -145,6 +145,7 @@ kbd {
 #frapper,
 #armer,
 #changer,
+#contrer,
 #manche {
   display: none;
   user-select: none;
@@ -280,7 +281,21 @@ kbd {
   touch-action: none;
 }
 
-/* Téléphone couché : la colonne toucherait le bouton des réglages. L'arme passe à gauche de la frappe. */
+/* Au-dessus de l'encre, tout au bord : il se trouve sans regarder. Jaune, comme les traits qu'il attend. */
+#contrer {
+  position: absolute;
+  right: calc(var(--pris-droite) + var(--bord) - 4px);
+  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 212px);
+  width: 70px;
+  height: 70px;
+  border: 5px solid var(--encre);
+  border-radius: 50%;
+  background: var(--jaune);
+  font: 13px/1 var(--titre);
+  touch-action: none;
+}
+
+/* Téléphone couché : la colonne toucherait le bouton des réglages. L'arme passe à gauche de la frappe, et le contre en bas, à gauche de la glisse. */
 @media (max-height: 480px) {
   #armer {
     right: calc(var(--pris-droite) + var(--bord) + 254px);
@@ -290,6 +305,11 @@ kbd {
   #changer {
     right: calc(var(--pris-droite) + var(--bord) + 240px);
     bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 66px);
+  }
+
+  #contrer {
+    right: calc(var(--pris-droite) + var(--bord) + 196px);
+    bottom: calc(var(--pris-bas) + max(20px, env(safe-area-inset-bottom)) - 6px);
   }
 }
 
@@ -322,7 +342,8 @@ kbd {
 /* Panneau ouvert, il n'y a plus la place : ils reviennent en le fermant. */
 .regle #frapper,
 .regle #armer,
-.regle #changer {
+.regle #changer,
+.regle #contrer {
   display: none;
 }
 
@@ -334,7 +355,8 @@ kbd {
 #railler:active,
 #frapper:active,
 #armer:active,
-#changer:active {
+#changer:active,
+#contrer:active {
   transform: scale(0.93);
 }
 
@@ -373,6 +395,7 @@ kbd {
   #frapper,
   #armer,
   #changer,
+  #contrer,
   #manche {
     display: block;
   }
