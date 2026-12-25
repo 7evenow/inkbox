@@ -191,6 +191,18 @@ export class Son {
         atelier.souffle({ de: 4200, vers: 900, duree: 0.12, force: 1, finesse: 0.6, retard: 0.02 })
         atelier.souffle({ de: 1700, vers: 380, duree: 0.32, force: 0.6, finesse: 0.8, retard: 0.05 })
         break
+      case 'mannequin déchiré':
+        // L'encre s'étire jusqu'à craquer, puis tout lâche.
+        for (let i = 0; i < 3; i++) atelier.souffle({ de: 3200 + 900 * i, vers: 1400, duree: 0.07, force: 1, finesse: 1.1, retard: 0.018 * i })
+        atelier.note({ de: 240, vers: 30, duree: 0.42, force: 0.7 })
+        atelier.souffle({ de: 5200, vers: 260, duree: 0.5, force: 1, finesse: 0.7, retard: 0.04 })
+        break
+      case 'mannequin broyé':
+        // Tout craque d'un coup, l'encre gicle, et retombe longtemps.
+        for (let i = 0; i < 4; i++) atelier.souffle({ de: atelier.entre(1200, 2600), vers: 500, duree: 0.05, force: 1, finesse: 0.9, retard: 0.014 * i })
+        atelier.note({ de: 130, vers: 24, duree: 0.6, force: 0.85 })
+        atelier.souffle({ de: 3600, vers: 160, duree: 0.7, force: 1, finesse: 0.6, retard: 0.03 })
+        break
       case 'mannequin ouvert':
         // Un déchirement, puis le choc sourd.
         atelier.souffle({ de: 7200, vers: 1800, duree: 0.14, force: 1, finesse: 1.2 })

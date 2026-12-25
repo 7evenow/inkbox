@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import type { Mannequin } from '../simulation/combat/mannequin'
+import type { Mannequin, Placement } from '../simulation/combat/mannequin'
+import { CENTRE } from '../simulation/mouvements/barre'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 
@@ -10,7 +11,13 @@ const [BASCULE, EN] = [1.45, 0.75]
 /** Le haut glisse d'abord sur la coupe, puis tombe à cette allure, en m/s². Coupé en plein vol, il part d'abord vers le ciel, et tourne bien plus. */
 const [TOMBE, TOURNOIE] = [9, 3]
 
-/** Un mannequin que la lame a coupé en deux : lui, et son double. Chacun ne montre que sa moitié. */
+/** Dans une scène, il tourne autour du milieu de son corps, et non de ses pieds. À appeler une fois sa place et son angle choisis. */
+export function autourDuMilieu({ position, quaternion, scale }: THREE.Object3D): void {
+  position.y += CENTRE
+  position.sub(PIVOT.set(0, CENTRE * scale.y, 0).applyQuaternion(quaternion))
+}
+
+/** Un mannequin en deux morceaux, coupé par la lame ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
 export class Moities {
   private readonly double: Perso
   readonly montrer: (visible: boolean) => void
@@ -21,6 +28,7 @@ export class Moities {
 
   constructor(rendu: Rendu, perso: Perso) {
     this.double = perso.dedoubler()
+    this.double.place.rotation.order = 'YXZ'
     this.montrer = rendu.habiter(this.double)
     this.montrer(false)
   }
@@ -40,17 +48,42 @@ export class Moities {
       this.ou.setFromMatrixPosition(perso.os('torse').matrixWorld).sub(perso.place.position)
     }
     this.avant = depuis
-    this.autre = perso
-    this.double.copier(perso)
+    this.dedoubler(perso)
     this.double.place.position.copy(perso.place.position)
     this.double.place.quaternion.copy(perso.place.quaternion)
-    const { uVide, uCoule } = this.double.fondu
-    uVide.value = perso.fondu.uVide.value
-    uCoule.value = perso.fondu.uCoule.value
     const loin = (ecarte * (1 - Math.exp(-FREINE * depuis))) / FREINE
     this.placer(perso, SENS.set(x, y, z), loin, vole, depuis)
     this.placer(this.double, SENS.set(-x, -y, -z), loin, vole, depuis)
     this.double.place.updateMatrixWorld(true)
+  }
+
+  /** Déchiré à la taille : `perso` n'est plus que le haut de son corps, et ses jambes ont leur propre place. */
+  dechirer(perso: Perso, { x, y, z, cap, penche, roulis }: Placement): void {
+    this.dedoubler(perso)
+    const { place } = this.double
+    place.position.set(x, y, z)
+    place.rotation.set(penche, cap, -roulis)
+    autourDuMilieu(place)
+    for (const [corps, sens] of [[perso, 1], [this.double, -1]] as const) {
+      corps.place.updateMatrixWorld(true)
+      PIVOT.setFromMatrixPosition(corps.os('dos').matrixWorld)
+      SENS.setFromMatrixPosition(corps.os('torse').matrixWorld).sub(PIVOT).normalize().multiplyScalar(sens)
+      corps.fondu.uCoupe.value.set(SENS.x, SENS.y, SENS.z, SENS.dot(PIVOT))
+    }
+  }
+
+  /** Ses jambes, tant qu'elles sont à part. */
+  get jambes(): Perso | null {
+    return this.autre && this.double
+  }
+
+  /** Le double prend sa pose, et fond avec lui. */
+  private dedoubler(perso: Perso): void {
+    this.autre = perso
+    this.double.copier(perso)
+    const { uVide, uCoule } = this.double.fondu
+    uVide.value = perso.fondu.uVide.value
+    uCoule.value = perso.fondu.uCoule.value
   }
 
   private placer({ place, fondu }: Perso, sens: THREE.Vector3, loin: number, vole: boolean, depuis: number): void {

@@ -6,7 +6,7 @@ import { type Contre, sansContre } from '../simulation/combat/contre'
 import { type Garde, sansGarde } from '../simulation/combat/garde'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
-import { type EtatDeMannequin, type Mannequin, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
+import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
 import type { Onde } from '../simulation/combat/ondes'
 import type { Jeu } from '../simulation/jeu'
 import { vaCasser } from '../simulation/mouvements/jambes'
@@ -64,12 +64,16 @@ export interface VueDeMannequin {
   /** Son geste dans une scène, et où il en est, de 0 à 1. */
   geste: string
   placeDuGeste: number
+  /** Étiré dans sa longueur, ou déchiré en deux : ses jambes sont ailleurs. `enPlace` : il se défait dans cette pose. */
+  etire: number
+  jambes: Readonly<Placement> | null
+  enPlace: boolean
   /** Coupé en deux : vers où part sa première moitié. */
   coupe: Mannequin['coupe']
 }
 
 /** Un mannequin au pas d'avant. */
-type Avant = Pick<Mannequin, 'x' | 'y' | 'z' | 'cap' | 'penche' | 'roulis' | 'placeDuGeste' | 'depuis'>
+type Avant = Pick<Mannequin, 'x' | 'y' | 'z' | 'cap' | 'penche' | 'roulis' | 'etire' | 'jambes' | 'placeDuGeste' | 'depuis'>
 
 /** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
 export interface VueDeCoup {
@@ -200,7 +204,7 @@ export class Vue {
     this.avantFait = trajet.fait
     this.avantTrait = trait
     this.avantFaitDuTrait = trait.fait
-    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap, penche, roulis, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, placeDuGeste, depuis }))
+    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }))
     this.avantScene = combat.finisher.duo?.temps ?? 0
     this.avantEsquive = combat.esquive
     this.avantPlaceDEsquive = combat.esquive.place
@@ -282,18 +286,15 @@ export class Vue {
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: Avant, part: number): VueDeMannequin {
-    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche, roulis, geste, placeDuGeste, coupe } = mannequin
+    const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
-      x: melanger(avant.x, x, part),
-      y: melanger(avant.y, y, part),
-      z: melanger(avant.z, z, part),
-      cap: avant.cap + angleCourt(cap - avant.cap) * part,
-      penche: melanger(avant.penche, penche, part),
-      roulis: melanger(avant.roulis, roulis, part),
+      ...entreDeux(avant, mannequin, part),
+      etire: melanger(avant.etire, etire, part),
+      jambes: jambes && entreDeux(avant.jambes ?? jambes, jambes, part),
       // Un nouveau geste vient de commencer : il ne vient pas de l'ancien.
       placeDuGeste: depuis < avant.depuis ? placeDuGeste : melanger(avant.placeDuGeste, placeDuGeste, part),
-      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, geste, coupe },
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe },
     }
   }
 
@@ -333,5 +334,16 @@ export class Vue {
       proche = distance
     }
     return choix
+  }
+}
+
+function entreDeux(avant: Readonly<Placement>, apres: Readonly<Placement>, part: number): Placement {
+  return {
+    x: melanger(avant.x, apres.x, part),
+    y: melanger(avant.y, apres.y, part),
+    z: melanger(avant.z, apres.z, part),
+    cap: avant.cap + angleCourt(apres.cap - avant.cap) * part,
+    penche: melanger(avant.penche, apres.penche, part),
+    roulis: melanger(avant.roulis, apres.roulis, part),
   }
 }

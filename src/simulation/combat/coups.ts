@@ -76,6 +76,9 @@ export type NomDeCoup =
   | 'Final dragon'
   | 'Final voltige'
   | 'Final comete'
+  | 'Final fleau'
+  | 'Final dechire'
+  | 'Final poigne'
   | 'Final tempete'
   | 'Final couperet'
   | 'Final broche'
@@ -110,6 +113,8 @@ export type Effet =
   | { genre: 'fend'; angle: number; pousse: number; monte: number; ecarte: number }
   /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. `apres` : après ce temps-là, en secondes. */
   | { genre: 'tranche'; pousse: number; apres?: number }
+  /** Il n'en reste que de l'encre : il se défait là, dans la pose où il est. */
+  | { genre: 'eclate'; pousse: 0 }
 
 export interface Coup {
   readonly nom: NomDeCoup
