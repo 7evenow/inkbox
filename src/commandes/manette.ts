@@ -21,19 +21,19 @@ const BOUTONS = {
   /** X, ou carré : les coups rapides. Y, ou triangle : l'arme en main. */
   frappe: [2],
   arme: [3],
-  /** LB : on change d'arme sans lâcher les boutons du pouce. */
-  changer: [4],
+  /** LB, ou L1. Il servira aussi, gardé, avec un autre bouton. */
+  contre: [4],
   /** RB. */
   fouet: [5],
   /** RT, celle qui se garde longtemps, et LT. */
   encre: [7],
   dash: [6],
-  /** Croix, partout sauf vers le haut. */
-  rail: [13, 14, 15],
+  /** Croix : vers le haut, l'arme ; à gauche, la capuche ; le reste, le rail. */
+  changer: [12],
+  capuche: [14],
+  rail: [13, 15],
   menu: [9],
   retour: [8],
-  /** Croix, vers le haut. */
-  capuche: [12],
 } as const satisfies Partial<Record<Action, readonly number[]>>
 type Bouton = keyof typeof BOUTONS
 const NOMS = Object.keys(BOUTONS) as Bouton[]

@@ -14,7 +14,7 @@ describe('la manette', () => {
   it('met les pouvoirs sous les index, une seule action par appui', () => {
     const faites: Action[] = []
     const manette = new Manette((action) => faites.push(action) > 0)
-    for (const [bouton, action] of [[7, 'encre'], [5, 'fouet'], [3, 'arme'], [4, 'changer'], [6, 'dash'], [13, 'rail'], [15, 'rail'], [2, 'frappe'], [1, 'glisse'], [0, 'saut'], [9, 'menu'], [8, 'retour']] as const) {
+    for (const [bouton, action] of [[7, 'encre'], [5, 'fouet'], [3, 'arme'], [4, 'contre'], [12, 'changer'], [14, 'capuche'], [6, 'dash'], [13, 'rail'], [15, 'rail'], [2, 'frappe'], [1, 'glisse'], [0, 'saut'], [9, 'menu'], [8, 'retour']] as const) {
       faites.length = 0
       brancher({ [bouton]: 1 })
       manette.lire(1 / 60)

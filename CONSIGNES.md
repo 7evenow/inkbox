@@ -73,13 +73,14 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 | --- | --- | --- |
 | Coups rapides ; gardé : envoyer en l'air (inchangé) | X / carré | Clic gauche |
 | Attaque de l'arme en main ; gardé : coup lourd, qui part quand on lâche | Y / triangle | Clic droit |
-| Changer d'arme, même au milieu d'un combo | LB / L1 | A ou molette |
+| Contre, dans le jaune (essai demandé par Théo le 25 décembre) | LB / L1 | X ou clic molette |
+| Changer d'arme, même au milieu d'un combo | Croix haut, à l'essai | A ou molette |
 | Fouet | RB / R1 | E |
 | Course d'encre (garder) | RT / R2 | Maj |
 | Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
 | Sauter ; gardé : planer | A / croix | Espace |
 | Dash, en attendant le deuxième perso | LT / L2 | F |
-| Rail d'encre, en attendant le deuxième perso | Croix, bas ou côtés | V |
+| Rail d'encre, en attendant le deuxième perso | Croix, bas ou droite | V |
 
 - Un coup part dès l'appui ; garder prolonge et arme le même geste. Sinon, chaque coup normal aurait un retard.
 - X et Y se mélangent librement dans un même enchaînement.
@@ -88,7 +89,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 ## Ensuite, un par un
 
-1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Proposé : frapper pile dans le jaune dévie le coup et enchaîne, différemment selon l'arme. Marteler la touche ne doit pas marcher.
+1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Ensuite, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
 2. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
 3. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
 4. **Un gros finish par arme** (il aime les finishes). Proposé : environ une seconde.

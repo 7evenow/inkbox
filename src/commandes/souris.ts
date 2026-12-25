@@ -11,12 +11,12 @@ const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
 /** Ce que fait chaque bouton, par son numéro. */
-const BOUTONS: Partial<Record<number, 'frappe' | 'arme'>> = { 0: 'frappe', 2: 'arme' }
+const BOUTONS: Partial<Record<number, 'frappe' | 'arme' | 'contre'>> = { 0: 'frappe', 1: 'contre', 2: 'arme' }
 /** Un coup de molette compte une fois : le temps mort avant le suivant, en millisecondes. */
 const MOLETTE = 250
 
 /**
- * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, et la molette pour en changer. Un clic la capture ; si le navigateur refuse,
+ * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, la molette pour en changer, et son clic pour contrer. Un clic la capture ; si le navigateur refuse,
  * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
@@ -48,8 +48,11 @@ export class Souris {
       if (!this.libre) this.capturer()
     })
     // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
-    scene.addEventListener('mousedown', ({ button }) => {
+    scene.addEventListener('mousedown', (evenement) => {
+      const { button } = evenement
       const action = BOUTONS[button]
+      // Le clic de la molette ferait défiler la page.
+      if (button === 1) evenement.preventDefault()
       if (action && !this.libre && !this.reprend && agir(action)) this.gardes.add(action)
     })
     addEventListener('mouseup', ({ button }) => {

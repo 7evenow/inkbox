@@ -19,7 +19,10 @@
   - la parfaite, 0,8 s : un salto où il se suspend. Le coup de l'autre attend pour arriver toujours à 0,34 s (`TRAVERSE`), et passe à travers son corps d'encre. Cette encre est celle de sa course : Théo a refusé une encre violette à part (« la texture va pas dutout, on déjà des belles texture d'encre tu doit les reprendre »). Une seule recette, `nuanceurs/liquide.glsl`, pour la course et l'esquive ; `course-encre.ts` le recouvre, avec des gouttes plus fines et sans le ruban, pour que le salto se lise. Vers l'autre, il lui passe au travers. Le ralenti est dans `grace.ts` ;
   - la caméra se décale de côté pendant toute esquive (`ESQUIVE_DE_BIAIS`, `camera.ts`) ;
   - celui qu'il a trompé est visé avant tous les autres, tant qu'il est sonné.
-- **Le contre** (`contre.ts`, `animations_contre.py`) : frapper une seule fois, poings ou arme, pendant que les traits sont jaunes (`parfaite`, 0,32 s), sans avoir frappé depuis 0,45 s (réglage « Contre : calme avant ») : marteler la touche ne contre jamais. Le geste s'étire pour arriver pile avec le coup, ouvre la garde de l'autre, puis la fin habituelle de l'arme part toute seule. Trop tôt, c'est un coup ordinaire. L'avant-bras, la lame ou les deux tentacules dévient ; un éclat, une note claire, un très court ralenti.
+- **Le contre** (`contre.ts`, `animations_contre.py`), sur sa propre touche depuis le 25 décembre à midi : L1 / LB, X ou clic molette, bouton Contre. **Essai demandé par Théo, à juger par lui.** Il craignait que le contre parte tout seul ou refuse de partir, et une mesure lui a donné raison : sur la touche d'attaque, 1 attaque sur 10 était contrée sans le vouloir, et 1 essai sur 4 seulement marchait. Maintenant : 0, et 19 sur 20.
+  - Appui dans le jaune (`parfaite`, 0,32 s, plus 0,08 s d'avance permise) : il coupe tout, vise celui qui attaque, va au-devant s'il est loin, redescend s'il est à peine en l'air, dévie, puis la fin de ce qu'il a en main part toute seule. Trop tôt ou sans personne, le geste part dans le vide et un coup peut le couper. Il faut 0,45 s entre deux appuis (réglage « Contre : temps entre deux »).
+  - Pourquoi L1 : comme Spider-Man 2, sa référence pour le feeling. L1 gardé avec un autre bouton reste libre, pour plus tard. Refusés : L2 (gardé pour viser des projectiles quand le dash partira), changer d'arme et contrer du même appui (« un petit peu bizarre »), garder L1 pour une des armes.
+  - L'arme se change donc sur la croix, en haut, à la manette seulement. **Sa crainte** : perdre la fluidité, car le pouce lâche le manche. À lui demander. La capuche passe à gauche de la croix, le rail en bas ou à droite.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
 - GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
 - L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur l'autre compte de Théo : seul le Claude de ce compte peut la mettre à jour (à jour avec les touches du combat).
@@ -127,12 +130,13 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Glisser, lâcher prise ; en combat : esquiver | Ctrl ou C | B / rond |
 | Course d'encre (garder) | Maj | RT / R2 |
 | Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
-| Rail d'encre (garder) | V | Croix, bas ou côtés |
+| Rail d'encre (garder) | V | Croix, bas ou droite |
 | Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1 |
 | Attaque de l'arme ; gardé : coup lourd | Clic droit ou L | Y / triangle |
-| Changer d'arme : lame ou tentacules | A ou molette | LB / L1 |
+| Contre, dans le jaune | X ou clic molette | LB / L1 |
+| Changer d'arme : lame ou tentacules | A ou molette | Croix haut |
 | Dash, là où regarde le joueur | F ou K | LT / L2 |
-| Capuche | H | Croix haut |
+| Capuche | H | Croix gauche |
 | Réglages, retour au départ | Tab, R | Start, Select |
 
 - La roulade est automatique, selon la hauteur et le temps en l'air.
