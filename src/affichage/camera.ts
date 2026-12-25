@@ -68,7 +68,7 @@ const [COUP_DU_RAIL, COUP_LOURD] = [0.4, 0.9]
 
 /** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser']
 /** Ces coups-là montent bien plus haut que lui : elle recule encore d'autant, et lève les yeux. En mètres. */
 const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
 const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
@@ -81,9 +81,10 @@ const [DE_PROFIL, SE_RAPPROCHE] = [0.85, 1.2]
 const [VA_DE_COTE, EN_REVIENT] = [6, 2.6]
 /** Elle y reste encore ce temps après le dernier coup, en secondes. */
 const A_SUIVRE = 0.35
-/** Quand il esquive, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite, un peu plus, jusqu'à ce qu'il file à cette part de son geste. */
-const IL_FILE = 0.44
+/** Quand il esquive ou contre, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite et le contre, un peu plus. */
 const ESQUIVE_DE_BIAIS = { ordinaire: 0.6, parfaite: 0.9 }
+/** Dans la parfaite, il file à partir de cette part de son geste. */
+const IL_FILE = 0.44
 
 /** Pour un coup de grâce, elle se rapproche de cette part, resserre le champ de cet angle, et se tourne vers le choc de cette part. */
 const [SE_COLLE, RESSERRE, VERS_LE_CHOC] = [0.3, 7, 0.35]
@@ -312,13 +313,13 @@ export class Camera {
     this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
-  /** Il se bat en l'air, ou esquive : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure un duel en l'air. */
-  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, placeDEsquive, x, z }: Vue, dt: number): boolean {
+  /** Il se bat en l'air, esquive ou contre : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure un duel en l'air. */
+  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, placeDEsquive, contre, x, z }: Vue, dt: number): boolean {
     const cible = mannequins[frappe.cible]
     const enLAir = mouvement === 'coup' && !auSol && cible?.etat === 'suspendu'
-    const lui = enLAir ? cible : mouvement === 'esquive' ? esquive.lui : null
+    const lui = enLAir ? cible : mouvement === 'esquive' ? esquive.lui : mouvement === 'contre' ? contre.lui : null
     if (lui && (this.duel === 0 || enLAir !== this.enLAir)) {
-      this.deCote = this.sEcarter(lui.x - x, lui.z - z, enLAir ? DE_PROFIL : ESQUIVE_DE_BIAIS[esquive.parfaite ? 'parfaite' : 'ordinaire'])
+      this.deCote = this.sEcarter(lui.x - x, lui.z - z, enLAir ? DE_PROFIL : ESQUIVE_DE_BIAIS[mouvement === 'contre' || esquive.parfaite ? 'parfaite' : 'ordinaire'])
       this.enLAir = enLAir
     }
     // Sur le côté, son pas suffit à montrer l'autre : plus de biais, et l'autre sortirait de l'image.

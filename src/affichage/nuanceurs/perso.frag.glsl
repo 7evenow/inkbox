@@ -6,6 +6,7 @@ flat in float vNumero;
 
 uniform vec3 uClair[MATIERES];
 uniform vec3 uOmbre[MATIERES];
+uniform float uLiquide;  // 1 : l'encre qui le recouvre est celle de sa course
 uniform vec2 uReglage[MATIERES];  // où commence l'ombre, et force du liseré
 
 out vec4 couleur;
@@ -52,5 +53,11 @@ void main() {
     if (abs(filetFixe(q) - .5) < .024 * trait) teinte = vec3(.98, .97, .95);
     else if (abs(filetFixe(q * vec3(1.6, 1., 1.6) + 31.) - .56) < .02 * trait) teinte = FILET;
   }
-  couleur = vec4(encrer(teinte, vPosition), 1.);
+  vec3 encre = NOIR;
+  if (uLiquide > 0.) {
+    vec3 q = vMembre.xyz * vec3(4.6, 1.9, 4.6) + vec3(0., uCoule * 2.2, 0.);
+    q.xz += (vec2(grain(q * .8 + 3.), grain(q * .8 + 11.)) - .5) * 1.6;
+    encre = encreLiquide(n, normalize(vVersOeil), q, .03 * grain(vMembre.xyz * 9. + floor(uCoule * 12.)) + .012, 0.);
+  }
+  couleur = vec4(encrer(teinte, encre, vPosition), 1.);
 }

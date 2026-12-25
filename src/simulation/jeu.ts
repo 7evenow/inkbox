@@ -87,6 +87,8 @@ export type Evenement =
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
   /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné, et là où son coup va passer. */
   | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
+  /** Il dévie le coup qui arrive, là où les deux se touchent. L'autre est dans cette direction. */
+  | { nom: 'contre'; forme: Forme; x: number; y: number; z: number; dx: number; dz: number }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
@@ -325,9 +327,9 @@ export class Jeu {
     if (chercherQuelquUn(this) === null && chercherUnBord(this) === null) this.signaler({ nom: 'fouet', genre: 'ratée' })
   }
 
-  /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
+  /** Un appui pour frapper : il attend la fin du coup en cours. Pile quand un coup arrive, il le contre. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
   demanderFrappe(attaque: Attaque = 'rapide'): void {
-    this.combat.demander(attaque)
+    this.combat.demander(this, attaque)
   }
 
   /** Un appui pour changer d'arme : l'autre sort aussitôt, ou dès la fin du coup en cours. */

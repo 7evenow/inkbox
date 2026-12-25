@@ -4,6 +4,7 @@ import type { Chemin } from './chemin'
 import { materiau } from './materiau'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import ENCRE_DE_LA_MASSE from './nuanceurs/masse-encre.frag.glsl?raw'
+import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import COULEURS from './nuanceurs/masse.frag.glsl?raw'
 import SOMMETS from './nuanceurs/masse.vert.glsl?raw'
 import { type Boule, Peau } from './peau'
@@ -42,6 +43,8 @@ const GOUTTES: readonly { os: string; traine: number; rayon: number; place: read
 ]
 /** Autant de gouttes font un ruban autour de son corps, à cette distance, en tournant à cette vitesse. */
 const [RUBAN, AUTOUR, TOURNE] = [10, 0.5, 5]
+/** Pendant une esquive, pas de ruban, et des gouttes de cette part de leur taille : son salto doit se lire. */
+const FINES = 0.6
 /** La goutte où l'on devine ses yeux. */
 const TETE = 1
 /** Le milieu de la masse, posée, au-dessus du sol. */
@@ -71,7 +74,7 @@ export const uniformesLiquides = () => ({
 export function peindreEnLiquide(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: ReturnType<typeof uniformesLiquides>): void {
   const options = { side: THREE.DoubleSide }
   rendu.ajouter({
-    aplats: materiau(SOMMETS, COULEURS, uniformes, options),
+    aplats: materiau(SOMMETS, [LIQUIDE, COULEURS], uniformes, options),
     encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LA_MASSE], uniformes, options),
     ombre: true,
   })(forme)
@@ -101,9 +104,9 @@ export class Masse {
 
   /**
    * `force` : à quel point il est en encre. `fondu` : 0, elle colle à son corps ; 1, elle est toute la masse.
-   * `sens` : là où il va. `elan` : sa vitesse. `centre` : le milieu de son corps. `dos` : la direction derrière lui.
+   * `esquive` : l'encre ne fait que mouiller son corps. `sens` : là où il va. `elan` : sa vitesse. `centre` : le milieu de son corps. `dos` : la direction derrière lui.
    */
-  avancer(force: number, fondu: number, chemin: Chemin, rebond: Rebond, centre: THREE.Vector3, sens: THREE.Vector3, elan: THREE.Vector3, dos: THREE.Vector3, dt: number): void {
+  avancer(force: number, fondu: number, esquive: boolean, chemin: Chemin, rebond: Rebond, centre: THREE.Vector3, sens: THREE.Vector3, elan: THREE.Vector3, dos: THREE.Vector3, dt: number): void {
     if (force === 0) return this.effacer()
     const { temps } = chemin
     const allure = Math.max(6, chemin.allure)
@@ -127,7 +130,7 @@ export class Masse {
       BUT.y += Math.sin(temps * 6.3 + n * 1.7) * flotte - traine * 0.5
       BUT.z += Math.cos(temps * 4.7 + n * 3.1) * flotte
       if (part > 0) BUT.lerp(this.dansLaMasse(place, chemin, rebond, sens, allure, long, n).sub(centre), part)
-      boule.rayon = force * melanger(rayon * (1 + 0.9 * Math.sin(Math.PI * fondu)), place[3] * (1 + 0.08 * Math.sin(temps * 9 + n * 2)), part)
+      boule.rayon = force * (!esquive ? 1 : n < RUBAN ? 0 : FINES) * melanger(rayon * (1 + 0.9 * Math.sin(Math.PI * fondu)), place[3] * (1 + 0.08 * Math.sin(temps * 9 + n * 2)), part)
 
       const { place: ou, vitesse } = this.ecarts[n]!
       if (this.vide) {

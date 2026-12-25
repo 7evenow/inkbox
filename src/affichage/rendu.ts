@@ -13,6 +13,7 @@ import ECLAIR from './nuanceurs/eclair.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import FONDU from './nuanceurs/fondu.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
+import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import LISSAGE from './nuanceurs/lissage.frag.glsl?raw'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
@@ -280,9 +281,9 @@ export class Rendu {
     const { fondu } = perso
     const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
     const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
-    const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, PERSO], uniformes, { defines, side: THREE.DoubleSide })
+    const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, { defines, side: THREE.DoubleSide })
     // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.
-    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, PERSO], uniformes, {
+    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, {
       defines,
       side: THREE.DoubleSide,
       depthWrite: false,

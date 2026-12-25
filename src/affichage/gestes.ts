@@ -88,8 +88,10 @@ const ESQUIVES: Record<GenreDEsquive, readonly [string, string]> = {
 }
 const quelleEsquive = ({ genre, miroir, parfaite }: Vue['esquive']): string => cote(ESQUIVES[genre][parfaite ? 1 : 0], miroir)
 const TOUCHE = 'Encaisse'
+/** Il dévie un coup, avec ce qu'il a en main. */
+const CONTRES: Readonly<Record<Forme, string>> = { normale: 'Contre poing', lame: 'Contre lame', tentacules: 'Contre tentacules' }
 /** Les mouvements du combat : l'animation y fait tout, son élan ne le penche pas. */
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser']
 /** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. Sauf si ce coup est déjà un bond. */
 const [PRES, LOIN] = [1.5, 3.5]
 const BONDS: readonly string[] = ['Lame guillotine', 'Fronde']
@@ -144,6 +146,7 @@ export class Gestes {
   /** Temps depuis son dernier coup, et s'il vient d'en lancer un autre. */
   private depuisCoup = Infinity
   private nouveauCoup = false
+  private avantMouvement = ''
   /** Temps depuis la fin d'une glissade ou d'une roulade. */
   private depuisBas = Infinity
   private ramasse = false
@@ -191,7 +194,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
@@ -332,6 +335,7 @@ export class Gestes {
     else if (vue.mouvement === 'écrasement' && vue.frappe.retenu) this.tenirLeGeste(vue.frappe.retenu, vue.frappe.charge / RETENU)
     else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
     else if (vue.mouvement === 'esquive') this.tenirLeGeste(quelleEsquive(vue.esquive), vue.placeDEsquive)
+    else if (vue.mouvement === 'contre') this.tenirLeGeste(CONTRES[vue.contre.forme], vue.placeDuContre)
     else if (vue.mouvement === 'encaisser') this.tenirLeGeste(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))
     else if (enParkour) this.suivreLeParkour()
     else if (vue.mouvement === 'rail') this.tenirLaPose(cote(SUR_LE_RAIL, this.droitier), 0.6, dt)
@@ -469,7 +473,10 @@ export class Gestes {
 
   /** Un geste de combat en remplace un autre, ou il se remet à courir : le nouveau commence tout de suite, porté par l'élan de l'ancien. */
   private enchainer({ mouvement, frappe }: Vue, seBat: boolean): void {
-    if (seBat && this.nouveauCoup) this.animations.couper(mouvement === 'coup' && frappe.nom === 'Coude' ? SANS_FONDU : FONDU_DE_COUP)
+    // Un contre n'annonce rien avant d'avoir dévié le coup.
+    const nouveau = this.nouveauCoup || (mouvement === 'contre' && this.avantMouvement !== 'contre')
+    this.avantMouvement = mouvement
+    if (seBat && nouveau) this.animations.couper(mouvement === 'coup' && frappe.nom === 'Coude' ? SANS_FONDU : FONDU_DE_COUP)
     else if (!seBat && this.depuisCoup === 0) this.animations.couper(RETOUR_AU_CALME)
     this.nouveauCoup = false
   }

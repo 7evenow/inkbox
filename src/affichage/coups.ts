@@ -44,6 +44,8 @@ const SOUS_SES_PIEDS = 0.8
 /** Sa lame laisse un trait au moins aussi large. Ces coups-là s'enfoncent dans le sol. */
 const LARGE_COMME_LA_LAME = 1.8
 const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
+/** Quand il dévie un coup, son bras laisse un trait entre ces deux moments. */
+const DEVIE_ENTRE = [0.3, 0.85] as const
 
 /** À l'image, un coup : le membre qui frappe, de quand à quand il laisse son trait, la largeur du trait, et la direction du choc (à sa gauche, vers le haut, devant). */
 interface Dessin {
@@ -192,6 +194,16 @@ export class EffetDesCoups {
         camera.secouer(casse ? 1 : 0.2)
         break
       }
+      case 'contre': {
+        // Un seul éclat, là où les deux se touchent. Le coup de l'autre part de côté.
+        const { dx, dz } = evenement
+        OU.set(evenement.x, evenement.y, evenement.z)
+        SENS.set(dz * 0.8 + dx * 0.4, 0.5, -dx * 0.8 + dz * 0.4)
+        this.flash.jaillir(OU, SENS, 1.05)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], [SENS.x, 0.5, SENS.z], 5, 9, y)
+        camera.secouer(0.8)
+        break
+      }
       case 'lâché':
         camera.secouer(evenement.plein ? 0.6 : 0.25)
         break
@@ -271,6 +283,7 @@ export class EffetDesCoups {
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
+    if (mouvement === 'contre') return this.peindreLeContre(vue, dt)
     const frappe = ['coup', 'lasso', 'écrasement'].includes(mouvement)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     if (frappe && (membre === 'pied' || membre === 'genou')) this.jambes.couvrir(SUR_LA_JAMBE)
@@ -281,6 +294,18 @@ export class EffetDesCoups {
       const enLame = trace && this.suivre(nom, main) && vue.forme === 'lame'
       if (TOUT_DROIT.includes(nom)) LONG.copy(EN_HAUT)
       this.sillages[main].avancer(trace ? BOUT : null, LONG, enLame ? Math.max(large, LARGE_COMME_LA_LAME) : large, dt, membre !== 'forme' && !enLame ? 1 : 0)
+    }
+  }
+
+  /** Le bras qui dévie le coup laisse son trait. Avec les tentacules, les deux. */
+  private peindreLeContre({ placeDuContre: place, contre: { forme } }: Vue, dt: number): void {
+    const nus = forme === 'normale'
+    if (nus) this.manches.couvrir('G', SUR_LE_BRAS)
+    for (const main of MAINS) {
+      const trace = (forme === 'tentacules' || main === (nus ? 'G' : 'D')) && place > DEVIE_ENTRE[0] && place < DEVIE_ENTRE[1]
+      const arme = trace && !nus && this.metamorphose.prendre(BOUT, LONG, main)
+      if (trace && !arme) this.prendre('main', main)
+      this.sillages[main].avancer(trace ? BOUT : null, LONG, forme === 'lame' ? LARGE_COMME_LA_LAME : 1.4, dt, nus ? 1 : 0)
     }
   }
 
