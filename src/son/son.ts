@@ -1,6 +1,7 @@
 import type { Vue } from '../affichage/vue'
 import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { TOUS_AU_FOUET } from '../simulation/combat/coups-au-fouet'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { SCENES } from '../simulation/combat/finisher'
 import type { Forme } from '../simulation/combat/formes'
@@ -19,10 +20,10 @@ const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] }
 const enScene = (forme: Forme): readonly { nom: string }[] => SCENES[forme].flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => ({ nom })))
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final envol', 'Final comete', 'Final traine', ...[...TOUTES_LES_RIPOSTES, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final envol', 'Final comete', 'Final traine', ...[...TOUTES_LES_RIPOSTES, ...TOUS_AU_FOUET, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
 /** Ceux-là crèvent le sol. */
 const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
-const A_LA_LAME: readonly string[] = [...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)
+const A_LA_LAME: readonly string[] = ['Fouet lame', ...[...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)]
 const AU_TENTACULE: readonly string[] = [...TOUS_AUX_TENTACULES, ...RIPOSTES.tentacules, ...enScene('tentacules')].map(({ nom }) => nom)
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)

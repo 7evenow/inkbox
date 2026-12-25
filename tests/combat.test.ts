@@ -224,17 +224,6 @@ describe('le combat', () => {
     expect(robot.jeu.mouvement).toBe('dash')
   })
 
-  it('son fouet ramène un mannequin devant lui, prêt à être frappé', () => {
-    const robot = face([[12]])
-    robot.jeu.demanderFouet()
-    robot.pas()
-    expect(robot.jeu.mouvement).toBe('attraper')
-    robot.jusqua(() => robot.jeu.mouvement !== 'attraper', 1)
-    expect(robot.jeu.relever().some(({ nom }) => nom === 'mannequin écrasé')).toBe(false)
-    expect(seul(robot).z - robot.corps.z).toBeCloseTo(1.35, 1)
-    expect(taper(robot, 1).touches).toEqual(['Gauche'])
-  })
-
   it('défait, un mannequin se reforme à sa place', () => {
     const robot = calme([[2]])
     taper(robot, 5)

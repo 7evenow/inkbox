@@ -42,7 +42,7 @@ export const lasso: Mouvement = {
     combat.formes.rentrer(jeu, true)
     combat.enchainement.auFouet()
     combat.menace.reveiller(jeu)
-    combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
+    combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z, tire: 0 }
     combat.frappe = nouvelleFrappe({ coup: LASSO, cible, dx: Math.sin(depuis), dz: Math.cos(depuis), y: corps.y, distance: LASSO.distance })
     combat.tour = { autre, depuis, vers: angleCourt(Math.atan2(autre.x - corps.x, autre.z - corps.z) - depuis), angle: 0, loin: Math.hypot(ex, ez) }
     cible.vise = true

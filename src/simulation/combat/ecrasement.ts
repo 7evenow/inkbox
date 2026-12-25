@@ -56,7 +56,7 @@ export const ecrasement: Mouvement = {
     combat.formes.sortir(jeu, true)
     combat.enchainement.lourdParti(ATTRAPE, 'tentacules')
     combat.menace.reveiller(jeu)
-    combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z }
+    combat.prise = { cible, x: cible.x, y: cible.y, z: cible.z, tire: 0 }
     combat.frappe = nouvelleFrappe({ coup: ATTRAPE, cible, dx, dz, y: corps.y, distance: loin })
     cible.vise = true
     corps.filer(corps.direction, 0)

@@ -41,6 +41,7 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame fendoir': new THREE.Vector3(1, 0, 0),
   'Lame eclair': new THREE.Vector3(0, -1, 0),
   'Lame ruee': new THREE.Vector3(1, 0, 0),
+  'Fouet lame': new THREE.Vector3(-0.7, 0.8, 0),
   'Lame estoc': new THREE.Vector3(1, 0, 0),
   'Lame remonte': new THREE.Vector3(-1, 0.2, 0),
   'Lame hachure': new THREE.Vector3(0.6, 0.8, 0),

@@ -64,6 +64,9 @@ export type NomDeCoup =
   | 'Fronde'
   | 'Attrape'
   | 'Cyclone'
+  | 'Fouet pieds'
+  | 'Fouet poing'
+  | 'Fouet lame'
   | 'Riposte coude'
   | 'Riposte paumes'
   | 'Riposte helice'
@@ -125,6 +128,8 @@ export interface Coup {
   readonly attend?: number
   /** Il ne va pas à elle : son tentacule l'accroche à cette part du geste, et l'amène à lui juste quand il frappe. */
   readonly accroche?: number
+  /** Quelque chose le lance : il file à cette vitesse, plus vite que d'habitude. En m/s. */
+  readonly vite?: number
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean

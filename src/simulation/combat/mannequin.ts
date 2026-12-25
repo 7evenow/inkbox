@@ -246,6 +246,12 @@ export class Mannequin {
     if (this.surSesPieds) this.passer('saisi')
   }
 
+  /** L'encre s'enroule autour de lui : il ne peut plus ni frapper, ni se couvrir, ni retomber. Sans défense, il le reste. */
+  ligoter(suspension: number): void {
+    if (this.enLAir) this.suspendre(this.y, suspension)
+    else if (!this.sansDefense) this.saisir()
+  }
+
   /** Un finisher commence sur lui : il ne se défend plus, et la scène l'emmène où elle veut. */
   offrir(): void {
     this.trompe = this.perdu = this.seReleve = false
@@ -339,15 +345,15 @@ export class Mannequin {
     if (this.etat !== 'tenu') this.passer('tenu')
   }
 
-  /** Lâché devant lui, encore sonné. */
-  poser(terrain: Terrain, suspension: number): void {
+  /** Lâché devant lui, encore sonné. `ouvert` : il était déjà sans défense, et le reste. */
+  poser(terrain: Terrain, suspension: number, ouvert = false): void {
     this.vx = this.vy = this.vz = 0
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)
     if (sol && this.y - sol.hauteur < 0.6) {
       this.y = sol.hauteur
       this.miroir = false
       this.reaction = 'ventre'
-      this.passer('encaisse')
+      this.passer(ouvert ? 'ouvert' : 'encaisse')
     } else this.suspendre(this.y, suspension)
   }
 
