@@ -6,6 +6,7 @@ import { chercherQuelquUn } from './combat/attraper'
 import { type Attaque, Combat } from './combat/combat'
 import type { NomDeCoup } from './combat/coups'
 import type { Forme } from './combat/formes'
+import type { Ralenti } from './combat/partition'
 import { Corps } from './corps'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
@@ -96,10 +97,13 @@ export type Evenement =
   | { nom: 'finisher prêt' }
   | { nom: 'finisher'; forme: Forme; laquelle: number; dx: number; dz: number }
   | { nom: 'finisher fini' }
+  /** Le temps ralentit un instant, comme le dit la scène. Et où est la victime. */
+  | ({ nom: 'ralenti'; x: number; y: number; z: number } & Ralenti)
   /** Il en demande un, sans barre pleine ou sans personne à portée. */
   | { nom: 'finisher refusé' }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
-  | { nom: 'coup'; coup: NomDeCoup }
+  /** `regle` : dans une scène, réglée d'avance. */
+  | { nom: 'coup'; coup: NomDeCoup; regle?: true }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
   /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
   | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
@@ -115,7 +119,7 @@ export type Evenement =
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
   | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
-  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean }
   /** Celui que sa lame avait traversé s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
@@ -349,7 +353,7 @@ export class Jeu {
   /** Un appui pour un finisher. Faux s'il n'a pas pu partir : la touche garde alors son autre rôle. */
   demanderFinisher(): boolean {
     if (!this.combat.finisher.commencer(this)) return false
-    this.lancer(trouver('coup'))
+    this.lancer(trouver('finisher'))
     return true
   }
 

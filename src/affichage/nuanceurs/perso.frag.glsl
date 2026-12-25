@@ -21,6 +21,14 @@ const vec3 REFLET = vec3(.24, .19, .36);
 
 void main() {
   fondre(vPosition);
+#ifdef MANNEQUIN
+  // Coupé en deux : dedans, son encre est claire, et le fil de la coupe brille.
+  if (uCoupe.xyz != vec3(0.) && (!gl_FrontFacing || dot(vPosition, uCoupe.xyz) - uCoupe.w < .016)) {
+    float veine = abs(filetFixe(vMembre.xyz * vec3(16., 9., 16.)) - .5);
+    couleur = vec4(gl_FrontFacing || veine > .05 ? vec3(.98, .97, .95) : vec3(.65, .53, .98), 1.);
+    return;
+  }
+#endif
   vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1. : -1.);
 #ifdef MANNEQUIN
   bool noir = vMatiere != MANNEQUIN, liquide = noir;

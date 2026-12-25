@@ -14,6 +14,10 @@ export type EtatDeMannequin =
   | 'sonné'
   /** La lame l'a traversé : il tient encore debout. */
   | 'tranché'
+  /** Un finisher le tient : c'est la scène qui le place, et choisit son geste. */
+  | 'scène'
+  /** Coupé en deux : ses moitiés tombent chacune de son côté. */
+  | 'fendu'
   /** Le perso lui tient la tête. */
   | 'saisi'
   | 'tenu'
@@ -45,6 +49,8 @@ export const PLAQUE = 1
 const GLISSE = 4
 /** Son dos touche le mur quand son milieu en est à cette distance. Il n'y reste que si le sol n'est pas plus bas que ça. En mètres. */
 const [EPAISSEUR, SOL_PROCHE] = [0.24, 2.5]
+/** Coupé en deux, il se défait après ce temps, en secondes. */
+export const FENDU = 0.85
 /** Écrasé, il reste au sol ce temps-là avant de se défaire en encre, et se reforme en ce temps. */
 const AU_SOL = 0.75
 export const REVIENT = 0.7
@@ -124,7 +130,8 @@ export class Mannequin {
   /** Le temps que met son coup à partir, et s'il porte à ce pas. */
   prepare = 0
   tape = false
-  /** Tranché, il s'ouvre à ce pas. */
+  /** Tranché, il s'ouvre après ce temps-là, et à ce pas. */
+  private ouvreApres = TRANCHE
   ouvre = false
   /** Défait contre un mur : il se défait dans cette pose. */
   contreUnMur = false
@@ -143,6 +150,12 @@ export class Mannequin {
   vise = false
   /** Tenu au bout d'un tentacule, il se couche en arrière de cet angle, en radians. */
   penche = 0
+  /** Dans une scène, il penche aussi à sa gauche. Son geste, et où il en est, de 0 à 1. */
+  roulis = 0
+  geste = ''
+  placeDuGeste = 0
+  /** Coupé en deux : vers où part sa première moitié, de longueur 1, et à quelle vitesse. L'autre part à l'opposé. `vole` : il était en l'air. */
+  coupe: { x: number; y: number; z: number; ecarte: number; vole: boolean } | null = null
   /** Suspendu : à cette hauteur, et pendant ce temps. */
   private hauteur = 0
   private reste = 0
@@ -165,7 +178,7 @@ export class Mannequin {
 
   /** Il ne se relèvera pas : il éclate, ou il a déjà éclaté. */
   get fini(): boolean {
-    return !this.seReleve && ['projeté', 'fauché', 'plaqué', 'écrasé', 'défait', 'revient'].includes(this.etat)
+    return !this.seReleve && ['projeté', 'fauché', 'plaqué', 'écrasé', 'fendu', 'défait', 'revient'].includes(this.etat)
   }
 
   /** Sonné sur le dos, ou en train de se relever. */
@@ -218,10 +231,19 @@ export class Mannequin {
     if (this.surSesPieds) this.passer('saisi')
   }
 
-  /** Un finisher commence sur lui, ou continue : il ne se défend plus. Couché, il se redresse, juste à temps. */
+  /** Un finisher commence sur lui : il ne se défend plus, et la scène l'emmène où elle veut. */
   offrir(): void {
     this.trompe = this.perdu = this.seReleve = false
-    if (this.auSol && this.etat !== 'encaisse') this.passer('ouvert')
+    this.vx = this.vy = this.vz = this.arret = 0
+    this.depuisTour = Infinity
+    this.passer('scène')
+  }
+
+  /** Dans une scène, ce qu'il joue, et où il en est, de 0 à 1. */
+  jouer(geste: string, place: number, nouveau: boolean): void {
+    if (nouveau) this.depuis = 0
+    this.geste = geste
+    this.placeDuGeste = place
   }
 
   /** Un autre prend tout le monde de court : il ne frappe plus. */
@@ -233,7 +255,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
     this.passer('garde')
   }
 
@@ -253,7 +275,11 @@ export class Mannequin {
       return this.passer('encaisse')
     }
     if (effet.genre === 'fauche') return this.passer('fauché')
-    if (effet.genre === 'tranche') return this.passer('tranché')
+    if (effet.genre === 'tranche') {
+      this.ouvreApres = effet.apres ?? TRANCHE
+      return this.passer('tranché')
+    }
+    if (effet.genre === 'fend') return this.seFendre(effet, dx, dz)
     this.plie = effet.plie
     if (effet.genre === 'projette') {
       this.vy = effet.monte
@@ -262,6 +288,14 @@ export class Mannequin {
     }
     if (effet.tourne) this.depuisTour = 0
     this.suspendre(this.y + effet.monte, suspension)
+  }
+
+  /** La lame le coupe en deux, dans le plan de celui qui le regarde : 0 de haut en bas, 90 à plat. */
+  private seFendre({ angle, monte, ecarte }: Effet & { genre: 'fend' }, dx: number, dz: number): void {
+    const [sin, cos] = [Math.sin(enRadians(angle)), Math.cos(enRadians(angle))]
+    this.vy = monte
+    this.passer('fendu')
+    this.coupe = { x: dz * cos, y: sin, z: -dx * cos, ecarte, vole: monte > 0 }
   }
 
   /** Le fouet le lâche à toute vitesse. */
@@ -339,7 +373,7 @@ export class Mannequin {
         this.freiner(dt)
         this.glisser(terrain, dt)
         this.suivreLeSol(terrain)
-        if (this.etat === 'tranché' && this.depuis >= TRANCHE) {
+        if (this.etat === 'tranché' && this.depuis >= this.ouvreApres) {
           this.recevoir(S_OUVRE, -Math.sin(this.cap), -Math.cos(this.cap), SILENCE, 0)
           this.ouvre = true
         }
@@ -351,11 +385,21 @@ export class Mannequin {
         this.glisser(terrain, dt)
         if (this.reste <= 0) this.passer('projeté')
         return false
-      // Le fouet le porte.
+      // Le fouet le porte, ou la scène.
       case 'tenu':
+      case 'scène':
         return false
       case 'projeté':
         return this.voler(terrain, fond, dt)
+      case 'fendu': {
+        const haut = this.y
+        this.vy -= GRAVITE * dt
+        this.freiner(dt, GLISSADE)
+        this.glisser(terrain, dt)
+        this.y = Math.max(terrain.sol(this.x, this.z, RAYON_PIEDS, haut + MARCHE)?.hauteur ?? -Infinity, haut + this.vy * dt)
+        if (this.depuis >= FENDU || this.y < fond) this.passer('défait')
+        return false
+      }
       case 'fauché':
         this.freiner(dt)
         this.glisser(terrain, dt)
@@ -402,7 +446,7 @@ export class Mannequin {
     // Défait, il garde ce qu'il avait : écrasé au sol, ou éclaté contre un mur.
     if (etat !== 'défait') this.auSol = !this.enLAir
     this.depuis = 0
-    this.penche = 0
+    this.penche = this.roulis = 0
     if (etat === 'plaqué') this.contreUnMur = true
     if (etat === 'relève') this.contreUnMur = this.seReleve = false
   }

@@ -2,7 +2,8 @@ import type { Vue } from '../affichage/vue'
 import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
-import { FINALS, TOUS_LES_FINALS } from '../simulation/combat/finals'
+import { SCENES } from '../simulation/combat/finisher'
+import type { Forme } from '../simulation/combat/formes'
 import { RIPOSTES, TOUTES_LES_RIPOSTES } from '../simulation/combat/ripostes'
 import type { Evenement } from '../simulation/jeu'
 import { Atelier } from './atelier'
@@ -14,12 +15,15 @@ const PREMIERE_NOTE = 330
 /** Le métal résonne sur deux notes à la fois : une barre creuse, un poteau plus gros, une gouttière mince. */
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
+/** Les gestes d'un finisher, avec cette arme. */
+const enScene = (forme: Forme): readonly { nom: string }[] => SCENES[forme].flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => ({ nom })))
+
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', ...[...TOUTES_LES_RIPOSTES, ...TOUS_LES_FINALS].map(({ nom }) => nom)]
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final helices', 'Final comete', ...[...TOUTES_LES_RIPOSTES, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
 /** Ceux-là crèvent le sol. */
 const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
-const A_LA_LAME: readonly string[] = [...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...FINALS.lame].map(({ nom }) => nom)
-const AU_TENTACULE: readonly string[] = [...TOUS_AUX_TENTACULES, ...RIPOSTES.tentacules, ...FINALS.tentacules].map(({ nom }) => nom)
+const A_LA_LAME: readonly string[] = [...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)
+const AU_TENTACULE: readonly string[] = [...TOUS_AUX_TENTACULES, ...RIPOSTES.tentacules, ...enScene('tentacules')].map(({ nom }) => nom)
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
@@ -155,7 +159,7 @@ export class Son {
         // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
         const { fort, coup } = evenement
         // Il vient de le traverser : un fil clair, et plus rien. Le reste viendra après le silence.
-        if (coup === 'Lame eclair' || coup === 'Final iai') {
+        if (coup === 'Lame eclair' || (coup === 'Final eclair' && evenement.rang === 0)) {
           atelier.souffle({ de: 1800, vers: 7600, duree: 0.16, force: 1, finesse: 1.8 })
           atelier.note({ de: 2100, vers: 2080, duree: 0.7, force: 0.07, onde: 'triangle', retard: 0.03 })
           break
@@ -199,6 +203,7 @@ export class Son {
         atelier.souffle({ de: 1400, vers: 160, duree: evenement.dernier ? 0.7 : 0.34, force: 0.45, finesse: 0.7, retard: 0.05 })
         break
       case 'mannequin heurté':
+        if (evenement.net) break
         atelier.note({ de: 190, vers: 44, duree: 0.2, force: 0.5 })
         atelier.souffle({ de: 2400, vers: 420, duree: 0.2, force: 0.9, finesse: 0.7 })
         break

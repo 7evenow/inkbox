@@ -7,7 +7,7 @@ import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-
 import { CHARGES } from '../simulation/combat/coups-lourds'
 import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
-import { TOUS_LES_FINALS } from '../simulation/combat/finals'
+import { SCENES } from '../simulation/combat/finisher'
 import { TOUTES_LES_RIPOSTES } from '../simulation/combat/ripostes'
 import type { Forme } from '../simulation/combat/formes'
 import type { Evenement } from '../simulation/jeu'
@@ -52,6 +52,8 @@ const FIGURES = {
 type NomDeFigure = keyof typeof FIGURES
 /** Il a fini de tourner après ce temps, en secondes, et reprend sa pose de vol. */
 const TOUR_COMPLET = 0.46
+/** Couché par une scène de finisher, il se redresse à cette vivacité. */
+const SE_RELEVE = 16
 /** Un changement de direction plus grand que ça, en radians, se fait en vrille. À l'arrêt, il part en arrière. */
 const VIRAGE = 0.9
 const SUR_PLACE = 1.5
@@ -110,7 +112,9 @@ const GARDES: Readonly<Record<Forme, readonly [tient: string, bloque: string]>> 
 }
 const BLOQUE = 0.36
 /** Les mouvements du combat : l'animation y fait tout, son élan ne le penche pas. */
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'garde', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'finisher', 'esquive', 'contre', 'garde', 'encaisser']
+/** Tous ses gestes dans les scènes de finisher. */
+const EN_SCENE = Object.values(SCENES).flat().flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => nom))
 /** Il lui reste ce chemin jusqu'à sa cible : il se jette d'abord vers elle à plat, comme pour un dash. En mètres. Sauf si ce coup est déjà un bond. */
 const [PRES, LOIN] = [1.5, 3.5]
 const BONDS: readonly string[] = ['Lame guillotine', 'Fronde']
@@ -201,6 +205,8 @@ export class Gestes {
   private avantCap = 0
   private avantVx = 0
   private avantVz = 0
+  /** De combien une scène le couche. */
+  private readonly couche = new THREE.Euler()
   /** Écrasement : positif quand il se tasse, négatif quand il s'étire. */
   private tasse = 0
   private vitesseTasse = 0
@@ -213,7 +219,7 @@ export class Gestes {
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES, ...TOUS_LES_FINALS].map(({ nom }) => nom), ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', 'Dash', 'Garde', ...[...COUPS, ...TOUS_A_LA_LAME, ...TOUS_AUX_TENTACULES, ...TOUTES_LES_RIPOSTES].map(({ nom }) => nom), ...EN_SCENE, ...CHARGES, ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]), ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]), ...Object.values(CONTRES), ...Object.values(GARDES).flat(), TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true), ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new GestesDeParkour(this.animations, this.mains)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
@@ -351,7 +357,7 @@ export class Gestes {
     this.enchainer(vue, seBat)
     this.depuisCoup = seBat ? 0 : this.depuisCoup + dt
     if (vue.mouvement === 'dash') this.filer()
-    else if (vue.mouvement === 'coup') this.frapper(vue)
+    else if (vue.mouvement === 'coup' || vue.mouvement === 'finisher') this.frapper(vue)
     else if (vue.mouvement === 'écrasement' && vue.frappe.retenu) this.tenirLeGeste(vue.frappe.retenu, vue.frappe.charge / RETENU)
     else if (vue.mouvement === 'lasso' || vue.mouvement === 'écrasement') this.tenirLeGeste(vue.frappe.nom, vue.frappe.place)
     else if (vue.mouvement === 'esquive') this.tenirLeGeste(quelleEsquive(vue.esquive), vue.placeDEsquive)
@@ -376,7 +382,7 @@ export class Gestes {
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
     this.posture.avancer(vue, dt)
-    this.basculer(dt)
+    this.basculer(vue, dt)
     this.bascule.parent!.updateMatrixWorld(true)
     this.mains.avancer(vue.liquide ? null : vue.murProche, dt)
   }
@@ -392,11 +398,14 @@ export class Gestes {
   }
 
   /** Autour d'une barre, le corps tourne d'un bloc. Contre un mur, il s'en rapproche. */
-  private basculer(dt: number): void {
+  private basculer({ scene }: Vue, dt: number): void {
     const { bascule, versLaGauche } = this.parkour
     const { quaternion, position } = this.bascule
+    // Dans une scène de finisher, elle dit de combien. Ensuite, il se redresse.
+    this.couche.x = scene ? scene.penche : lisser(this.couche.x, 0, SE_RELEVE, dt)
+    this.couche.z = scene ? -scene.roulis : lisser(this.couche.z, 0, SE_RELEVE, dt)
     // Tout tourne autour du milieu de son corps, qui reste où il est.
-    quaternion.setFromAxisAngle(A_GAUCHE, bascule).premultiply(this.posture.tour)
+    quaternion.setFromAxisAngle(A_GAUCHE, bascule).premultiply(this.posture.tour).premultiply(COUCHE.setFromEuler(this.couche))
     position.set(0, -CENTRE, 0).applyQuaternion(quaternion).add(this.posture.place)
     position.y += CENTRE
     this.inclinaison.position.y = -this.enfonce
@@ -750,3 +759,4 @@ export class Gestes {
 }
 
 const A_GAUCHE = new THREE.Vector3(1, 0, 0)
+const COUCHE = new THREE.Quaternion()

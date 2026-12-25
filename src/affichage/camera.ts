@@ -68,7 +68,7 @@ const [COUP_DU_RAIL, COUP_LOURD] = [0.4, 0.9]
 
 /** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
 const [RECULE, SE_BAT] = [1.3, 1.5]
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'garde', 'encaisser']
+const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'finisher', 'esquive', 'contre', 'garde', 'encaisser']
 /** Ces coups-là montent bien plus haut que lui : elle recule encore d'autant, et lève les yeux. En mètres. */
 const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
 const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
@@ -228,7 +228,7 @@ export class Camera {
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
     // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
     const surLeMur = vue.mouvement === 'mur d’encre'
-    const emporte = vue.mouvement === 'catapulte' || vue.mouvement === 'rail' || vue.mouvement === 'coup' || surLeMur || (vue.liquide && vue.vy > 4)
+    const emporte = vue.mouvement === 'catapulte' || vue.mouvement === 'rail' || vue.mouvement === 'coup' || vue.mouvement === 'finisher' || surLeMur || (vue.liquide && vue.vy > 4)
     const chute = vue.auSol ? 0 : emporte ? 1 : palier(9, 16, -vue.vy)
     const grand = (vue.mouvement === 'coup' || vue.mouvement === 'écrasement') && GRANDS_COUPS.includes(vue.frappe.nom)
     this.grand = lisser(this.grand, grand ? 1 : 0, 4, dt)

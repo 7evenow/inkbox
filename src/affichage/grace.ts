@@ -1,6 +1,7 @@
 import { lisser, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { TRAVERSE } from '../simulation/combat/esquive'
+import type { Ralenti } from '../simulation/combat/partition'
 import type { Evenement } from '../simulation/jeu'
 import type { Camera } from './camera'
 import type { Rendu } from './rendu'
@@ -11,13 +12,15 @@ const RALENTIS = {
   dernier: { lent: 0.22, tient: 0.14, revient: 0.28 },
   finisher: { lent: 0.14, tient: 0.2, revient: 0.26 },
   entree: { lent: 0.3, tient: 0.14, revient: 0.16 },
+  /** Au milieu d'un finisher, la scène dit combien : voir `scene`. */
+  scene: { lent: 1, tient: 0, revient: 0 },
   esquive: { lent: 0.25, tient: 0.13, revient: 0.14 },
   contre: { lent: 0.4, tient: 0.03, revient: 0.1 },
 } as const
 /** De combien la caméra se rapproche, de 0 à 1, à quelle vivacité, et à laquelle elle repart. */
-const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, finisher: 0, entree: 0, esquive: 0.5, contre: 0.45 }, 26, 5.5]
+const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, finisher: 0, entree: 0, scene: 0, esquive: 0.5, contre: 0.45 }, 26, 5.5]
 /** Un éclair : combien de temps reste chacun de ses dessins, en secondes, et combien il en a. */
-const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, finisher: 4, entree: 0, esquive: 0, contre: 0 }]
+const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, finisher: 4, entree: 0, scene: 0, esquive: 0, contre: 0 }]
 /** Le contre arrête tout ce temps-là, en secondes : le ralenti vient ensuite. */
 const DEVIE_LE_COUP = 0.1
 /** Il est déjà au plus lent quand le coup le traverse : le ralenti commence ce temps-là avant, en secondes. */
@@ -35,6 +38,7 @@ export class CoupDeGrace {
   /** Le joueur préfère une image calme : pas d'éclair. */
   calme = false
   private genre: keyof typeof RALENTIS = 'un'
+  private scene: Ralenti = RALENTIS.scene
   private age = Infinity
   private arret = 0
   private presse = false
@@ -45,8 +49,12 @@ export class CoupDeGrace {
 
   reagir(evenement: Evenement): void {
     if (evenement.nom === 'finisher' || evenement.nom === 'finisher fini' || evenement.nom === 'retour') this.enScene = evenement.nom === 'finisher'
-    if (evenement.nom === 'finisher') {
-      this.genre = 'entree'
+    if (evenement.nom === 'finisher' || evenement.nom === 'ralenti') {
+      this.genre = evenement.nom === 'ralenti' ? 'scene' : 'entree'
+      if (evenement.nom === 'ralenti') {
+        this.scene = evenement
+        Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
+      }
       this.arret = this.age = 0
       this.presse = false
     } else if (evenement.nom === 'coup de grâce') {
@@ -63,12 +71,12 @@ export class CoupDeGrace {
       this.arret = evenement.nom === 'contre' ? DEVIE_LE_COUP : TRAVERSE - AVANT
       this.age = 0
       this.presse = false
-    } else if (GESTES.includes(evenement.nom) && !this.enScene) this.presse = true
+    } else if (GESTES.includes(evenement.nom) && !(evenement.nom === 'coup' && evenement.regle)) this.presse = true
   }
 
   /** `dt` : le temps du joueur. À appeler avant de faire avancer le jeu. */
   avancer({ combat }: Reglages, camera: Camera, dt: number): void {
-    const { lent, tient, revient } = RALENTIS[this.genre]
+    const { lent, tient, revient } = this.genre === 'scene' ? this.scene : RALENTIS[this.genre]
     this.age += dt
     // L'arrêt du choc passe à sa vitesse : le ralenti ne commence qu'ensuite.
     const depuis = this.age - this.arret
@@ -81,10 +89,15 @@ export class CoupDeGrace {
     camera.approcher(this.ou, (this.pres * combat.zoom) / 100)
   }
 
+  /** Une scène a figé le jeu : l'image n'est plus que de l'encre sur du papier. */
+  get dessine(): boolean {
+    return this.genre === 'scene' && this.scene.dessine === true && this.age < this.scene.tient
+  }
+
   /** À appeler une fois la caméra placée. */
   eclairer({ combat }: Reglages, camera: Camera, { eclair }: Rendu): void {
     const dessin = Math.floor(this.age / UN_DESSIN)
-    eclair.force = this.calme || dessin >= DESSINS[this.genre] ? 0 : combat.eclair / 100
+    eclair.force = this.calme || !(this.dessine || dessin < DESSINS[this.genre]) ? 0 : combat.eclair / 100
     if (eclair.force === 0) return
     const place = camera.situer(this.ou.x, this.ou.y, this.ou.z)
     Object.assign(eclair, { dessin, x: place?.x ?? 0.5, y: place ? 1 - place.y : 0.5 })

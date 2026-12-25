@@ -30,8 +30,8 @@ export class OndesDEncre {
   }
 
   /** Sa lame vient de s'abattre jusque dans le sol. */
-  fendre({ x, y, z, cap, frappe: { charge } }: Vue): void {
-    const pleine = charge >= 1
+  fendre({ x, y, z, cap, frappe: { charge }, mouvement }: Vue): void {
+    const pleine = charge >= 1 || mouvement === 'finisher'
     this.ouvert = FENTE.de
     this.fente.fendre({ x, y, z, dx: Math.sin(cap), dz: Math.cos(cap), pleine, large: 1, fait: FENTE.de, loin: FENTE.jusque[pleine ? 1 : 0] })
   }

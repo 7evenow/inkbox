@@ -5,7 +5,6 @@ import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
 import { libre, nouvelleFrappe } from './combat'
 import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
-import { TOUS_LES_FINALS } from './finals'
 import { frapper } from './lasso'
 import type { Mannequin } from './mannequin'
 import { TOUTES_LES_RIPOSTES } from './ripostes'
@@ -28,7 +27,7 @@ const [POINTE, MANQUE] = [1.6, 0.8]
 const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...[...TOUTES_LES_RIPOSTES, ...TOUS_LES_FINALS].map(({ nom }) => nom)]
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
 /** Arrachée du sol par un tentacule, sa cible part doucement puis de plus en plus vite, et passe à cette hauteur, en mètres. */
 const [TIRE, ARRACHE] = [1.7, 0.45]
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
@@ -55,7 +54,7 @@ export const coup: Mouvement = {
 
   peutCommencer(jeu) {
     const { combat, corps, terrain } = jeu
-    if (combat.finisher.scene || combat.demande <= 0 || !corps.peutSeRelever(terrain)) return false
+    if (combat.demande <= 0 || !corps.peutSeRelever(terrain)) return false
     // Emporté par une prise ou un pouvoir, il ne le lâche que pour frapper quelqu'un.
     return !jeu.tient || combat.viser(jeu) !== null
   },
@@ -96,8 +95,6 @@ export const coup: Mouvement = {
     // Interrompu pendant qu'il l'amène à lui, il le lâche.
     if (cible?.etat === 'tenu') cible.poser(terrain, reglages.combat.suspension)
     combat.enchainement.depuis = 0
-    // Il part sur autre chose que le coup suivant : la scène est finie.
-    if (!combat.riposte) combat.finisher.finir(jeu)
   },
 
   avancer(jeu, dt) {
@@ -107,11 +104,9 @@ export const coup: Mouvement = {
       frappe.arret -= dt
       return null
     }
-    // Un finisher va jusqu'au coup qui l'achève : rien ne l'arrête, et rien ne le presse. Ensuite, c'est un coup comme un autre.
-    const { scene } = combat.finisher
     // La touche reste enfoncée : ce coup devient celui qui envoie en l'air, ou en appelle un lourd.
-    if (!scene && combat.veutLeSoulever(jeu)) return 'coup'
-    if (!scene && combat.veutAppuyerFort(jeu)) return frapper(jeu)
+    if (combat.veutLeSoulever(jeu)) return 'coup'
+    if (combat.veutAppuyerFort(jeu)) return frapper(jeu)
 
     const { coup: geste, cible } = frappe
     const { touche, duree } = geste
@@ -131,16 +126,15 @@ export const coup: Mouvement = {
     frappe.place = Math.min(1, frappe.place + dt / duree)
     retoucher(jeu)
     const fini = frappe.place >= geste.suite
-    if (scene && fini) return combat.finisher.suite(jeu) ? 'coup' : sortir(jeu)
-    if (!scene && combat.demande > 0 && fini) return frapper(jeu)
+    if (combat.demande > 0 && fini) return frapper(jeu)
     // Dès que le coup a porté, un saut le relance où il veut.
-    if (!scene && jeu.sautDemande > 0 && jeu.appuiNeuf) {
+    if (jeu.sautDemande > 0 && jeu.appuiNeuf) {
       if (corps.auSol) return 'saut'
       if (jeu.sautsEnLAir > 0) return 'second saut'
     }
     const choc = cible ? poursuivre(jeu, dt) : porter(jeu, dt)
     if (choc !== null) return seRecevoir(jeu, choc)
-    if (fini && !scene && (corps.auSol ? jeu.ordres.force > 0 : !cible || geste.effet.genre === 'projette')) return sortir(jeu)
+    if (fini && (corps.auSol ? jeu.ordres.force > 0 : !cible || geste.effet.genre === 'projette')) return sortir(jeu)
     return frappe.place >= 1 ? sortir(jeu) : null
   },
 }

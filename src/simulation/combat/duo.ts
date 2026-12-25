@@ -1,0 +1,273 @@
+import { angleCourt, borner, enRadians, melanger, palier } from '../../commun/maths'
+import { MARCHE, RAYON_PIEDS } from '../corps'
+import type { Jeu } from '../jeu'
+import type { Mouvement } from '../mouvements/contrat'
+import type { Sol } from '../terrain'
+import { nouvelleFrappe } from './combat'
+import { type Coup, coup, type Effet, type NomDeCoup, recule } from './coups'
+import type { Mannequin } from './mannequin'
+import { type Contact, type Geste, lire, lireLeGeste, type Partition, reprend, type Role } from './partition'
+
+/** Un mur les retient à cette distance. On le cherche à cette hauteur. En mètres. */
+const [EPAIS, POITRINE] = [0.4, 1]
+/** On cherche le bord du vide de proche en proche, tous les tant de mètres. */
+const SONDE = 0.4
+/** Un plafond doit laisser cette place au-dessus de leurs pieds, au plus haut de la scène. En mètres. */
+const DESSOUS = 2
+/** Plus bas que ça, il a les pieds par terre. En mètres. */
+const AU_RAS = 0.02
+/** Il pousse ailleurs : il repart en courant à cette part de sa vitesse de croisière. */
+const RELANCE = 0.8
+
+/** Une scène en train de se jouer. */
+export interface Duo {
+  readonly partition: Partition
+  readonly lui: Mannequin
+  /** Son horloge, en secondes : avant zéro, il se jette vers elle, pendant tout ce temps. */
+  temps: number
+  readonly elan: number
+  /** Là où était la victime, et le sens dans lequel le perso la regardait, de longueur 1. */
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly dx: number
+  readonly dz: number
+  /** D'où il part, et vers où la victime était tournée. */
+  readonly depart: { readonly x: number; readonly y: number; readonly z: number; readonly cap: number; readonly capDeLui: number }
+  /** Combien de temps forts et de ralentis sont passés, et le rang du geste de chacun. */
+  contacts: number
+  ralentis: number
+  rang: number
+  rangDeLui: number
+  /** Sous un plafond, tout ce qui est haut se tasse de cette part. */
+  readonly tasse: number
+  /** La place libre devant la victime, en mètres : au-delà, un mur ou le vide les retient tous les deux. */
+  readonly devant: number
+  /** De combien le perso penche, en avant et à sa gauche, en radians. */
+  penche: number
+  roulis: number
+  /** Le dernier a porté : il finit son geste, et peut déjà repartir. */
+  acheve: boolean
+}
+
+/** Les deux se placent, et l'horloge part. */
+export function preparer(jeu: Jeu, partition: Partition, lui: Mannequin): Duo {
+  const { corps, terrain, reglages } = jeu
+  const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
+  const loin = Math.hypot(ex, ez)
+  const [dx, dz] = loin > 0.05 ? [ex / loin, ez / loin] : [Math.sin(corps.cap), Math.cos(corps.cap)]
+  const [devant] = partition.moi.sol[0]![1]
+  const elan = Math.max(partition.elan.duree, Math.abs(loin + devant!) / reglages.combat.elan)
+  const plusHaut = Math.max(0.01, ...[...(partition.moi.haut ?? []), ...(partition.lui.haut ?? [])].map(([, [haut]]) => haut!))
+  const place = terrain.plafond(lui.x, lui.z, RAYON_PIEDS, lui.y + DESSOUS) - lui.y - DESSOUS
+  return {
+    ...{ partition, lui, temps: -elan, elan, x: lui.x, y: lui.y, z: lui.z, dx, dz },
+    depart: { x: corps.x, y: corps.y, z: corps.z, cap: corps.cap, capDeLui: lui.cap },
+    ...{ contacts: 0, ralentis: 0, rang: -1, rangDeLui: -1, tasse: borner(place / plusHaut, 0.2, 1), penche: 0, roulis: 0, acheve: false },
+    devant: placeDevant(jeu, partition, lui, dx, dz),
+  }
+}
+
+/** Jusqu'où ils peuvent aller droit devant, en mètres. */
+function placeDevant({ terrain }: Jeu, { moi, lui: role }: Partition, { x, y, z }: Mannequin, dx: number, dz: number): number {
+  const jusque = Math.max(...[...moi.sol, ...role.sol].map(([, [devant]]) => devant!))
+  if (jusque <= 0) return Infinity
+  const mur = terrain.rayon(x, y + POITRINE, z, dx, 0, dz, jusque + EPAIS)
+  const libre = mur ? Math.max(0, mur.distance - EPAIS) : Infinity
+  for (let loin = 0; loin < Math.min(jusque, libre); loin += SONDE) {
+    const sol = terrain.sol(x + dx * loin, z + dz * loin, RAYON_PIEDS, y + MARCHE)
+    if (!sol || sol.hauteur < y - 2 * MARCHE) return Math.max(0, loin - SONDE)
+  }
+  return libre
+}
+
+/** Un finisher : une scène réglée à deux. Rien ne l'arrête jusqu'au coup qui achève ; ensuite, il en sort comme il veut. */
+export const duo: Mouvement = {
+  nom: 'finisher',
+  tient: true,
+  coupe: true,
+  sec: true,
+  intouchable: true,
+
+  peutCommencer: () => false,
+
+  commencer(jeu) {
+    const { combat } = jeu
+    const { lui } = combat.finisher.duo!
+    combat.demande = 0
+    combat.depuisAppui = Infinity
+    combat.enchainement.recommencer()
+    if (combat.style === 'normale') combat.formes.rentrer(jeu, true)
+    else combat.formes.sortir(jeu, true)
+    lui.vise = true
+    jeu.verrou = 0
+    jouer(jeu)
+  },
+
+  finir(jeu) {
+    const { combat, terrain, reglages } = jeu
+    const { duo } = combat.finisher
+    if (!duo) return
+    duo.lui.vise = false
+    // Tombé dans le vide au milieu : il le lâche.
+    if (duo.lui.etat === 'scène') duo.lui.poser(terrain, reglages.combat.suspension)
+    combat.enchainement.depuis = 0
+    combat.finisher.ranger(jeu)
+  },
+
+  avancer(jeu, dt) {
+    const { combat, corps } = jeu
+    const { frappe } = combat
+    const scene = combat.finisher.duo!
+    if (frappe.arret > 0) {
+      frappe.arret -= dt
+      return null
+    }
+    scene.temps += dt
+    mePlacer(jeu, scene, dt)
+    if (!scene.acheve) lePlacer(jeu, scene)
+    jouer(jeu)
+    const [quand, ralenti] = scene.partition.ralentis?.[scene.ralentis] ?? [Infinity, null]
+    if (ralenti && scene.temps >= quand) {
+      scene.ralentis++
+      jeu.signaler({ nom: 'ralenti', ...ralenti, x: scene.lui.x, y: scene.lui.y + POITRINE, z: scene.lui.z })
+    }
+    const contact = scene.partition.contacts[scene.contacts]
+    if (contact && scene.temps >= contact.quand) toucher(jeu, scene, contact)
+    if (!scene.acheve) return null
+    if (combat.demande > 0) return 'coup'
+    if (jeu.sautDemande > 0 && jeu.appuiNeuf && corps.auSol) return 'saut'
+    const fini = scene.temps >= scene.partition.duree
+    return fini || (scene.temps >= scene.partition.libre && jeu.ordres.force > 0) ? sortir(jeu) : null
+  },
+}
+
+/** Il reprend sa course sans temps mort. */
+function sortir({ corps, ordres, reglages }: Jeu): string {
+  if (!corps.auSol) return 'chute'
+  if (ordres.force > 0) corps.filer(Math.atan2(ordres.x, ordres.z), reglages.course.croisiere * RELANCE * ordres.force)
+  return 'course'
+}
+
+/** De la scène à la ville : un point du sol, retenu par les murs. Null s'il n'y a rien dessous. Quand le premier des deux est contre un mur, l'autre garde sa distance. */
+function ouEst({ terrain }: Jeu, scene: Duo, [voulu, gauche]: readonly number[]): { x: number; z: number; sol: Sol } | null {
+  const { x, y, z, dx, dz, temps, partition: { moi, lui } } = scene
+  const devant = voulu! - Math.max(0, Math.max(lire(moi.sol, temps)[0]!, lire(lui.sol, temps)[0]!) - scene.devant)
+  const [ex, ez] = [dx * devant + dz * gauche!, dz * devant - dx * gauche!]
+  const loin = Math.hypot(ex, ez)
+  const mur = loin > 0.05 ? terrain.rayon(x, y + POITRINE, z, ex / loin, 0, ez / loin, loin + EPAIS) : null
+  const part = mur ? Math.max(0, mur.distance - EPAIS) / loin : 1
+  const [ici, la] = [x + ex * part, z + ez * part]
+  const sol = terrain.sol(ici, la, RAYON_PIEDS, y + MARCHE)
+  return sol && sol.hauteur > y - 2 * MARCHE ? { x: ici, z: la, sol } : null
+}
+
+const capDe = ({ dx, dz }: Duo, { cap }: Role, quand: number): number => Math.atan2(dx, dz) + enRadians(cap ? lire(cap, quand)[0]! : 0)
+
+function mePlacer(jeu: Jeu, scene: Duo, dt: number): void {
+  const { corps, terrain } = jeu
+  const { temps, elan, depart, tasse, partition: { moi } } = scene
+  const haut = (moi.haut ? lire(moi.haut, temps)[0]! : 0) * tasse
+  const ici = ouEst(jeu, scene, lire(moi.sol, temps))
+  // Au bord du vide, il reste où il est.
+  const sol = ici?.sol ?? terrain.sol(corps.x, corps.z, RAYON_PIEDS, scene.y + MARCHE)
+  let [x, y, z] = [ici?.x ?? corps.x, (sol?.hauteur ?? scene.y) + haut, ici?.z ?? corps.z]
+  const cap = capDe(scene, moi, temps)
+  if (temps < 0) {
+    const part = palier(-elan, 0, temps)
+    ;[x, y, z] = [melanger(depart.x, x, part), melanger(depart.y, y, part), melanger(depart.z, z, part)]
+    corps.cap = depart.cap + angleCourt(cap - depart.cap) * palier(-elan, -elan * 0.5, temps)
+  } else corps.cap = cap
+  const [penche, roulis] = moi.bascule ? lire(moi.bascule, temps) : [0, 0]
+  Object.assign(scene, { penche: enRadians(penche!), roulis: enRadians(roulis!) })
+  corps.porter(x, y, z, dt)
+  corps.sortirDesMurs(terrain)
+  corps.filer(corps.cap, 0)
+  corps.vy = 0
+  if (haut > AU_RAS || !sol || temps < 0) corps.quitterLeSol()
+  else corps.prendrePied(sol)
+}
+
+function lePlacer(jeu: Jeu, scene: Duo): void {
+  const { lui, temps, elan, depart, tasse, partition: { lui: role } } = scene
+  const ici = ouEst(jeu, scene, lire(role.sol, temps))
+  if (ici) Object.assign(lui, { x: ici.x, z: ici.z })
+  lui.y = (ici?.sol.hauteur ?? scene.y) + (role.haut ? lire(role.haut, temps)[0]! : 0) * tasse
+  const cap = Math.atan2(scene.dx, scene.dz) + enRadians(role.cap ? lire(role.cap, temps)[0]! : 180)
+  lui.cap = temps < 0 ? depart.capDeLui + angleCourt(cap - depart.capDeLui) * palier(-elan, -elan * 0.3, temps) : cap
+  const [penche, roulis] = role.bascule ? lire(role.bascule, temps) : [0, 0]
+  lui.penche = enRadians(penche!)
+  lui.roulis = enRadians(roulis!)
+}
+
+/** Chacun joue son geste. Un nouveau s'annonce ; la suite du même, non. */
+function jouer(jeu: Jeu): void {
+  const { combat } = jeu
+  const scene = combat.finisher.duo!
+  const { temps, elan, lui, partition } = scene
+  const [, ...arrive] = partition.elan.geste
+  const suite: readonly Geste<NomDeCoup>[] = [[-elan, ...arrive], ...partition.moi.gestes]
+  const mien = lireLeGeste(suite, temps, partition.duree)
+  if (mien.rang !== scene.rang) {
+    scene.rang = mien.rang
+    if (!reprend(suite, mien.rang)) {
+      const [devant, gauche] = partition.moi.sol[0]![1]
+      combat.frappe = nouvelleFrappe({ coup: leCoup(partition, suite, mien.rang, mien.nom), cible: lui, dx: scene.dx, dz: scene.dz, y: scene.y, distance: Math.hypot(devant!, gauche!) })
+      jeu.signaler({ nom: 'coup', coup: mien.nom, regle: true })
+    }
+  }
+  Object.assign(combat.frappe, { place: mien.place, touche: temps >= 0 })
+  if (scene.acheve) return
+  // Il ne l'a pas encore touché : il l'attend, en garde.
+  if (temps < 0) return lui.jouer('Garde', 0, scene.rangDeLui !== -1)
+  const sien = lireLeGeste(partition.lui.gestes, temps, partition.duree)
+  const nouveau = sien.rang !== scene.rangDeLui && !reprend(partition.lui.gestes, sien.rang)
+  scene.rangDeLui = sien.rang
+  lui.jouer(sien.nom, sien.place, nouveau)
+}
+
+/** Ses gestes sont ceux d'un coup : l'image et le son les traitent pareil. `touche` : la part de l'animation où tombe son premier contact. */
+function leCoup({ contacts, duree }: Partition, suite: readonly Geste<NomDeCoup>[], rang: number, nom: NomDeCoup): Coup {
+  let fin = rang
+  while (suite[fin + 1] && reprend(suite, fin + 1)) fin++
+  const limite = suite[fin + 1]?.[0] ?? duree
+  const [touche = 2, ...encore] = contacts.filter(({ quand }) => quand >= suite[rang]![0] && quand < limite).map(({ quand }) => lireLeGeste(suite, quand, duree).place)
+  return { ...coup(nom, 1, touche, 1, [0, 0], 0, recule(0, 'secousse')), encore: encore.map((a) => ({ a, arret: 0, effet: recule(0, 'secousse') })) }
+}
+
+function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, fracas }: Contact): void {
+  const { combat, corps, reglages } = jeu
+  const { lui, partition } = scene
+  const dernier = ++scene.contacts === partition.contacts.length
+  const pause = (arret * reglages.combat.arret) / 100
+  combat.frappe.arret = pause
+  const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
+  const loin = Math.hypot(ex, ez)
+  const [dx, dz] = loin > 0.3 ? [ex / loin, ez / loin] : [scene.dx, scene.dz]
+  jeu.signaler({ nom: 'touché', coup, fort: fort === true, rang, dx, dz })
+  if (fracas) jeu.signaler({ nom: 'mannequin écrasé', x: lui.x, y: scene.y, z: lui.z, cap: lui.cap, mur: false, choc: fracas, sonne: false })
+  if (souffle) emporter(jeu, souffle.autourDeLui ? lui : corps, souffle.rayon, souffle.effet, lui, pause)
+  if (!dernier) {
+    lui.arret = pause
+    return
+  }
+  const sens = Math.atan2(scene.dx, scene.dz) + enRadians(partition.fin.sens ?? 0)
+  lui.vise = false
+  lui.y = Math.max(lui.y, jeu.terrain.sol(lui.x, lui.z, RAYON_PIEDS, scene.y + MARCHE)?.hauteur ?? lui.y)
+  lui.recevoir(partition.fin.effet, Math.sin(sens), Math.cos(sens), pause, 0)
+  jeu.rendreLesSauts()
+  combat.achever(jeu, lui, pause)
+  combat.finisher.finir(jeu)
+}
+
+/** Tous ceux qui sont debout autour de là partent avec. */
+function emporter(jeu: Jeu, milieu: { x: number; y: number; z: number }, rayon: number, effet: Effet, lui: Mannequin, arret: number): void {
+  const { combat, reglages } = jeu
+  for (const autre of combat.mannequins) {
+    const [ex, ez] = [autre.x - milieu.x, autre.z - milieu.z]
+    const loin = Math.hypot(ex, ez) || 1
+    if (autre === lui || !autre.surSesPieds || loin > rayon || Math.abs(autre.y - jeu.corps.y) > 3.5) continue
+    autre.recevoir(effet, ex / loin, ez / loin, arret, reglages.combat.suspension)
+    jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin, net: effet.genre === 'tranche' })
+  }
+}

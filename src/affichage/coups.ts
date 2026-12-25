@@ -39,11 +39,15 @@ const DUREE_DE_GERBE = 0.34
 const POITRINE = 1.15
 /** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
+/** Il s'écrase plus vite que ça, en m/s : tout le sol gicle autour. Seuls les finishers en sont capables. */
+const ENORME = 23
 /** Écrasé à moins de cette distance de lui, un mannequin est sous ses pieds. En mètres. */
 const SOUS_SES_PIEDS = 0.8
+/** Plus près que ça de la caméra, un choc ne fait que des gouttes. En mètres. */
+const DANS_L_OEIL = 3
 /** Sa lame laisse un trait au moins aussi large. Ces coups-là s'enfoncent dans le sol. */
 const LARGE_COMME_LA_LAME = 1.8
-const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine']
+const DANS_LE_SOL: readonly NomDeCoup[] = ['Lame fendoir', 'Lame guillotine', 'Final couperet']
 /** Quand il dévie un coup, son bras laisse un trait entre ces deux moments. */
 const DEVIE_ENTRE = [0.3, 0.85] as const
 
@@ -137,6 +141,11 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Riposte arrache': { membre: 'forme', cote: 'GD', trait: [0.2, 0.56], large: 0.4, sens: [0, 1, 0.1] },
   'Riposte ras': { membre: 'forme', cote: 'GD', trait: [0.18, 0.54], large: 0.4, sens: [0.8, 0.2, 0.4] },
   'Final dragon': { membre: 'main', cote: 'D', trait: [0.32, 0.58], large: 1.3, sens: [0, 1, 0.3], ample: 1.5 },
+  'Final comete': { membre: 'pied', cote: 'GD', trait: [0.24, 0.48], large: 1.4, sens: [0, -1, 0.2], ample: 1.5 },
+  'Final tempete': { membre: 'forme', cote: 'D', trait: [0, 1], large: 3, sens: [0.6, 0.3, 1] },
+  'Final couperet': { membre: 'forme', cote: 'D', trait: [0.48, 0.72], large: 3.4, sens: [0, -1, 0.3] },
+  'Final broche': { membre: 'forme', cote: 'D', trait: [0.4, 0.96], large: 2.8, sens: [0.4, 0.2, 1] },
+  'Final eclair': { membre: 'forme', cote: 'D', trait: [0.28, 0.76], large: 3.4, sens: [-0.4, 0.3, 0.6] },
   'Final voltige': { membre: 'pied', cote: 'D', trait: [0.5, 0.68], large: 1.2, sens: [0, 0.2, -1], ample: 1.3 },
   'Final helices': { membre: 'pied', cote: 'D', trait: [0.18, 0.66], large: 1.3, sens: [0.8, 0.3, 0.5], ample: 1.3 },
   'Final embroche': { membre: 'forme', cote: 'D', trait: [0.1, 0.72], large: 2, sens: [0, 0.2, 1] },
@@ -162,6 +171,8 @@ export class EffetDesCoups {
   private deFace = false
   /** Il vient de toucher : l'éclair part de son poing, une fois sa pose choisie. */
   private choc: (Evenement & { nom: 'touché' }) | null = null
+  /** Les autres que sa lame vient de traverser. Ils ne saignent pas encore : ils n'ont que leur trait. */
+  private readonly traverses: THREE.Vector3[] = []
 
   constructor(
     rendu: Rendu,
@@ -248,8 +259,16 @@ export class EffetDesCoups {
         const { dx, dz } = evenement
         OU.set(evenement.x, evenement.y, evenement.z)
         SENS.set(dx, 0.2, dz)
-        if (vue.forme !== 'lame' || !this.balafres.tracer(OU, vue.frappe.nom, 0, true, this.deFace)) this.flash.jaillir(OU, SENS, 0.8)
-        this.jaillir(OU, SENS, 0.75, DUREE_DE_GERBE)
+        // Tout contre la caméra, un trait ou un éclat boucherait l'image.
+        const deLoin = camera.oeil.position.distanceTo(OU) > DANS_L_OEIL
+        if (evenement.net) {
+          if (deLoin) this.traverses.push(OU.clone())
+          break
+        }
+        if (deLoin) {
+          if (vue.forme !== 'lame' || !this.balafres.tracer(OU, vue.frappe.nom, 1, true, this.deFace)) this.flash.jaillir(OU, SENS, 0.8)
+          this.jaillir(OU, SENS, 0.75, DUREE_DE_GERBE)
+        }
         this.gouttes.eclater([OU.x, OU.y, OU.z], [dx, 0.4, dz], 5, 16, y)
         camera.secouer(0.9)
         break
@@ -274,15 +293,17 @@ export class EffetDesCoups {
         }
         // Contre un mur, il éclate à hauteur de poitrine. Au sol, plus il arrive vite, plus ça gicle.
         const fort = mur || choc > 14
+        const enorme = !mur && choc > ENORME
         const ou = OU.set(ici.x, ici.y + (mur ? 0.9 : 0.02), ici.z)
         // Le mur garde la tache, et l'encre en jaillit.
         // S'il est debout dessus, elle reste basse : elle ne doit pas le cacher.
         const dessus = !mur && Math.hypot(ici.x - x, ici.z - z) < SOUS_SES_PIEDS
+        if (enorme) this.jaillir(ou, EN_HAUT, 3.1, 0.75, 0.32)
         this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
         if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
-        else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
-        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], 4, 22, ici.y)
-        camera.secouer(fort ? 0.9 : 0.3)
+        else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], enorme ? 30 : 16)
+        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], enorme ? 7 : 4, enorme ? 34 : 22, ici.y)
+        camera.secouer(enorme ? 1.6 : fort ? 0.9 : 0.3)
         break
       }
       case 'retour':
@@ -294,31 +315,32 @@ export class EffetDesCoups {
     }
   }
 
-  /** À appeler une fois sa pose choisie. */
-  avancer(vue: Vue, oeil: THREE.Camera, dt: number): void {
+  /** À appeler une fois sa pose choisie. `dtDessin` : le temps de l'image, quand le jeu est figé et qu'elle n'est plus que de l'encre. */
+  avancer(vue: Vue, oeil: THREE.Camera, dt: number, dtDessin: number): void {
     // Sa gauche est à droite de l'image quand on le voit de devant.
     this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
     this.grossir(vue)
     if (this.choc) this.eclater(this.choc, vue)
+    for (const ou of this.traverses.splice(0)) this.balafres.tracer(ou, vue.frappe.nom, 1, true, this.deFace)
     if (this.fendu && DANS_LE_SOL.includes(vue.frappe.nom) && this.suivre(vue.frappe.nom, 'D')) this.fendreLeSol(vue)
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)
     this.flash.avancer(oeil, dt)
-    this.balafres.avancer(dt)
+    this.balafres.avancer(dtDessin)
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
   }
 
   private grossir({ mouvement, frappe: { nom, place, contacts } }: Vue): void {
     const { membre, cote, ample = 1 } = DESSINS[nom]
-    this.ampleur.avancer(mouvement === 'coup' && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
+    this.ampleur.avancer(['coup', 'finisher'].includes(mouvement) && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'contre') return this.peindreLeContre(vue, dt)
-    const frappe = ['coup', 'lasso', 'écrasement'].includes(mouvement)
+    const frappe = ['coup', 'lasso', 'écrasement', 'finisher'].includes(mouvement)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     if (frappe && (membre === 'pied' || membre === 'genou')) this.jambes.couvrir(SUR_LA_JAMBE)
     for (const main of MAINS) {
@@ -374,12 +396,12 @@ export class EffetDesCoups {
     const touche = mannequins[frappe.cible]
     // Sa lame et ses tentacules le traversent : l'éclair part de sa poitrine.
     if (this.suivre(coup, cote === 'GD' ? this.devant(coup, dx, dz) : cote) && touche) {
-      if (DANS_LE_SOL.includes(coup)) this.fendreLeSol(vue)
+      if (DANS_LE_SOL.includes(coup) && vue.auSol) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }
     if (vue.forme !== 'lame' || !this.balafres.tracer(BOUT, coup, rang, fort, this.deFace)) this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
     // Traversé, l'autre ne saigne pas encore.
-    if (['Lame eclair', 'Final iai'].includes(coup) || touche?.etat === 'tranché') return
+    if (coup === 'Lame eclair' || coup === 'Final iai' || (coup === 'Final eclair' && rang === 0) || touche?.etat === 'tranché') return
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)

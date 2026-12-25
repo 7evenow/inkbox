@@ -1,6 +1,7 @@
 import { attraper } from '../combat/attraper'
 import { contre } from '../combat/contre'
 import { coup } from '../combat/coup'
+import { duo } from '../combat/duo'
 import { ecrasement } from '../combat/ecrasement'
 import { encaisser } from '../combat/encaisser'
 import { esquive } from '../combat/esquive'
@@ -47,6 +48,7 @@ export const MOUVEMENTS: readonly Mouvement[] = [
   esquive,
   contre,
   garde,
+  duo,
   lasso,
   ecrasement,
   coup,

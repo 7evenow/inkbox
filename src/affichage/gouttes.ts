@@ -15,6 +15,8 @@ const FREIN = 2.2
 /** Une goutte s'étire avec sa vitesse. Écrasée, elle fait une tache plate. */
 const ETIREMENT = 0.13
 const [TACHE_PLATE, TACHE_LARGE] = [0.14, 1.9]
+/** Tout contre la caméra, une goutte boucherait l'image : elle rapetisse de là à là, en mètres. */
+const DANS_L_OEIL = [0.5, 2.2] as const
 /** Une tache sèche en ce temps, en secondes. */
 const SECHAGE = 0.9
 const MATIERES: readonly Matiere[] = ['encre', 'encre', 'encre', 'violet']
@@ -145,7 +147,7 @@ export class Gouttes {
     this.forme.montrer(0)
   }
 
-  avancer(dt: number): void {
+  avancer(dt: number, oeil: THREE.Vector3): void {
     let derniere = 0
     const reste = Math.exp(-FREIN * dt)
     this.gouttes.forEach((goutte, place) => {
@@ -156,7 +158,7 @@ export class Gouttes {
         derniere = place + 1
         if (!goutte.tache) this.voler(goutte, reste, dt)
       }
-      this.poser(goutte, place)
+      this.poser(goutte, place, oeil)
     })
     this.forme.montrer(derniere * this.triangles, true)
   }
@@ -178,14 +180,14 @@ export class Gouttes {
   }
 
   /** Une boule étirée le long d'un axe : sa vitesse quand elle vole, la direction de la surface quand elle est écrasée. */
-  private poser({ x, y, z, vx, vy, vz, taille, age, duree, tache }: Goutte, place: number): void {
+  private poser({ x, y, z, vx, vy, vz, taille, age, duree, tache }: Goutte, place: number, oeil: THREE.Vector3): void {
     const { positions, normales } = this.forme
     const { boule } = this
     const part = age / duree
     const allure = Math.hypot(vx, vy, vz)
     const [ax, ay, az] = tache ?? (allure > 0.01 ? [vx / allure, vy / allure, vz / allure] : [0, 1, 0])
     // Une tache s'étale d'un coup, puis sèche par les bords. Une goutte ne rétrécit qu'à la fin.
-    const rayon = taille * (tache ? palier(0, 0.06, part + 0.02) * Math.sqrt(Math.max(0, 1 - part)) : 1 - palier(0.6, 1, part))
+    const rayon = taille * (tache ? palier(0, 0.06, part + 0.02) * Math.sqrt(Math.max(0, 1 - part)) : (1 - palier(0.6, 1, part)) * palier(...DANS_L_OEIL, Math.hypot(x - oeil.x, y - oeil.y, z - oeil.z)))
     const long = tache ? TACHE_PLATE : 1 + ETIREMENT * allure
     const large = tache ? TACHE_LARGE : 1 / Math.sqrt(long)
     const debut = place * boule.length

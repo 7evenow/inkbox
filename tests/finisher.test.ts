@@ -3,7 +3,8 @@ import type { Action } from '../src/commandes/commandes'
 import { Manette } from '../src/commandes/manette'
 import { SCENES } from '../src/simulation/combat/finisher'
 import type { Forme } from '../src/simulation/combat/formes'
-import { armer, calme, face, taper } from './combattre'
+import type { Element } from '../src/ville/elements'
+import { armer, calme, face, seul, taper } from './combattre'
 import type { Robot } from './robots'
 
 /** Joue jusqu'à la fin de la scène, et rend les noms des coups et des événements. */
@@ -69,12 +70,37 @@ describe('le finisher', () => {
         pret(robot, forme)
         expect(robot.jeu.demanderFinisher(), forme).toBe(true)
         const { coups, noms } = jouerLaScene(robot)
-        expect(coups).toEqual(scene.map(({ nom }) => nom))
+        expect(coups.length, scene.nom).toBeGreaterThan(0)
+        expect(noms.filter((nom) => nom === 'touché'), scene.nom).toHaveLength(scene.contacts.length)
         expect(noms.filter((nom) => nom === 'coup de grâce'), coups.join()).toHaveLength(1)
         expect(noms.filter((nom) => nom === 'finisher fini')).toHaveLength(1)
         expect(lui.fini, coups.join()).toBe(true)
         expect(robot.jeu.combat.finisher.barre).toBe(0)
       }
+    }
+  })
+
+  it('contre un mur ou au bord du vide, personne ne passe à travers ni ne tombe', () => {
+    const mur: Element = { forme: 'boite', x: 0, y: 0, z: 4.5, largeur: 20, hauteur: 12, profondeur: 1, matiere: 'mur' }
+    const toit: Element = { forme: 'boite', x: 0, y: 0, z: -6, largeur: 20, hauteur: 10, profondeur: 20, matiere: 'mur' }
+    for (const forme of ['normale', 'lame', 'tentacules'] satisfies Forme[]) {
+      SCENES[forme].forEach((scene, n) => {
+        const acule = calme([[3]], mur)
+        const auBord = calme([[3]], toit)
+        auBord.corps.placer(0, 10, 0, 0)
+        Object.assign(seul(auBord), { y: 10 })
+        for (const robot of [acule, auBord]) {
+          pret(robot, forme)
+          Object.assign(robot.jeu.combat.finisher, { tour: { normale: n, lame: n, tentacules: n } })
+          expect(robot.jeu.demanderFinisher(), scene.nom).toBe(true)
+          robot.jusqua(() => {
+            if (robot === acule) for (const { z } of [robot.corps, seul(robot)]) expect(z, scene.nom).toBeLessThan(4)
+            return robot.jeu.combat.finisher.duo === null
+          }, 6)
+          robot.jouer(0.5)
+          expect(robot.corps.y, scene.nom).toBeCloseTo(robot === acule ? 0 : 10)
+        }
+      })
     }
   })
 
@@ -102,8 +128,9 @@ describe('le finisher', () => {
       vus.push(...robot.jeu.relever().map(({ nom }) => nom))
       return robot.jeu.combat.finisher.scene === null
     }, 6)
-    for (const nom of ['attaque', 'menace', 'esquive', 'dash', 'saut']) expect(vus).not.toContain(nom)
-    expect(vus.filter((nom) => nom === 'coup')).toHaveLength(SCENES.normale[0]!.length)
+    // Il saute aussitôt après le coup qui achève, pas avant.
+    for (const nom of ['attaque', 'menace', 'esquive', 'dash', 'saut']) expect(vus.slice(0, vus.indexOf('finisher fini'))).not.toContain(nom)
+    expect(vus.filter((nom) => nom === 'finisher fini')).toHaveLength(1)
   })
 
   it('part aussi sur celui qu’un contre vient de coucher', () => {
