@@ -46,13 +46,10 @@ const PLANS: Readonly<Record<Forme, readonly (readonly Plan[])[]>> = {
   ],
 }
 
-/** Puis il leur tourne le dos : elle passe devant lui, au ras du sol, et voit derrière lui ce qu'il en reste. */
-const VICTOIRE = plan(22, 3, 0.7, 0.12, 1.08, 52, 4, -9)
-
 /** Elle va d'un plan au suivant sans jamais couper, à cette vivacité. Elle part du jeu et y revient à celles-ci. */
-const [PASSE, ENTRE, SORT] = [7.5, 9, 3.6]
-/** La scène finie, elle regarde encore ce temps-là ce qu'il a fait, en secondes. Le joueur bouge : elle revient tout de suite. */
-const RESTE = 0.35
+const [PASSE, ENTRE, SORT] = [7.5, 9, 5.5]
+/** Le dernier coup porté, elle le regarde encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite derrière lui. */
+const RESTE = 0.3
 /** Elle garde cette distance devant un mur, en mètres, et ne s'approche jamais plus que ça. */
 const [MARGE, AU_PLUS_PRES] = [0.25, 1.4]
 /** Quelqu'un à moins que ça de sa ligne de vue les cacherait, en mètres. */
@@ -114,17 +111,13 @@ export class MiseEnScene {
   /** À appeler une fois la caméra du jeu placée. `dt` : le temps du joueur. `bouge` : il demande déjà autre chose. */
   filmer(oeil: THREE.PerspectiveCamera, vue: Vue, bouge: boolean, dt: number): void {
     if (!this.enCours) this.depuisLaFin += dt
-    const pose = vue.mouvement === 'victoire'
-    if (pose && this.depuisLaFin === dt) this.depuisLePlan = 0
-    const filme = this.enCours || pose || (this.depuisLaFin < RESTE && !bouge)
+    const filme = this.enCours || (this.depuisLaFin < RESTE && !bouge)
     const depart = this.part < 0.001
     this.part = lisser(this.part, filme ? 1 : 0, filme ? ENTRE : SORT, dt)
     if (this.part < 0.001 || this.rang < 0) return this.caches.clear()
     this.depuisLePlan += dt
-    const but = pose ? VICTOIRE : this.plans[this.rang]!
+    const but = this.plans[this.rang]!
     const lui = vue.mannequins[vue.frappe.cible]
-    // Lancé de l'autre côté, sa ligne a tourné avec lui.
-    if (pose && lui && Math.hypot(lui.x - vue.x, lui.z - vue.z) > 0.8) this.axe += angleCourt(Math.atan2(lui.x - vue.x, lui.z - vue.z) - this.axe) * (1 - Math.exp(-PASSE * dt))
     BUT.set(vue.x, vue.y + but.vise, vue.z)
     // Très haut, elle le laisse sortir de l'image plutôt que de perdre l'autre.
     if (lui && this.suit(lui, vue)) BUT.lerp(AUTRE.set(lui.x, Math.min(lui.y, vue.y + MONTE) + but.vise, lui.z), but.vers)
