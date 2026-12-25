@@ -235,6 +235,17 @@ export class Son {
         atelier.note({ de: 990, vers: 1320, duree: 0.34, force: 0.15, onde: 'triangle', retard: 0.03 })
         atelier.souffle({ de: 4200, vers: 500, duree: 0.4, force: 0.55, finesse: 0.8 })
         break
+      case 'finisher prêt':
+        // Deux notes claires, l'une sur l'autre : c'est prêt.
+        atelier.note({ de: 660, vers: 660, duree: 0.16, force: 0.14, onde: 'triangle' })
+        atelier.note({ de: 990, vers: 990, duree: 0.42, force: 0.16, onde: 'triangle', retard: 0.09 })
+        break
+      case 'finisher':
+        // L'air se vide, une note tombe : le temps se suspend.
+        atelier.souffle({ de: 5200, vers: 260, duree: 0.42, force: 0.9, finesse: 0.8 })
+        atelier.note({ de: 120, vers: 34, duree: 0.6, force: 0.6 })
+        atelier.note({ de: 1320, vers: 990, duree: 0.5, force: 0.12, onde: 'triangle' })
+        break
       case 'chargé':
         // Une note claire qui monte : il peut lâcher.
         atelier.note({ de: 660, vers: 990, duree: 0.2, force: 0.16, onde: 'triangle' })

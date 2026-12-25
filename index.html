@@ -13,6 +13,7 @@
 <main id="jeu">
   <canvas id="toile" aria-label="Le jeu : une salle d'essai sur un toit"></canvas>
   <div id="reserve" aria-hidden="true"></div>
+  <div id="finisher" aria-hidden="true"><b><i></i></b><span class="touche">G</span><span class="boutons">△ + ○</span></div>
   <div class="visee" aria-hidden="true"><i></i><b></b></div>
   <div id="manche" aria-hidden="true"><i></i></div>
   <button id="glisser" type="button">Glisse</button>
@@ -78,7 +79,8 @@
       <div><dt><kbd>E</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Sur un adversaire&nbsp;: il le ramène devant toi. Espace en arrivant te propulse</dd></div>
       <div><dt>Clic gauche</dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
       <div><dt>Clic droit</dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt><kbd>X</kbd> ou clic molette</dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et finit l’adversaire, même en plein enchaînement. Marteler ne marche pas</dd></div>
+      <div><dt><kbd>X</kbd> ou clic molette</dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
+      <div><dt><kbd>G</kbd></dt><dd>Quand la barre est pleine&nbsp;: un finisher. Frapper, contrer et esquiver au dernier moment la remplissent</dd></div>
       <div><dt><kbd>A</kbd> ou molette</dt><dd>Changer d’arme, lame ou tentacules, même en plein enchaînement</dd></div>
       <div><dt><kbd>V</kbd></dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes. Espace pour en sauter</dd></div>
       <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
@@ -90,7 +92,8 @@
       <div><dt><kbd>A</kbd><kbd>✕</kbd></dt><dd>Sauter, puis encore une fois en l’air. Gardé en l’air&nbsp;: planer. Gardé à l’arrêt&nbsp;: super saut</dd></div>
       <div><dt><kbd>X</kbd><kbd>□</kbd></dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
       <div><dt><kbd>Y</kbd><kbd>△</kbd></dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt><kbd>LB</kbd><kbd>L1</kbd></dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et finit l’adversaire, même en plein enchaînement. Marteler ne marche pas</dd></div>
+      <div><dt><kbd>LB</kbd><kbd>L1</kbd></dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
+      <div><dt><kbd>Y</kbd> + <kbd>B</kbd> ou <kbd>△</kbd> + <kbd>○</kbd></dt><dd>Quand la barre est pleine&nbsp;: un finisher. Frapper, contrer et esquiver au dernier moment la remplissent</dd></div>
       <div><dt>Croix, haut</dt><dd>Changer d’arme, lame ou tentacules, même en plein enchaînement</dd></div>
       <div><dt><kbd>RT</kbd><kbd>R2</kbd></dt><dd>Gardée&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
       <div><dt><kbd>RB</kbd><kbd>R1</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Sur un adversaire&nbsp;: il le ramène devant toi. Saut en arrivant te propulse</dd></div>
@@ -107,7 +110,7 @@
       <div><dt>Bouton Saut</dt><dd>Une deuxième fois en l’air aussi. Gardé en l’air&nbsp;: planer. Gardé à l’arrêt&nbsp;: super saut</dd></div>
       <div><dt>Bouton Frappe</dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
       <div><dt>Bouton Arme</dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt>Bouton Contre</dt><dd>Pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et finit l’adversaire, même en plein enchaînement. Marteler ne marche pas</dd></div>
+      <div><dt>Bouton Contre</dt><dd>Pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
       <div><dt>Bouton Change</dt><dd>Lame ou tentacules</dd></div>
       <div><dt>Bouton Encre</dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
       <div><dt>Bouton Rail</dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes</dd></div>

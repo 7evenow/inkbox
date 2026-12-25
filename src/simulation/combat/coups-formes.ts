@@ -5,15 +5,15 @@ import { LOURDS_A_LA_LAME, LOURDS_AUX_TENTACULES } from './coups-lourds'
 export const GRAND_TOUR = 3.4
 
 /** Avec sa lame, il touche tous ceux qui sont devant lui. Il fauche de droite à gauche, revient de gauche à droite, tourne en l'air avec elle. */
-const TAILLE: Coup = { ...coup('Lame taille', 0.54, 0.36, 0.66, [1.55, 0], 0.06, recule(1.6, 'côté')), zone: { rayon: 2.6, angle: 1.5, cote: 0.4 } }
-const REVERS_DE_LAME: Coup = { ...coup('Lame revers', 0.54, 0.34, 0.66, [1.4, 0], 0.07, recule(2.4, 'tour', true)), zone: { rayon: 2.6, angle: 1.5, cote: -0.4 } }
-const VRILLE: Coup = { ...coup('Lame vrille', 0.8, 0.46, 0.7, [1.6, 0], 0.11, recule(3.4, 'fort')), zone: { rayon: 2.8, angle: 1.8, cote: 0.5 } }
+export const TAILLE: Coup = { ...coup('Lame taille', 0.54, 0.36, 0.66, [1.55, 0], 0.06, recule(1.6, 'côté')), zone: { rayon: 2.6, angle: 1.5, cote: 0.4 } }
+export const REVERS_DE_LAME: Coup = { ...coup('Lame revers', 0.54, 0.34, 0.66, [1.4, 0], 0.07, recule(2.4, 'tour', true)), zone: { rayon: 2.6, angle: 1.5, cote: -0.4 } }
+export const VRILLE: Coup = { ...coup('Lame vrille', 0.8, 0.46, 0.7, [1.6, 0], 0.11, recule(3.4, 'fort')), zone: { rayon: 2.8, angle: 1.8, cote: 0.5 } }
 /** Il la plante droit devant, ou l'arrache du sol vers le ciel. */
 const ESTOC: Coup = { ...coup('Lame estoc', 0.62, 0.34, 0.68, [1.85, 0], 0.08, recule(1.8, 'ventre')), zone: { rayon: 3, angle: 0.35, cote: 0 } }
 const REMONTE: Coup = { ...coup('Lame remonte', 0.58, 0.36, 0.68, [1.45, 0], 0.08, recule(1.6, 'visage')), zone: { rayon: 2.4, angle: 0.8, cote: 0 } }
 /** Quatre traits croisés, vite, puis un grand à plat. */
 const PETIT_TRAIT = 0.03
-const HACHURE: Coup = {
+export const HACHURE: Coup = {
   ...coup('Lame hachure', 1, 0.17, 0.78, [1.6, 0], PETIT_TRAIT, recule(0.5, 'secousse')),
   zone: { rayon: 2.6, angle: 0.9, cote: 0 },
   encore: [
@@ -37,9 +37,9 @@ export const ECLAIR: Coup = { ...coup('Lame eclair', 1.44, 0.3, 0.44, [-2.3, 0],
  */
 const FOUETTE: Coup = { ...coup('Fouette', 0.58, 0.31, 0.6, [3.1, 0], 0.05, recule(2.2, 'côté')), pres: 1.9, zone: { rayon: 4.2, angle: 1.5, cote: 0.6 } }
 const FOUETTE_REVERS: Coup = { ...coup('Fouette revers', 0.56, 0.3, 0.6, [3.1, 0], 0.05, recule(2.2, 'tour', true)), pres: 1.9, zone: { rayon: 4.2, angle: 1.5, cote: -0.6 } }
-const CLAQUE: Coup = { ...coup('Claque', 0.8, 0.38, 0.66, [2.9, 0], 0.11, recule(1.4, 'dessus')), pres: 2.1, zone: { rayon: 4, angle: 0.7, cote: 0 } }
+export const CLAQUE: Coup = { ...coup('Claque', 0.8, 0.38, 0.66, [2.9, 0], 0.11, recule(1.4, 'dessus')), pres: 2.1, zone: { rayon: 4, angle: 0.7, cote: 0 } }
 const PETITE_PIQUE = 0.03
-const MITRAILLE: Coup = {
+export const MITRAILLE: Coup = {
   ...coup('Mitraille', 0.98, 0.16, 0.76, [3, 0], PETITE_PIQUE, recule(0.5, 'secousse')),
   pres: 2.1,
   zone: { rayon: 4.2, angle: 0.4, cote: 0 },
@@ -50,7 +50,7 @@ const MITRAILLE: Coup = {
     { a: 0.6, arret: 0.12, effet: recule(4.2, 'fort') },
   ],
 }
-const CISEAUX: Coup = { ...coup('Ciseaux', 0.76, 0.36, 0.64, [3.1, 0], 0.1, recule(2.6, 'ventre')), pres: 1.9, zone: { rayon: 4.2, angle: 1.3, cote: 0 } }
+export const CISEAUX: Coup = { ...coup('Ciseaux', 0.76, 0.36, 0.64, [3.1, 0], 0.1, recule(2.6, 'ventre')), pres: 1.9, zone: { rayon: 4.2, angle: 1.3, cote: 0 } }
 /** De loin. */
 export const PIQUE: Coup = { ...coup('Pique', 0.64, 0.3, 0.64, [7, 0], 0.08, recule(1.8, 'ventre')), pres: 2.3, zone: { rayon: 8, angle: 0.14, cote: 0 } }
 /**

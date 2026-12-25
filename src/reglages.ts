@@ -172,6 +172,7 @@ export const FICHES = {
       esquive: fiche('Longueur de l’esquive', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou B, près d’un adversaire.'),
       parfaite: fiche('Esquive parfaite', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup : l’adversaire en reste sonné.'),
       contre: fiche('Contre : temps entre deux', 0.45, [0, 1.5, 0.05], 's', 'Marteler la touche ne contre jamais. À 0 : aucun contre.'),
+      finisher: fiche('Finisher : coups pour remplir', 24, [0, 100, 1], '', 'Les contres, les esquives parfaites et les coups de grâce comptent aussi. À 0 : jamais.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
     },
   },

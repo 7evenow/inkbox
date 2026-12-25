@@ -133,6 +133,8 @@ export class Vue {
   /** Les mannequins, celui que tient son fouet, et son coup. */
   mannequins: readonly VueDeMannequin[] = []
   prise: VueDeMannequin | null = null
+  /** Ce avec quoi il a fait son dernier finisher : sa pose en dépend. */
+  victoire: Forme = 'normale'
   frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
   /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
   ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
@@ -240,7 +242,7 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, victoire }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
@@ -251,6 +253,7 @@ export class Vue {
     const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
+    this.victoire = victoire.forme
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
     const { coup, cible, touche, distance, retenu, charge, lie } = frappe
     const place = melanger(frappe === this.avantFrappe ? this.avantPlace : 0, frappe.place, part)

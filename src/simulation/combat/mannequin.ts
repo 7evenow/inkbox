@@ -168,6 +168,11 @@ export class Mannequin {
     return !this.seReleve && ['projeté', 'fauché', 'plaqué', 'écrasé', 'défait', 'revient'].includes(this.etat)
   }
 
+  /** Sonné sur le dos, ou en train de se relever. */
+  get auTapis(): boolean {
+    return this.etat === 'relève' || (this.etat === 'écrasé' && this.seReleve)
+  }
+
   /** Le prochain coup peut le finir. */
   get sansDefense(): boolean {
     return this.etat === 'sonné' || this.etat === 'ouvert'
@@ -211,6 +216,18 @@ export class Mannequin {
   /** Le perso lui attrape la tête. */
   saisir(): void {
     if (this.surSesPieds) this.passer('saisi')
+  }
+
+  /** Un finisher commence sur lui, ou continue : il ne se défend plus. Couché, il se redresse, juste à temps. */
+  offrir(): void {
+    this.trompe = this.perdu = this.seReleve = false
+    if (this.auSol && this.etat !== 'encaisse') this.passer('ouvert')
+  }
+
+  /** Un autre prend tout le monde de court : il ne frappe plus. */
+  renoncer(): void {
+    this.trompe = this.perdu = false
+    if (this.etat === 'attaque') this.passer('garde')
   }
 
   /** Neuf, à sa place. */

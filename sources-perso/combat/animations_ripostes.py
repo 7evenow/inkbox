@@ -266,6 +266,33 @@ def clips():
         (.88, tourne(g, -352, depl=[0, 0, -90], bassin=[14, 0, 0], torse=[8, 0, 0], tete=[-14, 0, 0], bras=[-14, 24, 0])),
         (1, tourne(g, -360))], 9)
 
+    # ================================================================ le finisher est fini : il tourne le dos à ce qu'il en reste
+    # Aux poings : il se redresse sans se presser, baisse le poing qui a frappé, et jette un regard par-dessus son épaule
+    debout = pose(depl=[0, 0, -22], bassin=[-2, 3, -14], dos=[-3, 0, -2], torse=[-4, -2, -4], tete=[4, 0, 12], poing=.7, pasG=[70, 46, 68], planteG=[0, 16, 0], pasD=[78, -56, 68], planteD=[0, 34, 0],
+                  brasG=[4, 14, 0], coudeG=16, brasD=[-2, 16, 0], coudeD=20)
+    ajout("Victoire poings", 1.3, [
+        (0, plus(GARDE, depl=[0, 0, -60], bassin=[14, 0, 0], tete=[10, 0, 0])),
+        (.24, plus(debout, depl=[0, 0, -40], bassin=[10, 0, 4], torse=[8, 0, 0], tete=[14, 0, -10], poing=.3, brasD=[-52, 6, 10], coudeD=96, brasG=[-10, 4, 0], coudeG=20)),
+        (.46, plus(debout, bassin=[-2, 0, 0], torse=[-4, 0, 4], tete=[0, 0, 50], poing=.3, brasD=[-20, 8, 6], coudeD=60)),
+        (.74, plus(debout, depl=[0, 0, 3], tete=[-2, 0, 58], brasD=[-4, 2, 0], coudeD=8)),
+        (1, debout)], 3)
+    # À la lame : accroupi, la lame derrière lui, il la secoue d'un coup sec, et se relève avec elle
+    basse = pose(depl=[0, 0, -196], bassin=[26, 0, -26], dos=[8, 0, -4], torse=[10, 0, -14], tete=[-22, 0, 34], poing=1, pasG=[104, 150, 68], planteG=[0, 24, 0], pasD=[112, -150, 78], planteD=[12, 46, 0],
+                 brasD=[34, 62, 0], coudeD=6, epauleD=[-10, 4], brasG=[-40, 20, 20], coudeG=84)
+    ajout("Victoire lame", 1.3, [
+        (0, plus(basse, depl=[0, 0, 20], brasD=[-30, 10, 0])), (.2, basse), (.42, plus(basse, depl=[0, 0, -6], tete=[2, 0, 4])),
+        (.52, plus(basse, depl=[0, 0, 70], bassin=[-12, 0, 20], torse=[-8, 0, 14], tete=[12, 0, -22], brasD=[-104, -20, 0], coudeD=24, brasG=[24, 14, 0])),
+        (.62, plus(debout, depl=[0, 0, -40], bassin=[4, 0, 10], torse=[4, 0, 6], tete=[4, 0, -14], brasD=[4, 44, 0], coudeD=-16, brasG=[4, 10, 0])),
+        (.8, plus(debout, tete=[0, 0, 4], brasD=[2, 30, 0], coudeD=-10)),
+        (1, plus(debout, brasD=[-2, 24, 0]))], 3)
+    # Aux tentacules : ils retombent, le dos rond, puis il relève la tête, et eux avec
+    ronde = pose(depl=[0, 0, -120], bassin=[30], dos=[14], torse=[20], tete=[-4], poing=.1, pasG=[96, 70, 68], planteG=[0, 22, 0], pasD=[96, -70, 72], planteD=[6, 26, 0], bras=[-20, 30, 0], coude=10, epaule=[8, 0])
+    ajout("Victoire tentacules", 1.3, [
+        (0, plus(GARDE_TENTACULES, depl=[0, 0, -30], bassin=[8, 0, 0])), (.24, ronde), (.4, plus(ronde, depl=[0, 0, -4], tete=[4, 0, 0])),
+        (.62, plus(debout, depl=[0, 0, -24], bassin=[-2, 0, 10], torse=[-8, 0, 2], tete=[-6, 0, 0], poing=-.5, brasG=[2, 44, 0], brasD=[8, 44, 0], coude=2)),
+        (.8, plus(debout, depl=[0, 0, -20], bassin=[0, 0, 10], torse=[-6, 0, 2], tete=[-2, 0, 0], poing=-.5, brasG=[2, 40, 0], brasD=[8, 40, 0], coude=2)),
+        (1, plus(debout, depl=[0, 0, -20], bassin=[2, 0, 10], poing=-.4, brasG=[-2, 30, 0], brasD=[4, 30, 0]))], 3)
+
     # ================================================================ et lui, au sol
     # Comme à la fin de « Ecrase », dans animations_combat.py : à plat dos. La tête roule, une main cherche son front, un genou remonte
     plat = pose(LIBRE, depl=[0, 60, -400], bassin=[-88, 0, 0], dos=[-2], torse=[-4], tete=[-6, 16, 0], poing=.05, brasG=[-4, 80, 0], brasD=[-20, 82, 0], coude=16, cuisseG=[-10, 14, 0], genouG=22, cuisseD=[-4, 16, 0], genouD=10, pied=[36])

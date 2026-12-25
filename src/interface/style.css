@@ -514,6 +514,72 @@ kbd {
   visibility: hidden;
 }
 
+/* Sa barre de finisher : un trait d'encre, en haut à gauche. Pleine, elle jaunit et dit quoi presser. */
+
+#finisher {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: calc(var(--bord) + 6px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 17px/1 var(--titre);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+
+#finisher.visible {
+  opacity: 1;
+}
+
+#finisher b {
+  width: 190px;
+  height: 17px;
+  overflow: hidden;
+  border: 3px solid var(--encre);
+  background: var(--papier);
+  box-shadow: 0 0 0 3px var(--papier);
+  transform: skewX(-24deg);
+}
+
+#finisher i {
+  display: block;
+  height: 100%;
+  background: var(--encre);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.14s ease-out;
+}
+
+#finisher.pleine i {
+  background: var(--jaune);
+}
+
+#finisher span {
+  visibility: hidden;
+  padding: 5px 9px;
+  border: 3px solid var(--encre);
+  background: var(--jaune);
+}
+
+#finisher .boutons,
+#finisher.a-la-manette .touche {
+  display: none;
+}
+
+#finisher.a-la-manette .boutons {
+  display: block;
+}
+
+#finisher.pleine span {
+  visibility: inherit;
+}
+
+.a-l-accueil #finisher {
+  visibility: hidden;
+}
+
 /* Les mesures : un lettrage à l'encre, cerné de papier, posé sur l'image. */
 
 #releve {

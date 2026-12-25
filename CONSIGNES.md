@@ -75,6 +75,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 | Coups rapides ; gardé : envoyer en l'air (inchangé) | X / carré | Clic gauche |
 | Attaque de l'arme en main ; gardé : coup lourd, qui part quand on lâche | Y / triangle | Clic droit |
 | Se protéger (garder) ; dans le jaune : contrer (« le feeling sur L1 est pas mal ») | LB / L1 | X ou clic molette |
+| Finisher, barre pleine (demandé par Théo : « triangle rond ») | Y + B / triangle + rond | G |
 | Changer d'arme, même au milieu d'un combo | Croix haut (« pas dramatique ») | A ou molette |
 | Fouet | RB / R1 | E |
 | Course d'encre (garder) | RT / R2 | Maj |

@@ -92,6 +92,12 @@ export type Evenement =
   | { nom: 'contre'; forme: Forme; x: number; y: number; z: number; dx: number; dz: number }
   /** Un coup s'arrête sur sa garde. Il allait dans cette direction. */
   | { nom: 'bloqué'; forme: Forme; dx: number; dz: number }
+  /** Sa barre de finisher est pleine. Il en commence un, le combientième avec cette arme, sur celui qui est dans cette direction. Puis il est fini. */
+  | { nom: 'finisher prêt' }
+  | { nom: 'finisher'; forme: Forme; laquelle: number; dx: number; dz: number }
+  | { nom: 'finisher fini' }
+  /** Il en demande un, sans barre pleine ou sans personne à portée. */
+  | { nom: 'finisher refusé' }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
@@ -214,7 +220,7 @@ export class Jeu {
 
   /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
   get intouchable(): boolean {
-    return this.actuel.intouchable === true || this.liquide
+    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -340,6 +346,13 @@ export class Jeu {
     this.combat.demanderContre(this)
   }
 
+  /** Un appui pour un finisher. Faux s'il n'a pas pu partir : la touche garde alors son autre rôle. */
+  demanderFinisher(): boolean {
+    if (!this.combat.finisher.commencer(this)) return false
+    this.lancer(trouver('coup'))
+    return true
+  }
+
   /** Un appui pour changer d'arme : l'autre sort aussitôt, ou dès la fin du coup en cours. */
   changerDArme(): void {
     this.combat.formes.changer()
@@ -447,6 +460,7 @@ export class Jeu {
 
   /** Un mouvement plus haut dans la table peut interrompre celui en cours. S'il tient quelque chose, seul un pouvoir le peut. */
   private prendreLaMain(): void {
+    if (this.combat.finisher.scene) return
     for (const mouvement of MOUVEMENTS) {
       if (mouvement === this.actuel || (this.actuel.tient && !mouvement.coupe)) return
       if (mouvement.peutCommencer(this)) return this.lancer(mouvement)

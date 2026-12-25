@@ -128,6 +128,7 @@ function devier(jeu: Jeu, lui: Mannequin): void {
   combat.contre.place = DEVIE
   combat.contre.arret = ARRET
   combat.menace.reveiller(jeu)
+  combat.finisher.gagner(jeu, 'contre')
   lui.parer(dx, dz, ARRET, true)
   jeu.signaler({ nom: 'contre', forme: combat.contre.forme, x: corps.x + ex * AU_CONTACT, y: corps.y + POITRINE, z: corps.z + ez * AU_CONTACT, dx, dz })
 }

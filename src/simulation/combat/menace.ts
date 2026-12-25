@@ -40,6 +40,13 @@ export class Menace {
     this.colere = 0
   }
 
+  /** Un finisher commence : personne ne frappe avant qu'il soit fini. */
+  renoncer(): void {
+    this.attaquant?.renoncer()
+    this.attaquant = null
+    this.colere = COLERE
+  }
+
   /** Temps avant que le coup en préparation porte. Infini si personne n'attaque. */
   get reste(): number {
     return this.attaquant?.avantLeCoup ?? Infinity
@@ -51,8 +58,8 @@ export class Menace {
   }
 
   /** En colère, celui qui voit venir le premier coup se couvre, une fois sur tant. Celui qui se prépare à frapper n'y pense pas. */
-  seCouvre({ reglages }: Jeu, cible: Mannequin): boolean {
-    return this.colere > 0 && cible.etat === 'garde' && this.tirage() * 100 < reglages.combat.parade
+  seCouvre({ reglages, combat }: Jeu, cible: Mannequin): boolean {
+    return !combat.finisher.scene && this.colere > 0 && cible.etat === 'garde' && this.tirage() * 100 < reglages.combat.parade
   }
 
   /** L'adversaire debout le plus proche. */
@@ -69,6 +76,10 @@ export class Menace {
 
   /** À appeler une fois les mannequins avancés. */
   avancer(jeu: Jeu, dt: number): void {
+    if (jeu.combat.finisher.scene) {
+      this.attendre(REPIT)
+      return
+    }
     this.colere -= dt
     this.attente -= dt
     const { attaquant } = this

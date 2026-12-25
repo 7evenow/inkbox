@@ -446,6 +446,7 @@ describe('la boucle', () => {
         if (tirage() < 0.01) jeu.demanderFrappe('arme')
         if (tirage() < 0.004) jeu.changerDArme()
         if (bagarreur && tirage() < 0.02) jeu.demanderContre()
+        if (bagarreur && jeu.combat.finisher.pret) jeu.demanderFinisher()
         if (tirage() < 0.008) jeu.demanderGlisse()
         jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
         jeu.ordres.armeGardee = Math.sin(temps * 0.8 + numero * 6) > 0.3
