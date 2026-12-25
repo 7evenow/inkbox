@@ -45,6 +45,8 @@ export const cylindre = (
 ): Cylindre => ({ forme: 'cylindre', x, y, z, rayon, hauteur, matiere, ...plus })
 
 const REBORD = 0.16
+/** L'épaisseur d'un muret, et la hauteur du grillage planté dessus. */
+const [MURET, GRILLAGE] = [0.5, 5]
 
 /** Un bloc blanc au rebord corail : on peut monter dessus. `base` : la hauteur du sol sous lui. */
 export function bloc(x: number, z: number, largeur: number, hauteur: number, profondeur: number, base = 0): Element[] {
@@ -107,6 +109,27 @@ export const climatiseur = (x: number, y: number, z: number, cap = 0): Element[]
 export function reservoir(x: number, y: number, z: number): Element[] {
   const pieds = [-1.2, 1.2].flatMap((dx) => [-1.2, 1.2].map((dz) => cylindre([x + dx, y, z + dz], 0.12, 3.2, 'encre', { fin: true })))
   return [...pieds, boite([x, y + 3.2, z], [3.6, 0.2, 3.6], 'encre'), cylindre([x, y + 3.4, z], 1.7, 2.6, 'mur'), cylindre([x, y + 6, z], 1.9, 0.3, 'corail')]
+}
+
+/** Le muret et le grillage au bord d'un toit, d'un point à l'autre, droit le long de x ou de z. `arret` : jusqu'où un mur invisible l'arrête au-dessus du muret. */
+export function cloture([x1, z1]: readonly [number, number], [x2, z2]: readonly [number, number], arret = GRILLAGE): Element[] {
+  const enZ = x1 === x2
+  const [x, z, longueur] = [(x1 + x2) / 2, (z1 + z2) / 2, Math.hypot(x2 - x1, z2 - z1)]
+  /** Une boîte qui suit le bord : sa longueur, sa hauteur, son épaisseur. */
+  const long = (y: number, l: number, haut: number, epais: number, matiere: Matiere, plus: Plus = {}) => boite([x, y, z], enZ ? [epais, haut, l] : [l, haut, epais], matiere, plus)
+  const enPlus = { role: 'decor', fin: true } as const
+  const travees = Math.max(1, Math.round(longueur / 7.2))
+  return [
+    long(0, longueur, 1, MURET, 'mur'),
+    long(1, longueur + 0.14, 0.12, MURET + 0.14, 'mur'),
+    long(1.12, longueur, arret, MURET, 'mur', { role: 'limite' }),
+    long(1.12, longueur - MURET, GRILLAGE, 0.02, 'grillage', enPlus),
+    long(1.12 + GRILLAGE, longueur - MURET + 0.2, 0.08, 0.08, 'encre', enPlus),
+    ...Array.from({ length: travees + 1 }, (_, i) => {
+      const part = (MURET / 2 + (i * (longueur - MURET)) / travees) / longueur
+      return cylindre([x1 + (x2 - x1) * part, 1.12, z1 + (z2 - z1) * part], 0.045, GRILLAGE, 'encre', enPlus)
+    }),
+  ]
 }
 
 /** Un mot peint au sol. `cap` : la direction dans laquelle on le lit en courant. */

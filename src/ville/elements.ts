@@ -96,6 +96,11 @@ export interface Place {
   cap: number
 }
 
+/** Un adversaire à sa place. Ceux d'un même groupe se battent ensemble. */
+export interface Mannequin extends Place {
+  groupe?: number
+}
+
 /** S'il tombe dans le vide après être passé à moins de `rayon` mètres d'ici, c'est là qu'il réapparaît. */
 export interface Reprise extends Place {
   rayon: number
@@ -109,8 +114,10 @@ export interface Ville {
   peintures: Peinture[]
   depart: Place
   reprises?: Reprise[]
+  /** Le retour au départ le ramène ici s'il est au-delà de ce z. */
+  departs?: (Place & { audela: number })[]
   /** Là où l'attendent des mannequins d'encre pour s'entraîner. */
-  mannequins?: Place[]
+  mannequins?: Mannequin[]
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
   /** La hauteur où la rue commence à se perdre dans la brume. */

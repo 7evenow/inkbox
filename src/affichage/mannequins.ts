@@ -13,6 +13,10 @@ import type { Vue, VueDeMannequin } from './vue'
 
 /** Au-delà de cette distance, on ne les dessine plus, en mètres. */
 const LOIN = 70
+/** Au-delà de celle-ci, leur corps est plus simple. */
+const SIMPLE = 16
+/** Autour du milieu de son corps, rien de lui ne dépasse cette distance, en mètres. */
+const AMPLE = 2.4
 /** Plus près que ça, leur ombre se dessine aussi. */
 const PROCHE = 13
 /** Ils se défont en encre en ce temps, en secondes. Achevé au milieu d'une scène, il éclate : c'est presque aussitôt. */
@@ -85,7 +89,7 @@ const ROUGIT = 14
 interface Corps {
   readonly perso: Perso
   readonly animations: Animations
-  readonly montrer: (visible: boolean) => void
+  readonly montrer: ReturnType<Rendu['habiter']>
   /** Son geste, et depuis combien de temps il est dans cet état. */
   geste: string
   depuis: number
@@ -110,6 +114,7 @@ export class Mannequins {
       const jumeau = perso.dedoubler()
       // Il se couche en arrière dans le sens où il est tourné.
       jumeau.place.rotation.order = 'YXZ'
+      jumeau.etendue.radius = AMPLE
       const animations = new Animations(jumeau, Object.keys(GESTES), {})
       // Ils ne respirent pas tous ensemble.
       animations.piste('Garde').place = (n * 0.37) % 1
@@ -143,7 +148,7 @@ export class Mannequins {
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
       const visible = !parti && loin < LOIN && !scene.cache(n)
       if (visible && loin < PROCHE) this.rendu.entoure = true
-      corps.montrer(visible)
+      corps.montrer(visible, loin > SIMPLE)
       if (visible) this.animer(corps, mannequin, dt)
       if (mannequin.coupe || mannequin.jambes) this.moities.montrer(visible)
     })
@@ -180,6 +185,7 @@ export class Mannequins {
     if (jambes) this.moities.dechirer(perso, jambes)
     if (coupe) this.moities.ouvrir(perso, coupe, etat === 'fendu' ? depuis : FENDU + depuis)
     perso.place.updateMatrixWorld(true)
+    perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
 
     const { uVide, uCoule, uMenace } = perso.fondu
     uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)

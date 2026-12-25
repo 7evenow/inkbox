@@ -234,7 +234,7 @@ describe('le combat', () => {
 
   it('les trois de la salle d’essai tiennent debout à leur place', () => {
     const robot = new Robot(salleEssai())
-    const { mannequins } = robot.jeu.combat
+    const mannequins = robot.jeu.combat.mannequins.filter(({ depart }) => depart.groupe === undefined)
     const places = mannequins.map(({ x, z }) => [x, z])
     robot.jouer(3)
     expect(mannequins).toHaveLength(3)

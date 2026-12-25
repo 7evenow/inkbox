@@ -3,6 +3,7 @@ import { hasard } from '../src/commun/maths'
 import { salleEssai } from '../src/ville/salle-essai'
 import { ARRIVEE, DEPART } from '../src/ville/cheminee'
 import { OUVERTURE } from '../src/ville/avenue'
+import { ENTREE } from '../src/ville/quartier'
 import { RETOUR, SORTIE } from '../src/ville/toits'
 import { Robot } from './robots'
 
@@ -86,12 +87,14 @@ describe('la salle d’essai', () => {
   })
 
   it('résiste à des robots qui courent, sautent, glissent et dashent n’importe comment', () => {
-    for (let numero = 1; numero <= 24; numero++) {
+    for (let numero = 1; numero <= 32; numero++) {
       const robot = new Robot(salleEssai())
+      // Les derniers commencent dans le quartier des combats.
+      if (numero > 24) robot.corps.placer(0, 0, 90, 0)
       const tirage = hasard(numero)
       let angle = 0
       let bloque = 0
-      let dehors = false
+      let dehors = numero > 24
       robot.jouer(40, (temps) => {
         const pas = Math.round(temps * 120)
         const { x, y, z, vx, vy, vz, vitesse, retard, murX, murZ } = robot.corps
@@ -120,7 +123,8 @@ describe('la salle d’essai', () => {
         const aGauche = x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a)
         const aDroite = x < -33 && [ARRIVEE, DEPART].some(({ de, a }) => z > de && z < a)
         const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
-        if (sorti && !dehors) expect(aGauche || aDroite || derriere || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)
+        const devant = z > 61 && x > ENTREE.de && x < ENTREE.a
+        if (sorti && !dehors) expect(aGauche || aDroite || derriere || devant || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)
         dehors = sorti
         // Seul le dash coupe à travers le rebord, en remontant.
         if (!dehors && robot.jeu.mouvement !== 'dash') expect(y).toBeGreaterThan(-0.01)
