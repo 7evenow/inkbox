@@ -77,7 +77,8 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 | Se protéger (garder) ; dans le jaune : contrer (« le feeling sur L1 est pas mal ») | LB / L1 | X ou clic molette |
 | Finisher, barre pleine (demandé par Théo : « triangle rond ») | Y + B / triangle + rond | G |
 | Changer d'arme, même au milieu d'un combo | Croix haut (« pas dramatique ») | A ou molette |
-| Fouet | RB / R1 | E |
+| Fouet ; en combat, un appui : filer sur l'ennemi et le frapper ; gardé : l'attirer (demandé par Théo) | RB / R1 | E |
+| À venir : coups spéciaux, normal et avec l'arme (demandés par Théo) | L1 + carré, L1 + triangle | À décider |
 | Course d'encre (garder) | RT / R2 | Maj |
 | Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
 | Sauter ; gardé : planer | A / croix | Espace |
@@ -92,7 +93,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 ## Ensuite, un par un
 
 1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Gardée, la touche protège (demandé par Théo). Demandé ensuite, et fait, à juger par lui : plusieurs animations de contre bien à elles pour les poings, la lame et les tentacules, comme dans Spider-Man, « sinon ça va être redondant ». Neuf en tout. Puis : les contres ne doivent pas tuer (« on pourrait juste contrer en boucle »), l'autre tombe sur le dos, sonné, et se relève. Dans les Spider-Man, le contre n'existe que dans le 2. Plus tard, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
-2. **Les finishers** (demandés par Théo le 25 décembre à 13 h 28 ; faits, trois par arme, à juger par lui). Triangle + rond, avec une petite barre à charger. Ses règles :
+2. **Les finishers** (demandés par Théo le 25 décembre à 13 h 28 ; faits, trois par arme, **validés** : « tout ça c'est top, on est bien sur les finishers »). Triangle + rond, avec une petite barre à charger. Ses règles :
    - « Presque des mini cinématiques de combat », avec la caméra qui se place, et « des trucs très stylés ».
    - « Il faut pas d'interruption » : on reste dans le rythme du combat, donc jamais de pose à la fin.
    - Rapides, explosives, impressionnantes. L'empalement à la lame, « un peu lent, pas très explosif, pas très impressionnant », a été remplacé.
@@ -100,6 +101,9 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Jamais le perso qui tourne sur lui-même en donnant des coups de pied : « on dirait qu'il fait l'hélicoptère ».
    - Il aime la rafale de petits coups de poing (« très stylé »), le smash au sol à pieds joints (« très cool »), et la tempête et l'éclair à la lame.
    - Le moteur de ces scènes ne sert qu'aux combats, pour l'instant.
-3. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
-4. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
-5. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.
+   - À lui demander : la riposte à mains nues contre plusieurs (« Riposte helice ») est un tour en l'air, la jambe à plat. Il n'en a pas parlé, mais elle ressemble à ce qu'il n'aime pas dans les finishers.
+3. **Le fouet dans les combats** (demandé par Théo le 25 décembre à 16 h 03 ; fait, à juger par lui). Il ne doit plus « piller le décor » : en combat, les ennemis d'abord. Un appui, on va sur eux avec un coup ; gardé, on les attire.
+4. **Les coups spéciaux** (demandés par Théo, « après, on pensera à ») : L1 + carré, le coup normal ; L1 + triangle, le coup avec l'arme. À concevoir avec lui avant de coder. L1 seul protège déjà.
+5. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
+6. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche. Pendant la traction du fouet, coup de pied lancé : fait. Après un coup qui touche, tout déplacement peut partir aussitôt.
+7. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.

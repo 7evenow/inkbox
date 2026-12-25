@@ -3,6 +3,7 @@ import { MARCHE, RAYON_PIEDS } from '../corps'
 import type { Jeu } from '../jeu'
 import type { Mouvement } from '../mouvements/contrat'
 import { dirigerEnLair, seRecevoir } from '../mouvements/en-lair'
+import { lacher as lacherLeFouet } from './attraper'
 import { libre, nouvelleFrappe } from './combat'
 import { BALAYAGE, COUDE, type Coup, DEJA_ARME, type Effet, FORT, GENOU, type NomDeCoup } from './coups'
 import { frapper } from './lasso'
@@ -23,8 +24,10 @@ const DESCEND = 6
 const PIVOT = 30
 /** Un mur l'a retardé : il rattrape sa cible au plus à tant de fois sa vitesse. Encore plus loin que ça d'elle, en mètres, il la manque. */
 const [POINTE, MANQUE] = [1.6, 0.8]
+/** Tiré par son fouet, à quel point il accélère : 1, il garde la même vitesse. */
+const ARRACHEMENT = 1.25
 /** Ces coups-là la poussent des deux pieds : il repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
-const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde']
+const PIEDS_JOINTS: readonly NomDeCoup[] = ['Appui', 'Fronde', 'Fouet pieds']
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
 const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Roue', 'Rafale', 'Balayage', 'Tornade', 'Lame moisson', 'Lame eclair', 'Toupie', 'Pieux', 'Couronne', 'Harpon', 'Echasses', 'Paume', 'Cyclone', ...TOUTES_LES_RIPOSTES.map(({ nom }) => nom)]
@@ -92,6 +95,7 @@ export const coup: Mouvement = {
     const { combat, terrain, reglages } = jeu
     const { cible } = combat.frappe
     if (cible) cible.vise = false
+    lacherLeFouet(jeu)
     // Interrompu pendant qu'il l'amène à lui, il le lâche.
     if (cible?.etat === 'tenu') cible.poser(terrain, reglages.combat.suspension)
     combat.enchainement.depuis = 0
@@ -154,13 +158,13 @@ function versElle(jeu: Jeu, cible: Mannequin | null): { dx: number; dz: number }
 
 /** D'ici : à quelle distance d'elle son coup touchera, et le temps qu'il met à y arriver. */
 function mesurer({ corps, reglages, combat: { frappe, style } }: Jeu): void {
-  const { cible, lie, coup: { distance, pres = distance, duree, touche } } = frappe
+  const { cible, lie, coup: { distance, pres = distance, duree, touche, vite } } = frappe
   const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
   frappe.distance = borner(loin, pres, distance)
   const chemin = cible ? Math.hypot(Math.max(0, loin - frappe.distance), cible.y - corps.y) : 0
   // À mains nues, l'élan déjà pris est autant de temps gagné : sans ça, chaque coup enchaîné partirait au ralenti.
   const reste = lie && style === 'normale' ? 1 - DEJA_ARME : 1
-  frappe.approche = Math.max(duree * touche * reste, chemin / reglages.combat.elan)
+  frappe.approche = Math.max(duree * touche * reste, chemin / (vite ?? reglages.combat.elan))
 }
 
 /** Touche gardée, il retient son coup lourd, campé sur ses jambes. Il peut encore changer de cible. Vrai tant qu'il le retient. */
@@ -224,14 +228,16 @@ function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   const { dx, dz, coup: geste, place, distance } = combat.frappe
   const attend = geste.attend ?? 0
   // La part de ce qu'il lui reste à faire : un mur contourné en chemin ne le fait pas sauter d'un coup.
-  const deja = palier(attend, 1, avant / geste.touche)
-  const part = deja < 1 ? (palier(attend, 1, place / geste.touche) - deja) / (1 - deja) : 1
+  // Au bout de son fouet, rien ne le ralentit : il arrive de plus en plus vite.
+  const trajet = (ou: number) => (geste.vite ? borner(ou, 0, 1) ** ARRACHEMENT : palier(attend, 1, ou))
+  const deja = trajet(avant / geste.touche)
+  const part = deja < 1 ? (trajet(place / geste.touche) - deja) / (1 - deja) : 1
   const [butX, butZ] = [cible.x - dx * distance, cible.z - dz * distance]
   // Il peut retomber pendant qu'il le rejoint : le perso ne le suit pas sous le sol.
   const sol = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur
   const butY = cible.enLAir ? Math.max(cible.y + geste.dessus, sol ?? -Infinity) : (sol ?? cible.y)
   const [ex, ey, ez] = [butX - x, Math.max(butY, combat.frappe.y - DESCEND) - y, butZ - z]
-  const pas = Math.min(part, (reglages.combat.elan * POINTE * dt) / (Math.hypot(ex, ey, ez) || 1))
+  const pas = Math.min(part, ((geste.vite ?? reglages.combat.elan) * POINTE * dt) / (Math.hypot(ex, ey, ez) || 1))
   corps.porter(x + ex * pas, y + ey * pas, z + ez * pas, dt)
   corps.sortirDesMurs(terrain)
 }
@@ -262,6 +268,7 @@ function toucher(jeu: Jeu): void {
   let { cible } = frappe
   frappe.touche = true
   frappe.y = corps.y
+  lacherLeFouet(jeu)
   if (cible && manque(jeu, cible)) {
     cible.vise = false
     cible = frappe.cible = null

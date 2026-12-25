@@ -52,6 +52,11 @@ export class Menace {
     return this.attaquant?.avantLeCoup ?? Infinity
   }
 
+  /** Il les a provoqués il y a peu : le combat dure encore. */
+  get enColere(): boolean {
+    return this.colere > 0
+  }
+
   /** Il se bat : les adversaires sont en colère, et l'un d'eux est tout près. */
   enCombat(jeu: Jeu): boolean {
     return this.colere > 0 && this.plusProche(jeu, AUTOUR) !== null

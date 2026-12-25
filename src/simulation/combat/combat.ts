@@ -1,6 +1,7 @@
 import { angleCourt } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
+import { garderLeFouet, type Prise } from './attraper'
 import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
@@ -13,7 +14,7 @@ import { Menace } from './menace'
 import { Ondes } from './ondes'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
-const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser']
+const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser', 'attraper']
 /** Ceux où il frappe : son enchaînement continue. */
 const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
@@ -81,8 +82,10 @@ const sansFrappe = (): Frappe => nouvelleFrappe({ place: 1, touche: true })
 export class Combat {
   readonly mannequins: readonly Mannequin[]
   frappe = sansFrappe()
-  /** Celui que son fouet ramène, et d'où il l'a arraché. */
-  prise: { cible: Mannequin; x: number; y: number; z: number } | null = null
+  /** Celui qu'il tient au bout de son encre. */
+  prise: Prise | null = null
+  /** Combien de fois son fouet l'a lancé sur quelqu'un : à chaque fois un autre coup. */
+  vols = 0
   /** Celui sur qui il va jeter sa prise. Il part tourné vers `depuis`, et finit `vers` lui, en radians. La prise est à cet angle et à cette distance de lui. */
   tour: { autre: Mannequin | null; depuis: number; vers: number; angle: number; loin: number } = { autre: null, depuis: 0, vers: 0, angle: 0, loin: 0 }
   /** Temps restant pendant lequel un appui compte encore, la touche pressée, et temps depuis cet appui. */
@@ -93,7 +96,7 @@ export class Combat {
   private depuisContre = Infinity
   contrera = false
   seCouvre = false
-  /** Il vient de dévier un coup : le sien est déjà choisi, et sur qui. */
+  /** Il vient de dévier un coup, ou son fouet l'emporte : le sien est déjà choisi, et sur qui. */
   riposte: { coup: Coup; lui: Mannequin } | null = null
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
@@ -174,6 +177,7 @@ export class Combat {
     this.riposte = null
     this.frappe = sansFrappe()
     this.prise = null
+    this.vols = 0
     this.esquive = sansEsquive()
     this.contre = sansContre()
     this.garde = sansGarde()
@@ -191,6 +195,7 @@ export class Combat {
 
   avancer(jeu: Jeu, dt: number): void {
     if (!ATTENDENT.includes(jeu.mouvement)) this.demande -= dt
+    garderLeFouet(jeu, dt)
     this.depuisAppui += dt
     this.depuisContre += dt
     this.contrera = this.seCouvre = false

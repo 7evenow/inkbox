@@ -31,7 +31,7 @@ const MEMBRES = {
 type Membre = keyof typeof MEMBRES
 const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
-const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air pied', 'Repousse', 'Lame estoc', 'Lame ruee']
+const TOUT_DROIT: readonly NomDeCoup[] = ['Gauche', 'Direct', 'Rafale', 'Boulet', 'Pied', 'Air direct', 'Air pied', 'Repousse', 'Fouet poing', 'Lame estoc', 'Lame ruee']
 /** Il fait tourner quelqu'un au bout de ses bras : le trait s'étale comme un éventail, de lui vers celui qu'il tient. */
 const EN_EVENTAIL: readonly NomDeCoup[] = ['Final fleau', 'Final dechire']
 /** Dans ces gestes-là, quelque chose laboure le sol entre ces deux moments : sa lame, ou la tête de celui qu'il traîne. L'encre en jaillit tous les tant de mètres, en gerbes de cette taille. */
@@ -91,6 +91,9 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   Roue: { membre: 'pied', cote: 'D', trait: [0.24, 0.64], large: 1.3, sens: [0, -1, 0.5] },
   Rafale: { membre: 'main', cote: 'GD', trait: [0.07, 0.74], large: 0.45, sens: [0, 0.1, 1] },
   'Genou saute': { membre: 'genou', cote: 'D', trait: [0.14, 0.42], large: 1, sens: [0, 0.3, 1] },
+  'Fouet pieds': { membre: 'pied', cote: 'GD', trait: [0.3, 0.46], large: 0.9, sens: [0, 0.1, 1], ample: 1.2 },
+  'Fouet poing': { membre: 'main', cote: 'D', trait: [0.28, 0.48], large: 1.2, sens: [0, 0.1, 1], ample: 1.9 },
+  'Fouet lame': { membre: 'forme', cote: 'D', trait: [0.29, 0.58], large: 2.6, sens: [0.7, 0.7, 0.6] },
   Coude: { membre: 'coude', cote: 'D', trait: [0.2, 0.52], large: 0.7, sens: [0.8, 0.1, 1] },
   'Salto marteau': { membre: 'pied', cote: 'D', trait: [0.36, 0.62], large: 1, sens: [0, -1, 0.2] },
   Appui: { membre: 'pied', cote: 'D', trait: [0.1, 0.38], large: 1, sens: [0, 0.1, 1] },

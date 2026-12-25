@@ -52,7 +52,7 @@
 - Sources du perso : `sources-perso/` (scripts Blender en Python, `combat/perso.blend` et `combat/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/`, `pouvoirs/` et `combat/` prennent les autres modules dans le dossier du dessus.
 - Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python combat/construire_avec_combat.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail », « Planer » et toutes celles du combat en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
-- Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
+- Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement. Des scripts prêts, avec leur mode d'emploi, sont dans `/mnt/project-files/combat/outils-essai/` : filmer un finisher, une riposte ou une esquive, et ne reconstruire que quelques animations en 13 s.
 
 ## Qui est Théo, comment travailler avec lui
 
@@ -135,6 +135,11 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - **Ce qui part devant lui** : `simulation/combat/ondes.ts` (une `onde` dans un coup, l'attitude des touchés est son `effet`). À l'image, `formes/ondes.ts` : `croissant.ts`, et `geyser.ts`, qui sert aussi à fendre le sol. `tranchants.ts` dessine toutes les lames qui ne sont pas à son bras. `aspire.ts` : l'encre qui monte vers son arme, ou qui rampe depuis la lame plantée. `lame.grande` : elle grandit au-delà du poignet.
   - **La coupure** : `balafres.ts`, un trait clair sur celui que la lame touche, orienté par coup (`ANGLES`).
   - Les scripts : `animations_formes.py` (gardes et métamorphoses), `animations_lame.py`, `animations_tentacules.py`, `animations_reactions.py`, `animations_poings.py`, `animations_air.py`, `animations_lourds.py`, `animations_lourds_tentacules.py`. `IMPACT`, dans chacun, dit quand ça touche. Les durées sont dans `coups.ts`, `coups-formes.ts` et `coups-lourds.ts`.
+- **Fait, à essayer par lui : le fouet dans les combats** (25 décembre, 16 h). « Ça a tendance à piller le décor, et on n'arrive pas vraiment à choper les ennemis ». Sa règle : « si on appuie un coup dessus, on va vers eux pour mettre un coup, et si on reste appuyé, on les attire vers nous ».
+  - Les causes : il fallait les viser à 14° près ; en plein coup, la touche expirait sans rien faire ; ceux par terre ou tout près étaient ignorés, donc le décor prenait la place.
+  - Le choix de la cible (`attraper.ts`) : d'abord là où il pousse le manche, puis là où il regarde, à 63° près en combat ou à moins de 7 m. À plus de 29° au-dessus d'eux, il veut un bord. `garderLeFouet` garde la demande jusqu'à ce que le coup en cours ait porté.
+  - Un appui : `coups-au-fouet.ts` et `animations_fouet.py`. C'est un coup comme les autres, passé par `combat.riposte`. `vite` : sa vitesse au bout de l'encre, sans ralentir en arrivant. La corde reste accrochée jusqu'au choc (`combat.prise`).
+  - Touche gardée 0,18 s (`attirer`, dans « Combat ») : il l'attire. Par terre, il est toujours attiré.
 - **Ensuite** : il veut approfondir le système de combat plus tard. Pistes : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.
@@ -148,7 +153,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 | Course d'encre (garder) | Maj | RT / R2 |
 | Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | X / carré |
 | Rail d'encre (garder) | V | Croix, bas ou droite |
-| Fouet (gardé au sol : tend plus fort ; sur un adversaire : le ramène) | E | RB / R1 |
+| Fouet (gardé au sol : tend plus fort). En combat, un appui : il file vers l'autre et le frappe ; gardé : il l'attire | E | RB / R1 |
 | Attaque de l'arme ; gardé : coup lourd | Clic droit ou L | Y / triangle |
 | Se protéger (garder) ; dans le jaune : contrer | X ou clic molette | LB / L1 |
 | Changer d'arme : lame ou tentacules | A ou molette | Croix haut |
