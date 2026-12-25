@@ -81,7 +81,8 @@ const [DE_PROFIL, SE_RAPPROCHE] = [0.85, 1.2]
 const [VA_DE_COTE, EN_REVIENT] = [6, 2.6]
 /** Elle y reste encore ce temps après le dernier coup, en secondes. */
 const A_SUIVRE = 0.35
-/** Quand il esquive, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite, un peu plus. */
+/** Quand il esquive, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite, un peu plus, jusqu'à ce qu'il file à cette part de son geste. */
+const IL_FILE = 0.44
 const ESQUIVE_DE_BIAIS = { ordinaire: 0.6, parfaite: 0.9 }
 
 /** Pour un coup de grâce, elle se rapproche de cette part, resserre le champ de cet angle, et se tourne vers le choc de cette part. */
@@ -312,7 +313,7 @@ export class Camera {
   }
 
   /** Il se bat en l'air, ou esquive : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure un duel en l'air. */
-  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, x, z }: Vue, dt: number): boolean {
+  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, placeDEsquive, x, z }: Vue, dt: number): boolean {
     const cible = mannequins[frappe.cible]
     const enLAir = mouvement === 'coup' && !auSol && cible?.etat === 'suspendu'
     const lui = enLAir ? cible : mouvement === 'esquive' ? esquive.lui : null
@@ -320,6 +321,8 @@ export class Camera {
       this.deCote = this.sEcarter(lui.x - x, lui.z - z, enLAir ? DE_PROFIL : ESQUIVE_DE_BIAIS[esquive.parfaite ? 'parfaite' : 'ordinaire'])
       this.enLAir = enLAir
     }
+    // Sur le côté, son pas suffit à montrer l'autre : plus de biais, et l'autre sortirait de l'image.
+    if (mouvement === 'esquive' && esquive.genre === 'cote' && (!esquive.parfaite || placeDEsquive > IL_FILE)) this.deCote = 0
     this.duel = lui ? A_SUIVRE : Math.max(0, this.duel - dt)
     this.profil.avancer(this.duel > 0 ? this.deCote : 0, this.duel > 0 ? VA_DE_COTE : EN_REVIENT, dt)
     return this.duel > 0 && this.enLAir
