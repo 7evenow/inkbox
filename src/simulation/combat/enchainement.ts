@@ -1,7 +1,7 @@
 import { angleCourt } from '../../commun/maths'
 import type { Jeu } from '../jeu'
 import { BALAYAGE, COUDE, type Coup, EN_LAIR, FINS, GENOU_SAUTE, REPOUSSE, SUITES, UPPERCUT } from './coups'
-import { FENDOIR, FENDOIR_LOURD, GRAND_TOUR, LAME_EN_LAIR, MOISSON, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE, TOUPIE_LOURDE } from './coups-formes'
+import { ECLAIR, FENDOIR, FENDOIR_LOURD, FINS_A_LA_LAME, GRAND_TOUR, LAME_EN_LAIR, MOISSON, PIQUE, RUEE, SUITES_A_LA_LAME, SUITES_AUX_TENTACULES, TENTACULES_EN_LAIR, TOUPIE, TOUPIE_LOURDE } from './coups-formes'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
 
@@ -20,6 +20,9 @@ const [MUR, DE_FACE, HAUTEURS] = [4.2, 0.6, [0.6, 1.5]] as const
 const PIQUE_DABORD = 4.4
 /** Avec quoi il frappe : ses suites. */
 const DE_CHAQUE_FORME: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: SUITES, lame: SUITES_A_LA_LAME, tentacules: SUITES_AUX_TENTACULES }
+const DANS_LES_AIRS: Readonly<Record<Forme, readonly (readonly Coup[])[]>> = { normale: [EN_LAIR], lame: LAME_EN_LAIR, tentacules: TENTACULES_EN_LAIR }
+/** Pour le traverser, il lui faut cette place derrière l'autre, en mètres. */
+const DERRIERE = 2.9
 
 /**
  * Quel coup vient ensuite. Les coups rapides et ceux de l'arme comptent dans le même enchaînement : on passe de l'un à l'autre à tout moment.
@@ -30,6 +33,8 @@ export class Enchainement {
   private rang = 0
   private suite = 0
   private fin = 0
+  /** Combien de fois il s'est battu en l'air : à chaque fois une autre suite. */
+  private envol = -1
   private haut = false
   /** Le fouet ne finit pas deux fois de suite. */
   fouetPret = true
@@ -38,6 +43,7 @@ export class Enchainement {
 
   revenir(): void {
     this.rang = this.suite = this.fin = 0
+    this.envol = -1
     this.haut = false
     this.fouetPret = true
     this.depuis = Infinity
@@ -74,15 +80,21 @@ export class Enchainement {
     }
     const haut = cible ? enHaut(jeu, cible) : !jeu.corps.auSol
     if (haut !== this.haut) this.rang = 0
+    if (haut && this.rang === 0) this.envol++
     this.haut = haut
     if (haut) {
-      const suite = forme === 'lame' ? LAME_EN_LAIR : forme === 'tentacules' ? TENTACULES_EN_LAIR : EN_LAIR
+      const suites = DANS_LES_AIRS[forme]
+      const suite = suites[this.envol % suites.length]!
       return suite[this.rang++ % suite.length]!
     }
     if (cible && this.finit(cible, forme)) {
       this.recommencer()
       this.fouetPret = true
-      if (forme === 'lame') return jeu.combat.autresAutour(jeu, cible, GRAND_TOUR) ? MOISSON : FENDOIR
+      if (forme === 'lame') {
+        if (jeu.combat.autresAutour(jeu, cible, GRAND_TOUR)) return MOISSON
+        const fin = FINS_A_LA_LAME[this.fin++ % FINS_A_LA_LAME.length]!
+        return fin === ECLAIR && !peutLeTraverser(jeu, cible) ? FENDOIR : fin
+      }
       if (forme === 'tentacules') return TOUPIE
       return dansCetteSituation(jeu, cible) ?? FINS[this.fin++ % FINS.length]!
     }
@@ -105,6 +117,15 @@ function selonLaPlace({ corps }: Jeu, cible: Mannequin, premier: boolean): Coup 
   const loin = Math.hypot(ex, ez)
   if (corps.auSol && loin < PRES && Math.abs(angleCourt(Math.atan2(ex, ez) - corps.cap)) > DANS_LE_DOS) return COUDE
   return premier && loin > LOIN ? GENOU_SAUTE : null
+}
+
+/** Rien ne l'arrête derrière l'autre, et il y a du sol pour s'y poser. */
+function peutLeTraverser({ corps, terrain }: Jeu, cible: Mannequin): boolean {
+  const [ex, ez] = [cible.x - corps.x, cible.z - corps.z]
+  const loin = Math.hypot(ex, ez) || 1
+  const [dx, dz] = [ex / loin, ez / loin]
+  const sol = terrain.sol(cible.x + dx * DERRIERE, cible.z + dz * DERRIERE, 0.2, cible.y + 0.5)
+  return sol !== null && cible.y - sol.hauteur < 0.5 && HAUTEURS.every((haut) => terrain.rayon(cible.x, cible.y + haut, cible.z, dx, 0, dz, DERRIERE) === null)
 }
 
 /** Pour finir : plusieurs autour de lui, ou un mur derrière l'autre. */

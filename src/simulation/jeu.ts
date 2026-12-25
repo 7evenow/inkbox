@@ -87,9 +87,9 @@ export type Evenement =
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
   /** Il esquive. Parfaite : au dernier moment, l'autre en reste sonné. */
   | { nom: 'esquive'; parfaite: boolean }
-  /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. */
+  /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
   | { nom: 'coup'; coup: NomDeCoup }
-  | { nom: 'touché'; coup: NomDeCoup; fort: boolean; dx: number; dz: number }
+  | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
   /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
   | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
   /** Son corps change : une lame, des tentacules, ou lui-même. `enFrappant` : dans le mouvement d'un coup. */
@@ -99,6 +99,8 @@ export type Evenement =
   | { nom: 'sol fendu' }
   /** Un autre mannequin est emporté : par un grand geste, ou par celui qu'il a lancé. */
   | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number }
+  /** Celui que sa lame avait traversé s'ouvre enfin. */
+  | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number }
   /** Le sol ou une prise lui a rendu de l'encre. */

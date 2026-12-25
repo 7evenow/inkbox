@@ -29,7 +29,7 @@ const NOMS = Object.keys(REPOS) as (keyof Geste)[]
 
 /** Un bras jeté derrière lui, long, prêt à claquer au coup suivant. */
 const ARME: Partial<Geste> = { long: 1.9, raide: 20, plie: 0, crochet: 0.4, poids: 0.15 }
-/** Le dernier coup de la rafale, des deux bras. Comme dans animations_armes.py et coups-formes.ts. */
+/** Le dernier coup de la rafale, des deux bras. Comme dans animations_tentacules.py et coups-formes.ts. */
 const DERNIERE = 0.6
 
 export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> = {

@@ -161,6 +161,7 @@ export class Combat {
         const { x, y, z, cap, etat, choc } = mannequin
         jeu.signaler({ nom: 'mannequin écrasé', x, y, z, cap, mur: etat !== 'écrasé', choc })
       }
+      if (mannequin.ouvre) jeu.signaler({ nom: 'mannequin ouvert', x: mannequin.x, y: mannequin.y + TORSE, z: mannequin.z })
     })
     this.bousculer(jeu)
     this.ecarter()

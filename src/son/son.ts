@@ -13,7 +13,7 @@ const PREMIERE_NOTE = 330
 const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] } as const
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame fendoir', 'Lame moisson', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque']
+const GRANDS_GESTES: readonly string[] = ['Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque']
 const A_LA_LAME: readonly string[] = TOUS_A_LA_LAME.map(({ nom }) => nom)
 const AU_TENTACULE: readonly string[] = TOUS_AUX_TENTACULES.map(({ nom }) => nom)
 
@@ -150,6 +150,12 @@ export class Son {
       case 'touché': {
         // Un choc sourd, un claquement sec, et l'encre qui gicle. Les coups forts descendent plus bas et traînent plus.
         const { fort, coup } = evenement
+        // Il vient de le traverser : un fil clair, et plus rien. Le reste viendra après le silence.
+        if (coup === 'Lame eclair') {
+          atelier.souffle({ de: 1800, vers: 7600, duree: 0.16, force: 1, finesse: 1.8 })
+          atelier.note({ de: 2100, vers: 2080, duree: 0.7, force: 0.07, onde: 'triangle', retard: 0.03 })
+          break
+        }
         // La lame tranche net. Le bout du fouet claque avant le choc.
         if (A_LA_LAME.includes(coup)) atelier.souffle({ de: 6200, vers: 2400, duree: 0.09, force: 0.8, finesse: 1.2 })
         if (AU_TENTACULE.includes(coup)) atelier.souffle({ de: 4200, vers: 1400, duree: 0.045, force: 1, finesse: 0.7 })
@@ -166,6 +172,12 @@ export class Son {
         atelier.note({ de: 180, vers: 40, duree: 0.26, force: 0.55 })
         atelier.souffle({ de: 4200, vers: 900, duree: 0.12, force: 1, finesse: 0.6, retard: 0.02 })
         atelier.souffle({ de: 1700, vers: 380, duree: 0.32, force: 0.6, finesse: 0.8, retard: 0.05 })
+        break
+      case 'mannequin ouvert':
+        // Un déchirement, puis le choc sourd.
+        atelier.souffle({ de: 7200, vers: 1800, duree: 0.14, force: 1, finesse: 1.2 })
+        atelier.note({ de: 180, vers: 34, duree: 0.34, force: 0.6 })
+        atelier.souffle({ de: 1700, vers: 300, duree: 0.42, force: 0.8, finesse: 0.8, retard: 0.04 })
         break
       case 'mannequin heurté':
         atelier.note({ de: 190, vers: 44, duree: 0.2, force: 0.5 })

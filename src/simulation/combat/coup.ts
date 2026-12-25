@@ -25,7 +25,7 @@ const MONTE = 2.1
 /** L'appui : il pousse des deux pieds et repart en arrière, à cette vitesse, jusqu'à ce qu'il se repose. */
 const [RECULE, REPOSE] = [3.4, 0.88]
 /** Il finit ces coups sans avancer : il tient l'autre, ou tourne sur un pied. */
-const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Toupie']
+const SUR_PLACE: readonly NomDeCoup[] = ['Genou', 'Balayage', 'Lame moisson', 'Lame eclair', 'Toupie']
 /** Après le marteau, il redescend aussitôt, à cette vitesse. */
 const REDESCEND = 5
 /** Il enchaîne si le coup d'avant a fini il y a moins de ce temps, en secondes. */
@@ -161,9 +161,10 @@ function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   const { corps, terrain, combat, reglages } = jeu
   const { x, y, z } = corps
   const { dx, dz, coup: geste, place, distance } = combat.frappe
+  const attend = geste.attend ?? 0
   // La part de ce qu'il lui reste à faire : un mur contourné en chemin ne le fait pas sauter d'un coup.
-  const deja = palier(0, 1, avant / geste.touche)
-  const part = deja < 1 ? (palier(0, 1, place / geste.touche) - deja) / (1 - deja) : 1
+  const deja = palier(attend, 1, avant / geste.touche)
+  const part = deja < 1 ? (palier(attend, 1, place / geste.touche) - deja) / (1 - deja) : 1
   const [butX, butZ] = [cible.x - dx * distance, cible.z - dz * distance]
   // Il peut retomber pendant qu'il le rejoint : le perso ne le suit pas sous le sol.
   const sol = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur
@@ -174,6 +175,9 @@ function foncer(jeu: Jeu, cible: Mannequin, avant: number, dt: number): void {
   corps.sortirDesMurs(terrain)
 }
 
+/** Elle est trop loin pour que son coup porte. */
+const manque = ({ corps, combat: { frappe } }: Jeu, cible: Mannequin): boolean => Math.hypot(cible.x - corps.x, cible.z - corps.z) > Math.abs(frappe.distance) + MANQUE
+
 function toucher(jeu: Jeu): void {
   const { combat, corps, terrain, reglages } = jeu
   const { frappe } = combat
@@ -181,7 +185,7 @@ function toucher(jeu: Jeu): void {
   let { cible } = frappe
   frappe.touche = true
   frappe.y = corps.y
-  if (cible && Math.hypot(cible.x - corps.x, cible.z - corps.z) > frappe.distance + MANQUE) {
+  if (cible && manque(jeu, cible)) {
     cible.vise = false
     cible = frappe.cible = null
   }
@@ -208,22 +212,22 @@ function toucher(jeu: Jeu): void {
   jeu.sommet = corps.y
   jeu.tempsEnLAir = 0
   if (frappe.pare) jeu.signaler({ nom: 'paré', casse: geste.casse === true, dx, dz, coup: geste.nom })
-  else jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, dx, dz })
+  else jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, rang: 0, dx, dz })
 }
 
 /** Une rafale touche encore et encore, tant que sa cible est là. */
 function retoucher(jeu: Jeu): void {
-  const { combat, corps, reglages } = jeu
+  const { combat, reglages } = jeu
   const { frappe } = combat
   const { coup: geste, cible, dx, dz } = frappe
   const suivant = geste.encore?.[frappe.encore]
   if (!suivant || frappe.place < suivant.a) return
   frappe.encore++
-  if (!cible || frappe.pare || !cible.debout || Math.hypot(cible.x - corps.x, cible.z - corps.z) > frappe.distance + MANQUE) return
+  if (!cible || frappe.pare || !cible.debout || manque(jeu, cible)) return
   frappe.arret = (suivant.arret * reglages.combat.arret) / 100
   porterA(jeu, cible, dx, dz, suivant.effet)
   if (geste.zone) balayer(jeu, cible, geste.zone, suivant.effet)
-  jeu.signaler({ nom: 'touché', coup: geste.nom, fort: suivant.arret > FORT, dx, dz })
+  jeu.signaler({ nom: 'touché', coup: geste.nom, fort: suivant.arret > FORT, rang: frappe.encore, dx, dz })
 }
 
 /** Sa garde arrête tout, sauf une jambe au ras du sol et un coup chargé à fond. Un coup gardé l'ouvre. */

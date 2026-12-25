@@ -461,8 +461,8 @@ describe('la boucle', () => {
         const auMur = jeu.mouvement !== 'dash' && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => !['barre', 'poteau'].includes(jeu.mouvement) || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
-        // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol.
-        const sousLeSol = corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
+        // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol. Tombé dehors, un dash peut couper le coin de l'immeuble, pas y rester.
+        const sousLeSol = jeu.mouvement !== 'dash' && corps.y < -0.01 && Math.abs(corps.x) < 34 && corps.z > -24 && corps.z < 62
         if (!(vitesse < 75) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { lisser, palier } from '../commun/maths'
+import { lisser, melanger, palier } from '../commun/maths'
+import type { Reaction, Vol } from '../simulation/combat/coups'
 import { ENCAISSE, FAUCHE, OUVERT, PLAQUE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
 import type { Evenement } from '../simulation/jeu'
 import { Animations, cote } from './animations'
@@ -14,26 +15,49 @@ const LOIN = 70
 const PROCHE = 13
 /** Ils se défont en encre en ce temps, en secondes. */
 const SE_DEFAIT = 0.4
+/** Il est entier à cette part de son retour : la suite, c'est lui qui se relève. */
+const SE_REFORME = 0.6
 /** Leur encre coule plus vite que sur ses manches. */
 const COULE = 1.5
 /** Touchés, ils tremblent sur place pendant que tout s'arrête : de combien, en mètres, et à quelle vitesse. */
 const [TREMBLE, VITE] = [0.022, 260]
-/** Le fondu vers chaque geste, en secondes : un choc se voit tout de suite. */
-const GESTES: Readonly<Record<string, number>> = {
-  Garde: 0.16,
-  Attaque: 0.1,
-  Sonne: 0.12,
-  Encaisse: 0.03,
-  [cote('Encaisse', true)]: 0.03,
-  Souleve: 0.04,
-  Emporte: 0.035,
-  Ecrase: 0.05,
-  Bloque: 0.09,
-  'Bloque touche': 0.02,
-  'Garde cassee': 0.03,
-  Fauche: 0.03,
-  Plaque: 0.03,
+/** Ce que lui fait un coup, selon où il le prend. */
+const REACTIONS: Readonly<Record<Reaction, string>> = {
+  côté: 'Encaisse',
+  visage: 'Encaisse visage',
+  ventre: 'Encaisse ventre',
+  tour: 'Encaisse tour',
+  dessus: 'Encaisse dessus',
+  secousse: 'Encaisse secousse',
+  fort: 'Encaisse fort',
 }
+const VOLS: Readonly<Record<Vol, string>> = { vrille: 'Vole vrille', culbute: 'Vole culbute' }
+const ATTAQUES = ['Attaque', 'Attaque pied', 'Attaque double'] as const
+/** Le temps de se fondre dans un choc, en secondes : il se voit tout de suite. */
+const CHOC = 0.045
+/** Le fondu vers chaque geste, en secondes. */
+const GESTES: Readonly<Record<string, number>> = {
+  Garde: 0.2,
+  Sonne: 0.16,
+  Souleve: 0.08,
+  Emporte: 0.06,
+  Ecrase: 0.06,
+  Roule: 0.08,
+  Bloque: 0.09,
+  'Bloque touche': CHOC,
+  'Garde cassee': CHOC,
+  Fauche: 0.06,
+  Plaque: CHOC,
+  'Encaisse coupe': CHOC,
+  Revient: 0,
+  ...Object.fromEntries(ATTAQUES.map((nom) => [nom, 0.12])),
+  ...Object.fromEntries(Object.values(VOLS).map((nom) => [nom, 0.06])),
+  ...Object.fromEntries(Object.values(REACTIONS).flatMap((nom) => [[nom, CHOC], [cote(nom, true), CHOC]])),
+}
+/** Pendant que tout s'arrête, on voit déjà le plus fort du choc : chaque réaction commence là, de 0 à 1. */
+const AU_PLUS_FORT = 0.08
+/** Ces gestes-là ne se répètent pas : au bout, il reste dans sa pose. */
+const UNE_FOIS: readonly string[] = ['Ecrase', 'Roule', 'Encaisse coupe', ...Object.values(VOLS)]
 
 /** Un coup paré le secoue pendant ce temps, en secondes. Le perso lui tient la tête : il est plié, comme à cet endroit de « Garde cassee ». */
 const [PARE, PLIE] = [0.34, 0.62]
@@ -48,7 +72,9 @@ interface Corps {
   readonly perso: Perso
   readonly animations: Animations
   readonly montrer: (visible: boolean) => void
+  /** Son geste, et depuis combien de temps il est dans cet état. */
   geste: string
+  depuis: number
   temps: number
 }
 
@@ -70,7 +96,7 @@ export class Mannequins {
       const animations = new Animations(jumeau, Object.keys(GESTES), {})
       // Ils ne respirent pas tous ensemble.
       animations.piste('Garde').place = (n * 0.37) % 1
-      return { perso: jumeau, animations, montrer: rendu.habiter(jumeau), geste: 'Garde', temps: n }
+      return { perso: jumeau, animations, montrer: rendu.habiter(jumeau), geste: 'Garde', depuis: 0, temps: n }
     })
   }
 
@@ -96,17 +122,18 @@ export class Mannequins {
       corps.montrer(visible)
       if (visible) this.animer(corps, mannequin, dt)
     })
-    const frappe = mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1])
-    this.tracer(frappe < 0 ? null : this.corps[frappe]!.perso, dt)
+    this.tracer(mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1]), dt)
   }
 
-  /** Le poing qui s'abat laisse un coup de pinceau, comme ceux du perso. */
-  private tracer(perso: Perso | null, dt: number): void {
-    if (perso) {
-      POING.setFromMatrixPosition(perso.os('mainD').matrixWorld)
-      BRAS.setFromMatrixPosition(perso.os('avantbrasD').matrixWorld).subVectors(POING, BRAS).normalize()
+  /** Le poing ou le pied qui part laisse un coup de pinceau, comme ceux du perso. */
+  private tracer(n: number, dt: number): void {
+    const corps = this.corps[n]
+    if (corps) {
+      const [bout, racine] = corps.geste === 'Attaque pied' ? ['piedD', 'molletD'] : ['mainD', 'avantbrasD']
+      BOUT.setFromMatrixPosition(corps.perso.os(bout!).matrixWorld)
+      LONG.setFromMatrixPosition(corps.perso.os(racine!).matrixWorld).subVectors(BOUT, LONG).normalize()
     }
-    this.sillage.avancer(perso && POING, BRAS, LARGE, dt)
+    this.sillage.avancer(corps ? BOUT : null, LONG, LARGE, dt)
   }
 
   private animer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
@@ -114,8 +141,8 @@ export class Mannequins {
     const { x, y, z, cap, etat, depuis, depuisTour, arret, penche } = mannequin
     corps.temps += dt
     const fige = arret > 0
-    if (!fige) this.jouer(corps, mannequin, dt)
-    animations.poser(GESTES[corps.geste]!, fige ? 0 : dt)
+    this.jouer(corps, mannequin, fige ? 0 : dt)
+    animations.poser(GESTES[corps.geste]!, dt)
 
     const secoue = fige ? Math.sin(corps.temps * VITE) * TREMBLE : 0
     // Un coup de pied lui fait faire un tour complet, vif au départ.
@@ -127,7 +154,7 @@ export class Mannequins {
     const { uVide, uCoule, uMenace } = perso.fondu
     uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)
     uCoule.value += dt * COULE
-    uVide.value = etat === 'défait' ? palier(0, SE_DEFAIT, depuis) : etat === 'revient' ? palier(REVIENT, 0, depuis) : 0
+    uVide.value = etat === 'défait' ? palier(0, SE_DEFAIT, depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0
   }
 
   private jouer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
@@ -135,30 +162,37 @@ export class Mannequins {
     const { etat, depuis } = mannequin
     const nom = gesteDe(mannequin)
     const piste = animations.piste(nom)
-    if (nom !== corps.geste && nom !== 'Garde') piste.place = 0
+    // Un nouveau geste, ou le même coup qui retombe : il y va d'un coup, et chaque os garde son élan.
+    if (nom !== corps.geste || depuis < corps.depuis) {
+      if (nom !== 'Garde') piste.place = 0
+      animations.couper(GESTES[nom]!)
+    }
     corps.geste = nom
+    corps.depuis = depuis
     animations.vider()
     piste.but = 1
-    if (etat === 'encaisse') piste.place = Math.min(1, depuis / ENCAISSE)
+    if (etat === 'encaisse') piste.place = melanger(AU_PLUS_FORT, 1, Math.min(1, depuis / ENCAISSE[mannequin.reaction]))
     else if (etat === 'attaque') piste.place = mannequin.place
     else if (nom === 'Bloque touche') piste.place = Math.min(1, mannequin.depuisPare / PARE)
     else if (etat === 'ouvert') piste.place = Math.min(1, depuis / OUVERT)
     else if (etat === 'saisi') piste.place = PLIE
     else if (nom === 'Fauche') piste.place = Math.min(1, depuis / FAUCHE)
     else if (nom === 'Plaque') piste.place = etat === 'défait' ? 1 : Math.min(1, depuis / PLAQUE)
-    else if (nom === 'Ecrase') piste.place = Math.min(1, piste.place + dt / piste.duree)
+    else if (etat === 'revient') piste.place = Math.min(1, depuis / REVIENT)
+    else if (UNE_FOIS.includes(nom)) piste.place = Math.min(1, piste.place + dt / piste.duree)
     else piste.boucler(dt)
   }
 }
 
-const [POING, BRAS] = [new THREE.Vector3(), new THREE.Vector3()]
+const [BOUT, LONG] = [new THREE.Vector3(), new THREE.Vector3()]
 
-function gesteDe({ etat, miroir, plie, auSol, contreUnMur, depuisPare }: VueDeMannequin): string {
+function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare }: VueDeMannequin): string {
+  const enVol = vol ? VOLS[vol] : plie ? 'Emporte' : 'Souleve'
   switch (etat) {
     case 'encaisse':
-      return cote('Encaisse', miroir)
+      return cote(REACTIONS[reaction], miroir)
     case 'attaque':
-      return 'Attaque'
+      return ATTAQUES[attaque % ATTAQUES.length]!
     case 'couvert':
       return depuisPare < PARE ? 'Bloque touche' : 'Bloque'
     case 'ouvert':
@@ -170,17 +204,21 @@ function gesteDe({ etat, miroir, plie, auSol, contreUnMur, depuisPare }: VueDeMa
       return 'Plaque'
     case 'sonné':
       return 'Sonne'
+    case 'tranché':
+      return 'Encaisse coupe'
     case 'suspendu':
     case 'projeté':
-      return plie ? 'Emporte' : 'Souleve'
+      return enVol
     case 'tenu':
       return 'Emporte'
     case 'écrasé':
-      return 'Ecrase'
+      return roule ? 'Roule' : 'Ecrase'
     // Il se défait dans la pose où il était : contre un mur, au sol, ou en plein vol.
     case 'défait':
       if (contreUnMur) return 'Plaque'
-      return auSol ? 'Ecrase' : 'Emporte'
+      return auSol ? (roule ? 'Roule' : 'Ecrase') : enVol
+    case 'revient':
+      return 'Revient'
     default:
       return 'Garde'
   }

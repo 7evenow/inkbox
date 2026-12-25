@@ -121,5 +121,5 @@ function ecraser(jeu: Jeu, cible: Mannequin): void {
     jeu.signaler({ nom: 'mannequin heurté', x: autre.x, y: autre.y + 1, z: autre.z, dx: ex / loin, dz: ez / loin })
   }
   jeu.rendreLesSauts()
-  jeu.signaler({ nom: 'touché', coup: ATTRAPE.nom, fort: true, dx, dz })
+  jeu.signaler({ nom: 'touché', coup: ATTRAPE.nom, fort: true, rang: 0, dx, dz })
 }

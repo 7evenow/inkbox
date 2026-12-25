@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Evenement } from '../simulation/jeu'
+import { Balafres } from './balafres'
 import type { Main } from './bras'
 import type { Camera } from './camera'
 import { Eclat } from './eclat'
@@ -28,7 +29,7 @@ const MEMBRES = {
 type Membre = keyof typeof MEMBRES
 const MAINS: readonly Main[] = ['G', 'D']
 /** Ceux-là filent droit dans l'axe du bras : leur trait se voit de côté. */
-const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse', 'Lame ruee']
+const TOUT_DROIT: readonly NomDeCoup[] = ['Direct', 'Air direct', 'Repousse', 'Lame estoc', 'Lame ruee']
 /** Autant de gerbes à la fois : un coup peut toucher avant que la précédente ait séché. */
 const GERBES = 4
 const DUREE_DE_GERBE = 0.34
@@ -71,14 +72,19 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Air direct': { membre: 'main', cote: 'D', trait: [0.2, 0.34], large: 0.32, sens: [0, 0.15, 1] },
   'Air pied': { membre: 'pied', cote: 'G', trait: [0.22, 0.52], large: 1, sens: [0.4, 0.15, 1] },
   Marteau: { membre: 'main', cote: 'GD', trait: [0.26, 0.5], large: 1, sens: [0, -1, 0.2] },
-  'Lame taille': { membre: 'forme', cote: 'D', trait: [0.24, 0.62], large: 2.6, sens: [0.8, 0.1, 0.7] },
-  'Lame revers': { membre: 'forme', cote: 'D', trait: [0.2, 0.62], large: 2.6, sens: [-0.8, 0.5, 0.8] },
+  'Lame taille': { membre: 'forme', cote: 'D', trait: [0.2, 0.58], large: 2.6, sens: [0.8, 0.1, 0.7] },
+  'Lame revers': { membre: 'forme', cote: 'D', trait: [0.17, 0.58], large: 2.6, sens: [-0.8, 0.5, 0.8] },
+  'Lame estoc': { membre: 'forme', cote: 'D', trait: [0.24, 0.42], large: 1.2, sens: [0, 0.1, 1] },
+  'Lame remonte': { membre: 'forme', cote: 'D', trait: [0.2, 0.56], large: 2.6, sens: [0.1, 1, 0.5] },
   'Lame ruee': { membre: 'forme', cote: 'D', trait: [0.3, 0.5], large: 1.2, sens: [0, 0.1, 1] },
   'Lame vrille': { membre: 'forme', cote: 'D', trait: [0.22, 0.62], large: 2.6, sens: [0.9, 0, 0.6] },
-  'Lame fendoir': { membre: 'forme', cote: 'D', trait: [0.3, 0.6], large: 2.6, sens: [0, -1, 0.3] },
+  'Lame hachure': { membre: 'forme', cote: 'D', trait: [0.1, 0.8], large: 2.2, sens: [0.6, 0.2, 1] },
+  'Lame fendoir': { membre: 'forme', cote: 'D', trait: [0.28, 0.58], large: 2.6, sens: [0, -1, 0.3] },
+  'Lame eclair': { membre: 'forme', cote: 'D', trait: [0.24, 0.4], large: 2.6, sens: [-0.4, 0.5, 0.3] },
   'Lame moisson': { membre: 'forme', cote: 'D', trait: [0.2, 0.76], large: 2.6, sens: [0.9, 0.4, 0.5] },
   'Lame air taille': { membre: 'forme', cote: 'D', trait: [0.18, 0.56], large: 2.6, sens: [0.4, 1, 0.5] },
   'Lame air vrille': { membre: 'forme', cote: 'D', trait: [0.18, 0.7], large: 2.6, sens: [-0.9, 0.3, 0.5] },
+  'Lame air roue': { membre: 'forme', cote: 'D', trait: [0.1, 0.62], large: 2.2, sens: [0, -0.5, 1] },
   'Lame plongeon': { membre: 'forme', cote: 'D', trait: [0.32, 0.62], large: 2.6, sens: [0, -1, 0.2] },
   Fouette: { membre: 'forme', cote: 'D', trait: [0.22, 0.46], large: 0.4, sens: [1, 0.35, 0.3] },
   'Fouette revers': { membre: 'forme', cote: 'G', trait: [0.21, 0.45], large: 0.4, sens: [-1, 0.35, 0.3] },
@@ -97,11 +103,13 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
 /** Un trait de pinceau suit le poing ou le pied qui frappe. Quand il touche : un éclair, une gerbe d'encre, et l'image qui tremble. */
 export class EffetDesCoups {
   private readonly flash: Flash
+  private readonly balafres: Balafres
   private readonly sillages: Readonly<Record<Main, Sillage>>
   private readonly gerbes: { eclat: Eclat; ou: THREE.Vector3 }[]
   private gerbe = 0
   /** Sa lame est tombée dans le vide. */
   private fendu = false
+  private deFace = false
   /** Il vient de toucher : l'éclair part de son poing, une fois sa pose choisie. */
   private choc: (Evenement & { nom: 'touché' }) | null = null
 
@@ -114,11 +122,13 @@ export class EffetDesCoups {
     private readonly metamorphose: Metamorphose,
   ) {
     this.flash = new Flash(rendu)
+    this.balafres = new Balafres(rendu)
     this.sillages = { G: new Sillage(rendu), D: new Sillage(rendu) }
     this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
-  reagir(evenement: Evenement, { x, y, z }: Vue, camera: Camera): void {
+  reagir(evenement: Evenement, vue: Vue, camera: Camera): void {
+    const { x, y, z } = vue
     switch (evenement.nom) {
       case 'attaque': {
         if (!evenement.touche) break
@@ -148,7 +158,7 @@ export class EffetDesCoups {
       case 'paré': {
         // Ses bras arrêtent le coup : à peine quelques gouttes. Sa garde ouverte, son encre part de tous les côtés.
         const { casse, dx, dz } = evenement
-        this.choc = casse ? { ...evenement, nom: 'touché', fort: true } : null
+        this.choc = casse ? { ...evenement, nom: 'touché', fort: true, rang: 0 } : null
         if (!casse) {
           OU.set(x + dx * DEVANT_LUI, y + POITRINE, z + dz * DEVANT_LUI)
           this.jaillir(OU, SENS.set(-dx, 0.3, -dz), 0.35, 0.24)
@@ -160,12 +170,21 @@ export class EffetDesCoups {
       case 'mannequin heurté': {
         const { dx, dz } = evenement
         OU.set(evenement.x, evenement.y, evenement.z)
-        this.flash.jaillir(OU, SENS.set(dx, 0.2, dz), 0.8)
+        SENS.set(dx, 0.2, dz)
+        if (vue.forme !== 'lame' || !this.balafres.tracer(OU, vue.frappe.nom, 0, true, this.deFace)) this.flash.jaillir(OU, SENS, 0.8)
         this.jaillir(OU, SENS, 0.75, DUREE_DE_GERBE)
         this.gouttes.eclater([OU.x, OU.y, OU.z], [dx, 0.4, dz], 5, 16, y)
         camera.secouer(0.9)
         break
       }
+      case 'mannequin ouvert':
+        // Tranché un instant plus tôt, il s'ouvre d'un coup.
+        OU.set(evenement.x, evenement.y, evenement.z)
+        this.balafres.tracer(OU, 'Lame eclair', 1, true, this.deFace)
+        this.jaillir(OU, EN_HAUT, 1.2)
+        this.gouttes.eclater([OU.x, OU.y, OU.z], EN_L_AIR, 7, 24, OU.y - POITRINE)
+        camera.secouer(1)
+        break
       case 'mannequin écrasé': {
         const { mur, choc, cap } = evenement
         const ici = evenement
@@ -184,6 +203,7 @@ export class EffetDesCoups {
       case 'retour':
         this.choc = null
         this.flash.effacer()
+        this.balafres.effacer()
         for (const main of MAINS) this.sillages[main].effacer()
         for (const { eclat } of this.gerbes) eclat.effacer()
     }
@@ -191,12 +211,15 @@ export class EffetDesCoups {
 
   /** À appeler une fois sa pose choisie. */
   avancer(vue: Vue, oeil: THREE.Camera, dt: number): void {
+    // Sa gauche est à droite de l'image quand on le voit de devant.
+    this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
     if (this.choc) this.eclater(this.choc, vue)
     if (this.fendu && this.suivre(DANS_LE_SOL, 'D')) this.fendreLeSol(vue)
     this.choc = null
     this.fendu = false
     this.peindre(vue, dt)
     this.flash.avancer(oeil, dt)
+    this.balafres.avancer(dt)
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
   }
 
@@ -245,7 +268,7 @@ export class EffetDesCoups {
     BOUT.addScaledVector(LONG, depasse)
   }
 
-  private eclater({ coup, fort, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
+  private eclater({ coup, fort, rang, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
     const { y, frappe, mannequins } = vue
     const { cote, sens: [gauche, haut, devant] } = DESSINS[coup]
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
@@ -255,7 +278,9 @@ export class EffetDesCoups {
       if (coup === DANS_LE_SOL) this.fendreLeSol(vue)
       BOUT.set(touche.x - dx * 0.2, touche.y + POITRINE, touche.z - dz * 0.2)
     }
-    this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
+    if (vue.forme !== 'lame' || !this.balafres.tracer(BOUT, coup, rang, fort, this.deFace)) this.flash.jaillir(BOUT, SENS, fort ? 0.86 : 0.55)
+    // Traversé, l'autre ne saigne pas encore.
+    if (coup === 'Lame eclair') return
     this.jaillir(BOUT, SENS, fort ? 0.75 : 0.45, DUREE_DE_GERBE)
     const ou = [BOUT.x, BOUT.y, BOUT.z] as const
     this.gouttes.eclater(ou, [SENS.x, SENS.y, SENS.z], fort ? 6 : 4, fort ? 14 : 7, y)

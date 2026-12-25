@@ -40,6 +40,21 @@ describe('le combat', () => {
     expect(fins).toEqual(['Salto marteau', 'Retourne', 'Appui'])
   })
 
+  it('écrasé sur place, l’autre y reste ; envoyé au loin, il roule', () => {
+    const robot = calme([[2]])
+    const fins = [1, 2].map(() => {
+      taper(robot, 4)
+      robot.jusqua(() => seul(robot).etat === 'écrasé', 3)
+      const { z, roule } = seul(robot)
+      robot.jusqua(() => seul(robot).etat === 'défait', 3)
+      const glisse = seul(robot).z - z
+      robot.jusqua(() => seul(robot).etat === 'garde', 5)
+      robot.corps.placer(0, 0, 0, 0)
+      return [roule, glisse > 1]
+    })
+    expect(fins).toEqual([[false, false], [true, true]])
+  })
+
   it('frappe du coude celui qui est dans son dos', () => {
     const robot = calme([[2], [-1.6]])
     robot.jeu.diriger(0, -1)
@@ -189,6 +204,16 @@ describe('la défense', () => {
     const { z } = robot.corps
     robot.jusqua(() => robot.jeu.mouvement === 'course', 1)
     expect(z - robot.corps.z).toBeGreaterThan(0.8)
+  })
+
+  it('chacune de ses attaques est différente de la précédente', () => {
+    const robot = face([[2]])
+    taper(robot, 1)
+    const vues = new Set<number>()
+    robot.jouer(9, () => {
+      if (seul(robot).etat === 'attaque') vues.add(seul(robot).attaque)
+    })
+    expect([...vues].slice(0, 3)).toEqual([1, 2, 3])
   })
 
   it('un seul attaque à la fois, même au milieu des trois', () => {

@@ -18,12 +18,17 @@ export type NomDeCoup =
   | 'Marteau'
   | 'Lame taille'
   | 'Lame revers'
+  | 'Lame estoc'
+  | 'Lame remonte'
   | 'Lame ruee'
   | 'Lame vrille'
+  | 'Lame hachure'
   | 'Lame fendoir'
+  | 'Lame eclair'
   | 'Lame moisson'
   | 'Lame air taille'
   | 'Lame air vrille'
+  | 'Lame air roue'
   | 'Lame plongeon'
   | 'Fouette'
   | 'Fouette revers'
@@ -37,28 +42,37 @@ export type NomDeCoup =
   | 'Massue'
   | 'Attrape'
 
+/** Où un coup le prend : sa tête part de côté, ou en arrière ; il se plie en deux ; il tourne sur lui-même ; il s'effondre ; il tressaute ; il s'envole et glisse sur ses pieds. */
+export type Reaction = 'côté' | 'visage' | 'ventre' | 'tour' | 'dessus' | 'secousse' | 'fort'
+/** Projeté, il tourne : sur lui-même comme une vrille, ou cul par-dessus tête. */
+export type Vol = 'vrille' | 'culbute'
+
 /** Ce qu'un coup fait à celui qui le reçoit. `pousse` et `monte` : sa vitesse, loin du perso et vers le haut, en m/s. */
 export type Effet =
-  /** Il recule d'un pas. `miroir` : le coup vient de l'autre côté. */
-  | { genre: 'encaisse'; miroir: boolean; pousse: number }
+  /** Il reste debout. `miroir` : le coup vient de l'autre côté. */
+  | { genre: 'encaisse'; reaction: Reaction; miroir: boolean; pousse: number }
   /** Il reste en l'air, sans tomber, `monte` mètres plus haut. Plié en deux, ou cambré en arrière. */
   | { genre: 'suspend'; plie: boolean; pousse: number; monte: number; tourne: boolean }
   /** Il est projeté, et éclate en touchant le sol ou un mur. */
-  | { genre: 'projette'; plie: boolean; pousse: number; monte: number }
+  | { genre: 'projette'; plie: boolean; pousse: number; monte: number; vol?: Vol }
   /** Ses jambes partent : il tombe à plat dos. */
   | { genre: 'fauche'; pousse: number }
+  /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. */
+  | { genre: 'tranche'; pousse: number }
 
 export interface Coup {
   readonly nom: NomDeCoup
-  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans animations_combat.py, animations_coups.py, animations_formes.py et animations_armes.py. */
+  /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans les fichiers animations_*.py de sources-perso/combat. */
   readonly duree: number
   readonly touche: number
   /** À partir de là, le coup suivant peut partir. */
   readonly suite: number
-  /** Au moment où il touche : la distance entre eux, et de combien il est au-dessus de sa cible, en mètres. `pres` : un coup qui porte aussi de plus près, jusque-là. */
+  /** Au moment où il touche : la distance entre eux, et de combien il est au-dessus de sa cible, en mètres. Négative : il l'a traversée. `pres` : un coup qui porte aussi de plus près, jusque-là. */
   readonly distance: number
   readonly pres?: number
   readonly dessus: number
+  /** Il ne s'élance qu'à cette part de sa préparation. Avant, il ne bouge pas. */
+  readonly attend?: number
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean
@@ -88,14 +102,14 @@ export const coup = (nom: NomDeCoup, duree: number, touche: number, suite: numbe
   ...{ nom, duree, touche, suite, distance, dessus, arret, effet },
   fort: arret > FORT,
 })
-export const recule = (pousse: number, miroir = false): Effet => ({ genre: 'encaisse', miroir, pousse })
+export const recule = (pousse: number, reaction: Reaction, miroir = false): Effet => ({ genre: 'encaisse', reaction, miroir, pousse })
 
-const DIRECT = coup('Direct', 0.46, 0.3, 0.8, [1.23, 0], 0.06, recule(1.6))
-const CROCHET = coup('Crochet', 0.5, 0.32, 0.8, [0.99, 0], 0.06, recule(1.6, true))
-const REVERS = coup('Revers', 0.5, 0.36, 0.76, [0.94, 0], 0.06, recule(1.6, true))
+const DIRECT = coup('Direct', 0.46, 0.3, 0.8, [1.23, 0], 0.06, recule(1.6, 'visage'))
+const CROCHET = coup('Crochet', 0.5, 0.32, 0.8, [0.99, 0], 0.06, recule(1.6, 'côté', true))
+const REVERS = coup('Revers', 0.5, 0.36, 0.76, [0.94, 0], 0.06, recule(1.6, 'tour', true))
 /** Il lui attrape la tête, et la ramène sur son genou. */
-export const GENOU = coup('Genou', 0.54, 0.38, 0.78, [0.68, 0], 0.09, recule(2.4))
-const PIED = coup('Pied', 0.58, 0.4, 0.8, [0.86, 0], 0.08, recule(4))
+export const GENOU = coup('Genou', 0.54, 0.38, 0.78, [0.68, 0], 0.09, recule(2.4, 'visage'))
+const PIED = coup('Pied', 0.58, 0.4, 0.8, [0.86, 0], 0.08, recule(4, 'fort'))
 
 /** Au sol, trois coups, puis une fin. À chaque fois une autre suite. */
 export const SUITES: readonly (readonly Coup[])[] = [
@@ -105,14 +119,14 @@ export const SUITES: readonly (readonly Coup[])[] = [
   [REVERS, CROCHET, PIED],
 ]
 /** Le premier coup, quand l'autre est loin, ou dans son dos. */
-export const GENOU_SAUTE = coup('Genou saute', 0.62, 0.4, 0.84, [0.83, 0], 0.11, recule(3.2))
-export const COUDE = coup('Coude', 0.56, 0.42, 0.8, [1.05, 0], 0.11, recule(1.6))
+export const GENOU_SAUTE = coup('Genou saute', 0.62, 0.4, 0.84, [0.83, 0], 0.11, recule(3.2, 'fort'))
+export const COUDE = coup('Coude', 0.56, 0.42, 0.8, [1.05, 0], 0.11, recule(1.6, 'tour'))
 
 /** Pour finir, chacun son tour. */
-export const APPUI = coup('Appui', 0.86, 0.36, 0.9, [0.91, 0], 0.11, { genre: 'projette', plie: true, pousse: 10, monte: 3.4 })
+export const APPUI = coup('Appui', 0.86, 0.36, 0.9, [0.91, 0], 0.11, { genre: 'projette', plie: true, pousse: 10, monte: 3.4, vol: 'culbute' })
 export const FINS: readonly Coup[] = [
   coup('Salto marteau', 0.94, 0.54, 0.84, [1.25, 0], 0.15, { genre: 'projette', plie: false, pousse: 0.8, monte: -14 }),
-  coup('Retourne', 0.74, 0.4, 0.84, [1.13, 0], 0.12, { genre: 'projette', plie: true, pousse: 11, monte: 4.6 }),
+  coup('Retourne', 0.74, 0.4, 0.84, [1.13, 0], 0.12, { genre: 'projette', plie: true, pousse: 11, monte: 4.6, vol: 'vrille' }),
   APPUI,
 ]
 /** Pour finir, quand un mur est derrière l'autre, quand ils sont plusieurs autour de lui, et avec le fouet. */

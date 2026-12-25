@@ -106,6 +106,84 @@ describe('la lame', () => {
   })
 })
 
+describe('la lame change à chaque fois', () => {
+  /** Joue l'enchaînement qui vient après tant d'autres. */
+  const apres = (combien: number, robot = calme([[2.5]])): Robot => {
+    for (let i = 0; i < combien; i++) robot.jeu.combat.enchainement.recommencer()
+    return robot
+  }
+
+  it('quatre enchaînements, qui se suivent', () => {
+    const debuts = [0, 1, 2, 3].map((combien) => taper(apres(combien), 3, 'arme').touches)
+    expect(debuts).toEqual([
+      ['Lame taille', 'Lame revers', 'Lame vrille'],
+      ['Lame taille', 'Lame remonte', 'Lame hachure'],
+      ['Lame estoc', 'Lame revers', 'Lame vrille'],
+      ['Lame estoc', 'Lame remonte', 'Lame hachure'],
+    ])
+  })
+
+  it('les hachures le coupent cinq fois sans qu’il se remette', () => {
+    const robot = apres(1)
+    taper(robot, 3, 'arme')
+    const rangs: number[] = []
+    robot.jusqua(() => {
+      rangs.push(...robot.jeu.relever().flatMap((evenement) => (evenement.nom === 'touché' ? [evenement.rang] : [])))
+      return robot.jeu.mouvement !== 'coup'
+    }, 2)
+    expect(rangs).toEqual([1, 2, 3, 4])
+  })
+
+  it('en l’air aussi', () => {
+    const robot = calme([[2]])
+    for (const suite of [['Lame air taille', 'Lame air vrille', 'Lame plongeon'], ['Lame air taille', 'Lame air roue', 'Lame plongeon']]) {
+      soulever(robot)
+      expect(taper(robot, 3, 'arme').coups).toEqual(suite)
+      robot.jouer(2)
+      seul(robot).revenir()
+      robot.corps.placer(0, 0, 0, 0)
+    }
+  })
+})
+
+describe('le trait qui traverse', () => {
+  /** Il a déjà fini quelqu'un d'un fendoir : la fois d'après, il traverse. */
+  function traverser(robot: Robot): string[] {
+    taper(robot, 4, 'arme')
+    robot.jouer(1.6)
+    seul(robot).revenir()
+    robot.corps.placer(0, 0, 0, 0)
+    robot.jeu.relever()
+    return taper(robot, 4, 'arme').coups
+  }
+
+  it('le met de l’autre côté, et l’autre ne s’ouvre qu’après un silence', () => {
+    const robot = calme([[2.5]])
+    expect(traverser(robot).at(-1)).toBe('Lame eclair')
+    expect(robot.corps.z).toBeGreaterThan(seul(robot).z + 1.8)
+    expect([seul(robot).etat, seul(robot).debout]).toEqual(['tranché', false])
+    expect(robot.jusqua(() => noms(robot).includes('mannequin ouvert'), 2)).toBeGreaterThan(0.4)
+    expect(seul(robot).etat).toBe('projeté')
+    expect(robot.jusqua(() => seul(robot).etat === 'écrasé', 2)).toBeLessThan(1.2)
+  })
+
+  it('il peut déjà frapper quelqu’un d’autre avant que l’autre s’ouvre', () => {
+    const robot = calme([[2.5], [12]])
+    traverser(robot)
+    const [traverse, suivant] = robot.jeu.combat.mannequins
+    suivant!.z = robot.corps.z + 3
+    robot.jeu.demanderFrappe('arme')
+    robot.jusqua(() => robot.jeu.combat.frappe.cible === suivant, 0.4)
+    expect(traverse!.etat).toBe('tranché')
+    robot.jusqua(() => traverse!.etat === 'projeté', 1)
+  })
+
+  it('un mur juste derrière l’autre : il l’abat sur lui à la place', () => {
+    const robot = calme([[2.5]], { forme: 'boite', x: 0, y: 0, z: 5.4, largeur: 6, hauteur: 4, profondeur: 1, matiere: 'mur' })
+    expect(traverser(robot).at(-1)).toBe('Lame fendoir')
+  })
+})
+
 describe('de loin, avec la lame', () => {
   it('il arrive derrière sa pointe, puis enchaîne', () => {
     const robot = calme([[6]])
