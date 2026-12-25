@@ -109,7 +109,7 @@ Les pouvoirs. Le dash et le rail coûtent de l'encre :
 
 La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air, seuls les prises et les obstacles en rendent, une chacun. Entre les toits, derrière le départ à gauche, il y a donc toujours une prise au milieu du vide pour aller plus loin.
 
-La salle d'essai a trois terrains à part autour de la terrasse : les toits à gauche, le fouet à droite, l'avenue derrière.
+La salle d'essai a quatre terrains à part autour de la terrasse : les toits à gauche, le fouet à droite, l'avenue derrière, et le quartier des combats derrière la fresque, dont l'entrée est au fond à gauche. Il a sept groupes, de un à huit adversaires, dans les rues et sur les toits : le nombre est peint au sol devant chacun. Un groupe battu le reste tant qu'on est là, et se reforme quand on s'éloigne à plus de 26 m.
 
 ## Changer les réglages
 

@@ -388,9 +388,9 @@ export class Jeu {
     this.jets = this.reglages.planer.duree
   }
 
-  /** Remet le perso au départ. */
+  /** Remet le perso au départ, ou à celui du terrain où il est. */
   revenir(): void {
-    this.reprise = this.ville.depart
+    this.reprise = this.ville.departs?.find(({ audela }) => this.corps.z > audela) ?? this.ville.depart
     this.combat.revenir()
     this.poser(this.reprise)
   }

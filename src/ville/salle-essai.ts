@@ -3,13 +3,14 @@ import { avenue, dansLAvenue, OUVERTURE } from './avenue'
 import { boucle } from './boucle'
 import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
 import type { Element, Peinture, Ville } from './elements'
-import { bloc, boite, climatiseur, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
+import { bloc, boite, climatiseur, cloture, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
+import { DEPART as DEPART_DU_QUARTIER, dansLeQuartier, ENTREE, quartier } from './quartier'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
 
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
  * Une boucle d'obstacles au milieu, et des mesures autour : les hauteurs et les vides y sont écrits en mètres.
- * Autour, chacun derrière son ouverture, trois terrains à part : les toits voisins, à gauche, l'avenue, derrière, et la cheminée du fouet, à droite.
+ * Autour, chacun derrière son ouverture, quatre terrains à part : les toits voisins, à gauche, l'avenue, derrière, la cheminée du fouet, à droite, et le quartier des combats, derrière la fresque.
  *
  * Au départ on regarde vers +z. x positif est à gauche.
  */
@@ -123,47 +124,21 @@ function pistes(): Partie {
   return { elements, peintures }
 }
 
-/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. Il s'ouvre sur les trois terrains à part. */
+/** Le bord du toit : un muret, un grillage, et la grande fresque au fond. Il s'ouvre sur les terrains à part. */
 function contour(): Partie {
   const elements: Element[] = []
-  const epais = 0.5
-  // Le grillage : des piquets, une barre en haut, et la maille entre les deux.
-  const haut = 5
-  /** `arret` : jusqu'où un mur invisible l'arrête au-dessus du muret. */
-  const muret = (x: number, z: number, largeur: number, profondeur: number, arret = 40) => {
-    elements.push(boite([x, 0, z], [largeur, 1, profondeur], 'mur'))
-    elements.push(boite([x, 1, z], [largeur + 0.14, 0.12, profondeur + 0.14], 'mur'))
-    elements.push(boite([x, 1.12, z], [largeur, arret, profondeur], 'mur', { role: 'limite' }))
+  const bord = 0.25
+  for (const [cote, de, a] of [
+    [-1, ARRIVEE.a, DEPART.de],
+    [-1, DEPART.a, AVANT + 2 * bord],
+    [1, SORTIE.a, RETOUR.de],
+  ] as const) {
+    const x = cote * (DEMI_X + bord)
+    elements.push(...cloture([x, de], [x, a]))
   }
-  const enPlus = { role: 'decor', fin: true } as const
-  const piquet = (x: number, z: number) => elements.push(cylindre([x, 1.12, z], 0.045, haut, 'encre', enPlus))
-
-  for (const { cote, de, a } of [
-    { cote: -1, de: ARRIVEE.a, a: DEPART.de },
-    { cote: -1, de: DEPART.a, a: AVANT + epais },
-    { cote: 1, de: SORTIE.a, a: RETOUR.de },
-  ]) {
-    const x = cote * (DEMI_X + epais / 2)
-    const [z, longueur] = [(de + a) / 2, a - de]
-    // De ces côtés, on peut passer par-dessus le grillage.
-    muret(x, z, epais, longueur, haut)
-    const travees = Math.round(longueur / 7.5)
-    for (let i = 0; i <= travees; i++) piquet(x, de + epais / 2 + (i * (longueur - epais)) / travees)
-    elements.push(boite([x, 1.12, z], [0.02, haut, longueur - epais], 'grillage', enPlus))
-    elements.push(boite([x, 1.12 + haut, z], [0.08, 0.08, longueur - epais + 0.2], 'encre', enPlus))
-  }
-  for (const { z, de, a, arret } of [
-    { z: ARRIERE - epais / 2, de: -DEMI_X, a: OUVERTURE.de, arret: haut },
-    { z: ARRIERE - epais / 2, de: OUVERTURE.a, a: DEMI_X, arret: haut },
-    { z: AVANT + epais / 2, de: -DEMI_X, a: DEMI_X, arret: undefined },
-  ]) {
-    const [x, longueur] = [(de + a) / 2, a - de]
-    muret(x, z, longueur, epais, arret)
-    const travees = Math.round(longueur / 6.8)
-    for (let i = 0; i <= travees; i++) piquet(de + (i * longueur) / travees, z)
-    elements.push(boite([x, 1.12, z], [longueur, haut, 0.02], 'grillage', enPlus))
-    elements.push(boite([x, 1.12 + haut, z], [longueur + 0.6, 0.08, 0.08], 'encre', enPlus))
-  }
+  elements.push(...cloture([-DEMI_X, ARRIERE - bord], [OUVERTURE.de, ARRIERE - bord]), ...cloture([OUVERTURE.a, ARRIERE - bord], [DEMI_X, ARRIERE - bord]))
+  // Au-dessus de la fresque, il ne passe pas : le quartier a son entrée.
+  elements.push(...cloture([-DEMI_X, AVANT + bord], [ENTREE.de, AVANT + bord], 40), ...cloture([ENTREE.a, AVANT + bord], [DEMI_X, AVANT + bord], 40))
 
   elements.push(boite([0, 0, FRESQUE_Z], [44, 9, EPAIS_FRESQUE], 'mur'))
   elements.push(boite([0, 9, FRESQUE_Z], [44.3, 0.3, 1], 'encre'))
@@ -207,7 +182,7 @@ function horizon(): Element[] {
         maison.push(boite([x + (tirage() - 0.5) * reste, sommet + 0.9, z + (tirage() - 0.5) * reste], [5, 2.6 + tirage() * 2, 4], 'mur', { cap, role: 'decor' }))
       }
       if (tirage() < 0.3) maison.push(cylindre([x + 3, sommet + 0.9, z - 2], 1.6, 3.4, tirage() < 0.5 ? 'corail' : 'mur', { role: 'decor' }))
-      if (!dansLAvenue(x, z) && !presDeLaCheminee(x, z)) elements.push(...maison)
+      if (!dansLAvenue(x, z) && !presDeLaCheminee(x, z) && !dansLeQuartier(x, z)) elements.push(...maison)
     }
   }
   return elements
@@ -221,7 +196,8 @@ const MANNEQUINS = [
 ]
 
 export function salleEssai(): Ville {
-  const terrains = [toits(), avenue(), cheminee()]
+  const combats = quartier()
+  const terrains = [toits(), avenue(), cheminee(), combats]
   const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
   return {
     nom: 'Salle d’essai',
@@ -234,7 +210,8 @@ export function salleEssai(): Ville {
     ],
     peintures: parties.flatMap((partie) => partie.peintures),
     depart: { x: 0, y: 0, z: -14, cap: 0 },
-    mannequins: MANNEQUINS,
+    departs: [{ ...DEPART_DU_QUARTIER, audela: AVANT + 0.5 }],
+    mannequins: [...MANNEQUINS, ...combats.mannequins],
     reprises: terrains.flatMap(({ reprises }) => reprises),
     fond: -9,
     brume: -9,

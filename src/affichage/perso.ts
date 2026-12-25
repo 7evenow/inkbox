@@ -73,6 +73,9 @@ export interface Tenue {
   capuche: boolean
 }
 
+/** De loin, les détails plus petits que ça disparaissent, en mètres. */
+const CASE = 0.035
+
 export interface InfosGeste {
   duree: number
   boucle: boolean
@@ -96,6 +99,10 @@ export class Perso {
   readonly place = new THREE.Group()
   readonly pleins: THREE.BufferGeometry
   readonly motifs: THREE.BufferGeometry
+  /** Le même corps en bien moins de triangles, pour ceux qu'on voit de loin. */
+  readonly legers: THREE.BufferGeometry
+  /** Là où il est tout entier : hors de l'image, il ne se dessine pas. Sans limite, il se dessine toujours. */
+  readonly etendue = new THREE.Sphere(new THREE.Vector3(), Infinity)
   readonly tenue: Tenue = { noir: false, capuche: false }
   /** Ce qui le fait fondre dans l'encre. Le perso du joueur et ses effets partagent les mêmes valeurs. */
   readonly fondu: ReturnType<typeof fondu>
@@ -116,6 +123,7 @@ export class Perso {
     const total = (motif: boolean) => pieces.reduce((somme, piece) => somme + (piece.motif === motif ? piece.triangles.length : 0), 0)
     this.pleins = avecTriangles(sommets, total(false))
     this.motifs = avecTriangles(sommets, total(true))
+    this.legers = avecTriangles(sommets, mannequin ? total(false) : 0)
     this.habiller(mannequin ? { noir: true, capuche: true } : {})
   }
 
@@ -170,7 +178,9 @@ export class Perso {
     const { noir, capuche } = this.tenue
     const actives = new Set([noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
-    remplir(this.pleins, visibles.filter((piece) => !piece.motif))
+    const pleins = visibles.filter((piece) => !piece.motif)
+    remplir(this.pleins, pleins)
+    if (this.mannequin) remplir(this.legers, pleins.map((piece) => ({ triangles: alleger(piece, this.sommets) })))
     remplir(
       this.motifs,
       visibles.filter((piece) => piece.motif).sort((a, b) => a.couche - b.couche),
@@ -181,7 +191,7 @@ export class Perso {
   objet(geometrie: THREE.BufferGeometry, materiau: THREE.Material): THREE.SkinnedMesh {
     const objet = new THREE.SkinnedMesh(geometrie, materiau)
     objet.bind(this.squelette, new THREE.Matrix4())
-    objet.frustumCulled = false
+    objet.boundingSphere = this.etendue
     return objet
   }
 
@@ -270,7 +280,31 @@ function avecTriangles(sommets: THREE.BufferGeometry, nombre: number): THREE.Buf
   return geometrie
 }
 
-function remplir(geometrie: THREE.BufferGeometry, pieces: Piece[]): void {
+/** Les triangles déjà allégés de chaque pièce : tous les mannequins ont les mêmes. */
+const ALLEGES = new WeakMap<Piece, Uint32Array>()
+
+/** Réunit les sommets d'une pièce qui sont dans la même case, et oublie les triangles qui n'ont plus de surface. */
+function alleger(piece: Piece, sommets: THREE.BufferGeometry): Uint32Array {
+  const deja = ALLEGES.get(piece)
+  if (deja) return deja
+  const position = sommets.getAttribute('position')
+  const cases = new Map<string, number>()
+  const premier = (sommet: number): number => {
+    const ici = [position.getX(sommet), position.getY(sommet), position.getZ(sommet)].map((v) => Math.round(v / CASE)).join()
+    if (!cases.has(ici)) cases.set(ici, sommet)
+    return cases.get(ici)!
+  }
+  const triangles: number[] = []
+  for (let i = 0; i < piece.triangles.length; i += 3) {
+    const [a, b, c] = [premier(piece.triangles[i]!), premier(piece.triangles[i + 1]!), premier(piece.triangles[i + 2]!)]
+    if (a !== b && b !== c && c !== a) triangles.push(a, b, c)
+  }
+  const allege = Uint32Array.from(triangles)
+  ALLEGES.set(piece, allege)
+  return allege
+}
+
+function remplir(geometrie: THREE.BufferGeometry, pieces: Pick<Piece, 'triangles'>[]): void {
   const index = geometrie.getIndex()!
   let place = 0
   for (const { triangles } of pieces) {

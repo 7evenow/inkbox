@@ -1,5 +1,5 @@
 import { angleCourt } from '../../commun/maths'
-import type { Place } from '../../ville/elements'
+import type { Mannequin as Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { garderLeFouet, type Prise } from './attraper'
 import { type Coup, type Effet, SUITES } from './coups'
@@ -32,6 +32,8 @@ const AUTOUR = 1.9
 const HEURTE = 0.9
 const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 }
 const ARRET = 0.08
+/** Ceux d'un groupe ne se reforment, ou ne reviennent à leur place, que quand il est à cette distance d'elle : un groupe battu le reste tant qu'il est là. En mètres. */
+const PARTI = 26
 /** Chargé à fond, il peut encore retenir son coup : en tout, tant de fois le temps de charge. */
 export const RETENU = 2.2
 
@@ -187,10 +189,11 @@ export class Combat {
     for (const mannequin of this.mannequins) mannequin.revenir()
   }
 
-  /** Il vient d'en achever un, à cet endroit. */
-  achever(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, arret: number): void {
+  /** Il vient d'en achever un. `dernier` : c'était le dernier debout de son groupe. */
+  achever(jeu: Jeu, lui: Mannequin, arret: number): void {
+    const { x, y, z, depart: { groupe } } = lui
     this.finisher.gagner(jeu, 'acheve')
-    jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every(({ fini }) => fini) })
+    jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every((autre) => autre.fini || autre.depart.groupe !== groupe) })
   }
 
   avancer(jeu: Jeu, dt: number): void {
@@ -204,19 +207,29 @@ export class Combat {
     this.formes.avancer(jeu, frappe, dt)
     if (jeu.corps.auSol) this.repose = true
     const { retour } = jeu.reglages.combat
-    this.mannequins.forEach((mannequin) => {
-      if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, retour, dt)) {
+    const eveilles: Mannequin[] = []
+    for (const mannequin of this.mannequins) {
+      const { x: chezLuiX, z: chezLuiZ, groupe } = mannequin.depart
+      const seul = groupe === undefined
+      const parti = seul || Math.hypot(jeu.corps.x - chezLuiX, jeu.corps.z - chezLuiZ) > PARTI
+      if (parti && !seul) {
+        mannequin.rentrer()
+        // Il est loin d'eux, et rien ne leur arrive : ils attendent sans rien calculer.
+        if (mannequin.etat === 'garde') continue
+      }
+      eveilles.push(mannequin)
+      if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, parti ? retour : Infinity, dt)) {
         const { x, y, z, cap, etat, choc, seReleve } = mannequin
         jeu.signaler({ nom: 'mannequin écrasé', x, y, z, cap, mur: etat !== 'écrasé', choc, sonne: seReleve })
       }
       if (mannequin.ouvre) jeu.signaler({ nom: 'mannequin ouvert', x: mannequin.x, y: mannequin.y + TORSE, z: mannequin.z })
-    })
+    }
     // Sa lame peut en ouvrir plusieurs au même instant : un seul coup de grâce.
     const ouvert = this.mannequins.find(({ ouvre }) => ouvre)
     if (ouvert) this.achever(jeu, ouvert, ouvert.arret)
     this.ondes.avancer(jeu, dt)
     this.bousculer(jeu)
-    this.ecarter()
+    this.ecarter(eveilles)
     this.menace.avancer(jeu, dt)
   }
 
@@ -242,9 +255,9 @@ export class Combat {
   }
 
   /** Deux mannequins debout ne se tiennent pas au même endroit : ils se poussent, chacun de la moitié. */
-  private ecarter(): void {
-    this.mannequins.forEach((un, n) => {
-      for (const autre of this.mannequins.slice(n + 1)) {
+  private ecarter(debout: Mannequin[]): void {
+    debout.forEach((un, n) => {
+      for (const autre of debout.slice(n + 1)) {
         const [ex, ez] = [autre.x - un.x, autre.z - un.z]
         const loin = Math.hypot(ex, ez)
         if (loin >= ENTRE_EUX || loin < 0.01 || !un.surSesPieds || !autre.surSesPieds) continue

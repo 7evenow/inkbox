@@ -276,8 +276,8 @@ export class Rendu {
     }
   }
 
-  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher. */
-  habiter(perso: Perso): (visible: boolean) => void {
+  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou l'alléger quand il est loin. */
+  habiter(perso: Perso): (visible: boolean, leger?: boolean) => void {
     const { fondu } = perso
     const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
     const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
@@ -301,8 +301,9 @@ export class Rendu {
     this.scene.add(pleins, motifs)
     this.sceneEncre.add(trace)
     this.scenePerso.add(projete)
-    return (visible) => {
+    return (visible, leger = false) => {
       for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
+      for (const objet of [pleins, trace, projete]) objet.geometry = leger ? perso.legers : perso.pleins
     }
   }
 }

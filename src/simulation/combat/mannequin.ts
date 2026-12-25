@@ -1,5 +1,5 @@
 import { angleCourt, borner, enRadians } from '../../commun/maths'
-import type { Place } from '../../ville/elements'
+import type { Mannequin as SaPlace } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Mur, Terrain } from '../terrain'
 import type { Effet, Reaction, Vol } from './coups'
@@ -43,6 +43,8 @@ const SAISI = 0.6
 const TRANCHE = 0.52
 const S_OUVRE: Effet = { genre: 'projette', plie: false, pousse: -1.4, monte: 6, vol: 'vrille' }
 const SILENCE = 0.16
+/** Plus loin que ça de sa place, il est égaré. En mètres. */
+const EGARE = 1.5
 /** Fauché, il touche le sol après ce temps. Plaqué contre un mur, il y glisse pendant ce temps, à cette vitesse au plus. */
 export const FAUCHE = 0.46
 export const PLAQUE = 1
@@ -178,7 +180,7 @@ export class Mannequin {
   private elanX = 0
   private elanZ = 0
 
-  constructor(private readonly depart: Place) {
+  constructor(readonly depart: SaPlace) {
     this.revenir()
   }
 
@@ -271,6 +273,12 @@ export class Mannequin {
   renoncer(): void {
     this.trompe = this.perdu = false
     if (this.etat === 'attaque') this.passer('garde')
+  }
+
+  /** Poussé loin de sa place, il y retourne quand personne ne regarde. */
+  rentrer(): void {
+    const { x, y, z } = this.depart
+    if (this.etat === 'garde' && Math.hypot(this.x - x, this.y - y, this.z - z) > EGARE) this.revenir()
   }
 
   /** Neuf, à sa place. */
