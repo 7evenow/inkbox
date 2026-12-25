@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 3 h 45.
+Dernière mise à jour : 25 décembre 2026, 15 h 56.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -91,8 +91,15 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 
 ## Ensuite, un par un
 
-1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Gardée, la touche protège (demandé par Théo). Demandé ensuite, et fait, à juger par lui : plusieurs animations de contre bien à elles pour les poings, la lame et les tentacules, comme dans Spider-Man, « sinon ça va être redondant ». Neuf en tout. Puis : les contres ne doivent pas tuer (« on pourrait juste contrer en boucle »), l'autre tombe sur le dos, sonné, et se relève. Et à la place, de vrais finishers sur triangle + rond, avec une petite barre à charger : « des vrais mini-scènes avec la caméra qui se met à un emplacement ». Dans les Spider-Man, le contre n'existe que dans le 2. Plus tard, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
-2. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
-3. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
-4. **Un gros finish par arme** (il aime les finishes). Proposé : environ une seconde.
+1. **Le contre** (demandé par Théo ; codé le 25 décembre, à essayer par lui). Sur sa propre touche, à l'essai : pile dans le jaune, il dévie le coup et enchaîne, différemment selon l'arme. Marteler ne marche pas. Gardée, la touche protège (demandé par Théo). Demandé ensuite, et fait, à juger par lui : plusieurs animations de contre bien à elles pour les poings, la lame et les tentacules, comme dans Spider-Man, « sinon ça va être redondant ». Neuf en tout. Puis : les contres ne doivent pas tuer (« on pourrait juste contrer en boucle »), l'autre tombe sur le dos, sonné, et se relève. Dans les Spider-Man, le contre n'existe que dans le 2. Plus tard, L1 gardé avec un autre bouton : des combinaisons à trouver avec lui.
+2. **Les finishers** (demandés par Théo le 25 décembre à 13 h 28 ; faits, trois par arme, à juger par lui). Triangle + rond, avec une petite barre à charger. Ses règles :
+   - « Presque des mini cinématiques de combat », avec la caméra qui se place, et « des trucs très stylés ».
+   - « Il faut pas d'interruption » : on reste dans le rythme du combat, donc jamais de pose à la fin.
+   - Rapides, explosives, impressionnantes. L'empalement à la lame, « un peu lent, pas très explosif, pas très impressionnant », a été remplacé.
+   - Chaque scène a ses propres gestes, et les poings autant de soin que la lame. Il voit tout de suite quand ce sont « les anciens finishers avec une caméra replacée ».
+   - Jamais le perso qui tourne sur lui-même en donnant des coups de pied : « on dirait qu'il fait l'hélicoptère ».
+   - Il aime la rafale de petits coups de poing (« très stylé »), le smash au sol à pieds joints (« très cool »), et la tempête et l'éclair à la lame.
+   - Le moteur de ces scènes ne sert qu'aux combats, pour l'instant.
+3. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
+4. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
 5. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.
