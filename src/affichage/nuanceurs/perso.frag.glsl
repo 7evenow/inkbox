@@ -17,6 +17,7 @@ const vec3 CORAIL = vec3(1., .42, .26);
 #define REFLET mix(vec3(.4, .31, .66), CORAIL, uMenace)  // plus vif : deux silhouettes noires l'une devant l'autre se distinguent
 #else
 const vec3 REFLET = vec3(.24, .19, .36);
+uniform float uPossede;  // 0 : comme d'habitude, 1 : dans son territoire
 #endif
 
 void main() {
@@ -61,6 +62,18 @@ void main() {
     if (abs(filetFixe(q) - .5) < .024 * trait) teinte = vec3(.98, .97, .95);
     else if (abs(filetFixe(q * vec3(1.6, 1., 1.6) + 31.) - .56) < .02 * trait) teinte = FILET;
   }
+#ifndef MANNEQUIN
+  if (uPossede > .5) {
+    // Dans son territoire, tout s'inverse : de la lumière, où coulent des coups de pinceau noirs, et des yeux d'encre.
+    vec3 q = vMembre.xyz * vec3(5.4, 1.7, 5.4) - vec3(0., uCoule * 2.4, 0.);
+    q.xz += (vec2(filetFixe(q + 3.), filetFixe(q + 11.)) - .5) * 1.6;
+    float vide = filetFixe(vMembre.xyz * vec3(6., 3., 6.) + 17.);
+    teinte = mix(vec3(.74, .65, .99), PAPIER, soleil);
+    if (abs(filetFixe(q * vec3(1.5, 1., 1.5) + 31.) - .55) < .04 * vide) teinte = VIOLET;
+    if (abs(filetFixe(q) - .5) < .09 * vide * vide) teinte = NOIR;
+    if (vMatiere == YEUX) teinte = vec3(.3, .1, .8);
+  }
+#endif
   vec3 encre = NOIR;
   if (uLiquide > 0.) {
     vec3 q = vMembre.xyz * vec3(4.6, 1.9, 4.6) + vec3(0., uCoule * 2.2, 0.);

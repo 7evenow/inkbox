@@ -20,8 +20,8 @@ export class Fibres {
   private readonly parFibre: number
   private readonly autour: readonly (readonly [number, number])[]
 
-  /** `anneaux` : points le long de chaque fibre. `coeur` : les violettes. `cotes` : points autour, plus nombreux si elles sont grosses. */
-  constructor(rendu: Rendu, private readonly nombre: number, private readonly anneaux: number, coeur: (fibre: number) => boolean, private readonly cotes = COTES) {
+  /** `anneaux` : points le long de chaque fibre. `coeur` : les violettes, ou les claires, presque blanches. `cotes` : points autour, plus nombreux si elles sont grosses. */
+  constructor(rendu: Rendu, private readonly nombre: number, private readonly anneaux: number, coeur: (fibre: number) => boolean | 'claire', private readonly cotes = COTES) {
     this.parFibre = anneaux * cotes
     this.autour = Array.from({ length: cotes }, (_, c) => [Math.cos((c / cotes) * Math.PI * 2), Math.sin((c / cotes) * Math.PI * 2)] as const)
     const sommets = nombre * this.parFibre
@@ -31,7 +31,7 @@ export class Fibres {
     const brins = new Float32Array(sommets * 3)
     for (let i = 0; i < sommets; i++) {
       const fibre = Math.floor(i / this.parFibre)
-      brins.set([fibre, (i % cotes) / cotes, coeur(fibre) ? 1 : 0], i * 3)
+      brins.set([fibre, (i % cotes) / cotes, { true: 1, false: 0, claire: 2 }[`${coeur(fibre)}`]], i * 3)
     }
     this.forme.setAttribute('position', attributVif(this.positions, 3))
     this.forme.setAttribute('normal', attributVif(this.normales, 3))

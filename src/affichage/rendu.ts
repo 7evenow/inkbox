@@ -279,7 +279,7 @@ export class Rendu {
   /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou l'alléger quand il est loin. */
   habiter(perso: Perso): (visible: boolean, leger?: boolean) => void {
     const { fondu } = perso
-    const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
+    const defines = { MATIERES: NOMBRE_TEINTES, YEUX: TEINTE_DES_YEUX, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
     const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
     const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, { defines, side: THREE.DoubleSide })
     // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.

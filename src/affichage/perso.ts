@@ -54,6 +54,8 @@ const fondu = () => ({
   /** La même, sur ses jambes : jusqu'à quelle hauteur, depuis la semelle. Et le sol sous lequel rien ne se voit, quand elles ont éclaté. */
   uJambes: { value: SANS_ENCRE },
   uSol: { value: -1e6 },
+  /** Dans son territoire, son encre à lui s'illumine : de 0 à 1. */
+  uPossede: { value: 0 },
   /** Un mannequin se prépare à frapper, de 0 à 1 : son encre rougit. */
   uMenace: { value: 0 },
   /** Coupé en deux : ce qui est derrière ce plan ne se voit pas. Tout à zéro, il est entier. */
@@ -107,6 +109,8 @@ export class Perso {
   /** Ce qui le fait fondre dans l'encre. Le perso du joueur et ses effets partagent les mêmes valeurs. */
   readonly fondu: ReturnType<typeof fondu>
   private enEncre = false
+  /** Son territoire le transforme. */
+  private possede = false
 
   private constructor(
     readonly modele: THREE.Object3D,
@@ -172,11 +176,18 @@ export class Perso {
     this.habiller({})
   }
 
+  /** Dans son territoire, il a aussi sa forme transformée. */
+  posseder(possede: boolean): void {
+    if (possede === this.possede) return
+    this.possede = possede
+    this.habiller({})
+  }
+
   /** Change de forme : seules les pièces de la tenue demandée restent visibles. */
   habiller(tenue: Partial<Tenue>): void {
     Object.assign(this.tenue, tenue)
     const { noir, capuche } = this.tenue
-    const actives = new Set([noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
+    const actives = new Set([noir || this.enEncre || this.possede ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
     const pleins = visibles.filter((piece) => !piece.motif)
     remplir(this.pleins, pleins)
