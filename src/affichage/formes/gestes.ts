@@ -184,19 +184,6 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 0.68, long: 1.8, raide: 17, plie: 0, crochet: 0.6, poids: 0.1, tourne: 60, tourneBout: 80 },
     { quand: 1 },
   ]),
-  // Coup spécial : l'un part devant, s'accroche au suivant et le tire. L'autre fauche au passage. Puis l'inverse.
-  'Elan droit': { G: grappin(), D: [{ quand: 0 }, { quand: 0.2, ...ARME }, ...claque(0.4, -1), { quand: 1 }] },
-  'Elan gauche': { D: grappin(), G: [{ quand: 0 }, { quand: 0.2, ...ARME }, ...claque(0.4, 1), { quand: 1 }] },
-  'Elan final': deuxBras([
-    { quand: 0 },
-    { quand: 0.14, long: 1.8, raide: 28, plie: 0, crochet: 0.5, poids: 0, leve: 118, leveBout: 170 },
-    { quand: 0.26, long: 2.3, raide: 32, plie: 0, crochet: 0.2, poids: 0, front: 0.35, leve: 110, leveBout: 170 },
-    { quand: 0.31, long: 0.4, atteint: 0.9, raide: 36, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: 54, leveBout: 96 },
-    { quand: 0.34, long: 0.6, atteint: 1, raide: 38, plie: 0, crochet: 0, poids: 0.6, front: 1, leve: -20, leveBout: -26 },
-    { quand: 0.5, long: 0.5, atteint: 1, raide: 16, plie: 0, crochet: 0, poids: 1, front: 0.4, leve: -26, leveBout: -24, gerbe: 0.5 },
-    { quand: 0.7, long: 2.1, raide: 13, plie: 0, crochet: 0.5, poids: 0.6 },
-    { quand: 1 },
-  ]),
   // En chute : dressés au-dessus de lui pendant tout le plongeon, puis ils s'abattent de tout leur long.
   'Chute massue': deuxBras([
     { quand: 0 },
@@ -225,6 +212,7 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
   // Jetés au ciel, puis plantés dans le sol devant lui : ce qui en ressort sous l'autre est dans `pieux.ts`.
   Pieux: plongent(0.3, 0.52),
   Couronne: plongent(0.4, 0.62),
+  'Flaque tentacules': plongent(0.32, 0.56),
   // Le droit part comme un harpon, s'enroule, et le ramène d'un coup sec. Il le lâche juste avant la ruade.
   Harpon: {
     D: [
@@ -421,19 +409,6 @@ function claque(touche: number, cote: 1 | -1): readonly Pose[] {
     balaie(0.15, -100, -116, { long: 2.6, raide: 15, crochet: 0.2, poids: 0.2 }),
     balaie(0.32, -100, -116, { long: 2, raide: 14, crochet: 0.6, poids: 0.35 }),
     balaie(0.5, 0, 0, { long: 1.4, raide: 18, plie: 0.3, crochet: 1.8, poids: 0.4 }),
-  ]
-}
-
-/** Il s'accroche au suivant et se tend, puis le lâche quand l'autre bras frappe. */
-function grappin(): readonly Pose[] {
-  return [
-    { quand: 0 },
-    { quand: 0.08, long: 0, atteint: 0.7, raide: 46, plie: 0, crochet: 0, poids: 0, front: 0.7 },
-    { quand: 0.13, long: 0.1, atteint: 1, raide: 40, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1, enroule: 0.6 },
-    { quand: 0.34, long: 0.1, atteint: 1, raide: 26, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1, enroule: 0.6 },
-    { quand: 0.46, long: 1.7, raide: 16, plie: 0, crochet: 0.6, poids: 0.1, gerbe: 0.4 },
-    { quand: 0.62, ...ARME },
-    { quand: 1 },
   ]
 }
 

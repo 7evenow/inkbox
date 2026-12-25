@@ -19,6 +19,7 @@ import animations_elans  # noqa: E402
 import animations_esquive  # noqa: E402
 import animations_finishers  # noqa: E402
 import animations_formes  # noqa: E402
+import animations_flaque  # noqa: E402
 import animations_fouet  # noqa: E402
 import animations_garde  # noqa: E402
 import animations_lame  # noqa: E402
@@ -29,7 +30,6 @@ import animations_poings  # noqa: E402
 import animations_pouvoirs  # noqa: E402
 import animations_reactions  # noqa: E402
 import animations_ripostes  # noqa: E402
-import animations_speciaux  # noqa: E402
 import animations_tentacules  # noqa: E402
 import construire_perso  # noqa: E402
 
@@ -48,7 +48,7 @@ animations_garde.installer(animations)
 animations_ripostes.installer(animations)
 animations_fouet.installer(animations)
 animations_elans.installer(animations)
-animations_speciaux.installer(animations)
+animations_flaque.installer(animations)
 animations_finishers.installer(animations)
 animations_tentacules.installer(animations)
 animations_lourds.installer(animations)

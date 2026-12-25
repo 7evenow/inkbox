@@ -6,13 +6,13 @@ import { type Coup, type Effet, SUITES } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
+import { aDeLEncre, Flaque } from './flaque'
 import { Finisher } from './finisher'
 import { type Forme, Formes } from './formes'
 import { type Garde, sansGarde } from './garde'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
 import { Ondes } from './ondes'
-import { aDeLEncre, lacherLesFiges, type Traversee } from './traversee'
 
 /** Un appui trop tôt attend la fin de ces mouvements. Dans un autre, il attend au plus ce temps-là, en secondes. */
 const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaisser', 'attraper']
@@ -103,9 +103,9 @@ export class Combat {
   seCouvre = false
   /** Il vient de dévier un coup, ou son fouet l'emporte : le sien est déjà choisi, et sur qui. */
   riposte: { coup: Coup; lui: Mannequin } | null = null
-  /** La touche de la garde tenue avec celle du coup : il en veut un spécial. Et celui qu'il est en train de faire. */
+  /** La touche de la garde tenue avec celle du coup : il se sert de l'encre au sol. */
   special = false
-  traversee: Traversee | null = null
+  readonly flaque = new Flaque()
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
@@ -172,23 +172,16 @@ export class Combat {
   }
 
   private demanderSpecial(jeu: Jeu): boolean {
-    this.special = this.traversee === null && aDeLEncre(jeu)
+    this.special = aDeLEncre(jeu)
     if (!this.special) jeu.signaler({ nom: 'à sec' })
     return this.special
   }
 
-  /** Il passe à autre chose avant la fin : ceux qu'il a figés partent quand même. */
-  finirLaTraversee(jeu: Jeu): void {
-    if (this.traversee === null || this.traversee.enchaine) return
-    lacherLesFiges(jeu)
-    this.traversee = null
-  }
-
   demander(jeu: Jeu, attaque: Attaque): void {
-    // Pendant qu'il traverse le groupe, il garde ce qu'il a en main. Pendant un contre, sa garde est encore pressée : ce n'est qu'un coup.
-    if (this.traversee === null) this.attaque = attaque
+    this.attaque = attaque
     this.special = false
-    if ((jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) && this.traversee === null && jeu.mouvement !== 'contre') this.demanderSpecial(jeu)
+    // Pendant un contre, sa garde est encore pressée : ce n'est qu'un coup.
+    if ((jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) && jeu.mouvement !== 'contre') this.demanderSpecial(jeu)
     this.demande = PATIENCE
     this.depuisAppui = 0
   }
@@ -202,7 +195,7 @@ export class Combat {
     this.enchainement.revenir()
     this.riposte = null
     this.special = false
-    this.traversee = null
+    this.flaque.revenir()
     this.frappe = sansFrappe()
     this.prise = null
     this.vols = 0
@@ -232,6 +225,7 @@ export class Combat {
     this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
     this.formes.avancer(jeu, frappe, dt)
     if (jeu.corps.auSol) this.repose = true
+    this.flaque.avancer(jeu, dt)
     const { retour } = jeu.reglages.combat
     const eveilles: Mannequin[] = []
     for (const mannequin of this.mannequins) {

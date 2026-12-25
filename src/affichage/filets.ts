@@ -4,8 +4,8 @@ import type { Matiere } from '../ville/elements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
 
-/** Dashs dont l'encre se voit en même temps. Un coup spécial en enchaîne plusieurs. */
-const DASHS = 5
+/** Dashs dont l'encre se voit en même temps. */
+const DASHS = 3
 /** Filets par dash, et leur finesse : anneaux dans la longueur, points par anneau. */
 const FILETS = 18
 const ANNEAUX = 11

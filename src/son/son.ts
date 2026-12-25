@@ -1,8 +1,8 @@
 import type { Vue } from '../affichage/vue'
 import { palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
-import { TOUS_SPECIAUX } from '../simulation/combat/coups-speciaux'
 import { TOUS_ELANCES } from '../simulation/combat/coups-elances'
+import { TOUS_DE_LA_FLAQUE } from '../simulation/combat/coups-flaque'
 import { TOUS_AU_FOUET } from '../simulation/combat/coups-au-fouet'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { SCENES } from '../simulation/combat/finisher'
@@ -22,11 +22,11 @@ const METAL = { barre: [610, 1530], poteau: [330, 905], gouttiere: [870, 2140] }
 const enScene = (forme: Forme): readonly { nom: string }[] => SCENES[forme].flatMap(({ elan, moi }) => [elan.geste, ...moi.gestes].map(([, nom]) => ({ nom })))
 
 /** Ces coups brassent plus d'air. */
-const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final envol', 'Final comete', 'Final traine', ...[...TOUTES_LES_RIPOSTES, ...TOUS_AU_FOUET, ...TOUS_ELANCES, ...TOUS_SPECIAUX, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
+const GRANDS_GESTES: readonly string[] = ['Pied', 'Haut', 'Talon', 'Roue', 'Boulet', 'Tornade', 'Air fleche', 'Air helice', 'Air talon', 'Retourne', 'Salto marteau', 'Balayage', 'Appui', 'Lasso', 'Marteau', 'Lame vrille', 'Lame remonte', 'Lame fendoir', 'Lame eclair', 'Lame moisson', 'Lame guillotine', 'Lame croissant', 'Lame geyser', 'Lame air roue', 'Lame plongeon', 'Attrape', 'Toupie', 'Massue', 'Claque', 'Couronne', 'Harpon', 'Echasses', 'Soleil', 'Paume', 'Fronde', 'Cyclone', 'Final dragon', 'Final envol', 'Final comete', 'Final traine', ...[...TOUTES_LES_RIPOSTES, ...TOUS_AU_FOUET, ...TOUS_ELANCES, ...TOUS_DE_LA_FLAQUE, ...enScene('lame'), ...enScene('tentacules')].map(({ nom }) => nom)]
 /** Ceux-là crèvent le sol. */
 const SOUS_LE_SOL: readonly string[] = ['Pieux', 'Couronne']
-const A_LA_LAME: readonly string[] = ['Fouet lame', 'Chute lame', 'Lame trait', ...[...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)]
-const AU_TENTACULE: readonly string[] = ['Chute massue', 'Elan droit', 'Elan gauche', 'Elan final', ...[...TOUS_AUX_TENTACULES, ...RIPOSTES.tentacules, ...enScene('tentacules')].map(({ nom }) => nom)]
+const A_LA_LAME: readonly string[] = ['Fouet lame', 'Flaque lame', 'Chute lame', ...[...TOUS_A_LA_LAME, ...RIPOSTES.lame, ...enScene('lame')].map(({ nom }) => nom)]
+const AU_TENTACULE: readonly string[] = ['Chute massue', 'Flaque tentacules', ...[...TOUS_AUX_TENTACULES, ...RIPOSTES.tentacules, ...enScene('tentacules')].map(({ nom }) => nom)]
 
 const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(rang, GAMME.length - 1)]! / 12)
 
@@ -301,14 +301,22 @@ export class Son {
         atelier.note({ de: 150, vers: 38, duree: 0.22, force: 0.5 })
         atelier.souffle({ de: 2400, vers: 500, duree: 0.2, force: 0.8, finesse: 0.7 })
         break
-      case 'bond':
-        // Il file : un souffle court, plus aigu quand il n'est qu'un trait.
-        atelier.souffle({ de: evenement.encre ? 900 : 500, vers: evenement.encre ? 3600 : 1900, duree: 0.12, force: 0.5, finesse: 1.1 })
-        break
       case 'sol écrasé':
         // Le sol encaisse tout son poids : un coup sourd, puis la vague qui s'en va.
         atelier.note({ de: 130, vers: 28, duree: 0.34, force: 0.7 })
         atelier.souffle({ de: 2600, vers: 260, duree: 0.42, force: 0.9, finesse: 0.6 })
+        break
+      case 'flaque':
+        // Un seau d'encre renversé : la claque de ses mains, puis tout qui coule autour de lui.
+        atelier.note({ de: 150, vers: 40, duree: 0.24, force: 0.55 })
+        atelier.souffle({ de: 900, vers: 220, duree: 0.55, force: 0.7, finesse: 1.4 })
+        atelier.souffle({ de: 2400, vers: 700, duree: 0.3, force: 0.3, finesse: 2 })
+        break
+      case 'jaillit':
+        // L'encre crève : un remous qui monte, puis l'arme.
+        atelier.note({ de: 60, vers: 190, duree: 0.2, force: 0.6 })
+        atelier.souffle({ de: 300, vers: 2600, duree: 0.26, force: 0.8, finesse: 1.2 })
+        if (evenement.forme === 'lame') atelier.souffle({ de: 5200, vers: 7600, duree: 0.2, force: 0.35, finesse: 5 })
         break
       case 'mannequin écrasé':
         // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.

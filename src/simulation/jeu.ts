@@ -116,8 +116,9 @@ export type Evenement =
   | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
   /** Sa lame tombe, sans personne dessous. */
   | { nom: 'sol fendu' }
-  /** Coup spécial : il file sur le suivant. `encre` : il n'est plus qu'un trait. */
-  | { nom: 'bond'; encre: boolean; coup: NomDeCoup }
+  /** Son encre s'étale au sol, autour de lui. Puis son arme en sort, sous quelqu'un. */
+  | { nom: 'flaque'; x: number; y: number; z: number }
+  | { nom: 'jaillit'; forme: Forme; x: number; y: number; z: number }
   /** Il s'est laissé tomber : le sol éclate sous lui, et tout le monde vole jusqu'à cette distance. */
   | { nom: 'sol écrasé'; coup: NomDeCoup; x: number; y: number; z: number; rayon: number }
   /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
@@ -236,7 +237,7 @@ export class Jeu {
 
   /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
   get intouchable(): boolean {
-    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null || this.combat.traversee !== null
+    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */

@@ -7,6 +7,7 @@ import { type Garde, sansGarde } from '../simulation/combat/garde'
 import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
 import type { Forme } from '../simulation/combat/formes'
 import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
+import type { Flaque, Jet } from '../simulation/combat/flaque'
 import type { Onde } from '../simulation/combat/ondes'
 import type { Jeu } from '../simulation/jeu'
 import { vaCasser } from '../simulation/mouvements/jambes'
@@ -140,8 +141,6 @@ export class Vue {
   /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
   trait: Readonly<Trait> = sansTrait()
   faitDuTrait = 0
-  /** Coup spécial : il n'est plus qu'un trait d'encre, d'un ennemi à l'autre. */
-  enBond = false
   /** Son fouet, tant qu'il l'emmène quelque part, et ce qu'il attraperait d'ici : un mannequin, sinon un bord. */
   fouet: Readonly<Fouet> = sansFouet()
   vise: { x: number; y: number; z: number } | null = null
@@ -151,6 +150,10 @@ export class Vue {
   frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
   /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
   ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
+  /** Son encre au sol, ce qui en sort et sous qui, et ceux qu'elle retient par les pieds. */
+  flaque: Flaque | null = null
+  jets: readonly { jet: Jet; lui: VueDeMannequin }[] = []
+  retenus: readonly VueDeMannequin[] = []
   /** L'arme sortie, ou lui-même. */
   forme: Forme = 'normale'
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
@@ -259,7 +262,7 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, traversee, prise, esquive, contre, garde, menace, formes, ondes, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, flaque, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
@@ -271,8 +274,10 @@ export class Vue {
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
     this.forme = formes.actuelle
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
+    this.flaque = flaque
+    this.jets = flaque.jets.map((jet) => ({ jet, lui: this.mannequins[mannequins.indexOf(jet.lui)]! }))
+    this.retenus = this.mannequins.filter((_, n) => mannequins[n]!.retenu)
     const { coup, cible, touche, distance, retenu, charge, lie } = frappe
-    this.enBond = traversee !== null && coup.bond?.encre === true && !touche && this.trait.fait > 0 && this.trait.longueur > 0.8
     // Dans une scène, ses gestes commencent en chemin.
     const place = melanger(frappe === this.avantFrappe ? this.avantPlace : duo ? frappe.place : 0, frappe.place, part)
     this.scene = duo && { temps: melanger(this.avantScene, duo.temps, part), y: duo.y, penche: duo.penche, roulis: duo.roulis }

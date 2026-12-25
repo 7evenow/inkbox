@@ -4,6 +4,7 @@ import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
 import { Metamorphose } from './affichage/formes/metamorphose'
+import { EncreAuSol } from './affichage/flaque'
 import { EffetDeLEsquive } from './affichage/esquive'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
@@ -50,6 +51,7 @@ export class Partie {
   readonly coups: EffetDesCoups
   readonly esquive: EffetDeLEsquive
   readonly signe: Signe
+  readonly encreAuSol: EncreAuSol
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
   readonly grace = new CoupDeGrace()
@@ -86,6 +88,7 @@ export class Partie {
     this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes, this.metamorphose)
     this.esquive = new EffetDeLEsquive(this.rendu, perso, this.gouttes)
     this.signe = new Signe(this.rendu, perso)
+    this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -96,7 +99,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
     grace.avancer(reglages, camera, dt)
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
@@ -141,6 +144,7 @@ export class Partie {
       jets.reagir(evenement)
       metamorphose.reagir(evenement)
       coups.reagir(evenement, vue, camera)
+      encreAuSol.reagir(evenement, camera)
       mannequins.reagir(evenement)
       grace.reagir(evenement)
       scene.reagir(evenement, vue)
@@ -164,6 +168,7 @@ export class Partie {
     coups.avancer(vue, camera.oeil, dtJeu, grace.dessine ? dt : dtJeu)
     esquive.avancer(vue, dtJeu)
     signe.avancer(vue, camera.oeil, dtJeu)
+    encreAuSol.avancer(vue, dtJeu)
     manches.avancer(dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {

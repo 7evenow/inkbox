@@ -21,7 +21,6 @@ const ANGLES: Partial<Record<NomDeCoup, readonly number[]>> = {
   'Lame ruee': [90],
   'Fouet lame': [140],
   'Chute lame': [-90],
-  'Lame trait': [6],
   'Lame fendoir': [-92],
   'Lame eclair': [4, -32],
   'Lame moisson': [180],
