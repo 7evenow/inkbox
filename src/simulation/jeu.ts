@@ -74,6 +74,8 @@ export type Evenement =
   | { nom: 'course d’encre'; genre: 'départ' | 'mur' | 'envol' | 'fin' }
   /** Son fouet s'accroche à un bord, puis se détache. Ou bien il ne trouve rien à sa portée. */
   | { nom: 'fouet'; genre: GenreDeGrappin }
+  /** Dans un combat, il en attire un : il l'arrache de là, puis l'autre arrive devant lui. Il va dans cette direction. `auSol` : ses pieds y touchent le sol. */
+  | { nom: 'attiré'; genre: 'arraché' | 'arrivé'; auSol: boolean; x: number; y: number; z: number; dx: number; dz: number }
   /** E gardé : il tend encore, cran après cran. `force` : de 0 à 1. */
   | { nom: 'fouet tendu'; force: number }
   /** Son fouet l'envoie vers le bord. `force` : de 0 à 1, combien il l'a tendu en plus. `duSol` : il avait les pieds par terre. */

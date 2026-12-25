@@ -267,7 +267,7 @@ export class Camera {
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
     const dashe = vue.mouvement === 'dash'
     // Tant qu'il tend son fouet, ou retient un coup lourd, l'image se resserre. Elle s'ouvre quand il part.
-    const tendu = vue.mouvement === 'fouet' ? vue.fouet.charge : retient ? Math.min(1, vue.frappe.charge) : 0
+    const tendu = vue.mouvement === 'fouet' || vue.mouvement === 'attraper' ? vue.fouet.charge : retient ? Math.min(1, vue.frappe.charge) : 0
     const lache = vue.mouvement === 'coup' && !retient && vue.frappe.charge >= 1 && !vue.frappe.touche
     this.coup = lisser(this.coup, dashe ? 1 : lache ? COUP_LOURD : vue.liquide ? COUP_DE_L_ENCRE : vue.mouvement === 'rail' ? COUP_DU_RAIL : -tendu, dashe || lache ? 24 : 6, dt)
     this.oeil.fov = this.champ + COUP_DU_DASH * this.coup - RESSERRE * pres

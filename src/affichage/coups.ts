@@ -226,6 +226,17 @@ export class EffetDesCoups {
         this.choc = evenement
         camera.secouer(evenement.fort ? 1 : 0.4)
         break
+      case 'attiré': {
+        // Il décolle : un peu de son encre reste sur place, à ses pieds.
+        const { genre, dx, dz } = evenement
+        if (genre === 'arraché') {
+          OU.set(evenement.x - dx * 0.2, evenement.y + 0.25, evenement.z - dz * 0.2)
+          this.jaillir(OU, SENS.set(-dx, 0.35, -dz), 0.32, 0.2)
+          this.gouttes.eclater([OU.x, OU.y, OU.z], [-dx, 0.4, -dz], 4, 9, evenement.y)
+        }
+        camera.secouer(genre === 'arraché' ? 0.6 : 0.5)
+        break
+      }
       case 'sol fendu':
         this.fendu = true
         camera.secouer(1)

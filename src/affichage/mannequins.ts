@@ -45,6 +45,7 @@ const GESTES: Readonly<Record<string, number>> = {
   'Air plie': CHOC,
   Souleve: 0.08,
   Emporte: 0.06,
+  Ramene: 0.07,
   Ecrase: 0.06,
   Roule: 0.08,
   'Sonne au sol': 0.25,
@@ -205,6 +206,7 @@ export class Mannequins {
     else if (nom === 'Bloque touche') piste.place = Math.min(1, mannequin.depuisPare / PARE)
     else if (etat === 'ouvert') piste.place = Math.min(1, depuis / OUVERT)
     else if (etat === 'saisi') piste.place = PLIE
+    else if (nom === 'Ramene') piste.place = mannequin.placeDuGeste
     else if (nom === 'Fauche') piste.place = Math.min(1, depuis / FAUCHE)
     else if (nom === 'Plaque') piste.place = etat === 'défait' ? 1 : Math.min(1, depuis / PLAQUE)
     else if ((etat === 'scène' && nom !== 'Garde') || mannequin.coupe || mannequin.enPlace) piste.place = mannequin.placeDuGeste
@@ -243,7 +245,7 @@ function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, con
     case 'projeté':
       return enVol
     case 'tenu':
-      return 'Emporte'
+      return geste
     case 'relève':
       return 'Se releve'
     case 'écrasé':

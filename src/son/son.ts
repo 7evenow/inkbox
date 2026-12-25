@@ -313,6 +313,18 @@ export class Son {
           atelier.note({ de: 120, vers: 250, duree: 0.13, force: 0.2, onde: 'triangle', retard: 0.08 })
         } else if (evenement.genre === 'ratée') atelier.souffle({ de: 900, vers: 2600, duree: 0.1, force: 0.4, finesse: 0.9 })
         break
+      case 'attiré':
+        if (evenement.genre === 'arraché') {
+          // L'encre se tend et grince, il tire de tout son poids, et l'autre décolle.
+          atelier.note({ de: 90, vers: 300, duree: 0.13, force: 0.3, onde: 'triangle' })
+          atelier.note({ de: 150, vers: 60, duree: 0.2, force: 0.4 })
+          atelier.souffle({ de: 380, vers: 1900, duree: 0.34, force: 0.8, finesse: 0.7, retard: 0.03 })
+        } else {
+          // Ses pieds retapent le sol, lourdement.
+          atelier.note({ de: 120, vers: 40, duree: 0.16, force: 0.42 })
+          atelier.souffle({ de: 900, vers: 260, duree: 0.12, force: 0.5, finesse: 0.7 })
+        }
+        break
       case 'catapulte': {
         // L'élastique lâche : une note qui rebondit, et l'air qui file. Plus il était tendu, plus ça tape.
         const { force } = evenement

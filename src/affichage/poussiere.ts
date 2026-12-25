@@ -114,6 +114,11 @@ export class Poussiere {
       case 'mannequin écrasé':
         if (evenement.sonne && !evenement.mur) this.couronne(evenement, 7, 2.2, 0.15, 0.4)
         break
+      case 'attiré':
+        // Ses talons raclent en partant, et il retombe de tout son poids.
+        if (evenement.auSol) this.couronne(evenement, evenement.genre === 'arraché' ? 6 : 8, evenement.genre === 'arraché' ? 1.8 : 2.4, 0.15, 0.4)
+        if (evenement.genre === 'arraché' && vue.auSol) this.couronne(vue, 5, 1.4, 0.12, 0.34)
+        break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
     }

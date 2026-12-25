@@ -65,6 +65,25 @@ describe('le fouet dans un combat', () => {
     expect(taper(robot, 1).touches).toEqual(['Gauche'])
   })
 
+  it('il pèse : il s’ébranle à peine avant le coup de reins, puis vient de plus en plus vite', () => {
+    const robot = calme([[8]])
+    robot.jeu.ordres.fouetGarde = true
+    robot.jeu.demanderFouet()
+    const attire = () => robot.jeu.relever().some((vu) => vu.nom === 'attiré' && vu.genre === 'arraché')
+    const avant = robot.jusqua(attire, 1)
+    expect(avant).toBeGreaterThan(0.3)
+    expect(avant).toBeLessThan(0.45)
+    expect(8 - seul(robot).z).toBeGreaterThan(0.1)
+    expect(8 - seul(robot).z).toBeLessThan(0.5)
+    const debut = seul(robot).z
+    robot.jouer(0.08)
+    const milieu = seul(robot).z
+    robot.jouer(0.08)
+    expect(milieu - seul(robot).z).toBeGreaterThan(2 * (debut - milieu))
+    robot.jusqua(() => robot.jeu.mouvement !== 'attraper', 1)
+    expect(seul(robot).z).toBeCloseTo(1.35, 1)
+  })
+
   it('en combat, ils passent avant le décor, même loin du centre de l’image', () => {
     for (const regard of [-0.9, -0.5, 0, 0.5, 0.9]) {
       const robot = enPleinCombat(calme([[10]], IMMEUBLE))

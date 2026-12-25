@@ -6,10 +6,12 @@ import { type Animations, cote } from './animations'
 import type { Cote, Mains } from './mains'
 import { CHERCHE, type Vue } from './vue'
 
+/** Il attire quelqu'un : il prend appui, puis donne un coup de reins. */
+const ATTIRE = 'Fouet attire'
 /** Les animations du parkour. Celles qui ont un côté existent aussi en miroir. */
 const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache', 'Propulsion']
 const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Tendre', "Tendre en l'air", 'Catapulte']
-export const DU_PARKOUR = [...SEULES, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
+export const DU_PARKOUR = [...SEULES, ATTIRE, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
 
 /** Plus bas que ça, il enjambe l'obstacle sans y poser la main. */
 const SANS_LA_MAIN = 0.75
@@ -277,6 +279,7 @@ export class GestesDeParkour {
   private tirer({ mouvement, auSol, fouet: { cote: sens, coup, charge, fait } }: Vue): void {
     const nom = mouvement === 'catapulte' ? 'Catapulte' : auSol ? 'Tendre' : "Tendre en l'air"
     this.retombe = sens > 0 ? 'D' : 'G'
+    if (mouvement === 'attraper' && auSol && fait > 0) return void (this.seul(ATTIRE).place = fait)
     this.seul(cote(nom, sens < 0)).place = nom === 'Catapulte' ? fait : nom === 'Tendre' ? melanger(coup * COUP_DE_BRAS, 1, charge) : coup
   }
 
