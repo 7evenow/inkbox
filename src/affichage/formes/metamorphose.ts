@@ -181,7 +181,7 @@ export class Metamorphose {
 
     this.encrer(vue.forme, nom.includes('pousse'))
     this.lueur += dt * LUEUR.vite
-    this.lame.axe = (vue.mouvement === 'coup' && AXES[vue.frappe.nom]) || null
+    this.lame.axe = (['coup', 'finisher'].includes(vue.mouvement) && AXES[vue.frappe.nom]) || null
     this.lame.charge = vue.mouvement === 'coup' ? vue.frappe.charge : 0
     this.gorger(vue, dt)
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
@@ -360,7 +360,7 @@ export class Metamorphose {
 
   private fouetter(vue: Vue, nom: string, place: number, dt: number): void {
     if (this.montree !== 'tentacules') return
-    const cible = vue.mouvement === 'coup' || vue.mouvement === 'écrasement' ? this.viser(vue) : null
+    const cible = ['coup', 'écrasement', 'finisher'].includes(vue.mouvement) ? this.viser(vue) : null
     const sol = this.terrain.sol(vue.x, vue.z, 0.2, vue.y + 0.5)?.hauteur ?? vue.y - 50
     const part = vue.frappe.place < this.avant
     this.avant = cible ? vue.frappe.place : Infinity

@@ -56,6 +56,8 @@ const fondu = () => ({
   uSol: { value: -1e6 },
   /** Un mannequin se prépare à frapper, de 0 à 1 : son encre rougit. */
   uMenace: { value: 0 },
+  /** Coupé en deux : ce qui est derrière ce plan ne se voit pas. Tout à zéro, il est entier. */
+  uCoupe: { value: new THREE.Vector4(0, 0, 0, 0) },
 })
 export const uniformesFondu = fondu()
 export const NOMBRE_TEINTES = NOMS.length
@@ -143,6 +145,16 @@ export class Perso {
     const os = this.squelette.bones.map(({ name }) => modele.getObjectByName(name) as THREE.Bone)
     const pieces = this.pieces.filter(({ nom, motif }) => !motif || nom === YEUX)
     return new Perso(modele, this.animations, this.infos, new THREE.Skeleton(os, this.squelette.boneInverses), pieces, this.sommets, true)
+  }
+
+  /** Prend la pose d'un autre, os par os. */
+  copier(autre: Perso): void {
+    this.squelette.bones.forEach((os, n) => {
+      const modele = autre.squelette.bones[n]!
+      os.position.copy(modele.position)
+      os.quaternion.copy(modele.quaternion)
+      os.scale.copy(modele.scale)
+    })
   }
 
   /** En encre, il prend sa forme transformée, sans changer de tenue. */

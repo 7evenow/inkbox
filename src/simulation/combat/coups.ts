@@ -75,6 +75,7 @@ export type NomDeCoup =
   | 'Riposte ras'
   | 'Final dragon'
   | 'Final voltige'
+  | 'Final comete'
   | 'Final helices'
   | 'Final embroche'
   | 'Final lune'
@@ -101,6 +102,8 @@ export type Effet =
   | { genre: 'projette'; plie: boolean; pousse: number; monte: number; vol?: Vol; releve?: true }
   /** Ses jambes partent : il tombe à plat dos. `releve` : le même. */
   | { genre: 'fauche'; pousse: number; releve?: true }
+  /** Coupé en deux. `angle` : 0 de haut en bas, 90 à plat, vu par le perso, en degrés. Ses moitiés s'écartent à `ecarte` m/s. */
+  | { genre: 'fend'; angle: number; pousse: number; monte: number; ecarte: number }
   /** Tranché net, il se raidit : il ne le sait pas encore. Un instant après, il s'ouvre d'un coup et s'envole. */
   | { genre: 'tranche'; pousse: number }
 

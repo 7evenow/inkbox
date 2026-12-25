@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import { lisser, melanger, palier } from '../commun/maths'
 import type { Reaction, Vol } from '../simulation/combat/coups'
-import { ENCAISSE, FAUCHE, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
+import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/combat/mannequin'
 import type { Evenement } from '../simulation/jeu'
+import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, cote } from './animations'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'
 import { Sillage } from './sillage'
 import type { MiseEnScene } from './scenes'
+import { Moities } from './moities'
 import type { Vue, VueDeMannequin } from './vue'
 
 /** Au-delà de cette distance, on ne les dessine plus, en mètres. */
@@ -89,6 +91,8 @@ interface Corps {
 export class Mannequins {
   private readonly corps: Corps[]
   private readonly rendu: Rendu
+  /** Un seul se fait couper en deux à la fois. */
+  private readonly moities: Moities
   /** Un seul attaque à la fois : un seul trait suffit. */
   private readonly sillage: Sillage
 
@@ -96,6 +100,7 @@ export class Mannequins {
   constructor(rendu: Rendu, perso: Perso, nombre: number) {
     this.rendu = rendu
     this.sillage = new Sillage(rendu)
+    this.moities = new Moities(rendu, perso)
     this.corps = Array.from({ length: nombre }, (_, n) => {
       const jumeau = perso.dedoubler()
       // Il se couche en arrière dans le sens où il est tourné.
@@ -115,12 +120,14 @@ export class Mannequins {
   reagir(evenement: Evenement): void {
     if (evenement.nom !== 'retour') return
     this.sillage.effacer()
+    this.moities.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
   }
 
   /** `scene` : celle d'un finisher, s'il y en a une. Ceux qui boucheraient son image s'effacent. */
   avancer({ x, z, mannequins }: Vue, scene: MiseEnScene, dt: number): void {
     this.rendu.entoure = false
+    if (!mannequins.some(({ coupe }) => coupe)) this.moities.effacer()
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
       const parti = mannequin.etat === 'défait' && mannequin.depuis > SE_DEFAIT
@@ -129,6 +136,7 @@ export class Mannequins {
       if (visible && loin < PROCHE) this.rendu.entoure = true
       corps.montrer(visible)
       if (visible) this.animer(corps, mannequin, dt)
+      if (mannequin.coupe) this.moities.montrer(visible)
     })
     this.tracer(mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1]), dt)
   }
@@ -146,7 +154,7 @@ export class Mannequins {
 
   private animer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
     const { perso, animations } = corps
-    const { x, y, z, cap, etat, depuis, depuisTour, arret, penche } = mannequin
+    const { x, y, z, cap, etat, depuis, depuisTour, arret, penche, roulis, coupe } = mannequin
     corps.temps += dt
     const fige = arret > 0
     this.jouer(corps, mannequin, fige ? 0 : dt)
@@ -156,7 +164,10 @@ export class Mannequins {
     // Un coup de pied lui fait faire un tour complet, vif au départ.
     const tour = depuisTour < UN_TOUR ? 2 * Math.PI * (1 - depuisTour / UN_TOUR) ** 2.2 : 0
     perso.place.position.set(x + Math.cos(cap) * secoue, y, z - Math.sin(cap) * secoue)
-    perso.place.rotation.set(penche, cap + tour, 0)
+    perso.place.rotation.set(penche, cap + tour, -roulis)
+    // Dans une scène, il tourne autour du milieu de son corps. Ailleurs, autour de ses pieds.
+    if (etat === 'scène') perso.place.position.add(MILIEU.set(0, CENTRE, 0)).sub(MILIEU.applyQuaternion(perso.place.quaternion))
+    if (coupe) this.moities.ouvrir(perso, coupe, etat === 'fendu' ? depuis : FENDU + depuis)
     perso.place.updateMatrixWorld(true)
 
     const { uVide, uCoule, uMenace } = perso.fondu
@@ -186,6 +197,7 @@ export class Mannequins {
     else if (etat === 'saisi') piste.place = PLIE
     else if (nom === 'Fauche') piste.place = Math.min(1, depuis / FAUCHE)
     else if (nom === 'Plaque') piste.place = etat === 'défait' ? 1 : Math.min(1, depuis / PLAQUE)
+    else if ((etat === 'scène' && nom !== 'Garde') || mannequin.coupe) piste.place = mannequin.placeDuGeste
     else if (etat === 'relève') piste.place = Math.min(1, depuis / RELEVE)
     else if (etat === 'revient') piste.place = Math.min(1, depuis / REVIENT)
     else if (UNE_FOIS.includes(nom)) piste.place = Math.min(1, piste.place + dt / piste.duree)
@@ -193,9 +205,10 @@ export class Mannequins {
   }
 }
 
-const [BOUT, LONG] = [new THREE.Vector3(), new THREE.Vector3()]
+const [BOUT, LONG, MILIEU] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
 
-function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, seReleve, depuis }: VueDeMannequin): string {
+function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, seReleve, depuis, geste, coupe }: VueDeMannequin): string {
+  if (etat === 'scène' || coupe) return geste
   const enVol = vol ? VOLS[vol] : plie ? 'Emporte' : 'Souleve'
   switch (etat) {
     case 'encaisse':

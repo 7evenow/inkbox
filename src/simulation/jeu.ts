@@ -96,10 +96,13 @@ export type Evenement =
   | { nom: 'finisher prêt' }
   | { nom: 'finisher'; forme: Forme; laquelle: number; dx: number; dz: number }
   | { nom: 'finisher fini' }
+  /** Le temps ralentit un instant : à quelle part de sa vitesse, combien de temps, puis combien il met à en revenir. En secondes. */
+  | { nom: 'ralenti'; lent: number; tient: number; revient: number }
   /** Il en demande un, sans barre pleine ou sans personne à portée. */
   | { nom: 'finisher refusé' }
   /** Il donne un coup, puis le coup touche quelqu'un, dans cette direction. `rang` : la combientième touche d'une rafale. */
-  | { nom: 'coup'; coup: NomDeCoup }
+  /** `regle` : dans une scène, réglée d'avance. */
+  | { nom: 'coup'; coup: NomDeCoup; regle?: true }
   | { nom: 'touché'; coup: NomDeCoup; fort: boolean; rang: number; dx: number; dz: number }
   /** L'autre a paré. `casse` : le coup gardé vient d'ouvrir sa garde. */
   | { nom: 'paré'; coup: NomDeCoup; casse: boolean; dx: number; dz: number }
@@ -349,7 +352,7 @@ export class Jeu {
   /** Un appui pour un finisher. Faux s'il n'a pas pu partir : la touche garde alors son autre rôle. */
   demanderFinisher(): boolean {
     if (!this.combat.finisher.commencer(this)) return false
-    this.lancer(trouver('coup'))
+    this.lancer(trouver('finisher'))
     return true
   }
 

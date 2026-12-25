@@ -58,9 +58,18 @@ export interface VueDeMannequin {
   auSol: boolean
   contreUnMur: boolean
   depuisPare: number
-  /** Tenu par un tentacule, il se couche de cet angle. */
+  /** Tenu par un tentacule, ou dans une scène, il se couche de ces angles : en avant, et à sa gauche. */
   penche: number
+  roulis: number
+  /** Son geste dans une scène, et où il en est, de 0 à 1. */
+  geste: string
+  placeDuGeste: number
+  /** Coupé en deux : vers où part sa première moitié. */
+  coupe: Mannequin['coupe']
 }
+
+/** Un mannequin au pas d'avant. */
+type Avant = Pick<Mannequin, 'x' | 'y' | 'z' | 'cap' | 'penche' | 'roulis' | 'placeDuGeste' | 'depuis'>
 
 /** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
 export interface VueDeCoup {
@@ -151,6 +160,8 @@ export class Vue {
   rail: Readonly<Rail> = sansRail()
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
+  /** Le finisher qu'il joue : son horloge, en secondes, et le sol où il a commencé. De combien le perso y penche, en avant et à sa gauche, en radians. */
+  scene: { temps: number; y: number; penche: number; roulis: number } | null = null
   /** Il court sur un mur, le long ou vers le haut. */
   surUnMur = false
   /** Il court en encre, ou vole sur cet élan. */
@@ -168,7 +179,8 @@ export class Vue {
   private avantFait = 0
   private avantTrait: Readonly<Trait> = this.trait
   private avantFaitDuTrait = 0
-  private avantMannequins: { x: number; y: number; z: number; cap: number }[] = []
+  private avantMannequins: Avant[] = []
+  private avantScene = 0
   private avantPlace = 0
   private avantEsquive: Readonly<Esquive> = this.esquive
   private avantPlaceDEsquive = 1
@@ -188,7 +200,8 @@ export class Vue {
     this.avantFait = trajet.fait
     this.avantTrait = trait
     this.avantFaitDuTrait = trait.fait
-    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap }) => ({ x, y, z, cap }))
+    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap, penche, roulis, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, placeDuGeste, depuis }))
+    this.avantScene = combat.finisher.duo?.temps ?? 0
     this.avantEsquive = combat.esquive
     this.avantPlaceDEsquive = combat.esquive.place
     this.avantContre = combat.contre
@@ -240,7 +253,7 @@ export class Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
@@ -253,7 +266,9 @@ export class Vue {
     this.forme = formes.actuelle
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
     const { coup, cible, touche, distance, retenu, charge, lie } = frappe
-    const place = melanger(frappe === this.avantFrappe ? this.avantPlace : 0, frappe.place, part)
+    // Dans une scène, ses gestes commencent en chemin.
+    const place = melanger(frappe === this.avantFrappe ? this.avantPlace : duo ? frappe.place : 0, frappe.place, part)
+    this.scene = duo && { temps: melanger(this.avantScene, duo.temps, part), y: duo.y, penche: duo.penche, roulis: duo.roulis }
     this.frappe = {
       nom: coup.nom,
       place: lie && place < coup.touche ? melanger(DEJA_ARME * coup.touche, coup.touche, place / coup.touche) : place,
@@ -266,15 +281,19 @@ export class Vue {
     }
   }
 
-  private placerUnMannequin(mannequin: Mannequin, avant: { x: number; y: number; z: number; cap: number }, part: number): VueDeMannequin {
-    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche } = mannequin
+  private placerUnMannequin(mannequin: Mannequin, avant: Avant, part: number): VueDeMannequin {
+    const { x, y, z, cap, etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche, roulis, geste, placeDuGeste, coupe } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       x: melanger(avant.x, x, part),
       y: melanger(avant.y, y, part),
       z: melanger(avant.z, z, part),
       cap: avant.cap + angleCourt(cap - avant.cap) * part,
-      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, penche },
+      penche: melanger(avant.penche, penche, part),
+      roulis: melanger(avant.roulis, roulis, part),
+      // Un nouveau geste vient de commencer : il ne vient pas de l'ancien.
+      placeDuGeste: depuis < avant.depuis ? placeDuGeste : melanger(avant.placeDuGeste, placeDuGeste, part),
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, geste, coupe },
     }
   }
 

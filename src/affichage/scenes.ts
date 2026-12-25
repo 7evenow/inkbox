@@ -13,61 +13,66 @@ interface Plan {
   /** À quelle distance, et à quelle hauteur au-dessus du sol, en mètres. */
   loin: number
   haut: number
-  /** Ce qu'elle regarde : 0 lui, 1 l'autre. Et à quelle hauteur. */
+  /** Ce qu'elle regarde : 0 lui, 1 l'autre. Et à quelle hauteur au-dessus de leurs pieds. */
   vers: number
   vise: number
   champ: number
   /** Penchée de tant de degrés. */
   penche: number
+  /** Ils s'envolent : elle monte avec eux, de cette part de leur hauteur. À 0, elle reste au sol et lève les yeux. */
+  monte: number
+  /** À quelle vivacité elle y va. */
+  vif: number
 }
-const plan = (tour: number, loin: number, haut: number, vers: number, vise: number, champ: number, penche = 0, glisse = 0): Plan => ({ tour, loin, haut, vers, vise, champ, penche, glisse })
-
-/** Un plan par coup, dans l'ordre de `SCENES`, dans `finisher.ts`. Le dernier dure jusqu'à ce qu'il ait fini. */
-const PLANS: Readonly<Record<Forme, readonly (readonly Plan[])[]>> = {
-  normale: [
-    // Tout près de ses poings, puis au ras du sol : le dragon monte dans l'image.
-    [plan(62, 2.5, 1.5, 0.6, 1.25, 50, -6, 14), plan(112, 2.3, 1.1, 0.6, 1.2, 50, 5), plan(98, 4, 0.3, 0.45, 1.55, 62, 8, -14)],
-    // De profil, puis derrière l'autre : il lui passe par-dessus, vers elle.
-    [plan(80, 2.7, 1.5, 0.5, 1.25, 52, -5), plan(104, 3, 0.8, 0.5, 1.3, 54, 4), plan(76, 4.1, 0.55, 0.5, 1.45, 58, -5, 20)],
-    // Elle descend, puis tourne avec ses jambes.
-    [plan(70, 2.3, 1.2, 0.6, 1.2, 50, 5), plan(96, 3, 0.6, 0.5, 1.3, 56, -6), plan(76, 4.3, 1.2, 0.4, 1.2, 58, 5, -18)],
-  ],
-  lame: [
-    // Le long de la lame, puis d'en bas : l'autre au bout, contre le ciel.
-    [plan(56, 2.8, 1.6, 0.6, 1.25, 50, -6, 18), plan(104, 4.3, 0.35, 0.45, 1.45, 60, 6, -8)],
-    [plan(58, 3, 1.4, 0.5, 1.2, 52, -5), plan(98, 2.9, 1.2, 0.5, 1.2, 52, 5), plan(82, 4.4, 0.4, 0.5, 1.8, 62, -6, 12)],
-    // Au ras du sol, elle ne bouge presque plus. Eux non plus.
-    [plan(66, 3.2, 1.3, 0.5, 1.2, 52, 5), plan(46, 4.2, 0.6, 0.35, 1.1, 52, -7, -6)],
-  ],
-  tentacules: [
-    [plan(64, 3.8, 1.5, 0.55, 1.2, 52, -5, 14), plan(112, 5, 0.4, 0.6, 1.9, 62, 6, -8)],
-    [plan(74, 4, 0.8, 0.5, 1.4, 56, 5), plan(40, 3.4, 1.2, 0.7, 1.25, 56, -8, 16)],
-    [plan(66, 4, 1.4, 0.5, 1.2, 54, -5), plan(118, 5.2, 2.2, 0.3, 1, 60, 6, -40)],
-  ],
-}
+const plan = (tour: number, loin: number, haut: number, vers: number, vise: number, champ: number, penche = 0, glisse = 0, monte = 0, vif = PASSE): Plan => ({ tour, loin, haut, vers, vise, champ, penche, glisse, monte, vif })
+/** À partir de quel moment de la scène, en secondes, et d'où elle la regarde. */
+type Suite = readonly (readonly [quand: number, plan: Plan])[]
 
 /** Elle va d'un plan au suivant sans jamais couper, à cette vivacité. Elle part du jeu et y revient à celles-ci. */
 const [PASSE, ENTRE, SORT] = [7.5, 9, 5.5]
+/** Dans l'ordre de `SCENES`, dans `finisher.ts`. */
+const PLANS: Readonly<Record<Forme, readonly Suite[]>> = {
+  normale: [
+    // D'en bas, elle les regarde s'envoler, monte au-dessus d'eux, puis retombe au ras du sol juste avant l'impact.
+    [
+      [-9, plan(64, 2.9, 0.9, 0.55, 1.3, 54, -5)],
+      [0.1, plan(96, 4.2, 0.5, 0.5, 1.1, 60, 7, 14, 0.4)],
+      [0.66, plan(128, 3.4, 2.4, 0.4, 0.9, 62, -8, 30, 1, 11)],
+      [0.99, plan(92, 5, 0.35, 0.6, 0.5, 64, 6, 0, 0, 20)],
+    ],
+    // Tout près de ses poings, puis au ras du sol : le dragon monte dans l'image.
+    [[-9, plan(62, 2.5, 1.5, 0.6, 1.25, 50, -6, 14)], [0.58, plan(112, 2.3, 1.1, 0.6, 1.2, 50, 5)], [0.88, plan(98, 4, 0.3, 0.45, 1.55, 62, 8, -14)]],
+    // Elle descend, puis tourne avec ses jambes.
+    [[-9, plan(70, 2.3, 1.2, 0.6, 1.2, 50, 5)], [0.13, plan(96, 3, 0.6, 0.5, 1.3, 56, -6)], [0.61, plan(76, 4.3, 1.2, 0.4, 1.2, 58, 5, -18)]],
+  ],
+  lame: [],
+  tentacules: [],
+}
+
 /** Le dernier coup porté, elle le regarde encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite derrière lui. */
 const RESTE = 0.3
+/** Ce qu'elle regarde ne sort jamais de l'image : elle le suit à cette vivacité. */
+const VISE = 11
 /** Elle garde cette distance devant un mur, en mètres, et ne s'approche jamais plus que ça. */
 const [MARGE, AU_PLUS_PRES] = [0.25, 1.4]
 /** Quelqu'un à moins que ça de sa ligne de vue les cacherait, en mètres. */
 const GENE = 0.8
-/** Elle ne suit pas sa victime plus haut ni plus loin que ça, en mètres. */
+/** Une fois achevée, elle ne suit pas sa victime plus haut ni plus loin que ça, en mètres. */
 const [MONTE, LOIN] = [1.5, 5]
 /** Quelqu'un à cette distance d'elle boucherait l'image, en mètres. */
-const FROLE = 1.5
+const FROLE = 2.1
 /** Une place au sol. */
 type Sol = { x: number; z: number }
 const DEGRES = Math.PI / 180
 
 const arrete = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
 
-/** La caméra d'un finisher : elle quitte le joueur, se place pour chaque coup, puis revient derrière lui. */
+/** La caméra d'un finisher : elle quitte le joueur, se place pour chaque temps fort, puis revient derrière lui. */
 export class MiseEnScene {
-  private plans: readonly Plan[] = []
+  private plans: Suite = []
   private rang = -1
+  /** Le sol où la scène a commencé. */
+  private sol = 0
   private enCours = false
   private depuisLaFin = Infinity
   private depuisLePlan = 0
@@ -96,11 +101,7 @@ export class MiseEnScene {
       this.rang = -1
       this.enCours = true
       this.depuisLaFin = 0
-      this.cote = 0
-    } else if (evenement.nom === 'coup' && this.enCours) {
-      this.rang = Math.min(this.rang + 1, this.plans.length - 1)
-      this.depuisLePlan = 0
-      if (this.cote === 0) this.choisirSonCote(vue)
+      this.choisirSonCote(vue)
     } else if (evenement.nom === 'finisher fini') this.enCours = false
     else if (evenement.nom === 'retour') {
       this.enCours = false
@@ -114,25 +115,25 @@ export class MiseEnScene {
     const filme = this.enCours || (this.depuisLaFin < RESTE && !bouge)
     const depart = this.part < 0.001
     this.part = lisser(this.part, filme ? 1 : 0, filme ? ENTRE : SORT, dt)
+    this.suivreLHorloge(vue, dt)
     if (this.part < 0.001 || this.rang < 0) return this.caches.clear()
-    this.depuisLePlan += dt
-    const but = this.plans[this.rang]!
+    const [, but] = this.plans[this.rang]!
     const lui = vue.mannequins[vue.frappe.cible]
     BUT.set(vue.x, vue.y + but.vise, vue.z)
-    // Très haut, elle le laisse sortir de l'image plutôt que de perdre l'autre.
-    if (lui && this.suit(lui, vue)) BUT.lerp(AUTRE.set(lui.x, Math.min(lui.y, vue.y + MONTE) + but.vise, lui.z), but.vers)
+    // Projeté très haut, il sort de l'image : elle ne perd pas l'autre.
+    if (lui && this.suit(lui, vue)) BUT.lerp(AUTRE.set(lui.x, (this.enCours ? lui.y : Math.min(lui.y, vue.y + MONTE)) + but.vise, lui.z), but.vers)
     const vers = this.cote * (but.tour + but.glisse * this.depuisLePlan) * DEGRES
-    const vif = depart ? Infinity : PASSE
+    const vif = depart ? Infinity : but.vif
     if (depart) this.centre.copy(BUT)
-    else if (filme) this.centre.lerp(BUT, 1 - Math.exp(-PASSE * dt))
+    else if (filme) this.centre.lerp(BUT, 1 - Math.exp(-VISE * dt))
     this.tour = depart ? vers : this.tour + angleCourt(vers - this.tour) * (1 - Math.exp(-vif * dt))
-    this.loin = depart ? but.loin : lisser(this.loin, but.loin, PASSE, dt)
-    this.haut = depart ? but.haut : lisser(this.haut, but.haut, PASSE, dt)
-    this.champ = depart ? but.champ : lisser(this.champ, but.champ, PASSE, dt)
-    this.penche = depart ? 0 : lisser(this.penche, but.penche * this.cote, PASSE, dt)
+    this.loin = depart ? but.loin : lisser(this.loin, but.loin, but.vif, dt)
+    this.haut = depart ? but.haut : lisser(this.haut, but.haut, but.vif, dt)
+    this.champ = depart ? but.champ : lisser(this.champ, but.champ, but.vif, dt)
+    this.penche = depart ? 0 : lisser(this.penche, but.penche * this.cote, but.vif, dt)
 
     const angle = this.axe + Math.PI - this.tour
-    VERS.set(Math.sin(angle) * this.loin, vue.y + this.haut - this.centre.y, Math.cos(angle) * this.loin)
+    VERS.set(Math.sin(angle) * this.loin, this.sol + this.haut + but.monte * Math.max(0, BUT.y - but.vise - this.sol) - this.centre.y, Math.cos(angle) * this.loin)
     const loin = VERS.length()
     VERS.divideScalar(loin)
     const mur: Impact | null = this.terrain.rayon(this.centre.x, this.centre.y, this.centre.z, VERS.x, VERS.y, VERS.z, loin + MARGE, arrete)
@@ -158,6 +159,18 @@ export class MiseEnScene {
     oeil.updateMatrixWorld()
   }
 
+  /** Le plan de ce moment de la scène. */
+  private suivreLHorloge({ scene }: Vue, dt: number): void {
+    this.depuisLePlan += dt
+    if (!scene) return
+    this.sol = scene.y
+    let rang = 0
+    while (rang + 1 < this.plans.length && this.plans[rang + 1]![0] <= scene.temps) rang++
+    if (rang === this.rang) return
+    this.rang = rang
+    this.depuisLePlan = 0
+  }
+
   /** Celui-là, qui n'est pas sa victime, boucherait l'image. */
   cache(n: number): boolean {
     return this.caches.has(n)
@@ -175,9 +188,9 @@ export class MiseEnScene {
     })
   }
 
-  /** Projetée au loin, sa victime sort de l'image : elle ne la poursuit pas. */
+  /** Projetée au loin par le dernier coup, sa victime sort de l'image : elle ne la poursuit pas. */
   private suit(lui: Sol, { x, z }: Sol): boolean {
-    return Math.hypot(lui.x - x, lui.z - z) < LOIN
+    return this.enCours || Math.hypot(lui.x - x, lui.z - z) < LOIN
   }
 
   /** Le côté où rien ne la gêne : ni un mur, ni quelqu'un d'autre. À égalité, celui d'où le joueur les regarde déjà. */
@@ -185,7 +198,7 @@ export class MiseEnScene {
     let [choix, meilleure] = [1, -Infinity]
     for (const cote of [1, -1]) {
       let note = 0
-      for (const { tour, loin, haut } of this.plans) {
+      for (const [, { tour, loin, haut }] of this.plans) {
         const angle = this.axe + Math.PI - cote * tour * DEGRES
         const [dx, dz] = [Math.sin(angle), Math.cos(angle)]
         const mur = this.terrain.rayon(x, y + 1, z, dx, 0, dz, loin, arrete)

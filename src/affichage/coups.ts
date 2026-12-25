@@ -39,6 +39,8 @@ const DUREE_DE_GERBE = 0.34
 const POITRINE = 1.15
 /** Un coup paré éclate à cette distance de lui. Plaqué, un mannequin a le mur à cette distance dans son dos. En mètres. */
 const [DEVANT_LUI, DOS] = [0.6, 0.21]
+/** Il s'écrase plus vite que ça, en m/s : tout le sol gicle autour. Seuls les finishers en sont capables. */
+const ENORME = 23
 /** Écrasé à moins de cette distance de lui, un mannequin est sous ses pieds. En mètres. */
 const SOUS_SES_PIEDS = 0.8
 /** Sa lame laisse un trait au moins aussi large. Ces coups-là s'enfoncent dans le sol. */
@@ -137,6 +139,7 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   'Riposte arrache': { membre: 'forme', cote: 'GD', trait: [0.2, 0.56], large: 0.4, sens: [0, 1, 0.1] },
   'Riposte ras': { membre: 'forme', cote: 'GD', trait: [0.18, 0.54], large: 0.4, sens: [0.8, 0.2, 0.4] },
   'Final dragon': { membre: 'main', cote: 'D', trait: [0.32, 0.58], large: 1.3, sens: [0, 1, 0.3], ample: 1.5 },
+  'Final comete': { membre: 'pied', cote: 'GD', trait: [0.24, 0.48], large: 1.4, sens: [0, -1, 0.2], ample: 1.5 },
   'Final voltige': { membre: 'pied', cote: 'D', trait: [0.5, 0.68], large: 1.2, sens: [0, 0.2, -1], ample: 1.3 },
   'Final helices': { membre: 'pied', cote: 'D', trait: [0.18, 0.66], large: 1.3, sens: [0.8, 0.3, 0.5], ample: 1.3 },
   'Final embroche': { membre: 'forme', cote: 'D', trait: [0.1, 0.72], large: 2, sens: [0, 0.2, 1] },
@@ -274,15 +277,17 @@ export class EffetDesCoups {
         }
         // Contre un mur, il éclate à hauteur de poitrine. Au sol, plus il arrive vite, plus ça gicle.
         const fort = mur || choc > 14
+        const enorme = !mur && choc > ENORME
         const ou = OU.set(ici.x, ici.y + (mur ? 0.9 : 0.02), ici.z)
         // Le mur garde la tache, et l'encre en jaillit.
         // S'il est debout dessus, elle reste basse : elle ne doit pas le cacher.
         const dessus = !mur && Math.hypot(ici.x - x, ici.z - z) < SOUS_SES_PIEDS
+        if (enorme) this.jaillir(ou, EN_HAUT, 3.1, 0.75, 0.32)
         this.jaillir(ou, mur ? SENS.set(nx, 0.2, nz) : EN_HAUT, fort ? 1.5 : 1.1, undefined, dessus ? 0.4 : 1)
         if (mur) this.gouttes.tacher([ici.x - nx * DOS, ici.y + POITRINE, ici.z - nz * DOS], [nx, 0, nz], 10)
-        else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], 16)
-        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], 4, 22, ici.y)
-        camera.secouer(fort ? 0.9 : 0.3)
+        else this.gouttes.tacher([ici.x, ou.y, ici.z], [0, 1, 0], enorme ? 30 : 16)
+        this.gouttes.eclater([ici.x, ici.y + (mur ? 1 : 0.2), ici.z], mur ? [nx, 0.4, nz] : [0, 1, 0], enorme ? 7 : 4, enorme ? 34 : 22, ici.y)
+        camera.secouer(enorme ? 1.6 : fort ? 0.9 : 0.3)
         break
       }
       case 'retour':
@@ -311,14 +316,14 @@ export class EffetDesCoups {
 
   private grossir({ mouvement, frappe: { nom, place, contacts } }: Vue): void {
     const { membre, cote, ample = 1 } = DESSINS[nom]
-    this.ampleur.avancer(mouvement === 'coup' && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
+    this.ampleur.avancer(['coup', 'finisher'].includes(mouvement) && membre !== 'forme' ? membre : null, cote, contacts, place, ample)
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
   private peindre(vue: Vue, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'contre') return this.peindreLeContre(vue, dt)
-    const frappe = ['coup', 'lasso', 'écrasement'].includes(mouvement)
+    const frappe = ['coup', 'lasso', 'écrasement', 'finisher'].includes(mouvement)
     const { membre, cote, trait: [debut, fin], large } = DESSINS[nom]
     if (frappe && (membre === 'pied' || membre === 'genou')) this.jambes.couvrir(SUR_LA_JAMBE)
     for (const main of MAINS) {

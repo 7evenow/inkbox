@@ -31,10 +31,11 @@ float filet(vec3 p) {
 in vec4 vMembre;
 uniform vec2 uSansBras;  // jusqu'où chaque bras a laissé place à une forme d'encre, en mètres depuis le poignet : le gauche, le droit
 uniform float uSol;  // sous ses jambes éclatées, rien ne se voit
+uniform vec4 uCoupe;  // coupé en deux : le plan de la coupe, tourné vers la moitié qui se voit. Tout à zéro : entier
 
 /** Troue ce qui a déjà disparu. */
 void fondre(vec3 p) {
-  if (p.y < uSol) discard;
+  if (p.y < uSol || dot(p, uCoupe.xyz) < uCoupe.w) discard;
   if (vMembre.w < 15. && (vMembre.w > 5. ? vMembre.w - 10. < uSansBras.y : vMembre.w < uSansBras.x)) discard;
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
 }

@@ -187,8 +187,6 @@ export class Combat {
   achever(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, arret: number): void {
     this.finisher.gagner(jeu, 'acheve')
     jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every(({ fini }) => fini) })
-    // Le combat reprend aussitôt : il peut déjà repartir, sauter, ou en frapper un autre.
-    this.finisher.finir(jeu)
   }
 
   avancer(jeu: Jeu, dt: number): void {
