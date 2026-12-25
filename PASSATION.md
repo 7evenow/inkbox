@@ -52,7 +52,7 @@
 - Sources du perso : `sources-perso/` (scripts Blender en Python, `combat/perso.blend` et `combat/perso.glb` : la version complète la plus récente, avec toutes les animations ; `dessins/` : les dessins de Théo). Les scripts de `parkour/`, `pouvoirs/` et `combat/` prennent les autres modules dans le dossier du dessus.
 - Construire le perso marche sans Blender installé : `pip install bpy numpy scipy scikit-image pillow shapely trimesh`, puis `python combat/construire_avec_combat.py DOSSIER` (environ 2 min). Le 24 décembre, le résultat était identique au modèle validé, avec les animations « Rail », « Planer » et toutes celles du combat en plus.
 - `npm run alleger-perso` refait `src/affichage/perso.glb` à partir du modèle complet.
-- Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement.
+- Pour contrôler l'image sans carte graphique : Playwright, `requestAnimationFrame` neutralisé, puis `window.inkbox.partie.avancer(1/60, demande)` et `.dessiner()`, et assembler les images en planche. Très utile pour juger un mouvement. Des scripts prêts, avec leur mode d'emploi, sont dans `/mnt/project-files/combat/outils-essai/` : filmer un finisher, une riposte ou une esquive, et ne reconstruire que quelques animations en 13 s.
 
 ## Qui est Théo, comment travailler avec lui
 

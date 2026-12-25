@@ -100,6 +100,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Jamais le perso qui tourne sur lui-même en donnant des coups de pied : « on dirait qu'il fait l'hélicoptère ».
    - Il aime la rafale de petits coups de poing (« très stylé »), le smash au sol à pieds joints (« très cool »), et la tempête et l'éclair à la lame.
    - Le moteur de ces scènes ne sert qu'aux combats, pour l'instant.
+   - À lui demander : la riposte à mains nues contre plusieurs (« Riposte helice ») est un tour en l'air, la jambe à plat. Il n'en a pas parlé, mais elle ressemble à ce qu'il n'aime pas dans les finishers.
 3. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
 4. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche ; pendant la traction du fouet, coup de pied lancé. Après un coup qui touche, tout déplacement peut partir aussitôt.
 5. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.
