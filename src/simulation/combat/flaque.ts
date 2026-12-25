@@ -2,24 +2,33 @@ import { angleCourt, borner, melanger, palier } from '../../commun/maths'
 import { MARCHE } from '../corps'
 import type { Jeu } from '../jeu'
 import type { Terrain } from '../terrain'
-import { type Coup, type Effet, FORT } from './coups'
-import { JAILLIT, REPAND } from './coups-flaque'
+import { type Coup, type Effet, FORT, type UsageDeLaFlaque } from './coups'
+import { JAILLIT, REPAND, SURGIT, SURGIT_FINAL } from './coups-flaque'
 import type { Forme } from './formes'
 import type { Mannequin } from './mannequin'
 
-/** Ce que coûte la flaque, puis chaque arme qui en sort, en gouttes. */
-const COUTE = 1
+/** Ce que coûte la flaque, en gouttes : toute sa réserve. Dedans, ses pouvoirs ne coûtent plus rien. */
+const COUTE = 2
 /** Elle s'étale jusque-là, en mètres. */
-export const RAYON = 5
+export const RAYON = 9
 /** Le temps qu'elle met à s'étaler, celui où elle reste, et celui où elle sèche. En secondes. */
-export const [S_ETALE, RESTE, SECHE] = [0.32, 11, 0.7]
+export const [S_ETALE, RESTE, SECHE] = [0.45, 12, 0.7]
 /** Les directions où l'on mesure jusqu'où elle peut couler, l'écart entre deux points, et la marche qu'elle ne passe pas. En mètres. */
-export const RAYONS = 48
-const [SONDE, MARCHE_AU_PLUS] = [0.2, 0.14]
+export const RAYONS = 72
+const [SONDE, MARCHE_AU_PLUS] = [0.25, 0.16]
 /** Un pied à cette hauteur au-dessus d'elle est encore dedans, en mètres. */
 const RAS_DU_SOL = 0.3
-/** Il vise quelqu'un jusque-là, en mètres. Un angle d'un radian compte autant que cette distance. */
-const [LOIN, DE_TRAVERS] = [14, 6]
+/** Un angle d'un radian compte autant que cette distance, quand il choisit qui viser. En mètres. */
+const DE_TRAVERS = 6
+/** Il pousse ailleurs que vers celui-là, de plus que cet angle, en radians : il veut s'en aller, pas le frapper. */
+const AILLEURS = 1.1
+/** Sous l'encre, il file entre ces deux parts de son geste, et sans personne à viser, jusqu'à cette distance, en mètres. */
+export const [DISPARAIT, REPARAIT] = [0.36, 0.76]
+const AU_LOIN = 6
+/** Un attaquant qui allait frapper avant ce temps ne le trouve plus. En secondes. */
+const PERD = 0.6
+/** Son dernier coup date de moins que ça : il est encore sur la même cible. En secondes. */
+const SUITE = 0.8
 /** Son arme prend aussi ceux qui sont à cette distance de lui, en mètres. */
 const TOUT_PRES = 1.3
 /** Il y glisse plus vite, et s'y jette plus vite sur les autres : de tant de fois. */
@@ -66,6 +75,11 @@ export class Flaque {
   readonly jets: Jet[] = []
   /** Celui sous qui son arme va sortir. */
   vise: Mannequin | null = null
+  /** Il est dedans : celui qu'un de ses pouvoirs prendrait, là, tout de suite. */
+  aPortee: Mannequin | null = null
+  private sousLEncre = false
+  /** D'où il a plongé, et où il va ressortir. */
+  private readonly plongee = { deX: 0, deY: 0, deZ: 0, x: 0, z: 0, sorti: false }
 
   get la(): boolean {
     return this.depuis < S_ETALE + RESTE
@@ -94,7 +108,7 @@ export class Flaque {
   revenir(): void {
     this.depuis = Infinity
     this.jets.length = 0
-    this.vise = null
+    this.vise = this.aPortee = null
   }
 
   /** Il en répand une autre : la première sèche aussitôt. */
@@ -143,6 +157,8 @@ export class Flaque {
 
   avancer(jeu: Jeu, dt: number): void {
     this.depuis += dt
+    if (jeu.mouvement !== 'coup') this.sousLEncre = false
+    this.aPortee = dansSaFlaque(jeu) ? viser(jeu) : null
     for (const lui of jeu.combat.mannequins) {
       lui.englue = lui.surSesPieds && lui.y - this.y < RAS_DU_SOL + MARCHE && this.contient(lui)
       if (lui.auSol || !this.la) lui.retenu = false
@@ -162,6 +178,53 @@ export class Flaque {
     jet.tient = false
     lui.recevoir(fini ? JETE_POUR_DE_BON : JETE, dx, dz, 0, 0)
     if (fini) jeu.combat.achever(jeu, lui, ARRET)
+  }
+
+  /** Il est sous l'encre : on ne le voit pas, et il passe sous les murs. */
+  get dessous(): boolean {
+    return this.sousLEncre
+  }
+
+  /** Il se laisse avaler. Il ressortira dans le dos de `lui`, sinon là où il pousse, sans quitter son encre. */
+  plonger(jeu: Jeu, lui: Mannequin | null): { dx: number; dz: number } {
+    const { corps, ordres, terrain, combat: { menace } } = jeu
+    const vers = lui ? Math.atan2(lui.x - corps.x, lui.z - corps.z) : ordres.force > 0.2 ? Math.atan2(ordres.x, ordres.z) : corps.cap
+    const [dx, dz] = [Math.sin(vers), Math.cos(vers)]
+    let loin = lui ? Math.hypot(lui.x - corps.x, lui.z - corps.z) + SURGIT.distance : AU_LOIN
+    // Il lui faut du sol, et la place de s'y dresser.
+    const sort = (d: number): boolean => {
+      const [x, z] = [corps.x + dx * d, corps.z + dz * d]
+      const sol = this.contient({ x, y: this.y, z }) ? terrain.sol(x, z, 0.05, this.y + 1) : null
+      return sol !== null && !terrain.mur(x, z, 0.25, sol.hauteur + 0.3, sol.hauteur + 1.7)
+    }
+    // Dans son dos, l'encre s'arrête : il surgit devant lui.
+    const devant = lui !== null && !sort(loin)
+    if (lui && devant) loin = Math.max(0, loin - SURGIT.distance * 2)
+    else while (loin > 0 && !sort(loin)) loin -= SONDE
+    Object.assign(this.plongee, { deX: corps.x, deY: corps.y, deZ: corps.z, x: corps.x + dx * loin, z: corps.z + dz * loin, sorti: false })
+    if (menace.reste <= PERD) menace.attaquant!.perdu = true
+    jeu.signaler({ nom: 'plongeon', sort: false, x: corps.x, y: corps.y, z: corps.z })
+    // Ressorti derrière lui, il lui fait face.
+    const face = lui && !devant ? -1 : 1
+    return { dx: dx * face, dz: dz * face }
+  }
+
+  /** Il file sous l'encre, murs compris. `ou` : où en est son plongeon, de 0 à 1. */
+  filerDessous(jeu: Jeu, ou: number, dt: number): void {
+    const { corps, terrain, combat: { frappe } } = jeu
+    const { deX, deY, deZ, x, z, sorti } = this.plongee
+    const part = palier(DISPARAIT, REPARAIT, ou)
+    this.sousLEncre = part > 0 && part < 1
+    const [px, pz] = [melanger(deX, x, part), melanger(deZ, z, part)]
+    const sol = terrain.sol(px, pz, 0.05, this.y + 1)?.hauteur
+    corps.porter(px, part > 0 && sol !== undefined && Math.abs(sol - this.y) < 1.2 ? sol : corps.y, pz, dt)
+    // Sous l'encre, rien ne montre qu'il file : ni la caméra ni ses gestes ne doivent s'emballer.
+    corps.vx = corps.vy = corps.vz = 0
+    if (part <= 0) corps.y = deY
+    if (part > 0) corps.cap = Math.atan2(frappe.dx, frappe.dz)
+    if (sorti || ou < REPARAIT) return
+    this.plongee.sorti = true
+    jeu.signaler({ nom: 'plongeon', sort: true, x: corps.x, y: corps.y, z: corps.z })
   }
 
   /** Elle s'en va : ceux que ses tentacules tenaient retombent. */
@@ -187,16 +250,21 @@ function couler(terrain: Terrain, x: number, y: number, z: number, vers: number)
   return jusque
 }
 
-/** Celui qu'il vise dans sa flaque : là où il pousse, sinon là où regarde le joueur. */
-function viser({ corps, ordres, combat }: Jeu): Mannequin | null {
+/** Celui qu'il vise dans sa flaque, où qu'il soit : là où il pousse, sinon là où regarde le joueur. `ailleurs` : s'il pousse plus loin de lui que cet angle, ce n'est pas lui. */
+function viser({ corps, ordres, combat }: Jeu, ailleurs = Infinity): Mannequin | null {
   const vers = ordres.force > 0.2 ? Math.atan2(ordres.x, ordres.z) : (ordres.regard ?? corps.cap)
+  const { cible } = combat.frappe
+  // Il était déjà sur quelqu'un, et le joueur ne demande personne d'autre : il continue avec lui.
+  if (cible?.surSesPieds && ordres.force <= 0.2 && combat.enchainement.depuis < SUITE && Math.hypot(cible.x - corps.x, cible.z - corps.z) < TOUT_PRES * 2 && combat.flaque.contient(cible)) return cible
   let choix: Mannequin | null = null
   let meilleure = Infinity
   for (const lui of combat.mannequins) {
     const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
     const loin = Math.hypot(ex, ez)
-    if (!lui.surSesPieds || loin > LOIN || !combat.flaque.contient(lui)) continue
-    const note = loin + Math.abs(angleCourt(Math.atan2(ex, ez) - vers)) * DE_TRAVERS
+    if (!lui.surSesPieds || !combat.flaque.contient(lui)) continue
+    const ecart = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
+    if (ordres.force > 0.2 && ecart > ailleurs) continue
+    const note = loin + ecart * DE_TRAVERS
     if (note >= meilleure) continue
     choix = lui
     meilleure = note
@@ -204,22 +272,39 @@ function viser({ corps, ordres, combat }: Jeu): Mannequin | null {
   return choix
 }
 
-export const aDeLEncre = ({ encre }: Jeu): boolean => encre.gouttes >= COUTE
+/** Il est debout dans son encre. */
+const dansSaFlaque = ({ corps, combat: { flaque } }: Jeu): boolean => corps.auSol && flaque.contient(corps)
 
-/** La garde et un coup ensemble, les pieds au sol. */
-export const veutLaFlaque = (jeu: Jeu): boolean => jeu.combat.special && jeu.corps.auSol && !jeu.liquide && aDeLEncre(jeu)
+/** La garde et un coup, rapide ou de l'arme : ce qu'il veut faire de son encre au sol, s'il le peut. L'arme n'en sort que s'il est dedans, avec quelqu'un. */
+export function usageDuCoup(jeu: Jeu, attaque: 'rapide' | 'arme'): UsageDeLaFlaque | null {
+  if (attaque === 'arme') return dansSaFlaque(jeu) && viser(jeu) ? 'jaillit' : null
+  if (jeu.encre.gouttes >= COUTE) return 'répand'
+  jeu.signaler({ nom: 'à sec' })
+  return null
+}
 
-/** Ce qu'il en fait. L'arme sort de la flaque s'il y a quelqu'un dedans. Sinon, il en répand une. */
-export function coupDeFlaque(jeu: Jeu): { coup: Coup; lui: null } | null {
+/** La garde et l'esquive : dans son encre, il y plonge. */
+export const peutPlonger = (jeu: Jeu): boolean => dansSaFlaque(jeu) && !jeu.liquide && jeu.combat.frappe.coup.flaque !== 'plonge'
+
+/** Les pieds au sol, il va se servir de son encre. */
+export const veutLaFlaque = ({ combat: { special }, corps, liquide }: Jeu): boolean => special !== null && corps.auSol && !liquide
+
+/** Il s'en sert. `dx`, `dz` : là où il frappe. */
+export function coupDeFlaque(jeu: Jeu): { coup: Coup; lui: Mannequin | null; dx: number; dz: number } | null {
   if (!veutLaFlaque(jeu)) return null
   const { combat, corps } = jeu
-  const { style, flaque } = combat
-  combat.special = false
-  jeu.encre.depenser(COUTE)
-  flaque.vise = style === 'normale' ? null : viser(jeu)
-  if (style === 'normale' || !flaque.vise) return { coup: REPAND, lui: null }
-  corps.cap = Math.atan2(flaque.vise.x - corps.x, flaque.vise.z - corps.z)
-  return { coup: JAILLIT[style], lui: null }
+  const { special, flaque } = combat
+  combat.special = null
+  if (special === 'plonge') {
+    const lui = viser(jeu, AILLEURS)
+    return { coup: lui?.sansDefense ? SURGIT_FINAL : SURGIT, lui, ...flaque.plonger(jeu, lui) }
+  }
+  const lui = special === 'jaillit' ? viser(jeu) : null
+  if (special === 'jaillit' && !lui) return null
+  if (lui) corps.cap = Math.atan2(lui.x - corps.x, lui.z - corps.z)
+  else jeu.encre.depenser(COUTE)
+  flaque.vise = lui
+  return { coup: lui ? JAILLIT[combat.formes.arme] : REPAND, lui: null, dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
 }
 
 /** Son geste est au plus bas : l'encre part. */

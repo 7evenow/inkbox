@@ -16,11 +16,13 @@ const RALENTIS = {
   scene: { lent: 1, tient: 0, revient: 0 },
   esquive: { lent: 0.25, tient: 0.13, revient: 0.14 },
   contre: { lent: 0.4, tient: 0.03, revient: 0.1 },
+  /** Son territoire s'ouvre : le monde se fige pendant que l'encre l'avale. */
+  territoire: { lent: 0.2, tient: 0.2, revient: 0.3 },
 } as const
 /** De combien la caméra se rapproche, de 0 à 1, à quelle vivacité, et à laquelle elle repart. */
-const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, finisher: 0, entree: 0, scene: 0, esquive: 0.5, contre: 0.45 }, 26, 5.5]
+const [PRES, VIENT, REPART] = [{ un: 0.55, dernier: 1, finisher: 0, entree: 0, scene: 0, esquive: 0.5, contre: 0.45, territoire: 0 }, 26, 5.5]
 /** Un éclair : combien de temps reste chacun de ses dessins, en secondes, et combien il en a. */
-const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, finisher: 4, entree: 0, scene: 0, esquive: 0, contre: 0 }]
+const [UN_DESSIN, DESSINS] = [0.045, { un: 2, dernier: 3, finisher: 4, entree: 0, scene: 0, esquive: 0, contre: 0, territoire: 2 }]
 /** Le contre arrête tout ce temps-là, en secondes : le ralenti vient ensuite. */
 const DEVIE_LE_COUP = 0.1
 /** Il est déjà au plus lent quand le coup le traverse : le ralenti commence ce temps-là avant, en secondes. */
@@ -70,6 +72,11 @@ export class CoupDeGrace {
       Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
       this.arret = evenement.nom === 'contre' ? DEVIE_LE_COUP : TRAVERSE - AVANT
       this.age = 0
+      this.presse = false
+    } else if (evenement.nom === 'flaque') {
+      this.genre = 'territoire'
+      Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
+      this.arret = this.age = 0
       this.presse = false
     } else if (GESTES.includes(evenement.nom) && !(evenement.nom === 'coup' && evenement.regle)) this.presse = true
   }

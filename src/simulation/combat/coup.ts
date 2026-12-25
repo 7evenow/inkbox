@@ -74,7 +74,7 @@ export const coup: Mouvement = {
     if (riposte) combat.enchainement.recommencer()
     const garde = !riposte && (combat.veutLeSoulever(jeu) || combat.veutAppuyerFort(jeu))
     const cible = riposte ? riposte.lui : combat.viser(jeu, garde && combat.style !== 'normale' ? AU_LOIN : undefined)
-    const { dx, dz } = (encre ? null : versElle(jeu, cible)) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
+    const { dx, dz } = encre ?? versElle(jeu, cible) ?? { dx: Math.sin(corps.cap), dz: Math.cos(corps.cap) }
     const choisi = riposte ? riposte.coup : combat.enchainement.choisir(jeu, cible, combat.style, garde)
     const retenu = choisi.charge !== undefined
     combat.demande = 0
@@ -114,7 +114,7 @@ export const coup: Mouvement = {
       return null
     }
     // La touche reste enfoncée : ce coup devient celui qui envoie en l'air, ou en appelle un lourd.
-    if (combat.veutLeSoulever(jeu)) return 'coup'
+    if (combat.veutLeSoulever(jeu) || (combat.special === 'plonge' && frappe.coup.flaque !== 'plonge')) return 'coup'
     if (combat.veutAppuyerFort(jeu)) return frapper(jeu)
 
     const { coup: geste, cible } = frappe
@@ -131,9 +131,12 @@ export const coup: Mouvement = {
       }
       const avant = frappe.place
       frappe.place = Math.min(touche, avant + (touche * dt) / frappe.approche)
-      jeu.tournerVers(frappe.dx, frappe.dz, dt * (PIVOT / 18))
-      const choc = cible ? null : porter(jeu, dt)
-      if (cible && geste.accroche) amener(jeu, cible, geste.accroche, dt)
+      const plongeon = geste.flaque === 'plonge'
+      if (plongeon) combat.flaque.filerDessous(jeu, frappe.place / touche, dt)
+      else jeu.tournerVers(frappe.dx, frappe.dz, dt * (PIVOT / 18))
+      const choc = cible || plongeon ? null : porter(jeu, dt)
+      if (plongeon) corps.vy = 0
+      else if (cible && geste.accroche) amener(jeu, cible, geste.accroche, dt)
       else if (cible) foncer(jeu, cible, avant, dt)
       if (choc !== null) return seRecevoir(jeu, choc)
       if (frappe.place >= touche - 1e-6) toucher(jeu)

@@ -150,10 +150,12 @@ export class Vue {
   frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
   /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
   ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
-  /** Son encre au sol, ce qui en sort et sous qui, et ceux qu'elle retient par les pieds. */
+  /** Son encre au sol, ce qui en sort et sous qui, ceux qu'elle retient par les pieds, ceux qui sont debout dedans, et celui qu'il y prendrait. */
   flaque: Flaque | null = null
   jets: readonly { jet: Jet; lui: VueDeMannequin }[] = []
   retenus: readonly VueDeMannequin[] = []
+  englues: readonly VueDeMannequin[] = []
+  aPortee: VueDeMannequin | null = null
   /** L'arme sortie, ou lui-même. */
   forme: Forme = 'normale'
   /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
@@ -277,6 +279,8 @@ export class Vue {
     this.flaque = flaque
     this.jets = flaque.jets.map((jet) => ({ jet, lui: this.mannequins[mannequins.indexOf(jet.lui)]! }))
     this.retenus = this.mannequins.filter((_, n) => mannequins[n]!.retenu)
+    this.englues = this.mannequins.filter((_, n) => mannequins[n]!.englue)
+    this.aPortee = flaque.aPortee && this.mannequins[mannequins.indexOf(flaque.aPortee)]!
     const { coup, cible, touche, distance, retenu, charge, lie } = frappe
     // Dans une scène, ses gestes commencent en chemin.
     const place = melanger(frappe === this.avantFrappe ? this.avantPlace : duo ? frappe.place : 0, frappe.place, part)

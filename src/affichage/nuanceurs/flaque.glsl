@@ -6,10 +6,10 @@ in float vBord;
 uniform vec3 uMilieu;
 uniform float uTemps;
 
-/** Autour du milieu : le chemin sur le cercle, et la distance. Tout tourne lentement, en spirale. */
+/** Autour du milieu : le chemin sur le cercle, et la distance, hauteur comprise. Tout tourne lentement, en spirale. */
 vec3 enSpirale(float vite) {
   vec2 p = vPosition.xz - uMilieu.xz;
-  float loin = length(p);
+  float loin = length(p) + 1.4 * max(0., vPosition.y - uMilieu.y);
   float angle = atan(p.x, p.y) + loin * .34 - uTemps * vite;
   return vec3(cos(angle), sin(angle), loin);
 }
@@ -17,6 +17,6 @@ vec3 enSpirale(float vite) {
 /** Son bord est celui d'un coup de pinceau : des poils secs qui dépassent, et des trous entre eux. */
 bool horsDuTrait() {
   vec3 s = enSpirale(0.);
-  float poil = grain(vec3(s.xy * 9., s.z * .5)) * .6 + grain(vec3(s.xy * 26., s.z * .9)) * .4;
-  return vBord > .84 + .3 * poil;
+  float poil = grain(vec3(s.xy * 14., s.z * .5)) * .6 + grain(vec3(s.xy * 40., s.z * .9)) * .4;
+  return vBord > .9 + .19 * poil;
 }

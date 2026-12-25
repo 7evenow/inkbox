@@ -2,11 +2,11 @@ import { angleCourt } from '../../commun/maths'
 import type { Mannequin as Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { garderLeFouet, type Prise } from './attraper'
-import { type Coup, type Effet, SUITES } from './coups'
+import { type Coup, type Effet, SUITES, type UsageDeLaFlaque } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
-import { aDeLEncre, Flaque } from './flaque'
+import { Flaque, peutPlonger, usageDuCoup } from './flaque'
 import { Finisher } from './finisher'
 import { type Forme, Formes } from './formes'
 import { type Garde, sansGarde } from './garde'
@@ -103,8 +103,8 @@ export class Combat {
   seCouvre = false
   /** Il vient de dévier un coup, ou son fouet l'emporte : le sien est déjà choisi, et sur qui. */
   riposte: { coup: Coup; lui: Mannequin } | null = null
-  /** La touche de la garde tenue avec celle du coup : il se sert de l'encre au sol. */
-  special = false
+  /** La touche de la garde tenue avec une autre : ce qu'il va faire de son encre au sol. */
+  special: UsageDeLaFlaque | null = null
   readonly flaque = new Flaque()
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
@@ -172,14 +172,23 @@ export class Combat {
   }
 
   private demanderSpecial(jeu: Jeu): boolean {
-    this.special = aDeLEncre(jeu)
-    if (!this.special) jeu.signaler({ nom: 'à sec' })
-    return this.special
+    this.special = usageDuCoup(jeu, this.attaque)
+    return this.special !== null
+  }
+
+  /** La garde et l'esquive, à l'instant ou presque : dans son encre, il y plonge. Vrai si c'est parti. */
+  demanderPlongeon(jeu: Jeu): boolean {
+    if (!(jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) || !peutPlonger(jeu)) return false
+    this.attaque = 'rapide'
+    this.special = 'plonge'
+    this.demande = PATIENCE
+    this.depuisAppui = Infinity
+    return true
   }
 
   demander(jeu: Jeu, attaque: Attaque): void {
     this.attaque = attaque
-    this.special = false
+    this.special = null
     // Pendant un contre, sa garde est encore pressée : ce n'est qu'un coup.
     if ((jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) && jeu.mouvement !== 'contre') this.demanderSpecial(jeu)
     this.demande = PATIENCE
@@ -194,7 +203,7 @@ export class Combat {
     this.formes.revenir()
     this.enchainement.revenir()
     this.riposte = null
-    this.special = false
+    this.special = null
     this.flaque.revenir()
     this.frappe = sansFrappe()
     this.prise = null

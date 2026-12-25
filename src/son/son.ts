@@ -308,9 +308,15 @@ export class Son {
         break
       case 'flaque':
         // Un seau d'encre renversé : la claque de ses mains, puis tout qui coule autour de lui.
+        atelier.note({ de: 120, vers: 26, duree: 0.7, force: 0.75 })
         atelier.note({ de: 150, vers: 40, duree: 0.24, force: 0.55 })
         atelier.souffle({ de: 900, vers: 220, duree: 0.55, force: 0.7, finesse: 1.4 })
         atelier.souffle({ de: 2400, vers: 700, duree: 0.3, force: 0.3, finesse: 2 })
+        break
+      case 'plongeon':
+        // Avalé : un gargouillis qui descend. Il surgit : la même chose à l'envers, et plus fort.
+        atelier.note(evenement.sort ? { de: 70, vers: 260, duree: 0.16, force: 0.5 } : { de: 240, vers: 60, duree: 0.18, force: 0.35 })
+        atelier.souffle(evenement.sort ? { de: 500, vers: 3200, duree: 0.24, force: 0.7, finesse: 1.2 } : { de: 1400, vers: 300, duree: 0.22, force: 0.4, finesse: 1.6 })
         break
       case 'jaillit':
         // L'encre crève : un remous qui monte, puis l'arme.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TENU } from '../src/simulation/combat/flaque'
 import type { Element } from '../src/ville/elements'
-import { armer, calme, face, seul } from './combattre'
+import { armer, calme, face, noms, seul } from './combattre'
 import type { Robot } from './robots'
 
 /** Garde tenue, il presse la touche, et attend que l'encre soit partie. */
@@ -13,16 +13,25 @@ function verser(robot: Robot, attaque: 'rapide' | 'arme' = 'rapide'): void {
   jeu.ordres.contreGarde = false
 }
 
+/** Garde tenue, il presse l'esquive. */
+function plonger(robot: Robot): void {
+  const { jeu } = robot
+  jeu.ordres.contreGarde = true
+  jeu.demanderGlisse()
+  robot.pas()
+  jeu.ordres.contreGarde = false
+}
+
 describe('l’encre au sol', () => {
-  it('s’étale autour de lui pour une goutte, puis sèche', () => {
-    const robot = calme([[3], [4, 2], [8]])
+  it('s’étale autour de lui pour deux gouttes, puis sèche', () => {
+    const robot = calme([[3], [6, 2], [12]])
     const { jeu } = robot
     const avant = jeu.encre.gouttes
     verser(robot)
-    expect(jeu.encre.gouttes).toBe(avant - 1)
-    robot.jouer(0.4)
+    expect(jeu.encre.gouttes).toBe(avant - 2)
+    robot.jouer(0.5)
     expect(jeu.combat.mannequins.map(({ englue }) => englue)).toEqual([true, true, false])
-    robot.jouer(12)
+    robot.jouer(13)
     expect(jeu.combat.flaque.la).toBe(false)
     expect(debouts(robot)).toBe(3)
   })
@@ -62,7 +71,7 @@ describe('l’encre au sol', () => {
 
   it('il y court plus vite', () => {
     const allure = (avecFlaque: boolean) => {
-      const robot = calme([[30]])
+      const robot = calme([[40]])
       if (avecFlaque) verser(robot)
       robot.jouer(0.4)
       robot.corps.placer(0, 0, -4, 0)
@@ -76,8 +85,7 @@ describe('l’encre au sol', () => {
   it('la lame en sort sous celui qu’il vise, et le laisse en l’air', () => {
     const robot = calme([[3.8], [-3.8]])
     armer(robot, 'lame')
-    verser(robot, 'arme')
-    expect(robot.jeu.combat.frappe.coup.nom).toBe('Flaque')
+    verser(robot)
     robot.jouer(0.6)
     verser(robot, 'arme')
     expect(robot.jeu.combat.frappe.coup.nom).toBe('Flaque lame')
@@ -93,7 +101,7 @@ describe('l’encre au sol', () => {
   it('les tentacules le tiennent à portée de poing, puis le jettent par terre, et il se relève', () => {
     const robot = calme([[3.8]])
     armer(robot, 'tentacules')
-    verser(robot, 'arme')
+    verser(robot)
     robot.jouer(0.6)
     verser(robot, 'arme')
     robot.jouer(TENU - 0.2)
@@ -109,7 +117,7 @@ describe('l’encre au sol', () => {
     for (const arme of ['lame', 'tentacules'] as const) {
       const robot = calme([[3.5]])
       armer(robot, arme)
-      verser(robot, 'arme')
+      verser(robot)
       robot.jouer(0.6)
       seul(robot).parer(0, 1, 0, true)
       verser(robot, 'arme')
@@ -126,6 +134,77 @@ describe('l’encre au sol', () => {
     robot.jusqua(() => robot.jeu.mouvement === 'coup' && robot.jeu.combat.frappe.touche, 0.6)
     expect(robot.jeu.combat.frappe.coup.flaque).toBeUndefined()
     expect(robot.jeu.combat.flaque.la).toBe(false)
+  })
+
+  it('l’arme n’en sort que s’il est dedans, et ne coûte rien ; hors de là, c’est son coup d’arme ordinaire', () => {
+    const robot = calme([[3]])
+    const { jeu } = robot
+    armer(robot, 'lame')
+    verser(robot, 'arme')
+    expect(jeu.combat.frappe.coup.flaque).toBeUndefined()
+    expect(jeu.combat.flaque.la).toBe(false)
+    robot.jouer(3)
+    verser(robot)
+    robot.jouer(0.6)
+    const avant = jeu.encre.gouttes
+    verser(robot, 'arme')
+    expect(jeu.combat.frappe.coup.nom).toBe('Flaque lame')
+    expect(jeu.encre.gouttes).toBeGreaterThanOrEqual(avant)
+  })
+
+  it('il y plonge, et surgit dans le dos de celui qu’il vise, sans que rien ne le touche', () => {
+    const robot = calme([[5]])
+    const { jeu, corps } = robot
+    verser(robot)
+    robot.jouer(0.8)
+    const lui = seul(robot)
+    plonger(robot)
+    robot.jusqua(() => jeu.combat.frappe.coup.nom === 'Flaque surgit', 0.2)
+    expect(jeu.intouchable).toBe(true)
+    robot.jusqua(() => noms(robot).includes('touché'), 1)
+    expect(corps.z).toBeGreaterThan(lui.z + 0.5)
+    expect(Math.cos(corps.cap)).toBeCloseTo(-1, 1)
+    robot.jouer(3)
+    expect(debouts(robot)).toBe(1)
+  })
+
+  it('surgi derrière quelqu’un, son arme sort sous le même', () => {
+    const robot = calme([[5], [2.5, 2]])
+    const { jeu } = robot
+    armer(robot, 'lame')
+    verser(robot)
+    robot.jouer(0.8)
+    jeu.regarder(0, 0)
+    jeu.diriger(0, 1)
+    plonger(robot)
+    jeu.diriger(0, 0)
+    robot.jusqua(() => noms(robot).includes('touché'), 1)
+    const lui = jeu.combat.frappe.cible!
+    robot.jouer(0.2)
+    verser(robot, 'arme')
+    robot.jouer(0.4)
+    expect(lui.etat).toBe('suspendu')
+  })
+
+  it('s’il pousse ailleurs, il ressort là, sans quitter son encre', () => {
+    const robot = calme([[5]])
+    const { jeu, corps } = robot
+    verser(robot)
+    robot.jouer(0.8)
+    jeu.diriger(0, -1)
+    plonger(robot)
+    jeu.diriger(0, 0)
+    robot.jouer(0.6)
+    expect(corps.z).toBeLessThan(-4)
+    expect(corps.auSol).toBe(true)
+    expect(jeu.combat.flaque.contient(corps)).toBe(true)
+  })
+
+  it('hors de son encre, la garde et l’esquive ne le font pas plonger', () => {
+    const robot = calme([[2]])
+    plonger(robot)
+    robot.jouer(0.1)
+    expect(robot.jeu.mouvement).not.toBe('coup')
   })
 
   it('les deux touches marchent dans un ordre ou dans l’autre', () => {

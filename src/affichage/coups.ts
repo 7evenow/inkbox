@@ -144,6 +144,7 @@ const DESSINS: Record<NomDeCoup, Dessin> = {
   // Ce sont les pieux qui frappent : voir `Pieux`.
   Pieux: { membre: 'forme', cote: 'GD', trait: [0.15, 0.25], large: 0.4, sens: [0, 1, 0.1] },
   Flaque: { membre: 'main', cote: 'GD', trait: [0.2, 0.36], large: 0.7, sens: [0, -1, 0] },
+  'Flaque surgit': { membre: 'main', cote: 'D', trait: [0.4, 0.6], large: 1.3, sens: [0, 1, 0.5], ample: 1.5 },
   'Flaque lame': { membre: 'forme', cote: 'D', trait: [0.2, 0.36], large: 0.7, sens: [0, -1, 0.1] },
   'Flaque tentacules': { membre: 'forme', cote: 'GD', trait: [0.2, 0.33], large: 0.4, sens: [0, -1, 0.1] },
   Couronne: { membre: 'forme', cote: 'GD', trait: [0.28, 0.39], large: 0.4, sens: [0, 1, 0.1] },

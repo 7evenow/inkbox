@@ -1,13 +1,13 @@
-"""L'encre au sol : il la répand des deux mains, puis son arme y plonge et en ressort sous un autre.
+"""L'encre au sol : il la répand des deux mains, son arme y plonge et en ressort sous un autre, ou c'est lui qui y plonge.
 
-Les trois commencent et finissent dans sa garde. Mêmes poses clés que animations_coups.py.
+Les quatre commencent et finissent dans sa garde. Mêmes poses clés que animations_coups.py.
 """
 from animations import LIBRE, cles, pose
 from animations_combat import GARDE, plus
 from animations_formes import GARDE_LAME, GARDE_TENTACULES
 
 # Où chacun touche le sol, de 0 à 1. À garder d'accord avec coups-flaque.ts.
-IMPACT = {"Flaque": .34, "Flaque lame": .34, "Flaque tentacules": .32}
+IMPACT = {"Flaque": .34, "Flaque lame": .34, "Flaque tentacules": .32, "Flaque surgit": .5}
 
 
 def clips():
@@ -56,6 +56,21 @@ def clips():
         (.56, serre),
         (.74, plus(serre, depl=[0, -4, 10], torse=[-4, 0, 0], coude=6)),
         (1, GARDE_TENTACULES)])
+
+    # Il plonge : ses genoux lâchent, ses bras restent en l'air, l'encre l'avale. Dessous, il se ramasse, puis il en jaillit de tout son long, le poing droit au ciel
+    avale = pose(LIBRE, depl=[0, 0, -20], bassin=[-4], dos=[-4], torse=[-8], tete=[16], poing=0, bras=[-160, 26, 0], coude=20, epaule=[0, 24], cuisseG=[-20, 6, 0], genouG=34, cuisseD=[-8, 8, 0], genouD=30, pied=[30])
+    ramasse = pose(LIBRE, depl=[0, 0, -60], bassin=[24, 0, -26], dos=[16], torse=[22, 0, -20], tete=[-24, 0, 26], poing=1, brasD=[26, 20, 0], coudeD=96, epauleD=[-10, -16], brasG=[-70, 14, 0], coudeG=84, cuisse=[-84, 10, 0], genou=112, pied=[20])
+    jaillit = pose(LIBRE, depl=[0, 30, 250], bassin=[-10, -6, 24], dos=[-10, -4, 10], torse=[-14, -6, 22], tete=[30, 0, -22], poing=1, brasD=[-172, 2, 0], coudeD=4, epauleD=[10, 34], brasG=[30, 34, 0], coudeG=60, epauleG=[-8, -10], cuisseG=[-88, 6, 0], genouG=108, cuisseD=[6, 4, 0], genouD=10, pied=[44])
+    ajout("Flaque surgit", .74, [
+        (0, GARDE),
+        (.12, avale),
+        (.2, avale),
+        (.32, ramasse),
+        (.4, plus(ramasse, depl=[0, 0, 60], bassin=[-8, 0, 0])),
+        (.5, jaillit),
+        (.6, plus(jaillit, depl=[0, 0, 34], torse=[-3, 0, 4], brasG=[8, 6, 0])),
+        (.8, plus(GARDE, depl=[0, 0, -70], bassin=[10, 0, 0], torse=[6, 0, 0], tete=[-10, 0, 0])),
+        (1, GARDE)])
     return C
 
 

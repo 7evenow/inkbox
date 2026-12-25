@@ -156,7 +156,8 @@ export class Partie {
     perso.place.rotation.y = vue.cap
     dash.avancer(vue, reglages, dtJeu)
     jambes.avancer(vue, reglages, dtJeu)
-    gestes.enfoncer(jambes.enfonce, jambes.manque)
+    encreAuSol.avaler(vue)
+    gestes.enfoncer(Math.max(jambes.enfonce, encreAuSol.enfonce), jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
     mannequins.avancer(vue, scene, dtJeu)
     corde.avancer(vue, dtJeu)
