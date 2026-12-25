@@ -33,9 +33,9 @@ Pour chaque relais (proposé) :
 
 ## À faire maintenant
 
-**En pause, demandé par Théo le 25 décembre à 3 h 31** : « a la fin de de la refonte du corp a corp dans les air stop on reprend apres mais arrete tes taches momentanement ». Cette partie est finie. Ne rien commencer avant qu'il dise de reprendre.
+**Relais, décidé par Théo le 25 décembre à 3 h 42** : l'autre Claude prend la suite, à partir de ce qui vient après le corps à corps en l'air. Dans l'ordre : les coups de grâce, l'esquive, le contre. Le détail est en haut de `PASSATION.md`.
 
-Ensuite, dans cet ordre, quel que soit le Claude :
+Dans cet ordre, quel que soit le Claude :
 
 1. Fait : la lame et les tentacules branchés, les deux branches réunies, les touches du combat (ci-dessous, à essayer par Théo). Les armes ont maintenant leurs propres gestes, onze de plus, demandés par Théo le 25 décembre parce qu'elles reprenaient ceux des poings : à essayer par lui.
 2. **Commencé, demandé par Théo le 25 décembre à 0 h 32** : une grosse passe sur toutes les animations de combat, « plus coherent spectaculaire », avec autant d'animations que nécessaire. Partie par partie, chacune mise en ligne dès qu'elle est prête (« j'aime beaucoup ce systeme de push partie par partie »).
@@ -47,7 +47,7 @@ Ensuite, dans cet ordre, quel que soit le Claude :
    - La lame, deuxième passe : **annulée par Théo** à 2 h 56, après avoir réessayé : « oublie l'amélioration de la lame au final j'ai retester c'est bien comme ca ». Ne plus y toucher. Sa règle pour tout le reste, à 2 h 55 : « le tout doit rester fluide est coherent faut pas trop en faire », et une arme ne doit pas être au-dessus de l'autre.
    - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ». Marche, course et sprint refaits : faits, à essayer par lui.
    - **Demandé à 1 h 56** : au corps à corps, « sur certain enchainement ca ralentit », et les coups en l'air sont « a revoir ». Le rythme est maintenant le même d'un bout à l'autre d'un enchaînement, les sept coups en l'air sont refaits, et la caméra se met de côté pendant qu'il se bat en l'air (choix de Claude) : faits, à essayer par lui.
-   - Il reste les coups de grâce, puis l'esquive (ci-dessous). **Pas avant qu'il dise de reprendre.**
+   - Il reste les coups de grâce, puis l'esquive (ci-dessous) : à l'autre Claude.
 3. La liste « Ensuite ».
 
 Quand Théo demande une chose nouvelle, « pas la peine de te jeter dessus ajoute simplement a la liste des chose a faire » (25 décembre, 1 h 57). Le travail en cours continue.

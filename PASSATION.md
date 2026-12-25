@@ -4,12 +4,16 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, **en pause**. `main` attend l'accord de Théo.
+- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, en cours. `main` attend l'accord de Théo.
 - Partir de cette branche tant qu'elle n'est pas fusionnée. Ne fusionner que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
-- **En pause, à la demande de Théo** (25 décembre, 3 h 31) : « a la fin de de la refonte du corp a corp dans les air stop on reprend apres mais arrete tes taches momentanement ». Cette partie est finie et en ligne. **Ne rien commencer avant qu'il dise de reprendre.**
+- **Au tour de l'autre Claude** (25 décembre, 3 h 42). Théo : « On a plus beaucoup de token ici donc on passe la suite a l'autre claude sur la suite de ce que tu devais faire apres le corp a corp dans les air ». Le corps à corps est fini, vérifié (388 tests) et en ligne. Rien n'est en cours, rien n'est à moitié fait.
 - La grosse passe sur les animations de combat, mise en ligne partie par partie, comme Théo l'aime. Faits : les tentacules (« c'est top pour les coup de base »), les réactions des mannequins, la lame (« c'est vraiment cool »), les fins des tentacules (« vraiment top », la nouvelle référence), les coups de poing et de pied (« beaucoup mieux », « j'aime beaucoup les animations et le dynamisme »). Faits, à essayer par lui : tous les coups lourds, la course de base, et les retouches du corps à corps (« sur certain enchainement ca ralentit », les coups en l'air « a revoir »). La lame est finie : il a annulé sa deuxième passe, « c'est bien comme ca ».
-- **Quand il reprend**, dans l'ordre : écouter ses avis sur ces trois dernières parties ; les coups de grâce (caméra, ralenti bref, avec mesure : « faut pas trop en faire ») ; l'esquive.
+- **La suite, dans cet ordre**, une partie à la fois, chacune mise en ligne avec un court message :
+  1. Ses avis sur ces trois dernières parties, s'il en donne.
+  2. **Les coups de grâce.** Rien n'est commencé. Les animations de fin existent (`FINS`, `FINS_A_LA_LAME`, `FINS_AUX_TENTACULES`) et lui plaisent : ne pas les refaire. Proposé par Claude : pour le coup qui achève, un très bref ralenti, la caméra qui se rapproche, une image d'impact. Avec mesure (« faut pas trop en faire »), au même niveau pour les poings, la lame et les tentacules, et un seul éclair à la fois, qu'un réglage peut couper. À regarder d'abord : `arret` dans `coups.ts`, `passerDeCote` et `GRANDS_COUPS` dans `camera.ts`.
+  3. **L'esquive**, normale puis parfaite : la direction acceptée par Théo est dans `CONSIGNES.md`. La lui montrer en vidéo avant de la brancher. Code : `esquive.ts`, `menace.ts` ; animations dans `animations_combat.py`.
+  4. **Le contre**, puis des vidéos et une vérification d'ensemble.
 - Version jouable en ligne : https://claude.ai/artifact/JGByc1Cfwig8cAeVQCtorT (privée, sur le compte actuel de Théo : c'est elle qu'on met à jour).
 - GitHub Pages : https://7evenow.github.io/inkbox/ (dépôt passé en public par Théo le 24 décembre). `.github/workflows/pages.yml` construit et met en ligne à chaque arrivée sur `main` ; dans les réglages, Pages, Source doit être sur « GitHub Actions ».
 - L'ancienne, publique : https://claude.ai/artifact/8HBKSYzGHQNc4HF94uutai. Elle est sur l'autre compte de Théo : seul le Claude de ce compte peut la mettre à jour (à jour avec les touches du combat).
@@ -82,7 +86,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 - **Fait, à essayer par lui : des gestes propres aux armes** (25 décembre, 0 h). « On va avoir besoins de plus d'animation pour les armes parceque la on dirait les animation a la main mais avec les armes ». Onze gestes, revus depuis (voir la grosse passe).
   - Les leçons. Tout le corps suit la lame : il tourne avec elle, saute avec elle, tombe avec elle. Pour qu'un bras pointe vraiment devant quand le torse est tourné de côté, il faut l'écarter, pas le lever : calculer où pointe l'avant-bras (`Corps.poser`, puis `monde`) évite de tâtonner. La lame pique un peu plus bas que l'avant-bras. Aux tentacules, il s'écarte de sa cible en l'air (`pres`), sinon tout se confond en noir.
   - Le moins réussi : « Air fouet » se lit plus comme une pique que comme un fouet, parce que le muscle ne sait balayer que de côté.
-- **En pause : la grosse passe sur les animations** (25 décembre, 0 h 32). « Le rythme du fouet n'est pas bon trop lour et l'ensemble manque d'animation », « rendre le tout plus coherent spectaculaire ». Ce qui a changé :
+- **En cours : la grosse passe sur les animations** (25 décembre, 0 h 32). « Le rythme du fouet n'est pas bon trop lour et l'ensemble manque d'animation », « rendre le tout plus coherent spectaculaire ». Ce qui a changé :
   - **Chaque coup part d'où finit celui d'avant.** `Frappe.lie` : le geste commence déjà armé (`DEJA_ARME`). `elan.ts` : quand on coupe une animation, chaque os garde sa vitesse et rejoint la suivante sans marche arrière. Un coup qui finit tourné à gauche s'enchaîne avec un coup qui tourne à droite.
   - **Le premier coup touche en 0,17 s** avec chaque arme. Au-delà de 0,25 s, il le trouve lourd.
   - **Des rafales** : `encore` dans un coup donne d'autres touches, avec leur propre effet (Mitraille, Lame hachure).
