@@ -35,4 +35,45 @@ describe('la manette', () => {
     expect(manette.encreGardee).toBe(true)
     expect(manette.regard.lacet).toBeCloseTo(0)
   })
+
+  it('lit celle qu’il tient, même si une autre, que personne ne touche, est là avant elle', () => {
+    const faites: Action[] = []
+    const manette = new Manette((action) => faites.push(action) > 0)
+    const une = (index: number, appuye: boolean) => ({ index, id: '', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: [{ value: Number(appuye), pressed: appuye }] })
+    const poser = (...appuyes: boolean[]) => vi.stubGlobal('navigator', { getGamepads: () => [...appuyes.map((appuye, index) => une(index, appuye)), null] })
+    poser(false, true)
+    manette.lire(1 / 60)
+    expect(faites).toEqual(['saut'])
+    // Vue deux fois, elle ne compte qu'une fois.
+    poser(true, true)
+    manette.lire(1 / 60)
+    expect(faites).toEqual(['saut'])
+  })
+
+  it('lit une manette de PS5 que le navigateur donne dans le désordre', () => {
+    const faites: Action[] = []
+    const manette = new Manette((action) => faites.push(action) > 0)
+    const poser = (bouton: number, croix = 3.28, droite = 0) => {
+      const buttons = Array.from({ length: 14 }, (_, i) => ({ value: Number(i === bouton), pressed: i === bouton }))
+      vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, id: '054c-0ce6-DualSense Wireless Controller', connected: true, mapping: '', axes: [0, -1, 0, -1, -1, droite, 0, 0, 0, croix], buttons }] })
+      manette.lire(1 / 60)
+    }
+    for (const [bouton, action] of [[1, 'saut'], [2, 'glisse'], [0, 'frappe'], [3, 'arme'], [4, 'contre'], [5, 'fouet'], [6, 'dash'], [7, 'encre'], [9, 'menu']] as const) {
+      faites.length = 0
+      poser(bouton)
+      poser(-1)
+      expect(faites).toEqual([action])
+    }
+    faites.length = 0
+    poser(-1, -1)
+    expect(faites).toEqual(['changer'])
+    poser(-1, 3.28, 1)
+    expect(manette.y).toBeCloseTo(1)
+    expect(manette.regard.tangage).toBeGreaterThan(0)
+  })
+
+  it('sans droit de regarder, on joue sans', () => {
+    vi.stubGlobal('navigator', { getGamepads: () => { throw new Error('interdit') } })
+    expect(new Manette(() => true).lire(1 / 60).y).toBeCloseTo(0)
+  })
 })

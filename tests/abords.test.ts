@@ -37,6 +37,11 @@ describe('un rebord à portée de main', () => {
     for (let z = 10.1; z < 15; z += 0.3) expect(chercher([0, 1, z], 0, plateforme), `à ${z.toFixed(1)}`).toBeNull()
   })
 
+  it('n’est pas de l’autre côté du bord du terrain', () => {
+    const limite: Boite = { ...bloc([-5, 5], [0, 40], [9.5, 9.8]), role: 'limite' }
+    expect(chercher([0, 1, 9], 0, bloc([-5, 5], [0, 3], [10, 20]), limite)).toBeNull()
+  })
+
   it('n’est pas la jonction de deux blocs collés', () => {
     const grand = bloc([1.4, 10], [0, 3], [10, 20])
     const bordure = bloc([1, 1.4], [0, 3], [0, 30])

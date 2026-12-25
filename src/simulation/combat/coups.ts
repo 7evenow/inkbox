@@ -67,6 +67,16 @@ export type NomDeCoup =
   | 'Fouet pieds'
   | 'Fouet poing'
   | 'Fouet lame'
+  | 'Chute poing'
+  | 'Chute lame'
+  | 'Chute massue'
+  | 'Mur pied'
+  | 'Glisse fauche'
+  | 'Encre belier'
+  | 'Flaque'
+  | 'Flaque lame'
+  | 'Flaque tentacules'
+  | 'Flaque surgit'
   | 'Riposte coude'
   | 'Riposte paumes'
   | 'Riposte helice'
@@ -113,6 +123,9 @@ export type Effet =
   /** Il n'en reste que de l'encre : il se défait là, dans la pose où il est. */
   | { genre: 'eclate'; pousse: 0 }
 
+/** Il la répand, son arme en sort, ou il y plonge et surgit derrière quelqu'un. */
+export type UsageDeLaFlaque = 'répand' | 'jaillit' | 'plonge'
+
 export interface Coup {
   readonly nom: NomDeCoup
   /** Durée de l'animation, en secondes, et la part où il touche, comme `IMPACT` dans les fichiers animations_*.py de sources-perso/combat. */
@@ -130,6 +143,10 @@ export interface Coup {
   readonly accroche?: number
   /** Quelque chose le lance : il file à cette vitesse, plus vite que d'habitude. En m/s. */
   readonly vite?: number
+  /** Il se laisse tomber sur le sol, et touche quand il y est : voir `elan.ts`. */
+  readonly plonge?: true
+  /** Il se sert de son encre au sol. Les deux premiers ne frappent personne eux-mêmes. Voir `flaque.ts`. */
+  readonly flaque?: UsageDeLaFlaque
   /** Tout s'arrête un instant quand il touche, en secondes. */
   readonly arret: number
   readonly fort: boolean

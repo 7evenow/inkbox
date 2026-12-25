@@ -2,10 +2,11 @@ import { angleCourt } from '../../commun/maths'
 import type { Mannequin as Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { garderLeFouet, type Prise } from './attraper'
-import { type Coup, type Effet, SUITES } from './coups'
+import { type Coup, type Effet, SUITES, type UsageDeLaFlaque } from './coups'
 import { ENCHAINE, Enchainement } from './enchainement'
 import { type Contre, sansContre, vaContrer } from './contre'
 import { type Esquive, sansEsquive } from './esquive'
+import { Flaque, peutPlonger, usageDuCoup } from './flaque'
 import { Finisher } from './finisher'
 import { type Forme, Formes } from './formes'
 import { type Garde, sansGarde } from './garde'
@@ -18,6 +19,8 @@ const ATTENDENT = ['coup', 'lasso', 'écrasement', 'esquive', 'contre', 'encaiss
 /** Ceux où il frappe : son enchaînement continue. */
 const EN_FRAPPANT = ['coup', 'lasso', 'écrasement']
 const PATIENCE = 0.2
+/** La touche de la garde et celle du coup, pressées à moins de ce temps l'une de l'autre : ensemble. En secondes. */
+const ENSEMBLE = 0.1
 /** Il vise depuis cette hauteur, et sa cible ne peut pas être plus haut ou plus bas que ça. */
 const [TORSE, ECART_MAX] = [1, 5]
 /** Un mannequin de travers compte comme plus loin : en mètres par radian. Celui qu'il frappe déjà, comme plus près. Celui qui est sans défense passe avant tous les autres. */
@@ -100,6 +103,9 @@ export class Combat {
   seCouvre = false
   /** Il vient de dévier un coup, ou son fouet l'emporte : le sien est déjà choisi, et sur qui. */
   riposte: { coup: Coup; lui: Mannequin } | null = null
+  /** La touche de la garde tenue avec une autre : ce qu'il va faire de son encre au sol. */
+  special: UsageDeLaFlaque | null = null
+  readonly flaque = new Flaque()
   readonly enchainement = new Enchainement()
   readonly formes = new Formes()
   /** Son esquive en cours, ou la dernière, et qui l'attaque. */
@@ -160,11 +166,31 @@ export class Combat {
     this.seCouvre = !this.contrera
     // Un coup arrive : se couvrir passe avant celui qu'il allait donner.
     if (this.menace.attaquant) this.demande = 0
+    // L'autre touche est arrivée juste avant celle-ci : il voulait les deux.
+    else if (this.depuisAppui < ENSEMBLE && this.demanderSpecial(jeu)) this.demande = PATIENCE
     this.depuisContre = 0
   }
 
-  demander(attaque: Attaque): void {
+  private demanderSpecial(jeu: Jeu): boolean {
+    this.special = usageDuCoup(jeu, this.attaque)
+    return this.special !== null
+  }
+
+  /** La garde et l'esquive, à l'instant ou presque : dans son encre, il y plonge. Vrai si c'est parti. */
+  demanderPlongeon(jeu: Jeu): boolean {
+    if (!(jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) || !peutPlonger(jeu)) return false
+    this.attaque = 'rapide'
+    this.special = 'plonge'
+    this.demande = PATIENCE
+    this.depuisAppui = Infinity
+    return true
+  }
+
+  demander(jeu: Jeu, attaque: Attaque): void {
     this.attaque = attaque
+    this.special = null
+    // Pendant un contre, sa garde est encore pressée : ce n'est qu'un coup.
+    if ((jeu.ordres.contreGarde || this.depuisContre < ENSEMBLE) && jeu.mouvement !== 'contre') this.demanderSpecial(jeu)
     this.demande = PATIENCE
     this.depuisAppui = 0
   }
@@ -177,6 +203,8 @@ export class Combat {
     this.formes.revenir()
     this.enchainement.revenir()
     this.riposte = null
+    this.special = null
+    this.flaque.revenir()
     this.frappe = sansFrappe()
     this.prise = null
     this.vols = 0
@@ -206,6 +234,7 @@ export class Combat {
     this.enchainement.depuis = frappe ? 0 : this.enchainement.depuis + dt
     this.formes.avancer(jeu, frappe, dt)
     if (jeu.corps.auSol) this.repose = true
+    this.flaque.avancer(jeu, dt)
     const { retour } = jeu.reglages.combat
     const eveilles: Mannequin[] = []
     for (const mannequin of this.mannequins) {

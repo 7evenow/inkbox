@@ -71,7 +71,7 @@ await doc.transform(
     quantizePosition: 14,
   }),
   dedup(),
-  prune({ keepExtras: true }),
+  prune({ keepExtras: true, keepAttributes: true }),
   comprimer,
 )
 await io.write(sortie, doc)

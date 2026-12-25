@@ -116,6 +116,13 @@ export type Evenement =
   | { nom: 'lâché'; coup: NomDeCoup; plein: boolean }
   /** Sa lame tombe, sans personne dessous. */
   | { nom: 'sol fendu' }
+  /** Son encre s'étale au sol, autour de lui. Puis son arme en sort, sous quelqu'un. */
+  | { nom: 'flaque'; x: number; y: number; z: number }
+  | { nom: 'jaillit'; forme: Forme; x: number; y: number; z: number }
+  /** Il plonge dans son encre au sol, puis il en sort. */
+  | { nom: 'plongeon'; sort: boolean; x: number; y: number; z: number }
+  /** Il s'est laissé tomber : le sol éclate sous lui, et tout le monde vole jusqu'à cette distance. */
+  | { nom: 'sol écrasé'; coup: NomDeCoup; x: number; y: number; z: number; rayon: number }
   /** Ce qu'il a envoyé devant lui s'écrase contre un mur, tourné vers `nx`, `nz`. */
   | { nom: 'onde arrêtée'; x: number; y: number; z: number; nx: number; nz: number }
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
@@ -232,7 +239,7 @@ export class Jeu {
 
   /** Un coup lui passe au travers, ou à côté. En encre, il n'a plus de corps. */
   get intouchable(): boolean {
-    return this.actuel.intouchable === true || this.liquide || this.combat.finisher.scene !== null
+    return this.actuel.intouchable === true || this.liquide || (this.mouvement === 'coup' && this.combat.frappe.coup.flaque === 'plonge') || this.combat.finisher.scene !== null
   }
 
   /** Il tient une prise, ou un pouvoir l'emporte. */
@@ -331,8 +338,9 @@ export class Jeu {
     this.sautDemande = Math.max(PAS, this.reglages.saut.tolAvant)
   }
 
-  /** Un appui sur Ctrl : il reste valable un court instant, lui aussi. */
+  /** Un appui sur Ctrl : il reste valable un court instant, lui aussi. Garde tenue, dans son encre au sol, il y plonge. */
   demanderGlisse(): void {
+    if (this.combat.demanderPlongeon(this)) return
     this.glisseDemandee = Math.max(PAS, this.reglages.glisse.tolerance)
   }
 
@@ -350,7 +358,7 @@ export class Jeu {
 
   /** Un appui pour frapper : il attend la fin du coup en cours. Rapide et gardé, il envoie en l'air. Avec l'arme et gardé, c'est un coup lourd. */
   demanderFrappe(attaque: Attaque = 'rapide'): void {
-    this.combat.demander(attaque)
+    this.combat.demander(this, attaque)
   }
 
   /** Un appui sur la touche du contre : pile dans le jaune, il dévie le coup. Sinon, il se couvre, tant qu'elle est gardée. */

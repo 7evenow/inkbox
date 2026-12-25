@@ -6,13 +6,13 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 25 décembre 2026, 15 h 56.
+Dernière mise à jour : 25 décembre 2026, 22 h 45.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
 
-Les armes sont finies et les deux branches réunies : la base commune est `claude/project-thread-v05nbm`, en attendant l'accord de Théo pour `main`.
+Tout est sur `main`, fusionné à la demande de Théo le 25 décembre à 22 h 43 (« push et merge tout ca »). La branche commune reste `claude/project-thread-v05nbm` : partir de `main`, y travailler, et attendre son accord avant la fusion suivante.
 
 Pour chaque relais (proposé) :
 
@@ -34,7 +34,7 @@ Pour chaque relais (proposé) :
 
 ## À faire maintenant
 
-**Relais, décidé par Théo le 25 décembre à 3 h 42** : l'autre Claude prend la suite, à partir de ce qui vient après le corps à corps en l'air. Dans l'ordre : les coups de grâce, l'esquive, le contre. Le détail est en haut de `PASSATION.md`.
+**Relais, le 25 décembre à 20 h** : Théo reprend avec le Claude du fil « Construire les systèmes de combat ». Les coups de grâce, l'esquive, le contre, la garde, les finishers, le fouet en combat et le quartier sont faits. La suite est la liste « Ensuite », dans l'ordre que Théo choisit. Il a tout essayé : « tout va bien sur les dernier ajout ».
 
 Dans cet ordre, quel que soit le Claude :
 
@@ -48,7 +48,7 @@ Dans cet ordre, quel que soit le Claude :
    - La lame, deuxième passe : **annulée par Théo** à 2 h 56, après avoir réessayé : « oublie l'amélioration de la lame au final j'ai retester c'est bien comme ca ». Ne plus y toucher. Sa règle pour tout le reste, à 2 h 55 : « le tout doit rester fluide est coherent faut pas trop en faire », et une arme ne doit pas être au-dessus de l'autre.
    - **Demandé à 1 h 21** : refaire la course de base du perso, « trop rigide pas naturel et pas cool comparer au reste ». Marche, course et sprint refaits : faits, à essayer par lui.
    - **Demandé à 1 h 56** : au corps à corps, « sur certain enchainement ca ralentit », et les coups en l'air sont « a revoir ». Le rythme est maintenant le même d'un bout à l'autre d'un enchaînement, les sept coups en l'air sont refaits, et la caméra se met de côté pendant qu'il se bat en l'air (choix de Claude) : faits, à essayer par lui.
-   - Il reste les coups de grâce, puis l'esquive (ci-dessous) : à l'autre Claude.
+   - Les coups de grâce et l'esquive : faits.
 3. La liste « Ensuite ».
 
 Quand Théo demande une chose nouvelle, « pas la peine de te jeter dessus ajoute simplement a la liste des chose a faire » (25 décembre, 1 h 57). Le travail en cours continue.
@@ -78,7 +78,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 | Finisher, barre pleine (demandé par Théo : « triangle rond ») | Y + B / triangle + rond | G |
 | Changer d'arme, même au milieu d'un combo | Croix haut (« pas dramatique ») | A ou molette |
 | Fouet ; en combat, un appui : filer sur l'ennemi et le frapper ; gardé : l'attirer (demandé par Théo) | RB / R1 | E |
-| À venir : coups spéciaux, normal et avec l'arme (demandés par Théo) | L1 + carré, L1 + triangle | À décider |
+| Son territoire d'encre : l'ouvrir ; dedans, l'arme en sort, ou il y plonge (Théo, 25 décembre, 21 h 26) | LB + X / L1 + carré ; LB + Y / L1 + triangle, LB + B / L1 + rond | X ou clic molette gardé, et clic gauche ; clic droit, ou Ctrl |
 | Course d'encre (garder) | RT / R2 | Maj |
 | Esquiver, glisser, lâcher | B / rond | Ctrl ou C |
 | Sauter ; gardé : planer | A / croix | Espace |
@@ -103,7 +103,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Le moteur de ces scènes ne sert qu'aux combats, pour l'instant.
    - À lui demander : la riposte à mains nues contre plusieurs (« Riposte helice ») est un tour en l'air, la jambe à plat. Il n'en a pas parlé, mais elle ressemble à ce qu'il n'aime pas dans les finishers.
 3. **Le fouet dans les combats** (demandé par Théo le 25 décembre à 16 h 03 ; fait, à juger par lui). Il ne doit plus « piller le décor » : en combat, les ennemis d'abord. Un appui, on va sur eux avec un coup ; gardé, on les attire, et on doit sentir leur poids : le perso tire de tout son corps, « un peu comme avec le grappin ».
-4. **Les coups spéciaux** (demandés par Théo, « après, on pensera à ») : L1 + carré, le coup normal ; L1 + triangle, le coup avec l'arme. À concevoir avec lui avant de coder. L1 seul protège déjà.
+4. **Son territoire d'encre** (« L'encre au sol », choisie par Théo le 25 décembre à 21 h 08, puis revue avec lui à 21 h 26). Fait, à essayer par lui. L1 + carré ouvre le territoire, contre deux gouttes, « comme une extension de territoire de Jujutsu Kaisen ». L1 + triangle, dedans : son arme sort sous celui qu'il vise ; elle ne pose plus la flaque, sinon L1 + carré ne servait à rien. L1 + rond, dedans : il plonge et surgit dans le dos de celui qu'il vise. L'idée à garder : « qu'il ait l'impression d'augmenter ses pouvoirs en étant dans la flaque ». À 21 h 40 : « je pense qu'on devrait transformer le perso dans son territoire ». Une première version, son modèle noir en couleurs inversées avec une crinière en tubes, a été refusée à 21 h 46 : « le modèle 3D que tu as fait est dégueu, refais-moi ça au propre ». Refait, à essayer par lui : un vrai modèle, sculpté d'après ses dessins (crinière blanche trempée dans l'encre comme un pinceau, visage d'encre aux grands yeux, squelette sur tout le corps, griffes). Donc : rien d'assemblé dans le code pour son corps, tout passe par le modèle. À 22 h 33 : « on dirait que les mèches devant flottent, c'est bizarre ». Refaites, collées au front et aux joues. Le territoire remplace « Traverser le groupe », refusé : « on dirait juste d'autres finish ». Ce qu'il attend d'un pouvoir : changer la façon de se battre, pas une belle attaque de plus.
 5. **Plus d'enchaînements et de différences dans la chorégraphie** (demandé). Proposé : une attaque propre à chaque esquive ; une pause avant d'appuyer donne une autre suite ; des suites de trois à six coups ; un coup de transition au changement d'arme.
-6. **Lier les mouvements au combat** (demandé). Proposé, sans touche en plus : frapper en tombant écrase le sol ; en course d'encre, percute le groupe ; depuis un mur, plonge pieds en avant ; en glissade, fauche. Pendant la traction du fouet, coup de pied lancé : fait. Après un coup qui touche, tout déplacement peut partir aussitôt.
+6. **Lier les mouvements au combat** (demandé ; choisi par Théo le 25 décembre à 20 h 04, avant les coups spéciaux). Fait, à essayer par lui, sans touche en plus : frapper en tombant écrase le sol, avec un geste par arme ; en course d'encre, il percute le groupe ; depuis un mur, il plonge le pied en avant ; en glissade, il fauche et les fait décoller. Pendant la traction du fouet, coup de pied lancé : fait. Après un coup qui touche, tout déplacement peut partir aussitôt.
 7. **De vrais ennemis** (proposé) : deux ou trois sortes, une barre de vie, une vague. Les coder dès le départ pour viser plusieurs joueurs. Pas de troisième arme avant ça.

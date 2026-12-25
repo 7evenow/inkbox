@@ -81,12 +81,12 @@ describe('la garde', () => {
     expect(robot.jusqua(() => robot.jeu.mouvement === 'attraper', 0.3)).toBeLessThan(0.03)
   })
 
-  it('un coup donné touche gardée : il revient en garde ensuite', () => {
+  it('il répand son encre, touche gardée : il revient en garde ensuite', () => {
     const robot = calme([[2]])
     robot.jouer(1)
     couvrir(robot)
     robot.jeu.demanderFrappe()
-    robot.jusqua(() => noms(robot).includes('touché'), 1)
+    robot.jusqua(() => noms(robot).includes('flaque'), 1)
     robot.jusqua(() => robot.jeu.mouvement === 'garde', 1.5)
   })
 

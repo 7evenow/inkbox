@@ -1,4 +1,5 @@
 import { angleCourt, approcher, borner, enRadians, melanger } from '../../commun/maths'
+import { enGlissant } from '../combat/flaque'
 import type { Jeu } from '../jeu'
 import { freiner, perdreElan, PETITE_VITESSE, pivoter, routeVoulue, suivreLeSol } from './au-sol'
 import type { Mouvement } from './contrat'
@@ -29,6 +30,7 @@ function courir(jeu: Jeu, dt: number): void {
   const { corps } = jeu
   const regles = jeu.reglages.course
   const { voulu, force } = routeVoulue(jeu)
+  const glisse = enGlissant(jeu)
   let vitesse = corps.vitesse
   let direction = vitesse > PETITE_VITESSE ? corps.direction : voulu
 
@@ -46,9 +48,9 @@ function courir(jeu: Jeu, dt: number): void {
     jeu.elan = approcher(Math.max(jeu.elan, borner(gagne, 0, 1)), 1, dt / regles.dureeElan)
   } else perdreElan(jeu, dt)
 
-  const but = melanger(regles.croisiere, regles.lancee, jeu.elan) * force
+  const but = melanger(regles.croisiere, regles.lancee, jeu.elan) * force * glisse
   if (vitesse < but) {
-    const poussee = vitesse < 5 ? regles.depart : vitesse < regles.croisiere ? regles.relance : POUSSEE_ELAN
+    const poussee = vitesse < 5 ? regles.depart : vitesse < regles.croisiere ? regles.relance : POUSSEE_ELAN * glisse ** 3
     vitesse = Math.min(but, vitesse + poussee * dt)
   } else {
     // Au-dessus de sa vitesse lancée, il ralentit à peine. S'il en demande moins, il se range plus vite.

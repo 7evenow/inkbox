@@ -19,6 +19,7 @@ const TEINTES: Record<string, { clair: Couleur; ombre: Couleur; debut?: number; 
   Basket: { clair: [252, 247, 240], ombre: [208, 198, 214] },
   Semelle: { clair: [240, 232, 222], ombre: [196, 184, 202] },
   Cheveux: { clair: [250, 247, 242], ombre: [214, 205, 220], debut: -0.25 },
+  Criniere: { clair: [252, 249, 244], ombre: [186, 170, 226], debut: -0.12 },
   TraitCheveux: { clair: [74, 60, 54], ombre: [74, 60, 54] },
   Trait: { clair: [8, 7, 11], ombre: [8, 7, 11] },
   Noir: { clair: [17, 14, 24], ombre: [5, 4, 8], lisere: 1 },
@@ -54,6 +55,8 @@ const fondu = () => ({
   /** La même, sur ses jambes : jusqu'à quelle hauteur, depuis la semelle. Et le sol sous lequel rien ne se voit, quand elles ont éclaté. */
   uJambes: { value: SANS_ENCRE },
   uSol: { value: -1e6 },
+  /** Dans son territoire, 1 : son contour s'éclaire, pour qu'il ne se perde pas sur l'encre. */
+  uPossede: { value: 0 },
   /** Un mannequin se prépare à frapper, de 0 à 1 : son encre rougit. */
   uMenace: { value: 0 },
   /** Coupé en deux : ce qui est derrière ce plan ne se voit pas. Tout à zéro, il est entier. */
@@ -107,6 +110,8 @@ export class Perso {
   /** Ce qui le fait fondre dans l'encre. Le perso du joueur et ses effets partagent les mêmes valeurs. */
   readonly fondu: ReturnType<typeof fondu>
   private enEncre = false
+  /** Son territoire le transforme. */
+  private possede = false
 
   private constructor(
     readonly modele: THREE.Object3D,
@@ -172,11 +177,18 @@ export class Perso {
     this.habiller({})
   }
 
+  /** Dans son territoire, il a une forme à elle seule, quelle que soit sa tenue. */
+  posseder(possede: boolean): void {
+    if (possede === this.possede) return
+    this.possede = possede
+    this.habiller({})
+  }
+
   /** Change de forme : seules les pièces de la tenue demandée restent visibles. */
   habiller(tenue: Partial<Tenue>): void {
     Object.assign(this.tenue, tenue)
     const { noir, capuche } = this.tenue
-    const actives = new Set([noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche'])
+    const actives = new Set(this.possede ? ['territoire', 'sans_capuche'] : [noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche', 'ailleurs'])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
     const pleins = visibles.filter((piece) => !piece.motif)
     remplir(this.pleins, pleins)
@@ -221,6 +233,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   const poids = new Float32Array(total * 4)
   const matiere = new Uint8Array(total)
   const numero = new Uint16Array(total)
+  const meche = new Float32Array(total * 2)
   const pieces: Piece[] = []
   let debut = 0
 
@@ -231,6 +244,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
     const n = geometry.getAttribute('normal')
     const j = geometry.getAttribute('skinIndex')
     const w = geometry.getAttribute('skinWeight')
+    const uv = geometry.getAttribute('uv')
     const matiereIci = NOMS.indexOf(nomMatiere)
     if (matiereIci < 0) throw new Error(`Matière inconnue : ${nomMatiere}`)
     const numeroIci = numeroDePiece(maillage.name, nomMatiere, rang)
@@ -238,6 +252,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
       const k = debut + i
       position.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
       normale.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3)
+      if (uv) meche.set([uv.getX(i), uv.getY(i)], k * 2)
       os.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], k * 4)
       const somme = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) || 1
       poids.set([w.getX(i) / somme, w.getY(i) / somme, w.getZ(i) / somme, w.getW(i) / somme], k * 4)
@@ -261,6 +276,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   sommets.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4))
   sommets.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1))
   sommets.setAttribute('numero', new THREE.BufferAttribute(numero, 1))
+  sommets.setAttribute('meche', new THREE.BufferAttribute(meche, 2))
   return { sommets, pieces }
 }
 

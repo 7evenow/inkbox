@@ -3,6 +3,7 @@ in vec3 vNormale;
 in vec3 vVersOeil;
 flat in int vMatiere;
 flat in float vNumero;
+in vec2 vMeche;
 
 uniform vec3 uClair[MATIERES];
 uniform vec3 uOmbre[MATIERES];
@@ -16,7 +17,8 @@ uniform float uMenace;  // de 0 à 1 : il va frapper, son encre rougit
 const vec3 CORAIL = vec3(1., .42, .26);
 #define REFLET mix(vec3(.4, .31, .66), CORAIL, uMenace)  // plus vif : deux silhouettes noires l'une devant l'autre se distinguent
 #else
-const vec3 REFLET = vec3(.24, .19, .36);
+uniform float uPossede;
+#define REFLET mix(vec3(.24, .19, .36), vec3(.42, .33, .7), uPossede)  // sur l'encre de son territoire, plus vif
 #endif
 
 void main() {
@@ -43,6 +45,15 @@ void main() {
   float bord = 1. - abs(dot(n, normalize(vVersOeil)));
   float lisere = smoothstep(.66, .72, bord) * step(.12, l) * (noir ? 1. : uReglage[vMatiere].y);
   vec3 teinte = (noir ? mix(vec3(.02, .016, .031), vec3(.085, .07, .115), soleil) : mix(uOmbre[vMatiere], uClair[vMatiere], soleil)) + lisere * REFLET;
+#ifndef MANNEQUIN
+  if (vMeche.x > 0.) {
+    // Le bout de ses mèches trempe dans l'encre, comme celui d'un pinceau : chaque poil en a bu plus ou moins.
+    float poil = filetFixe(vec3(vMeche.y * 64. * 5., vMeche.x * 1.6, 4.)) * .7 + filetFixe(vec3(vMeche.y * 64. * 13., vMeche.x * 3., 9.)) * .3;
+    float bu = vMeche.x + (poil - .5) * .5;
+    if (bu > .7) teinte = mix(vec3(.4, .27, .72), VIOLET, soleil);
+    if (bu > .93) teinte = mix(vec3(.2, .13, .36), vec3(.34, .2, .54), soleil);
+  }
+#endif
   if (liquide) {
 #ifdef MANNEQUIN
     vec3 FILET = mix(vec3(.65, .53, .98), CORAIL, uMenace);
@@ -67,5 +78,9 @@ void main() {
     q.xz += (vec2(grain(q * .8 + 3.), grain(q * .8 + 11.)) - .5) * 1.6;
     encre = encreLiquide(n, normalize(vVersOeil), q, .03 * grain(vMembre.xyz * 9. + floor(uCoule * 12.)) + .012, 0.);
   }
-  couleur = vec4(encrer(teinte, encre, vPosition), 1.);
+  float rang = filet(vPosition + 7.);
+#ifndef MANNEQUIN
+  if (vMeche.x > 0.) rang = mix(1. - vMeche.x, rang, .25);  // elle monte dans ses mèches par la pointe, et en repart par là
+#endif
+  couleur = vec4(encrer(teinte, encre, rang), 1.);
 }

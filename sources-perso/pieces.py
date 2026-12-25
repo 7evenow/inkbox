@@ -9,10 +9,12 @@ from scipy.interpolate import CubicSpline, PchipInterpolator
 from shapely.geometry import Polygon
 
 import construire_corps as corps
+import territoire
 from construire_corps import anneau, sym, tour
 from outils import (bezier, bvh, courbe, degre, disque, double, fusion, meche, miroir, poser, remplir, trait, tube, adoucir)
 
 PIECES = []        # (nom, pièce, matière, groupe de poids, formes, réglages)
+AILLEURS = "ailleurs"  # partout sauf dans son territoire, où cette pièce en a une autre à sa place
 
 
 def piece(nom, p, matiere, poids, formes="", dessin=False, **reglages):
@@ -26,9 +28,9 @@ def tenue():
     bt, bj = bvh(torse, corps.bord_cote()), bvh(jambes)
     bm = bvh(manches)
     piece("Torse", torse, "Hoodie", "torse", angle=60)
-    piece("Bord_cote", corps.bord_cote(), "Hoodie", "torse", angle=60)
+    piece("Bord_cote", corps.bord_cote(), "Hoodie", "torse", AILLEURS, angle=60)
     piece("Manches", bras, "Hoodie", "bras", angle=50)
-    piece("Poignets", double(corps.poignet()), "Hoodie", "bras")
+    piece("Poignets", double(corps.poignet()), "Hoodie", "bras", AILLEURS)
     piece("Pantalon", jambes, "Pantalon", "jambes", souder=True)
 
     # hoodie : poche et plis dessinés
@@ -53,7 +55,7 @@ def tenue():
     cotes = [poser(trait(l, 2, (False, False), False), v, bp) for v, l in (
         ("face", [(485, 507), (497, 527)]), ("face", [(500, 498), (512, 518)]), ("profil", [(690, 509), (691, 530)]),
         ("profil", [(709, 505), (709, 530)]), ("profil", [(728, 508), (727, 530)]))]
-    piece("Dessin_poignets", double(fusion(*cotes)), "Trait", "bras", dessin=True)
+    piece("Dessin_poignets", double(fusion(*cotes)), "Trait", "bras", AILLEURS, dessin=True)
 
     # pantalon : os, plis, coutures, poches
     motif = json.loads(Path(__file__).with_name("os_pantalon.json").read_text())
@@ -163,13 +165,13 @@ def baskets():
 def noeud(bt):
     boucle = Polygon(np.vstack([[(312, 280), (326, 272)], courbe([(340, 288), (354, 308), (363, 328), (358, 338), (343, 345), (324, 351)], 4), [(318, 345), (314, 318)]]))
     droite = poser(boucle, "face", bt, 3, 3.2, bombe=11, rayon=11)
-    piece("Noeud", double(droite), "Hoodie", "cordons", angle=60)
+    piece("Noeud", double(droite), "Hoodie", "cordons", AILLEURS, angle=60)
     bn = bvh(droite)
-    piece("Dessin_noeud", double(poser([(326, 294), (345, 322), (333, 330)], "face", bn, 1.2, 4)), "HoodieOmbre", "cordons", dessin=True)
-    piece("Dessin_noeud_bord", double(poser(trait([(326, 294), (345, 322), (333, 330), (326, 294)], 2.6, (False, False), False), "face", bn, 1.6, 4)), "Trait", "cordons", dessin=True)
-    piece("Embouts", double(poser([(321, 346), (342, 343), (348, 367), (325, 372)], "face", bt, 2, 5, bombe=8, rayon=6)), "Hoodie", "cordons", angle=60)
-    piece("Bouts", double(poser([(329, 368), (339, 367), (341, 387), (331, 389)], "face", bt, 1, 4, bombe=6, rayon=4)), "HoodieOmbre", "cordons", angle=60)
-    for nom, y, d, r, forme in (("Bille_basse", 287, 827, 13, "sans_capuche"), ("Bille_haute", 266, 823, 18, "capuche")):
+    piece("Dessin_noeud", double(poser([(326, 294), (345, 322), (333, 330)], "face", bn, 1.2, 4)), "HoodieOmbre", "cordons", AILLEURS, dessin=True)
+    piece("Dessin_noeud_bord", double(poser(trait([(326, 294), (345, 322), (333, 330), (326, 294)], 2.6, (False, False), False), "face", bn, 1.6, 4)), "Trait", "cordons", AILLEURS, dessin=True)
+    piece("Embouts", double(poser([(321, 346), (342, 343), (348, 367), (325, 372)], "face", bt, 2, 5, bombe=8, rayon=6)), "Hoodie", "cordons", AILLEURS, angle=60)
+    piece("Bouts", double(poser([(329, 368), (339, 367), (341, 387), (331, 389)], "face", bt, 1, 4, bombe=6, rayon=4)), "HoodieOmbre", "cordons", AILLEURS, angle=60)
+    for nom, y, d, r, forme in (("Bille_basse", 287, 827, 13, "sans_capuche+ailleurs"), ("Bille_haute", 266, 823, 18, "capuche+ailleurs")):
         t = np.linspace(.02, math.pi - .02, 9)
         piece(nom, tube([np.stack([310 + r * math.sin(k) * np.cos(tour(16)), d + r * math.sin(k) * np.sin(tour(16)),
                                    np.full(16, y - r * math.cos(k))], -1) for k in t], (True, True)), "Hoodie", "torse", forme, angle=80)
@@ -502,4 +504,5 @@ def tout():
     capuche_baissee()
     capuche_mise()
     ailes()
+    territoire.tout(piece)
     return PIECES

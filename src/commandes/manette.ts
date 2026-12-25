@@ -1,3 +1,4 @@
+import { Branchee } from './branchee'
 import type { Action, Agir } from './commandes'
 
 const ZONE_MORTE = 0.16
@@ -45,6 +46,7 @@ export class Manette {
   x = 0
   y = 0
   regard = { lacet: 0, tangage: 0 }
+  private readonly branchee = new Branchee()
   private readonly appuyes = new Set<Bouton>()
   /** Temps depuis que chacun des deux est enfoncé, en secondes. */
   private readonly depuis = { arme: Infinity, glisse: Infinity }
@@ -84,7 +86,7 @@ export class Manette {
   }
 
   lire(dt: number): this {
-    const manette = manettes().find((candidate) => candidate?.connected && candidate.mapping === 'standard')
+    const manette = this.branchee.lire()
     const [gx, gy] = horsZoneMorte(manette?.axes[0], manette?.axes[1])
     const [dx, dy] = horsZoneMorte(manette?.axes[2], manette?.axes[3])
     this.x = gx
@@ -111,16 +113,7 @@ export class Manette {
   }
 }
 
-const estEnfonce = (bouton?: GamepadButton): boolean => bouton !== undefined && (bouton.pressed || bouton.value > GACHETTE)
-
-function manettes(): readonly (Gamepad | null)[] {
-  try {
-    return navigator.getGamepads?.() ?? []
-  } catch {
-    // Interdit dans certaines pages : on joue sans manette.
-    return []
-  }
-}
+const estEnfonce = (bouton?: { pressed: boolean; value: number }): boolean => bouton !== undefined && (bouton.pressed || bouton.value > GACHETTE)
 
 /** Un manche au repos n'est jamais tout à fait à zéro. */
 function horsZoneMorte(x = 0, y = 0): [number, number] {

@@ -4,6 +4,8 @@ import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
 import { Metamorphose } from './affichage/formes/metamorphose'
+import { Possession } from './affichage/possession'
+import { EncreAuSol } from './affichage/flaque'
 import { EffetDeLEsquive } from './affichage/esquive'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
@@ -50,6 +52,8 @@ export class Partie {
   readonly coups: EffetDesCoups
   readonly esquive: EffetDeLEsquive
   readonly signe: Signe
+  readonly encreAuSol: EncreAuSol
+  readonly possession: Possession
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
   readonly grace = new CoupDeGrace()
@@ -86,6 +90,8 @@ export class Partie {
     this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes, this.metamorphose)
     this.esquive = new EffetDeLEsquive(this.rendu, perso, this.gouttes)
     this.signe = new Signe(this.rendu, perso)
+    this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
+    this.possession = new Possession(perso, this.gouttes)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -96,7 +102,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
     grace.avancer(reglages, camera, dt)
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
@@ -129,6 +135,7 @@ export class Partie {
         this.mesures.oublier()
         manches.effacer()
         esquive.effacer()
+        possession.effacer()
       }
       gestes.reagir(evenement, vue)
       poussiere.reagir(evenement, vue)
@@ -141,6 +148,7 @@ export class Partie {
       jets.reagir(evenement)
       metamorphose.reagir(evenement)
       coups.reagir(evenement, vue, camera)
+      encreAuSol.reagir(evenement, camera)
       mannequins.reagir(evenement)
       grace.reagir(evenement)
       scene.reagir(evenement, vue)
@@ -152,7 +160,8 @@ export class Partie {
     perso.place.rotation.y = vue.cap
     dash.avancer(vue, reglages, dtJeu)
     jambes.avancer(vue, reglages, dtJeu)
-    gestes.enfoncer(jambes.enfonce, jambes.manque)
+    encreAuSol.avaler(vue)
+    gestes.enfoncer(Math.max(jambes.enfonce, encreAuSol.enfonce), jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
     mannequins.avancer(vue, scene, dtJeu)
     corde.avancer(vue, dtJeu)
@@ -164,6 +173,8 @@ export class Partie {
     coups.avancer(vue, camera.oeil, dtJeu, grace.dessine ? dt : dtJeu)
     esquive.avancer(vue, dtJeu)
     signe.avancer(vue, camera.oeil, dtJeu)
+    encreAuSol.avancer(vue, dtJeu)
+    possession.avancer(vue, dtJeu)
     manches.avancer(dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {

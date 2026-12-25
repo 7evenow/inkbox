@@ -22,7 +22,7 @@ COULEURS = {
     "Hoodie": (150, 105, 210), "HoodieOmbre": (88, 52, 137), "Pantalon": (52, 49, 54), "PantalonOmbre": (20, 18, 23), "Ceinture": (34, 32, 36),
     "Metal": (224, 224, 228), "Os": (250, 243, 232), "Basket": (252, 247, 240), "Semelle": (240, 232, 222), "Peau": (253, 226, 209),
     "PeauOmbre": (232, 170, 150), "Cheveux": (249, 246, 241), "TraitCheveux": (74, 60, 54), "Trait": (8, 7, 11), "Noir": (6, 5, 9), "Blanc": (255, 255, 255),
-    "Iris": (170, 140, 214), "IrisFonce": (118, 86, 176),
+    "Criniere": (250, 247, 242), "Iris": (170, 140, 214), "IrisFonce": (118, 86, 176),
 }
 
 # nom : (parent, tête, queue), en pixels du dessin
@@ -43,6 +43,15 @@ for cote, s in (("G", 1), ("D", -1)):
 CH = [(311, 690, 175), (317, 614, 160), (340, 632, 44), (338, 508, 18), (314, 420, 112)]
 OS |= {"arriere": ("tete", (310, 712, 140), (310, 660, 246)), "frange": ("tete", (310, 836, 96), (310, 862, 176)), "epi": ("tete", (304, 762, 62), (364, 822, 8)),
        "sac": ("torse", (310, 706, 292), (310, 640, 350)), "capuchon": ("tete", (310, 690, 150), (310, 598, 232)), "pan": ("bassin", (340, 848, 538), (416, 840, 590))}
+# Sa crinière, dans son territoire. Aucune animation ne la tient : le jeu la fait vivre (src/affichage/criniere.ts).
+CRINS = {"crin_milieu": [(310, 650, 150), (311, 596, 260), (312, 590, 370), (316, 568, 500)], "crin_crete": [(309, 716, 10), (316, 656, 16), (321, 602, 24), (314, 530, -2)]}
+for cote, s in (("G", 1), ("D", -1)):
+    for nom, pts in (("crin_dos", [(366, 655, 160), (375, 604, 262), (380, 600, 360), (396, 576, 462)]), ("crin_cote", [(400, 684, 170), (424, 646, 260), (440, 640, 330), (486, 616, 400)]),
+                     ("crin_haut", [(384, 692, 44), (418, 644, 92), (442, 604, 142), (480, 556, 172)])):
+        CRINS[nom + cote] = [(CX + s * (x - CX), d, y) for x, d, y in pts]
+for nom, pts in CRINS.items():
+    for i in range(3):
+        OS[f"{nom}{i + 1}"] = (f"{nom}{i}" if i else "tete", pts[i], pts[i + 1])
 for i in range(4):
     OS[f"meche{i + 1}"] = ("tete" if i == 0 else f"meche{i}", CH[i], CH[i + 1])
 
@@ -136,6 +145,32 @@ def poids(groupe, p):
     if groupe == "capuche":
         s = degre(p[:, 2], 262, 236)
         return part({"tete": s, "torse": 1 - s}, "capuchon", degre(d, 700, 600) * .95)
+    if groupe == "ourlet":                              # le haut tient au sweat, le reste suit la hanche
+        t = degre(y, 492, 560)
+        w = tronc()
+        cuisse = t * .55 * degre(ecart, 8, 40)
+        return {k: v * (1 - t) for k, v in w.items()} | {"bassin": w["bassin"] * (1 - t) + t - cuisse, "cuisse.G": cuisse * (x > CX), "cuisse.D": cuisse * (x <= CX)}
+    if groupe == "crin":                                # par endroits, pas par mèches : les voisines bougent ensemble et ne se traversent pas
+        w, total = {}, 1e-9
+        for nom, pts in CRINS.items():
+            pts = np.array(pts, float)
+            loin, ou = np.full(len(p), 1e9), np.zeros(len(p))
+            for i in range(3):
+                e = pts[i + 1] - pts[i]
+                t = np.clip((p - pts[i]) @ e / (e @ e), 0, 1)
+                ici = np.linalg.norm(p - pts[i] - t[:, None] * e, axis=1)
+                ou, loin = np.where(ici < loin, i + t, ou), np.minimum(loin, ici)
+            force = np.exp(-(loin / 62) ** 2) + 1e-6
+            total = total + force
+            libre, a, b = degre(ou, 0, .7), degre(ou, .6, 1.4), degre(ou, 1.6, 2.4)          # avant le premier os, elle tient à la tête
+            for i, part_ in enumerate((libre * (1 - a), a * (1 - b), a * b)):
+                w[f"{nom}{i + 1}"] = force * part_
+        w = {k: v / total for k, v in w.items()}
+        return w | {"tete": 1 - sum(w.values())}
+    if groupe == "crin_devant":
+        cote_ = degre(ecart, 80, 96) * degre(y, 180, 300) * .6                   # seules les pointes bougent, le reste tient au crâne
+        front = degre(ecart, 90, 70) * degre(y, 125, 170) * degre(d, 800, 850) * .25
+        return {"tete": 1 - cote_ - front, "frange": front, "cote.G": cote_ * (x > CX), "cote.D": cote_ * (x <= CX)}
     if groupe == "meche":
         return chaine(p, ["tete", "meche1", "meche2", "meche3", "meche4"], [16, 22, 14, 16])
     if groupe == "ailes":
@@ -190,7 +225,12 @@ def poids_du_support(noms, p):
 def ajouter(q):
     v, f = q["piece"]
     me = bpy.data.meshes.new(q["nom"])
+    v, suivi = v[:, :3], v[:, 3:]                  # après la place de chaque sommet, ce que le jeu doit savoir de lui
     me.from_pydata(monde(v).tolist(), [], [tuple(map(int, t)) for t in f])
+    if suivi.size:
+        couche = me.uv_layers.new(name="suivi")
+        for boucle in me.loops:
+            couche.data[boucle.index].uv = suivi[boucle.vertex_index]
     ob = bpy.data.objects.new(q["nom"], me)
     bpy.context.collection.objects.link(ob)
     bpy.context.view_layer.objects.active = ob
@@ -281,6 +321,8 @@ def animer(ob, corps):
         act = bpy.data.actions.new(nom)
         ob.animation_data.action = act
         for b in ob.pose.bones:
+            if b.name.startswith("crin_"):
+                continue
             b.rotation_mode = "QUATERNION"
             r, avant = repos[b.name], None
             for k in [*range(0, n, pas), n]:
@@ -341,7 +383,7 @@ def construire(sortie):
         print("TOTAL", k, n)
     print("OS", len(OS))
     sortie.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(sortie / "perso.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True,
+    bpy.ops.export_scene.gltf(filepath=str(sortie / "perso.glb"), export_format="GLB", export_yup=True, export_texcoords=True, export_extras=True,
                               export_skins=True, export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(sortie / "perso.blend"), compress=True)

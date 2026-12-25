@@ -79,6 +79,8 @@ const GLISSADE = 3.4
 const GRAVITE = 24
 /** Plié en deux, il vole plus loin avant de retomber. */
 const PLANE = 0.6
+/** Les pieds pris dans l'encre, un coup ne le pousse plus que de cette part. */
+const COLLE = 0.12
 /** Il se tourne vers le perso, en radians par seconde : quand il attend, et quand un coup part. */
 const [SUIT, PIVOT] = [3, 14]
 /** Il ne s'occupe du perso que s'il est à cette distance. */
@@ -158,6 +160,9 @@ export class Mannequin {
   trompe = false
   /** Le perso a esquivé : il frappe là où il était. */
   perdu = false
+  /** Ses pieds sont pris dans l'encre du perso : il ne peut plus s'élancer. Frappé, elle le retient : il s'envole, mais retombe sur place. */
+  englue = false
+  retenu = false
   /** Un coup part vers lui : il lui fait face. */
   vise = false
   /** Tenu au bout d'un tentacule, il se couche en arrière de cet angle, en radians. */
@@ -284,7 +289,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
     this.passer('garde')
   }
 
@@ -296,8 +301,11 @@ export class Mannequin {
       this.arret = 0
       return this.passer('défait')
     }
-    this.vx = dx * effet.pousse
-    this.vz = dz * effet.pousse
+    // Déjà en l'air, l'encre le tient encore.
+    this.retenu = this.englue || (this.retenu && this.enLAir)
+    const pousse = effet.pousse * (this.retenu ? COLLE : 1)
+    this.vx = dx * pousse
+    this.vz = dz * pousse
     this.vy = 0
     this.cap = Math.atan2(-dx, -dz)
     this.depuisTour = Infinity
@@ -496,7 +504,7 @@ export class Mannequin {
       if (this.perdu) return
       this.regarder(perso, dt, PIVOT)
       const loin = Math.hypot(perso.x - this.x, perso.z - this.z)
-      const vite = borner(loin - (this.trompe ? AU_TRAVERS : ALLONGE), 0, BOND) / ELAN
+      const vite = borner(loin - (this.trompe ? AU_TRAVERS : ALLONGE), 0, this.englue ? 0 : BOND) / ELAN
       this.elanX = Math.sin(this.cap) * vite
       this.elanZ = Math.cos(this.cap) * vite
     } else if (depuis < prepare) {

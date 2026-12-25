@@ -5,6 +5,8 @@ in float matiere;
 in float numero;
 in vec4 membre;  // sa place au repos, et à quelle distance du poignet, vers le coude : la gauche, puis la droite 10 m plus loin. Une jambe : 20 m, et sa hauteur
 
+in vec2 meche;  // sur sa crinière : où, le long de la mèche, de 0 à 1, puis en travers. Ailleurs, zéro
+
 uniform vec4 uMasse;  // le cœur de la masse d'encre, et de 0 à 1 à quel point il s'y est fondu
 uniform float uPieds;
 
@@ -14,6 +16,7 @@ out vec3 vVersOeil;
 flat out int vMatiere;
 flat out float vNumero;
 out vec4 vMembre;
+out vec2 vMeche;
 
 void main() {
   #include <skinbase_vertex>
@@ -32,5 +35,6 @@ void main() {
   vMatiere = int(matiere);
   vNumero = numero;
   vMembre = membre;
+  vMeche = meche;
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.);
 }

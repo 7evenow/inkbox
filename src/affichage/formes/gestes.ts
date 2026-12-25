@@ -184,6 +184,19 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
     { quand: 0.68, long: 1.8, raide: 17, plie: 0, crochet: 0.6, poids: 0.1, tourne: 60, tourneBout: 80 },
     { quand: 1 },
   ]),
+  // En chute : dressés au-dessus de lui pendant tout le plongeon, puis ils s'abattent de tout leur long.
+  'Chute massue': deuxBras([
+    { quand: 0 },
+    { quand: 0.14, long: 1.5, raide: 26, plie: 0, crochet: 0.6, poids: 0 },
+    { quand: 0.23, long: 2.3, raide: 30, plie: 0, crochet: 0.5, poids: 0, leve: 118, leveBout: 170 },
+    { quand: 0.35, long: 2.4, raide: 32, plie: 0, crochet: 0.2, poids: 0, front: 0.35, leve: 104, leveBout: 170 },
+    { quand: 0.39, long: 0.5, atteint: 0.9, raide: 36, plie: 0, crochet: 0, poids: 0, front: 0.9, leve: 50, leveBout: 90 },
+    { quand: 0.42, long: 0.6, atteint: 1, raide: 38, plie: 0, crochet: 0, poids: 0.6, front: 1, leve: -24, leveBout: -30 },
+    { quand: 0.56, long: 0.5, atteint: 1, raide: 16, plie: 0, crochet: 0, poids: 1, front: 0.4, leve: -26, leveBout: -24, gerbe: 0.5 },
+    { quand: 0.74, long: 2.1, raide: 13, plie: 0, crochet: 0.5, poids: 0.6 },
+    { quand: 0.88, long: 1.4, raide: 18, plie: 0.3, crochet: 1.8 },
+    { quand: 1 },
+  ]),
   // Les deux bras se tressent au-dessus de lui en une seule masse, qui tombe sur l'autre et éclate.
   Massue: deuxBras([
     { quand: 0 },
@@ -199,6 +212,7 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
   // Jetés au ciel, puis plantés dans le sol devant lui : ce qui en ressort sous l'autre est dans `pieux.ts`.
   Pieux: plongent(0.3, 0.52),
   Couronne: plongent(0.4, 0.62),
+  'Flaque tentacules': plongent(0.32, 0.56),
   // Le droit part comme un harpon, s'enroule, et le ramène d'un coup sec. Il le lâche juste avant la ruade.
   Harpon: {
     D: [

@@ -4,10 +4,10 @@
 
 ## Où reprendre
 
-- **Dernière version** : branche `claude/project-thread-v05nbm`, la base commune (25 décembre, 3 h 45). Elle contient `main`, la pull request 9 (lame et tentacules), la correction de l'esquive parfaite, les touches du combat et la grosse passe sur les animations, en cours. `main` contient tout, finishers compris (25 décembre, 15 h 56). Théo ne teste que la version publique : pour les contres et les finishers, il a demandé d'y mettre chaque partie dès qu'elle était prête (« push le sur la version public », « Mets en ligne partie par partie »).
-- Partir de cette branche tant qu'elle n'est pas fusionnée. Ne fusionner que si Théo le dit.
+- **Dernière version** : `main` contient tout (25 décembre, 22 h 43, pull request 10, fusionnée à la demande de Théo) : les coups depuis le parkour, le territoire d'encre, la forme qu'il y prend et la correction de la manette de PS5 en plus de ce qui y était déjà. Théo ne teste que la version publique : il aime qu'on y mette chaque partie dès qu'elle est prête (« push le sur la version public », « Mets en ligne partie par partie »).
+- Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
-- **Au tour de l'autre Claude** (25 décembre, 3 h 42). Théo : « On a plus beaucoup de token ici donc on passe la suite a l'autre claude sur la suite de ce que tu devais faire apres le corp a corp dans les air ». Le corps à corps est fini, vérifié (388 tests) et en ligne. Rien n'est en cours, rien n'est à moitié fait.
+- **Au tour du Claude du fil « Construire les systèmes de combat »**, depuis le 25 décembre à 20 h (« On va reprendre ici la suite le combas a bien avancer avec l'autre claude »). Rien n'est en cours, rien n'est à moitié fait. On attend l'avis de Théo sur la forme du territoire, et sur le territoire lui-même : ses pouvoirs y sont gratuits douze secondes, c'est peut-être trop fort.
 - La grosse passe sur les animations de combat, mise en ligne partie par partie, comme Théo l'aime. Faits : les tentacules (« c'est top pour les coup de base »), les réactions des mannequins, la lame (« c'est vraiment cool »), les fins des tentacules (« vraiment top », la nouvelle référence), les coups de poing et de pied (« beaucoup mieux », « j'aime beaucoup les animations et le dynamisme »). Faits, à essayer par lui : tous les coups lourds, la course de base, et les retouches du corps à corps (« sur certain enchainement ca ralentit », les coups en l'air « a revoir »). La lame est finie : il a annulé sa deuxième passe, « c'est bien comme ca ».
 - **La suite, dans cet ordre**, une partie à la fois, chacune mise en ligne avec un court message :
   1. Ses avis sur ces trois dernières parties, s'il en donne.
@@ -79,7 +79,10 @@
 | 5. Animations de combat | Fusionnées, montrées en vidéo : « c'est trop bien » |
 | 5. Combat, première étape | Fusionné. « ok c'est une tres bonne base » |
 | 5. Combat, deuxième étape : l'esquive | Fusionné. « ok bien », et il a demandé la suite |
-| 5. Combat, troisième étape : plus de coups, des fins, une garde | Dans la pull request 9, à essayer par lui |
+| 5. Combat, troisième étape : plus de coups, des fins, une garde | Fusionné |
+| 5. Contre, finishers, fouet en combat, quartier des combats | Fusionnés. « tout va bien sur les dernier ajout » |
+| 5. Frapper depuis le parkour | Fusionné, à essayer par lui |
+| 5. Le territoire d'encre et la forme qu'il y prend | Fusionnés à sa demande, avis attendu sur la frange refaite à 22 h 42 |
 | 4. Manette refaite | Validée, fusionnée |
 
 Abandonnés par Théo le 24 décembre : la flaque, le ralenti et les ailes (« ne vont pas etre intégré »). Ne plus les proposer. La liste des pouvoirs prévus était donc finie ; il a ensuite demandé de planer.
@@ -146,6 +149,25 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
   - Un mannequin a un `groupe`. Battu, le groupe ne se reforme que si le perso est à plus de 26 m (`PARTI`, `combat.ts`). Le « dernier » coup de grâce se compte par groupe. Loin de lui, un groupe au repos ne calcule rien. Les trois du départ, sans groupe, reviennent toujours après 2,5 s.
   - Fluidité : hors de l'image, un mannequin ne se dessine pas (`perso.etendue`) ; à plus de 16 m, il a un corps allégé (`perso.legers`, calculé au chargement).
   - Ils ne marchent toujours pas vers lui : ils se tournent, et attaquent s'il est à moins de 6 m. Les faire approcher et l'encercler est la suite logique, à lui proposer.
+- **Fait, à essayer par lui : frapper depuis le parkour** (choisi par lui le 25 décembre à 20 h 04 : « on peux faire C et B », C étant ceci, B les coups spéciaux, devenus l'encre au sol). Aucune touche en plus : le mouvement d'où il vient choisit le coup.
+  - Les coups : `coups-elances.ts` et `animations_elans.py`. Le choix et le plongeon : `elan.ts`.
+  - En chute, à plus de 2,4 m du sol (`plonge`) : il s'arme 0,15 s, puis fond à 32 m/s sur celui d'en dessous. Le geste attend à .23 tant qu'il tombe. Une version par arme. Sans personne, il frappe quand même le sol. À plus de 7 m, ils ne se relèvent pas (choix de Claude).
+  - Depuis un mur (14 m), en glissade (7 m), en course d'encre (12 m) : seulement au coup rapide, et s'il y a quelqu'un. Sinon, comme avant.
+  - Corrigé au passage : depuis le quartier, il pouvait se hisser sur la fresque à travers la limite invisible (`chercherRebord`).
+- **Fait, à essayer par lui : l'encre au sol** (choisi par lui le 25 décembre à 21 h 08 parmi trois idées). Elle remplace les coups spéciaux « Traverser le groupe », retirés (commit `8e0f1cc`) : « on dirait juste d'autres finish », « je pensais à des nouvelles manières d'exploiter les pouvoirs ». Donc : quelque chose qui change le combat, pas une belle attaque de plus. La garde et une touche de frappe, à 0,1 s près dans un sens ou dans l'autre (`demanderSpecial`, `combat.ts`).
+  - `flaque.ts` : la flaque, ce qui en sort (`jets`), le plongeon (`plonger`, `filerDessous`), et toutes ses valeurs en haut du fichier. `bords` garde jusqu'où elle coule dans 72 directions : ni mur, ni marche, ni vide. Une seule à la fois. `aPortee` : celui qu'un pouvoir prendrait là, tout de suite, celui du double cercle.
+  - `mannequin.ts` : `englue`, ses pieds sont dedans, il ne s'élance plus ; `retenu`, il s'est envolé de là, et un coup le pousse à peine.
+  - Dessin : `affichage/flaque.ts` (la flaque, ses cercles, ses ronds, et de combien elle l'avale), `formes/couronne.ts` (le rouleau qui se dresse à l'ouverture), `formes/jaillissement.ts` (la lame, les tentacules, les fils aux pieds de ceux qui s'envolent). Le ralenti et l'éclair de l'ouverture sont dans `grace.ts`. Texture : Théo n'a pas voulu de la première, violette cernée de noir, et la deuxième, l'encre de sa course (`liquide.glsl`) partout, était « un peu mieux », mais « ça en fait beaucoup ». Elle est maintenant presque noire au milieu, et les coups de pinceau vont vers le bord (`flaque.frag.glsl`). Noir sur noir, ce sont les cercles qui montrent où est chacun.
+  - Sa forme dans le territoire : un modèle à part, sculpté dans `sources-perso/territoire.py` (forme `territoire`, à côté de `humain` et `ombre` ; les pièces notées `ailleurs` sont celles qu'elle remplace). La première version, faite dans le code avec des tubes, a été refusée. Rien ne change dans la simulation.
+    - Quand il change : `affichage/possession.ts`. L'encre le couvre, puis retombe ; dans ses mèches elle monte et repart par la pointe (`perso.frag.glsl`).
+    - La crinière : `Meches`, dans `territoire.py`. Chaque mèche garde dans ses coordonnées de texture où on en est de la racine à la pointe, et son numéro : l'encre de la pointe est peinte avec, et son trait s'effile vers la racine (`perso-encre.frag.glsl` : familles 211 à 235, une pièce par mèche ; `avance` dans `composition.frag.glsl`). Les mèches se couchent sur ce qu'il y a dessous (`coucher`, et `colle` pour dire jusqu'où) : celles de devant sur le crâne et le front, celles du dessus sur celles de devant. À distance du front, elles faisaient une visière, et Théo a trouvé qu'elles flottaient ; plantées dans les autres, elles laissaient une couture en escalier.
+    - Son mouvement : `affichage/criniere.ts`, des os `crin_…` que les animations ne tiennent pas, tirés par des ressorts. Ses valeurs sont en haut du fichier.
+    - À éviter : une capuche pointue (un lutin), deux pointes dressées (des oreilles), les mèches qui partent toutes du sommet (une citrouille).
+    - Sur l'encre noire, son contour devient violet clair (`CONTOUR`, `composition.frag.glsl`) : en noir, on ne voyait plus ses jambes.
+  - Gestes : `animations_flaque.py`, quatre.
+  - Choix de Claude : douze secondes ; dedans, les pouvoirs ne coûtent rien ; il doit y être pour s'en servir ; rien en l'air ni sur les murs. Ils se relèvent, comme après un contre. Sans défense, ce qui sort de la flaque les achève.
+  - Corrigé au passage : tombé juste sous un bord, il traversait le sol pour rejoindre celui d'en haut (`foncer`, `coup.ts`).
+- **Manette de PS5 ignorée** (signalé le 25 décembre à 20 h 49 : « ma manette de ps5 ne marche plus »). La cause chez lui n'est pas confirmée. Deux cas trouvés avec de fausses manettes, corrigés dans `branchee.ts` : une autre manette, que personne ne touche (Steam, DS4Windows), passait devant la sienne ; et certains navigateurs donnent celle de PS5 dans son ordre à elle. L'accueil dit maintenant s'il la voit, et pourquoi sinon.
 - **Ensuite** : il veut approfondir le système de combat plus tard. Pistes : poings massue (casser une garde, écrasement depuis le haut), traverser l'ennemi en dash à la lame, vrais ennemis.
 - Touches : frapper sur le clic gauche et X / carré ; le rail sur F et LT seulement, le dash sur le clic droit, K et LB seulement.
 - La glisse sur le décor et le score sont mis de côté.

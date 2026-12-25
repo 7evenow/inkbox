@@ -39,9 +39,11 @@ const AXES: Partial<Record<NomDeCoup, THREE.Vector3>> = {
   'Lame taille': new THREE.Vector3(0, 1, 0),
   'Lame revers': new THREE.Vector3(0, -1, 0.35),
   'Lame fendoir': new THREE.Vector3(1, 0, 0),
+  'Flaque lame': new THREE.Vector3(1, 0, 0),
   'Lame eclair': new THREE.Vector3(0, -1, 0),
   'Lame ruee': new THREE.Vector3(1, 0, 0),
   'Fouet lame': new THREE.Vector3(-0.7, 0.8, 0),
+  'Chute lame': new THREE.Vector3(1, 0, 0),
   'Lame estoc': new THREE.Vector3(1, 0, 0),
   'Lame remonte': new THREE.Vector3(-1, 0.2, 0),
   'Lame hachure': new THREE.Vector3(0.6, 0.8, 0),
@@ -72,6 +74,7 @@ const TRAVERSENT: readonly string[] = ['Pique', 'Mitraille', 'Riposte belier']
 const PLANTES: Partial<Record<NomDeCoup, { cote: number; devant: number; dePartir?: boolean }>> = {
   Pieux: { cote: 0.2, devant: 0.72 },
   Couronne: { cote: 0.34, devant: 0.42 },
+  'Flaque tentacules': { cote: 0.3, devant: 0.5 },
   Echasses: { cote: 0.8, devant: 1, dePartir: true },
   Fronde: { cote: 1.8, devant: 2.4, dePartir: true },
 }
