@@ -4,7 +4,7 @@ import type { Terrain } from '../terrain'
 import { Agression } from './agression'
 import { Feux } from './feux'
 import { type Passant, Passants } from './passants'
-import { Voitures } from './voitures'
+import { type Gene, Voitures } from './voitures'
 
 /** Tout s'anime déjà un peu avant qu'il arrive, en mètres. */
 const AVANT = 35
@@ -47,4 +47,5 @@ export class Rue {
 }
 
 /** Là où est un passant, et là où il sera dans une seconde. */
-const surSaRoute = ({ x, z, cap, vitesse }: Passant): { x: number; z: number }[] => [{ x, z }, { x: x + Math.sin(cap) * vitesse, z: z + Math.cos(cap) * vitesse }]
+const surSaRoute = ({ x, z, cap, vitesse, cede }: Passant): Gene[] =>
+  cede ? [{ x, z, ecart: 1.2 }] : [{ x, z }, { x: x + Math.sin(cap) * vitesse, z: z + Math.cos(cap) * vitesse }]

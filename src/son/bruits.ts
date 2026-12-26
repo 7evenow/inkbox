@@ -21,6 +21,8 @@ const enHertz = (rang: number): number => PREMIERE_NOTE * 2 ** (GAMME[Math.min(r
 export class Bruits {
   /** Force donnée aux pas dans les réglages. */
   protected pas = 1
+  /** Le sol est mouillé : chaque pas y claque dans l'eau. */
+  mouille = false
   private frottement: Boucle | null = null
   private mouvement = ''
   private pret = false
@@ -165,6 +167,7 @@ export class Bruits {
     const cote = this.gauche ? -0.18 : 0.18
     atelier.note({ de: atelier.entre(150, 180), vers: 70, duree: 0.06, force: 0.17 * dose })
     atelier.souffle({ de: atelier.entre(1700, 2300) * (0.75 + 0.35 * force), vers: 800, duree: 0.05, force: 0.55 * dose, finesse: 0.8, cote })
+    if (this.mouille) atelier.souffle({ de: atelier.entre(3200, 4300), vers: 1500, duree: 0.09 + 0.07 * force, force: 0.5 * dose, finesse: 0.7, retard: 0.012, cote })
   }
 
   /** Une main à plat sur le béton. */
