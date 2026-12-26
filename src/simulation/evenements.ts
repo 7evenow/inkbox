@@ -50,6 +50,8 @@ export type Evenement =
   | { nom: 'vitrine' | 'alarme'; x: number; z: number }
   /** Des pneus crissent : une voiture s'enfuit, dérape, ou pile. */
   | { nom: 'crissement'; x: number; z: number }
+  /** Un coin de rue n'est plus à la bande. Combien le sont, sur combien. */
+  | { nom: 'libéré'; x: number; z: number; combien: number; total: number }
   /** On arrache le sac d'un passant ; un chat perdu miaule ; il vient d'attraper l'un ou l'autre. */
   | { nom: 'vol' | 'miaou' | 'attrapé'; x: number; z: number }
 
@@ -78,6 +80,7 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   vitrine: true,
   alarme: true,
   crissement: true,
+  libéré: true,
   vol: true,
   miaou: true,
   attrapé: true,

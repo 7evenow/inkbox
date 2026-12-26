@@ -8,6 +8,7 @@ import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
+import { Annonce } from './interface/annonce'
 import { BarreDeVie } from './interface/barre-de-vie'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
@@ -43,6 +44,7 @@ export class Partie {
   readonly son = new Son()
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private readonly barreDeVie: BarreDeVie
+  private readonly annonce: Annonce
   private enJeu: Incarnation
   readonly page: HTMLElement
   private readonly calme: boolean
@@ -66,6 +68,7 @@ export class Partie {
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), pnj, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.barreDeVie = new BarreDeVie(page)
+    this.annonce = new Annonce(page)
     this.enJeu = new Incarnation(perso, this)
   }
 
@@ -119,7 +122,10 @@ export class Partie {
         mannequins.effacer()
       }
       presence.reagir(evenement)
-      if (deLaBase(evenement)) this.bruitsDeRue.reagir(evenement, camera.oeil)
+      if (deLaBase(evenement)) {
+        this.bruitsDeRue.reagir(evenement, camera.oeil)
+        this.annonce.reagir(evenement)
+      }
       hud?.reagir(evenement)
     }
 

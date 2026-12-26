@@ -32,6 +32,7 @@ export class BruitsDeRue {
     else if (evenement.nom === 'crissement') this.crisser(evenement, oreille)
     else if (evenement.nom === 'miaou') this.miauler(evenement, oreille)
     else if (evenement.nom === 'attrapé') this.attraper()
+    else if (evenement.nom === 'libéré') this.feter()
     else if (evenement.nom === 'secouru') this.remercier()
   }
 
@@ -97,6 +98,12 @@ export class BruitsDeRue {
   /** Il le tient : deux notes vives. */
   private attraper(): void {
     ;[587, 880].forEach((de, n) => this.son.atelier?.note({ de, duree: 0.14, force: 0.12, retard: 0.08 * n, onde: 'triangle' }))
+  }
+
+  /** Un coin de rue est libre : la même joie, en plus grand. */
+  private feter(): void {
+    ;[392, 523, 659, 784, 1047].forEach((de, n) => this.son.atelier?.note({ de, duree: n === 4 ? 0.7 : 0.3, force: 0.13, retard: 0.13 * n, onde: 'triangle' }))
+    ;[262, 330].forEach((de) => this.son.atelier?.note({ de, duree: 0.8, force: 0.08, retard: 0.52, onde: 'triangle' }))
   }
 
   /** Il est tiré d'affaire : trois notes claires. */
