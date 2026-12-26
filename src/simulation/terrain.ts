@@ -56,6 +56,15 @@ const cleDeCase = (i: number, j: number): number => i * 65536 + j
 /** Marge autour de chaque solide : un corps ne cherche que dans la case où il se trouve. */
 const MARGE = 1
 const AUCUN: readonly Solide[] = []
+/** Un rayon va plus loin qu'un corps : il cherche dans de plus grandes cases. */
+const GRANDE_CASE = 16
+
+/** Un solide rangé pour les rayons : son rang dans la ville, et le dernier rayon qui l'a regardé. */
+interface Vise {
+  readonly solide: Solide
+  readonly rang: number
+  vu: number
+}
 
 /** Écart toléré entre deux surfaces qui se suivent, comme une rampe et sa plateforme. */
 const RACCORD = 0.02
@@ -66,6 +75,9 @@ export class Terrain {
   /** Ceux qui se déplacent, comme les voitures. Leur place change à chaque pas. */
   mobiles: readonly Solide[] = []
   private readonly cases = new Map<number, Solide[]>()
+  private readonly grandesCases = new Map<number, Vise[]>()
+  private rayons = 0
+  private readonly vises: Vise[] = []
 
   // Les réponses sont réutilisées d'un appel à l'autre, pour ne rien créer à chaque pas.
   private readonly reponseSol: Sol = { hauteur: 0, penteX: 0, penteZ: 0 }
@@ -81,7 +93,10 @@ export class Terrain {
 
   constructor(elements: readonly Element[]) {
     this.solides = elements.filter(estMassif).map(preparer)
-    for (const solide of this.solides) this.ranger(solide)
+    this.solides.forEach((solide, rang) => {
+      this.ranger(this.cases, CASE, MARGE, solide, solide)
+      this.ranger(this.grandesCases, GRANDE_CASE, 0.01, solide, { solide, rang, vu: 0 })
+    })
   }
 
   /** Les solides assez proches de ce point pour gêner un corps. */
@@ -176,7 +191,7 @@ export class Terrain {
       const impact = percer(solide, ox, oy, oz, dx, dy, dz, proche?.distance ?? longueur)
       if (impact) proche = impact
     }
-    for (const solide of this.solides) sonder(solide)
+    for (const { solide } of this.leLongDe(ox, oz, dx * longueur, dz * longueur)) sonder(solide)
     for (const solide of this.mobiles) sonder(solide)
     return proche
   }
@@ -237,17 +252,46 @@ export class Terrain {
     return this.reponseSol
   }
 
-  private ranger(solide: Solide): void {
+  /** Les solides des cases que ce trajet traverse, vu d'en haut, dans l'ordre de la ville. */
+  private leLongDe(x: number, z: number, versX: number, versZ: number): readonly Vise[] {
+    const { vises } = this
+    vises.length = 0
+    this.rayons++
+    let [i, j] = [Math.floor(x / GRANDE_CASE), Math.floor(z / GRANDE_CASE)]
+    const [finI, finJ] = [Math.floor((x + versX) / GRANDE_CASE), Math.floor((z + versZ) / GRANDE_CASE)]
+    const [sensI, sensJ] = [Math.sign(versX), Math.sign(versZ)]
+    // La part du trajet à laquelle il passe à la case suivante, dans chaque sens, et ce qu'il faut pour traverser une case.
+    let partI = sensI === 0 ? Infinity : ((i + (sensI > 0 ? 1 : 0)) * GRANDE_CASE - x) / versX
+    let partJ = sensJ === 0 ? Infinity : ((j + (sensJ > 0 ? 1 : 0)) * GRANDE_CASE - z) / versZ
+    const [pasI, pasJ] = [Math.abs(GRANDE_CASE / versX), Math.abs(GRANDE_CASE / versZ)]
+    for (let reste = Math.abs(finI - i) + Math.abs(finJ - j); reste >= 0; reste--) {
+      for (const vise of this.grandesCases.get(cleDeCase(i, j)) ?? []) {
+        if (vise.vu === this.rayons) continue
+        vise.vu = this.rayons
+        vises.push(vise)
+      }
+      if (partI < partJ) {
+        i += sensI
+        partI += pasI
+      } else {
+        j += sensJ
+        partJ += pasJ
+      }
+    }
+    return vises.sort((a, b) => a.rang - b.rang)
+  }
+
+  private ranger<R>(cases: Map<number, R[]>, cote: number, marge: number, solide: Solide, range: R): void {
     const c = Math.abs(solide.cos)
     const s = Math.abs(solide.sin)
-    const demiX = solide.demiL * c + solide.demiP * s + MARGE
-    const demiZ = solide.demiL * s + solide.demiP * c + MARGE
-    for (let i = Math.floor((solide.x - demiX) / CASE); i <= Math.floor((solide.x + demiX) / CASE); i++) {
-      for (let j = Math.floor((solide.z - demiZ) / CASE); j <= Math.floor((solide.z + demiZ) / CASE); j++) {
+    const demiX = solide.demiL * c + solide.demiP * s + marge
+    const demiZ = solide.demiL * s + solide.demiP * c + marge
+    for (let i = Math.floor((solide.x - demiX) / cote); i <= Math.floor((solide.x + demiX) / cote); i++) {
+      for (let j = Math.floor((solide.z - demiZ) / cote); j <= Math.floor((solide.z + demiZ) / cote); j++) {
         const cle = cleDeCase(i, j)
-        const contenu = this.cases.get(cle)
-        if (contenu) contenu.push(solide)
-        else this.cases.set(cle, [solide])
+        const contenu = cases.get(cle)
+        if (contenu) contenu.push(range)
+        else cases.set(cle, [range])
       }
     }
   }

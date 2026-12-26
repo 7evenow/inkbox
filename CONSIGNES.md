@@ -62,40 +62,28 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 
 > « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »
 
-- **Le carrefour tient 60 images par seconde sur son MacBook Air M1** depuis l'allégement du 26 décembre (25 avant). Il veut qu'on gagne en fluidité **sans perdre en qualité**, et qu'on ne charge pas ce que le joueur ne voit pas : à poser avant d'agrandir la ville.
+- **Le carrefour tient 60 images par seconde sur son MacBook Air M1** depuis l'allégement du 26 décembre (25 avant). Il veut qu'on gagne en fluidité **sans perdre en qualité**.
+- **La ville se charge et se dessine par morceaux** depuis le 26 décembre après-midi (« va falloir que ça marche très bien »). Dans la ville d'aujourd'hui, l'image et sa vitesse n'ont pas changé : ce travail sert à l'agrandir.
 
-Théo veut qu'on y pense dès maintenant, « peut-être pas tout de suite dans la seconde ». **Rien n'est commencé.** À faire avec son accord, juste avant le premier vrai quartier. La ville est une liste d'éléments, et le découpage se fait à partir d'elle : rien de ce qui existe ne sera à refaire.
+**La taille visée** (26 décembre, 14 h 12) : le carrefour, 76 m de côté, n'est qu'un simple carrefour. Un quartier ferait 400 à 500 m de côté, soit 30 à 40 carrefours, et la ville 8 à 10 quartiers. « Il faudra voir, puis il y en aura sûrement qui seront plus grands que d'autres, mais dans l'idée, ça me déplaît pas. »
 
-**Mesuré** avec 64 salles d'essai collées : 3,6 km sur 3,4, 58 368 éléments, 1 920 ennemis. Sans carte graphique : on sait combien on dessine, pas combien d'images par seconde ça donne.
+**L'ordre** : le chargement par morceaux (fait), un premier vrai quartier autour du carrefour avec ses ruelles, et les ennemis plus tard. Théo ne veut pas commencer par eux : ils demandent de nouveaux modèles 3D.
 
-| | La salle | La grande ville |
-| --- | --- | --- |
-| Les règles du jeu, par image (16,7 ms disponibles) | 0,04 ms | 1,1 ms |
-| Chercher un bord pour le fouet, par image | 0,06 ms | 0,6 ms |
-| Le décor d'un seul bloc, comme aujourd'hui | 18 000 triangles, 5 Mo | 1 165 000 triangles, 315 Mo |
-| Seulement les quartiers de 64 m devant la caméra | | 71 000 triangles, 91 000 au pire, 170 objets |
-| La même chose, en silhouettes au-delà de 160 m | | 6 000 triangles, 15 000 au pire |
+**En place :**
 
-Les personnages pèsent bien plus que la ville : 125 000 triangles au départ de la salle (lui et 3 ennemis), 398 000 au milieu d'un pack (lui et 23 ennemis). Chacun est dessiné jusqu'à trois fois : l'ombre, l'encre, les couleurs.
+- `affichage/morceaux.ts` : des carrés de 64 m. Ceux qui sont hors de l'image ne se dessinent pas, mais restent prêts. À moins de 150 m, tous les détails. Plus loin, la silhouette (grosses masses et néons), toujours là pour toute la ville : jamais de trou. Un morceau se prépare par petits bouts, le plus proche d'abord, et s'oublie à 175 m. S'il réapparaît ailleurs, ce qui est à moins de 110 m se charge tout de suite.
+- `affichage/places.ts` : la nuit, 32 lampes allumées au plus, celles qui comptent là où est l'œil. Une ville peut donc en avoir des milliers. Avec 32 ou moins, rien ne change jamais.
+- `prises.ts` et `Terrain.rayon` ne regardent plus qu'autour de lui, avec les mêmes résultats qu'avant.
+- Les numéros du trait d'encre recommencent après 29 000, l'ombre lointaine suit le perso, et une planche de motifs pleine en ouvre une autre.
+- `tests/grande-ville.ts` bâtit une ville de N × N carrefours. `morceaux.test.ts` et `grande-ville.test.ts` échouent si une image dessine trop, si un trou apparaît en courant, ou si les règles ralentissent avec la taille de la ville.
 
-**Dans l'ordre :**
+**Mesuré** sur 81 carrefours (740 m de côté, 2 025 lampes), sans carte graphique : une image de nuit prend environ 280 ms, contre 215 ms pour un seul carrefour avec l'ancien code. Préparer la ville en courant à 35 m/s prend 0,3 ms par image en moyenne, 6 ms au pire. Sur sa machine : jamais essayé.
 
-1. **Découper le décor en quartiers**, un objet chacun, et laisser Three.js sauter ceux qui sont hors de l'écran (`construireDecor`, `rendu.ts`). Pareil pour les peintures et les grillages. Préparer un quartier prend 0,1 ms.
-2. **Dessiner le lointain en silhouettes** : les grosses masses seulement, sans les détails.
-3. **Charger les quartiers en avançant**, et libérer ceux qu'il quitte.
-4. **Alléger les ennemis** qui ne sont pas tout près. Déjà en place : plus simples après 16 m, cachés après 70 m (`mannequins.ts`), et un groupe loin de lui ne calcule rien.
-5. **Un test qui échoue** quand une image dessine trop ou qu'un pas dure trop longtemps.
+**Reste à faire avant une ville entière :**
 
-**À reprendre en même temps**, car prévu pour une petite ville :
-
-- Le trait d'encre reconnaît les pièces du décor à leur numéro, et il n'y a de la place que pour 50 944 (`decor-encre.frag.glsl`, avant les numéros des corps). Recommencer les numéros à chaque quartier, différents de ceux d'à côté.
-- Les prises et les bords sont des listes parcourues en entier (`prises.ts`) : les ranger par cases, comme les collisions (`terrain.ts`), qui coûtent déjà le même prix quelle que soit la taille de la ville.
-- L'ombre lointaine couvre 250 m autour du départ, et ne suit pas le perso (`ombreLoin`, `rendu.ts`).
-- Les mots peints partagent une image presque pleine (`planche.ts`), et la brume n'a qu'une hauteur pour toute la ville.
-
-**Ce que Three.js ne fait pas :** sauter ce qui est caché derrière un immeuble. Avec les points 1 à 4, on ne devrait pas en avoir besoin. Son moteur plus récent (`WebGPURenderer`) n'est pas pour maintenant : il ne lit pas nos nuanceurs, qu'il faudrait tous récrire, et au printemps 2026 il était encore deux fois plus lent quand il y a beaucoup d'objets.
-
-Les trois essais sont dans `combat/outils-essai/` : `ville-regles.cjs`, `ville-dessin.cjs`, `ville-persos.cjs`.
+- Les adversaires, les voitures et les passants : un seul croisement vivant (`CROISEMENT`), et chaque mannequin de la ville existe dès le départ.
+- La brume a une seule hauteur pour toute la ville (`brume`).
+- La liste des éléments se construit d'un coup au départ, silhouettes comprises.
 
 ## Les persos (décidé le 26 décembre, 3 h 20 et 3 h 52)
 

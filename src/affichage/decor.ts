@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
-import type { Element, Ville } from '../ville/elements'
+import type { Element } from '../ville/elements'
 import { aDesFenetres, numeroDeMatiere } from './palette'
 
 /** Largeur visée pour une travée de fenêtres, en mètres. */
@@ -8,7 +8,7 @@ const TRAVEE = 3.3
 
 type Point = readonly [number, number, number]
 
-/** Accumule des faces, puis en fait un seul objet : tout le décor se dessine d'un coup, et une voiture aussi. */
+/** Accumule des faces, puis en fait un seul objet : un morceau de ville se dessine d'un coup, et une voiture aussi. */
 export class Ebauche {
   private readonly positions: number[] = []
   private readonly normales: number[] = []
@@ -62,6 +62,10 @@ export class Ebauche {
     ) as [number, number, number, number]
     this.triangle(coins[0], coins[1], coins[2])
     this.triangle(coins[0], coins[2], coins[3])
+  }
+
+  get vide(): boolean {
+    return this.triangles.length === 0
   }
 
   terminer(): THREE.BufferGeometry {
@@ -155,32 +159,35 @@ function dessinerBarre(ebauche: Ebauche, { longueur, rayon }: Extract<Element, {
   }
 }
 
-/** Le grillage est ajouré : il se dessine à part, après tout le reste. */
-export function construireGrillage(ville: Ville): THREE.BufferGeometry {
-  const ebauche = new Ebauche()
-  ville.elements.forEach((element, i) => {
-    if (element.matiere !== 'grillage' || element.forme !== 'boite') return
-    const { largeur, hauteur, profondeur } = element
-    ebauche.commencer(element, i + 1)
-    if (largeur > profondeur) ebauche.face([-largeur / 2, 0, 0], [1, 0, 0], HAUT, largeur, hauteur)
-    else ebauche.face([0, 0, -profondeur / 2], [0, 0, 1], HAUT, profondeur, hauteur)
-  })
-  return ebauche.terminer()
+/** Un élément de la ville, et son numéro : un trait à l'encre sépare deux numéros différents. */
+export interface Piece {
+  readonly element: Element
+  readonly numero: number
 }
 
-/**
- * Réunit des éléments en une seule forme. Chacun reçoit un numéro, à partir de `premier` :
- * un trait à l'encre sépare deux numéros différents.
- */
+/** Ce que l'image montre du décor. Le grillage est ajouré : il se dessine à part, après tout le reste. */
+export const seVoit = ({ role, matiere }: Element): boolean => role !== 'invisible' && role !== 'limite' && matiere !== 'grillage'
+
+export function dessinerPiece(ebauche: Ebauche, { element, numero }: Piece): void {
+  if (!seVoit(element)) return
+  ebauche.commencer(element, numero)
+  if (element.forme === 'boite') dessinerBoite(ebauche, element)
+  else if (element.forme === 'pente') dessinerPente(ebauche, element)
+  else if (element.forme === 'cylindre') dessinerCylindre(ebauche, element)
+  else dessinerBarre(ebauche, element)
+}
+
+export function dessinerGrillage(ebauche: Ebauche, { element, numero }: Piece): void {
+  if (element.matiere !== 'grillage' || element.forme !== 'boite') return
+  const { largeur, hauteur, profondeur } = element
+  ebauche.commencer(element, numero)
+  if (largeur > profondeur) ebauche.face([-largeur / 2, 0, 0], [1, 0, 0], HAUT, largeur, hauteur)
+  else ebauche.face([0, 0, -profondeur / 2], [0, 0, 1], HAUT, profondeur, hauteur)
+}
+
+/** Réunit des éléments en une seule forme. Chacun reçoit un numéro, à partir de `premier`. */
 export function construireDecor(elements: readonly Element[], premier = 1): THREE.BufferGeometry {
   const ebauche = new Ebauche()
-  elements.forEach((element, i) => {
-    if (element.role === 'invisible' || element.role === 'limite' || element.matiere === 'grillage') return
-    ebauche.commencer(element, premier + i)
-    if (element.forme === 'boite') dessinerBoite(ebauche, element)
-    else if (element.forme === 'pente') dessinerPente(ebauche, element)
-    else if (element.forme === 'cylindre') dessinerCylindre(ebauche, element)
-    else dessinerBarre(ebauche, element)
-  })
+  elements.forEach((element, i) => dessinerPiece(ebauche, { element, numero: premier + i }))
   return ebauche.terminer()
 }

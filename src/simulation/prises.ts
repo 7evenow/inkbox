@@ -37,26 +37,73 @@ interface Rond {
 }
 const RAYON_DEBOUT = 0.6
 
-/** Tout ce que la ville offre à ses mains, préparé pour les calculs. */
+/** Aucune prise ne se cherche plus loin que ça de lui : le plus long de ses élans, et de la marge. En mètres. */
+const AUTOUR = 96
+/** Il refait le tri quand il s'est éloigné de tant. */
+const RETRIER = 16
+
+/** Des prises de la même sorte : toutes celles de la ville, et celles qui sont autour de lui, dans le même ordre. */
+class Rayon<P extends { x: number; z: number; demi?: number }> {
+  readonly toutes: P[] = []
+  proches: readonly P[] = []
+
+  trier(x: number, z: number): void {
+    this.proches = this.toutes.filter((prise) => {
+      const portee = AUTOUR + RETRIER + (prise.demi ?? 0)
+      return Math.abs(prise.x - x) < portee && Math.abs(prise.z - z) < portee
+    })
+  }
+}
+
+/**
+ * Ce que la ville offre à ses mains, préparé pour les calculs.
+ * Chaque liste ne montre que ce qui est autour de lui : une ville dix fois plus grande ne coûte pas plus cher.
+ */
 export class Prises {
-  readonly barres: PriseDeBarre[] = []
-  readonly poteaux: PriseDroite[] = []
-  readonly gouttieres: PriseDroite[] = []
-  readonly aretes: Arete[] = []
-  readonly ronds: Rond[] = []
+  private readonly rayons = { barres: new Rayon<PriseDeBarre>(), poteaux: new Rayon<PriseDroite>(), gouttieres: new Rayon<PriseDroite>(), aretes: new Rayon<Arete>(), ronds: new Rayon<Rond>() }
+  private x = Infinity
+  private z = Infinity
+
+  get barres(): readonly PriseDeBarre[] {
+    return this.rayons.barres.proches
+  }
+
+  get poteaux(): readonly PriseDroite[] {
+    return this.rayons.poteaux.proches
+  }
+
+  get gouttieres(): readonly PriseDroite[] {
+    return this.rayons.gouttieres.proches
+  }
+
+  get aretes(): readonly Arete[] {
+    return this.rayons.aretes.proches
+  }
+
+  get ronds(): readonly Rond[] {
+    return this.rayons.ronds.proches
+  }
 
   constructor(elements: readonly Element[]) {
     for (const element of elements) {
       const { x, y, z } = element
       const cap = enRadians(element.cap ?? 0)
       if (element.forme === 'barre') {
-        this.barres.push({ x, y, z, axeX: Math.cos(cap), axeZ: -Math.sin(cap), demi: element.longueur / 2 })
+        this.rayons.barres.toutes.push({ x, y, z, axeX: Math.cos(cap), axeZ: -Math.sin(cap), demi: element.longueur / 2 })
       } else if (element.forme === 'cylindre' && element.prise) {
-        const liste = element.prise === 'poteau' ? this.poteaux : this.gouttieres
-        liste.push({ x, z, bas: y, haut: y + element.hauteur, rayon: element.rayon, nx: Math.sin(cap), nz: Math.cos(cap) })
+        const liste = element.prise === 'poteau' ? this.rayons.poteaux : this.rayons.gouttieres
+        liste.toutes.push({ x, z, bas: y, haut: y + element.hauteur, rayon: element.rayon, nx: Math.sin(cap), nz: Math.cos(cap) })
       }
       if (!element.role && !element.fin) this.releverLesBords(element, cap)
     }
+  }
+
+  /** À appeler à chaque pas, là où il est. */
+  suivre(x: number, z: number): void {
+    if (Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) < RETRIER) return
+    this.x = x
+    this.z = z
+    for (const rayon of Object.values(this.rayons)) rayon.trier(x, z)
   }
 
   private releverLesBords(element: Element, cap: number): void {
@@ -64,7 +111,7 @@ export class Prises {
     const { x, z, hauteur } = element
     const y = element.y + hauteur
     if (element.forme === 'cylindre') {
-      if (element.rayon >= RAYON_DEBOUT) this.ronds.push({ x, y, z, rayon: element.rayon })
+      if (element.rayon >= RAYON_DEBOUT) this.rayons.ronds.toutes.push({ x, y, z, rayon: element.rayon })
       return
     }
     // Une pente n'a qu'un bord : tout en haut.
@@ -73,7 +120,7 @@ export class Prises {
       const angle = cap + (quart * Math.PI) / 2
       const [nx, nz] = [Math.sin(angle), Math.cos(angle)]
       const [recul, demi] = quart % 2 === 0 ? [profondeur / 2, largeur / 2] : [largeur / 2, profondeur / 2]
-      this.aretes.push({ x: x + nx * recul, y, z: z + nz * recul, axeX: nz, axeZ: -nx, demi, nx, nz })
+      this.rayons.aretes.toutes.push({ x: x + nx * recul, y, z: z + nz * recul, axeX: nz, axeZ: -nx, demi, nx, nz })
     }
   }
 }
