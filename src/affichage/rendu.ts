@@ -228,6 +228,26 @@ export class Rendu {
   /** Les phares des voitures, à l'instant de l'image. */
   phares: readonly Phare[] = []
 
+  /**
+   * Dessine une fois tout ce qui existe, de nuit, avant que la partie commence : la carte graphique a alors tout reçu et tout compilé.
+   * Sans ça, elle le ferait en entrant dans le quartier de nuit, et l'image s'arrêterait. L'image suivante efface celle-ci.
+   */
+  chauffer(oeil: THREE.PerspectiveCamera, sujet: Sujet, reglages: Reglages): void {
+    if (!this.nuit) return
+    const caches: { objet: THREE.Object3D; visible: boolean; frustumCulled: boolean }[] = []
+    for (const scene of [this.scene, this.sceneEncre, this.scenePerso]) {
+      scene.traverse((objet) => {
+        const { visible, frustumCulled } = objet
+        caches.push({ objet, visible, frustumCulled })
+        Object.assign(objet, { visible: true, frustumCulled: false })
+      })
+    }
+    this.ambiance.sauter(true)
+    this.dessiner(oeil, sujet, reglages, this.tempsVu)
+    this.ambiance.sauter(false)
+    for (const { objet, visible, frustumCulled } of caches) Object.assign(objet, { visible, frustumCulled })
+  }
+
   dessiner(oeil: THREE.PerspectiveCamera, { place, entoure, eclair }: Sujet, reglages: Reglages, temps: number): void {
     const { webgl, lumiere } = this
     const trait = this.trait.uniforms

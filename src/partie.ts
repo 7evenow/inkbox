@@ -1,7 +1,7 @@
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule } from './affichage/moule'
-import { Rendu, sansEclair } from './affichage/rendu'
+import { Rendu, sansEclair, type Sujet } from './affichage/rendu'
 import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
@@ -126,10 +126,18 @@ export class Partie {
     this.temps += dtJeu
   }
 
-  dessiner(): void {
+  /** Prépare tout ce que l'image pourra montrer. À appeler une fois, avant la première. */
+  chauffer(): void {
+    this.rendu.chauffer(this.camera.oeil, this.sujet, this.reglages)
+  }
+
+  private get sujet(): Sujet {
     const { presence } = this.enJeu
-    const sujet = { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    return { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+  }
+
+  dessiner(): void {
     if (this.rue) this.rendu.phares = this.rue.phares
-    this.rendu.dessiner(this.camera.oeil, sujet, this.reglages, this.temps)
+    this.rendu.dessiner(this.camera.oeil, this.sujet, this.reglages, this.temps)
   }
 }

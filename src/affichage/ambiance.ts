@@ -19,6 +19,11 @@ export class Ambiance {
     return t * t * (3 - 2 * t)
   }
 
+  /** Passe d'un coup au jour, ou à la nuit. */
+  sauter(nuit: boolean): void {
+    this.avance = nuit ? 1 : 0
+  }
+
   avancer({ x, z }: { x: number; z: number }, { ambiance }: Reglages, dt: number): void {
     const ici = ambiance.partout > 0 || (this.zone !== undefined && dansLaZone(this.zone, x, z))
     this.avance = borner(this.avance + ((ici ? 1 : -1) * dt) / DUREE, 0, 1)
