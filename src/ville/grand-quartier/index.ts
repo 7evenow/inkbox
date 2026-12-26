@@ -86,11 +86,10 @@ function pont(): Morceau {
   )
 }
 
-/** Ceux qui s'en prennent parfois à un passant : le premier l'attrape. Leur groupe n'est à personne d'autre. */
+/** Ceux qui s'en prennent parfois à un passant : le premier l'attrape. C'est aussi lui qui arrache des sacs. Leur groupe n'est à personne d'autre. */
 const AGRESSEURS: Mannequin[] = (['couteau', 'batte', 'poing américain'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 100, surgit: 'agression', arme }))
 /** Ceux qui vident une vitrine : les deux premiers y plongent le bras, les autres font le guet. On ne voit que leurs yeux. */
 const BRAQUEURS: Mannequin[] = (['couteau', 'poing américain', 'batte', 'tuyau'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 101, surgit: 'braquage', arme }))
-
 /** Là où R le ramène quand il est dans le quartier. */
 export const DEPART = { x: ORIGINE.x - 5, y: TROTTOIR, z: ORIGINE.z, cap: -90 }
 

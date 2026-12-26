@@ -2,10 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { Moule, mouvementsDeBase } from '../src/affichage/moule'
 import { hasard } from '../src/commun/maths'
 import { PNJ } from '../src/pnj/apparence'
-import { habiller, habillerLeVoleur } from '../src/pnj/garde-robe'
+import { habiller, habillerLeCommercant } from '../src/pnj/garde-robe'
 import { gestesDe } from '../src/pnj/gestes'
 
-const GENS = [...Array.from({ length: 400 }, (_, n) => habiller(hasard(n + 1))), habillerLeVoleur()]
+const GENS = [...Array.from({ length: 400 }, (_, n) => habiller(hasard(n + 1))), habillerLeCommercant()]
 
 describe('les PNJ', () => {
   let moule: Moule

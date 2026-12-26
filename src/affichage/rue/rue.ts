@@ -32,13 +32,13 @@ export class RueAnimee {
 
   constructor(
     loge: Loge,
-    moule: Moule,
+    { pnj, chat }: { pnj: Moule; chat: Moule },
     private readonly rue: Rue,
   ) {
     const { feux, ampoules } = rue.lieu
     this.voitures = new Voitures(loge, rue.voitures.toutes.length)
-    this.passants = new Passants(loge, moule, rue.passants.tous.length + 2)
-    this.incidents = new Incidents(loge)
+    this.passants = new Passants(loge, pnj, rue.passants.tous.length + 1)
+    this.incidents = new Incidents(loge, chat)
     this.mats = new Mats(loge, rue.coins)
     this.alerte = loge.porter(carrosser(({ bloc }) => {
       bloc('neonRouge', [0, 0.62, 0], [0.2, 0.62, 0.2])
@@ -70,7 +70,7 @@ export class RueAnimee {
     const { rue } = this
     this.voitures.placer(rue, oeil, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
-    this.incidents.placer(rue, vue, part, dt)
+    this.incidents.placer(rue, vue, dt)
     this.mats.placer(rue, oeil, dt)
     const repere = rue.hasards.enCours?.repere ?? null
     this.temps += dt

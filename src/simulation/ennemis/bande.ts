@@ -43,6 +43,8 @@ export class Bande {
   private horsDAtteinte = 0
   /** Une scène de rue les occupe : c'est elle qui les dirige, tant qu'ils ne se battent pas. */
   occupee = false
+  /** En fuite, ils ne disparaissent pas d'eux-mêmes au coin d'une rue. */
+  private suivis = false
   /** Tous sont chez eux, et rien ne leur est arrivé depuis. */
   private installee = false
   private readonly membres: readonly Membre[]
@@ -83,9 +85,11 @@ export class Bande {
     jeu.adversaires.menace.reveiller(jeu, 0.1)
   }
 
-  /** Chacun pour soi. */
-  fuir(): void {
+  /** Chacun pour soi. `vitesse` : la leur, sinon chacun a la sienne. `suivis` : c'est l'événement qui dit quand ils sont loin. */
+  fuir(vitesse?: number, suivis = false): void {
     this.passer('déroute')
+    this.suivis = suivis
+    if (vitesse !== undefined) for (const { fuite } of this.membres) fuite.vitesse = vitesse
   }
 
   avancer(jeu: Jeu, dt: number): void {
@@ -190,7 +194,7 @@ export class Bande {
       if (!sens) {
         this.poser(lui, 'combat')
         jeu.adversaires.menace.reveiller(jeu, 0.1)
-      } else if (fuite.loin(jeu, lui)) lui.disparaitre()
+      } else if (!this.suivis && fuite.loin(jeu, lui)) lui.disparaitre()
       else this.envoyer(lui, 'fuit', sens.x, sens.z, fuite.vitesse)
     }
   }
