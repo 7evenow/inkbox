@@ -20,7 +20,7 @@ function face(places: readonly (readonly [devant: number, gauche?: number])[], .
 const lui = ({ jeu }: Robot, n = 0): Mannequin => jeu.adversaires.mannequins[n]!
 type Touche = Extract<Evenement, { nom: 'touché' }>
 
-/** Presse sans arrêt, tour à tour, jusqu'à ce que `combien` coups aient touché. Rend chacun, et le temps depuis le précédent. */
+/** Presse sans arrêt, tour à tour, jusqu'à ce que `combien` coups aient touché. Rend chacun, et le temps depuis le précédent. Les petits coups d'une rafale ne comptent pas. */
 function marteler(robot: Robot, touches: readonly ('poings' | 'pieds')[], combien: number): { coup: Touche; temps: number }[] {
   const vus: { coup: Touche; temps: number }[] = []
   let depuis = 0
@@ -28,7 +28,7 @@ function marteler(robot: Robot, touches: readonly ('poings' | 'pieds')[], combie
     robot.jeu.presser(touches[vus.length % touches.length]!)
     depuis += PAS
     for (const evenement of robot.relever()) {
-      if (evenement.nom !== 'touché') continue
+      if (evenement.nom !== 'touché' || evenement.leger) continue
       vus.push({ coup: evenement, temps: depuis })
       depuis = 0
     }
@@ -108,13 +108,33 @@ it('d’un appui bref, ne donne jamais un coup lourd', () => {
   expect(un!.coup.coup.lourd).toBeUndefined()
 })
 
-it.each(['poings', 'pieds'] as const)('au quatrième coup de %s, une explosion la fait passer dans le dos de l’autre', (touche) => {
+it.each([['poings', 1], ['pieds', 0]] as const)('au quatrième coup de %s, une explosion la fait passer dans le dos de l’autre', (touche, numero) => {
   const robot = face([[1.4]])
+  for (let i = 0; i < numero; i++) {
+    marteler(robot, [touche], LONGUEUR)
+    robot.jouer(2)
+    robot.jeu.adversaires.revenir()
+    robot.corps.placer(0, 0, 0, 0)
+  }
   marteler(robot, [touche], 3)
   expect(robot.corps.z).toBeLessThan(lui(robot).z)
   const [dos] = marteler(robot, [touche], 1)
   expect(dos!.coup.coup.contourne).toBe(true)
   expect(robot.corps.z).toBeGreaterThan(lui(robot).z)
+})
+
+it('dans une rafale, le travaille des deux mains avant le vrai coup, sans jamais le lâcher', () => {
+  const robot = face([[1.4]])
+  const rafale = TOUS_LES_COUPS.find(({ avant }) => avant)!
+  const touches: Touche[] = []
+  robot.jusqua(() => {
+    robot.jeu.presser('poings')
+    touches.push(...robot.relever().filter((un): un is Touche => un.nom === 'touché' && un.coup === rafale))
+    return touches.some(({ leger }) => !leger)
+  }, 4)
+  expect(touches.map(({ leger }) => leger)).toEqual([true, true, false])
+  expect(new Set(touches.map(({ aGauche }) => aGauche)).size).toBe(2)
+  expect(Math.hypot(lui(robot).x - robot.corps.x, lui(robot).z - robot.corps.z)).toBeCloseTo(rafale.distance, 1)
 })
 
 it('frappe à la bonne distance, sur les pieds, et va chercher celui vers qui il pousse', () => {

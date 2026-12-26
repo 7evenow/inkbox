@@ -30,6 +30,10 @@ const DEJA_ARMEE = 0.09
 const TOURNEE = 0.82
 /** Tant que la touche est gardée, son coup reste armé, à cette part du chemin vers l'autre : il n'avance plus qu'à cette part de sa vitesse. Lâchée, il part. Gardée encore un peu, il devient lourd. */
 const [ARMEE, RETENU] = [0.45, 0.3]
+/** Sur le choc, elle n'est jamais figée : son poids s'enfonce encore dans lui, à cette part de sa vitesse. */
+const S_ENFONCE = 0.16
+/** Un petit coup d'avant le vrai : tout s'arrête à peine, en secondes, et il ne le repousse presque pas. */
+const [ARRET_LEGER, SECOUE] = [0.03, { genre: 'encaisse', reaction: 'secousse', pousse: 0.6 }] as const
 /** Avant que son explosion la jette, elle n'a fait que cette part du chemin. */
 const AVANT_LE_SOUFFLE = 0.3
 /** Ce qui la relance ailleurs dès que son coup a porté. */
@@ -70,6 +74,7 @@ export const coup: Mouvement = {
     const frappe = combat.frappe!
     if (frappe.arret > 0) {
       frappe.arret -= dt
+      frappe.place = Math.min(frappe.coup.suite, frappe.place + (S_ENFONCE * dt) / frappe.coup.duree)
       jeu.garderLeSaut()
       return null
     }
@@ -82,7 +87,7 @@ export const coup: Mouvement = {
     const { coup: geste, cible } = frappe
 
     if (!frappe.touche) {
-      const avant = frappe.place / geste.touche
+      const avant = frappe.place / arrivee(geste)
       if (!geste.lourd && combat.veutLourd(jeu)) {
         lancer(jeu, combat.lourd(), cible, frappe.aGauche)
         return null
@@ -97,6 +102,7 @@ export const coup: Mouvement = {
         if (tombe) return tombe
       }
       if (frappe.place >= geste.touche - 1e-6) toucher(jeu, frappe)
+      else effleurer(jeu, frappe)
       return null
     }
 
@@ -123,8 +129,8 @@ function lancer(jeu: Jeu, choisi: Coup, cible: Mannequin | null, aGauche: boolea
   const { dx, dz, loin } = versLui(jeu, cible)
   const chemin = cible ? Math.hypot(Math.max(0, loin - choisi.distance), cible.y - corps.y) : 0
   const place = combat.lancee ? DEJA_ARMEE : 0
-  const approche = Math.max(choisi.duree * (choisi.touche - place), chemin / reglages.combat.elan)
-  combat.frappe = { coup: choisi, aGauche, cible, dx, dz, debut: place, place, approche, touche: false, explosions: 0, tour: { angle: Math.atan2(-dx, -dz), loin }, arret: 0 }
+  const approche = Math.max(choisi.duree * (choisi.touche - place), ((chemin / reglages.combat.elan) * (choisi.touche - place)) / (arrivee(choisi) - place))
+  combat.frappe = { coup: choisi, aGauche, cible, dx, dz, debut: place, place, approche, touche: false, explosions: 0, legers: 0, tour: { angle: Math.atan2(-dx, -dz), loin }, arret: 0 }
   combat.derniere = cible
   if (cible) {
     if (!choisi.ouvre && adversaires.menace.seCouvre(jeu, cible)) cible.seCouvrir()
@@ -146,9 +152,14 @@ export function versLui({ corps, ordres }: Jeu, cible: Mannequin | null): { dx: 
   return { dx: Math.sin(angle), dz: Math.cos(angle), loin: 0 }
 }
 
+/** Où en est son geste quand elle est sur lui : au premier de ses coups. */
+const arrivee = ({ avant, touche }: Coup): number => avant?.[0]?.a ?? touche
+
 /** Elle arrive sur lui pile quand son coup touche. `avant` : où elle en était de son élan, de 0 à 1. */
-function foncer(jeu: Jeu, { coup: { touche, distance, souffles }, place, dx, dz }: Frappe, cible: Mannequin, avant: number, dt: number): void {
+function foncer(jeu: Jeu, { coup: geste, place, dx, dz }: Frappe, cible: Mannequin, avant: number, dt: number): void {
   const { corps, terrain, pouvoirs: { reglages } } = jeu
+  const { distance, souffles } = geste
+  const touche = arrivee(geste)
   const jet = souffles?.find(({ genre }) => genre === 'jet')
   const souffle = jet ? jet.a / touche : 1
   const trajet = (ou: number): number =>
@@ -197,6 +208,25 @@ function exploser(jeu: Jeu, frappe: Frappe): void {
   jeu.signaler({ nom: 'explosion', genre, ...vers, force: 1, tour: 0 })
 }
 
+/** Trop loin, ou déjà par terre : elle le manque. */
+const manque = ({ corps }: Jeu, cible: Mannequin, { distance }: Coup): boolean => !cible.surSesPieds || Math.hypot(cible.x - corps.x, cible.z - corps.z) > distance + MANQUE
+
+/** Un de ses petits coups d'avant le vrai porte déjà. */
+function effleurer(jeu: Jeu, frappe: Frappe): void {
+  const { coup: geste, cible, dx, dz } = frappe
+  const leger = geste.avant?.[frappe.legers]
+  if (!leger || frappe.place < leger.a) return
+  frappe.legers++
+  if (!cible || manque(jeu, cible, geste)) return
+  const aGauche = leger.autre ? !frappe.aGauche : frappe.aGauche
+  const pare = cible.etat === 'couvert'
+  frappe.arret = ARRET_LEGER
+  if (pare) cible.parer(dx, dz, frappe.arret, false)
+  else cible.recevoir({ ...SECOUE, miroir: aGauche }, dx, dz, frappe.arret, 0)
+  jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: true, x: cible.x, y: cible.y + geste.hauteur, z: cible.z, dx, dz })
+  if (!pare && cible.vaincu) jeu.adversaires.achever(jeu, cible, frappe.arret)
+}
+
 /** Son coup porte. Il l'encaisse, ou le pare. */
 function toucher(jeu: Jeu, frappe: Frappe): void {
   const { corps, terrain, adversaires, pouvoirs: { combat, reglages } } = jeu
@@ -209,7 +239,7 @@ function toucher(jeu: Jeu, frappe: Frappe): void {
   if (sol && sol.hauteur > corps.y - MARCHE) corps.prendrePied(sol)
   jeu.sommet = corps.y
   jeu.tempsEnLAir = 0
-  if (!cible.surSesPieds || Math.hypot(cible.x - corps.x, cible.z - corps.z) > geste.distance + MANQUE) {
+  if (manque(jeu, cible, geste)) {
     cible.vise = false
     frappe.cible = null
     return
@@ -229,7 +259,7 @@ function toucher(jeu: Jeu, frappe: Frappe): void {
     if (geste.renverse && cible.etat === 'projeté') cible.lance = cible.jete = true
   }
   const { x, y, z } = cible
-  jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, x, y: y + geste.hauteur, z, dx, dz })
+  jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: false, x, y: y + geste.hauteur, z, dx, dz })
   if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 

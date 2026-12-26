@@ -20,7 +20,7 @@ export class BruitsDuDeuxieme extends Bruits {
   override reagir(evenement: Evenement): void {
     super.reagir(evenement)
     if (evenement.nom === 'coup') return this.fendre(evenement.coup.poids)
-    if (evenement.nom === 'touché') return evenement.pare ? this.cogner(0.3, true) : this.cogner(evenement.coup.poids)
+    if (evenement.nom === 'touché') return evenement.pare ? this.cogner(0.3, true) : this.cogner(evenement.coup.poids * (evenement.leger ? 0.5 : 1))
     if (evenement.nom !== 'explosion') return
     const { genre, force } = evenement
     switch (genre) {

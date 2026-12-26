@@ -32,8 +32,9 @@ export interface Frappe {
   readonly debut: number
   approche: number
   touche: boolean
-  /** Combien de ses explosions sont parties. */
+  /** Combien de ses explosions sont parties, et combien de ses petits coups d'avant le vrai. */
   explosions: number
+  legers: number
   /** Quand elle lui tourne autour : d'où elle est partie, en radians autour de lui, et à quelle distance. */
   readonly tour: { readonly angle: number; readonly loin: number }
   /** Le temps que tout reste arrêté sur le choc, en secondes. */

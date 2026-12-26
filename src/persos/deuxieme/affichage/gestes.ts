@@ -9,7 +9,7 @@ import { TOUS_LES_COUPS } from '../simulation/combat/coups'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
-import { CorpsSouple } from './corps-souple'
+import { CorpsSouple, type Partout, type Vie } from './corps-souple'
 import { type Figure, FUSEE, jetee, LES_FIGURES, rebond, relance } from './figures'
 import { Filee } from './filee'
 import type { VueDuDeuxieme } from './vue'
@@ -19,7 +19,7 @@ const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File
 const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
 const DE_COMBAT = [...TOUS_LES_COUPS.map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. En secondes. */
-const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET] = [0.055, 0.08, 0.16]
+const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET] = [0.12, 0.1, 0.2]
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, et file jusqu'au troisième.
  * Alors ses jambes passent devant, et elle cherche le bord. Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -81,6 +81,9 @@ const [RETOURNEE, SE_TOURNE] = [0.4, 24]
 /** En vol, elle se penche en avant d'autant, en radians, et tout son corps suit la pente de sa route : de cette part en montant, et de celle-ci en plongeant, la tête la première. Et elle se couche plus encore dans ses virages : de tant par radian par seconde, et au plus de tant, en radians. */
 const [EN_AVANT, EN_MONTANT, EN_PLONGEANT, SE_COUCHE, COUCHEE] = [0.36, 0.95, 1.05, 0.17, 0.62]
 const DU_BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)/
+/** Quand elle se bat, sa tête, son dos et ses bras traînent, dépassent, et reviennent : de cette part, et tant de fois plus vite qu'en vol. Ce qui frappe traîne moins : il doit toucher juste. Ses jambes, elles, tiennent le sol. */
+const [SE_BALANCE, FRAPPE_JUSTE, PLUS_SEC] = [0.85, 0.35, 1.7]
+const PARTOUT: readonly Partout[] = ['tronc', 'brasG', 'brasD', 'jambeG', 'jambeD']
 
 /** Elle monte ou descend, face au mur. Sinon, elle file le long. */
 const faceAuMur = ({ appui }: VueDuDeuxieme): boolean => Math.abs(Math.cos(appui.angle)) > 0.6
@@ -135,7 +138,7 @@ export class GestesDuDeuxieme extends Gestes {
   private combat: string | null = null
   private gardeAGauche = false
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
-  private vit = 0
+  private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
 
   constructor(perso: Perso) {
@@ -150,7 +153,8 @@ export class GestesDuDeuxieme extends Gestes {
     if (evenement.nom === 'retour') {
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.filait = this.plane = false
-      this.arme = this.face = this.hisse = this.pivot = this.vit = 0
+      this.arme = this.face = this.hisse = this.pivot = 0
+      for (const ou of PARTOUT) this.vie[ou] = 0
       this.souple.oublier()
       this.filee.oublier()
       this.assiette.oublier()
@@ -416,7 +420,10 @@ export class GestesDuDeuxieme extends Gestes {
     this.arme = lisser(this.arme, vue.auSol ? palier(0.12, 0.45, vue.arme) : 0, 16, dt)
     if (this.arme > 0.01) this.armer.poser(1, this.arme * 0.92)
     const vit = this.geste !== null || vue.bond !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'
-    this.vit = lisser(this.vit, vit ? 1 : 0, vit ? 40 : 9, dt)
+    for (const ou of PARTOUT) {
+      const but = vit ? 1 : this.combat !== null ? this.auCombat(ou, vue) : 0
+      this.vie[ou] = lisser(this.vie[ou], but, but > 0 || this.combat !== null ? 40 : 9, dt)
+    }
     const { corrige } = vue
     if (corrige && corrige.dans < PREVU) {
       const loin = Math.hypot(corrige.x, corrige.y, corrige.z) || 1
@@ -428,12 +435,22 @@ export class GestesDuDeuxieme extends Gestes {
     const tenue = vue.frappe !== null || vue.mouvement === 'rebond'
     const [vx, vy, vz] = tenue ? allure.toArray() : [vue.vx, vue.vy, vue.vz]
     const [dvx, dvz] = [vx - allure.x, vz - allure.z]
-    this.souple.avancer(this.vit, dvx, vy - allure.y, dvz, vx, vy, vz, dt)
+    this.souple.avancer(this.vie, this.combat !== null && !vit ? PLUS_SEC : 1, dvx, vy - allure.y, dvz, vx, vy, vz, dt)
     const { salto, vrille } = this.assiette
     if (!this.lancee || this.enParkour) for (const tour of [salto, vrille]) tour.finir(FINIT_VITE)
     const libre = this.lancee && !EN_CHARGE.includes(vue.mouvement)
     this.assiette.avancer(libre ? dvx * Math.cos(vue.cap) - dvz * Math.sin(vue.cap) : 0, this.surSaPente(vue), dt)
     allure.set(vx, vy, vz)
+  }
+
+  /** À quel point cette partie de son corps balance pendant qu'elle se bat. */
+  private auCombat(ou: Partout, { coup }: VueDuDeuxieme): number {
+    if (ou.startsWith('jambe')) return 0
+    if (!coup) return SE_BALANCE
+    const { aGauche, geste: { membre, avant } } = coup
+    // Dans une rafale, ses deux bras frappent.
+    const frappe = membre === 'tete' ? ou === 'tronc' : ['main', 'coude'].includes(membre) && (avant !== undefined || ou === `bras${aGauche ? 'G' : 'D'}`) && ou !== 'tronc'
+    return frappe ? FRAPPE_JUSTE : SE_BALANCE
   }
 
   /** De combien la pente de sa route la penche en avant, en radians : elle monte dressée, et plonge la tête la première. Vers un bord, elle se redresse avant d'y poser le pied. */

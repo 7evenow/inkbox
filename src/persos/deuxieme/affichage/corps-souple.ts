@@ -2,6 +2,10 @@ import * as THREE from 'three'
 import type { Perso } from '../../../affichage/perso'
 import { borner } from '../../../commun/maths'
 
+/** À quel point chaque partie de son corps vit autour de sa pose, de 0 à 1. À 0, elle la suit au millimètre. */
+export type Vie = Record<Partout, number>
+export type Partout = 'tronc' | 'brasG' | 'brasD' | 'jambeG' | 'jambeD'
+
 /** Une partie de son corps qui suit le reste avec un temps de retard. */
 interface Suite {
   /** Des deux côtés, le nom finit par G ou D. */
@@ -32,6 +36,8 @@ const MEMBRES: readonly Suite[] = [
   { os: 'mollet', ressort: 230, calme: 13, inertie: 0.5, traine: 0.4, air: 1.4, plie: 0.85, charniere: 1 },
   { os: 'pied', ressort: 260, calme: 14, inertie: 0.34, traine: 0.4, air: 0.6, plie: 0.5 },
 ]
+/** Les premiers sont ceux de son bras, les autres ceux de sa jambe. */
+const DU_BRAS = 3
 /** Un pas de calcul, et ce qu'on rattrape au plus en une image. En secondes. */
 const [PAS, AU_PLUS] = [1 / 240, 0.05]
 /** Un coup plus fort que ça ne la secoue pas davantage, en m/s. L'air ne prend plus au-delà de cette vitesse. */
@@ -43,6 +49,7 @@ const EMBALLEE = 40
 
 interface Partie {
   readonly suite: Suite
+  readonly ou: Partout
   readonly os: THREE.Object3D
   readonly parent: Partie | null
   readonly repos: THREE.Quaternion
@@ -71,12 +78,13 @@ export class CorpsSouple {
   constructor(perso: Perso) {
     perso.modele.updateMatrixWorld(true)
     const faites = new Map<string, Partie>()
-    const faire = (suite: Suite, nom: string): Partie => {
+    const faire = (suite: Suite, nom: string, ou: Partout): Partie => {
       const os = perso.os(nom)
       let porteur = os.parent
       while (porteur && !faites.has(porteur.name)) porteur = porteur.parent
       const partie: Partie = {
         suite,
+        ou,
         os,
         parent: porteur ? faites.get(porteur.name)! : null,
         repos: os.quaternion.clone(),
@@ -90,7 +98,8 @@ export class CorpsSouple {
       faites.set(os.name, partie)
       return partie
     }
-    this.parties = [...TRONC.map((suite) => faire(suite, suite.os)), ...(['G', 'D'] as const).flatMap((cote) => MEMBRES.map((suite) => faire(suite, suite.os + cote)))]
+    const membres = (['G', 'D'] as const).flatMap((cote) => MEMBRES.map((suite, i) => faire(suite, suite.os + cote, `${i < DU_BRAS ? 'bras' : 'jambe'}${cote}`)))
+    this.parties = [...TRONC.map((suite) => faire(suite, suite.os, 'tronc')), ...membres]
   }
 
   /** Une explosion la pousse de tant, en m/s, sans que sa vitesse le montre assez. */
@@ -104,10 +113,10 @@ export class CorpsSouple {
   }
 
   /**
-   * À appeler une fois sa pose écrite. `part` : de 0, elle suit sa pose, à 1, tout son corps vit.
+   * À appeler une fois sa pose écrite. `vie` : à quel point chaque partie s'en écarte. `vif` : elles suivent tant de fois plus vite que dans ses vols.
    * `dvx`… : ce que sa vitesse vient de gagner. `vx`… : sa vitesse. En m/s.
    */
-  avancer(part: number, dvx: number, dvy: number, dvz: number, vx: number, vy: number, vz: number, dt: number): void {
+  avancer(vie: Vie, vif: number, dvx: number, dvy: number, dvz: number, vx: number, vy: number, vz: number, dt: number): void {
     if (dt <= 0) return
     const coup = this.choc.add(A.set(dvx, dvy, dvz))
     if (coup.length() > CHOC_MAX) coup.setLength(CHOC_MAX)
@@ -115,7 +124,7 @@ export class CorpsSouple {
     if (VENT.length() > VENT_MAX) VENT.setLength(VENT_MAX)
     const temps = Math.min(dt, AU_PLUS)
     const etapes = Math.ceil(temps / PAS)
-    for (const partie of this.parties) this.suivre(partie, part, coup, dt, etapes, temps / etapes)
+    for (const partie of this.parties) this.suivre(partie, vie[partie.ou], coup, dt, etapes, (temps / etapes) * vif)
     this.neuf = false
     this.choc.set(0, 0, 0)
   }

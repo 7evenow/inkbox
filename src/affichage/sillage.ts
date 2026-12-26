@@ -5,8 +5,8 @@ import { Ruban } from './ruban'
 
 /** L'encre reste dans l'air ce temps-là derrière un coup, en secondes. */
 const DUREE = 0.16
-/** Noir, clair et bordé d'encre, ou sans aucun noir. */
-export type Ton = 0 | 1 | 2
+/** Noir, clair et bordé d'encre, sans aucun noir, ou clair et bordé d'orange. */
+export type Ton = 0 | 1 | 2 | 3
 /** Places retenues, et tranches de pinceau entre deux places : la courbe reste ronde même quand le coup est très rapide. */
 const [PLACES, ENTRE] = [24, 5]
 /** Dessins par seconde, comme le reste de son encre. */
