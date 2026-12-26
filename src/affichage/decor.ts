@@ -85,6 +85,7 @@ export class Ebauche {
 
 const HAUT: Point = [0, 1, 0]
 const BAS: Point = [0, -1, 0]
+/** Un cylindre pas plus gros que ça n'est qu'un fil. */
 const FIL = 0.05
 
 /** Posé au sol, son dessous ne se dessine pas. En l'air, il le faut : sans lui, on verrait à travers en levant les yeux. */
@@ -123,10 +124,10 @@ function dessinerPente(ebauche: Ebauche, element: Extract<Element, { forme: 'pen
 
 function dessinerCylindre(ebauche: Ebauche, element: Extract<Element, { forme: 'cylindre' }>): void {
   const { rayon, hauteur } = element
-  const cotes = rayon < 0.3 ? 12 : 32
+  const cotes = rayon <= FIL ? 8 : rayon < 0.3 ? 12 : 32
   const tour = (i: number): [number, number] => [Math.sin((i / cotes) * Math.PI * 2), Math.cos((i / cotes) * Math.PI * 2)]
   const centre = ebauche.sommet([0, hauteur, 0], HAUT, 0, 0)
-  // Un fil est trop mince pour qu'on voie son bout.
+  // Trop mince, on ne voit pas son bout.
   const fond = seVoitDessous(element) && rayon > FIL ? ebauche.sommet([0, 0, 0], BAS, 0, 0) : null
   for (let i = 0; i < cotes; i++) {
     const [sommets, dessus] = [i, i + 1].reduce<[number[], number[]]>(
