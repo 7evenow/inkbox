@@ -3,6 +3,7 @@ import { creer } from '../../../interface/elements'
 import type { Hud } from '../../../interface/hud'
 import type { PresenceDuDeuxieme } from '../affichage/presence'
 import type { Evenement } from '../simulation/evenements'
+import { Meche } from './meche'
 
 /** Là où flotte sa jauge de vol, en mètres : à côté d'elle, et au-dessus de ses pieds. */
 const [A_COTE, POITRINE] = [0.62, 1.15]
@@ -13,13 +14,14 @@ const [ANNEAU, PAR_SECONDE, LARGE] = [20, 110, 70]
 
 type Ou = { x: number; y: number; z: number } | null
 
-/** Son HUD : la marque du bord où l'enverrait sa propulsion, puis quand sauter pour en repartir, et ce qu'il lui reste en l'air. */
+/** Son HUD : la marque du bord où l'enverrait sa propulsion, puis quand sauter pour en repartir, ce qu'il lui reste en l'air, et la mèche de ses coups de grâce. */
 export class HudDuDeuxieme implements Hud {
   private readonly anneau = creer('b')
   private readonly marque = creer('div', { id: 'viser', 'aria-hidden': 'true' }, creer('i'), this.anneau)
   private readonly vol = creer('i')
   private readonly avance = creer('div', { id: 'avance' })
   private readonly reserve = creer('div', { id: 'en-l-air', 'aria-hidden': 'true' }, this.avance, this.vol)
+  private readonly meche: Meche
   private depuisPlein = Infinity
 
   constructor(
@@ -27,9 +29,12 @@ export class HudDuDeuxieme implements Hud {
     racine: HTMLElement,
   ) {
     racine.append(this.reserve, this.marque)
+    this.meche = new Meche(racine)
   }
 
   reagir({ nom }: Evenement): void {
+    if (nom === 'finisher prêt') this.meche.annoncer()
+    if (nom === 'finisher refusé') this.meche.refuser()
     if (nom !== 'rien à exploser') return
     this.depuisPlein = 0
     for (const element of [this.marque, this.reserve]) element.animate([0, -6, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 260 })
@@ -37,6 +42,7 @@ export class HudDuDeuxieme implements Hud {
 
   montrer(dt: number): void {
     const { outils: { camera: { lacet }, jeu }, parties: { vue } } = this.presence
+    this.meche.montrer(jeu.pouvoirs.combat.jauge.part, dt)
     const { nombre, enAvance } = jeu.pouvoirs.reglages.propulsion
     this.vol.style.setProperty('--reste', vue.vol.toFixed(3))
     if (this.avance.childElementCount !== nombre) this.avance.replaceChildren(...Array.from({ length: nombre }, () => creer('i')))

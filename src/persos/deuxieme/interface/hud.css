@@ -102,4 +102,128 @@
   #viser.retenu > b {
     background: rgb(255 207 58 / 0.55);
   }
+  /* Sa mèche, sous la barre de vie : ce qui a brûlé, la flamme, puis l'étoile qui l'attend au bout. Elle s'allume, et dit quoi presser. */
+  #meche {
+    --part: 0;
+
+    position: absolute;
+    top: calc(max(20px, env(safe-area-inset-top)) + 26px);
+    left: calc(var(--bord) + 6px);
+    display: flex;
+    align-items: center;
+    font: 17px/1 var(--titre);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+  }
+
+  #meche.visible {
+    opacity: 1;
+  }
+
+  /* Une corde tressée. */
+  #meche b {
+    position: relative;
+    width: 174px;
+    height: 14px;
+    border: 3px solid var(--encre);
+    border-radius: 7px 0 0 7px;
+    background: repeating-linear-gradient(-58deg, var(--papier) 0 5px, #8d8796 5px 8px);
+    box-shadow: 0 0 0 3px var(--papier);
+  }
+
+  #meche b > i {
+    display: block;
+    width: calc(var(--part) * 100%);
+    height: 100%;
+    border-radius: 4px 0 0 4px;
+    background: linear-gradient(to right, #ff6a0c, var(--feu) 60%, var(--jaune));
+    transition: width 0.14s ease-out;
+  }
+
+  /* La flamme court le long de la corde. */
+  #meche b > em {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--part) * 100%);
+    width: 30px;
+    height: 30px;
+    margin: -15px;
+    background: var(--encre);
+    clip-path: var(--eclat);
+    transition: left 0.14s ease-out;
+    animation: deuxieme-meche 0.3s steps(1) infinite;
+  }
+
+  #meche b > em::after,
+  #meche u::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--jaune);
+    clip-path: var(--eclat);
+    transform: scale(0.66);
+  }
+
+  #meche u {
+    z-index: 1;
+    width: 46px;
+    height: 46px;
+    margin-left: -11px;
+    background: var(--encre);
+    clip-path: var(--eclat);
+  }
+
+  #meche u::after {
+    background: var(--papier);
+    transform: scale(0.7);
+  }
+
+  #meche.au-bout b > em {
+    display: none;
+  }
+
+  #meche.au-bout u {
+    animation: deuxieme-meche 0.36s steps(1) infinite;
+  }
+
+  #meche.au-bout u::after {
+    background: radial-gradient(circle, #fff6d6 0 18%, var(--jaune) 19% 36%, var(--feu) 37%);
+  }
+
+  #meche span {
+    visibility: hidden;
+    margin-left: 8px;
+    padding: 5px 9px;
+    border: 3px solid var(--encre);
+    background: var(--feu);
+  }
+
+  #meche .boutons,
+  .a-la-manette & #meche .touche {
+    display: none;
+  }
+
+  .a-la-manette & #meche .boutons {
+    display: block;
+  }
+
+  #meche.au-bout span {
+    visibility: inherit;
+  }
+}
+
+@keyframes deuxieme-meche {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  33% {
+    transform: rotate(24deg) scale(1.16);
+  }
+
+  66% {
+    transform: rotate(-16deg) scale(0.94);
+  }
 }

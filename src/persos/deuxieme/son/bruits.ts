@@ -24,6 +24,10 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'bloqué') return this.cogner(0.6, true)
     if (evenement.nom === 'contre') return this.cogner(0.95)
     if (evenement.nom === 'laissée') return this.grande(1.15)
+    if (evenement.nom === 'finisher') return this.seJeter()
+    if (evenement.nom === 'ralenti') return this.suspendre(evenement.tient + evenement.revient)
+    if (evenement.nom === 'finisher prêt') return this.gresiller()
+    if (evenement.nom === 'finisher refusé') return this.refuser()
     if (evenement.nom !== 'explosion') return
     const { genre, force } = evenement
     switch (genre) {
@@ -53,6 +57,13 @@ export class BruitsDuDeuxieme extends Bruits {
       case 'détone':
         this.grande(1.3)
         return this.gronder(1.1, 0.55)
+      case 'canon':
+        this.grande(1.6)
+        return this.tonner()
+      case 'cratère':
+        this.grande(1.7)
+        this.retomber()
+        return this.tonner()
       case 'rebond':
         return this.grande(1.25)
       case 'départ':
@@ -100,6 +111,59 @@ export class BruitsDuDeuxieme extends Bruits {
     atelier.souffle({ de: 1500 * ton, vers: 240, duree: 0.09, force: 0.8 * force, filtre: 'lowpass', finesse: 0.5 })
     atelier.souffle({ de: 620 * ton, vers: 85, duree: 0.4 * taille, force: 0.95 * force, filtre: 'lowpass', finesse: 0.6 })
     this.gronder(0.75 * taille, 0.4 * force)
+  }
+
+  /** La plus grosse de toutes : le grave descend encore, et l'écho roule longtemps entre les immeubles. */
+  private tonner(): void {
+    const { atelier } = this
+    if (!atelier) return
+    atelier.note({ de: 52, vers: 22, duree: 1.1, force: 0.5, retard: 0.03 })
+    atelier.souffle({ de: 260, vers: 48, duree: 1.7, force: 0.75, retard: 0.08, filtre: 'lowpass', finesse: 0.7 })
+    atelier.souffle({ de: 170, vers: 60, duree: 1.2, force: 0.32, retard: 0.5, filtre: 'lowpass', finesse: 0.7, cote: atelier.entre(-0.6, 0.6) })
+  }
+
+  /** Les morceaux du sol retombent un par un, mats. */
+  private retomber(): void {
+    const { atelier } = this
+    if (!atelier) return
+    for (let i = 0; i < 7; i++) {
+      const [ton, cote, retard] = [atelier.entre(0.75, 1.3), atelier.entre(-0.7, 0.7), 0.42 + i * 0.09 + atelier.entre(0, 0.08)]
+      atelier.souffle({ de: 520 * ton, vers: 140, duree: 0.07, force: 0.34 * atelier.entre(0.5, 1), retard, filtre: 'lowpass', finesse: 0.8, cote })
+    }
+  }
+
+  /** Elle prend son souffle, et s'y jette. */
+  private seJeter(): void {
+    const { atelier } = this
+    if (!atelier) return
+    atelier.souffle({ de: 140, vers: 900, duree: 0.24, force: 0.6, filtre: 'lowpass', finesse: 0.8 })
+    atelier.note({ de: 96, vers: 34, duree: 0.45, force: 0.55, retard: 0.05 })
+  }
+
+  /** Le temps se suspend : tout tombe dans le grave, puis ça monte, sourdement, jusqu'à l'explosion. */
+  private suspendre(duree: number): void {
+    const { atelier } = this
+    if (!atelier) return
+    atelier.note({ de: 88, vers: 30, duree: 0.35, force: 0.5 })
+    atelier.souffle({ de: 1100, vers: 110, duree: 0.3, force: 0.5, filtre: 'lowpass', finesse: 0.7 })
+    atelier.note({ de: 38, vers: 104, duree: duree + 0.12, force: 0.42, retard: 0.08 })
+    atelier.souffle({ de: 90, vers: 620, duree: duree + 0.12, force: 0.4, retard: 0.08, filtre: 'lowpass', finesse: 0.9 })
+  }
+
+  /** Sa mèche est au bout : elle grésille un instant, et l'étoile prend, avec un coup mat. */
+  private gresiller(): void {
+    const { atelier } = this
+    if (!atelier) return
+    for (const retard of [0, 0.05, 0.11, 0.16]) atelier.souffle({ de: 1700 * atelier.entre(0.8, 1.2), vers: 900, duree: 0.05, force: 0.24, retard, finesse: 0.8 })
+    atelier.note({ de: 150, vers: 62, duree: 0.3, force: 0.45, retard: 0.2 })
+    atelier.souffle({ de: 700, vers: 160, duree: 0.2, force: 0.45, retard: 0.2, filtre: 'lowpass', finesse: 0.7 })
+  }
+
+  /** Rien à lâcher, ou personne : deux petits coups étouffés. */
+  private refuser(): void {
+    const { atelier } = this
+    if (!atelier) return
+    for (const retard of [0, 0.09]) atelier.note({ de: 125, vers: 78, duree: 0.08, force: 0.3, retard })
   }
 
   /** Son poing, ou sa jambe, fend l'air : plus c'est lourd, plus c'est grave. */
