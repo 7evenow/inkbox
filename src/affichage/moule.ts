@@ -80,9 +80,9 @@ export class Moule implements Mouvements {
     }
   }
 
-  /** `base` : les mouvements qu'il partage avec d'autres. À nom égal, les siens gagnent. */
-  static async lire(apparence: Apparence, base?: Mouvements): Promise<Moule> {
-    const { scene, animations, infos, maillages } = await lire(apparence.modele)
+  /** `communs` : les mouvements qu'il partage avec d'autres. */
+  static async lire(apparence: Apparence, communs?: Mouvements): Promise<Moule> {
+    const { scene, maillages, ...siens } = await lire(apparence.modele)
     if (maillages.length === 0) throw new Error('Ce modèle est vide')
     const { sommets, pieces } = reunir(maillages, apparence)
     const { skeleton } = maillages[0]!
@@ -91,7 +91,8 @@ export class Moule implements Mouvements {
       maillage.geometry.dispose()
     }
     scene.updateMatrixWorld(true)
-    return new Moule(new Map([...(base?.animations ?? []), ...animations]), { ...base?.infos, ...infos }, sommets, pieces, Object.values(apparence.teintes), scene, skeleton)
+    const { animations, infos } = communs ? marier(communs, siens) : siens
+    return new Moule(animations, infos, sommets, pieces, Object.values(apparence.teintes), scene, skeleton)
   }
 
   /** Un squelette tout neuf, au repos. */
@@ -128,6 +129,24 @@ async function lire(fichier: Fichier): Promise<Mouvements & { scene: THREE.Group
     if (typeof objet.userData.animations === 'string') infos = JSON.parse(objet.userData.animations)
   })
   return { scene, maillages, infos, animations: new Map(animations.map((animation) => [animation.name, animation])) }
+}
+
+/**
+ * Les mouvements de quelqu'un, avec ceux qu'il partage. À nom égal, le sien remplace le commun.
+ * Sauf s'il ne bouge que des os que la base n'a pas, ses mèches ou sa cape : alors les deux se jouent ensemble.
+ */
+function marier(communs: Mouvements, siens: Mouvements): Mouvements {
+  const osDe = ({ name }: THREE.KeyframeTrack) => name.split('.')[0]!
+  const partages = new Set([...communs.animations.values()].flatMap(({ tracks }) => tracks.map(osDe)))
+  const animations = new Map([...communs.animations, ...siens.animations])
+  const infos = { ...communs.infos, ...siens.infos }
+  for (const [nom, commun] of communs.animations) {
+    const sien = siens.animations.get(nom)
+    if (!sien || sien.tracks.some((piste) => partages.has(osDe(piste)))) continue
+    animations.set(nom, new THREE.AnimationClip(nom, commun.duration, [...commun.tracks, ...sien.tracks]))
+    infos[nom] = communs.infos[nom]!
+  }
+  return { animations, infos }
 }
 
 /** Réunit toutes les pièces : une seule liste de sommets, et les triangles de chacune. */

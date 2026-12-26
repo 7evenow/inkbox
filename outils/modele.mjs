@@ -32,8 +32,11 @@ export async function lire(source) {
   return doc
 }
 
-/** Une partie d'un modèle déjà allégé : les pièces et les animations choisies, au même endroit et à la même échelle. `tenue` : il n'en change jamais, et ne garde que ce qu'il porte. `matieres` : le nouveau nom de chacune. */
-export async function extraire(modele, { pieces, animations, tenue, matieres = (nom) => nom }) {
+/**
+ * Une partie d'un modèle déjà allégé : les pièces et les animations choisies, au même endroit et à la même échelle.
+ * `os` : ceux que chaque animation bouge encore ; sans animation, ceux qu'il garde. `tenue` : il n'en change jamais, et ne garde que ce qu'il porte. `matieres` : le nouveau nom de chacune.
+ */
+export async function extraire(modele, { pieces, animations, os = () => true, tenue, matieres = (nom) => nom }) {
   const doc = cloneDocument(modele)
   const racine = doc.getRoot()
   for (const noeud of racine.listNodes()) {
@@ -47,9 +50,15 @@ export async function extraire(modele, { pieces, animations, tenue, matieres = (
   }
   for (const matiere of racine.listMaterials()) matiere.setName(matieres(matiere.getName()))
   for (const animation of racine.listAnimations()) {
-    if (animations(animation.getName())) continue
-    for (const morceau of [...animation.listChannels(), ...animation.listSamplers(), animation]) morceau.dispose()
+    const nom = animation.getName()
+    for (const canal of animation.listChannels()) {
+      if (animations(nom) && os(canal.getTargetNode().getName(), nom)) continue
+      canal.getSampler().dispose()
+      canal.dispose()
+    }
+    if (animation.listChannels().length === 0) animation.dispose()
   }
+  for (const noeud of racine.listNodes()) if (!os(noeud.getName())) noeud.dispose()
   await doc.transform(prune({ ...RIEN_DE_PERDU, keepLeaves: true }))
   return doc
 }

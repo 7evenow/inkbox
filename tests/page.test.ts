@@ -9,9 +9,14 @@ import { Pouvoirs } from '../src/simulation/pouvoirs'
 import { ouvrir, type Page, SCENES } from './page'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
+// Le perso d'essai entre dans le jeu comme n'importe quel nouveau : une ligne de plus au registre.
+vi.mock('../src/persos/tous', async (vrai) => {
+  const PERSOS = { ...(await vrai<typeof import('../src/persos/tous')>()).PERSOS, essai: (await import('./perso-d-essai')).essai }
+  return { PERSOS, QUI: Object.keys(PERSOS) }
+})
 
 /**
- * Le vrai jeu, dans sa vraie page, avec chaque perso. Seul le dessin manque.
+ * Le vrai jeu, dans sa vraie page, avec chaque perso, et un de plus qui n'existe que pour les tests. Seul le dessin manque.
  * Un perso ajouté au registre y passe tout seul : sa fiche, son modèle, ses effets, son HUD et ses touches doivent marcher ensemble.
  */
 let page: Page

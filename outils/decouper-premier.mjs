@@ -22,9 +22,12 @@ const AUSSI_A_LUI = ['Garde', 'Encaisse']
 /** Un mannequin : son corps sous la capuche, tout en encre, sans autre motif que ses deux yeux. */
 const YEUX = 'Yeux_pointe_capuche'
 
+/** Ses mèches, ses ailes et sa crinière : personne d'autre n'a ces os. Ce qu'ils font pendant qu'il court ou qu'il saute est donc à lui aussi. */
+const SES_OS = /^(meche|aile|crin_)/
+
 const parmi = (noms) => (nom) => noms.includes(nom)
 const FICHIERS = {
-  'src/affichage/mouvements.glb': { pieces: () => false, animations: parmi(DE_BASE) },
+  'src/affichage/mouvements.glb': { pieces: () => false, animations: parmi(DE_BASE), os: (os) => !SES_OS.test(os) },
   'src/affichage/mannequin.glb': {
     tenue: ['ombre', 'capuche', 'ailleurs'],
     pieces: (nom, { dessin }) => dessin !== 1 || nom === YEUX,
@@ -33,7 +36,9 @@ const FICHIERS = {
   },
   'src/persos/premier/premier.glb': {
     pieces: () => true,
-    animations: (nom) => AUSSI_A_LUI.includes(nom) || !(DE_BASE.includes(nom) || DES_MANNEQUINS.includes(nom)),
+    animations: (nom) => AUSSI_A_LUI.includes(nom) || !DES_MANNEQUINS.includes(nom),
+    // De ceux que tous partagent, il ne garde que ce qu'y font ses os à lui : le jeu les y ajoute.
+    os: (os, animation) => !DE_BASE.includes(animation) || SES_OS.test(os),
   },
 }
 
