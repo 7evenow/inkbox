@@ -4,7 +4,7 @@
 
 ## Où reprendre
 
-- **Dernière version** : `main` contient tout (26 décembre, 0 h 20, pull request 11, fusionnée à la demande de Théo) : le grappin refait, en plus de ce qui y était déjà. Théo ne teste que la version publique : il aime qu'on y mette chaque partie dès qu'elle est prête (« push le sur la version public », « Mets en ligne partie par partie »).
+- **Dernière version** : `main` contient tout (26 décembre, vers 5 h 45) : le choix du perso, et chaque perso séparé des autres. **On attend l'avis de Théo dessus.** La suite, avec lui : les pouvoirs du deuxième perso, ou la liste « Ensuite » de `CONSIGNES.md`. Théo ne teste que la version publique : il aime qu'on y mette chaque partie dès qu'elle est prête (« push le sur la version public », « Mets en ligne partie par partie »).
 - **Les persos sont séparés** (demandé par Théo le 26 décembre à 3 h 20 et 3 h 52 : « on fait un perso, on lui donne ses pouvoirs, et c'est à lui »). **Lire `src/persos/LISEZMOI.md` avant de toucher à un perso ou d'en ajouter un** : tout y est.
   - Un dossier par perso dans `src/persos/`, et une fiche (`index.ts`) qui dit où sont ses pouvoirs, ses animations, ses sons, son HUD, ses touches et ses réglages. Le jeu ne lit que la fiche du perso choisi. La base ne garde que la course, les sauts, la glisse et les prises, plus la ville et les adversaires.
   - **Les chemins cités plus bas datent d'avant.** Ce qui est au premier a gardé les mêmes noms, mais sous `src/persos/premier/` : `simulation/combat/`, `simulation/pouvoirs/`, `affichage/`, `interface/`, `son/`. Ses tests sont dans `tests/premier/`. Quand une classe était coupée en deux, la moitié commune est restée à sa place, et la sienne s'appelle `…DuPremier` (`GestesDuPremier`, `VueDuPremier`).
