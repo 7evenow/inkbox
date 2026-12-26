@@ -1,9 +1,12 @@
 import * as THREE from 'three'
-import { lisser, melanger, palier } from '../commun/maths'
+import { borner, hasard, lisser, melanger, palier } from '../commun/maths'
+import { habiller, recruter } from '../ennemis/garde-robe'
+import * as VOYOU from '../ennemis/gestes'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
 import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/adversaires/mannequin'
 import { Animations, cote } from './animations'
-import { CorpsDeMannequin } from './mannequin'
+import type { Arme, Mannequin as SaPlace } from '../ville/elements'
+import { CorpsDeMannequin, CorpsDEnnemi } from './mannequin'
 import { autourDuMilieu, Moities } from './moities'
 import type { Moule } from './moule'
 import type { Loge } from './loge'
@@ -84,39 +87,59 @@ const [TRACE, LARGE] = [[0.52, 0.76], 0.9]
 /** Son encre rougit à cette vitesse quand il se prépare, et se calme de même. */
 const ROUGIT = 14
 
+/** Quelqu'un de la bande, battu, reste au sol ce temps-là, et disparaît à la fin en celui-ci. En secondes. */
+const [AU_SOL, S_EFFACE] = [9, 0.9]
+/** Tombé, sa main lâche prise en ce temps, en secondes. */
+const LACHE = 0.22
+/** Le fondu entre ce qu'il fait debout, en secondes. */
+const DEBOUT = 0.24
+/** Il tient quelqu'un : la durée du geste, comme `SECOUE` dans agression.ts. */
+const SECOUE = 2.4
+/** Il se déplace vraiment à partir de cette vitesse, en m/s. */
+const MARCHE = 0.55
+/** Le creux de sa main droite quand son bras pend, et vers où va ce qu'il tient : comme `PAUME` et `LONG` dans armes.py. En mètres. */
+const [PAUME, MANCHE] = [new THREE.Vector3(-0.38, 0.784, -0.111), new THREE.Vector3(0, -Math.sin(Math.PI / 10), Math.cos(Math.PI / 10))]
+
 /** Un mannequin à l'image : son corps, ses gestes, et le temps qu'il a passé dans l'encre. */
 interface Corps {
   readonly perso: CorpsDeMannequin
   readonly animations: Animations
   readonly montrer: ReturnType<Loge['habiter']>
+  /** Quelqu'un de la bande : son arme, ce qu'il fait quand il traîne, et sa carrure. Un mannequin d'encre n'en a pas. */
+  readonly voyou: { readonly perso: CorpsDEnnemi; readonly arme: Arme; readonly traine: string } | null
+  readonly large: number
+  readonly haut: number
   /** Son geste, et depuis combien de temps il est dans cet état. */
   geste: string
   depuis: number
   temps: number
 }
 
-/** Les mannequins d'encre à l'image. */
+/** Les adversaires à l'image : les mannequins d'encre, et ceux de la bande. */
 export class Mannequins {
   private readonly corps: Corps[]
   /** L'un d'eux est tout près du perso. */
   entoure = false
-  /** Un seul se fait couper en deux à la fois. */
-  private readonly moities: Moities
+  /** Un seul se fait couper en deux à la fois. Tous les mannequins d'encre se ressemblent, un double leur suffit ; les autres ont chacun le leur, fait la première fois. */
+  private readonly moities = new Map<CorpsDeMannequin | null, Moities>()
   /** Un seul attaque à la fois : un seul trait suffit. */
   private readonly sillage: Sillage
 
-  constructor(loge: Loge, moule: Moule, nombre: number) {
+  constructor(private readonly loge: Loge, { encre, ennemi }: { encre: Moule; ennemi: Moule }, places: readonly SaPlace[]) {
     this.sillage = new Sillage(loge)
-    this.moities = new Moities(loge, moule)
-    this.corps = Array.from({ length: nombre }, (_, n) => {
-      const perso = new CorpsDeMannequin(moule)
+    this.moities.set(null, new Moities(loge, new CorpsDeMannequin(encre)))
+    this.corps = places.map(({ arme }, n) => {
+      const sort = hasard(4001 + n * 37)
+      const dur = arme && habiller(recruter(arme, sort), arme, sort)
+      const perso = dur ? new CorpsDEnnemi(ennemi.composer(dur.pieces, dur.teintes)) : new CorpsDeMannequin(encre)
+      const voyou = arme ? { perso: perso as CorpsDEnnemi, arme, traine: VOYOU.TRAINE[arme][n % VOYOU.TRAINE[arme].length]! } : null
       // Il se couche en arrière dans le sens où il est tourné.
       perso.place.rotation.order = 'YXZ'
       perso.etendue.radius = AMPLE
-      const animations = new Animations(perso, Object.keys(GESTES), {})
+      const animations = new Animations(perso, [...Object.keys(GESTES), ...(arme ? VOYOU.gestesDe(arme).filter((nom) => !(nom in GESTES)) : [])], {})
       // Ils ne respirent pas tous ensemble.
-      animations.piste('Garde').place = (n * 0.37) % 1
-      return { perso, animations, montrer: loge.habiter(perso), geste: 'Garde', depuis: 0, temps: n }
+      for (const nom of ['Garde', ...(voyou ? [voyou.traine, `Garde ${VOYOU.GARDES[voyou.arme]}`] : [])]) animations.piste(nom).place = (n * 0.37) % 1
+      return { perso, animations, montrer: loge.habiter(perso), voyou, large: dur?.large ?? 1, haut: dur?.haut ?? 1, geste: 'Garde', depuis: 0, temps: n }
     })
   }
 
@@ -126,29 +149,41 @@ export class Mannequins {
   }
 
   jambesDe(n: number): CorpsDeMannequin {
-    return this.moities.jambes ?? this.corpsDe(n)
+    return this.moities.get(this.cle(n))?.jambes ?? this.corpsDe(n)
+  }
+
+  /** À qui est le double qui s'ouvre avec lui. */
+  private cle(n: number): CorpsDeMannequin | null {
+    return this.corps[n]!.voyou?.perso ?? null
+  }
+
+  private moitiesDe({ voyou, perso }: Corps): Moities {
+    const cle = voyou ? perso : null
+    let moities = this.moities.get(cle)
+    if (!moities) this.moities.set(cle, (moities = new Moities(this.loge, new CorpsDEnnemi(perso.moule))))
+    return moities
   }
 
   /** Tous sont comme neufs : rien ne reste de ce qu'on leur a fait. */
   effacer(): void {
     this.sillage.effacer()
-    this.moities.effacer()
+    for (const moities of this.moities.values()) moities.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
   }
 
   /** `cache` : une scène peut effacer ceux qui boucheraient son image. */
   avancer({ x, z, mannequins }: Vue, cache: (n: number) => boolean, dt: number): void {
     this.entoure = false
-    if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) this.moities.effacer()
+    if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) for (const moities of this.moities.values()) moities.effacer()
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
-      const parti = mannequin.etat === 'défait' && mannequin.depuis > (mannequin.enPlace ? ECLATE : SE_DEFAIT)
+      const parti = mannequin.etat === 'défait' && mannequin.depuis > dureeDuCorps(corps, mannequin)
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
       const visible = !parti && loin < LOIN && !cache(n)
       if (visible && loin < PROCHE) this.entoure = true
       corps.montrer(visible, loin > SIMPLE ? corps.perso.legers : undefined)
       if (visible) this.animer(corps, mannequin, dt)
-      if (mannequin.coupe || mannequin.jambes) this.moities.montrer(visible)
+      if (mannequin.coupe || mannequin.jambes) this.moitiesDe(corps).montrer(visible)
     })
     this.tracer(mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1]), dt)
   }
@@ -160,6 +195,13 @@ export class Mannequins {
       const [bout, racine] = corps.geste === 'Attaque pied' ? ['piedD', 'molletD'] : ['mainD', 'avantbrasD']
       BOUT.setFromMatrixPosition(corps.perso.os(bout!).matrixWorld)
       LONG.setFromMatrixPosition(corps.perso.os(racine!).matrixWorld).subVectors(BOUT, LONG).normalize()
+      // Armé, c'est le bout de son arme qui le laisse.
+      const { voyou } = corps
+      if (voyou && VOYOU.LONGUEUR[voyou.arme] > 0 && corps.geste !== 'Attaque pied') {
+        LONG.copy(BOUT)
+        voyou.perso.tenuEn(ICI.copy(PAUME).addScaledVector(MANCHE, VOYOU.LONGUEUR[voyou.arme]), BOUT)
+        LONG.subVectors(BOUT, LONG).normalize()
+      }
     }
     this.sillage.avancer(corps ? BOUT : null, LONG, LARGE, dt)
   }
@@ -170,7 +212,7 @@ export class Mannequins {
     corps.temps += dt
     const fige = arret > 0
     this.jouer(corps, mannequin, fige ? 0 : dt)
-    animations.poser(GESTES[corps.geste]!, dt)
+    animations.poser(GESTES[corps.geste] ?? DEBOUT, dt)
 
     const secoue = fige ? Math.sin(corps.temps * VITE) * TREMBLE : 0
     // Un coup de pied lui fait faire un tour complet, vif au départ.
@@ -178,36 +220,41 @@ export class Mannequins {
     perso.place.position.set(x + Math.cos(cap) * secoue, y, z - Math.sin(cap) * secoue)
     perso.place.rotation.set(penche, cap + tour, -roulis)
     // Étiré, il s'amincit d'autant.
-    perso.place.scale.set(1 / Math.sqrt(etire), etire, 1 / Math.sqrt(etire))
+    perso.place.scale.set(corps.large / Math.sqrt(etire), corps.haut * etire, corps.large / Math.sqrt(etire))
     if (etat === 'scène' || enPlace) autourDuMilieu(perso.place)
-    if (jambes) this.moities.dechirer(perso, jambes)
-    if (coupe) this.moities.ouvrir(perso, coupe, etat === 'fendu' ? depuis : FENDU + depuis)
+    if (jambes) this.moitiesDe(corps).dechirer(perso, jambes)
+    if (coupe) this.moitiesDe(corps).ouvrir(perso, coupe, etat === 'fendu' ? depuis : FENDU + depuis)
     perso.place.updateMatrixWorld(true)
+    const { voyou } = corps
+    if (voyou && VOYOU.LONGUEUR[voyou.arme] > 0 && (etat === 'écrasé' || (etat === 'défait' && !enPlace && !coupe))) voyou.perso.coucherLaMain(MANCHE, etat === 'écrasé' ? palier(0, LACHE, depuis) : 1)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
 
     const { uVide, uCoule, uMenace } = perso.uniformes
     uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)
     uCoule.value += dt * COULE
-    uVide.value = etat === 'défait' ? palier(0, enPlace ? ECLATE : SE_DEFAIT, depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0
+    uVide.value = etat === 'défait' ? seDefait(dureeDuCorps(corps, mannequin), depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0
   }
 
   private jouer(corps: Corps, mannequin: VueDeMannequin, dt: number): void {
-    const { animations } = corps
+    const { animations, voyou } = corps
     const { etat, depuis } = mannequin
-    const nom = gesteDe(mannequin)
+    const nom = voyou ? gesteDeVoyou(mannequin, voyou) : gesteDe(mannequin)
     const piste = animations.piste(nom)
     // Un nouveau geste, ou le même coup qui retombe : il y va d'un coup, et chaque os garde son élan.
-    if (nom !== corps.geste || depuis < corps.depuis) {
-      if (nom !== 'Garde') piste.place = 0
-      animations.couper(GESTES[nom]!)
+    // Battu, quelqu'un de la bande reste comme il est tombé.
+    const parTerre = voyou !== null && etat === 'défait' && nom === corps.geste
+    if (!parTerre && (nom !== corps.geste || depuis < corps.depuis)) {
+      if (!BOUCLES.test(nom)) piste.place = 0
+      animations.couper(GESTES[nom] ?? DEBOUT)
     }
     corps.geste = nom
     corps.depuis = depuis
     animations.vider()
     piste.but = 1
+    if (voyou && etat === 'garde') return this.vivre(corps, mannequin, voyou.arme, dt)
     if (etat === 'encaisse') piste.place = melanger(AU_PLUS_FORT, 1, Math.min(1, depuis / ENCAISSE[mannequin.reaction]))
     else if (etat === 'attaque') piste.place = mannequin.place
-    else if (nom === 'Bloque touche') piste.place = Math.min(1, mannequin.depuisPare / PARE)
+    else if (nom.startsWith('Bloque touche')) piste.place = Math.min(1, mannequin.depuisPare / PARE)
     else if (etat === 'ouvert') piste.place = Math.min(1, depuis / OUVERT)
     else if (etat === 'saisi') piste.place = PLIE
     else if (nom === 'Ramene') piste.place = mannequin.placeDuGeste
@@ -219,9 +266,48 @@ export class Mannequins {
     else if (UNE_FOIS.includes(nom)) piste.place = Math.min(1, piste.place + dt / piste.duree)
     else piste.boucler(dt)
   }
+
+  /** Debout, quelqu'un de la bande : il traîne, marche, court, ou tourne autour du perso à petits pas. */
+  private vivre({ animations, geste, perso: { moule: { infos } } }: Corps, { humeur, depuisHumeur, avance, cote: lateral }: VueDeMannequin, arme: Arme, dt: number): void {
+    const piste = animations.piste(geste)
+    if (humeur === 'empoigne') piste.place = (depuisHumeur / SECOUE) % 1
+    else if (humeur === 'nargue') piste.place = Math.min(1, depuisHumeur / piste.duree)
+    else if (humeur === 'traine') piste.boucler(dt)
+    else if (humeur !== 'combat') piste.boucler((dt * Math.hypot(avance, lateral)) / infos[geste]!.vitesse)
+    else {
+      piste.boucler(dt)
+      const total = Math.abs(avance) + Math.abs(lateral)
+      const part = borner(total / MARCHE - 0.15, 0, 1)
+      piste.but = 1 - part
+      for (const [pas, vitesse] of [['Avance', avance], ['Contourne', lateral]] as const) {
+        const nom = `${pas} ${VOYOU.GARDES[arme]}`
+        const passe = animations.piste(nom)
+        passe.but = total > 0 ? (part * Math.abs(vitesse)) / total : 0
+        // À l'envers, il recule, ou va à droite.
+        passe.boucler((dt * vitesse) / infos[nom]!.vitesse)
+      }
+    }
+  }
 }
 
-const [BOUT, LONG] = [new THREE.Vector3(), new THREE.Vector3()]
+/** Ces gestes-là reprennent où ils en étaient. */
+const BOUCLES = /^(Garde( (poings|couteau|batte|tuyau))?|Traine .*|Marche voyou|Course|Detale)$/
+
+/** Défait, il se voit encore pendant ce temps, en secondes. Une scène ou une lame n'en laissent que de l'encre ; sinon, quelqu'un de la bande reste au sol. */
+const dureeDuCorps = ({ voyou }: Corps, { enPlace, coupe, auSol, contreUnMur }: VueDeMannequin): number => (enPlace ? ECLATE : voyou && !coupe && (auSol || contreUnMur) ? AU_SOL : SE_DEFAIT)
+const seDefait = (duree: number, depuis: number): number => palier(Math.max(0, duree - S_EFFACE), duree, depuis)
+
+/** Quelqu'un de la bande a ses gestes à lui quand il est debout, quand il frappe et quand il se couvre. Pour le reste, il tombe et se relève comme les mannequins. */
+function gesteDeVoyou(vue: VueDeMannequin, { arme, traine }: { arme: Arme; traine: string }): string {
+  if (vue.coupe || vue.enPlace) return gesteDe(vue)
+  if (vue.etat === 'attaque') return VOYOU.ATTAQUES[arme][vue.attaque % VOYOU.ATTAQUES[arme].length]!
+  if (vue.etat === 'couvert') return VOYOU.BLOQUE[arme][vue.depuisPare < PARE ? 1 : 0]
+  if (vue.etat !== 'garde') return gesteDe(vue)
+  const debout: Record<VueDeMannequin['humeur'], string> = { traine, marche: VOYOU.MARCHE!, court: VOYOU.COURSE!, nargue: VOYOU.NARGUE!, combat: `Garde ${VOYOU.GARDES[arme]}`, empoigne: VOYOU.EMPOIGNE[arme], fuit: VOYOU.FUITE! }
+  return debout[vue.humeur]
+}
+
+const [BOUT, LONG, ICI] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
 
 function gesteDe({ etat, reaction, miroir, plie, vol, roule, attaque, auSol, contreUnMur, depuisPare, seReleve, depuis, geste, coupe, enPlace }: VueDeMannequin): string {
   if (etat === 'scène' || coupe || enPlace) return geste

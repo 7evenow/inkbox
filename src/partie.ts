@@ -52,7 +52,7 @@ export class Partie {
     { toile, page }: { toile: HTMLCanvasElement; page: HTMLElement },
     ville: Ville,
     readonly reglages: Reglages,
-    { perso, mannequin, pnj }: { perso: Pret; mannequin: Moule; pnj: Moule },
+    { perso, mannequin, ennemi, pnj }: { perso: Pret; mannequin: Moule; ennemi: Moule; pnj: Moule },
     options: { legere: boolean; calme: boolean },
   ) {
     this.page = page
@@ -60,7 +60,7 @@ export class Partie {
     this.jeu = new Jeu(ville, reglages, new Pouvoirs())
     this.camera = new Camera(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
-    this.mannequins = new Mannequins(this.rendu.ouvrir(), mannequin, this.jeu.adversaires.mannequins.length)
+    this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart))
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), pnj, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.enJeu = new Incarnation(perso, this)

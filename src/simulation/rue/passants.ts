@@ -24,7 +24,7 @@ const MILIEU = 0.6
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
 
-export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'appelle' | 'remercie'
+export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'tenu' | 'appelle' | 'remercie'
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
 export interface Noeud {
@@ -48,6 +48,8 @@ export class Passant {
   cede = false
   /** Le temps qu'il reste dans cet état, en secondes. */
   reste = 0
+  /** Tenu par le col : où en est le geste, le même que celui de l'autre, de 0 à 1. Et si l'autre le cogne. */
+  prise = { place: 0, cogne: false }
 
   /** `ecart` et `allure` : chacun marche un peu à côté du milieu, et à sa vitesse. */
   constructor(
@@ -65,6 +67,12 @@ export class Passant {
   /** On s'en prend à lui : il ne bouge plus, jusqu'à ce qu'on le libère. */
   trembler(): void {
     this.etat = 'tremble'
+    this.reste = Infinity
+  }
+
+  /** Quelqu'un le tient par le col : il ne bouge plus que comme on le bouge. */
+  empoigner(): void {
+    this.etat = 'tenu'
     this.reste = Infinity
   }
 
@@ -139,7 +147,7 @@ export class Passants {
       this.reagir(passant, corps, dangers)
       const { etat } = passant
       passant.cede = false
-      if (etat === 'tremble' || etat === 'appelle') passant.vitesse = 0
+      if (etat === 'tremble' || etat === 'appelle' || etat === 'tenu') passant.vitesse = 0
       else if (etat === 'regarde' || etat === 'remercie') {
         passant.regarder(corps, dt)
         passant.vitesse = Math.max(0, passant.vitesse - 6 * dt)
@@ -159,7 +167,7 @@ export class Passants {
   }
 
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
-    if (passant.etat === 'tremble' || passant.etat === 'appelle') return
+    if (passant.etat === 'tremble' || passant.etat === 'appelle' || passant.etat === 'tenu') return
     if (passant.etat !== 'remercie' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
       if (passant.etat !== 'fuit') {
         // Il repart par où il est venu si le danger est devant lui.
