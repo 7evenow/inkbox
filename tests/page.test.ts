@@ -76,7 +76,7 @@ function pianoter(touches: readonly Touche[], duree: number, graine: number, aCh
   const { jeu } = page.partie
   const tirage = hasard(graine)
   const ont = new Set<string>()
-  const claviers = touches.filter(({ action, clavier }) => action !== undefined && clavier && !['menu', 'son', 'perso', 'retour'].includes(action))
+  const claviers = touches.filter(({ action, clavier }) => action !== undefined && clavier && !['menu', 'son', 'perso', 'retour', 'carte'].includes(action))
   const tenues = new Map<string, number>()
   const actionner = (touche: Touche, bas: boolean) => {
     if (page.touche(touche.clavier![0]!, bas) && bas) ont.add(touche.action!)
@@ -130,7 +130,7 @@ describe('en jeu', () => {
     it('chacune de ses touches lui répond', () => {
       const { choix } = page.partie.perso.presence
       const avant = choix.map((un) => un.lire())
-      const attendues = reunir(siennes(qui)).flatMap(({ action, clavier }) => (action !== undefined && clavier && !['menu', 'son', 'perso', 'retour'].includes(action) ? [action] : []))
+      const attendues = reunir(siennes(qui)).flatMap(({ action, clavier }) => (action !== undefined && clavier && !['menu', 'son', 'perso', 'retour', 'carte'].includes(action) ? [action] : []))
       const ont = new Set<string>()
       for (let graine = 1; graine <= 6 && attendues.some((action) => !ont.has(action)); graine++) for (const action of pianoter(reunir(siennes(qui)), 20, graine)) ont.add(action)
       expect(attendues.filter((action) => !ont.has(action))).toEqual([])
@@ -169,6 +169,22 @@ describe('en jeu', () => {
         }
       }
     })
+  })
+
+  it('la carte arrête la partie, et sa touche la referme', () => {
+    const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
+    const la = () => ({ ...page.partie.vue }.x + page.partie.jeu.corps.z)
+    presser('KeyN')
+    expect(trouver('#carte').hidden).toBe(false)
+    const avant = la()
+    page.touche('KeyW', true)
+    page.jouer(1)
+    expect(la()).toBe(avant)
+    presser('KeyN')
+    expect(trouver('#carte').hidden).toBe(true)
+    page.jouer(1)
+    page.touche('KeyW', false)
+    expect(la()).not.toBe(avant)
   })
 
   it('changer de perso à tout moment ne laisse rien du précédent', async () => {

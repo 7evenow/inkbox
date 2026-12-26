@@ -25,6 +25,7 @@ const REPARE = 60
 
 /** Quatre encagoulés brisent une vitrine et remplissent un sac. On les bat, ou on rattrape celui qui file avec le butin. */
 export class Braquage implements Incident {
+  readonly nom = 'Braquage'
   boutique: Commerce | null = null
   readonly commercant = new Passant(0, 0, 0, 1)
   /** Il est arrivé : ils ne s'occupent plus que de lui. */

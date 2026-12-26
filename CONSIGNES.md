@@ -214,3 +214,6 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Le braquage d'une boutique : fait, à juger par lui.
    - La course-poursuite en voiture : faite, à juger par lui.
    - Les bandes qui tiennent un coin de rue : six coins à libérer, faits, à juger par lui. Le nombre libéré n'est pas gardé quand on recharge la page : à lui demander.
+   - Le vol de sac (22 h 50) : « il faudrait pas juste qu'on touche le gars, mais qu'on le mette KO », puis rapporter le sac. Fait. Le chat a un nouveau modèle, l'ancien n'était « vraiment pas très joli ». À juger par lui.
+   - La carte (22 h 56) : une grande carte à ouvrir, et **pas de minimap**. À la place, un seul point rouge, « pas tout le temps actif » : seulement quand il se passe quelque chose, pour dire où, et il s'en va dès qu'on est assez proche. Fait, à juger par lui.
+   - **Idée, à ne pas coder sans son oui** (22 h 50) : en course-poursuite, arrêter la voiture avec ses pouvoirs, de 3 manières, « comme Spider-Man », puis ils sortent et on les bat, parce qu'ils ont volé quelque chose. Proposé : par-dessus (sur le toit, frapper le moteur), par-derrière (la retenir en se faisant traîner), par-devant (l'arrêter net). Les mêmes trois pour tous, chacun avec ses pouvoirs.

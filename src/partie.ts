@@ -9,6 +9,8 @@ import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
 import { Annonce } from './interface/annonce'
+import { Carte } from './interface/carte'
+import { Repere } from './interface/repere'
 import { BarreDeVie } from './interface/barre-de-vie'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
@@ -45,6 +47,9 @@ export class Partie {
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private readonly barreDeVie: BarreDeVie
   private readonly annonce: Annonce
+  private readonly repere: Repere
+  /** Le plan du quartier, à ouvrir. Null dans une ville qui n'a pas de rues. */
+  readonly carte: Carte | null
   private enJeu: Incarnation
   readonly page: HTMLElement
   private readonly calme: boolean
@@ -69,6 +74,8 @@ export class Partie {
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.barreDeVie = new BarreDeVie(page)
     this.annonce = new Annonce(page)
+    this.repere = new Repere(page)
+    this.carte = this.jeu.rue && new Carte(page, this.jeu.rue)
     this.enJeu = new Incarnation(perso, this)
   }
 
@@ -142,6 +149,7 @@ export class Partie {
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
     this.barreDeVie.montrer(jeu.vie, dt)
+    this.repere.montrer(jeu.rue?.eveillee ? (jeu.rue.hasards.enCours?.repere ?? null) : null, camera.oeil, vue)
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position

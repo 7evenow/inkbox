@@ -18,6 +18,7 @@ const [PERDU, ABANDON] = [130, 110]
 
 /** Un voleur, le premier des agresseurs, arrache le sac d'un passant et s'enfuit. On le rattrape, on le met KO, et on rapporte le sac. */
 export class Vol implements Incident {
+  readonly nom = 'Vol de sac'
   victime: Passant | null = null
   readonly danger = false
   /** Le sac : là où il est. `numero` : celui du voleur, parmi tous les adversaires. */
