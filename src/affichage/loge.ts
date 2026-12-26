@@ -7,8 +7,8 @@ import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import SQUELETTE from './nuanceurs/squelette.glsl?raw'
 import type { Perso } from './perso'
 
-/** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
-export const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
+/** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. Les lueurs se posent sur tout. */
+export const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4, lueur: 5 }
 
 /** Pour les ombres, seule la distance compte : rien à colorier. */
 export const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
@@ -42,8 +42,8 @@ export class Loge {
 
   constructor(private readonly plateau: Plateau) {}
 
-  /** Ajoute un objet, dessiné comme le décor si rien n'est précisé, avec une `ombre` s'il le demande. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
-  ajouter({ aplats, encre, ombre = false }: DeuxPasses & { ombre?: boolean } = this.plateau.decor): (forme: THREE.BufferGeometry | null) => void {
+  /** Ajoute un objet, dessiné comme le décor si rien n'est précisé, avec une `ombre` s'il le demande, à son `ordre`. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
+  ajouter({ aplats, encre, ombre = false, ordre = 0 }: DeuxPasses & { ombre?: boolean; ordre?: number } = this.plateau.decor): (forme: THREE.BufferGeometry | null) => void {
     const { plateau } = this
     const objets = [
       { scene: plateau.image, matiere: aplats },
@@ -53,6 +53,7 @@ export class Loge {
       const objet = new THREE.Mesh(new THREE.BufferGeometry(), matiere)
       objet.frustumCulled = false
       objet.visible = false
+      objet.renderOrder = ordre
       return this.poser(scene, objet)
     })
     return (forme) => {

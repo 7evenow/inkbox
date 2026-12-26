@@ -4,7 +4,7 @@ import { habiller, recruter } from '../ennemis/garde-robe'
 import * as VOYOU from '../ennemis/gestes'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
 import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, UN_TOUR } from '../simulation/adversaires/mannequin'
-import { Alertes } from './alertes'
+import { Alertes, TEINTES } from './alertes'
 import { Animations, cote } from './animations'
 import type { Arme, Mannequin as SaPlace } from '../ville/elements'
 import { CorpsDeMannequin, CorpsDEnnemi } from './mannequin'
@@ -85,8 +85,8 @@ const [PARE, PLIE] = [0.34, 0.62]
 
 /** Il laisse un trait derrière son poing entre ces deux moments de son attaque, de cette largeur. */
 const [TRACE, LARGE] = [[0.52, 0.76], 0.9]
-/** Il rougit à cette vitesse quand il prépare un coup imparable, et se calme de même. */
-const ROUGIT = 14
+/** Son aura le borde à cette vitesse quand il va frapper, et le quitte de même. */
+const S_ALLUME = 14
 
 /** Quelqu'un de la bande, battu, reste au sol ce temps-là, et disparaît à la fin en celui-ci. En secondes. */
 const [AU_SOL, S_EFFACE] = [9, 0.9]
@@ -234,8 +234,9 @@ export class Mannequins {
     if (voyou && VOYOU.LONGUEUR[voyou.arme] > 0 && (etat === 'écrasé' || (etat === 'défait' && !enPlace && !coupe))) voyou.perso.coucherLaMain(MANCHE, etat === 'écrasé' ? palier(0, LACHE, depuis) : 1)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
 
-    const { uVide, uCoule, uMenace } = perso.uniformes
-    uMenace.value = lisser(uMenace.value, mannequin.alerte === 'imparable' ? 1 : 0, ROUGIT, dt)
+    const { uVide, uCoule, uMenace, uAura } = perso.uniformes
+    uMenace.value = lisser(uMenace.value, mannequin.alerte ? 1 : 0, S_ALLUME, dt)
+    if (mannequin.alerte) uAura.value.copy(TEINTES[mannequin.alerte])
     uCoule.value += dt * COULE
     uVide.value = etat === 'défait' ? seDefait(dureeDuCorps(corps, mannequin), depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0
   }
