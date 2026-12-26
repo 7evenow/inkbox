@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import { mainsQuiPoussent } from '../../src/persos/deuxieme/affichage/bras'
 import { jetee, rebond, relance } from '../../src/persos/deuxieme/affichage/figures'
+
+describe('ses mains', () => {
+  it('celle qui pousse est du côté qu’elle quitte, et les deux la font monter', () => {
+    expect(mainsQuiPoussent(1, 0, 0)).toEqual([-1])
+    expect(mainsQuiPoussent(-1, 0, 0)).toEqual([1])
+    expect(mainsQuiPoussent(0, 0, 0)).toEqual([1, -1])
+  })
+})
 
 describe('ses figures', () => {
   it('rien ne la tourne quand elle va tout droit', () => {
@@ -18,7 +27,7 @@ describe('ses figures', () => {
     expect(peu.part).toBeGreaterThan(0)
     expect(beaucoup.part).toBe(1)
     expect(jetee(0.8, -0.9, true).virage).not.toBe(beaucoup.virage)
-    expect(relance(-0.9).nom).not.toBe(relance(0.9).nom)
+    expect(relance(-0.9, true).nom).not.toBe(relance(0.9, true).nom)
     expect(rebond(1.4, true).nom).toMatch(/^Roue/)
   })
 

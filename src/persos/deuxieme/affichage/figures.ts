@@ -29,8 +29,11 @@ export function jetee(duree: number, tourne: number, droite: boolean): Figure {
   return { nom: cote(duree < COURT ? 'Bond' : 'Jetee', miroir), virage: cote('Virage', miroir), part: palier(...VIRE, Math.abs(tourne)) }
 }
 
-/** Une autre explosion va la relancer ailleurs : elle s'y prépare, la main du dehors prête à pousser. */
-export const relance = (tourne: number): Figure => ({ nom: cote('Virage', tourne < 0), virage: cote('Virage', tourne < 0), part: 0 })
+/** Une autre explosion va la relancer : elle s'y prépare, ramassée sur ses deux mains. Ailleurs, sur celle du dehors. */
+export function relance(tourne: number, droite: boolean): Figure {
+  const { part, virage } = jetee(1, tourne, droite)
+  return part < 0.5 ? jetee(1, tourne, droite) : { nom: virage, virage, part: 0 }
+}
 
 /** Les mains posées sur le bord, elle passe par-dessus. Pour repartir de côté, elle roule autour d'elles. */
 export function rebond(tourne: number, droite: boolean): Figure {

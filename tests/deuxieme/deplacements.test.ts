@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { angleCourt } from '../../src/commun/maths'
 import { Robot, terrainVague } from './robots'
 
 /** Un robot qui court déjà à fond, vers +z. */
@@ -75,7 +74,7 @@ describe('la propulsion vers un bord', () => {
   })
 
   it('quand le bord est loin, une autre explosion la relance en chemin', () => {
-    for (const [loin, explosions] of [[12, ['propulsion']], [27, ['propulsion', 'relance']]] as const) {
+    for (const [loin, explosions] of [[12, ['propulsion']], [27, ['propulsion', 'relance', 'main']]] as const) {
       const robot = face(loin, 20).propulser()
       robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
       expect(robot.explosions).toEqual(explosions)
@@ -83,30 +82,47 @@ describe('la propulsion vers un bord', () => {
     }
   })
 
-  it('cette deuxième explosion part loin du bord, et la jette ailleurs', () => {
+  it('cette deuxième explosion part loin du bord, et la relance tout droit', () => {
     for (const loin of [24, 27, 30]) {
       const robot = face(loin, 20).propulser()
       const { corps, jeu: { pouvoirs } } = robot
       robot.jusqua(() => pouvoirs.elan!.reste < 0.02, 2)
-      const avant = corps.direction
+      expect(Math.abs(corps.x)).toBeLessThan(0.1)
       robot.jusqua(() => robot.explosions.includes('relance'), 1)
       expect(pouvoirs.elan!.reste).toBeGreaterThan(0.48)
       expect(40 + loin - corps.z).toBeGreaterThan(12)
-      robot.jusqua(() => pouvoirs.frappe === null, 1)
-      expect(Math.abs(angleCourt(corps.direction - avant))).toBeGreaterThan(0.3)
     }
   })
 
-  it('d’un seul vol, sa route s’incurve avant de finir sur le bord', () => {
+  it('partie un peu à côté, une main la ramène', () => {
     const robot = face(18, 20).propulser()
     let ecart = 0
     robot.jusqua(() => {
       ecart = Math.max(ecart, Math.abs(robot.corps.x))
       return robot.jeu.pouvoirs.elan === null
     }, 2)
-    expect(ecart).toBeGreaterThan(0.6)
+    expect(robot.explosions).toEqual(['propulsion', 'main'])
+    expect(ecart).toBeGreaterThan(0.3)
+    expect(ecart).toBeLessThan(1.2)
     expect(Math.abs(robot.corps.x)).toBeLessThan(0.3)
     expect(robot.corps.z).toBeCloseTo(58, -0.5)
+  })
+
+  it('en plein vol, pousser de côté la dévie le long du bord ; vers l’arrière, il reprend la main', () => {
+    for (const cote of [1, -1]) {
+      const robot = face(18, 20).propulser()
+      robot.jouer(0.22)
+      robot.jeu.diriger(cote, 0.3)
+      robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
+      expect(robot.explosions.filter((genre) => genre === 'main').length).toBeGreaterThan(0)
+      expect(robot.corps.x * cote).toBeGreaterThan(2)
+      expect(robot.corps.z).toBeGreaterThan(57)
+    }
+    const robot = face(18, 20).propulser()
+    robot.jouer(0.25)
+    robot.jeu.diriger(0, -1)
+    robot.pas()
+    expect(robot.jeu.pouvoirs.elan).toBeNull()
   })
 
   it('d’une barre, elle repart par-dessus', () => {
@@ -163,6 +179,19 @@ describe('la propulsion sans cible', () => {
       expect(Math.sign(robot.corps.vy)).toBe(sens)
       expect(Math.abs(robot.corps.vy)).toBeGreaterThan(8)
     }
+  })
+
+  it('une main puis l’autre la tournent en vol, deux fois au plus, sans la faire monter', () => {
+    const robot = enLAir(80)
+    robot.jeu.diriger(0, 1)
+    robot.jouer(0.3).propulser().jouer(0.3)
+    robot.relever()
+    const { vy } = robot.corps
+    robot.jeu.diriger(1, 0)
+    robot.jouer(1)
+    expect(robot.explosions).toEqual(['main', 'main'])
+    expect(robot.corps.vx).toBeGreaterThan(10)
+    expect(robot.corps.vy).toBeLessThan(vy)
   })
 
   it('une seule en l’air, puis le sol la rend', () => {

@@ -9,8 +9,6 @@ export interface Point {
 
 /** L'explosion la jette bien plus vite que son allure, puis l'air la freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
 const FREIN = 1.7
-/** Sa route s'écarte d'un coup, revient, et finit dans l'axe : à ce facteur près, elle s'en écarte juste d'autant qu'il faut. */
-const BOSSE = 6.75
 /** En passant le bord, elle ne monte plus que de cette part de son allure, et au plus à cette vitesse. */
 const [MONTE_ENCORE, MONTE_AU_PLUS] = [0.4, 4]
 /** Ce qui courbe son vol pour y arriver, au moins, en m/s². Elle décolle toujours au moins à cette vitesse. */
@@ -22,52 +20,48 @@ const DES_PIEDS_A_LA_TETE = [0.3, 1.8]
 export class Jet {
   private readonly frein: number
   private readonly perdu: number
-  /** Sa gauche, quand elle regarde là où elle va. */
-  private readonly gx: number
-  private readonly gz: number
 
-  /** `vers` : là où elle va, vu d'où elle part. `pese` : ce qui la fait retomber, en m/s². `ecart` : en route, elle s'écarte au plus d'autant de la ligne droite, positif vers sa gauche. `ralentit` : voir `FREIN`. */
+  /** `vers` : là où elle va, vu d'où elle part. `pese` : ce qui la fait retomber, en m/s². `ralentit` : voir `FREIN`. */
   constructor(
     readonly vers: Point,
     readonly duree: number,
     private readonly pese: number,
-    private readonly ecart = 0,
     private readonly ralentit = FREIN,
   ) {
     this.frein = ralentit / duree
     this.perdu = 1 - Math.exp(-ralentit)
-    const loin = Math.hypot(vers.x, vers.z) || 1
-    this.gx = vers.z / loin
-    this.gz = -vers.x / loin
   }
 
   /** Sa vitesse au départ. */
   get elan(): Point {
-    const { vers, frein, perdu, duree, pese, gx, gz } = this
-    const cote = this.derive(0)
-    return {
-      x: (vers.x * frein) / perdu + gx * cote,
-      y: ((vers.y + (pese * duree) / frein) * frein) / perdu - pese / frein,
-      z: (vers.z * frein) / perdu + gz * cote,
-    }
+    const { vers, frein, perdu, duree, pese } = this
+    return { x: (vers.x * frein) / perdu, y: ((vers.y + (pese * duree) / frein) * frein) / perdu - pese / frein, z: (vers.z * frein) / perdu }
+  }
+
+  /** Le même vol, vers un point un peu à côté. */
+  vise(vers: Point): Jet {
+    return new Jet(vers, this.duree, this.pese, this.ralentit)
+  }
+
+  /** À ce moment de son vol, quand il lui reste ce temps, une main la dévie : la suite du même vol, vers ailleurs. */
+  devie(vers: Point, reste: number): Jet {
+    return new Jet(vers, reste, this.pese, this.frein * reste)
   }
 
   /** Où elle en est à cette part de son vol, vu d'où elle est partie. */
   a(part: number): Point {
-    const { vers, frein, perdu, duree, pese, ecart, gx, gz } = this
+    const { vers, frein, perdu, duree, pese } = this
     const deja = 1 - Math.exp(-this.ralentit * part)
-    const cote = BOSSE * ecart * part * (1 - part) ** 2
     const y = ((this.elan.y + pese / frein) * deja) / frein - (pese * part * duree) / frein
-    return { x: (vers.x * deja) / perdu + gx * cote, y, z: (vers.z * deja) / perdu + gz * cote }
+    return { x: (vers.x * deja) / perdu, y, z: (vers.z * deja) / perdu }
   }
 
   /** Sa vitesse passe de celle d'un moment de son vol à celle d'un autre, en secondes depuis le départ. */
   porter(corps: { vx: number; vy: number; vz: number }, de: number, a: number): void {
-    const { frein, pese, gx, gz } = this
+    const { frein, pese } = this
     const reste = Math.exp(-frein * (a - de))
-    const [avant, apres] = [this.derive(de), this.derive(a)]
-    corps.vx = (corps.vx - gx * avant) * reste + gx * apres
-    corps.vz = (corps.vz - gz * avant) * reste + gz * apres
+    corps.vx *= reste
+    corps.vz *= reste
     corps.vy = (corps.vy + pese / frein) * reste - pese / frein
   }
 
@@ -83,12 +77,6 @@ export class Jet {
       ici = la
     }
     return true
-  }
-
-  /** À quelle vitesse elle s'écarte vers sa gauche, à ce moment de son vol. */
-  private derive(temps: number): number {
-    const part = temps / this.duree
-    return (BOSSE * this.ecart * (1 - part) * (1 - 3 * part)) / this.duree
   }
 }
 

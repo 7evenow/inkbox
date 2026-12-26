@@ -7,6 +7,7 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
+import { Bras, PREVU } from './bras'
 import { CorpsSouple } from './corps-souple'
 import { type Figure, FUSEE, jetee, LES_FIGURES, rebond, relance } from './figures'
 import { Filee } from './filee'
@@ -80,6 +81,7 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly armer: Calque
   private readonly souple: CorpsSouple
   private readonly assiette = new Assiette()
+  private readonly bras: Bras
   private geste: Geste | null = null
   /** La jambe qui passera devant, tout droit : une fois l'une, une fois l'autre. */
   private droite = false
@@ -119,6 +121,7 @@ export class GestesDuDeuxieme extends Gestes {
     super(perso, SIENNES)
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.souple = new CorpsSouple(perso)
+    this.bras = new Bras(perso)
   }
 
   override reagir(evenement: Evenement, vue: VueDuDeuxieme): void {
@@ -130,6 +133,7 @@ export class GestesDuDeuxieme extends Gestes {
       this.souple.oublier()
       this.filee.oublier()
       this.assiette.oublier()
+      this.bras.oublier()
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.geste = null
     if (evenement.nom !== 'explosion') return
@@ -145,7 +149,7 @@ export class GestesDuDeuxieme extends Gestes {
       else {
         const tourne = angleCourt(vue.cap - this.capAvant - this.pivot)
         this.droite = !this.droite
-        this.prendre(genre === 'relance' ? relance(tour) : jetee(vue.relance === null ? (vue.duree ?? 1) : 1, tourne, this.droite))
+        this.prendre(genre === 'relance' ? relance(tour, this.droite) : jetee(vue.relance === null ? (vue.duree ?? 1) : 1, tourne, this.droite))
         if (this.geste!.figure.nom.startsWith('Volte')) this.dosAuVol = -tourne
       }
     } else if (genre === 'rebond') {
@@ -154,7 +158,8 @@ export class GestesDuDeuxieme extends Gestes {
     } else if (genre === 'départ' || genre === 'appui') {
       this.filee.lancer()
       this.animations.couper(CLAQUE)
-    } else if (genre === 'frein') this.animations.couper(CLAQUE)
+    } else if (genre === 'main') this.bras.pousser({ x: dx, y: dy, z: dz }, vue.cap)
+    else if (genre === 'frein') this.animations.couper(CLAQUE)
     else this.souple.pousser(dx * force * SECOUE, dy * force * SECOUE, dz * force * SECOUE)
   }
 
@@ -250,7 +255,10 @@ export class GestesDuDeuxieme extends Gestes {
   /** Une autre explosion l'attend au bout de son vol : elle se ramasse autour de la main qui la poussera. */
   private sePreparer({ mouvement, relance: tourne, reste }: VueDuDeuxieme): void {
     if (mouvement !== 'vers un bord' || tourne === null || reste === null || reste > SE_PREPARE || this.geste?.prepare) return
-    if (this.geste && this.geste.place >= FRAPPEE) this.prendre(relance(tourne), 0, ENCHAINE, true)
+    if (this.geste && this.geste.place >= FRAPPEE) {
+      this.droite = !this.droite
+      this.prendre(relance(tourne, this.droite), 0, ENCHAINE, true)
+    }
   }
 
   /** Où elle en est de son geste. */
@@ -312,6 +320,12 @@ export class GestesDuDeuxieme extends Gestes {
     if (this.arme > 0.01) this.armer.poser(1, this.arme * 0.92)
     const vit = this.geste !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'
     this.vit = lisser(this.vit, vit ? 1 : 0, vit ? 40 : 9, dt)
+    const { corrige } = vue
+    if (corrige && corrige.dans < PREVU) {
+      const loin = Math.hypot(corrige.x, corrige.y, corrige.z) || 1
+      this.bras.pousser({ x: corrige.x / loin, y: corrige.y / loin, z: corrige.z / loin }, vue.cap, Math.max(0, corrige.dans))
+    }
+    this.bras.avancer(dt)
     const { allure } = this
     // Tant que l'explosion la tient, sa vitesse ne veut rien dire.
     const tenue = vue.frappe !== null || vue.mouvement === 'rebond'

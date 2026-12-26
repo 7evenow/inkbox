@@ -17,6 +17,8 @@ export class VueDuDeuxieme extends Vue {
   duree: number | null = null
   reste: number | null = null
   relance: number | null = null
+  /** Partie un peu à côté, une main va la pousser vers là, dans tant de secondes. */
+  corrige: { x: number; y: number; z: number; dans: number } | null = null
   /** Le dernier bord qu'elle a touché. */
   bordTouche: Bord | null = null
   /** Une explosion la tient avant de la jeter : où elle en est, de 0 à 1. Null : aucune. */
@@ -38,7 +40,8 @@ export class VueDuDeuxieme extends Vue {
     this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
     const { elan, frappe } = pouvoirs
     this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))
-    this.duree = elan && elan.jet.duree
+    this.duree = elan && elan.duree
+    this.corrige = elan?.ecart ? { x: -elan.ecart.x, y: -elan.ecart.y, z: -elan.ecart.z, dans: elan.reste - elan.ecart.a } : null
     this.reste = elan && elan.reste
     this.relance = elan && elan.relance
     this.bordTouche = pouvoirs.bordTouche

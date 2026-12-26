@@ -26,6 +26,8 @@ export class BruitsDuDeuxieme extends Bruits {
         return this.grande(1)
       case 'relance':
         return this.grande(0.85)
+      case 'main':
+        return this.grande(0.35 + 0.2 * force)
       case 'rebond':
         return this.grande(1.25)
       case 'départ':

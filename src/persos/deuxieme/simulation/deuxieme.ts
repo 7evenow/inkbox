@@ -1,4 +1,4 @@
-import { angleCourt, hasard, melanger, palier } from '../../../commun/maths'
+import { angleCourt, borner, hasard, melanger, palier } from '../../../commun/maths'
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
@@ -28,6 +28,12 @@ const OBSTACLES = ['franchir', 'saut de chat', 'monter']
 const [FRAPPEE, EN_VOL] = [1.5, 0.6]
 /** Son souffle ne part pas à l'opposé de sa nouvelle route, mais de ce qu'il change : il annule d'abord cette part de sa vitesse d'avant. */
 const ANNULE = 0.8
+
+/** Une main qui la pousse de tant, en m/s, y met toute sa force. */
+const A_FOND = 11
+/** Lancée sans but, elle se dirige d'une main : à partir de cette vitesse en m/s, s'il pousse entre ces deux angles de sa route, de tant à chaque fois, en radians. Autant de fois par explosion, et une tous les tant, en secondes. */
+const [ASSEZ_VITE, DE_COTE, TOURNE, FOIS, TOUS_LES] = [13, [0.5, 2.3], 0.65, 2, 0.24] as const
+const EN_VOL_LIBRE = ['envol', 'chute', 'arc']
 
 /** Le temps entre deux coups de ses paumes est tiré entre ces deux parts de sa moyenne. */
 const SANS_RYTHME = [0.35, 1.65] as const
@@ -71,7 +77,10 @@ export class Deuxieme extends Pouvoirs {
   /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
   avantUnCoup = 0
   private readonly tirage = hasard(29)
-  /** Le côté par où elle est passée la dernière fois qu'une explosion l'a jetée vers un bord : 1 sa gauche, -1 sa droite. */
+  /** Combien de fois une main peut encore la tourner, avant la prochaine grande explosion, et le temps avant de pouvoir. */
+  private mains = 0
+  private reposDesMains = 0
+  /** De quel côté sa dernière explosion l'a poussée un peu trop : 1 sa gauche, -1 sa droite. */
   cote = 1
   /** En charge, elle repart dans l'autre sens : elle glisse encore, et ses mains la freinent. */
   derape = false
@@ -183,8 +192,35 @@ export class Deuxieme extends Pouvoirs {
     const duree = this.reglages.propulsion.frappe * (genre === 'relance' ? EN_VOL : 1)
     corps.filer(angle, FRAPPEE)
     corps.vy = 0
+    this.mains = FOIS
+    this.reposDesMains = TOUS_LES
     this.frappe = { reste: duree, duree, angle, vite, haut }
     jeu.signaler({ nom: 'explosion', genre, dx: dx / force, dy: dy / force, dz: dz / force, force: 1, tour })
+  }
+
+  /** En plein vol, une seule main la pousse : sa vitesse change d'un coup, sans que rien ne l'arrête. */
+  pousserDUneMain(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }): void {
+    const { corps } = jeu
+    const [dx, dy, dz] = [x - corps.vx, y - corps.vy, z - corps.vz]
+    const force = Math.hypot(dx, dy, dz)
+    if (force < 0.5) return
+    const tour = angleCourt(Math.atan2(x, z) - corps.direction)
+    corps.filer(Math.atan2(x, z), Math.hypot(x, z))
+    corps.vy = y
+    jeu.signaler({ nom: 'explosion', genre: 'main', dx: dx / force, dy: dy / force, dz: dz / force, force: Math.min(1, force / A_FOND), tour })
+  }
+
+  /** Lancée sans but, il pousse ailleurs : une main la tourne vers là. */
+  private devier(jeu: Jeu, dt: number): void {
+    const { corps, ordres: { x, z, force } } = jeu
+    this.reposDesMains -= dt
+    if (this.mains < 1 || this.reposDesMains > 0 || force < 0.5 || !EN_VOL_LIBRE.includes(jeu.mouvement) || this.frappe || corps.vitesse < ASSEZ_VITE) return
+    const tour = angleCourt(Math.atan2(x, z) - corps.direction)
+    if (Math.abs(tour) < DE_COTE[0] || Math.abs(tour) > DE_COTE[1]) return
+    this.mains--
+    this.reposDesMains = TOUS_LES
+    const angle = corps.direction + borner(tour, -TOURNE, TOURNE)
+    this.pousserDUneMain(jeu, { x: Math.sin(angle) * corps.vitesse, y: corps.vy, z: Math.cos(angle) * corps.vitesse })
   }
 
   /** Vrai tant que l'explosion la tient. Puis elle la jette. */
@@ -210,6 +246,7 @@ export class Deuxieme extends Pouvoirs {
     this.sansDirection = this.appui = this.avantUnCoup = 0
     this.derape = false
     this.detour = null
+    this.mains = 0
     this.neRienCharger()
   }
 
@@ -218,6 +255,7 @@ export class Deuxieme extends Pouvoirs {
     this.propulsionDemandee -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
+    this.devier(jeu, dt)
     if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
     else if (ordres.sautGarde) this.ramassee += dt
