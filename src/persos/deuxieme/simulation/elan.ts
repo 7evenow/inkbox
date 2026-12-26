@@ -6,7 +6,7 @@ import { secondSaut } from '../../../simulation/mouvements/second-saut'
 import { type Bord, chercherUnBord, glisser } from './bord'
 import { aPlat, Jet, type Point } from './jet'
 import type { Jeu, Mouvement } from './jeu'
-import { appuiPourVoler } from './vol'
+import { veutVoler } from './vol'
 
 /** Elle passe un peu au-dessus du bord. */
 const MARGE = 0.25
@@ -35,9 +35,9 @@ const ACCELERE = 0.84
 /** Il pousse de côté en plein vol : une main la dévie de tant de mètres le long du bord, au plus une fois tous les tant, et pas juste avant d'arriver. En secondes. */
 const [DEVIE, TOUS_LES, TROP_TARD] = [2.4, 0.2, 0.16]
 /** Elle passe le bord en montant encore un peu, entre ces deux vitesses, et garde son élan, entre ces deux-là. Sans rien demander, il s'arrête à la dernière. En m/s. */
-const [PASSE, SORTIE_MIN, SORTIE_MAX, SANS_RIEN] = [[0.5, 5], 12, 22, 13] as const
+const [PASSE, SORTIE_MIN, SORTIE_MAX, SANS_RIEN] = [[0.5, 5], 12, 20, 13] as const
 /** Pousser ailleurs, sauter ou voler en route lui rend la main. Elle garde son élan, jusqu'à ces vitesses à plat et en montée. */
-const [LIBRE_MAX, MONTE_MAX, PROTEGE] = [34, 15, 0.2]
+const [LIBRE_MAX, MONTE_MAX, PROTEGE] = [30, 15, 0.2]
 /** Il pousse vers l'arrière, à partir de là : il ne la dévie pas, il l'arrête. */
 const VERS_L_ARRIERE = -0.35
 /** Quelque chose l'arrête : elle avance de moins que cette part de son allure. Au bout de ce temps-là, une explosion la fait passer à côté, en secondes. */
@@ -111,7 +111,7 @@ export const versUnBord: Mouvement = {
     } else if (secondSaut.peutCommencer(jeu)) {
       reprendreLaMain(jeu)
       return 'second saut'
-    } else if (jeu.sautDemande <= 0 && appuiPourVoler(jeu)) {
+    } else if (pouvoirs.volNeuf && veutVoler(jeu)) {
       reprendreLaMain(jeu)
       return 'vol'
     }

@@ -5,7 +5,7 @@ import type { VueDuDeuxieme } from '../affichage/vue'
 import type { Evenement } from '../simulation/evenements'
 
 /** Là où ses mains la portent sans arrêt, la force de leur grondement. */
-const GRONDE: Partial<Record<string, number>> = { charge: 0.5, 'charge murale': 0.5, vol: 0.42 }
+const GRONDE: Partial<Record<string, number>> = { charge: 0.5, 'charge murale': 0.5, vol: 0.5 }
 /** Par-dessus, de petits coups étouffés, à un temps tiré entre ces deux-là, en secondes : jamais un rythme. */
 const UN_TOUS_LES = [0.07, 0.24] as const
 
@@ -49,7 +49,7 @@ export class BruitsDuDeuxieme extends Bruits {
     super.suivre(vue, reglages)
     const { atelier } = this
     if (!atelier) return
-    const force = vue.appuyee === null ? (GRONDE[vue.mouvement] ?? 0) : 0
+    const force = vue.appuyee === null && (vue.mouvement !== 'vol' || vue.portee) ? (GRONDE[vue.mouvement] ?? 0) : 0
     this.grondement ??= atelier.boucle(0.5)
     this.grondement.regler(force * atelier.entre(0.8, 1.2), atelier.entre(85, 130))
     const { currentTime } = atelier.contexte

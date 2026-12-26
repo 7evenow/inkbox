@@ -7,15 +7,18 @@ import type { Mur } from '../../../simulation/terrain'
 import { contourner, suivreLeDetour } from './detour'
 import type { GenreDExplosion } from './evenements'
 import type { Jeu, Mouvement } from './jeu'
+import { veutRemonter } from './vol'
 
 /** Au-delà de cet angle, en degrés, elle repart dans l'autre sens : elle se retourne et dérape, freinée d'autant, en m/s², jusqu'à être presque arrêtée, en m/s. */
 const [DEMI_TOUR, FREIN, ARRETEE] = [115, 125, 2]
 /** La première explosion la jette tout de suite à cette part de sa vitesse. */
 const JETEE = 0.8
+/** Un plongeon l'a lancée plus vite que sa charge : au ras du sol, elle n'en perd que tant, en m/s². Sur un mur, bien plus. */
+const [GARDE_SON_ELAN, SUR_UN_MUR] = [7, 26]
 /** Un virage finit en douceur : elle rejoint sa route à cette vivacité, sans tourner plus vite que son réglage. */
 const VIF = 11
-/** Au sol, elle ne monte sur un mur que si elle pousse au moins autant vers lui. En l'air, il suffit de le longer. */
-const [VERS_LE_MUR, LE_LONG] = [0.3, -0.35]
+/** Au sol, elle ne monte sur un mur que si elle pousse au moins autant vers lui. En vol, il lui faut presque foncer dedans : elle frôle les façades. Sinon, en l'air, il suffit de le longer. */
+const [VERS_LE_MUR, EN_VOL, LE_LONG] = [0.3, 0.55, -0.35]
 /** Elle rejoint un mur à cette distance, en plus de ce qu'elle parcourt pendant ce temps-là. Elle le tient d'un peu plus loin. */
 const [PORTEE, AVANCE, TENUE] = [0.12, 0.02, 0.55]
 const PORTEE_EN_LAIR = 0.45
@@ -60,8 +63,9 @@ export const charge: Mouvement = {
   avancer(jeu, dt) {
     const { corps, ordres, pouvoirs } = jeu
     if (!veutCharger(jeu) || ordres.force === 0) return 'course'
+    if (veutRemonter(jeu)) return 'vol'
     const { voulu, force } = routeVoulue(jeu)
-    const { angle, vitesse } = piloter(jeu, { angle: corps.direction, vitesse: corps.vitesse }, voulu, force, auSol, dt)
+    const { angle, vitesse } = piloter(jeu, { angle: corps.direction, vitesse: corps.vitesse }, voulu, force, auSol, GARDE_SON_ELAN, dt)
     corps.filer(angle, vitesse)
     // Quand elle dérape, elle regarde déjà là où elle repart.
     pivoter(jeu, vitesse > 1 && !pouvoirs.derape ? angle : voulu, dt)
@@ -131,7 +135,7 @@ export const chargeMurale: Mouvement = {
     const surLeMur = (angle: number): Sens => [Math.sin(angle) * nz, Math.cos(angle), -Math.sin(angle) * nx]
     if (ordres.force > 0) {
       const voulu = Math.atan2(ordres.x * nz - ordres.z * nx, pousseVers(jeu, nx, nz))
-      const { angle, vitesse } = piloter(jeu, { angle: appui.angle, vitesse: appui.allure }, voulu, ordres.force, surLeMur, dt)
+      const { angle, vitesse } = piloter(jeu, { angle: appui.angle, vitesse: appui.allure }, voulu, ordres.force, surLeMur, SUR_UN_MUR, dt)
       appui.angle = angle
       appui.allure = vitesse
     }
@@ -181,8 +185,8 @@ export const chargeMurale: Mouvement = {
 
 const veutCharger = (jeu: Jeu): boolean => jeu.pouvoirs.gardes.charge && !jeu.lache
 
-/** Où elle va et à quelle vitesse, un pas plus tard. `voulu` : l'angle demandé. `sens` : ce que vaut un angle dans la ville. */
-function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number, sens: (angle: number) => Sens, dt: number): Cap {
+/** Où elle va et à quelle vitesse, un pas plus tard. `voulu` : l'angle demandé. `sens` : ce que vaut un angle dans la ville. `freine` : ce qu'elle perd quand elle va déjà plus vite que sa charge, en m/s². */
+function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number, sens: (angle: number) => Sens, freine: number, dt: number): Cap {
   const { pouvoirs } = jeu
   const { charge } = pouvoirs.reglages
   const ecart = angleCourt(voulu - angle)
@@ -200,7 +204,7 @@ function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number
   pouvoirs.derape = false
   // Presque arrêtée, elle part tout de suite du bon côté.
   const tour = vitesse < ARRETEE ? ecart : borner(ecart * VIF, -enRadians(charge.virage), enRadians(charge.virage)) * dt
-  return { angle: angle + tour, vitesse: approcher(vitesse, charge.vitesse * force, charge.depart * dt) }
+  return { angle: angle + tour, vitesse: approcher(vitesse, charge.vitesse * force, (vitesse > charge.vitesse && force > 0.9 ? freine : charge.depart) * dt) }
 }
 
 /** Une explosion de ses deux mains, qui la pousse dans ce sens. */
@@ -253,7 +257,7 @@ function toucherLeSol({ corps, appui }: Jeu, leLong: number, descend: number): s
 function murACharger(jeu: Jeu): Mur | null {
   const { corps, terrain, ordres } = jeu
   if (!veutCharger(jeu) || ordres.force === 0 || jeu.verrou > 0 || (corps.auSol && jeu.pouvoirs.seCharge)) return null
-  const pousse = corps.auSol ? VERS_LE_MUR : LE_LONG
+  const pousse = corps.auSol ? VERS_LE_MUR : jeu.mouvement === 'vol' ? EN_VOL : LE_LONG
   const portee = Math.min(TENUE, (corps.auSol ? PORTEE : PORTEE_EN_LAIR) + corps.vitesse * AVANCE)
   const mur = chercherMur(terrain, corps, portee, (nx, nz) => pousseVers(jeu, nx, nz) > pousse && vaVers(jeu, nx, nz) > -2)
   return mur && !mur.coin ? mur : null

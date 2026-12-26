@@ -8,7 +8,7 @@ import { Trainee } from './trainee'
 import type { VueDuDeuxieme } from './vue'
 
 /** Là où ses mains la portent sans arrêt, la taille de chacune de leurs explosions, en mètres. */
-const PORTEE: Partial<Record<string, number>> = { charge: 0.46, 'charge murale': 0.46, vol: 0.4 }
+const PORTEE: Partial<Record<string, number>> = { charge: 0.46, 'charge murale': 0.46, vol: 0.46 }
 /** Entre deux explosions d'une même main, un temps tiré entre ces deux-là, en secondes : aucune ne bat la mesure, et elles ne se répondent pas. */
 const UNE_TOUTES_LES = [0.055, 0.15] as const
 /** Elles ne la suivent que de cette part de sa vitesse : elles restent en l'air derrière elle, une de chaque côté. */
@@ -66,7 +66,8 @@ export class Sillage {
     const vite = ROUTE.length()
     if (vite > 1) ROUTE.divideScalar(vite)
     this.filer(vue, vite, dt)
-    const taille = vue.appuyee === null ? PORTEE[vue.mouvement] : undefined
+    // En plongeant, ses mains se taisent : c'est son poids qui l'emporte.
+    const taille = vue.appuyee === null && (vue.mouvement !== 'vol' || vue.portee) ? PORTEE[vue.mouvement] : undefined
     if (taille !== undefined) this.porter(taille, vite, filee, dt)
     if (vite <= 1) return
     this.trainer(vite, dt)

@@ -225,7 +225,7 @@ export class Camera {
   /** `consignes` : ce que le perso en cours lui demande en plus. */
   avancer(vue: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
     const regles = reglages.camera
-    this.revenirDerriere(vue, reglages, dt)
+    this.revenirDerriere(vue, reglages, consignes.tientLeRegard, dt)
     consignes.donner(vue, this, dt)
 
     // Le point visé suit le perso, avec sa vitesse : à vitesse régulière, aucun retard.
@@ -305,7 +305,7 @@ export class Camera {
   }
 
   /** Sans regard du joueur, la caméra se replace doucement derrière la course. */
-  private revenirDerriere(vue: Vue, reglages: Reglages, dt: number): void {
+  private revenirDerriere(vue: Vue, reglages: Reglages, tientLeRegard: boolean, dt: number): void {
     this.depuisRegard += dt
     if (vue.vitesse < 1.5 || reglages.camera.retour === 0) return
     const rampe = borner((this.depuisRegard - DELAI_RETOUR) / RAMPE_RETOUR, 0, 1)
@@ -314,7 +314,7 @@ export class Camera {
     const allure = Math.min(1, vue.vitesse / Math.max(1, reglages.course.croisiere))
     // Le sinus la laisse tranquille quand il court droit vers elle.
     this.lacet += reglages.camera.retour * Math.sin(ecart) * allure * rampe * dt
-    this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
+    if (!tientLeRegard) this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
   /** De combien tourner autour de lui pour que cette ligne-là soit vue au moins de cet angle, par le plus court. */

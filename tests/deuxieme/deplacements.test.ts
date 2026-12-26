@@ -69,14 +69,14 @@ describe('la propulsion vers un bord', () => {
     expect(robot.corps.z - z).toBeGreaterThan(0.2)
     expect(robot.corps.z - z).toBeLessThan(1)
     robot.jouer(0.04)
-    expect(robot.corps.vitesse).toBeGreaterThan(40)
+    expect(robot.corps.vitesse).toBeGreaterThan(35)
     let auPlusBas = Infinity
     robot.jusqua(() => {
       auPlusBas = Math.min(auPlusBas, robot.corps.vitesse)
       return robot.jeu.pouvoirs.elan === null
     }, 2)
-    expect(auPlusBas).toBeGreaterThan(20)
-    expect(robot.corps.vitesse).toBeGreaterThan(20)
+    expect(auPlusBas).toBeGreaterThan(18)
+    expect(robot.corps.vitesse).toBeGreaterThan(18)
   })
 
   it('quand le bord est loin, une autre explosion la relance en chemin', () => {
@@ -309,26 +309,103 @@ describe('la charge', () => {
 })
 
 describe('le vol', () => {
-  it('Espace gardé en l’air la fait monter, un temps seulement', () => {
-    const robot = enLAir()
-    robot.jouer(0.3)
-    robot.jeu.presser('saut')
-    robot.jeu.garder('saut', true)
-    robot.jusqua(() => robot.jeu.mouvement === 'vol', 0.4)
+  /** Lâchée de haut, Maj gardé, elle regarde droit devant elle. */
+  const vole = (y = 60) => {
+    const robot = enLAir(y).jouer(0.3)
+    robot.jeu.diriger(0, 1)
+    robot.jeu.presser('charge')
+    robot.jeu.garder('charge', true)
+    robot.pas()
+    expect(robot.jeu.mouvement).toBe('vol')
+    return robot
+  }
+  const allure = ({ corps }: Robot) => Math.hypot(corps.vitesse, corps.vy)
+
+  it('une explosion la lance, puis elle file droit, sans tomber', () => {
+    const robot = vole()
+    expect(robot.explosions).toEqual(['départ'])
     const { y } = robot.corps
-    robot.jusqua(() => robot.jeu.mouvement !== 'vol', 3)
-    expect(robot.corps.y - y).toBeGreaterThan(5)
-    expect(robot.corps.y - y).toBeLessThan(10)
-    robot.jouer(1.5)
-    expect(robot.corps.vy).toBeLessThan(-10)
+    robot.jouer(2)
+    expect(robot.corps.y).toBeCloseTo(y, 0)
+    expect(robot.corps.vitesse).toBeCloseTo(23, 0)
   })
 
-  it('un appui bref reste un second saut', () => {
-    const robot = enLAir()
-    robot.jouer(0.3)
-    robot.garderLeSaut(0.06)
+  it('va là où il regarde : vers le haut, vers le bas, et là où il pousse', () => {
+    const robot = vole()
+    robot.jeu.regarder(0, 0.5)
+    robot.jouer(0.6)
+    expect(robot.corps.vy).toBeGreaterThan(10)
+    robot.jeu.regarder(0, -0.5)
+    robot.jouer(0.6)
+    expect(robot.corps.vy).toBeLessThan(-10)
+    robot.jeu.diriger(1, 0)
+    robot.jouer(1)
+    expect(robot.corps.vx).toBeGreaterThan(15)
+    expect(Math.abs(robot.corps.vz)).toBeLessThan(5)
+  })
+
+  it('plonger lui donne de la vitesse, qu’elle dépense pour remonter', () => {
+    const robot = vole(80)
+    robot.jeu.regarder(0, -0.7)
+    robot.jouer(1.2)
+    const plonge = allure(robot)
+    const reserve = robot.jeu.pouvoirs.resteDeVol
+    expect(plonge).toBeGreaterThan(33)
+    robot.jeu.regarder(0, 0.6)
+    robot.jouer(0.5)
+    const { y } = robot.corps
+    robot.jouer(0.8)
+    expect(robot.corps.y).toBeGreaterThan(y + 12)
+    expect(allure(robot)).toBeLessThan(plonge - 6)
+    // Tant que son élan la porte, ses mains gardent leurs forces.
+    expect(robot.jeu.pouvoirs.resteDeVol).toBeGreaterThan(reserve - 0.6)
+  })
+
+  it('ne dure pas sans fin : monter vide ses mains, puis elle retombe', () => {
+    const robot = vole()
+    robot.jeu.regarder(0, 0.8)
+    const { y } = robot.corps
+    robot.jusqua(() => robot.jeu.mouvement === 'chute', 6)
+    expect(robot.corps.y - y).toBeGreaterThan(18)
+    expect(robot.corps.y - y).toBeLessThan(45)
+    robot.jouer(1)
+    expect(robot.jeu.mouvement).toBe('chute')
+  })
+
+  it('au bout d’un plongeon, rase le sol sans perdre son élan, retrouve ses forces, et repart vers le ciel', () => {
+    const robot = vole(40)
+    robot.jeu.regarder(0, -0.8)
+    robot.jusqua(() => robot.jeu.mouvement === 'charge', 4)
+    expect(robot.corps.vitesse).toBeGreaterThan(32)
+    robot.jouer(0.4)
+    expect(robot.corps.vitesse).toBeGreaterThan(29)
+    expect(robot.jeu.pouvoirs.resteDeVol).toBeCloseTo(robot.jeu.pouvoirs.reglages.vol.duree)
+    robot.jeu.regarder(0, 0.6)
+    robot.jouer(0.8)
+    expect(robot.jeu.mouvement).toBe('vol')
+    expect(robot.corps.y).toBeGreaterThan(8)
+  })
+
+  it('un mur en face : un pied s’y pose, et elle monte', () => {
+    const mur = { forme: 'boite', x: 0, y: 0, z: 40, largeur: 60, hauteur: 40, profondeur: 20, matiere: 'mur' } as const
+    const robot = new Robot({ ...terrainVague(mur), depart: { x: 0, y: 24, z: 0, cap: 0 } }).jouer(0.2)
+    robot.jeu.diriger(0, 1)
+    robot.jeu.presser('charge')
+    robot.jeu.garder('charge', true)
+    robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 3)
+    robot.jusqua(() => robot.corps.y > 38, 3)
+  })
+
+  it('Maj lâché, elle garde son élan ; Espace en l’air reste un second saut', () => {
+    const robot = vole().jouer(0.5)
+    robot.jeu.presser('saut')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('second saut')
+    const lachee = vole().jouer(0.5)
+    lachee.jeu.garder('charge', false)
+    lachee.pas()
+    expect(lachee.jeu.mouvement).toBe('chute')
+    expect(lachee.corps.vitesse).toBeGreaterThan(20)
   })
 })
 

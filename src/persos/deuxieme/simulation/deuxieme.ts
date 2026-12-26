@@ -14,7 +14,7 @@ import type { Jeu } from './jeu'
 import { propulsion } from './propulsion'
 import { arc, rebond } from './rebond'
 import { sautLache, superSaut } from './super-saut'
-import { appuiPourVoler, veutVoler, vol } from './vol'
+import { veutVoler, vol } from './vol'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
 const PATIENCE = 0.2
@@ -70,8 +70,12 @@ export class Deuxieme extends Pouvoirs {
   /** Temps pendant lequel un appui sur la propulsion compte encore, et celui passé depuis la dernière. */
   propulsionDemandee = 0
   depuisPropulsion = Infinity
-  /** Temps de vol qui lui reste, en secondes. */
+  /** Ce que ses mains ont encore pour voler, en secondes à plat. */
   resteDeVol = 0
+  /** Maj vient d'être pressé, et n'a encore rien fait. */
+  volNeuf = false
+  /** En vol, ses mains la poussent. Faux : elle file plus vite qu'elles, ou n'a plus rien. */
+  portee = false
   /** Temps depuis qu'Espace est gardé au sol. Null : il ne l'est pas. */
   private ramassee: number | null = null
   /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
@@ -129,8 +133,9 @@ export class Deuxieme extends Pouvoirs {
       case 'propulsion':
         this.demander(jeu)
         return true
-      // Seul la garder compte.
+      // Au sol, seul la garder compte.
       case 'charge':
+        this.volNeuf = true
         return true
       case 'saut':
         return this.seRamasser(jeu)
@@ -139,7 +144,9 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override garder(action: string, oui: boolean): void {
-    if (action === 'charge') this.gardes.charge = oui
+    if (action !== 'charge') return
+    this.gardes.charge = oui
+    if (!oui) this.volNeuf = false
   }
 
   /** Au sol, Espace la fait se ramasser, et c'est en le lâchant qu'elle saute. Devant un obstacle, elle plonge par-dessus tout de suite, comme tout le monde. */
@@ -251,7 +258,7 @@ export class Deuxieme extends Pouvoirs {
     this.propulsionDemandee = 0
     this.depuisPropulsion = this.depuisLeBord = Infinity
     this.sansDirection = this.appui = this.avantUnCoup = 0
-    this.derape = false
+    this.derape = this.volNeuf = this.portee = false
     this.detour = null
     this.mains = 0
     this.neRienCharger()
@@ -269,6 +276,7 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override toucherLeSol(jeu: Jeu): void {
+    this.volNeuf = false
     this.resteDeVol = this.reglages.vol.duree
     this.boosts = this.reglages.propulsion.nombre
     // Pressé juste avant de toucher le sol : elle se ramasse en l'atteignant.
@@ -292,9 +300,5 @@ export class Deuxieme extends Pouvoirs {
 
   override suiteDuSaut(jeu: Jeu): string | null {
     return veutVoler(jeu) ? vol.nom : null
-  }
-
-  override retientLeSecondSaut(jeu: Jeu): boolean {
-    return appuiPourVoler(jeu)
   }
 }

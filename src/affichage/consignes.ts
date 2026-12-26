@@ -17,6 +17,8 @@ export class Consignes {
   monte = false
   /** Il court droit vers le haut d'un mur : elle passe sous lui, un peu de côté. On voit où il va, et ses jambes. */
   facade = false
+  /** La hauteur de son regard le dirige : elle ne la ramène pas toute seule à plat. */
+  tientLeRegard = false
   /** Ce qu'il fait monte bien plus haut que lui : elle lève les yeux, et ne s'approche d'aucun choc. */
   grand = false
   /** De combien elle recule en plus, en mètres, et à quelle vivacité. Négatif : elle s'approche. */

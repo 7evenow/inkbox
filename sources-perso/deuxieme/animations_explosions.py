@@ -255,14 +255,6 @@ def montees():
         (.82, P(bassin=[22, 0, 2], dos=[-8, 0, 1], torse=[-14, 0, 6], tete=[-28, 0, -3], brasG=[42, 41, 0], brasD=[37, 43, 0], coudeG=12, coudeD=18, main=[-46, 0, 0], poing=.05, epaule=[-10, 2], cuisseG=[-62, 9, 0], genouG=82, piedG=[36], cuisseD=[10, 10, 0], genouD=26, piedD=[58])),
         (1, P(bassin=[38, 0, 5], dos=[-9, 0, 1], torse=[-15, 0, 5], tete=[-36, 0, -6], brasG=[48, 42, 0], brasD=[44, 44, 0], coudeG=8, coudeD=13, main=[-50, 0, 0], poing=.04, epaule=[-14, 4], cuisseG=[-62, 9, 0], genouG=68, piedG=[40], cuisseD=[8, 10, 0], genouD=12, piedD=[60]))], vent=3)
 
-
-def en_vol():
-    """Le vol court : dressée sur ses deux explosions, les bras ouverts vers le bas, un genou monté. Stable, elle aussi."""
-    ajout("Vol", 4.4, vivant(
-        P(bassin=[12, 5, -6], dos=[-6, 0, 2], torse=[-10, -4, 6], tete=[-14, 0, 2], brasG=[22, 40, 0], brasD=[18, 44, 0], coudeG=8, coudeD=18, main=[-78, 0, 0], poing=0, epaule=[-4, 2],
-          cuisseG=[-74, 9, 0], genouG=100, piedG=[26], cuisseD=[-6, 10, 0], genouD=42, piedD=[52]), 4.4, 41,
-        depl=[30, 16, 34], bassin=[4, 4, 4], torse=[3, 3, 4], tete=[3, 3, 5], bras=[6, 5, 0], coude=8, main=[6, 4, 0], cuisse=[9, 3, 0], genou=12, pied=[8]), boucle=True, vent=4)
-
     # Elle charge son super saut : seuls ses bras jouent ce geste, par-dessus sa course ou sa pose ramassée. Armés derrière elle, les paumes vers le sol.
     C["Se charge"] = cles([
         (0, pose(LIBRE, bras=[30, 20, 0], coude=40, main=[-30, 0, 0], poing=.3)),
@@ -275,5 +267,4 @@ def clips():
     en_l_air()
     charges()
     montees()
-    en_vol()
     return C

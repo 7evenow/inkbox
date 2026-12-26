@@ -23,7 +23,7 @@ const [TRAINE, TRAINE_DE_FUSEE] = [0.24, 0.55]
 /** Quand elle arme son saut, ses paumes crépitent à cette cadence, en secondes. */
 const CREPITE = 0.06
 /** Là où ses mains la portent sans arrêt, une seule lumière la suit, de cette force : dix qui se relaient clignoteraient. */
-const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.6 }
+const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.42 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
 const [CENTRE, DERRIERE] = [0.8, 0.55]
 /** Une seule main pousse : l'explosion naît à cette distance d'elle. */

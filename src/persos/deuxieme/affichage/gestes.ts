@@ -15,7 +15,7 @@ import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
-const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Portee', 'Retombe', 'Vol']
+const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Portee', 'Retombe']
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, et file jusqu'au troisième.
  * Alors ses jambes passent devant, et elle cherche le bord. Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -67,8 +67,8 @@ const FILE = [...EN_CHARGE, 'vol']
 const [ECART, ECART_DU_PIED, PENCHE] = [0.42, 0.32, 0.55]
 /** Une explosion peut la tourner d'un coup vers ailleurs, d'au moins cet angle en une image, en radians : son corps suit très vite, mais sans sauter. */
 const [RETOURNEE, SE_TOURNE] = [0.4, 24]
-/** En vol, elle se penche vers là où elle va : tant par m/s, et au plus tant, en radians. */
-const [EN_AVANT, AU_PLUS] = [0.042, 0.55]
+/** En vol, elle se penche en avant d'autant, en radians, et tout son corps suit la pente de sa route : de cette part en montant, et de celle-ci en plongeant, la tête la première. Et elle se couche plus encore dans ses virages : de tant par radian par seconde, et au plus de tant, en radians. */
+const [EN_AVANT, EN_MONTANT, EN_PLONGEANT, SE_COUCHE, COUCHEE] = [0.36, 0.95, 1.05, 0.17, 0.62]
 const DU_BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)/
 
 /** Elle monte ou descend, face au mur. Sinon, elle file le long. */
@@ -118,7 +118,6 @@ export class GestesDuDeuxieme extends Gestes {
   private pente = 0
   private decollage = 1
   private capAvant = 0
-  private penche = 0
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private vit = 0
   private readonly allure = new THREE.Vector3()
@@ -135,7 +134,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (evenement.nom === 'retour') {
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.filait = this.plane = false
-      this.arme = this.face = this.hisse = this.pivot = this.penche = this.vit = 0
+      this.arme = this.face = this.hisse = this.pivot = this.vit = 0
       this.souple.oublier()
       this.filee.oublier()
       this.assiette.oublier()
@@ -227,8 +226,7 @@ export class GestesDuDeuxieme extends Gestes {
       }
       this.faire(cote('Pied au mur', this.piedGauche), vue.appuyee)
     } else if (mouvement === 'charge murale' && faceAuMur(vue)) this.tenir('File au mur', 0.6, dt)
-    else if (EN_CHARGE.includes(mouvement)) this.filer(vue, dt)
-    else if (mouvement === 'vol') this.tenir('Vol', 0.6, dt)
+    else if (file) this.filer(vue, dt)
     else if (this.plane) this.tenir(vue.vy > -DESCEND ? 'Portee' : 'Retombe', 0.6, dt)
     else {
       if (this.depuisFigure > FIGURE_FINIE && this.depuisFigure < Infinity) {
@@ -257,9 +255,10 @@ export class GestesDuDeuxieme extends Gestes {
     const retournee = Math.abs(saute) > RETOURNEE
     if (this.dosAuVol !== null && this.geste) this.pivot = this.dosAuVol * (1 - palier(...SE_RETOURNE, this.geste.place))
     else this.pivot = retournee ? angleCourt(this.pivot - saute) : lisser(this.pivot, 0, SE_TOURNE, dt)
-    const tourne = mouvement === 'charge' && dt > 0 && !retournee && !vue.derape ? saute / dt : 0
+    const tourne = (mouvement === 'charge' || mouvement === 'vol') && dt > 0 && !retournee && !vue.derape ? saute / dt : 0
     const deQuelCote = Math.sign(nx * Math.cos(cap) - nz * Math.sin(cap))
-    this.filee.avancer(tourne, mouvement === 'charge murale' && !faceAuMur(vue) ? -PENCHE * deQuelCote : 0, dt)
+    const penche = mouvement === 'vol' ? -borner(tourne * SE_COUCHE, -COUCHEE, COUCHEE) : mouvement === 'charge murale' && !faceAuMur(vue) ? -PENCHE * deQuelCote : 0
+    this.filee.avancer(tourne, penche, dt)
   }
 
   /** Espace est tombé au bon moment : elle quitte sa figure, et plonge vers le bord les mains devant. Un peu tard, elle s'y retrouve d'un coup. */
@@ -363,6 +362,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** De combien la pente de sa route la penche en avant, en radians : elle monte dressée, et plonge la tête la première. Vers un bord, elle se redresse avant d'y poser le pied. */
   private surSaPente({ mouvement, frappe, vy, vitesse }: VueDuDeuxieme): number {
+    if (mouvement === 'vol') return EN_AVANT - Math.atan2(vy, vitesse) * (vy > 0 ? EN_MONTANT : EN_PLONGEANT)
     if (!this.lancee || mouvement === 'rebond' || FILE.includes(mouvement) || this.geste?.figure === FUSEE) return 0
     const pente = frappe !== null ? this.pente : Math.atan2(vy, vitesse)
     if (mouvement === 'vers un bord') return -pente * SUIT_SA_PENTE * (1 - palier(...SE_REDRESSE, this.geste?.prepare ? 0 : (this.geste?.place ?? 1)))
@@ -373,7 +373,6 @@ export class GestesDuDeuxieme extends Gestes {
     const auMur = vue.mouvement === 'charge murale'
     this.face = lisser(this.face, vue.appuyee !== null ? ECART_DU_PIED : auMur && faceAuMur(vue) ? ECART : 0, 20, dt)
     if (this.plongeon === null || vue.mouvement === 'arc') this.hisse = lisser(this.hisse, 0, 12, dt)
-    this.penche = lisser(this.penche, vue.mouvement === 'vol' ? Math.min(AU_PLUS, vue.vitesse * EN_AVANT) : 0, 7, dt)
     super.basculer(vue, dt)
     this.bascule.position.z -= this.face
     this.bascule.position.y += this.hisse
@@ -382,7 +381,6 @@ export class GestesDuDeuxieme extends Gestes {
   protected override coucher(tour: THREE.Quaternion): void {
     if (Math.abs(this.pivot) > 1e-3) tour.premultiply(TOUR.setFromAxisAngle(HAUT, this.pivot))
     if (Math.abs(this.filee.couche) > 1e-3) tour.multiply(TOUR.setFromAxisAngle(DEVANT, this.filee.couche))
-    if (this.penche > 1e-3) tour.multiply(TOUR.setFromAxisAngle(COTE, this.penche))
     this.assiette.coucher(tour)
   }
 }
@@ -397,4 +395,4 @@ function enVol(depuis: number, duree: number, coupee: boolean): number {
 }
 
 const TOUR = new THREE.Quaternion()
-const [DEVANT, COTE, HAUT] = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)]
+const [DEVANT, HAUT] = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)]
