@@ -293,7 +293,7 @@ const reprise = (u: number, v: number, y: number, rayon: number): Reprise => ({ 
 /** Des bords de toits au-dessus de la rue, ni trop hauts, ni sans chemin pour y monter. */
 const PERCHES = ([['diner', 8.65, -12], ['epicerie', 30, 8.65], ['garage', -8.65, 31], ['cinema', -8.65, -16], ['salon', -31, 8.65]] as const).map(([nom, u, v]) => ({ x: X + u, y: I[nom].haut, z: Z + v }))
 
-export const CROISEMENT: Croisement = { zone: NUIT, x: X, z: Z, chaussee: CHAUSSEE, trottoir: 7.1, haut: TROTTOIR, loin: DEMI + 9, bout: DEMI - 3, voitures: 5, passants: 14, perches: PERCHES, feux: FEUX, ampoules: [TROTTOIR + 3.32, TROTTOIR + 3.7, TROTTOIR + 4.08] }
+export const CROISEMENT: Croisement = { zone: NUIT, x: X, z: Z, chaussee: CHAUSSEE, trottoir: 7.1, haut: TROTTOIR, loin: DEMI + 9, bout: DEMI - 3, voitures: 5, passants: 9, perches: PERCHES, feux: FEUX, ampoules: [TROTTOIR + 3.32, TROTTOIR + 3.7, TROTTOIR + 4.08] }
 
 /** Ceux qui s'en prennent parfois à un passant. Leur groupe n'est à personne d'autre. */
 export const AGRESSEURS: Mannequin[] = [0, 1, 2].map(() => ({ x: X, y: 0, z: Z, cap: 0, groupe: 100, surgit: true }))

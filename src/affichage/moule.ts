@@ -102,20 +102,6 @@ export class Moule implements Mouvements {
     return { modele, squelette: new THREE.Skeleton(os, this.squelette.boneInverses) }
   }
 
-  /** Les noms de ses os, dans l'ordre où ses sommets les comptent. */
-  get os(): readonly string[] {
-    return this.squelette.bones.map(({ name }) => name)
-  }
-
-  /** Le même squelette et les mêmes mouvements, sous un autre corps. `sommets` : là où ils sont au repos, et les os qui les portent. */
-  rhabiller(sommets: THREE.BufferGeometry, teintes: readonly Teinte[]): Moule {
-    const { modele, squelette: { bones } } = this.tirer()
-    modele.updateMatrixWorld(true)
-    const repos = new THREE.Skeleton(this.squelette.bones, bones.map(({ matrixWorld }) => matrixWorld.clone().invert()))
-    const piece: Piece = { nom: 'Corps', formes: [], motif: false, couche: 0, triangles: Uint32Array.from(sommets.getIndex()!.array) }
-    return new Moule(this.animations, this.infos, sommets, [piece], teintes, this.modele, repos)
-  }
-
   /** Mesure une chose de plus sur chaque sommet, au repos et une fois pour toutes. Ses nuanceurs la lisent sous ce nom. */
   avec(nom: string, taille: number, preparer: (repos: Repos) => (sommet: number) => ArrayLike<number>): this {
     if (this.sommets.hasAttribute(nom)) return this
