@@ -69,6 +69,12 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 
 **Le premier quartier, pour essayer** (Théo, 26 décembre, 15 h 16) : il voulait d'abord l'attendre (14 h 38), puis a demandé d'en faire un tout de suite, à la place du carrefour. « On veut juste voir ce que donne ce quartier en tant que tel. À jouer dedans, à se déplacer […] Est-ce que c'est intéressant à jouer, et à parcourir ? » La même place, après le pont ; des bâtiments et des hauteurs très différents ; un métro, pour essayer un lieu souterrain. **Aucune interaction de plus** que celles qui existent déjà. À juger par lui.
 
+**Son avis** (26 décembre, 16 h 15) : « purement en termes de bâtiments et tout, je trouve ça très très bien ». La forme de la ville est donc validée. Ce qui manque, dans un second temps :
+
+- **Les toits** : pas assez de choses dessus, pas assez de vie, alors qu'on passe beaucoup de temps en hauteur. « On devrait essayer de le travailler un peu plus. »
+- **La vie en général** : des affiches dans les rues, « des trucs comme ça ».
+- **Les textures** : les améliorer, « les changer un peu ».
+
 Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on ne voit jamais le bout d'une rue, elles ont des largeurs différentes, un cœur et des repères se voient de loin, chaque coin a sa vie, rien n'est parfaitement régulier, et les toits, les murs et les ruelles s'enchaînent.
 
 **Ensuite, dans l'ordre** (14 h 38) :
