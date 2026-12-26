@@ -56,7 +56,7 @@ export class Partie {
     { toile, page }: { toile: HTMLCanvasElement; page: HTMLElement },
     ville: Ville,
     readonly reglages: Reglages,
-    { perso, mannequin, ennemi, pnj }: { perso: Pret; mannequin: Moule; ennemi: Moule; pnj: Moule },
+    { perso, mannequin, ennemi, pnj, chat }: { perso: Pret; mannequin: Moule; ennemi: Moule; pnj: Moule; chat: Moule },
     options: { legere: boolean; calme: boolean },
   ) {
     this.page = page
@@ -65,7 +65,7 @@ export class Partie {
     this.camera = new Camera(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
     this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart))
-    this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), pnj, this.jeu.rue)
+    this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), { pnj, chat }, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.barreDeVie = new BarreDeVie(page)
     this.annonce = new Annonce(page)

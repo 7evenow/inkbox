@@ -20,7 +20,8 @@ export class ChatPerdu implements Incident {
   /** Qui l'a : personne, le perso, ou celui qui le cherchait. */
   avec: 'personne' | 'lui' | 'victime' = 'personne'
   private depuis = 0
-  private miaulement = 0
+  /** Temps depuis son dernier miaulement, en secondes. */
+  miaule = 0
   private readonly tirage = hasard(59)
 
   constructor(private readonly lieu: Rues) {}
@@ -45,7 +46,8 @@ export class ChatPerdu implements Incident {
     if (!victime || !toit || ecart(victime, perche) > 26) return false
     this.victime = victime
     this.avec = 'personne'
-    this.depuis = this.miaulement = 0
+    this.depuis = 0
+    this.miaule = MIAULE
     Object.assign(this.chat, { x: perche.x, y: toit.hauteur, z: perche.z, cap: Math.atan2(victime.x - perche.x, victime.z - perche.z) })
     victime.appeler()
     return true
@@ -56,7 +58,7 @@ export class ChatPerdu implements Incident {
     const { chat, avec } = this
     const victime = this.victime!
     this.depuis += dt
-    this.miaulement -= dt
+    this.miaule += dt
     if (avec === 'victime') {
       // Il le garde dans ses bras le temps de remercier.
       if (victime.etat === 'remercie') return true
@@ -64,8 +66,8 @@ export class ChatPerdu implements Incident {
       this.avec = 'personne'
       return false
     }
-    if (this.miaulement <= 0) {
-      this.miaulement = MIAULE
+    if (this.miaule >= MIAULE) {
+      this.miaule = 0
       jeu.signaler({ nom: 'miaou', x: avec === 'lui' ? corps.x : chat.x, z: avec === 'lui' ? corps.z : chat.z })
     }
     victime.regarder(avec === 'lui' ? corps : chat, dt)

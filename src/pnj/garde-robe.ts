@@ -72,8 +72,14 @@ export function habiller(sort: Sort): Allure {
   const porte: string[] = []
   const manie = parmi(['Attend', 'Attend', 'Poches', 'Telephone', 'Froid'] as const, sort)
   if (manie === 'Telephone') porte.push('telephone')
+  // En sweat sous la pluie, celui qui a froid met sa capuche.
+  if (manie === 'Froid' && haut.includes('capuche_baissee') && !longue && !chapeau && !tete.includes('casque')) {
+    haut = ['sweat', 'capuche']
+    tete.splice(tete.findIndex((piece) => COIFFURES.includes(piece)), 1, 'sous_capuche')
+    tete.splice(tete.indexOf('oreilles'), 1)
+  }
   if (chance(0.3, sort)) porte.push(parmi(['sac', 'sacoche'], sort))
-  if (!haut.includes('capuche_baissee') && !haut.includes('doudoune') && chance(0.3, sort)) porte.push('echarpe')
+  if (!haut.includes('sweat') && !haut.includes('doudoune') && chance(0.3, sort)) porte.push('echarpe')
 
   const [du, dessous, accent, toile] = [parmi(ETOFFES, sort), parmi(ETOFFES, sort), parmi(ETOFFES, sort), parmi(jupe ? ETOFFES : TOILES, sort)]
   return {
@@ -102,17 +108,6 @@ export function habillerLeCommercant(): Allure {
     pieces: ['ouvert', 'epais', 'neutre', 'ras', 'oreilles', 'moustache', 'rondes', 'veste', 'chemise', 'droit', 'ceinture'],
     teintes: { ...PEAUX[2]!, ...CHEVEUX.gris, ...iris(IRIS[1]!), Haut: gilet, HautOmbre: plie(gilet), Dessous: ETOFFES[8]!, Bas: toile, BasOmbre: plie(toile), Chaussure: CUIRS[1]!, Accent: ETOFFES[2]! },
     taille: 0.99,
-    manie: 'Attend',
-  }
-}
-
-/** Le voleur : la capuche sur la tête, masqué, tout en sombre. On le reconnaît de loin. */
-export function habillerLeVoleur(): Allure {
-  const [noir, gris] = [ETOFFES[13]!, TOILES[7]!]
-  return {
-    pieces: ['severe', 'fronces', 'masque', 'sous_capuche', 'sweat', 'capuche', 'droit', 'lacets'],
-    teintes: { ...PEAUX[1]!, ...CHEVEUX.noirs, ...iris(IRIS[5]!), Haut: noir, HautOmbre: plie(noir), Bas: gris, BasOmbre: plie(gris), Chaussure: CUIRS[2]!, Masque: { clair: [38, 32, 46], ombre: [20, 16, 26], lisere: 0.6 } },
-    taille: 1.03,
     manie: 'Attend',
   }
 }
