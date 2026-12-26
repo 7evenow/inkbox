@@ -1,5 +1,6 @@
 import { palier } from '../commun/maths'
 import type { Evenement } from '../simulation/evenements'
+import { DEMI_RAME, type Metro } from '../simulation/metro'
 import type { Rue } from '../simulation/rue/rue'
 import type { Boucle } from './atelier'
 import type { Son } from './son'
@@ -18,6 +19,7 @@ export class BruitsDeRue {
   private pluie: Boucle | null = null
   private pneus: Boucle | null = null
   private moteur: Boucle | null = null
+  private rails: Boucle | null = null
 
   constructor(private readonly son: Son) {}
 
@@ -80,7 +82,8 @@ export class BruitsDeRue {
     this.pluie ??= atelier.boucle(0.35)
     this.pneus ??= atelier.boucle(0.6)
     this.moteur ??= atelier.boucle(2.5)
-    this.pluie.regler(nuit * averse * 0.1, 3400)
+    // Sous terre, on ne l'entend presque plus.
+    this.pluie.regler(nuit * averse * 0.1 * (0.12 + 0.88 * palier(-4, 1, oreille.position.y)), 3400)
     let [force, vite] = [0, 0]
     if (eveillee) {
       for (const { x, z, vitesse, attente } of toutes) {
@@ -90,6 +93,20 @@ export class BruitsDeRue {
     }
     this.pneus.regler(force * Math.min(1, vite / 9) * 0.3, 900 + vite * 130)
     this.moteur.regler(force * 0.24, 85 + vite * 9)
+  }
+
+  /** Une rame gronde sur ses rails : à travers le sol, on l'entend à peine passer. */
+  gronder({ rames, ligne }: Metro, { position }: Oreille): void {
+    const { atelier } = this.son
+    if (!atelier) return
+    this.rails ??= atelier.boucle(1.6)
+    let [force, vite] = [0, 0]
+    for (const { x, z, vitesse, presente } of rames) {
+      const loin = Math.hypot(position.x - x, Math.max(0, Math.abs(position.z - z) - DEMI_RAME), (position.y - ligne.bas) * 1.6)
+      const ici = presente ? palier(60, 3, loin) ** 2 : 0
+      if (ici > force) [force, vite] = [ici, vitesse]
+    }
+    this.rails.regler(force * Math.min(1, vite / 12) * 0.4, 130 + vite * 22)
   }
 }
 

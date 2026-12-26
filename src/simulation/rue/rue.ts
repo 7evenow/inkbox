@@ -1,4 +1,5 @@
-import type { Croisement } from '../../ville/elements'
+import type { Rues } from '../../ville/elements'
+import { Plan } from '../../ville/reseau'
 import type { Jeu } from '../jeu'
 import type { Terrain } from '../terrain'
 import { Agression } from './agression'
@@ -12,9 +13,11 @@ import { Vol } from './vol'
 /** Tout s'anime déjà un peu avant qu'il arrive, en mètres. */
 const AVANT = 35
 
-/** Ce qui vit au croisement : les feux, les voitures et les passants. Rien n'y bouge quand il est ailleurs. */
+/** Ce qui vit dans les rues : les feux, les voitures et les passants. Rien n'y bouge quand il est ailleurs. */
 export class Rue {
-  readonly feux = new Feux()
+  /** Ceux de chaque carrefour. */
+  readonly feux: readonly Feux[]
+  readonly plan: Plan
   readonly voitures: Voitures
   readonly passants: Passants
   readonly agression: Agression
@@ -26,13 +29,15 @@ export class Rue {
   eveillee = false
 
   constructor(
-    readonly lieu: Croisement,
+    readonly lieu: Rues,
     private readonly terrain: Terrain,
   ) {
-    this.voitures = new Voitures(lieu)
-    this.passants = new Passants(lieu)
-    this.agression = new Agression(lieu)
-    this.vol = new Vol(lieu)
+    this.plan = new Plan(lieu)
+    this.feux = lieu.noeuds.map((_, n) => new Feux(n * 7.3))
+    this.voitures = new Voitures(lieu, terrain)
+    this.passants = new Passants(lieu, this.plan, terrain)
+    this.agression = new Agression(this.plan)
+    this.vol = new Vol(this.plan)
     this.chat = new ChatPerdu(lieu)
     this.hasards = new Hasards([this.agression, this.vol, this.chat])
   }
@@ -46,7 +51,7 @@ export class Rue {
       if (this.hasards.enCours) this.hasards.avancer(jeu, this.passants, dt)
       return
     }
-    this.feux.avancer(dt)
+    for (const feux of this.feux) feux.avancer(dt)
     this.hasards.avancer(jeu, this.passants, dt)
     const { enCours } = this.hasards
     this.passants.avancer(corps, this, enCours?.danger && enCours.victime ? [enCours.victime] : [], dt)

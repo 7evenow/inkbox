@@ -231,6 +231,9 @@ export class Rendu {
   /** Les phares des voitures, à l'instant de l'image. */
   phares: readonly Phare[] = []
 
+  /** Ce qui abrite l'œil de la pluie : 0 à ciel ouvert, 1 sous un toit. */
+  abri = 0
+
   /**
    * Dessine une fois tout ce qui existe, de nuit, avant que la partie commence : la carte graphique a alors tout reçu et tout compilé.
    * Sans ça, elle le ferait en entrant dans le quartier de nuit, et l'image s'arrêterait. L'image suivante efface celle-ci.
@@ -305,12 +308,12 @@ export class Rendu {
   private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number, duree: number): void {
     const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
     lampes.repartir(this.webgl, this.sceneDecor, OEIL, duree, this.chargeAutour)
-    lampes.suivre(this.phares)
+    lampes.suivre(this.phares, OEIL)
     lampes.trier(oeil)
     lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
     lampes.partages.uVersEcran!.value.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
     lampes.partages.uTemps!.value = temps
-    lampes.dessiner(this.webgl, this.scenePerso, place, reglages, nuit)
+    lampes.dessiner(this.webgl, this.scenePerso, place, reglages, nuit, this.abri)
     trait.uniforms.uReflets!.value = reglages.ambiance.reflets
     this.feuilleDuTrait.material = trait
   }

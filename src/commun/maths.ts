@@ -27,6 +27,7 @@ export const angleCourt = (angle: number): number => {
 }
 
 export const enRadians = (degres: number): number => (degres * Math.PI) / 180
+export const enDegres = (radians: number): number => (radians * 180) / Math.PI
 
 /**
  * Ressort sans rebond : il rattrape son but au plus vite sans le dépasser.
@@ -65,5 +66,14 @@ export function hasard(numero: number): () => number {
     t = Math.imul(t ^ (t >>> 15), t | 1)
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Garde la réponse faite pour chaque objet : ce qui se déduit d'un plan qui ne change pas ne se calcule qu'une fois. */
+export function retenir<Q extends object, R>(calculer: (question: Q) => R): (question: Q) => R {
+  const reponses = new WeakMap<Q, R>()
+  return (question) => {
+    if (!reponses.has(question)) reponses.set(question, calculer(question))
+    return reponses.get(question)!
   }
 }

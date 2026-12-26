@@ -15,8 +15,10 @@ const NEONS = { vert: 'neonVert', orange: 'neonJaune', rouge: 'neonRouge' } as c
 /** Le devant du boîtier, depuis son poteau, en mètres. */
 const DEVANT = 0.24
 const NUMERO = 32_000
+/** Plus loin, l'ampoule d'un feu ne se voit plus. En mètres. */
+const FEUX_VUS = 110
 
-/** Ce qui vit au croisement, à l'image : ses voitures, ses passants, et les ampoules de ses feux. */
+/** Ce qui vit dans les rues, à l'image : ses voitures, ses passants, et les ampoules de ses feux. */
 export class RueAnimee {
   private readonly voitures: Voitures
   private readonly passants: Passants
@@ -24,7 +26,7 @@ export class RueAnimee {
   /** Là où on a besoin de lui, un signe rouge qui se voit de loin. */
   private readonly alerte: readonly THREE.Object3D[]
   private temps = 0
-  private readonly ampoules: { rue: 'x' | 'z'; couleur: Couleur; objets: readonly THREE.Object3D[] }[]
+  private readonly ampoules: { noeud: number; axe: 'x' | 'z'; couleur: Couleur; objets: readonly THREE.Object3D[] }[]
 
   constructor(
     loge: Loge,
@@ -39,17 +41,21 @@ export class RueAnimee {
       bloc('neonRouge', [0, 0.62, 0], [0.2, 0.62, 0.2])
       bloc('neonRouge', [0, 0.1, 0], [0.2, 0.2, 0.2])
     }, NUMERO + 60)).slice(0, 2)
-    this.ampoules = (['x', 'z'] as const).flatMap((axe, a) =>
-      COULEURS.map((couleur, n) => {
-        const forme = carrosser(({ bloc }) => {
-          for (const { x, z, cap } of feux.filter(({ rue }) => rue === axe)) {
-            const [sin, cos] = [Math.sin(enRadians(cap)), Math.cos(enRadians(cap))]
-            const plat = 0.06 + 0.2 * Math.abs(cos)
-            bloc(NEONS[couleur], [x + sin * DEVANT, ampoules[n]!, z + cos * DEVANT], [plat, 0.26, 0.32 - plat])
-          }
-        }, NUMERO + (a * 3 + n) * 4)
-        return { rue: axe, couleur, objets: loge.porter(forme).slice(0, 2) }
-      }),
+    this.ampoules = [...new Set(feux.map(({ noeud }) => noeud))].flatMap((noeud) =>
+      (['x', 'z'] as const).flatMap((axe) =>
+        COULEURS.flatMap((couleur, n) => {
+          const siens = feux.filter((feu) => feu.noeud === noeud && feu.axe === axe)
+          if (siens.length === 0) return []
+          const forme = carrosser(({ bloc }) => {
+            for (const { x, z, cap } of siens) {
+              const [sin, cos] = [Math.sin(enRadians(cap)), Math.cos(enRadians(cap))]
+              const plat = 0.06 + 0.2 * Math.abs(cos)
+              bloc(NEONS[couleur], [x + sin * DEVANT, ampoules[n]!, z + cos * DEVANT], [plat, 0.26, 0.32 - plat])
+            }
+          }, NUMERO + ((axe === 'x' ? 0 : 3) + n) * 4)
+          return { noeud, axe, couleur, objets: loge.porter(forme).slice(0, 2) }
+        }),
+      ),
     )
   }
 
@@ -71,6 +77,10 @@ export class RueAnimee {
       objet.rotation.y = Math.atan2(oeil.x - repere.x, oeil.z - repere.z)
       objet.updateMatrixWorld()
     }
-    for (const { rue: axe, couleur, objets } of this.ampoules) for (const objet of objets) objet.visible = rue.eveillee && rue.feux.couleur(axe) === couleur
+    for (const { noeud, axe, couleur, objets } of this.ampoules) {
+      const { x, z } = rue.lieu.noeuds[noeud]!
+      const visible = rue.eveillee && Math.hypot(x - oeil.x, z - oeil.z) < FEUX_VUS && rue.feux[noeud]!.couleur(axe) === couleur
+      for (const objet of objets) objet.visible = visible
+    }
   }
 }

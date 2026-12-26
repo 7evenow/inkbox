@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { MOUVEMENTS } from '../../src/persos/premier/simulation/mouvements'
 import { OUVERTURE } from '../../src/ville/avenue'
-import { PASSAGE } from '../../src/ville/carrefour'
 import { ARRIVEE, DEPART } from '../../src/ville/cheminee'
+import { PASSAGE } from '../../src/ville/grand-quartier'
+import { enX, enZ } from '../../src/ville/grand-quartier/plan'
 import { ENTREE } from '../../src/ville/quartier'
 import { salleEssai } from '../../src/ville/salle-essai'
 import { RETOUR, SORTIE } from '../../src/ville/toits'
@@ -74,8 +75,9 @@ describe('tous ses pouvoirs à la fois, n’importe comment', () => {
   }, 30_000)
 
   it('résiste à des robots qui courent, sautent, glissent et dashent n’importe comment', () => {
+    const ville = salleEssai()
     for (let numero = 1; numero <= 32; numero++) {
-      const robot = new Robot(salleEssai())
+      const robot = new Robot(ville)
       // Les derniers commencent dans le quartier des combats.
       if (numero > 24) robot.corps.placer(0, 0, 90, 0)
       const tirage = hasard(numero)
@@ -122,4 +124,41 @@ describe('tous ses pouvoirs à la fois, n’importe comment', () => {
       })
     }
   }, 30_000)
+
+  it('dans le premier quartier, il ne passe jamais sous la rue ni à travers un mur, et ne reste jamais coincé', () => {
+    const DEPARTS = [[-60, 0], [-160, -30], [-262, -80], [-100, 73], [-250, 130], [-45, 130], [-355, -31], [-360, -170], [-78, -140], [-148, -31], [-300, 60], [-170, -120]] as const
+    const robot = new Robot({ ...salleEssai(), mannequins: [] })
+    const { jeu, corps } = robot
+    for (let numero = 1; numero <= 36; numero++) {
+      const tirage = hasard(numero * 53)
+      const [u, v] = DEPARTS[numero % DEPARTS.length]!
+      const sous = u === -148
+      corps.placer(enX(u), jeu.terrain.sol(enX(u), enZ(v), 0.2, sous ? -3 : 9)!.hauteur, enZ(v), 0)
+      let [angle, bloque] = [tirage() * 6.3, 0]
+      robot.jouer(20, (temps) => {
+        const pas = Math.round(temps * 120)
+        if (pas % 60 === 0) {
+          angle = bloque > 60 ? Math.atan2(corps.murX, corps.murZ) : angle + (tirage() - 0.5) * 2.2
+          jeu.diriger(Math.sin(angle), Math.cos(angle))
+          jeu.regarder(angle, Math.sin(temps) * 0.6)
+        }
+        if (tirage() < 0.02) jeu.presser('saut')
+        if (tirage() < 0.008) jeu.presser('glisse')
+        if (tirage() < 0.01) jeu.presser('dash')
+        if (tirage() < 0.01) jeu.presser('fouet')
+        jeu.pouvoirs.gardes.fouet = Math.sin(temps * 1.3 + numero) > 0.5
+        jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
+        const [du, dv] = [corps.x - enX(0), corps.z - enZ(0)]
+        const nom = `robot ${numero}, ${jeu.mouvement} en ${du.toFixed(1)}, ${corps.y.toFixed(1)}, ${dv.toFixed(1)}`
+        const dedans = du < -0.5 && !(du > -26 && dv < -26)
+        // Sous la rue, il n'y a que le métro.
+        const metro = Math.abs(du + 148) < 7.5
+        if (dedans && !metro && corps.y < -0.05 && jeu.mouvement !== 'dash') throw new Error(`sous la rue : ${nom}`)
+        if (metro && corps.y < -7.5) throw new Error(`sous le métro : ${nom}`)
+        if (du < -405.5 || (dedans && Math.abs(dv) > 205.5)) throw new Error(`hors du quartier : ${nom}`)
+        bloque = corps.vitesse < 0.3 && Math.abs(corps.vy) < 0.3 && jeu.ordres.force > 0 && jeu.mouvement !== 'suspendu' ? bloque + 1 : 0
+        if (bloque > 240) throw new Error(`coincé : ${nom}`)
+      })
+    }
+  }, 60_000)
 })

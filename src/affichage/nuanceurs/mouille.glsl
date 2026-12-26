@@ -16,6 +16,8 @@ vec3 mondeDe(vec2 ecran, float profondeur) {
 }
 
 vec3 mouiller(vec3 lumiere, vec3 p, float distance) {
+  // Sous terre, rien n'est mouillé.
+  if (p.y < -.9) return lumiere;
   float flaque = flaques(p.xz);
   vec3 v = normalize(p - uOeil);
   vec4 reflet = agrandir(uRefletsDuSol, vEcran, distance, 3);
@@ -40,7 +42,7 @@ float pluie(float distance) {
     float fin = .055 + .02 * float(i);
     somme += la * smoothstep(fin, 0., abs(f.x - .5)) * smoothstep(0., .1, f.y) * smoothstep(.62, .3, f.y) * (.5 - .11 * float(i));
   }
-  return somme * smoothstep(1.7, .7, abs(haut));
+  return somme * smoothstep(1.7, .7, abs(haut)) * smoothstep(-1.6, .3, uOeil.y);
 }
 
 /** De la lumière à la couleur : les plus fortes tirent vers le blanc au lieu d'être coupées. */

@@ -6,6 +6,7 @@ import { Adversaires } from './adversaires/adversaires'
 import { Corps } from './corps'
 import { deLaBase, type Evenement, type Signal } from './evenements'
 import { PAS } from './horloge'
+import { Metro } from './metro'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
@@ -44,6 +45,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   readonly adversaires: Adversaires
   /** Ce qui vit dans la rue, s'il y en a une. */
   readonly rue: Rue | null
+  /** Le métro qui passe dessous, s'il y en a un. */
+  readonly metro: Metro | null
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
@@ -102,7 +105,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.prises = new Prises(ville.elements)
     this.prises.suivre(ville.depart.x, ville.depart.z)
     this.adversaires = new Adversaires(ville.mannequins)
-    this.rue = ville.croisement ? new Rue(ville.croisement, this.terrain) : null
+    this.rue = ville.rues ? new Rue(ville.rues, this.terrain) : null
+    this.metro = ville.metro ? new Metro(ville.metro) : null
     this.reprise = ville.depart
     this.revenir()
   }
@@ -174,6 +178,11 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   pas(): void {
     this.prises.suivre(this.corps.x, this.corps.z)
     this.rue?.avancer(this, PAS)
+    if (this.metro) {
+      this.metro.avancer(this.corps, PAS)
+      if (this.metro.touchables.length) this.terrain.mobiles = [...(this.rue?.eveillee ? this.rue.voitures.solides : []), ...this.metro.touchables]
+      else if (!this.rue) this.terrain.mobiles = []
+    }
     const { auSol } = this.corps
     this.suivreLeVerrou()
     this.prendreLaMain()

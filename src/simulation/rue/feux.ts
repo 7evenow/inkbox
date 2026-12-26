@@ -5,13 +5,16 @@ const UNE_RUE = VERT + ORANGE + VIDE
 const PIETONS = 11.5
 const TOUR = 2 * UNE_RUE + PIETONS
 
-/** `z` : la rue qui va du nord au sud. `x` : l'autre. */
+/** `z` : la grande rue du carrefour. `x` : celle qui la coupe. */
 export type Axe = 'x' | 'z'
 export type Couleur = 'vert' | 'orange' | 'rouge'
 
 /** Les feux du croisement : une rue, puis l'autre, puis les piétons. Ceux-ci ne croisent donc jamais une voiture qui tourne. */
 export class Feux {
-  private temps = 0
+  /** `temps` : où il en est au départ. D'un carrefour à l'autre, ils ne changent pas tous ensemble. */
+  constructor(private temps = 0) {
+    this.temps %= TOUR
+  }
 
   avancer(dt: number): void {
     this.temps = (this.temps + dt) % TOUR

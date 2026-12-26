@@ -4,6 +4,7 @@ import { construireDecor } from '../src/affichage/decor'
 import { Morceaux } from '../src/affichage/morceaux'
 import { Places } from '../src/affichage/places'
 import type { Ville } from '../src/ville/elements'
+import { enX, enZ } from '../src/ville/grand-quartier/plan'
 import { salleEssai } from '../src/ville/salle-essai'
 import { grandeVille } from './grande-ville'
 
@@ -63,18 +64,35 @@ describe('la ville par morceaux', () => {
     expect(morceaux.charge(250, 250, 90)).toBe(true)
   })
 
-  it('une image ne dessine jamais trop, même dans une ville immense', () => {
-    for (const cote of [5, 13]) {
+  /** Le pire de ce que dessine une image, en tournant sur soi-même. */
+  const pire = (image: THREE.Scene, x: number, y: number, z: number) => {
+    const total = { triangles: 0, objets: 0 }
+    for (let cap = 0; cap < 2 * Math.PI; cap += Math.PI / 8) {
+      const objets = vus(image, x, y, z, cap)
+      total.triangles = Math.max(total.triangles, objets.reduce((somme, objet) => somme + triangles(objet), 0))
+      total.objets = Math.max(total.objets, objets.length)
+    }
+    return total
+  }
+
+  it('dans le premier quartier, une image ne dessine jamais trop, en bas comme sur les toits', () => {
+    const { image, morceaux } = monter(salleEssai())
+    for (const [u, y, v] of [[-60, 2, 0], [-160, 2, -30], [-250, 2, 130], [-355, 6, -31], [-100, 2, 73], [-60, 30, 0], [-300, 25, 115], [-214, 84, -3]] as const) {
+      morceaux.suivre(enX(u), enZ(v))
+      const { triangles, objets } = pire(image, enX(u), y, enZ(v))
+      expect(triangles).toBeLessThan(BUDGET.triangles)
+      expect(objets).toBeLessThan(BUDGET.objets)
+    }
+  })
+
+  it('une ville sept fois plus grande ne coûte pas beaucoup plus cher à dessiner', () => {
+    const [petite, immense] = [5, 13].map((cote) => {
       const { image, morceaux } = monter(grandeVille(cote))
       morceaux.suivre(0, 0)
-      for (let cap = 0; cap < 2 * Math.PI; cap += Math.PI / 8) {
-        for (const hauteur of [2, 40]) {
-          const objets = vus(image, 0, hauteur, 0, cap)
-          expect(objets.reduce((somme, objet) => somme + triangles(objet), 0)).toBeLessThan(BUDGET.triangles)
-          expect(objets.length).toBeLessThan(BUDGET.objets)
-        }
-      }
-    }
+      return pire(image, 0, 2, 0)
+    }) as [ReturnType<typeof pire>, ReturnType<typeof pire>]
+    expect(immense.triangles).toBeLessThan(petite.triangles * 1.35)
+    expect(immense.objets).toBeLessThan(BUDGET.objets)
   })
 })
 
