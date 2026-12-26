@@ -59,7 +59,7 @@ export class RueAnimee {
 
   avancer(vue: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
     const { rue } = this
-    this.voitures.placer(rue, part)
+    this.voitures.placer(rue, oeil, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
     this.incidents.placer(rue, vue, part)
     const repere = rue.hasards.enCours?.repere ?? null

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PAS } from '../src/simulation/horloge'
 import { Rue } from '../src/simulation/rue/rue'
 import type { Incident } from '../src/simulation/rue/incident'
-import { CAISSE } from '../src/simulation/rue/voitures'
+import { GABARIT } from '../src/simulation/rue/modeles'
 import { CROISEMENT, DEPART } from '../src/ville/carrefour'
 import { salleEssai } from '../src/ville/salle-essai'
 import { RobotDe } from './robots'
@@ -58,14 +58,14 @@ describe('la rue', () => {
         const [sin, cos] = [Math.sin(voiture.cap), Math.cos(voiture.cap)]
         for (const { x, z } of rue.passants.tous) {
           const [dx, dz] = [x - voiture.x, z - voiture.z]
-          if (Math.abs(dx * sin + dz * cos) < CAISSE.long / 2 && Math.abs(dx * cos - dz * sin) < CAISSE.large / 2) renverses++
+          if (Math.abs(dx * sin + dz * cos) < GABARIT.long / 2 && Math.abs(dx * cos - dz * sin) < GABARIT.large / 2) renverses++
         }
       }
     })
     expect(passees.size).toBeGreaterThan(3)
     expect(pire).toBeLessThan(80)
     expect(renverses).toBe(0)
-    expect(proches).toBeGreaterThan(CAISSE.large)
+    expect(proches).toBeGreaterThan(GABARIT.large)
     expect(dedans).toBeLessThan(4)
   })
 
@@ -94,8 +94,8 @@ describe('la rue', () => {
       for (const { x, z, attente } of rue.voitures.toutes) if (attente <= 0 && Math.abs(x - X - 2.5) < 1) contact = Math.min(contact, Math.abs(z - Z - 22))
     })
     expect(klaxons).toBeGreaterThan(0)
-    expect(contact).toBeGreaterThan(CAISSE.long / 2 + 0.4)
-    expect(contact).toBeLessThan(CAISSE.long / 2 + 4)
+    expect(contact).toBeGreaterThan(GABARIT.long / 2 + 0.4)
+    expect(contact).toBeLessThan(GABARIT.long / 2 + 4)
   })
 
   it('debout sur un toit, il avance avec la voiture', () => {

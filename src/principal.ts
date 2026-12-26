@@ -186,6 +186,7 @@ async function lancer(): Promise<void> {
   // Quand une manette parle, la page montre ses boutons, et plus les touches du clavier.
   addEventListener('gamepadconnected', () => document.documentElement.classList.add('a-la-manette'))
   redimensionner()
+  partie.chauffer()
   presenter()
   requestAnimationFrame(image)
 
