@@ -17,6 +17,7 @@ import { Releve } from './interface/releve'
 import { Partie } from './partie'
 import { PERSOS, QUI, type Qui } from './persos/tous'
 import { Troupe } from './persos/troupe'
+import { ENNEMI } from './ennemis/apparence'
 import { PNJ } from './pnj/apparence'
 import { FICHES, reglagesDeDepart } from './reglages'
 import { salleEssai } from './ville/salle-essai'
@@ -44,17 +45,21 @@ async function lancer(): Promise<void> {
   const tiroirs = [base, ...Object.values(troupe.tiroirs)]
   reprendre(tiroirs)
   let voulu = reprendreLePerso(QUI)
-  const [perso, mannequin, pnj] = await Promise.all([
+  // Ceux de la bande tombent comme les mannequins, et les passants font les gestes de ceux qu'elle attrape : chacun a les mouvements de celui d'avant.
+  const encre = mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs))
+  const bande = encre.then((communs) => Moule.lire(ENNEMI, communs))
+  const [perso, mannequin, ennemi, pnj] = await Promise.all([
     troupe.appeler(voulu),
-    mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs)),
-    mouvementsDeBase().then((communs) => Moule.lire(PNJ, communs)),
+    encre,
+    bande,
+    bande.then((communs) => Moule.lire(PNJ, communs)),
     // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
   ])
 
   const toile = trouver<HTMLCanvasElement>('#toile')
   const reglages = base.valeurs
-  const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin, pnj }, { legere: tactile, calme })
+  const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin, ennemi, pnj }, { legere: tactile, calme })
   const { camera, jeu, mesures, son } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()

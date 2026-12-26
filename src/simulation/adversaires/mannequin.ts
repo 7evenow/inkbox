@@ -2,6 +2,7 @@ import { angleCourt, borner, enRadians } from '../../commun/maths'
 import type { Mannequin as SaPlace } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Mur, Terrain } from '../terrain'
+import { PORTEE } from '../ennemis/armes'
 import type { Effet, Reaction, Vol } from './effets'
 
 export type EtatDeMannequin =
@@ -98,6 +99,13 @@ export interface Vis {
   readonly z: number
 }
 
+/** Ce que fait quelqu'un de la bande tant qu'il est debout et que rien ne lui arrive. Un mannequin d'encre, lui, attend en garde. */
+export type Humeur = 'traine' | 'marche' | 'court' | 'nargue' | 'combat' | 'empoigne' | 'fuit'
+/** Il change d'allure avec cette vivacité. Il se tourne vers où il va à cette vitesse, en radians par seconde. */
+const [ELANCE, TOURNE] = [8, 9]
+/** Disparu sans se défaire : il n'est plus là depuis longtemps, en secondes. */
+const LONGTEMPS = 1e6
+
 /** Où il est, et comment il est tourné, en radians. */
 export interface Placement {
   x: number
@@ -108,7 +116,7 @@ export interface Placement {
   roulis: number
 }
 
-/** Un adversaire d'encre pour s'entraîner. Il encaisse, vole, éclate, puis se reforme à sa place. Provoqué, il se défend : `Menace` décide quand. */
+/** Un adversaire : un mannequin d'encre, ou quelqu'un de la bande s'il a une arme. Il encaisse, vole, tombe, puis revient à sa place. Provoqué, il se défend : `Menace` décide quand, et `Bande` ce que font ses membres entre deux coups. */
 export class Mannequin {
   x = 0
   y = 0
@@ -188,6 +196,11 @@ export class Mannequin {
   /** Il en veut à quelqu'un d'autre que le perso : c'est lui qu'il regarde. */
   proie: Vis | null = null
 
+  /** De la bande : ce qu'il fait debout, depuis combien de temps, et vers où il marche, en m/s. */
+  humeur: Humeur = 'combat'
+  depuisHumeur = 0
+  allure: { x: number; z: number } | null = null
+
   constructor(readonly depart: SaPlace) {
     this.revenir()
   }
@@ -227,6 +240,7 @@ export class Mannequin {
 
   /** Il se prépare à frapper, pendant ce temps. */
   attaquer(prepare: number): void {
+    this.allure = null
     this.prepare = prepare
     this.attaque++
     this.trompe = this.perdu = false
@@ -294,7 +308,38 @@ export class Mannequin {
     const { x, y, z, cap } = this.depart
     Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
     this.passer('garde')
+    this.allure = null
+    this.prendre(this.depart.arme ? 'traine' : 'combat')
     if (this.depart.surgit) this.disparaitre()
+  }
+
+  /** Quelqu'un de la bande, avec une arme, ou ses poings. */
+  get humain(): boolean {
+    return this.depart.arme !== undefined
+  }
+
+  /** Il ne pense plus qu'à s'enfuir. */
+  get fuit(): boolean {
+    return this.humeur === 'fuit'
+  }
+
+  /** Il n'est nulle part. */
+  get absent(): boolean {
+    return this.etat === 'défait' && this.depuis >= LONGTEMPS
+  }
+
+  /** Il change d'humeur. */
+  prendre(humeur: Humeur): void {
+    if (humeur === this.humeur) return
+    this.humeur = humeur
+    this.depuisHumeur = 0
+  }
+
+  /** Quelqu'un de la bande arrive là, sur ses jambes. */
+  arriver(x: number, y: number, z: number, cap: number): void {
+    this.revenir()
+    Object.assign(this, { x, y, z, cap })
+    this.passer('garde')
   }
 
   /** Il se forme là, tourné vers `proie`. Pour ceux qui ne sont nulle part. */
@@ -307,8 +352,11 @@ export class Mannequin {
   /** Il se défait sur place, et n'est plus là. */
   disparaitre(): void {
     this.proie = null
+    this.allure = null
     this.seReleve = false
     this.passer('défait')
+    // Personne ne le voit partir : lui n'est pas en encre, il ne se défait pas.
+    if (this.humain) this.depuis = LONGTEMPS
   }
 
   /** Un coup le touche. `dx`, `dz` : sa direction. `suspension` : combien de temps il peut rester en l'air. */
@@ -404,6 +452,11 @@ export class Mannequin {
     this.depuisTour += dt
     this.depuisPare += dt
     this.depuisReleve += dt
+    this.depuisHumeur += dt
+    if (this.etat === 'garde' && this.humain) {
+      this.vivre(terrain, perso, dt)
+      return false
+    }
     switch (this.etat) {
       case 'garde':
       case 'encaisse':
@@ -494,7 +547,7 @@ export class Mannequin {
       case 'défait':
         if (this.depuis >= retour) {
           this.revenir()
-          this.passer('revient')
+          if (!this.humain) this.passer('revient')
         }
         return false
       case 'revient':
@@ -522,7 +575,7 @@ export class Mannequin {
       if (this.perdu) return
       this.regarder(perso, dt, PIVOT)
       const loin = Math.hypot(perso.x - this.x, perso.z - this.z)
-      const vite = borner(loin - (this.trompe ? AU_TRAVERS : ALLONGE), 0, this.englue ? 0 : BOND) / ELAN
+      const vite = borner(loin - (this.trompe ? AU_TRAVERS : ALLONGE + PORTEE[this.depart.arme ?? 'poings']), 0, this.englue ? 0 : BOND) / ELAN
       this.elanX = Math.sin(this.cap) * vite
       this.elanZ = Math.cos(this.cap) * vite
     } else if (depuis < prepare) {
@@ -534,6 +587,20 @@ export class Mannequin {
       if (this.trompe && depuis >= prepare + 0.12) this.passer('sonné')
       else if (depuis >= prepare + SE_REPREND) this.passer('garde')
     }
+  }
+
+  /** Debout, il va où sa bande l'envoie, tourné vers sa route, ou vers le perso s'il est en garde. */
+  private vivre(terrain: Terrain, perso: Vis, dt: number): void {
+    const { allure, humeur } = this
+    const part = 1 - Math.exp(-ELANCE * dt)
+    this.vx += ((allure?.x ?? 0) - this.vx) * part
+    this.vz += ((allure?.z ?? 0) - this.vz) * part
+    const route = allure && humeur !== 'combat' && Math.hypot(allure.x, allure.z) > 0.2
+    if (route) this.regarder({ x: this.x + allure.x, y: 0, z: this.z + allure.z }, dt, TOURNE)
+    else this.regarder(perso, dt, humeur === 'traine' ? SUIT : this.vise ? PIVOT : TOURNE)
+    if (humeur !== 'empoigne' && humeur !== 'traine') this.laisserPasser(perso)
+    this.glisser(terrain, dt)
+    this.suivreLeSol(terrain)
   }
 
   private regarder({ x, z }: Vis, dt: number, vivacite = this.vise ? PIVOT : SUIT): void {

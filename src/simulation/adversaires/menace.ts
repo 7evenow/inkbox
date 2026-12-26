@@ -1,4 +1,5 @@
 import { angleCourt, hasard } from '../../commun/maths'
+import { PORTEE } from '../ennemis/armes'
 import type { Jeu } from '../jeu'
 import { libre } from './adversaires'
 import type { Mannequin } from './mannequin'
@@ -20,7 +21,7 @@ const REMIS = 0.9
 /** Esquiver sert dans un combat : quelqu'un debout, à cette distance. */
 const AUTOUR = 6.5
 
-/** Qui l'attaque, et quand. Un seul à la fois, et jamais avant qu'il n'ait frappé le premier. */
+/** Qui l'attaque, et quand. Un seul à la fois. Les mannequins d'encre n'attaquent jamais avant qu'il n'ait frappé le premier ; ceux de la bande, dès qu'ils le voient. */
 export class Menace {
   attaquant: Mannequin | null = null
   /** Leur colère, et le temps avant la prochaine attaque. En secondes. */
@@ -28,7 +29,7 @@ export class Menace {
   private attente = 0
   private readonly tirage = hasard(29)
 
-  /** Le perso vient d'en toucher un. */
+  /** Le perso vient d'en toucher un, ou une bande s'en prend à lui. */
   reveiller({ reglages }: Jeu): void {
     if (this.colere <= 0) this.attente = reglages.adversaires.attaque * 0.5
     this.colere = COLERE
@@ -63,7 +64,7 @@ export class Menace {
 
   /** En colère, celui qui voit venir le premier coup se couvre, une fois sur tant. Celui qui se prépare à frapper n'y pense pas. */
   seCouvre({ pouvoirs, reglages }: Jeu, cible: Mannequin): boolean {
-    return !pouvoirs.enScene && this.colere > 0 && cible.etat === 'garde' && this.tirage() * 100 < reglages.adversaires.parade
+    return !pouvoirs.enScene && this.colere > 0 && cible.etat === 'garde' && !cible.fuit && this.tirage() * 100 < reglages.adversaires.parade
   }
 
   /** L'adversaire debout le plus proche. */
@@ -97,7 +98,7 @@ export class Menace {
     const las = jeu.adversaires.mannequins.find(({ etat, pares, arret }) => etat === 'couvert' && pares >= RIPOSTE && arret <= 0)
     if (las) return this.designer(jeu, las)
     if (this.attente > 0) return
-    const prets = jeu.adversaires.mannequins.filter((mannequin) => mannequin.etat === 'garde' && mannequin.depuisReleve > REMIS && this.aPortee(jeu, mannequin, LOIN, A_SA_HAUTEUR) && libre(jeu, mannequin))
+    const prets = jeu.adversaires.mannequins.filter((mannequin) => mannequin.etat === 'garde' && mannequin.humeur === 'combat' && mannequin.depuisReleve > REMIS && this.aPortee(jeu, mannequin, LOIN, A_SA_HAUTEUR) && libre(jeu, mannequin))
     if (prets.length === 0) return
     // Plutôt un autre que celui qu'il frappe.
     const autres = prets.filter((mannequin) => mannequin !== jeu.pouvoirs.cible)
@@ -118,7 +119,7 @@ export class Menace {
     this.attaquant = null
     const [dx, dz] = [Math.sin(attaquant.cap), Math.cos(attaquant.cap)]
     const vers = Math.atan2(corps.x - attaquant.x, corps.z - attaquant.z)
-    const touche = this.aPortee(jeu, attaquant, ATTEINT, PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
+    const touche = this.aPortee(jeu, attaquant, ATTEINT + PORTEE[attaquant.depart.arme ?? 'poings'], PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
     // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
     if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
     this.attendre(Math.max(this.attente, REPIT))

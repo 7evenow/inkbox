@@ -25,7 +25,8 @@ pourChaquePerso((Robot) => {
     it('ses groupes vont de un à huit, et chacun tient debout à sa place, au sol ou sur son toit', () => {
       expect(GROUPES.map(({ nombre }) => nombre)).toEqual([1, 2, 3, 3, 4, 6, 8])
       for (const [numero, { x, y, z, nombre, large }] of GROUPES.entries()) {
-        const robot = robotEn(x, y, z - large - 4, [x, z], false)
+        // D'assez loin pour qu'ils ne le remarquent pas : sinon, ils viennent à lui.
+        const robot = robotEn(x, y, z - large - 14, [x, z], false)
         const siens = groupe(robot, numero)
         const places = siens.map((lui) => [lui.x, lui.z])
         robot.jouer(3)

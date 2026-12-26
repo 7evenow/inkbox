@@ -1,6 +1,6 @@
 import { angleCourt, melanger } from '../commun/maths'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
-import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/adversaires/mannequin'
+import { type EtatDeMannequin, type Humeur, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/adversaires/mannequin'
 import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
@@ -59,6 +59,11 @@ export interface VueDeMannequin {
   enPlace: boolean
   /** Coupé en deux : vers où part sa première moitié. */
   coupe: Mannequin['coupe']
+  /** De la bande : ce qu'il fait debout, depuis quand, et à quelle vitesse il va devant lui et vers sa gauche, en m/s. */
+  humeur: Humeur
+  depuisHumeur: number
+  avance: number
+  cote: number
 }
 
 /** Un mannequin au pas d'avant. */
@@ -182,7 +187,7 @@ export class Vue {
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: Avant, part: number): VueDeMannequin {
-    const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe } = mannequin
+    const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe, humeur, depuisHumeur, vx, vz, cap } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       ...entreDeux(avant, mannequin, part),
@@ -190,7 +195,9 @@ export class Vue {
       jambes: jambes && entreDeux(avant.jambes ?? jambes, jambes, part),
       // Un nouveau geste vient de commencer : il ne vient pas de l'ancien.
       placeDuGeste: depuis < avant.depuis ? placeDuGeste : melanger(avant.placeDuGeste, placeDuGeste, part),
-      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe },
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe, humeur, depuisHumeur },
+      avance: vx * Math.sin(cap) + vz * Math.cos(cap),
+      cote: vx * Math.cos(cap) - vz * Math.sin(cap),
     }
   }
 
