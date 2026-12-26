@@ -1,5 +1,5 @@
 import { angleCourt, hasard } from '../../commun/maths'
-import { DEGATS, DEGATS_D_ENCRE, PORTEE, PREPARE, REPOUSSE } from '../ennemis/armes'
+import { DEGATS, DEGATS_D_ENCRE, PLUS_FORT, PLUS_LONG, PORTEE, PREPARE, REPOUSSE } from '../ennemis/armes'
 import type { Jeu } from '../jeu'
 import { libre } from './adversaires'
 import type { Mannequin } from './mannequin'
@@ -24,6 +24,17 @@ const DECALE = 0.55
 const REMIS = 0.9
 /** Esquiver sert dans un combat : quelqu'un debout, à cette distance. */
 const AUTOUR = 6.5
+
+/** La caméra est à peu près à cette distance derrière lui, en mètres, et voit jusqu'à cet angle de chaque côté, en radians. */
+const [RECUL, CHAMP] = [4.5, 0.65]
+
+/** Ceux que le joueur voit, s'il y en a : leur aura le prévient. Un coup qui vient de derrière la caméra serait injuste. */
+function plutotEnVue({ corps, ordres: { regard } }: Jeu, eux: readonly Mannequin[]): readonly Mannequin[] {
+  if (regard === null) return eux
+  const [ox, oz] = [corps.x - Math.sin(regard) * RECUL, corps.z - Math.cos(regard) * RECUL]
+  const vus = eux.filter(({ x, z }) => Math.abs(angleCourt(Math.atan2(x - ox, z - oz) - regard)) < CHAMP)
+  return vus.length > 0 ? vus : eux
+}
 
 /** Qui l'attaque, et quand. Un seul à la fois, ou deux de la même bande l'un après l'autre. Les mannequins d'encre n'attaquent jamais avant qu'il n'ait frappé le premier ; ceux de la bande, dès qu'ils le voient. */
 export class Menace {
@@ -117,14 +128,15 @@ export class Menace {
     if (prets.length === 0) return
     // Plutôt un autre que celui qu'il frappe.
     const autres = prets.filter((mannequin) => mannequin !== jeu.pouvoirs.cible)
-    const choix = autres.length > 0 ? autres : prets
+    const choix = plutotEnVue(jeu, autres.length > 0 ? autres : prets)
     const premier = choix[Math.floor(this.tirage() * choix.length)]!
     this.designer(jeu, premier)
     if (!premier.humain) return
     this.attente *= PRESSE[Math.min(prets.length, PRESSE.length) - 1]!
     const suivants = prets.filter((lui) => lui !== premier && lui.humain)
     if (suivants.length < 2 || this.tirage() * 100 >= jeu.reglages.adversaires.duo) return
-    const second = suivants[Math.floor(this.tirage() * suivants.length)]!
+    const enVue = plutotEnVue(jeu, suivants)
+    const second = enVue[Math.floor(this.tirage() * enVue.length)]!
     second.attaquer(premier.prepare + DECALE)
     this.attaquants.push(second)
     this.attente += DECALE
@@ -133,11 +145,11 @@ export class Menace {
   private designer(jeu: Jeu, attaquant: Mannequin): void {
     const { attaque, signe } = jeu.reglages.adversaires
     const { arme } = attaquant.depart
-    const prepare = signe * (arme ? PREPARE[arme] : 1)
+    const prepare = signe * (arme ? PREPARE[arme] : 1) * (attaquant.prochainImparable ? PLUS_LONG : 1)
     this.attaquant = attaquant
     attaquant.attaquer(prepare)
     this.attendre(attaque + prepare)
-    jeu.signaler({ nom: 'menace' })
+    jeu.signaler({ nom: 'menace', imparable: attaquant.imparable })
   }
 
   private porter(jeu: Jeu, attaquant: Mannequin): void {
@@ -149,10 +161,11 @@ export class Menace {
     // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
     if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
     this.attendre(Math.max(this.attente, arme ? SOUFFLE : REPIT))
-    if (jeu.pouvoirs.pare(jeu, dx, dz)) return
+    const { imparable } = attaquant
+    if (!imparable && jeu.pouvoirs.pare(jeu, dx, dz)) return
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
-    jeu.vie.perdre(((arme ? DEGATS[arme] : DEGATS_D_ENCRE) * jeu.reglages.adversaires.degats) / 100)
-    jeu.pouvoirs.encaisser(jeu, dx, dz, arme ? REPOUSSE[arme] : 1)
+    jeu.vie.perdre(((arme ? DEGATS[arme] : DEGATS_D_ENCRE) * (imparable ? PLUS_FORT : 1) * jeu.reglages.adversaires.degats) / 100)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, (arme ? REPOUSSE[arme] : 1) * (imparable ? PLUS_FORT : 1))
     if (jeu.vie.aTerre === null) return
     jeu.signaler({ nom: 'à terre' })
     this.renoncer()

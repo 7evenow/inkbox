@@ -263,7 +263,8 @@
   /* Sa barre de finisher : un trait d'encre, en haut à gauche. Pleine, elle jaunit et dit quoi presser. */
   #finisher {
     position: absolute;
-    top: max(20px, env(safe-area-inset-top));
+    /* Sous la barre de vie. */
+    top: calc(max(20px, env(safe-area-inset-top)) + 34px);
     left: calc(var(--bord) + 6px);
     display: flex;
     align-items: center;

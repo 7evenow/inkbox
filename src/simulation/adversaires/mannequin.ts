@@ -2,7 +2,7 @@ import { angleCourt, borner, enRadians } from '../../commun/maths'
 import type { Mannequin as SaPlace } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Mur, Terrain } from '../terrain'
-import { PORTEE } from '../ennemis/armes'
+import { IMPARABLES, PORTEE } from '../ennemis/armes'
 import { A_DECOUVERT, cout, estUneFin, VIE } from '../ennemis/vie'
 import type { Effet, Reaction, Vol } from './effets'
 
@@ -121,6 +121,11 @@ export interface Placement {
   roulis: number
 }
 
+function frappeFort(arme: SaPlace['arme'], attaque: number): boolean {
+  const lequel = arme && IMPARABLES[arme]
+  return lequel !== undefined && attaque % lequel.sur === lequel.rang
+}
+
 /** Un adversaire : un mannequin d'encre, ou quelqu'un de la bande s'il a une arme. Il encaisse, vole, tombe, puis revient à sa place. Provoqué, il se défend : `Menace` décide quand, et `Bande` ce que font ses membres entre deux coups. */
 export class Mannequin {
   x = 0
@@ -146,6 +151,16 @@ export class Mannequin {
   depuisReleve = Infinity
   /** Laquelle de ses attaques il donne : chacune son tour. */
   attaque = 0
+  /** Le coup qu'il donne ne s'arrête pas : il faut l'esquiver. */
+  get imparable(): boolean {
+    return this.etat === 'attaque' && frappeFort(this.depart.arme, this.attaque)
+  }
+
+  /** Et le prochain ? */
+  get prochainImparable(): boolean {
+    return frappeFort(this.depart.arme, this.attaque + 1)
+  }
+
   /** Temps depuis qu'un coup le fait tourner sur lui-même. */
   depuisTour = Infinity
   /** Ses pieds, ou son dos, touchent le sol. */

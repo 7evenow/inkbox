@@ -246,6 +246,10 @@ export class Premier extends Pouvoirs {
     return this.liquide || (jeu.mouvement === 'coup' && this.combat.frappe.coup.flaque === 'plonge') || this.enScene
   }
 
+  override get parfaite(): number {
+    return this.reglages.combat.parfaite
+  }
+
   override pare(jeu: Jeu, dx: number, dz: number): boolean {
     if (jeu.mouvement !== 'garde') return false
     arreter(jeu, dx, dz)

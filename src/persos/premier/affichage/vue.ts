@@ -66,8 +66,6 @@ export class VueDuPremier extends Vue {
   placeDuContre = 1
   /** Ce avec quoi il se couvre, et le temps depuis le dernier coup arrêté. */
   garde: Readonly<Garde> = sansGarde()
-  /** Quelqu'un va le frapper, et c'est le moment : pressé là, il dévie le coup, ou l'esquive au dernier moment. */
-  maintenant = false
   /** Le rail d'encre qu'il trace, tant qu'il glisse dessus. */
   rail: Readonly<Rail> = sansRail()
   /** Le finisher qu'il joue : son horloge, en secondes, et le sol où il a commencé. De combien le perso y penche, en avant et à sa gauche, en radians. */
@@ -121,14 +119,13 @@ export class VueDuPremier extends Vue {
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ corps, adversaires: { mannequins }, pouvoirs: { combat: { frappe, prise, esquive, contre, garde, formes, ondes, flaque, finisher: { duo } }, reglages } }: Jeu, part: number): void {
+  private suivreLeCombat({ corps, adversaires: { mannequins }, pouvoirs: { combat: { frappe, prise, esquive, contre, garde, formes, ondes, flaque, finisher: { duo } } } }: Jeu, part: number): void {
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive
     this.placeDEsquive = melanger(esquive === this.avantEsquive ? this.avantPlaceDEsquive : 0, esquive.place, part)
     this.contre = contre
     this.placeDuContre = melanger(contre === this.avantContre ? this.avantPlaceDuContre : 0, contre.place, part)
     this.garde = garde
-    this.maintenant = this.menace !== null && this.menace.reste <= reglages.combat.parfaite
     this.forme = formes.actuelle
     this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
     this.flaque = flaque
