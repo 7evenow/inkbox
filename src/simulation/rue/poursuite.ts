@@ -1,15 +1,18 @@
 import { hasard } from '../../commun/maths'
+import type { Corps } from '../corps'
 import type { Jeu } from '../jeu'
 import { cache } from './cachette'
 import { bandeDe, equipe } from './equipe'
 import { ecart, type Incident, type Point } from './incident'
-import type { Modele } from './modeles'
+import { type Modele, MODELES } from './modeles'
 import type { Voiture, Voitures } from './voitures'
 
 /** Elle déboule entre ces distances de lui, en mètres. */
 const [PRES, LOIN] = [24, 85]
 /** Il faut tenir ce temps dessus pour que le conducteur panique, en secondes. Un atterrissage lourd compte pour une part de plus. */
 const [TIENT, LOURD, CHOC] = [2.4, 0.9, 9]
+/** En l'air si près d'elle, il est attiré vers son toit ; dessus, il s'agrippe. En mètres, à quelle hauteur, et avec quelle force, par seconde. */
+const [ATTIRE, HAUT, VERS_ELLE, AGRIPPE] = [3.3, 4.5, 6, 11]
 /** Au bout de ce temps, s'il est à cette distance, elle est semée. Et à celle-là, de toute façon. En secondes et en mètres. */
 const [SEMEE, AVANCE, PERDUE] = [75, 45, 175]
 /** Prise dans les autres voitures aussi longtemps, ils l'abandonnent. En secondes. */
@@ -49,7 +52,7 @@ export class Poursuite implements Incident {
   }
 
   oublier(): void {
-    if (this.voiture) this.voiture.fuite = null
+    if (this.voiture?.fuite) this.voitures.rendre(this.voiture)
     this.voiture = null
   }
 
@@ -69,7 +72,12 @@ export class Poursuite implements Incident {
     this.depuis += dt
     this.crisse -= dt
     if (this.sortis) return this.finir(jeu)
-    const fuite = voiture.fuite!
+    const { fuite } = voiture
+    // Elle s'est engouffrée sous un porche : elle est loin.
+    if (!fuite) {
+      this.oublier()
+      return false
+    }
     if (fuite.arretee) {
       if (voiture.vitesse < 0.05) this.sortir(jeu)
       return true
@@ -80,7 +88,9 @@ export class Poursuite implements Incident {
       return false
     }
     if (Math.abs(voiture.travers) > 0.2) this.crisser(jeu)
-    if (this.voitures.porte(voiture, corps)) {
+    const dessus = this.voitures.porte(voiture, corps)
+    this.accrocher(corps, dessus, dt)
+    if (dessus) {
       const avant = this.tenue
       this.tenue += (dt + (jeu.vientDeSeRecevoir && jeu.choc > CHOC ? LOURD : 0)) / TIENT
       // Elle tressaute sous lui, de plus en plus.
@@ -92,6 +102,20 @@ export class Poursuite implements Incident {
       this.crisser(jeu)
     }
     return true
+  }
+
+  /** Le joueur n'a pas à viser le toit d'une voiture lancée, ni à lutter pour y rester : il lui suffit de sauter près d'elle. Un autre saut le libère. */
+  private accrocher(corps: Corps, dessus: boolean, dt: number): void {
+    const { x, z, cap, modele } = this.voiture!
+    const { recul, capot } = MODELES[modele]
+    const [ex, ez] = [x - Math.sin(cap) * recul - corps.x, z - Math.cos(cap) * recul - corps.z]
+    if (!dessus && (corps.auSol || corps.y < capot - 0.1 || corps.y > HAUT || Math.hypot(ex, ez) > ATTIRE)) return
+    const part = 1 - Math.exp(-VERS_ELLE * dt)
+    corps.x += ex * part
+    corps.z += ez * part
+    if (!dessus) return
+    corps.vx *= Math.exp(-AGRIPPE * dt)
+    corps.vz *= Math.exp(-AGRIPPE * dt)
   }
 
   /** Les portières s'ouvrent. Ils s'en prennent à lui, ou détalent s'il ne sait pas se battre. */
