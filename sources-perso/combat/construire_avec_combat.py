@@ -3,7 +3,7 @@
 Usage : python construire_avec_combat.py DOSSIER_DE_SORTIE
 
 Les autres modules sont dans le dossier du dessus, et dans ses dossiers « parkour » et « pouvoirs ».
-Le résultat (perso.glb) est ensuite allégé pour le jeu : npm run alleger-perso -- chemin/vers/perso.glb
+Le résultat (perso.glb) est ensuite allégé pour le jeu : npm run decouper-premier -- chemin/vers/perso.glb
 """
 import sys
 from pathlib import Path

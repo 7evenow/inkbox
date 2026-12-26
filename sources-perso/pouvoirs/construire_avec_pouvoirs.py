@@ -3,7 +3,7 @@
 Usage : python construire_avec_pouvoirs.py DOSSIER_DE_SORTIE
 
 Les autres modules sont à côté, dans le dossier du dessus, ou dans son dossier « parkour ».
-Le résultat (perso.glb) est ensuite allégé pour le jeu : npm run alleger-perso -- chemin/vers/perso.glb
+Le résultat (perso.glb) est ensuite allégé pour le jeu : npm run decouper-premier -- chemin/vers/perso.glb
 """
 import sys
 from pathlib import Path
