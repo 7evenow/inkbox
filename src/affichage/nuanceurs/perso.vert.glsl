@@ -17,6 +17,7 @@ out vec3 vVersOeil;
 flat out int vMatiere;
 flat out float vNumero;
 out vec4 vMembre;
+flat out float vLequel;  // 0 : son bras gauche, 1 : le droit, 2 : une jambe, 3 : le reste. Le même pour tout un triangle : à l'épaule, entre deux, rien ne se troue
 out vec2 vMeche;
 
 void main() {
@@ -36,6 +37,7 @@ void main() {
   vMatiere = int(matiere);
   vNumero = numero;
   vMembre = membre;
+  vLequel = min(floor((membre.w + 5.) / 10.), 3.);
   vMeche = meche;
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.);
   if (uDecolle > 0.) {

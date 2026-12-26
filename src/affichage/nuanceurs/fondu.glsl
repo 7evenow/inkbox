@@ -29,6 +29,7 @@ float filet(vec3 p) {
 }
 
 in vec4 vMembre;
+flat in float vLequel;
 uniform vec2 uSansBras;  // jusqu'où chaque bras a laissé place à une forme d'encre, en mètres depuis le poignet : le gauche, le droit
 uniform float uSol;  // sous ses jambes éclatées, rien ne se voit
 uniform vec4 uCoupe;  // coupé en deux : le plan de la coupe, tourné vers la moitié qui se voit. Tout à zéro : entier
@@ -36,7 +37,7 @@ uniform vec4 uCoupe;  // coupé en deux : le plan de la coupe, tourné vers la m
 /** Troue ce qui a déjà disparu. */
 void fondre(vec3 p) {
   if (p.y < uSol || dot(p, uCoupe.xyz) < uCoupe.w) discard;
-  if (vMembre.w < 15. && (vMembre.w > 5. ? vMembre.w - 10. < uSansBras.y : vMembre.w < uSansBras.x)) discard;
+  if (vLequel < 1.5 && vMembre.w - 10. * vLequel < (vLequel > .5 ? uSansBras.y : uSansBras.x)) discard;
   if (uVide > 0. && filet(p) < uVide * 1.02) discard;
 }
 
@@ -52,10 +53,9 @@ uniform float uCoule;   // le temps, pour qu'elle vive
 
 /** L'encre de son pouvoir couvre sa main et grimpe sur sa manche, ou couvre ses jambes, par langues. */
 bool sousLEncre() {
-  if (vMembre.w > 50.) return false;
-  bool jambe = vMembre.w > 15., droit = !jambe && vMembre.w > 5.;
-  float monte = jambe ? uJambes : droit ? uManche.y : uManche.x;
+  if (vLequel > 2.5) return false;
+  float monte = vLequel > 1.5 ? uJambes : vLequel > .5 ? uManche.y : uManche.x;
   vec3 p = vMembre.xyz * vec3(26., 5., 26.) + vec3(0., -uCoule * .9, 0.);
   float langue = filetFixe(p) * .13 + filetFixe(p * 2.3 + 5.) * .045;
-  return vMembre.w - (jambe ? 20. : droit ? 10. : 0.) < monte - langue;
+  return vMembre.w - 10. * vLequel < monte - langue;
 }

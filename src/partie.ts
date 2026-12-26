@@ -1,3 +1,4 @@
+import type { Brins } from './affichage/brins'
 import { Camera } from './affichage/camera'
 import { CordeDEncre } from './affichage/corde'
 import { EffetDesCoups } from './affichage/coups'
@@ -21,6 +22,7 @@ import { RailDEncre } from './affichage/rail'
 import { Rendu } from './affichage/rendu'
 import { MiseEnScene } from './affichage/scenes'
 import { Signe } from './affichage/signe'
+import { souplesse } from './affichage/souplesse'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { palier } from './commun/maths'
@@ -56,6 +58,7 @@ export class Partie {
   readonly signe: Signe
   readonly encreAuSol: EncreAuSol
   readonly possession: Possession
+  private readonly souplesse: Brins
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
   readonly grace = new CoupDeGrace()
@@ -95,6 +98,7 @@ export class Partie {
     this.signe = new Signe(this.rendu, perso)
     this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
     this.possession = new Possession(perso, this.gouttes)
+    this.souplesse = souplesse(perso)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -105,7 +109,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, souplesse, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
     grace.avancer(reglages, camera, dt)
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
@@ -180,6 +184,8 @@ export class Partie {
     signe.avancer(vue, camera.oeil, dtJeu)
     encreAuSol.avancer(vue, dtJeu)
     possession.avancer(vue, dtJeu)
+    if (perso.tenue.qui === 'deuxieme') souplesse.avancer(dtJeu)
+    else souplesse.oublier()
     manches.avancer(dtJeu)
     if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {

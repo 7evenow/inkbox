@@ -1,8 +1,10 @@
 import './visionneuse.css'
 import * as THREE from 'three'
 import { borner } from '../../src/commun/maths'
+import type { Brins } from '../../src/affichage/brins'
 import { Perso, type Qui } from '../../src/affichage/perso'
 import { Rendu } from '../../src/affichage/rendu'
+import { souplesse } from '../../src/affichage/souplesse'
 import { reglagesDeDepart } from '../../src/reglages'
 import type { Ville } from '../../src/ville/elements'
 
@@ -60,6 +62,8 @@ class Loge {
   private readonly oeil = new THREE.PerspectiveCamera(OUVERTURE, 1, 0.1, 300)
   private readonly mixeur: THREE.AnimationMixer
   private action: THREE.AnimationAction | null = null
+  /** Ce qui ballotte quand il bouge. */
+  private readonly souple: Brins | null
 
   constructor(
     readonly cadre: HTMLElement,
@@ -68,6 +72,7 @@ class Loge {
     private readonly rendu: Rendu,
   ) {
     this.mixeur = new THREE.AnimationMixer(perso.modele)
+    this.souple = perso.tenue.qui === 'deuxieme' ? souplesse(perso) : null
   }
 
   static async ouvrir(cadre: HTMLElement): Promise<Loge> {
@@ -94,7 +99,9 @@ class Loge {
   dessiner(dt: number, temps: number): void {
     if (this.cadre.hidden) return
     if (this.action) this.mixeur.update(dt)
+    if (!this.action) this.souple?.oublier()
     this.perso.place.updateMatrixWorld(true)
+    if (this.action) this.souple?.avancer(dt)
     const { oeil } = this
     const { tour, hausse, haut, cote } = regard
     // Un écran étroit recule jusqu'à le voir en entier.

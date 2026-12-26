@@ -350,6 +350,15 @@ def tige():
     return tube([rabat(28, 798, 700, 6), rabat(35.6, 805, 694, 2)] + dehors), tube([dehors[-1]] + dedans, (False, True))
 
 
+def plante(bord, large=7):
+    """Le dessous de la semelle, tendu d'un bord à l'autre, du talon à la pointe : il plie avec ses orteils."""
+    n = len(bord)
+    t = np.linspace(0, 1, large)[:, None]
+    rangs = [bord[k % n] * (1 - t) + bord[(n // 2 - k) % n] * t for k in range(3 * n // 4, 5 * n // 4 + 1)]
+    f = [(k * large + j, k * large + j + 1, (k + 1) * large + j + 1, (k + 1) * large + j) for k in range(len(rangs) - 1) for j in range(large - 1)]
+    return np.concatenate(rangs), f
+
+
 LARGEUR = PchipInterpolator([692, 697, 712, 740, 775, 810, 840, 862, 873, 879], [16, 29, 37, 38, 41, 45.6, 46, 38, 26, 10])
 
 
@@ -378,17 +387,17 @@ def pied(piece):
     def tranche(y, gros, rentre=0):
         return np.stack([AXE_PIED + cote * (1 - rentre / 40) + np.sign(cote) * gros * np.minimum(1, np.abs(c) * 3), 786 + (d - 786) * (1 - rentre / 93) + gros * s, y], -1)
     h, l = dessus(np.clip(d, 692, 880)), dessous(np.clip(d, 692, 880))
-    rangs = [tranche(l - 1, 0, 12), tranche(l, 0, 3.4), tranche(l - 2.6, 0, .6), tranche(l * .7 + h * .3, 1), tranche(l * .35 + h * .65, 1), tranche(h + 1.6, .4), tranche(h, 0, 1.4), tranche(h + 1, 0, 7)]
-    semelle = tube(rangs, (True, True))
-    piece("Semelles2", double(semelle), "Orange", "pieds", angle=50)
-    e = Etoffe(np.array(rangs[1:7]))
+    rangs = [tranche(l, 0, .8), tranche(l * .7 + h * .3, 1), tranche(l * .35 + h * .65, 1), tranche(h + 1.6, .4), tranche(h, 0, 1.4), tranche(h + 1, 0, 7)]
+    semelle = fusion(tube(rangs), plante(rangs[0]))
+    piece("Semelles2", double(semelle), "Orange", "pieds", angle=50, souder=True)
+    e = Etoffe(np.array(rangs[:5]))
     menthes, noirs = [], []
     for deg in (28, 52, 74, 106, 128, 152):          # autour de la pointe
         q = deg / 360
-        menthes.append(e.ruban([(q, .12), (q, .9)], 3.6, 1.3))
+        menthes.append(e.ruban([(q, .06), (q, .88)], 3.6, 1.3))
     for deg in (6, 174, 246, 270, 294):
         q = deg / 360
-        noirs.append(e.ruban([(q, .12), (q, .9)], 1.8, 1.3))
+        noirs.append(e.ruban([(q, .02), (q, .88)], 1.8, 1.3))
     piece("Dessin2_semelles_menthe", double(fusion(*menthes)), "Menthe", "pieds", dessin=True)
     piece("Dessin2_semelles", double(fusion(*noirs)), "OrangeOmbre", "pieds", dessin=True)
 
@@ -417,16 +426,16 @@ def tout(piece):
     piece("Short2", double(s), "Charbon", "short2", angle=70, souder=True)
     orner_le_short(piece, s, jambe)
     piece("Cuisses2", double(cuisse()), "PeauBrune", "cuisse2", angle=80)
-    G, no, p = pan()
-    piece("Pans2", double(p), "Orange", "pans", angle=50)
-    piece("Dessin2_pans_bord", double(fusion(bande_du_pan(G, no, 570, 550, 10.6), bande_du_pan(G, no, 631, 602, 10.6))), "Trait", "pans", dessin=True)
-    piece("Dessin2_pans", double(fusion(bande_du_pan(G, no, 570, 550, 6.8), bande_du_pan(G, no, 631, 602, 6.8))), "Menthe", "pans", dessin=True)
     e, dehors, revers = pantalon()
     j = tube(dehors)
     piece("Pantalon2", double(j), "Charbon", "pantalon2", angle=70)
     piece("Dedans_pantalon2", double(tube([dehors[0]] + revers)), "CharbonOmbre", "pantalon2", angle=70)
     orner_le_pantalon(piece, Etoffe(e))
     piece("Languettes2", double(languette()), "Menthe", "pantalon2", angle=50)
+    G, no, p = pan()
+    piece("Pans2", double(p), "Orange", "pans", angle=50)
+    piece("Dessin2_pans_bord", double(fusion(bande_du_pan(G, no, 570, 550, 10.6), bande_du_pan(G, no, 631, 602, 10.6))), "Trait", "pans3", dessin=True)
+    piece("Dessin2_pans", double(fusion(bande_du_pan(G, no, 570, 550, 6.8), bande_du_pan(G, no, 631, 602, 6.8))), "Menthe", "pans3", dessin=True)
     a, b = chaussette()
     piece("Chevilles2", double(a), "Orange", "bas2", angle=60)
     piece("Chaussettes2", double(b), "Nuit", "bas2", angle=60)

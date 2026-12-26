@@ -5,7 +5,8 @@ from outils import degre
 from mesures import face
 
 X = lambda s, x: 310 + s * (x - 310)
-OS = {}
+# le bas de sa veste, devant et dans le dos : chacun s'écarte d'elle de son côté
+OS = {"ourlet.devant": ("torse", (310, 790, 330), (310, 812, 437)), "ourlet.dos": ("torse", (310, 712, 330), (310, 694, 437))}
 for cote, s, macaron in (("G", 1, face((375, 134))), ("D", -1, face((222.5, 126.5)))):
     mx, my = macaron
     OS |= {f"macaron.{cote}": ("tete", (X(s, 366), 718, my + 6), (float(mx), 697, float(my))),
@@ -16,7 +17,7 @@ for cote, s, macaron in (("G", 1, face((375, 134))), ("D", -1, face((222.5, 126.
            f"lien.{cote}": ("torse", (X(s, 353), 828, 313), (X(s, 353), 832, 349))}
 
 # Un dessin reprend les poids de la pièce sur laquelle il est posé.
-SUPPORTS = {"veste2": ["Veste2"], "col3": ["Col2"], "bras2": ["Brassards2"], "short3": ["Short2"], "pantalon3": ["Pantalon2"]}
+SUPPORTS = {"veste2": ["Veste2"], "col3": ["Col2"], "bras2": ["Brassards2"], "short3": ["Short2"], "pantalon3": ["Pantalon2"], "pans3": ["Pans2"]}
 
 
 def poids(groupe, p, commun, anciens):
@@ -33,7 +34,8 @@ def poids(groupe, p, commun, anciens):
         n = degre(y, 150, 262)
         ar = n * degre(az, 100, 145) * .8
         co = n * degre(az, 35, 70) * degre(az, 145, 100) * .6
-        return {"tete": 1 - ar - co, "arriere": ar, "cote.G": co * (x > 310), "cote.D": co * (x <= 310)}
+        pose = degre(y, 212, 252) * degre(az, 80, 108) * .85             # celles qui touchent le col y restent, au lieu d'y entrer
+        return {"tete": (1 - ar - co) * (1 - pose), "arriere": ar * (1 - pose), "cote.G": co * (1 - pose) * (x > 310), "cote.D": co * (1 - pose) * (x <= 310), "torse": pose}
     if nom == "tete2":                                  # le bas du cou reste dans le col
         t = degre(y, 288, 256)
         return {"tete": t, "torse": 1 - t}
@@ -44,6 +46,15 @@ def poids(groupe, p, commun, anciens):
     if nom == "flammes":
         a, b = (np.array(OS[f"macaron.{cote}"][2], float), None)
         return part({f"macaron.{cote}": un}, f"flamme.{cote}", degre(np.hypot(x - a[0], y - a[2]), 26, 84))
+    if nom == "veste":                                  # d'un seul tissu : du buste au bras, sans cassure
+        from veste import part_du_bras
+        q = part_du_bras(p)
+        buste_, bras_ = (poids(g, p, commun, anciens) for g in ("torse2", "manche2"))
+        w = {o: buste_.get(o, 0) * (1 - q) + bras_.get(o, 0) * q for o in {*buste_, *bras_}}
+        libre, devant = w["torse"] * degre(y, 338, 437) * (1 - q), degre(d, 722, 806)
+        return w | {"torse": w["torse"] - libre, "ourlet.devant": libre * devant, "ourlet.dos": libre * (1 - devant)}
+    if nom == "doublure":                               # elle suit la veste où qu'elle aille
+        return commun.poids_du_support(["Veste2"], p)
     if nom in ("torse2", "col2"):                       # le tronc plie ; aux épaules, le tissu suit un peu le bras qui se lève
         w = anciens("torse", p) if nom == "torse2" else {"torse": un}
         if nom == "col2":
@@ -65,11 +76,10 @@ def poids(groupe, p, commun, anciens):
             q, libre = w[f"mollet.{c}"] * degre(y, 850, 920) * .9, degre(y, 610, 700)
             return {"bassin": w["bassin"], f"cuisse.{c}": w[f"cuisse.{c}"] * (1 - libre), f"toile1.{c}": w[f"cuisse.{c}"] * libre, f"toile2.{c}": w[f"mollet.{c}"] - q, f"bas.{c}": q}
         return commun.deux_cotes(p, jambe, 0 * un)
-    if nom == "pans":                                   # cousu à la ceinture, il tombe le long de la cuisse
-        def pan(c):
-            a, b = degre(y, 520, 556), degre(y, 596, 646)
-            return {"bassin": 1 - a, f"pan1.{c}": a * (1 - b), f"pan2.{c}": a * b}
-        return commun.deux_cotes(p, pan, 0 * un)
+    if nom == "pans":                                   # posé sur le pantalon, il le suit partout ; ses pointes, elles, flottent
+        w = commun.poids_du_support(["Pantalon2"], p)
+        q, bas = degre(y, 536, 640) * .8, degre(y, 596, 650)
+        return {k: v * (1 - q) for k, v in w.items()} | {f"pan{n}.{c}": q * t * ((x > 310) == (c == "G")) for c in "GD" for n, t in ((1, 1 - bas), (2, bas))}
     if nom == "bas2":
         return commun.deux_cotes(p, lambda c: {f"mollet.{c}": 1 - degre(y, 890, 925), f"pied.{c}": degre(y, 890, 925)}, 0 * un)
     if nom == "tige2":
@@ -82,12 +92,14 @@ def poids(groupe, p, commun, anciens):
             a, z = np.array(commun.OS[f"bras.{c}"][1], float), np.array(commun.OS[f"bras.{c}"][2], float)
             k = (p - a) @ (z - a) / ((z - a) @ (z - a))     # où on en est le long du bras : 0 à l'épaule, 1 au coude
             haut_ = {f"epaule.{c}": 1 - degre(k, -.25, .25), f"bras.{c}": degre(k, -.25, .25)}
+            if nom in ("manche2", "cloche2"):               # la racine de la manche tient au buste ; sous le bras, le tissu reste un peu en arrière, et se tend
+                t = np.maximum(degre(ecart, 82, 56), .38 * degre(ecart, 114, 80) * degre(y, 318, 338))
+                haut_ = {o: v * (1 - t) for o, v in haut_.items()} | {"torse": t}
             if nom == "manche2":
-                t = degre(ecart, 82, 56)                    # la racine de la manche tient au buste
-                return {o: v * (1 - t) for o, v in haut_.items()} | {"torse": t}
-            if nom == "cloche2":                            # son bord suit à moitié l'avant-bras, et ballotte
-                q = degre(k, .62, 1.2)
-                return {o: v * (1 - q * .8) for o, v in haut_.items()} | {f"cloche.{c}": q * .4, f"avantbras.{c}": q * .4}
+                return haut_
+            if nom == "cloche2":                            # son bord suit à moitié l'avant-bras, et ballotte ; devant, l'avant-bras plié le pousse
+                q, pousse = degre(k, .62, 1.2), degre(d, 690, 748)
+                return {o: v * (1 - q * (.8 + .1 * pousse)) for o, v in haut_.items()} | {f"cloche.{c}": q * (.4 - .3 * pousse), f"avantbras.{c}": q * (.4 + .4 * pousse)}
             if nom == "manchette":
                 t = degre((p - np.array([505, 0, 520]) * (1, 0, 1)) @ np.array([.393, 0, .9195]), 4, 44) * .3 if c == "G" else degre((p - np.array([115, 0, 520])) @ np.array([-.393, 0, .9195]), 4, 44) * .3
                 return {f"avantbras.{c}": 1 - t, f"main.{c}": t}

@@ -3,7 +3,9 @@ import math
 
 import numpy as np
 from outils import courbe, disque, double, fusion, poser, trait
-from shapely.geometry import LineString, Polygon
+from scipy.interpolate import PchipInterpolator
+from scipy.spatial import Delaunay, cKDTree
+from shapely.geometry import LineString, Point, Polygon
 
 import construire_corps as corps
 from construire_corps import superellipse, sym
@@ -33,18 +35,82 @@ def col_du_maillot():
 
 
 OURLET = sym(100.4, 437, 856.6, 429, 672, 444)
+HAUT_BRASSARD, BAS_BRASSARD = (436.6, 312.4, 387, 333, 768, 320, 682, 319), (467, 358, 395.6, 394, 765, 371, 658.6, 368)
+
+
+VESTE = [sym(40, 288, 800, 300, 712, 290), sym(56, 297, 808, 306, 697, 296), sym(66, 309, 816.6, 314, 687, 304), sym(72, 324, 823, 326, 681, 318), sym(75.4, 340, 831, 342, 678.4, 338), sym(79.4, 366, 839, 366, 676.4, 366),
+         sym(84, 392, 846.6, 392, 674.4, 394), sym(91, 417, 852.6, 412, 673, 423), OURLET]
+COUPE = PchipInterpolator(np.arange(len(VESTE)), np.array(VESTE, float), axis=0)
+HAUTEURS = np.linspace(0, len(VESTE) - 1, 400)
+AU_COTE = COUPE(HAUTEURS)[:, 1]                    # la hauteur de chaque rang, sur le côté
+CARRE = 1.35                                       # un degré autour d'elle, en pixels
+PART_DU_BRAS = []                                  # rempli par veste(), lu par part_du_bras()
+
+
+def sur_la_veste(p):
+    """Un point du patron : l'angle autour d'elle (0 : le côté, 90 : devant), et la hauteur de son rang, lue sur le côté."""
+    p = np.atleast_2d(np.asarray(p, float))
+    return np.array([anneau(COUPE(np.interp(y, AU_COTE, HAUTEURS)), np.array([math.radians(a)]), 2.6)[0] for a, y in p])
+
+
+def emmanchure(phi):
+    """Le bord du trou où passe son bras, dans le patron. 0 : en haut, 90° : devant, comme sur les anneaux de sa manche."""
+    c = np.cos(phi)
+    return np.stack([-5 + 51 * np.sin(phi), 316 - np.where(c > 0, 18, 15) * c], -1)
+
+
+def suit_le_bras(p, trou):
+    """De combien le corps de la veste suit le bras, autour du trou. Sous l'aisselle, bien plus bas qu'ailleurs : quand le bras se lève, le tissu monte avec lui et se tend."""
+    a, y = p.T
+    autour = .35 * degre([trou.distance(Point(q)) for q in p * (CARRE, 1)], 30, 0)
+    return np.maximum(autour, .8 * degre(y, 408, 334) * degre(np.abs(a + 8), 66, 20))
 
 
 def veste():
-    """Coupée court, elle s'ouvre vers le bas. Son ourlet revient vers l'intérieur, doublé d'orange."""
-    cles = [sym(40, 287, 800, 300, 712, 290), sym(60, 294, 808, 306, 697, 296), sym(70, 304, 816.6, 314, 687, 304), sym(73, 320, 823, 326, 681, 318), sym(75.4, 340, 831, 342, 678.4, 338), sym(79.4, 366, 839, 366, 676.4, 366),
-            sym(84, 392, 846.6, 392, 674.4, 394), sym(91, 417, 852.6, 412, 673, 423), OURLET]
-    return [anneau(c, tour(64), 2.6) for c in lisse(cles, 36)]
+    """Coupée court, elle s'ouvre vers le bas. Le corps, l'épaule et le haut de la manche sont d'un seul tissu : rien ne les sépare. Rend la moitié gauche."""
+    phi = tour(48)
+    trou = emmanchure(phi)
+    metre = np.array([CARRE, 1])
+    rangs = np.interp(np.linspace(0, len(VESTE) - 1, 36), HAUTEURS, AU_COTE)
+    grille = np.array([(a, y) for y in rangs for a in np.linspace(-90, 90, 33)])
+    dehors = Polygon(trou * metre)
+    garde = np.array([not dehors.buffer(3.4).contains(Point(q)) for q in grille * metre])
+    p = np.vstack([trou, grille[garde]])
+    t = Delaunay(p * metre).simplices
+    t = t[[not dehors.contains(Point(q)) for q in (p * metre)[t].mean(1)]]
+    corps_ = sur_la_veste(p), [tuple(map(int, q)) for q in t]
+    PART_DU_BRAS[:] = [(corps_[0], suit_le_bras(p, dehors))]
+
+    # l'épaule part du bord du trou dans le sens du tissu, passe sous le col, et arrive au brassard dans le sens du bras
+    haut_, bas_ = anneau(HAUT_BRASSARD, phi, 2.2), anneau(BAS_BRASSARD, phi, 2.2)
+    depart = sur_la_veste(trou)
+    vers = np.array([-5, 316]) - trou
+    vers = vers * metre / np.linalg.norm(vers * metre, axis=1)[:, None] / metre
+    sens0 = sur_la_veste(trou + vers * .5) - depart
+    sens1 = bas_ - haut_
+    loin = np.linalg.norm(haut_ - depart, axis=1)[:, None]
+    sens0, sens1 = (q / np.linalg.norm(q, axis=1)[:, None] * loin * .9 for q in (sens0, sens1))
+    bosse = 21 * np.clip(np.cos(phi), 0, 1) ** 1.5
+    cap, au_bord = [], suit_le_bras(trou, dehors)
+    for u in np.linspace(0, 1, 12):
+        r = depart * (2 * u**3 - 3 * u**2 + 1) + sens0 * (u**3 - 2 * u**2 + u) + haut_ * (3 * u**2 - 2 * u**3) + sens1 * (u**3 - u**2)
+        r[:, 2] -= bosse * 6.75 * u * (1 - u) ** 2
+        cap.append(r)
+        PART_DU_BRAS.append((r, au_bord + (1 - au_bord) * degre(u, 0, 1)))
+    return corps_, tube(cap)
+
+
+def part_du_bras(p):
+    """De combien chaque point de la veste suit le bras plutôt que le buste, de 0 à 1 : rien sur le corps, tout au brassard."""
+    lieux, parts = (np.concatenate(q) for q in zip(*PART_DU_BRAS))
+    gauche = np.asarray(p, float).copy()
+    gauche[:, 0] = 310 + np.abs(gauche[:, 0] - 310)
+    return parts[cKDTree(lieux).query(gauche)[1]]
 
 
 def doublure():
-    cles = [OURLET, sym(99.2, 439, 854.6, 430.8, 673.4, 446), sym(96.8, 437, 852, 428.8, 676, 443.6), sym(88, 412, 844, 408, 683, 416), sym(76, 372, 832, 372, 690, 376)]
-    return [anneau(c, tour(64), 2.6) for c in cles]
+    cles = [sym(98.4, 434.4, 854.4, 426.4, 674.2, 441.4), sym(94, 428, 849.6, 420, 679, 435), sym(82, 411, 838, 406, 690, 416), sym(66, 392, 822, 390, 704, 394)]
+    return [anneau(c, tour(64), 2.6) for c in lisse(cles, 9)]
 
 
 # ------------------------------------------------------------------ le col
@@ -86,14 +152,6 @@ def col():
 
 
 # ------------------------------------------------------------------ les manches
-def epauliere():
-    cles = [(352, 292, 344, 344, 782, 316, 702, 312), (374, 284.6, 356, 346, 785, 318, 698, 311), (394, 287.6, 368, 344, 781, 317, 694, 312), (416, 298.6, 379, 339, 772, 317, 689, 315), (433, 313, 389.6, 335, 763, 323, 686, 321), (443, 331, 394, 354, 756, 342, 684, 338)]
-    return [anneau(c, tour(36), 2.2) for c in lisse(cles, 20)]
-
-
-HAUT_BRASSARD, BAS_BRASSARD = (436.6, 312.4, 387, 333, 768, 320, 682, 319), (467, 358, 395.6, 394, 765, 371, 658.6, 368)
-
-
 def brassard():
     a, b = np.array(HAUT_BRASSARD, float), np.array(BAS_BRASSARD, float)
     dehors = [a * (1 - t) + b * t for t in np.linspace(0, 1, 9)]
@@ -165,13 +223,12 @@ def boule(p, r, sens=(0, 1, 0), plat=.75):
 
 
 def tout(piece):
-    corps_v = veste()
-    v, m = tube(corps_v), maillot()
+    v, m = double(fusion(*veste())), maillot()
     bv, bm = bvh(v), bvh(m)
     piece("Maillot2", m, "Charbon", "torse2", angle=70)
     piece("Col_maillot2", col_du_maillot(), "Nuit", "cou", angle=70)
-    piece("Veste2", v, "Charbon", "torse2", angle=70)
-    piece("Doublure2", tube(doublure()), "Orange", "torse2", angle=70)
+    piece("Veste2", v, "Charbon", "veste", angle=70, souder=True)
+    piece("Doublure2", tube(doublure()), "Orange", "doublure", angle=70)
     dehors, creux, bord = col()
     c = tube(dehors + creux[:1])
     bc = bvh(c)
@@ -239,7 +296,6 @@ def tout(piece):
     b = brassard()
     eb = Etoffe(b)
     ouverte, revers = cloche()
-    piece("Manches2", double(tube(epauliere())), "Charbon", "manche2", angle=70, meme="Veste2")
     piece("Brassards2", double(bords_brassard(b)), "Orange", "manche2", angle=60)
     piece("Dessin2_brassards", double(fusion(eb.ruban([(k / 48, .47) for k in range(49)], 4.8, 1.2), *[eb.motif(coeur(6.6), (k + .5) / 8, .74, 1.4, 2.4) for k in range(8)])), "Menthe", "bras2", dessin=True)
     piece("Cloches2", double(tube(ouverte + revers[:1])), "Charbon", "cloche2", angle=70)
