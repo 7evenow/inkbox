@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { Sillage } from '../../../affichage/sillage'
-import type { Vue } from '../../../affichage/vue'
 import { palier } from '../../../commun/maths'
 import { PARFAITE, TRAVERSE } from '../simulation/combat/esquive'
 import type { Gouttes } from './gouttes'
+import type { VueDuPremier } from './vue'
 
 /** Un pas glissé laisse un seul trait clair derrière lui, entre ces deux moments, de cette largeur. Après un salto, il est plus large. */
 const TRAITS = { ordinaire: { de: 0.02, a: 0.7, large: 1.5 }, parfaite: { de: 0.5, a: 0.86, large: 1.9 } } as const
@@ -36,7 +36,7 @@ export class EffetDeLEsquive {
   }
 
   /** À appeler une fois sa pose choisie, après ce qui le fond déjà dans l'encre. */
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     const { mouvement, placeDEsquive: place, esquive: { parfaite } } = vue
     const esquive = mouvement === 'esquive'
     const { de, a, large } = TRAITS[parfaite ? 'parfaite' : 'ordinaire']
@@ -50,7 +50,7 @@ export class EffetDeLEsquive {
     this.avant = esquive ? place : 1
   }
 
-  private seFondre({ x, y, z, esquive: { lui } }: Vue, place: number): void {
+  private seFondre({ x, y, z, esquive: { lui } }: VueDuPremier, place: number): void {
     const { uVide, uSens } = uniformesFondu
     const fondu = palier(SE_FOND[0]!, SE_FOND[1]!, place) * palier(SE_REFAIT[1]!, SE_REFAIT[0]!, place)
     uVide.value = Math.max(uVide.value, fondu * MANQUE)

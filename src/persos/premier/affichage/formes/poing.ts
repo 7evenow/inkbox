@@ -1,13 +1,13 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../../affichage/perso'
 import type { Rendu } from '../../../../affichage/rendu'
-import type { Vue } from '../../../../affichage/vue'
 import { enRadians, lisser, melanger } from '../../../../commun/maths'
 import type { NomDeCoup } from '../../simulation/combat/coups'
 import { type Etape, lire } from '../../simulation/combat/partition'
 import type { Manches } from '../manches'
 import { Fibres } from './fibres'
 import { MainGeante } from './main-geante'
+import type { VueDuPremier } from '../vue'
 
 /** Son poing gauche, à chaque moment de ce finisher : la longueur de la main si elle était ouverte, puis celle du bras d'encre qui la porte au-delà du sien, en mètres, et vers où sa paume est tournée : 0 le sol, 90 le dehors, en degrés. Il gonfle par à-coups, et le bras se détend au moment de frapper. */
 const POINGS: Partial<Record<NomDeCoup, readonly Etape[]>> = {
@@ -48,7 +48,7 @@ export class Poing {
   }
 
   /** À appeler une fois sa pose choisie. */
-  avancer({ mouvement, frappe: { nom, place } }: Vue, dt: number): void {
+  avancer({ mouvement, frappe: { nom, place } }: VueDuPremier, dt: number): void {
     const etapes = mouvement === 'finisher' ? POINGS[nom] : undefined
     const [avant, long, tourne] = this.etat as [number, number, number]
     this.etat = etapes ? lire(etapes, place) : [lisser(avant, 0, RETRECIT, dt), long, tourne]

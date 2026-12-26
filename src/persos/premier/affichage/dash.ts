@@ -1,6 +1,5 @@
 import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Solide, Terrain } from '../../../simulation/terrain'
 import type { ReglagesDuPremier } from '../reglages'
@@ -9,6 +8,7 @@ import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
 import { Filets } from './filets'
 import type { Gouttes } from './gouttes'
 import { Mots, type Regard } from './mots'
+import type { VueDuPremier } from './vue'
 
 /** Il disparaît, et se reforme, en ce temps-là, en secondes. */
 const FONDU = 0.045
@@ -45,13 +45,13 @@ export class EffetDuDash {
     this.mots = new Mots(rendu)
   }
 
-  reagir(evenement: Evenement, vue: Vue, regard: Regard): void {
+  reagir(evenement: Evenement, vue: VueDuPremier, regard: Regard): void {
     if (evenement.nom === 'dash') this.partir(vue, regard)
     else if (evenement.nom === 'retour') this.effacer()
   }
 
   /** À appeler après avoir placé le perso : pendant qu'il disparaît, il reste là où il était. */
-  avancer(vue: Vue, reglages: ReglagesDuPremier, dt: number): void {
+  avancer(vue: VueDuPremier, reglages: ReglagesDuPremier, dt: number): void {
     const { trait } = vue
     this.depuis += dt
     this.apres += dt
@@ -72,7 +72,7 @@ export class EffetDuDash {
     this.mots.avancer(reglages.effets.mots, dt)
   }
 
-  private partir({ trait }: Vue, regard: Regard): void {
+  private partir({ trait }: VueDuPremier, regard: Regard): void {
     const { x, z, dx, dz, pente, longueur } = trait
     this.enCours = true
     this.depuis = 0
@@ -97,7 +97,7 @@ export class EffetDuDash {
     this.mots.crier(mx - cos * cote * MOT.cote, my, mz + sin * cote * MOT.cote, regard, cote)
   }
 
-  private arriver(vue: Vue): void {
+  private arriver(vue: VueDuPremier): void {
     this.enCours = false
     this.apres = 0
     const sol = this.terrain.sol(vue.x, vue.z, 0.2, vue.y + 0.3)?.hauteur ?? -Infinity

@@ -1,11 +1,11 @@
 import type { Camera } from '../../../affichage/camera'
 import { FormeVive } from '../../../affichage/forme-vive'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { hasard, melanger, palier } from '../../../commun/maths'
 import type { Matiere } from '../../../ville/elements'
 import type { Evenement } from '../simulation/evenements'
 import type { Gouttes } from './gouttes'
+import type { VueDuPremier } from './vue'
 
 /** Traits de vitesse par départ, et leur finesse : anneaux dans la longueur, points par anneau. */
 const TRAITS = 14
@@ -70,7 +70,7 @@ export class EffetDeLaPropulsion {
     })
   }
 
-  reagir(evenement: Evenement, { x, y, z, vx, vz, vitesse }: Vue, camera: Camera): void {
+  reagir(evenement: Evenement, { x, y, z, vx, vz, vitesse }: VueDuPremier, camera: Camera): void {
     if (evenement.nom === 'retour') this.traits = []
     if (evenement.nom !== 'propulsion') return
     const [dx, dz] = [vx / (vitesse || 1), vz / (vitesse || 1)]
@@ -91,7 +91,7 @@ export class EffetDeLaPropulsion {
     })
   }
 
-  avancer({ x, y, z, vx, vy, vz, mouvement }: Vue, dt: number): void {
+  avancer({ x, y, z, vx, vy, vz, mouvement }: VueDuPremier, dt: number): void {
     if (this.traits.length === 0) return
     const allure = Math.hypot(vx, vy, vz)
     this.fait = mouvement === 'fusée' ? this.fait + allure * dt : Infinity

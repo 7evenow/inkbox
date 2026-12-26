@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 import { Chemin } from './chemin'
@@ -9,6 +8,7 @@ import type { Gouttes } from './gouttes'
 import { Masse } from './masse'
 import { Rebond } from './rebond'
 import { Vague } from './vague'
+import type { VueDuPremier } from './vue'
 
 /** Il noircit et se couvre d'encre en ce temps-là, puis ses couleurs reviennent. En secondes. */
 const [NOIRCIT, REVIENT] = [0.09, 0.4]
@@ -58,7 +58,7 @@ export class EffetDeLaCourse {
     return this.rebond.touche && this.fondu > 0.5
   }
 
-  reagir(evenement: Evenement, vue: Vue): void {
+  reagir(evenement: Evenement, vue: VueDuPremier): void {
     if (evenement.nom === 'retour') this.effacer()
     const { x, y, z, vx, vy, vz, appui } = vue
     if (evenement.nom === 'reception' && vue.liquide) {
@@ -83,7 +83,7 @@ export class EffetDeLaCourse {
   }
 
   /** À appeler une fois sa pose choisie : l'encre part de son corps. */
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     const { chemin, rebond } = this
     const court = vue.liquide && EN_MASSE.includes(vue.mouvement)
     this.horsSol = court ? 0 : this.horsSol + dt
@@ -140,7 +140,7 @@ export class EffetDeLaCourse {
   }
 
   /** Ce qui est au-dessus de lui : loin du sol ou du mur, et en travers de sa route quand il vole. */
-  private seTourner(vue: Vue, allure: number, dt: number): void {
+  private seTourner(vue: VueDuPremier, allure: number, dt: number): void {
     const surLeMur = vue.mouvement === 'mur d’encre'
     if (surLeMur) DESSUS.set(vue.appui.nx, 0, vue.appui.nz)
     else {
@@ -160,7 +160,7 @@ export class EffetDeLaCourse {
   }
 
   /** Des gouttes se détachent de lui, et retombent derrière. Même accroché, il goutte. */
-  private goutter(vue: Vue, allure: number, dt: number): void {
+  private goutter(vue: VueDuPremier, allure: number, dt: number): void {
     this.attente -= dt
     if (this.attente > 0 || !vue.liquide) return
     this.attente = allure > 6 ? RYTHME : RYTHME * 2.5

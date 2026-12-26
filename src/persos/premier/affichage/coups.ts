@@ -3,7 +3,6 @@ import type { Camera } from '../../../affichage/camera'
 import type { Perso } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { Sillage } from '../../../affichage/sillage'
-import type { Vue } from '../../../affichage/vue'
 import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Evenement } from '../simulation/evenements'
 import { Ampleur } from './ampleur'
@@ -15,6 +14,7 @@ import type { Metamorphose } from './formes/metamorphose'
 import type { Gouttes } from './gouttes'
 import type { JambesDEncre } from './jambes'
 import type { Manches } from './manches'
+import type { VueDuPremier } from './vue'
 
 /** Jusqu'où l'encre couvre le bras ou la jambe qui frappe, en mètres depuis le poignet, ou depuis la semelle. */
 const [SUR_LE_BRAS, SUR_LA_JAMBE] = [0.24, 0.5]
@@ -218,7 +218,7 @@ export class EffetDesCoups {
     this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
   }
 
-  reagir(evenement: Evenement, vue: Vue, camera: Camera): void {
+  reagir(evenement: Evenement, vue: VueDuPremier, camera: Camera): void {
     const { x, y, z } = vue
     switch (evenement.nom) {
       case 'attaque': {
@@ -409,7 +409,7 @@ export class EffetDesCoups {
   }
 
   /** À appeler une fois sa pose choisie. `dtDessin` : le temps de l'image, quand le jeu est figé et qu'elle n'est plus que de l'encre. */
-  avancer(vue: Vue, oeil: THREE.Camera, dt: number, dtDessin: number): void {
+  avancer(vue: VueDuPremier, oeil: THREE.Camera, dt: number, dtDessin: number): void {
     // Sa gauche est à droite de l'image quand on le voit de devant.
     this.deFace = SENS.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap)).transformDirection(oeil.matrixWorldInverse).x > 0
     this.grossir(vue)
@@ -426,13 +426,13 @@ export class EffetDesCoups {
     for (const { eclat, ou } of this.gerbes) eclat.avancer(ou.x, ou.y, ou.z, dt)
   }
 
-  private grossir({ mouvement, frappe: { nom, place, contacts } }: Vue): void {
+  private grossir({ mouvement, frappe: { nom, place, contacts } }: VueDuPremier): void {
     const { membre, cote, ample = 1 } = DESSINS[nom]
     this.ampleur.avancer(['coup', 'finisher'].includes(mouvement) && membre !== 'forme' && membre !== 'tete' ? membre : null, cote, contacts, place, ample)
   }
 
   /** L'encre couvre ce qui frappe, et laisse son trait dans l'air. */
-  private peindre(vue: Vue, dt: number): void {
+  private peindre(vue: VueDuPremier, dt: number): void {
     const { mouvement, frappe: { nom, place } } = vue
     if (mouvement === 'contre') return this.peindreLeContre(vue, dt)
     const frappe = ['coup', 'lasso', 'écrasement', 'finisher'].includes(mouvement)
@@ -450,7 +450,7 @@ export class EffetDesCoups {
   }
 
   /** L'encre jaillit du sillon, tantôt d'un côté, tantôt de l'autre, de plus en plus haut. */
-  private labourer({ mouvement, y, cap, frappe: { nom, place, cible }, mannequins }: Vue): void {
+  private labourer({ mouvement, y, cap, frappe: { nom, place, cible }, mannequins }: VueDuPremier): void {
     const { sillon } = this
     const laboure = mouvement === 'finisher' ? LABOURENT[nom] : undefined
     if (!laboure || place < laboure.de || place > laboure.a) return void (sillon.ouvert = false)
@@ -469,7 +469,7 @@ export class EffetDesCoups {
   }
 
   /** Projeté comme un boulet, il arrache l'encre du sol sous lui. */
-  private arracher({ y, mannequins }: Vue, dt: number): void {
+  private arracher({ y, mannequins }: VueDuPremier, dt: number): void {
     mannequins.forEach((lui, n) => {
       const avant = this.boulets.get(n)
       if (lui.etat !== 'projeté') return void this.boulets.delete(n)
@@ -487,7 +487,7 @@ export class EffetDesCoups {
   }
 
   /** Le bras qui dévie le coup laisse son trait. Avec les tentacules, les deux. */
-  private peindreLeContre({ placeDuContre: place, contre: { forme } }: Vue, dt: number): void {
+  private peindreLeContre({ placeDuContre: place, contre: { forme } }: VueDuPremier, dt: number): void {
     const nus = forme === 'normale'
     if (nus) this.manches.couvrir('G', SUR_LE_BRAS)
     for (const main of MAINS) {
@@ -523,7 +523,7 @@ export class EffetDesCoups {
     BOUT.addScaledVector(LONG, depasse)
   }
 
-  private eclater({ coup, fort, rang, dx, dz }: Evenement & { nom: 'touché' }, vue: Vue): void {
+  private eclater({ coup, fort, rang, dx, dz }: Evenement & { nom: 'touché' }, vue: VueDuPremier): void {
     const { y, frappe, mannequins } = vue
     const { cote, membre, sauf, sens: [gauche, haut, devant] } = DESSINS[coup]
     SENS.set(dz * gauche + dx * devant, haut, -dx * gauche + dz * devant)
@@ -543,7 +543,7 @@ export class EffetDesCoups {
   }
 
   /** Chargé à fond, tout le sol gicle. */
-  private fendreLeSol({ y: sol, frappe: { charge } }: Vue): void {
+  private fendreLeSol({ y: sol, frappe: { charge } }: VueDuPremier): void {
     const plein = charge >= 1
     this.jaillir(OU.set(BOUT.x, sol + 0.02, BOUT.z), EN_HAUT, plein ? 1.25 : 0.9)
     this.gouttes.tacher([BOUT.x, sol + 0.02, BOUT.z], EN_L_AIR, plein ? 24 : 14)

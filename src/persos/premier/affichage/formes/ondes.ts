@@ -1,10 +1,10 @@
 import type { Camera } from '../../../../affichage/camera'
 import type { Rendu } from '../../../../affichage/rendu'
-import type { Vue } from '../../../../affichage/vue'
 import type { Terrain } from '../../../../simulation/terrain'
 import type { Gouttes } from '../gouttes'
 import { Croissant } from './croissant'
 import { type Depart, Geyser } from './geyser'
+import type { VueDuPremier } from '../vue'
 
 /** Autant de chaque à la fois : il peut en lancer une autre avant que la première ait fini. */
 const A_LA_FOIS = 2
@@ -31,7 +31,7 @@ export class OndesDEncre {
   }
 
   /** Sa lame vient de s'abattre jusque dans le sol. */
-  fendre({ x, y, z, cap, frappe: { nom, charge }, mouvement }: Vue): void {
+  fendre({ x, y, z, cap, frappe: { nom, charge }, mouvement }: VueDuPremier): void {
     const pleine = charge >= 1 || mouvement === 'finisher'
     const geante = nom === GEANTE.nom
     this.ouvert = FENTE.de
@@ -42,7 +42,7 @@ export class OndesDEncre {
     for (const forme of [...this.croissants, ...this.geysers, this.fente]) forme.effacer()
   }
 
-  avancer({ ondes }: Vue, camera: Camera, dt: number): void {
+  avancer({ ondes }: VueDuPremier, camera: Camera, dt: number): void {
     const fait = (onde: Depart) => ondes.find((autre) => autre.onde === onde)?.fait ?? null
     for (const { onde } of ondes) {
       const formes: readonly (Croissant | Geyser)[] = onde.genre === 'croissant' ? this.croissants : this.geysers

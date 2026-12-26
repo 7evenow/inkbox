@@ -1,9 +1,9 @@
 import type { Brins } from '../../../affichage/brins'
 import { type Perso, uniformesFondu } from '../../../affichage/perso'
-import type { Vue } from '../../../affichage/vue'
 import { palier } from '../../../commun/maths'
 import { criniere } from './criniere'
 import type { Gouttes } from './gouttes'
+import type { VueDuPremier } from './vue'
 
 /** L'encre le recouvre en ce temps, puis le quitte en celui-ci : dessous, il a changé. En secondes. */
 const [RECOUVRE, DECOUVRE] = [0.12, 0.34]
@@ -32,7 +32,7 @@ export class Possession {
   }
 
   /** À appeler une fois sa pose choisie, après ce qui le fond déjà dans l'encre. */
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     this.dehors = this.chezLui(vue) ? 0 : this.dehors + dt
     const veut = this.dehors < TIENT
     if (veut !== this.possede && this.change >= 0) this.change = -RECOUVRE
@@ -57,7 +57,7 @@ export class Possession {
   }
 
   /** Il est dans son territoire, ou au-dessus. */
-  private chezLui({ flaque, x, y, z }: Vue): boolean {
+  private chezLui({ flaque, x, y, z }: VueDuPremier): boolean {
     return flaque !== null && flaque.la && y > flaque.y - 1 && y < flaque.y + AU_DESSUS && flaque.contient({ x, y: flaque.y, z })
   }
 }

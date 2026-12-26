@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { FormeVive } from '../../../affichage/forme-vive'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { hasard, palier } from '../../../commun/maths'
 import type { Matiere } from '../../../ville/elements'
 import type { Evenement } from '../simulation/evenements'
+import type { VueDuPremier } from './vue'
 
 /** Gouttes visibles en même temps. */
 const PLACES = 96
@@ -71,7 +71,7 @@ export class Gouttes {
   }
 
   /** Second saut : il prend appui sur une flaque d'encre, qui s'écrase sous ses pieds. */
-  reagir(evenement: Evenement, { x, y, z }: Vue): void {
+  reagir(evenement: Evenement, { x, y, z }: VueDuPremier): void {
     if (evenement.nom === 'retour') this.effacer()
     if (evenement.nom !== 'second saut') return
     this.tacher([x, y, z], [0, 1, 0], 11, 0.34)

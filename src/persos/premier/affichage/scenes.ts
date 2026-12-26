@@ -1,11 +1,11 @@
 import * as THREE from 'three'
-import type { Vue } from '../../../affichage/vue'
 import { angleCourt, borner, lisser } from '../../../commun/maths'
 import type { Impact, Solide, Terrain } from '../../../simulation/terrain'
 import { SCENES } from '../simulation/combat/finisher'
 import type { Forme } from '../simulation/combat/formes'
 import { lire, type Partition } from '../simulation/combat/partition'
 import type { Evenement } from '../simulation/evenements'
+import type { VueDuPremier } from './vue'
 
 /** Une place de la caméra, autour de la ligne entre lui et sa victime, choisie au départ et gardée jusqu'au bout. */
 interface Plan {
@@ -150,7 +150,7 @@ export class MiseEnScene {
 
   constructor(private readonly terrain: Terrain) {}
 
-  reagir(evenement: Evenement, vue: Vue): void {
+  reagir(evenement: Evenement, vue: VueDuPremier): void {
     if (evenement.nom === 'finisher') {
       const { forme, laquelle, dx, dz } = evenement
       this.plans = PLANS[forme][laquelle]!
@@ -167,7 +167,7 @@ export class MiseEnScene {
   }
 
   /** À appeler une fois la caméra du jeu placée. `dt` : le temps du joueur. `bouge` : il demande déjà autre chose. */
-  filmer(oeil: THREE.PerspectiveCamera, vue: Vue, bouge: boolean, dt: number): void {
+  filmer(oeil: THREE.PerspectiveCamera, vue: VueDuPremier, bouge: boolean, dt: number): void {
     if (!this.enCours) this.depuisLaFin += dt
     const filme = this.enCours || (this.depuisLaFin < RESTE && !bouge)
     const depart = this.part < 0.001
@@ -217,7 +217,7 @@ export class MiseEnScene {
   }
 
   /** Le plan de ce moment de la scène. */
-  private suivreLHorloge({ scene }: Vue, dt: number): void {
+  private suivreLHorloge({ scene }: VueDuPremier, dt: number): void {
     this.depuisLePlan += dt
     if (!scene) return
     this.sol = scene.y
@@ -234,7 +234,7 @@ export class MiseEnScene {
   }
 
   /** Ceux qui sont tout contre elle, ou entre elle et l'un des deux. Une fois effacés, ils ne reviennent que bien à l'écart : ils ne clignotent pas. */
-  private effacer({ x, z, mannequins, frappe }: Vue, ici: THREE.Vector3): void {
+  private effacer({ x, z, mannequins, frappe }: VueDuPremier, ici: THREE.Vector3): void {
     if (this.part < 0.05) return this.caches.clear()
     const lui = mannequins[frappe.cible]
     mannequins.forEach((autre, n) => {
@@ -251,7 +251,7 @@ export class MiseEnScene {
   }
 
   /** Le côté où rien ne la gêne, tout au long de la scène : ni un mur, ni quelqu'un d'autre. À égalité, celui d'où le joueur les regarde déjà. `aGauche` : de combien il vaut mieux être à sa gauche. */
-  private choisirSonCote(vue: Vue, { moi }: Partition, aGauche: number): void {
+  private choisirSonCote(vue: VueDuPremier, { moi }: Partition, aGauche: number): void {
     const { y, mannequins, frappe } = vue
     const lui = mannequins[frappe.cible] ?? vue
     const [sin, cos] = [Math.sin(this.axe), Math.cos(this.axe)]

@@ -1,13 +1,11 @@
 import { Camera } from './affichage/camera'
-import { Gestes } from './affichage/gestes'
 import { Mannequins } from './affichage/mannequins'
 import type { Perso } from './affichage/perso'
-import { Poussiere } from './affichage/poussiere'
 import { Rendu } from './affichage/rendu'
-import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { palier } from './commun/maths'
 import { Souplesse } from './persos/deuxieme/affichage/souplesse'
+import { ConsignesDuPremier } from './persos/premier/affichage/consignes'
 import { CordeDEncre } from './persos/premier/affichage/corde'
 import { EffetDesCoups } from './persos/premier/affichage/coups'
 import { EffetDeLaCourse } from './persos/premier/affichage/course-encre'
@@ -15,19 +13,23 @@ import { EffetDuDash } from './persos/premier/affichage/dash'
 import { EffetDeLEsquive } from './persos/premier/affichage/esquive'
 import { EncreAuSol } from './persos/premier/affichage/flaque'
 import { Metamorphose } from './persos/premier/affichage/formes/metamorphose'
+import { GestesDuPremier } from './persos/premier/affichage/gestes'
 import { Gouttes } from './persos/premier/affichage/gouttes'
 import { CoupDeGrace } from './persos/premier/affichage/grace'
 import { JambesDEncre } from './persos/premier/affichage/jambes'
 import { JetsDEncre } from './persos/premier/affichage/jets'
 import { Manches } from './persos/premier/affichage/manches'
 import { Possession } from './persos/premier/affichage/possession'
+import { PoussiereDuPremier } from './persos/premier/affichage/poussiere'
 import { EffetDeLaPropulsion } from './persos/premier/affichage/propulsion'
 import { RailDEncre } from './persos/premier/affichage/rail'
 import { MiseEnScene } from './persos/premier/affichage/scenes'
 import { Signe } from './persos/premier/affichage/signe'
+import { VueDuPremier } from './persos/premier/affichage/vue'
 import { FICHES_DU_PREMIER } from './persos/premier/reglages'
 import type { Evenement, EvenementDuPremier } from './persos/premier/simulation/evenements'
 import { Premier } from './persos/premier/simulation/premier'
+import { BruitsDuPremier } from './persos/premier/son/bruits'
 import { type Reglages, valeursDeDepart } from './reglages'
 import { Horloge } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
@@ -42,11 +44,12 @@ import type { Ville } from './ville/elements'
 export class Partie {
   readonly jeu: Jeu<Premier, EvenementDuPremier>
   readonly mesures = new Mesures()
-  readonly vue = new Vue()
+  readonly vue = new VueDuPremier()
+  private readonly consignes = new ConsignesDuPremier()
   readonly camera: Camera
-  readonly gestes: Gestes
+  readonly gestes: GestesDuPremier
   readonly rendu: Rendu
-  readonly poussiere: Poussiere
+  readonly poussiere: PoussiereDuPremier
   readonly gouttes: Gouttes
   readonly dash: EffetDuDash
   readonly corde: CordeDEncre
@@ -67,6 +70,7 @@ export class Partie {
   readonly scene: MiseEnScene
   private readonly manches = new Manches()
   readonly son = new Son()
+  private readonly bruits = new BruitsDuPremier(this.son)
   /** Prévient la page de ce qui arrive dans le jeu. */
   quandArrive: (evenement: Evenement) => void = () => {}
   private readonly horloge = new Horloge()
@@ -84,8 +88,8 @@ export class Partie {
     this.scene = new MiseEnScene(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
     this.mannequins = new Mannequins(this.rendu, perso, this.jeu.adversaires.mannequins.length)
-    this.gestes = new Gestes(perso)
-    this.poussiere = new Poussiere(this.rendu)
+    this.gestes = new GestesDuPremier(perso)
+    this.poussiere = new PoussiereDuPremier(this.rendu)
     this.gouttes = new Gouttes(this.rendu)
     this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
     this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
@@ -111,7 +115,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, souplesse, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
+    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, souplesse, mannequins, metamorphose, grace, scene, manches, reglages, perso, consignes, bruits } = this
     const siens = jeu.pouvoirs.reglages
     grace.avancer(siens, camera, dt)
     camera.tremblement = siens.combat.secousse
@@ -143,6 +147,7 @@ export class Partie {
         vue.retenir(jeu)
         vue.placer(jeu, 1)
         camera.poser(vue, reglages)
+        consignes.oublier()
         this.mesures.oublier()
         manches.effacer()
         esquive.effacer()
@@ -164,7 +169,7 @@ export class Partie {
       mannequins.reagir(evenement)
       grace.reagir(evenement)
       scene.reagir(evenement, vue)
-      son.reagir(evenement)
+      bruits.reagir(evenement)
       this.quandArrive(evenement)
     }
 
@@ -191,16 +196,16 @@ export class Partie {
     if (perso.tenue.qui === 'deuxieme') souplesse.avancer(dtJeu)
     else souplesse.oublier()
     manches.avancer(dtJeu)
-    if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
+    if (course.rebondit) bruits.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
     if (gestes.piedPose) {
       poussiere.poserUnPied(vue)
-      son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
+      bruits.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
     }
     poussiere.avancer(vue, reglages, dtJeu)
     gouttes.avancer(dtJeu, camera.oeil.position)
-    son.suivre(vue, reglages)
+    bruits.suivre(vue, reglages)
     camera.cadrer(dt)
-    camera.avancer(vue, reglages, dtJeu)
+    camera.avancer(vue, reglages, consignes, dtJeu)
     scene.filmer(camera.oeil, vue, jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     grace.eclairer(siens, camera, this.rendu)
     this.temps += dtJeu

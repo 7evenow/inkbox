@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import type { Rendu } from '../../../../affichage/rendu'
-import type { Vue } from '../../../../affichage/vue'
 import { borner, enRadians, lisser, melanger, palier } from '../../../../commun/maths'
 import { CENTRE } from '../../../../simulation/mouvements/barre'
 import type { Main } from '../bras'
 import { MainGeante } from './main-geante'
 import type { Cible } from './tentacules'
+import type { VueDuPremier } from '../vue'
 
 /** Sa longueur, à peine sortie, puis chargée à fond, en mètres. Elle sort en cette part de la charge. */
 const [PETITE, GRANDE, SORT] = [1.75, 3, 0.3]
@@ -57,7 +57,7 @@ export class Paume {
   }
 
   /** `gorgee` : ce qu'il a chargé, de 0 à 1. `sol` : la hauteur du sol là où elle tombe. */
-  avancer(vue: Vue, gorgee: number, sol: (x: number, z: number) => number, dt: number): void {
+  avancer(vue: VueDuPremier, gorgee: number, sol: (x: number, z: number) => number, dt: number): void {
     const { mouvement, frappe: { nom, retenu, charge, place: u, touche, contacts } } = vue
     if (mouvement === 'finisher' && nom === 'Final poigne') return this.empoigner(vue, dt)
     if (mouvement !== 'coup' || nom !== 'Paume' || u > FOND) return this.effacer()
@@ -85,7 +85,7 @@ export class Paume {
   }
 
   /** Elle part de ses mains, se referme sur lui, le suit où la scène l'emmène, et le broie. */
-  private empoigner({ x, y, z, cap, mannequins, frappe: { place: u, cible, contacts } }: Vue, dt: number): void {
+  private empoigner({ x, y, z, cap, mannequins, frappe: { place: u, cible, contacts } }: VueDuPremier, dt: number): void {
     const lui = mannequins[cible]
     const [saisit, broie] = [contacts[0]!, contacts[contacts.length - 1]!]
     const { milieu, axe } = this.tenu
@@ -121,7 +121,7 @@ export class Paume {
   }
 
   /** Au-dessus de lui tant qu'il la porte. Lâchée, elle recule, puis s'abat sur l'autre. */
-  private porter(vue: Vue, grande: number, sort: number, part: number, sol: (x: number, z: number) => number): void {
+  private porter(vue: VueDuPremier, grande: number, sort: number, part: number, sol: (x: number, z: number) => number): void {
     const { x, y, z, cap, frappe: { cible }, mannequins } = vue
     const [sin, cos] = [Math.sin(cap), Math.cos(cap)]
     const autre = mannequins[cible]
@@ -141,7 +141,7 @@ export class Paume {
   }
 
   /** Vidée, elle se replie et retourne vers lui. */
-  private fondre({ x, y, z }: Vue, part: number): void {
+  private fondre({ x, y, z }: VueDuPremier, part: number): void {
     const { poignet } = this.place
     this.ferme = melanger(-0.12, 0.7, part)
     poignet.lerp(OU.set(x, y + 1.1, z), 0.16 * part)

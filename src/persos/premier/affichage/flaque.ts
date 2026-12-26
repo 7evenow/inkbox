@@ -4,7 +4,6 @@ import { attributVif, materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import LIQUIDE from '../../../affichage/nuanceurs/liquide.glsl?raw'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { hasard, lisser, melanger, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Flaque } from '../simulation/combat/flaque'
@@ -16,6 +15,7 @@ import ENCRE_DE_FLAQUE from './nuanceurs/flaque-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/flaque.frag.glsl?raw'
 import TRAIT from './nuanceurs/flaque.glsl?raw'
 import SOMMETS from './nuanceurs/flaque.vert.glsl?raw'
+import type { VueDuPremier } from './vue'
 
 /** Les points de son contour, et les anneaux du milieu au bord. */
 const [TOUR, ANNEAUX] = [144, 18]
@@ -86,7 +86,7 @@ export class EncreAuSol {
     }
   }
 
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     const { flaque, jets, retenus, x, y, z, vitesse, auSol } = vue
     const etendue = flaque?.etendue ?? 0
     this.uniformes.uTemps.value += dt
@@ -109,13 +109,13 @@ export class EncreAuSol {
   }
 
   /** À appeler avant de choisir sa pose. */
-  avaler({ mouvement, frappe: { nom, place } }: Vue): void {
+  avaler({ mouvement, frappe: { nom, place } }: VueDuPremier): void {
     const plonge = mouvement === 'coup' && nom === 'Flaque surgit'
     this.enfonce = plonge ? PROFOND * palier(...S_ENFONCE, place) * (1 - palier(...SURGIT, place)) : 0
   }
 
   /** Il est dans son territoire : un cercle sous chacun de ceux qui y sont, plus clair sous celui qu'il prendrait. */
-  private marquer({ englues, aPortee }: Vue, dedans: boolean, dt: number): void {
+  private marquer({ englues, aPortee }: VueDuPremier, dedans: boolean, dt: number): void {
     this.marque = lisser(this.marque, dedans ? 1 : 0, PARAIT, dt)
     this.uniformes.uEux.value.forEach((place, n) => {
       const lui = englues[n]

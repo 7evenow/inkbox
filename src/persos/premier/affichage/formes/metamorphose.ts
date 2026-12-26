@@ -1,10 +1,8 @@
 import * as THREE from 'three'
 import type { Camera } from '../../../../affichage/camera'
-import type { Gestes } from '../../../../affichage/gestes'
 import type { Mannequins } from '../../../../affichage/mannequins'
 import { type Perso, SANS_ENCRE, uniformesFondu } from '../../../../affichage/perso'
 import type { Rendu } from '../../../../affichage/rendu'
-import type { Vue } from '../../../../affichage/vue'
 import { angleCourt, approcher, borner, lisser, palier } from '../../../../commun/maths'
 import type { Terrain } from '../../../../simulation/terrain'
 import type { NomDeCharge, NomDeCoup } from '../../simulation/combat/coups'
@@ -23,6 +21,8 @@ import { Pieux } from './pieux'
 import { Poing } from './poing'
 import { type Cible, Tentacules } from './tentacules'
 import { Tourbillon } from './tourbillon'
+import type { GestesDuPremier } from '../gestes'
+import type { VueDuPremier } from '../vue'
 
 /** Elle jaillit comme un ressort, un peu trop loin d'abord, et rentre en ce temps, en secondes. */
 const [RAIDEUR, FREIN, RENTRE] = [420, 24, 0.1]
@@ -191,7 +191,7 @@ export class Metamorphose {
   }
 
   /** À appeler une fois sa pose et celles des mannequins choisies. */
-  avancer(vue: Vue, gestes: Gestes, camera: Camera, dt: number): void {
+  avancer(vue: VueDuPremier, gestes: GestesDuPremier, camera: Camera, dt: number): void {
     const { nom, place } = gestes.enCours
     const disparu = vue.liquide || vue.mouvement === 'dash'
     if (disparu) this.rentrer(vue.forme)
@@ -236,7 +236,7 @@ export class Metamorphose {
   }
 
   /** L'encre s'accumule dans son arme tant qu'il charge. Elle la quitte une fois le coup porté. */
-  private gorger({ mouvement, frappe: { nom, charge, retenu, place, contacts } }: Vue, dt: number): void {
+  private gorger({ mouvement, frappe: { nom, charge, retenu, place, contacts } }: VueDuPremier, dt: number): void {
     const garde = mouvement === 'coup' && charge > 0 && (retenu !== null || place < contacts[0]! + GONFLE.garde)
     const voulu = !garde ? 0 : charge >= 1 ? 1 : charge * GONFLE.peu_a_peu
     const pas = Math.max(1, Math.ceil(dt * 240))
@@ -251,7 +251,7 @@ export class Metamorphose {
   }
 
   /** L'encre du sol monte jusqu'à son arme. Plantée, c'est elle qui coule dans le sol. */
-  private aspirer(vue: Vue, dt: number): void {
+  private aspirer(vue: VueDuPremier, dt: number): void {
     const { mouvement, frappe: { charge, retenu }, x, y, z, cap } = vue
     if (mouvement !== 'coup' || !retenu || retenu === TENDUE || !this.prendre(OU, SENS)) return this.aspire.effacer()
     const part = borner(charge, 0, 1)
@@ -262,13 +262,13 @@ export class Metamorphose {
   }
 
   /** Sa lame s'est abattue jusque dans le sol : il s'ouvre en deux devant lui. */
-  private fendre(vue: Vue): void {
+  private fendre(vue: VueDuPremier): void {
     this.fendu = false
     if (vue.frappe.nom in FENDENT) this.ondes.fendre(vue)
   }
 
   /** Sa main géante s'est abattue : l'encre gicle tout autour, et le sol en garde l'empreinte. */
-  private imprimer({ y, frappe: { nom, charge } }: Vue, camera: Camera): void {
+  private imprimer({ y, frappe: { nom, charge } }: VueDuPremier, camera: Camera): void {
     this.ecrase = false
     if (nom !== ECRASE || !this.paume.sortie) return
     const plein = charge >= 1
@@ -280,7 +280,7 @@ export class Metamorphose {
   }
 
   /** Lancé par ses tentacules, il laisse une gerbe derrière lui, et ils s'arrachent du sol. */
-  private decoller({ x, y, z, cap }: Vue): void {
+  private decoller({ x, y, z, cap }: VueDuPremier): void {
     this.lance = false
     this.eclabousser(OU.set(x, y + 0.02, z), SENS.set(-Math.sin(cap), 0.7, -Math.cos(cap)), 1.1)
     this.gouttes.tacher([x, y + 0.02, z], [0, 1, 0], 12)
@@ -292,7 +292,7 @@ export class Metamorphose {
   }
 
   /** Le vent d'encre du cyclone se lève autour de lui, puis se défait quand il jette tout le monde. */
-  private tourner({ mouvement, frappe: { nom, retenu, place }, x, y, z }: Vue, dt: number): void {
+  private tourner({ mouvement, frappe: { nom, retenu, place }, x, y, z }: VueDuPremier, dt: number): void {
     if (mouvement !== 'coup' || nom !== 'Cyclone' || retenu) return this.tourbillon.effacer()
     this.tourbillon.avancer(x, y, z, palier(SE_LEVE[0], SE_LEVE[1], place), palier(SE_DEFAIT[0], SE_DEFAIT[1], place), dt)
   }
@@ -305,7 +305,7 @@ export class Metamorphose {
     for (const tentacule of this.tentacules) tentacule.effacer()
   }
 
-  private jaillir({ y }: Vue, camera: Camera, dt: number): void {
+  private jaillir({ y }: VueDuPremier, camera: Camera, dt: number): void {
     // Par petits pas : le ressort est raide, et une image peut être longue.
     const pas = Math.max(1, Math.ceil(dt * 240))
     for (let i = 0; i < pas; i++) {
@@ -327,7 +327,7 @@ export class Metamorphose {
   }
 
   /** À fond : un éclat court sur le fil, et l'encre en trop gicle de son arme. */
-  private luire({ y }: Vue, camera: Camera): void {
+  private luire({ y }: VueDuPremier, camera: Camera): void {
     this.pleine = false
     this.lueur = LUEUR.depart
     if (!this.prendre(OU, SENS)) return
@@ -337,7 +337,7 @@ export class Metamorphose {
   }
 
   /** Ses bras ressortent du sol : sous celui qu'il frappe, ou tout autour de lui. */
-  private percer(coup: NomDeCoup, vue: Vue, camera: Camera): void {
+  private percer(coup: NomDeCoup, vue: VueDuPremier, camera: Camera): void {
     this.perce = null
     const autre = vue.mannequins[vue.frappe.cible]
     const { x, z } = coup === 'Couronne' || !autre ? vue : autre
@@ -352,11 +352,11 @@ export class Metamorphose {
     camera.secouer(1)
   }
 
-  private solSous({ y }: Vue, x: number, z: number): number {
+  private solSous({ y }: VueDuPremier, x: number, z: number): number {
     return this.terrain.sol(x, z, 0.2, y + 0.5)?.hauteur ?? y
   }
 
-  private claquer({ y }: Vue, camera: Camera): void {
+  private claquer({ y }: VueDuPremier, camera: Camera): void {
     this.levees = false
     for (const { bout } of this.tentacules) {
       this.eclabousser(OU.set(bout.x, y + 0.02, bout.z), HAUT, 0.32)
@@ -383,7 +383,7 @@ export class Metamorphose {
     uniformesFondu.uSansBras.value.set(gauche, droit)
   }
 
-  private fouetter(vue: Vue, nom: string, place: number, dt: number): void {
+  private fouetter(vue: VueDuPremier, nom: string, place: number, dt: number): void {
     if (this.montree !== 'tentacules') return
     const cible = ['coup', 'écrasement', 'finisher'].includes(vue.mouvement) ? this.viser(vue) : null
     const sol = this.terrain.sol(vue.x, vue.z, 0.2, vue.y + 0.5)?.hauteur ?? vue.y - 50
@@ -393,7 +393,7 @@ export class Metamorphose {
   }
 
   /** Le point du sol où ce bras se plante, si son coup le veut. Sinon, la même cible que l'autre. `part` : son coup vient de partir. */
-  private planter(vue: Vue, main: Main, cible: Cible, part: boolean): Cible {
+  private planter(vue: VueDuPremier, main: Main, cible: Cible, part: boolean): Cible {
     if (this.paume.sortie) return this.paume.prises[main]
     if (main === 'D' && PAR_LES_DEUX_BOUTS.includes(vue.frappe.nom)) return this.viserLesJambes(vue.frappe.cible) ?? cible
     const plante = PLANTES[vue.frappe.nom]
@@ -423,7 +423,7 @@ export class Metamorphose {
     return this.plantes.D
   }
 
-  private viser({ x, y, z, cap, mouvement, frappe, mannequins }: Vue): Cible {
+  private viser({ x, y, z, cap, mouvement, frappe, mannequins }: VueDuPremier): Cible {
     const { vise, debout } = this.cible
     if (frappe.touche && mouvement !== 'finisher' && !TIENNENT.includes(frappe.nom)) return this.cible
     const quelquUn = mannequins[frappe.cible]

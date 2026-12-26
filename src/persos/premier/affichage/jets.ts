@@ -3,7 +3,6 @@ import { attributVif } from '../../../affichage/materiau'
 import type { Perso } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { Ruban } from '../../../affichage/ruban'
-import type { Vue } from '../../../affichage/vue'
 import { palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
@@ -12,6 +11,7 @@ import { enrober, enTravers, trianglesDeFils } from './fils'
 import type { Gouttes } from './gouttes'
 import type { Manches } from './manches'
 import { peindreEnLiquide, uniformesLiquides } from './masse'
+import type { VueDuPremier } from './vue'
 
 /** Chaque jet est fait de points lancés l'un après l'autre : leur nombre, et le temps entre deux, en secondes. */
 const [POINTS, ECART] = [26, 0.024]
@@ -103,7 +103,7 @@ export class JetsDEncre {
   }
 
   /** À appeler une fois sa pose choisie : l'encre part de ses mains. `oeil` : d'où on le regarde. */
-  avancer(vue: Vue, oeil: THREE.Vector3, dt: number): void {
+  avancer(vue: VueDuPremier, oeil: THREE.Vector3, dt: number): void {
     const plane = vue.mouvement === 'planer'
     this.temps += dt
     this.uniformesDuRuban.uImage.value = Math.floor(this.temps * 12)
@@ -135,7 +135,7 @@ export class JetsDEncre {
   }
 
   /** Le premier point reste dans sa paume. Les suivants s'en détachent à intervalle régulier. */
-  private lancer(jet: Jet, vue: Vue, dt: number): void {
+  private lancer(jet: Jet, vue: VueDuPremier, dt: number): void {
     const { bras } = jet
     bras.suivre()
     SENS.copy(bras.sens).multiplyScalar(1 - VERS_LE_BAS)

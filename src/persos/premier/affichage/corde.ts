@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import { FormeVive } from '../../../affichage/forme-vive'
 import type { Perso } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { lisser, melanger, palier } from '../../../commun/maths'
 import type { Evenement, GenreDeGrappin } from '../simulation/evenements'
 import type { Gouttes } from './gouttes'
+import type { VueDuPremier } from './vue'
 
 /** Sa finesse : anneaux de sa main au bord, et points par anneau. Il est plus fin sur les premiers. */
 const ANNEAUX = 36
@@ -32,7 +32,7 @@ const POITRINE = 1
 const TENSION = 30
 
 /** De 0 à 1 : au repos, ou tendu à fond. */
-function tensionDuFouet({ fouet: { coup, charge } }: Vue): number {
+function tensionDuFouet({ fouet: { coup, charge } }: VueDuPremier): number {
   return melanger(0.5 * coup, 1, charge)
 }
 
@@ -64,12 +64,12 @@ export class CordeDEncre {
     this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
   }
 
-  reagir(evenement: Evenement, vue: Vue): void {
+  reagir(evenement: Evenement, vue: VueDuPremier): void {
     if (evenement.nom === 'retour') this.etat = 'cachée'
     if (evenement.nom === 'fouet') this.partir(evenement.genre, vue)
   }
 
-  private partir(genre: GenreDeGrappin, vue: Vue): void {
+  private partir(genre: GenreDeGrappin, vue: VueDuPremier): void {
     if (genre === 'lâchée' || genre === 'pas prête') return
     const { x, y, z, cap, fouet } = vue
     this.age = 0
@@ -87,7 +87,7 @@ export class CordeDEncre {
   }
 
   /** À appeler une fois sa pose choisie : elle part de sa main. */
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     if (this.etat === 'tenue' && vue.mouvement !== 'fouet' && !vue.prise) {
       this.etat = 'revient'
       this.age = 0

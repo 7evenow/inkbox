@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser, melanger, palier, Ressort } from '../commun/maths'
-import type { NomDeCoup } from '../persos/premier/simulation/combat/coups'
 import type { Reglages } from '../reglages'
 import type { Impact, Solide, Terrain } from '../simulation/terrain'
+import type { Consignes } from './consignes'
 import type { Vue } from './vue'
 
 /** Hauteur du regard au repos, en radians : un peu au-dessus de lui. */
@@ -57,52 +57,17 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
-/** Un dash ouvre le champ d'un coup, de cet angle, puis il se referme en douceur. */
-const COUP_DU_DASH = 10
+/** À fond, un perso peut ouvrir le champ de cet angle, en degrés. */
+const OUVRE = 10
+/** Il court droit vers le haut d'une façade : elle passe sous lui et un peu de côté, de ces angles. */
+const [PASSE_DESSOUS, DE_COTE] = [0.72, 0.5]
+/** Pour ce qui monte bien plus haut que lui, elle lève les yeux d'autant, en mètres. */
+const LEVE_LES_YEUX = 0.65
 
-/**
- * Propulsé par un bord, il part comme une fusée : pendant ce temps-là, le champ s'ouvre de cette part de plus qu'au dash.
- * Elle reste d'abord sur place, puis le rattrape : son élan suit celui du perso à la première vivacité, puis à la seconde, entre ces deux moments.
- */
-const [CLAQUE, COUP_DE_LA_FUSEE] = [0.2, 1.4]
-const [DISTANCEE, LE_SUIT, RATTRAPE] = [5, 15, [0.1, 0.5]] as const
-/** Tout le temps qu'il file, le champ garde cette part, et elle vient plus près de lui, de tant de mètres : c'est la ville qui défile, pas lui qui rapetisse. */
-const [FILE, PLUS_PRES, Y_VA] = [0.7, 2.2, 5]
-/** Juste avant, dès qu'il a retenu son départ, l'image se resserre de cette part : elle n'en claque que plus. */
-const SE_RESSERRE = 0.7
-/** Quand son fouet se décroche et l'emporte, le champ s'ouvre aussi, un peu moins. */
-const [EMPORTE, COUP_DU_FOUET] = [0.18, 0.7]
-
-/** Quand il court en encre droit vers le haut, elle passe sous lui et un peu de côté, de ces angles : on voit où il va, et ses jambes. Son élan ouvre un peu le champ. */
-const [PASSE_DESSOUS, DE_COTE, COUP_DE_L_ENCRE] = [0.72, 0.5, 0.55]
-
-/** Sur son rail, le champ s'ouvre un peu aussi. Un coup lourd qu'il lâche l'ouvre d'un coup, jusqu'à ce qu'il touche. */
-const [COUP_DU_RAIL, COUP_LOURD] = [0.4, 0.9]
-
-/** Quand il se bat, elle recule d'autant, en mètres, jusqu'à ce temps après le dernier coup : on voit autour de lui. */
-const [RECULE, SE_BAT] = [1.3, 1.5]
-const EN_COMBAT = ['coup', 'lasso', 'écrasement', 'finisher', 'esquive', 'contre', 'garde', 'encaisser']
-/** Ces coups-là montent bien plus haut que lui : elle recule encore d'autant, et lève les yeux. En mètres. */
-const GRANDS_COUPS: readonly NomDeCoup[] = ['Paume', 'Cyclone', 'Attrape']
-const [VOIT_GRAND, LEVE_LES_YEUX] = [1, 0.65]
-
-/**
- * En l'air, il frappe droit devant lui : vu de dos, il cacherait l'autre. Elle passe de côté, au moins à cet angle de leur ligne, en radians,
- * et se rapproche au lieu de reculer, de tant de mètres. Elle y va à cette vivacité, et revient plus doucement.
- */
-const [DE_PROFIL, SE_RAPPROCHE] = [0.85, 1.2]
-const [VA_DE_COTE, EN_REVIENT] = [6, 2.6]
-/** Elle y reste encore ce temps après le dernier coup, en secondes. */
-const A_SUIVRE = 0.35
-/** Quand il esquive ou contre, elle se décale un peu, au moins à cet angle de leur ligne : il ne cache pas le coup qu'il évite. Pour la parfaite et le contre, un peu plus. */
-const ESQUIVE_DE_BIAIS = { ordinaire: 0.6, parfaite: 0.9 }
-/** Dans la parfaite, il file à partir de cette part de son geste. */
-const IL_FILE = 0.44
-
-/** Pour un coup de grâce, elle se rapproche de cette part, resserre le champ de cet angle, et se tourne vers le choc de cette part. */
+/** Pour voir un choc de près, elle se rapproche de cette part, resserre le champ de cet angle, et se tourne vers lui de cette part. */
 const [SE_COLLE, RESSERRE, VERS_LE_CHOC] = [0.3, 7, 0.35]
 
-/** Elle s'écarte aussi de leur ligne, à au moins cet angle, en radians : sinon il cacherait celui qu'il achève. */
+/** Elle s'écarte aussi de leur ligne, à au moins cet angle, en radians : sinon il cacherait l'autre. */
 const DE_BIAIS = 0.8
 
 /** Un coup fait trembler l'image : de combien, en mètres, et à quelle vitesse ça se calme. */
@@ -143,16 +108,11 @@ export class Camera {
   /** Le côté d'où elle regarde le mur : 1 ou -1. Elle garde celui où elle était. */
   private cote = 1
   private depuisRegard = Infinity
-  private depuisCoup = Infinity
-  /** De combien elle doit tourner autour de lui pour voir un duel en l'air de côté, et de combien elle l'a fait. */
-  private deCote = 0
+  /** De combien elle a tourné autour de lui, à la demande du perso. */
   private readonly profil = new Ressort()
-  private duel = 0
-  /** Il se bat en l'air, plutôt qu'il n'esquive. */
-  private enLAir = false
-  /** De 0 à 1 : à quel point elle fait de la place à un grand coup. */
+  /** De 0 à 1 : à quel point elle fait de la place à ce qui monte bien plus haut que lui. */
   private grand = 0
-  /** De 0 à 1 : à quel point elle est venue voir un coup de grâce, et où il a touché. */
+  /** De 0 à 1 : à quel point elle est venue voir un choc, et où il a eu lieu. */
   private pres = 0
   private readonly choc = new THREE.Vector3()
   /** De combien elle tourne autour de lui pour le voir. */
@@ -205,8 +165,7 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.depuisCoup = Infinity
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = this.duel = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = 0
     this.profil.poser(0)
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
@@ -230,45 +189,40 @@ export class Camera {
     }
   }
 
-  avancer(vue: Vue, reglages: Reglages, dt: number): void {
+  /** `consignes` : ce que le perso en cours lui demande en plus. */
+  avancer(vue: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
     const regles = reglages.camera
     this.revenirDerriere(vue, reglages, dt)
+    consignes.donner(vue, this, dt)
 
     // Le point visé suit le perso, avec sa vitesse : à vitesse régulière, aucun retard.
     const surBarre = vue.mouvement === 'barre'
     if (surBarre) this.barre.set(vue.appui.x, vue.appui.y - SOUS_LA_BARRE, vue.appui.z)
     this.fixe = lisser(this.fixe, surBarre ? palier(SUR_PLACE, FIXE, vue.depuisDebut) : 0, 8, dt)
-    const file = vue.mouvement === 'fusée'
-    const vif = file ? melanger(DISTANCEE, LE_SUIT, palier(...RATTRAPE, vue.depuisDebut)) : LE_SUIT
-    this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), vif, dt)
-    this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), vif, dt)
+    this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), consignes.suit, dt)
+    this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), consignes.suit, dt)
     this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
     this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
-    // Dans les grandes chutes, ou quand son fouet vient de le catapulter, elle anticipe pour ne pas se laisser distancer.
-    const surLeMur = vue.mouvement === 'mur d’encre'
-    const emporte = ['catapulte', 'propulsion', 'fusée', 'rail', 'coup', 'finisher'].includes(vue.mouvement) || surLeMur || (vue.liquide && vue.vy > 4)
-    const chute = vue.auSol ? 0 : file ? palier(...RATTRAPE, vue.depuisDebut) : emporte ? 1 : palier(9, 16, -vue.vy)
-    const grand = (vue.mouvement === 'coup' || vue.mouvement === 'écrasement') && GRANDS_COUPS.includes(vue.frappe.nom)
-    this.grand = lisser(this.grand, grand ? 1 : 0, 4, dt)
+    // Dans les grandes chutes, ou quand un pouvoir l'emporte, elle anticipe pour ne pas se laisser distancer.
+    const chute = vue.auSol ? 0 : (consignes.emporte ?? palier(9, 16, -vue.vy))
+    this.grand = lisser(this.grand, consignes.grand ? 1 : 0, 4, dt)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
     this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
     this.cible.y += LEVE_LES_YEUX * this.grand
-    // Un très grand coup a besoin de toute la place : elle ne s'en approche pas.
+    // Ce qui est si grand a besoin de toute la place : elle ne s'en approche pas.
     const pres = this.pres * (1 - this.grand)
     this.cible.lerp(this.choc, VERS_LE_CHOC * pres)
 
-    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, vue.liquide || vue.mouvement === 'rail' ? vue.vy : 0)
-    this.versLeHaut = lisser(this.versLeHaut, surLeMur ? borner(vue.vy / 20, -0.5, 1) : 0, surLeMur ? 6 : 3.5, dt)
-    const retient = vue.mouvement === 'coup' && vue.frappe.retenu !== null && !grand
-    this.depuisCoup = vue.menace || EN_COMBAT.includes(vue.mouvement) ? 0 : this.depuisCoup + dt
-    const enDuel = this.passerDeCote(vue, dt)
-    const place = enDuel ? -SE_RAPPROCHE : file ? -PLUS_PRES : this.depuisCoup < SE_BAT && !retient ? RECULE : 0
-    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + (place + (grand ? VOIT_GRAND : 0)) * this.cadre.zoom, file ? Y_VA : 3.4, dt)
+    const { facade } = consignes
+    const vitesse = Math.hypot(this.vitesseX, this.vitesseZ, consignes.monte ? vue.vy : 0)
+    this.versLeHaut = lisser(this.versLeHaut, facade ? borner(vue.vy / 20, -0.5, 1) : 0, facade ? 6 : 3.5, dt)
+    this.profil.avancer(consignes.deCote, consignes.vaDeCote, dt)
+    this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + consignes.recule * this.cadre.zoom, consignes.reculeVite, dt)
 
     const coince = palier(A_L_AISE, COINCEE, this.permis)
     this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
-    if (surLeMur && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
+    if (facade && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
     const lacet = this.lacet + this.cadre.tour + this.profil.valeur + this.biais * pres + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
     const tangage = borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
     const cp = Math.cos(tangage)
@@ -283,14 +237,8 @@ export class Camera {
 
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
-    const dashe = vue.mouvement === 'dash'
-    // Tant qu'il tend son fouet, ou retient un coup lourd, l'image se resserre. Elle s'ouvre quand il part.
-    const vaPartir = vue.mouvement === 'propulsion' || (vue.mouvement === 'catapulte' && vue.fouet.pret)
-    const tendu = vaPartir ? SE_RESSERRE : vue.mouvement === 'fouet' || vue.mouvement === 'attraper' ? vue.fouet.charge : retient ? Math.min(1, vue.frappe.charge) : 0
-    const lache = vue.mouvement === 'coup' && !retient && vue.frappe.charge >= 1 && !vue.frappe.touche
-    const part = file && vue.depuisDebut < CLAQUE ? COUP_DE_LA_FUSEE : vue.mouvement === 'catapulte' && vue.depuisDebut < EMPORTE ? COUP_DU_FOUET : 0
-    this.coup = lisser(this.coup, dashe ? 1 : lache ? COUP_LOURD : part || (file ? FILE : vue.liquide ? COUP_DE_L_ENCRE : vue.mouvement === 'rail' ? COUP_DU_RAIL : -tendu), dashe || lache || part ? 24 : vaPartir ? 14 : 6, dt)
-    this.oeil.fov = this.champ + COUP_DU_DASH * this.coup - RESSERRE * pres
+    this.coup = lisser(this.coup, consignes.champ, consignes.champVite, dt)
+    this.oeil.fov = this.champ + OUVRE * this.coup - RESSERRE * pres
     const { aspect } = this.oeil
     this.oeil.setViewOffset(aspect, 1, -this.cadre.x * aspect, this.cadre.y, aspect, 1)
     const { position } = this.oeil
@@ -333,24 +281,8 @@ export class Camera {
     this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
-  /** Il se bat en l'air, esquive ou contre : elle choisit son côté au début, et le garde jusqu'au bout. Le joueur peut toujours tourner autour. Vrai tant que dure un duel en l'air. */
-  private passerDeCote({ mouvement, frappe, auSol, mannequins, esquive, placeDEsquive, contre, x, z }: Vue, dt: number): boolean {
-    const cible = mannequins[frappe.cible]
-    const enLAir = mouvement === 'coup' && !auSol && cible?.etat === 'suspendu'
-    const lui = enLAir ? cible : mouvement === 'esquive' ? esquive.lui : mouvement === 'contre' ? contre.lui : null
-    if (lui && (this.duel === 0 || enLAir !== this.enLAir)) {
-      this.deCote = this.sEcarter(lui.x - x, lui.z - z, enLAir ? DE_PROFIL : ESQUIVE_DE_BIAIS[mouvement === 'contre' || esquive.parfaite ? 'parfaite' : 'ordinaire'])
-      this.enLAir = enLAir
-    }
-    // Sur le côté, son pas suffit à montrer l'autre : plus de biais, et l'autre sortirait de l'image.
-    if (mouvement === 'esquive' && esquive.genre === 'cote' && (!esquive.parfaite || placeDEsquive > IL_FILE)) this.deCote = 0
-    this.duel = lui ? A_SUIVRE : Math.max(0, this.duel - dt)
-    this.profil.avancer(this.duel > 0 ? this.deCote : 0, this.duel > 0 ? VA_DE_COTE : EN_REVIENT, dt)
-    return this.duel > 0 && this.enLAir
-  }
-
   /** De combien tourner autour de lui pour que cette ligne-là soit vue au moins de cet angle, par le plus court. */
-  private sEcarter(ex: number, ez: number, angle: number): number {
+  sEcarter(ex: number, ez: number, angle: number): number {
     const ecart = angleCourt(Math.atan2(ex, ez) - this.lacet - this.profil.valeur)
     const vu = Math.abs(ecart)
     return (ecart < 0 ? -1 : 1) * (vu - borner(vu, angle, Math.PI - angle))

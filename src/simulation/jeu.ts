@@ -4,7 +4,7 @@ import type { Place, Ville } from '../ville/elements'
 import { hauteurLibre } from './abords'
 import { Adversaires } from './adversaires/adversaires'
 import { Corps } from './corps'
-import type { Evenement } from './evenements'
+import type { Evenement, Signal } from './evenements'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
@@ -88,7 +88,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   private reprise: Place & { fond?: number }
   private readonly directionVerrouillee = { x: 0, z: 0 }
   private enCours: Mouvement = course
-  private evenements: { nom: string }[] = []
+  private evenements: Signal[] = []
 
   constructor(
     readonly ville: Ville,
@@ -248,7 +248,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   }
 
   /** Donne ce qui est arrivé depuis la dernière fois, puis l'oublie. Avec les événements du perso en jeu : seul son dossier les connaît. */
-  relever(): readonly Evenement[] {
+  relever(): readonly Signal[] {
     const nouveaux = this.evenements
     if (nouveaux.length > 0) this.evenements = []
     return nouveaux as Evenement[]

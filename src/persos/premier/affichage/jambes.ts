@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { type Perso, SANS_ENCRE, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { approcher, lisser, melanger, palier } from '../../../commun/maths'
 import type { ReglagesDuPremier } from '../reglages'
 import type { Evenement } from '../simulation/evenements'
@@ -9,6 +8,7 @@ import { Eclat } from './eclat'
 import type { Gouttes } from './gouttes'
 import { peindreEnLiquide, uniformesLiquides } from './masse'
 import { type Boule, Peau } from './peau'
+import type { VueDuPremier } from './vue'
 
 /** Ses jambes entières, de la semelle au bassin. Sans elles, il s'enfonce d'autant. */
 const [JAMBES, ENFONCE] = [1.15, 0.62]
@@ -77,7 +77,7 @@ export class JambesDEncre {
     peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
   }
 
-  reagir(evenement: Evenement, { x, y, z, vx, vz }: Vue): void {
+  reagir(evenement: Evenement, { x, y, z, vx, vz }: VueDuPremier): void {
     if (evenement.nom === 'retour') {
       this.age = this.depuisRefaites = Infinity
       this.enfonce = this.manque = this.flaque = 0
@@ -104,7 +104,7 @@ export class JambesDEncre {
   }
 
   /** À appeler avant de choisir sa pose. */
-  avancer(vue: Vue, { chute }: ReglagesDuPremier, dt: number): void {
+  avancer(vue: VueDuPremier, { chute }: ReglagesDuPremier, dt: number): void {
     const { uJambes, uSol } = uniformesFondu
     const brisees = vue.mouvement === 'jambes brisées'
     this.age += dt
@@ -157,7 +157,7 @@ export class JambesDEncre {
   }
 
   /** La flaque le suit, laisse des gouttes, et rentre dans ses jambes à mesure qu'elles se refont. */
-  private suivre(vue: Vue, brisees: boolean, dt: number): void {
+  private suivre(vue: VueDuPremier, brisees: boolean, dt: number): void {
     if (!brisees || !vue.auSol) {
       this.flaque = approcher(this.flaque, 0, dt / 0.22)
       return

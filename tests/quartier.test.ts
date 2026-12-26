@@ -62,8 +62,8 @@ describe('le quartier des combats', () => {
     const robot = robotEn(x, y, z - 2, [x, z], false)
     robot.reglages.adversaires.parade = robot.reglages.adversaires.attaque = 0
     const vus: boolean[] = []
-    const relever = robot.jeu.relever.bind(robot.jeu)
-    robot.jeu.relever = () => {
+    const relever = robot.relever.bind(robot)
+    robot.relever = () => {
       const evenements = relever()
       for (const vu of evenements) if (vu.nom === 'coup de grâce') vus.push(vu.dernier)
       return evenements

@@ -1,17 +1,15 @@
-import { angleCourt, borner, lisser, melanger, palier } from '../commun/maths'
-import type { Evenement } from '../persos/premier/simulation/evenements'
+import { angleCourt, borner, melanger, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
+import { deLaBase, type Signal } from '../simulation/evenements'
 import { PULSATION } from '../simulation/mouvements/barre'
-import { type Animations, cote } from './animations'
+import { type Animations, cote, type Piste } from './animations'
 import type { Cote, Mains } from './mains'
 import { CHERCHE, type Vue } from './vue'
 
-/** Il attire quelqu'un, au sol ou en l'air : le bras jeté, il va chercher l'encre des deux mains, puis donne un coup de reins. */
-const [ATTIRE, ATTIRE_EN_L_AIR] = ['Fouet attire', "Fouet attire en l'air"]
 /** Les animations du parkour. Celles qui ont un côté existent aussi en miroir. */
-const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache', 'Propulsion']
-const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond', 'Tendre', "Tendre en l'air", 'Catapulte']
-export const DU_PARKOUR = [...SEULES, ATTIRE, ATTIRE_EN_L_AIR, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
+const SEULES = ['Barre', 'Verticale', 'Gouttiere', 'Contre', 'Suspendu', 'Hisser', 'Plongeon', 'Envol', 'Lache']
+const DES_DEUX_COTES = ['Mur', 'Poteau', 'Franchir', 'Monter', 'Rebond']
+export const DU_PARKOUR = [...SEULES, ...DES_DEUX_COTES.flatMap((nom) => [nom, cote(nom, true)])]
 
 /** Plus bas que ça, il enjambe l'obstacle sans y poser la main. */
 const SANS_LA_MAIN = 0.75
@@ -26,12 +24,6 @@ const [CADENCE_MIN, CADENCE_MAX] = [1.3, 3.4]
 const VERS_LE_MUR = 0.1
 /** Vitesse à laquelle il s'aligne sur la barre qu'il attrape, puis se redresse après l'avoir lâchée. */
 const [ALIGNE, REDRESSE, REDRESSE_AU_SOL] = [14, 6, 16]
-/** Catapulté par son fouet, il se jette en avant dans le sens de son vol, puis se redresse avant d'arriver. */
-const [SUIT_LE_FOUET, SE_JETTE] = [20, 0.62]
-/** Dans « Tendre » : le coup de bras est donné à ce moment-là. Le reste le montre qui tend toujours plus. */
-const COUP_DE_BRAS = 0.4
-/** Propulsé, il est déjà en train de pousser. Puis il file, les bras jetés devant lui, s'ouvre, et se rassemble : le tout en ce temps-là, en secondes. */
-const PROPULSE = { debut: 0.03, duree: 1.5 }
 
 type Points = readonly (readonly [number, number])[]
 
@@ -53,32 +45,34 @@ const EN_SE_HISSANT: Points = [[-2.25, 0], [-1.82, 0.2], [-1.15, 0.42], [-0.72, 
 const EN_VOL: Points = [[-7, 1], [0, 0.55], [2.5, 0.3], [7, 0]]
 const APRES_LA_BARRE: Points = [[-8, 1], [-3, 0.65], [1.5, 0.35], [6, 0]]
 
-/** Les poses du parkour. Le jeu place le corps ; ici on choisit l'instant montré, et où vont les mains. */
+/**
+ * Les poses du parkour, les mêmes pour tous. Le jeu place le corps ; ici on choisit l'instant montré, et où vont les mains.
+ * Un perso qu'un pouvoir emporte lui aussi l'étend dans son dossier.
+ */
 export class GestesDeParkour {
-  /** Inclinaison du corps autour de son centre, vers l'avant : il suit son balancier, ou la pente de son dash. */
+  /** Inclinaison du corps autour de son centre, vers l'avant : il suit son balancier. */
   bascule = 0
   /** De combien il se rapproche d'un mur, à sa gauche. */
   versLaGauche = 0
   /** Un pied vient de se poser sur un mur. */
   piedPose = false
-  /** De 0 à 1 : la force qu'il met à tendre son fouet. */
-  effort = 0
   /** Le pied sur lequel il retombe. */
   retombe: Cote = 'D'
   private miroir = false
-  /** Ce qui l'a lancé en l'air, et depuis combien de temps. */
-  private lance: 'Rebond' | 'Plongeon' | 'Lache' | 'Propulsion' | null = null
-  private depuisLance = 0
+  /** Ce qui l'a lancé en l'air : son animation, et depuis combien de temps. */
+  private lance: string | null = null
+  protected depuisLance = 0
   private depuisParkour = Infinity
   private ecartDeBascule = 0
 
   constructor(
-    private readonly animations: Animations,
+    protected readonly animations: Animations,
     private readonly mains: Mains,
   ) {}
 
   /** `phase` : où en sont ses pas. Il pousse sur le pied qui touche le sol. */
-  reagir(evenement: Evenement, vue: Vue, phase: number): void {
+  reagir(evenement: Signal, vue: Vue, phase: number): void {
+    if (!deLaBase(evenement)) return
     switch (evenement.nom) {
       case 'obstacle':
         // Deux obstacles de suite : il change de main.
@@ -91,12 +85,6 @@ export class GestesDeParkour {
         break
       case 'lancer':
         this.lancer('Lache')
-        break
-      case 'propulsion':
-        this.lancer('Propulsion')
-        break
-      case 'fouet':
-        if (evenement.genre === 'accrochée') this.lancer(null)
         break
       case 'prise':
         if (evenement.genre === 'barre') this.ecartDeBascule = angleCourt(this.bascule + vue.appui.angle)
@@ -116,10 +104,7 @@ export class GestesDeParkour {
     this.piedPose = false
     this.ecartDeBascule *= Math.exp(-ALIGNE * dt)
     if (vue.mouvement === 'barre') this.bascule = this.ecartDeBascule - vue.angle
-    else if (vue.mouvement === 'dash') this.bascule = -vue.trait.pente
-    else if (vue.mouvement === 'catapulte') this.filerVersLeBord(vue, dt)
-    else this.bascule *= Math.exp(-(vue.auSol ? REDRESSE_AU_SOL : REDRESSE) * dt)
-    this.effort = vue.mouvement === 'fouet' ? vue.fouet.charge : 0
+    else this.redresser(vue, dt)
     const aLui = this.choisir(vue, reglages, dt)
     this.depuisParkour = aLui ? 0 : this.depuisParkour + dt
     return aLui
@@ -130,27 +115,35 @@ export class GestesDeParkour {
     this.chercherLaBarre(vue)
     if (!this.lance) return
     this.depuisLance += dt
-    if (this.lance === 'Propulsion') {
-      this.animations.piste('Propulsion').place = Math.min(1, PROPULSE.debut + this.depuisLance / PROPULSE.duree)
-      return this.animations.remplacer('Propulsion', part)
-    }
-    const [pose, places] = this.lance === 'Lache' ? (['Lache', APRES_LA_BARRE] as const) : (['Envol', EN_VOL] as const)
-    this.animations.piste(pose).place = suivre(places, vue.vy)
-    this.animations.remplacer(pose, part)
-    if (this.lance === 'Lache') return
-    // Le geste qui l'a lancé finit de se dérouler, puis laisse la place.
-    const nom = this.lance === 'Rebond' ? cote('Rebond', this.miroir) : 'Plongeon'
-    const piste = this.animations.piste(nom)
-    piste.place = this.lance === 'Rebond' ? Math.min(1, this.depuisLance / piste.duree) : Math.min(1, piste.place + 1.7 * dt)
-    this.animations.remplacer(nom, part * palier(0.55, 0.3, this.depuisLance))
+    this.filer(this.lance, vue, dt, part)
   }
 
-  private lancer(par: typeof this.lance): void {
+  /** Il quitte le sol ou une prise. `par` : ce qui le lance, avec sa propre pose en l'air. Null : un saut comme les autres. */
+  protected lancer(par: string | null): void {
     this.lance = par
     this.depuisLance = 0
   }
 
-  private choisir(vue: Vue, reglages: Reglages, dt: number): boolean {
+  /** Sa pose, une fois lancé. `par` : ce qui l'a lancé. */
+  protected filer(par: string, vue: Vue, dt: number, part: number): void {
+    const [pose, places] = par === 'Lache' ? (['Lache', APRES_LA_BARRE] as const) : (['Envol', EN_VOL] as const)
+    this.animations.piste(pose).place = suivre(places, vue.vy)
+    this.animations.remplacer(pose, part)
+    if (par === 'Lache') return
+    // Le geste qui l'a lancé finit de se dérouler, puis laisse la place.
+    const nom = par === 'Rebond' ? cote('Rebond', this.miroir) : 'Plongeon'
+    const piste = this.animations.piste(nom)
+    piste.place = par === 'Rebond' ? Math.min(1, this.depuisLance / piste.duree) : Math.min(1, piste.place + 1.7 * dt)
+    this.animations.remplacer(nom, part * palier(0.55, 0.3, this.depuisLance))
+  }
+
+  /** Loin d'une barre, son corps se remet droit. */
+  protected redresser(vue: Vue, dt: number): void {
+    this.bascule *= Math.exp(-(vue.auSol ? REDRESSE_AU_SOL : REDRESSE) * dt)
+  }
+
+  /** Vrai s'il tient ou touche quelque chose : la pose est choisie. */
+  protected choisir(vue: Vue, reglages: Reglages, dt: number): boolean {
     switch (vue.mouvement) {
       case 'franchir':
         this.franchir(vue)
@@ -170,14 +163,6 @@ export class GestesDeParkour {
         return true
       case 'barre':
         this.seBalancer(vue)
-        return true
-      case 'fouet':
-      case 'attraper':
-      case 'catapulte':
-        this.tirer(vue)
-        return true
-      case 'propulsion':
-        this.seul('Propulsion').place = 0
         return true
       case 'poteau':
         this.tourner(vue, dt)
@@ -201,7 +186,7 @@ export class GestesDeParkour {
   }
 
   /** Une seule animation à l'écran. */
-  private seul(nom: string) {
+  protected seul(nom: string): Piste {
     const piste = this.animations.piste(nom)
     piste.but = 1
     return piste
@@ -276,18 +261,6 @@ export class GestesDeParkour {
     this.seul('Barre').place = (tour + 1) % 1
     this.mains.tenir('G', x - nz * LARGEUR, y, z + nx * LARGEUR)
     this.mains.tenir('D', x + nz * LARGEUR, y, z - nx * LARGEUR)
-  }
-
-  /** Un coup de bras, puis il tend de tout son poids. Quand le fouet se décroche, il est arraché, la poitrine d'abord. */
-  private tirer({ mouvement, auSol, fouet: { cote: sens, coup, charge, fait } }: Vue): void {
-    const nom = mouvement === 'catapulte' ? 'Catapulte' : auSol ? 'Tendre' : "Tendre en l'air"
-    this.retombe = sens > 0 ? 'D' : 'G'
-    if (mouvement === 'attraper') return void (this.seul(auSol ? ATTIRE : ATTIRE_EN_L_AIR).place = fait)
-    this.seul(cote(nom, sens < 0)).place = nom === 'Catapulte' ? fait : nom === 'Tendre' ? melanger(coup * COUP_DE_BRAS, 1, charge) : coup
-  }
-
-  private filerVersLeBord({ fouet: { fait }, vitesse, vy }: Vue, dt: number): void {
-    this.bascule = lisser(this.bascule, Math.atan2(vitesse, vy) * SE_JETTE * (1 - palier(0.25, 0.85, fait)), SUIT_LE_FOUET, dt)
   }
 
   /** En l'air, il tend déjà les mains vers la barre. */

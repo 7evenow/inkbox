@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import type { Vue } from '../../../affichage/vue'
 import { lisser } from '../../../commun/maths'
 import { CENTRE } from '../../../simulation/mouvements/barre'
+import type { VueDuPremier } from './vue'
 
 /** Vitesse à laquelle son corps bascule : sur un mur, au sol, et en l'air. */
 const [SUR_LE_MUR, AU_SOL, EN_L_AIR] = [22, 18, 9]
@@ -24,7 +24,7 @@ export class Posture {
   private ecart = 0
   private readonly mur = new THREE.Vector3(0, 0, 1)
 
-  avancer(vue: Vue, dt: number): void {
+  avancer(vue: VueDuPremier, dt: number): void {
     const { appui, cap } = vue
     const surLeMur = vue.mouvement === 'mur d’encre'
     BUT.identity()

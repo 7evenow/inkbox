@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import type { Perso } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { Ruban } from '../../../affichage/ruban'
-import type { Vue } from '../../../affichage/vue'
 import { borner, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
@@ -10,6 +9,7 @@ import { Bras, type Main } from './bras'
 import { FiletsDeLaMain } from './filets-main'
 import type { Gouttes } from './gouttes'
 import type { Manches } from './manches'
+import type { VueDuPremier } from './vue'
 
 /** Rails visibles en même temps : celui qu'il trace, et les précédents qui fondent. */
 const RAILS = 3
@@ -85,7 +85,7 @@ export class RailDEncre {
     }))
   }
 
-  reagir(evenement: Evenement, vue: Vue): void {
+  reagir(evenement: Evenement, vue: VueDuPremier): void {
     if (evenement.nom === 'retour') for (const trace of this.traces) trace.etat = 'caché'
     if (evenement.nom !== 'rail' || evenement.genre === 'fin') return
     this.courant = (this.courant + 1) % RAILS
@@ -95,7 +95,7 @@ export class RailDEncre {
   }
 
   /** À appeler une fois sa pose choisie : l'encre part de sa main. `main` : celle qu'il tend. */
-  avancer(vue: Vue, main: Main, dt: number): void {
+  avancer(vue: VueDuPremier, main: Main, dt: number): void {
     this.temps += dt
     this.uniformes.uImage.value = Math.floor(this.temps * CADENCE)
     const trace = vue.mouvement === 'rail'
@@ -119,7 +119,7 @@ export class RailDEncre {
   }
 
   /** Retient par où il passe, un point à la fois. */
-  private retenir(trace: Trace, { x, y, z }: Vue): void {
+  private retenir(trace: Trace, { x, y, z }: VueDuPremier): void {
     ICI.set(x, y, z)
     const dernier = trace.points[trace.poses - 1]
     const ecart = dernier ? dernier.place.distanceTo(ICI) : 0
@@ -134,7 +134,7 @@ export class RailDEncre {
   }
 
   /** Le rail déjà fait, puis ce qui se dessine devant lui. Renvoie le nombre de tranches. */
-  private tracer({ points, poses, age }: Trace, vue: Vue): number {
+  private tracer({ points, poses, age }: Trace, vue: VueDuPremier): number {
     const { milieu, force, loin } = this
     // Il continue là où il tourne déjà.
     const { rail } = vue
@@ -209,7 +209,7 @@ export class RailDEncre {
   }
 
   /** Les filets, de sa paume à la naissance du rail. Quand il ferme la main, les derniers la quittent. */
-  private filer(vue: Vue): void {
+  private filer(vue: VueDuPremier): void {
     const { etat, age } = this.traces[this.courant]!
     const file = etat === 'tracé'
     if (!file && (etat !== 'fond' || age > QUITTE)) return this.filets.cacher()
@@ -233,7 +233,7 @@ export class RailDEncre {
     this.filets.tracer(this.paume, this.vers, this.avant, this.naissance, Math.max(0.02, sortie), file ? 0 : palier(0, QUITTE, age) * 0.98, this.temps)
   }
 
-  private goutter(vue: Vue, dt: number): void {
+  private goutter(vue: VueDuPremier, dt: number): void {
     this.attente -= dt
     if (this.attente > 0) return
     if (vue.mouvement === 'rail') {

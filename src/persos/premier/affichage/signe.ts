@@ -3,12 +3,12 @@ import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Perso } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
-import type { Vue } from '../../../affichage/vue'
 import { approcher } from '../../../commun/maths'
 import SOMMETS from './nuanceurs/flash.vert.glsl?raw'
 import ENCRE_DU_SIGNE from './nuanceurs/signe-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/signe.frag.glsl?raw'
 import SIGNE from './nuanceurs/signe.glsl?raw'
+import type { VueDuPremier } from './vue'
 
 /** La moitié de sa largeur, et de combien il est au-dessus du cou, en mètres. */
 const [TAILLE, TETE] = [0.92, 0.14]
@@ -46,7 +46,7 @@ export class Signe {
   }
 
   /** À appeler une fois sa pose choisie. */
-  avancer({ menace }: Vue, oeil: THREE.Camera, dt: number): void {
+  avancer({ menace, maintenant }: VueDuPremier, oeil: THREE.Camera, dt: number): void {
     const { uOu, uSens, uDessin, uSorti, uMaintenant } = this.uniformes
     uSorti.value = approcher(uSorti.value, menace ? 1 : 0, dt / (menace ? JAILLIT : RENTRE))
     this.forme.setDrawRange(0, uSorti.value > 0 ? 6 : 0)
@@ -55,7 +55,7 @@ export class Signe {
     uDessin.value = Math.floor(this.temps * CADENCE)
     uOu.value.setFromMatrixPosition(this.tete.matrixWorld).y += TETE
     if (!menace) return
-    uMaintenant.value = menace.maintenant ? 1 : 0
+    uMaintenant.value = maintenant ? 1 : 0
     SENS.set(menace.x, menace.y + 1.4, menace.z).sub(uOu.value).transformDirection(oeil.matrixWorldInverse)
     // Juste devant ou derrière lui, le danger se lit vers le haut ou vers le bas de l'image.
     uSens.value.set(SENS.x, SENS.y - 0.35 * SENS.z).normalize()

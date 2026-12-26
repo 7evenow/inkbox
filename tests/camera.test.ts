@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Camera } from '../src/affichage/camera'
-import { Vue } from '../src/affichage/vue'
 import { angleCourt, borner, hasard } from '../src/commun/maths'
+import { ConsignesDuPremier } from '../src/persos/premier/affichage/consignes'
+import { VueDuPremier } from '../src/persos/premier/affichage/vue'
 import { PAS } from '../src/simulation/horloge'
 import type { Solide } from '../src/simulation/terrain'
 import type { Element, Ville } from '../src/ville/elements'
@@ -14,7 +15,8 @@ const cacheLaVue = ({ element: { fin, role } }: Solide) => !fin && role !== 'inv
 
 /** Un robot filmé par la caméra du jeu, à 60 images par seconde. */
 class RobotFilme extends Robot {
-  readonly vue = new Vue()
+  readonly vue = new VueDuPremier()
+  readonly consignes = new ConsignesDuPremier()
   readonly camera = new Camera(this.jeu.terrain)
 
   constructor(ville: Ville) {
@@ -32,7 +34,7 @@ class RobotFilme extends Robot {
       this.pas()
     }
     this.vue.placer(this.jeu, 1)
-    this.camera.avancer(this.vue, this.reglages, pas * PAS)
+    this.camera.avancer(this.vue, this.reglages, this.consignes, pas * PAS)
   }
 
   /** Vrai s'il y a un mur entre sa tête et la caméra. */
@@ -89,7 +91,7 @@ describe('la caméra', () => {
         this.aFilmer = !this.aFilmer
         if (this.aFilmer) return
         this.vue.placer(this.jeu, 1)
-        this.camera.avancer(this.vue, this.reglages, IMAGE)
+        this.camera.avancer(this.vue, this.reglages, this.consignes, IMAGE)
         const { position } = this.camera.oeil
         const vitesse = position.clone().sub(this.avant).divideScalar(IMAGE)
         // La première seconde, elle se met en place.
