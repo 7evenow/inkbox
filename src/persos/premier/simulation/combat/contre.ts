@@ -1,5 +1,6 @@
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { PAS } from '../../../../simulation/horloge'
+import { BIEN_JOUE } from '../../../../simulation/vie'
 import type { Jeu, Mouvement } from '../jeu'
 import type { Coup } from './coups'
 import type { Forme } from './formes'
@@ -131,6 +132,7 @@ function devier(jeu: Jeu, lui: Mannequin): void {
   combat.contre.arret = ARRET
   adversaires.menace.reveiller(jeu)
   combat.finisher.gagner(jeu, 'contre')
+  jeu.vie.gagner(BIEN_JOUE)
   lui.parer(dx, dz, ARRET, true)
   jeu.signaler({ nom: 'contre', forme: combat.contre.forme, x: corps.x + ex * AU_CONTACT, y: corps.y + POITRINE, z: corps.z + ez * AU_CONTACT, dx, dz })
 }

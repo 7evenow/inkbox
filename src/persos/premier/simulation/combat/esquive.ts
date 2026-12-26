@@ -1,5 +1,6 @@
 import { angleCourt } from '../../../../commun/maths'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
+import { BIEN_JOUE } from '../../../../simulation/vie'
 import type { Jeu, Mouvement } from '../jeu'
 import { frapper } from './lasso'
 
@@ -73,6 +74,7 @@ export const esquive: Mouvement = {
       const attend = TRAVERSE - menace.reste
       attaquant.trompe = true
       combat.finisher.gagner(jeu, 'parfaite')
+      jeu.vie.gagner(BIEN_JOUE)
       for (const mannequin of adversaires.mannequins) mannequin.arret = Math.max(mannequin.arret, mannequin === attaquant ? attend : SOUFFLE)
     }
     jeu.signaler({ nom: 'esquive', parfaite, x: jeu.corps.x, y: jeu.corps.y + POITRINE, z: jeu.corps.z })

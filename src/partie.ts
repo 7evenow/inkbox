@@ -8,6 +8,7 @@ import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
+import { Blessures } from './interface/blessures'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
 import { deLaBase } from './simulation/evenements'
@@ -41,6 +42,7 @@ export class Partie {
   readonly rames: Rames | null
   readonly son = new Son()
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
+  private readonly blessures: Blessures
   private enJeu: Incarnation
   readonly page: HTMLElement
   private readonly calme: boolean
@@ -63,6 +65,7 @@ export class Partie {
     this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart))
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), pnj, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
+    this.blessures = new Blessures(page)
     this.enJeu = new Incarnation(perso, this)
   }
 
@@ -131,6 +134,7 @@ export class Partie {
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
+    this.blessures.montrer(jeu.vie, dt)
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position

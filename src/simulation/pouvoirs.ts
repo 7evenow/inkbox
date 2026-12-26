@@ -54,8 +54,8 @@ export class Pouvoirs {
   /** Il vient d'achever un adversaire. */
   aAcheve(_jeu: Jeu): void {}
 
-  /** Un coup le touche. `dx`, `dz` : sa direction. */
-  encaisser(_jeu: Jeu, _dx: number, _dz: number): void {}
+  /** Un coup le touche. `dx`, `dz` : sa direction. `force` : 1 pour un coup de poing, plus pour une batte. */
+  encaisser(_jeu: Jeu, _dx: number, _dz: number, _force: number): void {}
 
   // Ce qu'il change aux mouvements de la base.
 

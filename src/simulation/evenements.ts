@@ -31,6 +31,8 @@ export type Evenement =
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
   | { nom: 'menace' }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
+  /** Le coup de trop : il est à terre. */
+  | { nom: 'à terre' }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
   /** Il est emporté : par un grand geste, ou par celui qu'on a lancé sur lui. */
@@ -61,6 +63,7 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   retour: true,
   menace: true,
   attaque: true,
+  'à terre': true,
   'mannequin écrasé': true,
   'mannequin heurté': true,
   'mannequin ouvert': true,
