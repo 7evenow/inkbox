@@ -24,6 +24,9 @@ export class BruitsDeRue {
   reagir(evenement: Evenement, oreille: Oreille): void {
     if (evenement.nom === 'klaxon') this.klaxonner(evenement, oreille)
     else if (evenement.nom === 'agression') this.crier(evenement, oreille)
+    else if (evenement.nom === 'vol') this.crier(evenement, oreille)
+    else if (evenement.nom === 'miaou') this.miauler(evenement, oreille)
+    else if (evenement.nom === 'attrapé') this.attraper()
     else if (evenement.nom === 'secouru') this.remercier()
   }
 
@@ -50,6 +53,19 @@ export class BruitsDeRue {
       atelier.note({ de: 880, vers: 520, duree: duree * 0.7, force, retard: retard + duree * 0.35, onde: 'triangle' })
       atelier.souffle({ de: 1500, vers: 1000, duree, force: force * 1.6, retard, finesse: 3, cote })
     }
+  }
+
+  /** Une plainte qui monte, puis retombe. */
+  private miauler({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+    const { atelier } = this.son
+    const force = 0.05 + 0.15 * palier(45, 5, placer(x, z, oreille)[0])
+    atelier?.note({ de: 620, vers: 980, duree: 0.2, force, onde: 'triangle' })
+    atelier?.note({ de: 980, vers: 560, duree: 0.42, force, onde: 'triangle', retard: 0.15 })
+  }
+
+  /** Il le tient : deux notes vives. */
+  private attraper(): void {
+    ;[587, 880].forEach((de, n) => this.son.atelier?.note({ de, duree: 0.14, force: 0.12, retard: 0.08 * n, onde: 'triangle' }))
   }
 
   /** Il est tiré d'affaire : trois notes claires. */

@@ -6,6 +6,7 @@ import type { Loge } from '../loge'
 import type { Moule } from '../moule'
 import type { Phare } from '../nuit'
 import type { Vue } from '../vue'
+import { Incidents } from './incidents'
 import { Passants } from './passants'
 import { carrosser, Voitures } from './voitures'
 
@@ -19,7 +20,8 @@ const NUMERO = 32_000
 export class RueAnimee {
   private readonly voitures: Voitures
   private readonly passants: Passants
-  /** Au-dessus de celui qu'on agresse, un signe rouge qui se voit de loin. */
+  private readonly incidents: Incidents
+  /** Là où on a besoin de lui, un signe rouge qui se voit de loin. */
   private readonly alerte: readonly THREE.Object3D[]
   private temps = 0
   private readonly ampoules: { rue: 'x' | 'z'; couleur: Couleur; objets: readonly THREE.Object3D[] }[]
@@ -31,7 +33,8 @@ export class RueAnimee {
   ) {
     const { feux, ampoules } = rue.lieu
     this.voitures = new Voitures(loge, rue.voitures.toutes.length)
-    this.passants = new Passants(loge, moule, rue.passants.tous.length)
+    this.passants = new Passants(loge, moule, rue.passants.tous.length + 1)
+    this.incidents = new Incidents(loge)
     this.alerte = loge.porter(carrosser(({ bloc }) => {
       bloc('neonRouge', [0, 0.62, 0], [0.2, 0.62, 0.2])
       bloc('neonRouge', [0, 0.1, 0], [0.2, 0.2, 0.2])
@@ -58,13 +61,14 @@ export class RueAnimee {
     const { rue } = this
     this.voitures.placer(rue, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
-    const { victime, engagee } = rue.agression
+    this.incidents.placer(rue, vue, part)
+    const repere = rue.hasards.enCours?.repere ?? null
     this.temps += dt
     for (const objet of this.alerte) {
-      objet.visible = victime !== null && !engagee
-      if (!victime) continue
-      objet.position.set(victime.x, victime.y + 2.5 + Math.abs(Math.sin(this.temps * 4)) * 0.18, victime.z)
-      objet.rotation.y = Math.atan2(oeil.x - victime.x, oeil.z - victime.z)
+      objet.visible = repere !== null
+      if (!repere) continue
+      objet.position.set(repere.x, repere.y + (repere === rue.chat.chat ? 1 : 2.5) + Math.abs(Math.sin(this.temps * 4)) * 0.18, repere.z)
+      objet.rotation.y = Math.atan2(oeil.x - repere.x, oeil.z - repere.z)
       objet.updateMatrixWorld()
     }
     for (const { rue: axe, couleur, objets } of this.ampoules) for (const objet of objets) objet.visible = rue.eveillee && rue.feux.couleur(axe) === couleur

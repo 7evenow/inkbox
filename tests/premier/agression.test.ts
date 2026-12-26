@@ -9,7 +9,10 @@ it('en frappant sans réfléchir, il bat les agresseurs, et le passant le remerc
   const { jeu } = robot
   const rue = jeu.rue!
   jeu.corps.placer(CROISEMENT.x + 7, 0.2, CROISEMENT.z + 20, 0)
-  for (let i = 0; i < 60 / PAS && !rue.agression.victime; i++) robot.pas()
+  for (let i = 0; i < 40 / PAS && !rue.hasards.enCours; i++) {
+    robot.pas()
+    if (rue.agression.commencer(jeu, rue.passants)) rue.hasards.enCours = rue.agression
+  }
   const victime = rue.agression.victime!
   jeu.corps.placer(victime.x + Math.sign(CROISEMENT.x - victime.x) * 3, 0.2, victime.z + 0.5, 0)
   let secouru = false

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PAS } from '../src/simulation/horloge'
 import { Rue } from '../src/simulation/rue/rue'
+import type { Incident } from '../src/simulation/rue/incident'
 import { CAISSE } from '../src/simulation/rue/voitures'
 import { CROISEMENT, DEPART } from '../src/ville/carrefour'
 import { salleEssai } from '../src/ville/salle-essai'
@@ -120,13 +121,23 @@ class Costaud extends Pouvoirs {
   }
 }
 
+/** Fait arriver celui-là tout de suite, dès que quelqu'un s'y prête. */
+function provoquer(robot: RobotDe, incident: Incident): void {
+  const { hasards, passants } = robot.jeu.rue!
+  attendre(robot, 1)
+  for (let i = 0; i < 40 / PAS && !hasards.enCours; i++) {
+    if (incident.commencer(robot.jeu, passants)) hasards.enCours = incident
+    else robot.pas()
+  }
+}
+
 describe('une agression', () => {
   /** Attend qu'elle éclate. */
   function eclater(): { robot: RobotDe; rue: Rue; eux: RobotDe['jeu']['adversaires']['mannequins'] } {
     const robot = new RobotDe(new Costaud(), ville)
     robot.jeu.corps.placer(X + 7, 0.2, Z + 20, 0)
     const rue = robot.jeu.rue!
-    for (let i = 0; i < 60 / PAS && !rue.agression.victime; i++) robot.pas()
+    provoquer(robot, rue.agression)
     expect(rue.agression.victime).not.toBeNull()
     return { robot, rue, eux: robot.jeu.adversaires.mannequins.filter(({ depart }) => depart.surgit) }
   }
@@ -177,5 +188,74 @@ describe('une agression', () => {
     suite.robot.jeu.revenir()
     expect(suite.rue.agression.victime).toBeNull()
     expect(suite.eux.every(({ etat }) => etat === 'défait')).toBe(true)
+  })
+})
+
+describe('un vol', () => {
+  it('éclate aussi devant quelqu’un qui ne sait pas se battre, et le voleur s’échappe si on le laisse', () => {
+    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
+    provoquer(robot, rue.vol)
+    const victime = rue.vol.victime!
+    expect(victime.etat).toBe('appelle')
+    attendre(robot, 6)
+    const { voleur } = rue.vol
+    expect(Math.hypot(voleur.x - victime.x, voleur.z - victime.z)).toBeGreaterThan(8)
+    let mur = 0
+    attendre(robot, 60, () => {
+      if (rue.vol.present) mur = Math.max(mur, Math.min(Math.abs(voleur.x - X), Math.abs(voleur.z - Z)))
+      if (rue.hasards.enCours !== rue.vol) robot.jeu.rue!.hasards.oublier()
+    })
+    expect(mur).toBeLessThan(8.4)
+    expect(rue.vol.present).toBe(false)
+    expect(victime.etat).not.toBe('appelle')
+  })
+
+  it('en lui courant après, on l’attrape, et la victime remercie', () => {
+    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
+    provoquer(robot, rue.vol)
+    const victime = rue.vol.victime!
+    const { voleur } = rue.vol
+    let temps = 0
+    let attrape = false
+    for (; temps < 30 && !attrape; temps += PAS) {
+      const { corps } = robot.jeu
+      robot.jeu.diriger(voleur.x + Math.sin(voleur.cap) * 1.5 - corps.x, voleur.z + Math.cos(voleur.cap) * 1.5 - corps.z)
+      robot.pas()
+      attrape = robot.jeu.relever().some(({ nom }) => nom === 'attrapé')
+    }
+    expect(attrape).toBe(true)
+    expect(victime.etat).toBe('remercie')
+    robot.jeu.diriger(0, 0)
+    attendre(robot, 25)
+    expect(rue.vol.present).toBe(false)
+  })
+})
+
+describe('un chat perdu', () => {
+  it('est posé au bord d’un toit : on le prend, on le ramène, et on nous remercie', () => {
+    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
+    provoquer(robot, rue.chat)
+    const { chat } = rue.chat
+    const victime = rue.chat.victime!
+    expect(chat.y).toBeGreaterThan(7)
+    expect(rue.chat.repere).toBe(chat)
+    robot.jeu.corps.placer(chat.x + 0.8, chat.y, chat.z, 0)
+    attendre(robot, 0.2)
+    expect(rue.chat.avec).toBe('lui')
+    expect(rue.chat.repere).toBe(victime)
+    robot.jeu.corps.placer(victime.x, victime.y, victime.z + 1.2, 0)
+    attendre(robot, 0.2)
+    expect(victime.etat).toBe('remercie')
+    attendre(robot, 6)
+    expect(rue.chat.victime).toBeNull()
+  })
+
+  it('chaque perche est vraiment au bord d’un toit', () => {
+    const { robot } = ici(0, 0, 0)
+    for (const { x, y, z } of CROISEMENT.perches) {
+      const toit = robot.jeu.terrain.sol(x, z, 0.2, y + 2)
+      expect(toit).not.toBeNull()
+      expect(Math.abs(toit!.hauteur - y)).toBeLessThan(1.2)
+    }
   })
 })

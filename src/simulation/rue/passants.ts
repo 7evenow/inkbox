@@ -12,13 +12,15 @@ const [TRAVERSEE, PRESSE] = [8, 1.35]
 const RECUL = 0.7
 /** Il passe en trombe à cette distance : ils sursautent, s'écartent, et le regardent. */
 const [FROLE, EN_TROMBE, SURPRIS] = [1.7, 6, 1.7]
+/** Il leur arrive quelque chose quand ils sont entre ces distances de lui, en mètres. */
+const [PRES, LOIN] = [11, 42]
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
 
-export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'remercie'
+export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'appelle' | 'remercie'
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
-interface Noeud {
+export interface Noeud {
   x: number
   z: number
   liens: { vers: number; axe?: Axe }[]
@@ -57,6 +59,18 @@ export class Passant {
     this.reste = Infinity
   }
 
+  /** Il a besoin d'aide : il s'arrête et fait de grands signes, jusqu'à ce qu'on le libère. */
+  appeler(): void {
+    this.etat = 'appelle'
+    this.reste = Infinity
+  }
+
+  /** Il se tourne vers quelque chose, sans bouger. */
+  regarder({ x, z }: { x: number; z: number }, dt: number): void {
+    if (Math.hypot(x - this.x, z - this.z) < 0.05) return
+    this.cap += borner(angleCourt(Math.atan2(x - this.x, z - this.z) - this.cap), -PIVOT * dt, PIVOT * dt)
+  }
+
   /** C'est fini. Il remercie pendant ce temps, ou s'enfuit s'il n'y a personne à remercier. */
   liberer(merci: number): void {
     this.etat = merci > 0 ? 'remercie' : 'fuit'
@@ -67,7 +81,7 @@ export class Passant {
 /** Les gens du quartier : ils marchent sur les trottoirs, attendent leur tour pour traverser, et réagissent à lui. */
 export class Passants {
   readonly tous: Passant[]
-  private readonly noeuds: Noeud[]
+  readonly noeuds: readonly Noeud[]
   private readonly tirage = hasard(53)
 
   constructor(private readonly lieu: Croisement) {
@@ -92,9 +106,9 @@ export class Passants {
       this.reagir(passant, corps, dangers)
       const { etat } = passant
       passant.cede = false
-      if (etat === 'tremble') passant.vitesse = 0
+      if (etat === 'tremble' || etat === 'appelle') passant.vitesse = 0
       else if (etat === 'regarde' || etat === 'remercie') {
-        this.tourner(passant, corps.x - x, corps.z - z, dt)
+        passant.regarder(corps, dt)
         passant.vitesse = Math.max(0, passant.vitesse - 6 * dt)
       } else if (etat === 'attend') {
         passant.vitesse = 0
@@ -112,7 +126,7 @@ export class Passants {
   }
 
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
-    if (passant.etat === 'tremble') return
+    if (passant.etat === 'tremble' || passant.etat === 'appelle') return
     if (passant.etat !== 'remercie' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
       if (passant.etat !== 'fuit') {
         // Il repart par où il est venu si le danger est devant lui.
@@ -142,7 +156,7 @@ export class Passants {
     const fait = (passant.x - un.x) * ux + (passant.z - un.z) * uz
     const cible = Math.min(long, fait + 1.6)
     const [cx, cz] = [un.x + ux * cible - uz * passant.ecart, un.z + uz * cible + ux * passant.ecart]
-    this.tourner(passant, cx - passant.x, cz - passant.z, dt)
+    passant.regarder({ x: cx, z: cz }, dt)
     const voulue = fuit ? FUITE : MARCHE * passant.allure * (this.noeuds[passant.de]!.liens.some(({ vers, axe }) => axe && vers === passant.vers) ? PRESSE : 1)
     passant.vitesse += borner(voulue - passant.vitesse, -12 * dt, (fuit ? 14 : 4) * dt)
     passant.x += Math.sin(passant.cap) * passant.vitesse * dt
@@ -166,11 +180,6 @@ export class Passants {
     }
   }
 
-  private tourner(passant: Passant, dx: number, dz: number, dt: number): void {
-    if (Math.hypot(dx, dz) < 0.05) return
-    passant.cap += borner(angleCourt(Math.atan2(dx, dz) - passant.cap), -PIVOT * dt, PIVOT * dt)
-  }
-
   /** Lui passe : c'est le passant qui s'écarte. */
   private separer(passant: Passant, { x, y, z }: Corps): void {
     if (Math.abs(y - passant.y) > 1.6) return
@@ -185,7 +194,22 @@ export class Passants {
     passant.z = pz
   }
 
-  private hauteur(x: number, z: number): number {
+  /** Loin des chaussées, et pas au bout de la rue. */
+  surUnTrottoir({ x, z }: Passant): boolean {
+    const [u, v] = [Math.abs(x - this.lieu.x), Math.abs(z - this.lieu.z)]
+    return Math.min(u, v) > this.lieu.chaussee + 1 && Math.max(u, v) < this.lieu.bout - 3
+  }
+
+  /** Quelqu'un à qui il peut arriver quelque chose : ni sous son nez, ni trop loin pour y aller. `sort` : de 0 à 1. */
+  choisirUneVictime(corps: { x: number; z: number }, sort: number): Passant | null {
+    const possibles = this.tous.filter((passant) => {
+      const loin = Math.hypot(passant.x - corps.x, passant.z - corps.z)
+      return passant.tranquille && loin > PRES && loin < LOIN && this.surUnTrottoir(passant)
+    })
+    return possibles[Math.floor(sort * possibles.length)] ?? null
+  }
+
+  hauteur(x: number, z: number): number {
     const dehors = Math.min(Math.abs(x - this.lieu.x), Math.abs(z - this.lieu.z)) - this.lieu.chaussee
     return borner(dehors / 0.3 + 0.5, 0, 1) * this.lieu.haut
   }

@@ -245,7 +245,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.reprise = this.ville.departs?.find(({ zone: { x, z } }) => this.corps.x > x[0] && this.corps.x < x[1] && this.corps.z > z[0] && this.corps.z < z[1]) ?? this.ville.depart
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
-    this.rue?.agression.oublier()
+    this.rue?.hasards.oublier()
     this.poser(this.reprise)
   }
 
@@ -263,7 +263,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     // Ce que l'autre vient de signaler ne veut rien dire pour lui.
     this.evenements = this.evenements.filter(deLaBase)
     this.adversaires.revenir()
-    this.rue?.agression.oublier()
+    this.rue?.hasards.oublier()
     this.lesSiens = pouvoirs
     pouvoirs.revenir(this)
     pouvoirs.poser(this)

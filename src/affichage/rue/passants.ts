@@ -93,6 +93,7 @@ interface Corps {
 /** Les passants à l'image : ils marchent, attendent sous la pluie, et courent quand ils ont peur. */
 export class Passants {
   private readonly corps: Corps[]
+  private temps = 0
 
   constructor(loge: Loge, private readonly moule: Moule, nombre: number) {
     this.corps = Array.from({ length: nombre }, (_, n) => {
@@ -107,10 +108,12 @@ export class Passants {
     })
   }
 
-  avancer({ passants: { tous }, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
+  avancer({ passants, vol, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
+    // Le dernier corps est celui du voleur, quand il y en a un.
+    const tous = [...passants.tous, vol.voleur]
     this.corps.forEach((corps, n) => {
       const passant = tous[n]!
-      const visible = eveillee && Math.hypot(passant.x - x, passant.z - z) < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
+      const visible = eveillee && (passant !== vol.voleur || vol.present) && Math.hypot(passant.x - x, passant.z - z) < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
       corps.montrer(visible)
       for (const objet of corps.parapluie) objet.visible = visible
       if (visible) this.animer(corps, passant, part, dt)
@@ -143,9 +146,10 @@ export class Passants {
     perso.place.updateMatrixWorld(true)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
     mains.liberer()
-    if (passant.etat === 'remercie') {
-      // Il lui fait signe, le bras levé.
-      const balance = Math.sin(passant.reste * 11) * 0.16
+    if (passant.etat === 'remercie' || passant.etat === 'appelle') {
+      // Il fait signe, le bras levé. S'il appelle à l'aide, bien plus vite.
+      this.temps += dt
+      const balance = Math.sin(this.temps * (passant.etat === 'appelle' ? 15 : 10)) * 0.16
       TORSE.setFromMatrixPosition(perso.os('torse').matrixWorld)
       mains.tenir('G', TORSE.x + Math.cos(cap) * (0.3 + balance), TORSE.y + 0.62, TORSE.z - Math.sin(cap) * (0.3 + balance))
     }
