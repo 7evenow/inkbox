@@ -3,54 +3,44 @@ import { creer } from '../../../interface/elements'
 import type { Hud } from '../../../interface/hud'
 import type { PresenceDuDeuxieme } from '../affichage/presence'
 import type { Evenement } from '../simulation/evenements'
+import { viser } from '../simulation/viser'
 
-/** Là où il flotte, en mètres : à côté d'elle, et au-dessus de ses pieds. */
+/** Là où flotte sa jauge de vol, en mètres : à côté d'elle, et au-dessus de ses pieds. */
 const [A_COTE, POITRINE] = [0.62, 1.15]
-/** Une fois tout rendu, il reste encore ce temps-là, en secondes. */
+/** Une fois rendue, elle reste encore ce temps-là, en secondes. */
 const AU_REVOIR = 0.6
 
-/** Son HUD : les propulsions qui lui restent, et ce qu'il lui reste de vol. Quand elle a tout, il se cache. */
+/** Son HUD : la marque du toit où sa propulsion va la poser, et ce qu'il lui reste de vol. */
 export class HudDuDeuxieme implements Hud {
-  private readonly reserve = creer('div', { id: 'explosions', 'aria-hidden': 'true' })
-  private readonly charges = this.reserve.appendChild(creer('div', { class: 'charges' }))
-  private readonly vol = this.reserve.appendChild(creer('div', { class: 'vol' }))
-  private pretes = -1
+  private readonly vol = creer('div', { id: 'vol', 'aria-hidden': 'true' })
+  private readonly marque = creer('div', { id: 'atterrir', 'aria-hidden': 'true' })
   private depuisPlein = Infinity
 
   constructor(
     private readonly presence: PresenceDuDeuxieme,
     racine: HTMLElement,
   ) {
-    racine.append(this.reserve)
+    racine.append(this.vol, this.marque)
   }
 
   reagir({ nom }: Evenement): void {
-    if (nom !== 'à court') return
-    this.charges.animate([0, -5, 5, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 260 })
+    if (nom === 'explosion') this.marque.animate([1.7, 1].map((taille) => ({ scale: String(taille) })), { duration: 180, easing: 'ease-out' })
   }
 
   montrer(dt: number): void {
-    const { outils: { camera }, parties: { vue } } = this.presence
-    const { explosions, reserve, vol } = vue
-    this.compter(Math.floor(explosions + 1e-6), reserve)
-    this.vol.style.setProperty('--reste', vol.toFixed(3))
-    this.vol.classList.toggle('entame', vol < 1)
-    this.depuisPlein = explosions < reserve - 1e-6 || vol < 1 ? 0 : this.depuisPlein + dt
-    const { lacet } = camera
-    const ou = this.depuisPlein < AU_REVOIR ? camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE) : null
-    this.reserve.classList.toggle('visible', ou !== null)
-    if (ou) this.reserve.style.transform = `translate(${(ou.x * innerWidth).toFixed(1)}px, ${(ou.y * innerHeight).toFixed(1)}px) translateY(-50%)`
+    const { outils: { camera: { lacet }, jeu }, parties: { vue } } = this.presence
+    this.vol.style.setProperty('--reste', vue.vol.toFixed(3))
+    this.depuisPlein = vue.vol < 1 ? 0 : this.depuisPlein + dt
+    this.poser(this.vol, this.depuisPlein < AU_REVOIR ? { x: vue.x - Math.cos(lacet) * A_COTE, y: vue.y + POITRINE, z: vue.z + Math.sin(lacet) * A_COTE } : null)
+    // En route vers un toit, la marque y reste.
+    const cible = jeu.pouvoirs.atterrissage ?? (jeu.tient ? null : viser(jeu))
+    this.marque.classList.toggle('prise', jeu.pouvoirs.atterrissage !== null)
+    this.poser(this.marque, cible && cible.bord)
   }
 
-  private compter(pretes: number, total: number): void {
-    const { charges } = this
-    while (charges.childElementCount < total) charges.append(creer('i', {}))
-    while (charges.childElementCount > total) charges.lastElementChild!.remove()
-    if (pretes === this.pretes) return
-    ;[...charges.children].forEach((charge, i) => {
-      const prete = i >= total - pretes
-      if (charge.classList.toggle('prete', prete) && i < total - this.pretes) charge.animate([0.3, 1.5, 1].map((taille) => ({ transform: `scale(${taille})` })), { duration: 240, easing: 'ease-out' })
-    })
-    this.pretes = pretes
+  private poser(element: HTMLElement, ou: { x: number; y: number; z: number } | null): void {
+    const place = ou && this.presence.outils.camera.situer(ou.x, ou.y, ou.z)
+    element.classList.toggle('visible', place !== null)
+    if (place) element.style.translate = `${(place.x * innerWidth).toFixed(1)}px ${(place.y * innerHeight).toFixed(1)}px`
   }
 }

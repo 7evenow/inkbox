@@ -8,13 +8,13 @@ import type { Evenement } from '../simulation/evenements'
 export class BruitsDuDeuxieme extends Bruits {
   override reagir(evenement: Evenement): void {
     super.reagir(evenement)
-    if (evenement.nom === 'à court') this.toux()
     if (evenement.nom !== 'explosion') return
     const { genre, main, force } = evenement
     switch (genre) {
       case 'propulsion':
         return this.grande(1)
       case 'départ':
+      case 'appui':
         return this.grande(0.7)
       case 'super saut':
         this.grande(1.1 + 0.4 * force)
@@ -52,13 +52,5 @@ export class BruitsDuDeuxieme extends Bruits {
     const force = taille * atelier.entre(0.85, 1)
     atelier.note({ de: 92 * ton, vers: 42 * ton, duree: 0.13, force: 0.26 * force })
     atelier.souffle({ de: 430 * ton, vers: 95, duree: 0.17, force: 0.42 * force, filtre: 'lowpass', finesse: 0.6, cote })
-  }
-
-  /** Plus de propulsion : ses paumes toussent. */
-  private toux(): void {
-    const { atelier } = this
-    if (!atelier) return
-    atelier.souffle({ de: 380, vers: 150, duree: 0.08, force: 0.3, filtre: 'lowpass' })
-    atelier.souffle({ de: 300, vers: 120, duree: 0.09, force: 0.22, retard: 0.09, filtre: 'lowpass' })
   }
 }

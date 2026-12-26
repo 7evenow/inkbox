@@ -1,13 +1,14 @@
 import { palier } from '../../../commun/maths'
-import { PAS } from '../../../simulation/horloge'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
 import { Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuDeuxieme } from '../reglages'
 import { charge, chargeMurale } from './charge'
+import type { Detour } from './detour'
 import type { Jeu } from './jeu'
 import { propulsion } from './propulsion'
 import { sautLache, superSaut } from './super-saut'
+import type { Cible } from './viser'
 import { appuiPourVoler, veutVoler, vol } from './vol'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -27,8 +28,12 @@ export class Deuxieme extends Pouvoirs {
   })
   /** Ses touches encore enfoncées. */
   readonly gardes = { charge: false }
-  /** Les propulsions qui lui restent. Entre deux, la suivante se prépare. */
-  explosions = 0
+  /** Les propulsions tirées depuis la dernière fois qu'elle a touché quelque chose : chacune la monte moins. */
+  tirs = 0
+  /** Le toit où l'emporte sa propulsion. Null : elle file droit devant. */
+  atterrissage: Cible | null = null
+  /** Sa vitesse juste avant, qu'elle retrouve en se posant. */
+  elanAvant = 0
   /** Temps pendant lequel un appui sur la propulsion compte encore, et celui passé depuis la dernière. */
   propulsionDemandee = 0
   depuisPropulsion = Infinity
@@ -39,6 +44,10 @@ export class Deuxieme extends Pouvoirs {
   /** Temps depuis la dernière petite explosion de sa charge ou de son vol, et la main d'où elle est partie : 1 la gauche, -1 la droite. */
   depuisBouffee = Infinity
   main: -1 | 1 = 1
+  /** Le temps que son pied reste posé sur le mur, avant qu'elle reparte vers le haut. */
+  appui = 0
+  /** Sa route autour d'un store ou d'une corniche. Null : rien ne la gêne. */
+  detour: Detour | null = null
   /** Temps passé sur un mur, en charge, sans rien demander. */
   sansDirection = 0
 
@@ -74,7 +83,6 @@ export class Deuxieme extends Pouvoirs {
     switch (action) {
       case 'propulsion':
         this.propulsionDemandee = PATIENCE
-        if (this.explosions < 1) jeu.signaler({ nom: 'à court' })
         return true
       // Seul la garder compte.
       case 'charge':
@@ -102,11 +110,13 @@ export class Deuxieme extends Pouvoirs {
   // Ce qui lui arrive.
 
   override poser(): void {
-    this.explosions = this.reglages.propulsion.nombre
+    this.tirs = 0
+    this.atterrissage = null
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
     this.depuisPropulsion = this.depuisBouffee = Infinity
-    this.sansDirection = 0
+    this.sansDirection = this.appui = 0
+    this.detour = null
     this.neRienCharger()
   }
 
@@ -121,9 +131,8 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override toucherLeSol(jeu: Jeu): void {
-    const { nombre, retour } = this.reglages.propulsion
     this.resteDeVol = this.reglages.vol.duree
-    if (this.depuisPropulsion > 0.05) this.explosions = retour > 0 ? Math.min(nombre, this.explosions + PAS / retour) : nombre
+    this.tirs = 0
     // Pressé juste avant de toucher le sol : elle se ramasse en l'atteignant.
     if (jeu.sautDemande > 0 && this.reglages.superSaut.temps > 0 && !jeu.tient) {
       jeu.sautDemande = 0
@@ -131,10 +140,10 @@ export class Deuxieme extends Pouvoirs {
     }
   }
 
-  /** Une prise lui rend une propulsion, et tout son vol. */
+  /** Une prise lui rend toute la force de ses propulsions, et tout son vol. */
   override rendreLesSauts({ corps }: Jeu): void {
     if (corps.auSol) return
-    this.explosions = Math.min(this.reglages.propulsion.nombre, this.explosions + 1)
+    this.tirs = 0
     this.resteDeVol = this.reglages.vol.duree
   }
 
