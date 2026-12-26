@@ -80,22 +80,13 @@ RETOMBE = P(bassin=[8, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[
 def vols():
     """Ses vols : à 0 elle est ramassée sur ses paumes, l'explosion la frappe avant .1, et à 1 son pied gauche touche le bord. Le jeu a les miroirs.
     Elle se laisse emporter : ses hanches et sa poitrine ne regardent jamais du même côté, ses jambes s'ouvrent, pliées, l'une devant l'autre, et ses deux bras ne font pas la même chose.
-    'Jetee', 'Bond' et 'Virage' ont les mêmes moments : le jeu les mélange. C'est lui, aussi, qui la couche dans ses virages et sur sa pente."""
-    # Tout droit : la poitrine part la première, les deux bras claqués derrière, puis le souffle la vrille un peu, un bras en avant pour viser.
-    ajout("Jetee", .8, [
-        (0, P(bassin=[30, 10, 14], dos=[18, -4, -8], torse=[18, -6, -16], tete=[-36, 0, 12], brasG=[38, 26, 0], brasD=[34, 34, 0], coude=64, main=[-44, 0, 0], poing=.05, cuisseG=[-104, 20, 0], genouG=118, cuisseD=[-62, 24, 0], genouD=112, pied=[14])),
-        (.08, P(bassin=[58, 14, 16], dos=[-15, -4, -8], torse=[-25, -6, -16], tete=[-34, 0, 10], brasG=[80, 24, 0], brasD=[66, 32, 0], coude=2, main=[-78, 0, 0], poing=0, epaule=[-26, 4], cuisseG=[-52, 26, 0], genouG=84, piedG=[44], cuisseD=[14, 30, 0], genouD=62, piedD=[58])),
-        (.2, P(bassin=[62, 24, 20], dos=[-12, -5, -9], torse=[-19, -8, -18], tete=[-36, -8, 6], brasG=[70, 36, 0], brasD=[50, 44, 0], coudeG=6, coudeD=16, main=[-64, 0, 0], poing=.02, epaule=[-20, 4], cuisseG=[-84, 32, 0], genouG=106, piedG=[36], cuisseD=[24, 32, 0], genouD=74, piedD=[58])),
-        (.5, P(bassin=[36, 20, 18], dos=[-4, -5, -8], torse=[-8, -8, -18], tete=[-22, -8, 6], brasG=[62, 40, 0], coudeG=18, mainG=[-50, 0, 0], brasD=[-58, 24, 0], coudeD=22, mainD=[-34, 0, 0], poing=.04, epaule=[-10, 4], cuisseG=[-112, 34, 0], genouG=104, piedG=[22], cuisseD=[10, 30, 0], genouD=92, piedD=[52])),
-        (.67, P(bassin=[13, 8, 8], dos=[7, -2, 0], torse=[6, -2, 0], tete=[-10, -4, -4], brasG=[52, 38, 0], brasD=[-20, 32, 0], coudeG=24, coudeD=40, main=[-34, 0, 0], poing=.12, cuisseG=[-110, 18, 0], genouG=88, piedG=[8], cuisseD=[-14, 18, 0], genouD=96, piedD=[42])),
-        (.83, CHERCHE),
-        (1, ARRIVE)], vent=8)
-
+    'Bond', 'Culbute', 'Toupie' et 'Virage' ont les mêmes moments : le jeu les mélange. C'est lui, aussi, qui la couche dans ses virages et sur sa pente."""
     # De loin, elle fait un tour entier en deux explosions. La première la fait basculer par-dessus elle-même, jambes ouvertes, jusqu'à finir la tête en bas, face à ce qu'elle quitte.
     ajout("Renversee", .8, [
         (0, P(bassin=[30, 10, 14], dos=[18, -4, -8], torse=[18, -6, -16], tete=[-36, 0, 12], brasG=[38, 26, 0], brasD=[34, 34, 0], coude=64, main=[-44, 0, 0], poing=.05, cuisseG=[-104, 20, 0], genouG=118, cuisseD=[-62, 24, 0], genouD=112, pied=[14])),
         (.08, P(bassin=[64, 12, 12], dos=[-14, -4, -8], torse=[-23, -6, -14], tete=[-30, 0, 10], brasG=[80, 24, 0], brasD=[66, 32, 0], coude=2, main=[-78, 0, 0], poing=0, epaule=[-26, 4], cuisseG=[-30, 24, 0], genouG=74, piedG=[46], cuisseD=[18, 28, 0], genouD=52, piedD=[58])),
         (.2, P(bassin=[104, 16, 10], dos=[2, -5, -8], torse=[2, -8, -16], tete=[-6, -6, 8], brasG=[56, 40, 0], brasD=[20, 48, 0], coudeG=14, coudeD=34, main=[-50, 0, 0], poing=.04, epaule=[-10, 4], cuisseG=[-72, 34, 0], genouG=92, piedG=[38], cuisseD=[20, 34, 0], genouD=78, piedD=[54])),
+        (.36, P(bassin=[140, 18, 10], dos=[2, -6, -9], torse=[0, -9, -18], tete=[-14, -5, 10], brasG=[-30, 40, 0], coudeG=20, mainG=[10, 0, 0], brasD=[20, 66, 0], coudeD=28, mainD=[-30, 0, 0], poing=.02, cuisseG=[-84, 42, 0], genouG=78, piedG=[38], cuisseD=[24, 42, 0], genouD=74, piedD=[54])),
         (.5, P(bassin=[172, 20, 10], dos=[2, -7, -10], torse=[0, -10, -20], tete=[-22, -4, 12], brasG=[-88, 30, 0], coudeG=8, mainG=[64, 0, 0], brasD=[18, 74, 0], coudeD=26, mainD=[-20, 0, 0], poing=0, epauleG=[12, 2], cuisseG=[-86, 46, 0], genouG=70, piedG=[36], cuisseD=[24, 44, 0], genouD=74, piedD=[54])),
         (1, P(bassin=[210, 10, 4], dos=[6], torse=[6], tete=[-10], brasG=[-80, 28, 0], coudeG=24, brasD=[0, 60, 0], coudeD=44, poing=.1, cuisseG=[-88, 42, 0], genouG=84, cuisseD=[8, 40, 0], genouD=88, pied=[34]))], vent=8)
 
@@ -109,6 +100,27 @@ def vols():
         (.67, P(bassin=[366, 8, 6], dos=[8], torse=[7], tete=[-6, -4, -4], brasG=[52, 38, 0], brasD=[-20, 32, 0], coudeG=24, coudeD=40, main=[-34, 0, 0], poing=.12, cuisseG=[-108, 18, 0], genouG=80, piedG=[4], cuisseD=[-16, 18, 0], genouD=96, piedD=[42])),
         (.83, tour(CHERCHE, 360)),
         (1, tour(ARRIVE, 360))], vent=6)
+
+    # Le salto : le souffle lui fauche les jambes, elle se referme autour d'un genou, l'autre jambe fouette, et elle s'ouvre pour chercher le bord. Le tour, c'est le jeu qui le donne, d'un seul élan.
+    ajout("Culbute", .8, [
+        (0, P(bassin=[30, 10, 14], dos=[18, -4, -8], torse=[18, -6, -16], tete=[-36, 0, 12], brasG=[38, 26, 0], brasD=[34, 34, 0], coude=64, main=[-44, 0, 0], poing=.05, cuisseG=[-104, 20, 0], genouG=118, cuisseD=[-62, 24, 0], genouD=112, pied=[14])),
+        (.08, P(bassin=[50, 10, 12], dos=[-12, -4, -8], torse=[-20, -6, -14], tete=[-30, 0, 10], brasG=[80, 24, 0], brasD=[66, 32, 0], coude=2, main=[-78, 0, 0], poing=0, epaule=[-26, 4], cuisseG=[-40, 24, 0], genouG=80, piedG=[44], cuisseD=[20, 28, 0], genouD=56, piedD=[58])),
+        (.2, P(bassin=[34, 12, 8], dos=[20, -4, -6], torse=[22, -6, -12], tete=[16, -4, 6], brasG=[-58, 26, 0], coudeG=58, mainG=[10, 0, 0], brasD=[34, 56, 0], coudeD=22, mainD=[-40, 0, 0], poing=.1, cuisseG=[-124, 22, 0], genouG=126, piedG=[24], cuisseD=[-66, 34, 0], genouD=96, piedD=[46])),
+        (.36, P(bassin=[24, 14, 8], dos=[14, -5, -7], torse=[12, -7, -14], tete=[4, -5, 6], brasG=[-66, 22, 0], coudeG=72, brasD=[48, 62, 0], coudeD=14, mainD=[-46, 0, 0], poing=.1, cuisseG=[-126, 26, 0], genouG=122, piedG=[26], cuisseD=[-18, 38, 0], genouD=60, piedD=[54])),
+        (.5, P(bassin=[22, 14, 10], dos=[4, -5, -8], torse=[0, -7, -16], tete=[-12, -6, 6], brasG=[-10, 48, 0], coudeG=38, brasD=[-46, 30, 0], coudeD=26, mainD=[-30, 0, 0], poing=.06, cuisseG=[-114, 28, 0], genouG=108, piedG=[22], cuisseD=[6, 32, 0], genouD=82, piedD=[52])),
+        (.67, P(bassin=[13, 8, 8], dos=[7, -2, 0], torse=[6, -2, 0], tete=[-10, -4, -4], brasG=[52, 38, 0], brasD=[-20, 32, 0], coudeG=24, coudeD=40, main=[-34, 0, 0], poing=.12, cuisseG=[-110, 18, 0], genouG=88, piedG=[8], cuisseD=[-14, 18, 0], genouD=96, piedD=[42])),
+        (.83, CHERCHE),
+        (1, ARRIVE)], vent=8)
+
+    # La vrille : couchée sur sa route comme une balle, un bras devant, l'autre qui pousse encore derrière. Le jeu la fait rouler autour de sa route.
+    ajout("Toupie", .8, [
+        (0, P(bassin=[30, 10, 14], dos=[18, -4, -8], torse=[18, -6, -16], tete=[-36, 0, 12], brasG=[38, 26, 0], brasD=[34, 34, 0], coude=64, main=[-44, 0, 0], poing=.05, cuisseG=[-104, 20, 0], genouG=118, cuisseD=[-62, 24, 0], genouD=112, pied=[14])),
+        (.08, P(bassin=[66, 8, 18], dos=[-14, -4, -10], torse=[-22, -6, -20], tete=[-34, 0, 12], brasG=[84, 22, 0], brasD=[70, 30, 0], coude=2, main=[-78, 0, 0], poing=0, epaule=[-26, 4], cuisseG=[-30, 18, 0], genouG=70, piedG=[48], cuisseD=[20, 22, 0], genouD=40, piedD=[60])),
+        (.2, P(bassin=[82, 6, 22], dos=[-10, -3, -12], torse=[-14, -4, -24], tete=[-38, 0, 14], brasG=[78, 18, 0], coudeG=4, mainG=[-70, 0, 0], brasD=[-140, 20, 0], coudeD=18, mainD=[-10, 0, 0], poing=.04, epauleG=[-20, 4], cuisseG=[-46, 16, 0], genouG=92, piedG=[46], cuisseD=[18, 18, 0], genouD=26, piedD=[62])),
+        (.5, P(bassin=[60, 6, 16], dos=[-6, -3, -8], torse=[-8, -4, -18], tete=[-30, 0, 10], brasG=[66, 38, 0], coudeG=14, mainG=[-54, 0, 0], brasD=[-84, 30, 0], coudeD=34, mainD=[-20, 0, 0], poing=.05, cuisseG=[-86, 24, 0], genouG=104, piedG=[30], cuisseD=[14, 26, 0], genouD=58, piedD=[56])),
+        (.67, P(bassin=[17, 8, 8], dos=[7, -2, 0], torse=[6, -2, 0], tete=[-12, -4, -4], brasG=[52, 38, 0], brasD=[-20, 32, 0], coudeG=24, coudeD=40, main=[-34, 0, 0], poing=.12, cuisseG=[-110, 18, 0], genouG=88, piedG=[8], cuisseD=[-14, 18, 0], genouD=90, piedD=[42])),
+        (.83, CHERCHE),
+        (1, ARRIVE)], vent=8)
 
     # Un vol court : la même poussée, et déjà le genou qui passe devant.
     ajout("Bond", .45, [
@@ -243,14 +255,6 @@ def montees():
         (.82, P(bassin=[22, 0, 2], dos=[-8, 0, 1], torse=[-14, 0, 6], tete=[-28, 0, -3], brasG=[42, 41, 0], brasD=[37, 43, 0], coudeG=12, coudeD=18, main=[-46, 0, 0], poing=.05, epaule=[-10, 2], cuisseG=[-62, 9, 0], genouG=82, piedG=[36], cuisseD=[10, 10, 0], genouD=26, piedD=[58])),
         (1, P(bassin=[38, 0, 5], dos=[-9, 0, 1], torse=[-15, 0, 5], tete=[-36, 0, -6], brasG=[48, 42, 0], brasD=[44, 44, 0], coudeG=8, coudeD=13, main=[-50, 0, 0], poing=.04, epaule=[-14, 4], cuisseG=[-62, 9, 0], genouG=68, piedG=[40], cuisseD=[8, 10, 0], genouD=12, piedD=[60]))], vent=3)
 
-
-def en_vol():
-    """Le vol court : dressée sur ses deux explosions, les bras ouverts vers le bas, un genou monté. Stable, elle aussi."""
-    ajout("Vol", 4.4, vivant(
-        P(bassin=[12, 5, -6], dos=[-6, 0, 2], torse=[-10, -4, 6], tete=[-14, 0, 2], brasG=[22, 40, 0], brasD=[18, 44, 0], coudeG=8, coudeD=18, main=[-78, 0, 0], poing=0, epaule=[-4, 2],
-          cuisseG=[-74, 9, 0], genouG=100, piedG=[26], cuisseD=[-6, 10, 0], genouD=42, piedD=[52]), 4.4, 41,
-        depl=[30, 16, 34], bassin=[4, 4, 4], torse=[3, 3, 4], tete=[3, 3, 5], bras=[6, 5, 0], coude=8, main=[6, 4, 0], cuisse=[9, 3, 0], genou=12, pied=[8]), boucle=True, vent=4)
-
     # Elle charge son super saut : seuls ses bras jouent ce geste, par-dessus sa course ou sa pose ramassée. Armés derrière elle, les paumes vers le sol.
     C["Se charge"] = cles([
         (0, pose(LIBRE, bras=[30, 20, 0], coude=40, main=[-30, 0, 0], poing=.3)),
@@ -263,5 +267,4 @@ def clips():
     en_l_air()
     charges()
     montees()
-    en_vol()
     return C

@@ -7,7 +7,7 @@ import { veutVoler } from './vol'
 export const SUR_LES_MAINS = 0.13
 const RETENU = 0.3
 /** Dans son arc, l'air la ramène vers cette vitesse, en m/s, à cette vivacité. */
-const [FILE, FREIN] = [18, 2]
+const [FILE, FREIN] = [24, 1.6]
 /** En montant, elle pèse moitié moins qu'en tombant, en m/s². Elle se remet à tomber entre ces deux moments, en secondes. */
 const [PESE, PORTE, RETOMBE] = [15, 0.8, 1.25]
 

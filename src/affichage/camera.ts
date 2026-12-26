@@ -80,6 +80,9 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
+/** Elle peut peiner à le suivre, mais il ne la distance jamais de bien plus : entre ces deux écarts, en mètres, elle retrouve tout son suivi. */
+const DISTANCEE = [2.6, 4.6] as const
+
 /** À fond, un perso peut ouvrir le champ de cet angle, en degrés. */
 const OUVRE = 10
 /** Il court droit vers le haut d'une façade : elle passe sous lui et un peu de côté, de ces angles. */
@@ -225,7 +228,7 @@ export class Camera {
   /** `consignes` : ce que le perso en cours lui demande en plus. */
   avancer(vue: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
     const regles = reglages.camera
-    this.revenirDerriere(vue, reglages, dt)
+    this.revenirDerriere(vue, reglages, consignes.tientLeRegard, dt)
     consignes.donner(vue, this, dt)
 
     // Le point visé suit le perso, avec sa vitesse : à vitesse régulière, aucun retard.
@@ -234,8 +237,10 @@ export class Camera {
     this.fixe = lisser(this.fixe, surBarre ? palier(SUR_PLACE, FIXE, vue.depuisDebut) : 0, 8, dt)
     this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), consignes.suit, dt)
     this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), consignes.suit, dt)
-    this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
-    this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
+    const tendue = palier(...DISTANCEE, Math.hypot(vue.x - this.x.valeur, vue.z - this.z.valeur))
+    const [suivi, accompagne] = [regles.suivi * melanger(consignes.colle, 1, tendue), melanger(consignes.accompagne, 1, tendue)]
+    this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), suivi, dt, this.vitesseX * accompagne)
+    this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), suivi, dt, this.vitesseZ * accompagne)
     // Dans les grandes chutes, ou quand un pouvoir l'emporte, elle anticipe pour ne pas se laisser distancer.
     const chute = vue.auSol ? 0 : (consignes.emporte ?? palier(9, 16, -vue.vy))
     this.grand = lisser(this.grand, consignes.grand ? 1 : 0, 4, dt)
@@ -305,7 +310,7 @@ export class Camera {
   }
 
   /** Sans regard du joueur, la caméra se replace doucement derrière la course. */
-  private revenirDerriere(vue: Vue, reglages: Reglages, dt: number): void {
+  private revenirDerriere(vue: Vue, reglages: Reglages, tientLeRegard: boolean, dt: number): void {
     this.depuisRegard += dt
     if (vue.vitesse < 1.5 || reglages.camera.retour === 0) return
     const rampe = borner((this.depuisRegard - DELAI_RETOUR) / RAMPE_RETOUR, 0, 1)
@@ -314,7 +319,7 @@ export class Camera {
     const allure = Math.min(1, vue.vitesse / Math.max(1, reglages.course.croisiere))
     // Le sinus la laisse tranquille quand il court droit vers elle.
     this.lacet += reglages.camera.retour * Math.sin(ecart) * allure * rampe * dt
-    this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
+    if (!tientLeRegard) this.tangage = lisser(this.tangage, TANGAGE_REPOS, 0.8 * rampe * allure, dt)
   }
 
   /** De combien tourner autour de lui pour que cette ligne-là soit vue au moins de cet angle, par le plus court. */

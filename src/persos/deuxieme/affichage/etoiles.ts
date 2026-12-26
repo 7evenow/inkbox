@@ -12,8 +12,10 @@ import { type Suite, Volee } from './volee'
 const PLACES = 420
 /** Pour chacune : d'où elle part, jusqu'où elle va, de combien elle l'accompagne, sa vie, et son allure. */
 const CHAMPS = { depart: 3, jet: 3, elan: 3, vie: 4, allure: 4 } as const
-/** Sa lueur se fond dans l'image, et rien ne l'assombrit : ni l'ombre, ni la nuit. */
-const LUMINEUSES = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
+/** La nuit, elle ne brille qu'en partie, sinon elle éblouit. À 0, elle brillerait comme un néon. */
+const ADOUCIE = 0.62
+/** Sa lueur se fond dans l'image, et l'ombre ne l'assombrit pas. */
+export const LUMINEUSES = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
 const NUL = new THREE.Vector3()
 
 /** `penche` : en radians. `large` : sa largeur pour une hauteur de 1, tout près de 0 c'est un trait. `creux` : 1 un losange, moins des branches plus fines. */

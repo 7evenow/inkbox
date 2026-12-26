@@ -7,14 +7,14 @@ export interface Point {
   readonly z: number
 }
 
-/** L'explosion la jette bien plus vite que son allure, puis l'air la freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
-const FREIN = 1.7
+/** L'explosion la jette plus vite que son allure, puis l'air la freine un peu : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. Plus haut, on la sentirait freiner au lieu de filer. */
+const FREIN = 0.55
 /** En passant le bord, elle ne monte plus que de cette part de son allure, et au plus à cette vitesse. */
 const [MONTE_ENCORE, MONTE_AU_PLUS] = [0.4, 4]
 /** Ce qui courbe son vol pour y arriver, au moins, en m/s². Elle décolle toujours au moins à cette vitesse. */
 const [PESE_MIN, DECOLLE] = [6, 3.5]
-/** La place qu'il lui faut en chemin : ses pieds, et sa tête. */
-const DES_PIEDS_A_LA_TETE = [0.3, 1.8]
+/** La place qu'il lui faut en chemin : ses pieds, sa tête, et ses deux épaules. De côté, et en hauteur. */
+const SON_CORPS = [[0, 0.3], [0, 1.8], [0.32, 1], [-0.32, 1]] as const
 
 /** Une explosion la jette d'un point à un autre : elle part d'un coup, l'air la freine, son poids la courbe. */
 export class Jet {
@@ -38,14 +38,19 @@ export class Jet {
     return { x: (vers.x * frein) / perdu, y: ((vers.y + (pese * duree) / frein) * frein) / perdu - pese / frein, z: (vers.z * frein) / perdu }
   }
 
+  /** Sa vitesse moyenne. */
+  get allure(): number {
+    return Math.hypot(this.vers.x, this.vers.y, this.vers.z) / this.duree
+  }
+
   /** Le même vol, vers un point un peu à côté. */
   vise(vers: Point): Jet {
     return new Jet(vers, this.duree, this.pese, this.ralentit)
   }
 
-  /** À ce moment de son vol, quand il lui reste ce temps, une main la dévie : la suite du même vol, vers ailleurs. */
+  /** En plein vol, une main la pousse vers là : elle y sera dans ce temps-là. */
   devie(vers: Point, reste: number): Jet {
-    return new Jet(vers, reste, this.pese, this.frein * reste)
+    return new Jet(vers, reste, this.pese, this.ralentit)
   }
 
   /** Où elle en est à cette part de son vol, vu d'où elle est partie. */
@@ -73,7 +78,8 @@ export class Jet {
       const la = { x: de.x + x, y: de.y + y, z: de.z + z }
       const [dx, dy, dz] = [la.x - ici.x, la.y - ici.y, la.z - ici.z]
       const loin = Math.hypot(dx, dy, dz) || 1
-      if (DES_PIEDS_A_LA_TETE.some((haut) => terrain.rayon(ici.x, ici.y + haut, ici.z, dx / loin, dy / loin, dz / loin, loin) !== null)) return false
+      const plat = Math.hypot(dx, dz) || 1
+      if (SON_CORPS.some(([cote, haut]) => terrain.rayon(ici.x + (dz / plat) * cote, ici.y + haut, ici.z - (dx / plat) * cote, dx / loin, dy / loin, dz / loin, loin) !== null)) return false
       ici = la
     }
     return true

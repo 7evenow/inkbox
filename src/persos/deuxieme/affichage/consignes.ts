@@ -1,26 +1,31 @@
 import { Consignes, VIVACITES } from '../../../affichage/consignes'
-import { melanger, palier } from '../../../commun/maths'
+import { lisser, melanger, palier } from '../../../commun/maths'
 import type { Camera } from '../../../affichage/camera'
 import type { VueDuDeuxieme } from './vue'
 
 /** Une grande explosion la frappe : l'image se resserre tant qu'elle la tient, puis s'ouvre d'un coup pendant ce temps-là. Il lui en reste cette part tant qu'elle file. */
-const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.25, 0.35]
+const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.5, 0.3]
 const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
-/** La caméra la laisse partir, puis la rattrape d'un coup entre ces deux moments, en secondes : on la voit s'arracher. */
-const [LAISSEE, RATTRAPEE, RATTRAPE] = [8, 36, [0.05, 0.17]] as const
-/** Ensuite elle vient tout près, et y reste : c'est la ville qui défile, elle ne rapetisse pas. D'ordinaire, elle recule de tant par m/s, jusque-là, en mètres. */
-const [TOUT_PRES, D_ORDINAIRE, Y_VA, Y_VIENT] = [1.5, [0.085, 3], 11, 5] as const
+/** La caméra la laisse partir, puis se met à son allure entre ces deux moments, en secondes : on la voit s'arracher. Son super saut, elle le rattrape d'un coup. */
+const [LAISSEE, SE_MET_A_SON_ALLURE, RATTRAPEE, RATTRAPE] = [8, 14, 36, [0.05, 0.17]] as const
+/** Jetée par sa propulsion, elle va trop vite pour la caméra, qui peine à la suivre : tout à fait à la deuxième de ces vitesses, pas du tout à la première, en m/s. Elle ne lui colle plus que de cette part, et ne prend que celle-ci de sa vitesse. */
+const [TROP_VITE, COLLE, ACCOMPAGNE] = [[10, 26], 0.55, 0.8] as const
+/** Elle se laisse distancer à cette vivacité. Dès que l'autre ralentit ou touche quelque chose, elle la retrouve à celle-ci. */
+const [SE_LAISSE_DISTANCER, LA_RETROUVE] = [12, 16]
+/** Ensuite, plus elle va vite, plus la caméra recule : on la voit en entier, et on voit où elle va. De tant, en mètres, entre ces deux vitesses, en m/s. Pour tout le monde, c'est de tant par m/s, jusque-là : si vite, le champ s'ouvre aussi, et elle deviendrait minuscule. */
+const [RECULE, DE_VITE, D_ORDINAIRE] = [1.1, [6, 28], [0.085, 3]] as const
+const [Y_VA, Y_VIENT] = [9, 5]
 /** Elle fait demi-tour et fonce vers l'image : la caméra lui laisse la place, ce temps-là, en secondes, et à cette vivacité. */
 const [LAISSE, S_ECARTE] = [0.34, 16]
-/** Le super saut ouvre plus encore, et la caméra ne vient que de cette part-là. Avant, l'image se resserre à mesure qu'elle arme. */
-const [DECOLLE, EN_FUSEE, SE_RESSERRE] = [1.4, 0.6, 0.55]
-const [EN_CHARGE, EN_VOL] = [0.35, 0.15]
+/** Le super saut ouvre plus encore, et la caméra s'en approche de cette part de ça, en mètres, et de ce dont elle reculerait d'ordinaire. Avant, l'image se resserre à mesure qu'elle arme. */
+const [DECOLLE, EN_FUSEE, TOUT_PRES, SE_RESSERRE] = [1.4, 0.6, 2, 0.55]
+const EN_CHARGE = 0.35
+/** En vol, le champ s'ouvre avec sa vitesse, entre ces deux-là, en m/s, jusque-là. */
+const [VITE, EN_VOL] = [[22, 44], [0.3, 1.3]] as const
 
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
 const EN_L_AIR = ['envol', 'chute']
-/** Alors la caméra reste d'autant plus près qu'elle va vite, entre ces deux vitesses, en m/s. */
-const LANCEE = [7, 25] as const
 
 /** Comment la caméra filme ses explosions. */
 export class ConsignesDuDeuxieme extends Consignes {
@@ -30,11 +35,15 @@ export class ConsignesDuDeuxieme extends Consignes {
   private lancee = false
   /** Le temps que la caméra lui laisse encore la place. */
   private place = 0
+  /** Sa propulsion l'emporte encore. Et de 0 à 1 : à quel point la caméra peine à la suivre. */
+  private propulsee = false
+  private peine = 0
 
   override oublier(): void {
     this.depuis = Infinity
-    this.lancee = false
-    this.place = 0
+    this.lancee = this.propulsee = false
+    this.place = this.peine = 0
+    this.colle = this.accompagne = 1
   }
 
   override donner(vue: VueDuDeuxieme, { lacet }: Camera, dt: number): void {
@@ -44,15 +53,24 @@ export class ConsignesDuDeuxieme extends Consignes {
     const auMur = mouvement === 'charge murale'
     this.depuis = frappe !== null ? 0 : this.depuis + dt
     const depuis = mouvement === 'super saut' ? depuisDebut : this.depuis
-    this.suit = part ? melanger(LAISSEE, RATTRAPEE, palier(...RATTRAPE, depuis)) : VIVACITES.suit
-    this.monte = auMur
+    this.suit = part ? melanger(LAISSEE, jetee ? SE_MET_A_SON_ALLURE : RATTRAPEE, palier(...RATTRAPE, depuis)) : VIVACITES.suit
+    const vole = mouvement === 'vol'
+    this.monte = auMur || vole
+    this.tientLeRegard = vole
     this.facade = auMur
-    const file = mouvement === 'charge' || auMur || mouvement === 'vol'
+    const file = mouvement === 'charge' || auMur || vole
     const plane = this.lancee && EN_L_AIR.includes(mouvement)
     this.lancee = part || file || plane
     this.emporte = this.lancee ? 1 : null
-    const pres = jetee || file ? 1 : mouvement === 'super saut' ? EN_FUSEE : plane ? palier(...LANCEE, vue.vitesse) : 0
-    this.recule = pres * (-TOUT_PRES - Math.min(D_ORDINAIRE[1], D_ORDINAIRE[0] * Math.hypot(vue.vitesse, auMur ? vue.vy : 0)))
+    this.propulsee = jetee || (this.propulsee && plane)
+    const peine = this.propulsee ? palier(...TROP_VITE, vue.vitesse) : 0
+    this.peine = lisser(this.peine, peine, peine > this.peine ? SE_LAISSE_DISTANCER : LA_RETROUVE, dt)
+    this.colle = melanger(1, COLLE, this.peine)
+    this.accompagne = melanger(1, ACCOMPAGNE, this.peine)
+    const vite = Math.hypot(vue.vitesse, this.monte ? vue.vy : 0)
+    const dOrdinaire = Math.min(D_ORDINAIRE[1], D_ORDINAIRE[0] * vite)
+    if (mouvement === 'super saut') this.recule = -EN_FUSEE * (TOUT_PRES + dOrdinaire)
+    else this.recule = this.lancee ? RECULE * palier(...DE_VITE, vite) - dOrdinaire : 0
     this.reculeVite = jetee ? Y_VA : file ? Y_VIENT : VIVACITES.recule
     this.place = vue.derape && Math.cos(vue.cap - lacet) < 0 ? LAISSE : this.place - dt
     if (this.place > 0) {
@@ -63,7 +81,7 @@ export class ConsignesDuDeuxieme extends Consignes {
     if (frappe !== null) this.champ = RETIENT
     else if (claque) this.champ = jetee ? S_OUVRE : DECOLLE
     else if (part) this.champ = FILE
-    else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : mouvement === 'vol' ? EN_VOL : -SE_RESSERRE * palier(0.15, 1, arme)
+    else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : vole ? melanger(...EN_VOL, palier(...VITE, Math.hypot(vue.vitesse, vue.vy))) : -SE_RESSERRE * palier(0.15, 1, arme)
     this.champVite = claque || frappe !== null ? CLAQUE_VITE : VIVACITES.champ
   }
 }

@@ -5,16 +5,16 @@ export const FICHES_DU_DEUXIEME = {
   propulsion: {
     titre: 'Propulsion',
     fiches: {
-      portee: fiche('Portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
-      allure: fiche('Vitesse vers un bord', 30, [8, 60, 1], 'm/s', 'En moyenne : elle part d’un coup, puis ralentit.'),
-      frappe: fiche('Temps d’arrêt sur l’explosion', 0.055, [0, 0.2, 0.005], 's', 'Elle l’encaisse, puis elle est jetée. Plus haut : plus lourd.'),
-      attente: fiche('Temps entre deux', 0.5, [0, 6, 0.1], 's', 'Une fois arrivée. À 0 : aucun.'),
+      portee: fiche('Portée', 38, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
+      allure: fiche('Vitesse vers un bord', 32, [8, 60, 1], 'm/s', 'En moyenne : elle part d’un coup, puis ralentit.'),
+      frappe: fiche('Temps d’arrêt sur l’explosion', 0.04, [0, 0.2, 0.005], 's', 'Elle l’encaisse, puis elle est jetée. Plus haut : plus lourd.'),
+      attente: fiche('Temps entre deux', 0.3, [0, 6, 0.1], 's', 'Une fois arrivée. À 0 : aucun.'),
       enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, elle repart en touchant le bord. Plus haut : plus facile.'),
       enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
-      rebondVite: fiche('Rebond : vitesse', 30, [10, 70, 1], 'm/s', 'Au départ du bord, vers là où tu pousses.'),
+      rebondVite: fiche('Rebond : vitesse', 31, [10, 70, 1], 'm/s', 'Au départ du bord, vers là où tu pousses.'),
       rebondHaut: fiche('Rebond : hauteur', 12.5, [0, 30, 0.5], 'm/s', 'Plus haut : un plus grand arc.'),
       nombre: fiche('Sans cible : combien', 1, [0, 5, 1], '', 'Le sol et chaque prise les rendent. À 0 : il lui faut toujours un bord.'),
-      vitesse: fiche('Sans cible : vitesse', 30, [8, 50, 0.5], 'm/s', 'Là où tu pousses, même dans l’autre sens.'),
+      vitesse: fiche('Sans cible : vitesse', 31, [8, 50, 0.5], 'm/s', 'Là où tu pousses, même dans l’autre sens.'),
       hauteur: fiche('Sans cible : montée', 11, [0, 30, 0.5], 'm/s', 'En regardant droit devant. Vers le ciel, elle monte bien plus.'),
       duree: fiche('Sans cible : temps tout droit', 0.12, [0.02, 0.6, 0.01], 's', 'Ensuite elle retombe sur sa lancée.'),
     },
@@ -32,10 +32,10 @@ export const FICHES_DU_DEUXIEME = {
   vol: {
     titre: 'Vol',
     fiches: {
-      duree: fiche('Temps de vol', 1.4, [0, 10, 0.1], 's', 'Avec Espace gardé en l’air. Le sol et chaque prise le rendent. À 0 : elle ne vole pas.'),
-      montee: fiche('Montée', 7.5, [0, 20, 0.5], 'm/s', 'Plus haut : elle prend plus d’altitude.'),
-      force: fiche('Poussée', 46, [10, 150, 1], 'm/s²', 'Plus haut : elle arrête sa chute plus vite.'),
-      allure: fiche('Vitesse en avant', 13, [2, 30, 0.5], 'm/s', 'Au moins cette vitesse, ou la sienne.'),
+      duree: fiche('Réserve', 3.2, [0, 20, 0.1], 's', 'Avec Maj gardé en l’air, à plat. Monter la vide plus vite, plonger l’épargne. Le sol et chaque prise la rendent. À 0 : elle ne vole pas.'),
+      allure: fiche('Vitesse', 23, [10, 40, 0.5], 'm/s', 'Celle que tiennent ses mains. En plongeant, elle va bien plus vite.'),
+      force: fiche('Poussée', 40, [5, 150, 1], 'm/s²', 'Plus haut : elle retrouve sa vitesse plus vite.'),
+      virage: fiche('Virage', 170, [40, 600, 10], '°/s', 'Plus bas : de grandes courbes.'),
     },
   },
   superSaut: {

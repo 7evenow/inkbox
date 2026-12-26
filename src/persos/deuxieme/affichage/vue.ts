@@ -10,8 +10,9 @@ export class VueDuDeuxieme extends Vue {
   derape = false
   /** Un pied posé sur le mur : où elle en est, de 0 à 1. Null : elle ne s'y appuie pas. */
   appuyee: number | null = null
-  /** Ce qui lui reste de vol, de 0 à 1. */
+  /** Ce qui lui reste de vol, de 0 à 1. Et si ses mains la poussent en ce moment. */
   vol = 0
+  portee = false
   /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `duree` et `reste` : le temps de ce vol, et ce qu'il en reste, ou null si elle n'est pas partie. `relance` : une autre explosion l'attend au bout, et la fera tourner de tant, en radians. */
   vise: Bord | null = null
   duree: number | null = null
@@ -49,6 +50,7 @@ export class VueDuDeuxieme extends Vue {
     this.retenu = elan?.pret === true
     this.recharge = elan ? 1 : pouvoirs.recharge
     this.boosts = pouvoirs.boosts
+    this.portee = pouvoirs.portee
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
     const sol = this.auSol ? null : jeu.terrain.sol(this.x, this.z, 0.2, this.y + 0.3)
     const { chute } = jeu.reglages.saut

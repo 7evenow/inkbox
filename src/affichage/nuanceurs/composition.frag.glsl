@@ -78,7 +78,8 @@ void main() {
   if (uAllumes > 0) {
     vec4 fond = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
     vec3 rayon = fond.xyz / fond.w * (distanceDe(d) / uPlans.y);
-    float mat = clamp(textureLod(uCouleur, vEcran, 0.).a, 0., 1.);
+    // Ce qui brille, même en partie, garde ses propres couleurs.
+    float mat = clamp((textureLod(uCouleur, vEcran, 0.).a - .62) / .38, 0., 1.);
     vec3 feu = d < 1. ? feuSur(rayon, normale(ici.xy)) * mat : vec3(0.);
     float fort = max(feu.r, max(feu.g, feu.b));
     // En plein jour, une lumière teinte plus qu'elle n'éclaire.

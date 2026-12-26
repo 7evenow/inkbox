@@ -13,21 +13,27 @@ describe('ses mains', () => {
 })
 
 describe('ses figures', () => {
-  it('rien ne la tourne quand elle va tout droit', () => {
-    for (const duree of [0.3, 0.8, 1.2]) {
-      for (const droite of [false, true]) {
-        const { nom, part } = jetee(duree, 0.1, droite)
-        expect(nom).toMatch(/^(Jetee|Bond)/)
-        expect(part).toBe(0)
-        expect(rebond(0.1, droite).nom).toMatch(/^Saut de mains/)
-      }
+  it('c’est le souffle qui la fait tourner : par-dessus elle-même quand sa route monte ou descend, autour de sa route à plat', () => {
+    for (const droite of [false, true]) {
+      expect(jetee(0.8, 0.1, droite, false, 0.5)).toMatchObject({ nom: expect.stringMatching(/^Culbute/), part: 0, salto: 1 })
+      expect(jetee(0.8, 0.1, droite, false, -0.5)).toMatchObject({ nom: expect.stringMatching(/^Culbute/), salto: 1 })
+      expect(jetee(0.8, 0.1, droite)).toMatchObject({ nom: expect.stringMatching(/^Toupie/), part: 0, vrille: droite ? -1 : 1 })
+    }
+  })
+
+  it('un saut trop court ne la fait pas tourner', () => {
+    for (const droite of [false, true]) {
+      const { nom, part, salto, vrille } = jetee(0.3, 0.1, droite)
+      expect(nom).toMatch(/^Bond/)
+      expect([part, salto, vrille]).toEqual([0, undefined, undefined])
+      expect(rebond(0.1, droite).nom).toMatch(/^Saut de mains/)
     }
   })
 
   it('plus l’explosion la dévie, plus une seule main pousse, celle du dehors', () => {
     const [peu, beaucoup] = [jetee(0.8, 0.4, true), jetee(0.8, 0.9, true)]
     expect(peu.part).toBeGreaterThan(0)
-    expect(beaucoup.part).toBe(1)
+    expect(beaucoup.part).toBeGreaterThan(peu.part)
     expect(jetee(0.8, -0.9, true).virage).not.toBe(beaucoup.virage)
     expect(relance(-0.9, true).nom).not.toBe(relance(0.9, true).nom)
     expect(rebond(1.4, true).nom).toMatch(/^Roue/)
@@ -45,7 +51,7 @@ describe('ses figures', () => {
       assiette.coucher(tour)
       return new Vector3(0, 1, 0).applyQuaternion(tour).y
     }
-    assiette.emporter(1, 0.5)
+    assiette.vrille.lancer(1, 0.5)
     let plusBas = 1
     for (let i = 0; i < 40; i++) {
       assiette.avancer(0, 0, 1 / 60)

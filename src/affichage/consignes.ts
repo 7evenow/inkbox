@@ -11,12 +11,17 @@ export const VIVACITES = { suit: 15, recule: 3.4, revient: 2.6, champ: 6 } as co
 export class Consignes {
   /** À quelle vivacité elle se met à son allure. Plus bas : elle reste d'abord sur place, et il prend de l'avance. */
   suit: number = VIVACITES.suit
+  /** De combien elle lui colle, en part du réglage « Suivi », et la part de sa vitesse qu'elle prend. Plus bas : elle peine à le suivre, et il la distance d'autant plus qu'il va vite. */
+  colle = 1
+  accompagne = 1
   /** De 0 à 1 : à quel point elle anticipe sa montée ou sa chute. Null : seulement dans les grandes chutes. */
   emporte: number | null = null
   /** Ce qu'il gagne en hauteur compte aussi dans sa vitesse. */
   monte = false
   /** Il court droit vers le haut d'un mur : elle passe sous lui, un peu de côté. On voit où il va, et ses jambes. */
   facade = false
+  /** La hauteur de son regard le dirige : elle ne la ramène pas toute seule à plat. */
+  tientLeRegard = false
   /** Ce qu'il fait monte bien plus haut que lui : elle lève les yeux, et ne s'approche d'aucun choc. */
   grand = false
   /** De combien elle recule en plus, en mètres, et à quelle vivacité. Négatif : elle s'approche. */

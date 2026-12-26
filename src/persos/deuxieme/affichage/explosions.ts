@@ -23,7 +23,7 @@ const [TRAINE, TRAINE_DE_FUSEE] = [0.24, 0.55]
 /** Quand elle arme son saut, ses paumes crépitent à cette cadence, en secondes. */
 const CREPITE = 0.06
 /** Là où ses mains la portent sans arrêt, une seule lumière la suit, de cette force : dix qui se relaient clignoteraient. */
-const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.6 }
+const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.42 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
 const [CENTRE, DERRIERE] = [0.8, 0.55]
 /** Une seule main pousse : l'explosion naît à cette distance d'elle. */
@@ -63,7 +63,7 @@ export class Explosions {
   ) {
     this.gerbes = new Gerbes(loge, terrain)
     this.paumes = new Paumes(corps)
-    this.sillage = new Sillage(this.gerbes, this.paumes)
+    this.sillage = new Sillage(loge, this.gerbes, this.paumes)
   }
 
   reagir(evenement: Evenement, camera: Camera): void {
@@ -159,7 +159,7 @@ export class Explosions {
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
     this.gerbes.frapper(OU, SOUFFLE, taille, 14)
     if (SOUFFLE.y > -0.7) this.gerbes.frapper(OU, BAS, taille, 12)
-    this.luire(OU, 8 * taille, 1.2, 0.4)
+    this.luire(OU, 8 * taille, 0.95, 0.4)
   }
 
   /** Le mur qu'elle quitte. */
@@ -174,7 +174,7 @@ export class Explosions {
     OU.y += 0.25
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 1.35)
     this.gerbes.frapper(OU, BAS, 1.75, 22)
-    this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.35, 0.45)
+    this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.05, 0.45)
   }
 
   /** Sous ses pieds : tout le sol saute en couronne, en deux vagues. */
@@ -184,7 +184,7 @@ export class Explosions {
     this.gerbes.frapper(OU, BAS, taille, 26)
     this.gerbes.jaillir(AU_RAS, LA.copy(OU).setY(vue.y + 0.2), HAUT, taille * 0.6)
     this.gerbes.jaillir(GRANDE, OU, HAUT, taille * 0.72)
-    this.luire(LA.set(vue.x, vue.y + 1, vue.z), 9 * taille, 1.45, 0.55)
+    this.luire(LA.set(vue.x, vue.y + 1, vue.z), 9 * taille, 1.1, 0.55)
   }
 
   /** Ses deux mains, qui la portent sans arrêt, claquent plus fort. Le sol ou le mur qu'elle longe en garde la marque. */
