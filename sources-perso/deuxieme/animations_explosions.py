@@ -75,6 +75,9 @@ CHERCHE = P(bassin=[-10, 0, 0], dos=[14], torse=[13, 0, 5], tete=[6, 0, -4], bra
 # La fin d'un élan sans but : elle retombe, ramassée, prête à chercher le sol.
 RETOMBE = P(bassin=[8, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[24, 26, 0], coudeG=54, brasD=[8, 26, 0], coudeD=50, poing=.35,
             cuisseG=[-72, 8, 0], genouG=84, piedG=[12], cuisseD=[-42, 8, 0], genouD=84, piedD=[28])
+# Elle retombe de haut : l'air lui remonte les bras, et ses jambes descendent chercher le sol.
+RETOMBE_LOIN = P(bassin=[18, 0, 6], dos=[8, 0, -2], torse=[5, 0, -6], tete=[2, 0, 0], brasG=[50, 32, 0], brasD=[66, 30, 0], coudeG=38, coudeD=22, main=[-24, 0, 0], poing=.12,
+                 cuisseG=[-80, 10, 0], genouG=58, piedG=[12], cuisseD=[-32, 11, 0], genouD=38, piedD=[34])
 
 
 def vols():
@@ -182,17 +185,24 @@ def rebonds():
 
 
 def en_l_air():
-    """Sa figure finie, tant que rien ne l'attend : elle plane, stable, portée par son élan. Ses jambes n'alternent pas : elle ne court pas dans le vide. Un bras vise, l'autre traîne."""
-    ajout("Portee", 3.6, vivant(
-        P(bassin=[34, 20, 18], dos=[-4, -5, -8], torse=[-8, -8, -18], tete=[-20, -8, 6], brasG=[64, 40, 0], coudeG=14, mainG=[-50, 0, 0], brasD=[-54, 26, 0], coudeD=26, mainD=[-34, 0, 0], poing=.04, epaule=[-10, 4],
-          cuisseG=[-108, 34, 0], genouG=100, piedG=[24], cuisseD=[10, 30, 0], genouD=90, piedD=[52]), 3.6, 17,
-        bassin=[4, 4, 5], torse=[3, 3, 5], tete=[3, 3, 5], bras=[9, 6, 0], coude=11, main=[9, 4, 0], cuisse=[10, 3, 0], genou=14, pied=[8]), boucle=True, vent=6)
+    """Sa figure finie, ou son saut lancé : elle passe par-dessus le haut de sa courbe d'un seul mouvement, sans jamais s'arrêter sur une pose. Sa vitesse vers le haut ou vers le bas dit où elle en est.
+    Elle monte étirée, se ramasse en haut, bascule vers l'avant, et ses jambes passent dessous. Le jeu a le miroir."""
+    ajout("Passe", 1.33, [
+        (0, P(bassin=[1, 0, 2], dos=[-9], torse=[-15, 0, 5], tete=[-26, 0, 0], brasG=[27, 25, 0], brasD=[22, 27, 0], coudeG=8, coudeD=11, main=[-60, 0, 0], poing=.02, epaule=[-3, -3],
+              cuisseG=[-34, 6, 0], genouG=58, piedG=[42], cuisseD=[11, 5, 0], genouD=32, piedD=[56])),
+        (.2, P(bassin=[-2, 8, -20], dos=[-13, 0, -2], torse=[-18, 0, -14], tete=[-14, 0, 14], brasG=[62, 46, 0], brasD=[6, 40, 0], coudeG=10, coudeD=48, main=[-40, 0, 0], poing=.04, epaule=[-12, 2],
+              cuisseG=[-94, 9, 0], genouG=112, piedG=[26], cuisseD=[26, 9, 0], genouD=58, piedD=[58])),
+        (.4, P(bassin=[36, 12, 20], dos=[18, 0, 2], torse=[18, 0, -8], tete=[-6, 0, 4], brasG=[-6, 34, 0], brasD=[-50, 24, 0], coudeG=74, coudeD=64, main=[-10, 0, 0], poing=.24, epaule=[2, 4],
+              cuisseG=[-122, 13, 0], genouG=126, piedG=[10], cuisseD=[-86, 14, 0], genouD=126, piedD=[26])),
+        (.6, P(bassin=[50, -4, 4], dos=[-2, 0, 4], torse=[-10, 0, 16], tete=[-34, 0, -4], brasG=[-58, 34, 0], brasD=[8, 50, 0], coudeG=30, coudeD=24, main=[-34, 0, 0], poing=.02, epaule=[-6, 4],
+              cuisseG=[-74, 14, 0], genouG=84, piedG=[34], cuisseD=[14, 16, 0], genouD=46, piedD=[58])),
+        (.8, P(bassin=[30, -8, -14], dos=[-5, 0, 2], torse=[-10, 0, 8], tete=[-18, 0, -4], brasG=[2, 50, 0], brasD=[52, 40, 0], coudeG=22, coudeD=12, main=[-38, 0, 0], poing=.04, epaule=[-8, 6],
+              cuisseG=[-44, 12, 0], genouG=30, piedG=[36], cuisseD=[-8, 16, 0], genouD=54, piedD=[48])),
+        (1, P(RETOMBE_LOIN, bassin=[20, -2, 0], cuisseG=[-72, 11, 0], genouG=62))], vent=6)
 
-    # Elle retombe : l'air lui remonte les bras, et ses jambes descendent chercher le sol.
-    ajout("Retombe", 3.2, vivant(
-        P(bassin=[18, 0, 6], dos=[8, 0, -2], torse=[5, 0, -6], tete=[2, 0, 0], brasG=[50, 32, 0], brasD=[66, 30, 0], coudeG=38, coudeD=22, main=[-24, 0, 0], poing=.12,
-          cuisseG=[-80, 10, 0], genouG=58, piedG=[12], cuisseD=[-32, 11, 0], genouD=38, piedD=[34]), 3.2, 29,
-        bassin=[4, 4, 5], torse=[4, 3, 5], tete=[4, 3, 4], bras=[11, 7, 0], coude=14, main=[8, 4, 0], cuisse=[10, 4, 0], genou=14, pied=[9]), boucle=True, vent=3)
+    # La chute dure : l'air la secoue, elle se bat pour rester droite. Ses bras remontent, l'un puis l'autre, et ses jambes cherchent le sol.
+    ajout("Retombe", 1.9, vivant(RETOMBE_LOIN, 1.9, 29,
+        bassin=[9, 8, 12], torse=[9, 6, 14], tete=[8, 5, 10], bras=[30, 16, 0], coude=30, main=[16, 8, 0], cuisse=[24, 6, 0], genou=30, pied=[16]), boucle=True, vent=3)
 
 
 def vivant(p, duree, graine, **bouge):

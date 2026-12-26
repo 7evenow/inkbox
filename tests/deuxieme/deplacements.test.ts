@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PAS } from '../../src/simulation/horloge'
 import { Robot, terrainVague } from './robots'
 
 /** Un robot qui court déjà à fond, vers +z. */
@@ -357,8 +358,26 @@ describe('le vol', () => {
     robot.jouer(0.8)
     expect(robot.corps.y).toBeGreaterThan(y + 12)
     expect(allure(robot)).toBeLessThan(plonge - 6)
-    // Tant que son élan la porte, ses mains gardent leurs forces.
-    expect(robot.jeu.pouvoirs.resteDeVol).toBeGreaterThan(reserve - 0.6)
+    // Tant que son élan l'aide, monter lui coûte moins.
+    expect(robot.jeu.pouvoirs.resteDeVol).toBeGreaterThan(reserve - 2.2)
+  })
+
+  it('ce sont ses explosions qui la portent : elle ne plane jamais longtemps, et sans elles elle tombe', () => {
+    for (const hausse of [0, 0.4, -0.12]) {
+      const robot = vole(90)
+      robot.jeu.regarder(0, -0.7)
+      robot.jouer(0.9)
+      robot.jeu.regarder(0, hausse)
+      let [plane, auPlus] = [0, 0]
+      robot.jusqua(() => {
+        plane = robot.jeu.pouvoirs.portee ? 0 : plane + PAS
+        auPlus = Math.max(auPlus, plane)
+        return robot.jeu.pouvoirs.resteDeVol <= 0
+      }, 12)
+      expect(auPlus).toBeLessThan(0.65)
+      robot.pas()
+      expect(robot.jeu.mouvement).not.toBe('vol')
+    }
   })
 
   it('ne dure pas sans fin : monter vide ses mains, puis elle retombe', () => {

@@ -74,8 +74,9 @@ export class Deuxieme extends Pouvoirs {
   resteDeVol = 0
   /** Maj vient d'être pressé, et n'a encore rien fait. */
   volNeuf = false
-  /** En vol, ses mains la poussent. Faux : elle file plus vite qu'elles, ou n'a plus rien. */
+  /** En vol, ses mains la poussent. Faux : elle plane entre deux à-coups. Et le temps avant d'en changer, en secondes. */
   portee = false
+  tientEncore = 0
   /** Temps depuis qu'Espace est gardé au sol. Null : il ne l'est pas. */
   private ramassee: number | null = null
   /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
