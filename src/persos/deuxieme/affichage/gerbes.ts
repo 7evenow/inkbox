@@ -2,88 +2,91 @@ import * as THREE from 'three'
 import type { Loge } from '../../../affichage/loge'
 import { hasard, melanger } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
-import { Boules } from './boules'
 import { Brulures } from './brulures'
 import { Debris } from './debris'
-import { Eclats } from './eclats'
+import { Etoiles } from './etoiles'
+import { Rayons } from './rayons'
 
 type Entre = readonly [number, number]
 
-/** Des boules qui partent ensemble. Les longueurs sont comptées en tailles de l'explosion, les temps en secondes. */
+/** Des étoiles qui partent ensemble. Les longueurs sont comptées en tailles de l'explosion, les temps en secondes. */
 interface Couche {
   readonly nombre: number
   /** De combien elles s'ouvrent autour du souffle, en radians : 0 droit dedans, π/2 en couronne, π à l'opposé. */
   readonly ouvre: Entre
   readonly loin: Entre
-  readonly rayon: Entre
+  /** La longueur d'une branche. */
+  readonly branche: Entre
   readonly dure: Entre
   readonly retard: Entre
+  /** Leur largeur pour une hauteur de 1, le creux entre leurs branches, et de combien elles penchent : voir `Allure`. */
+  readonly large: Entre
+  readonly creux: Entre
+  readonly penche: Entre
 }
 
-/** De quoi une explosion est faite : une étoile derrière, un cercle et des rayons qui s'ouvrent, et ses boules. */
+/** De quoi une explosion est faite : des anneaux qui s'ouvrent, et des étoiles de toutes les tailles. */
 export interface Gerbe {
-  /** Leur taille, comptée en tailles de l'explosion. À 0 : aucun. */
-  readonly etoile: number
-  readonly cercle: number
-  readonly rayons: number
+  /** Leur rayon, compté en tailles de l'explosion. */
+  readonly anneaux: readonly number[]
   readonly couches: readonly Couche[]
 }
 
-/** Dans son dos : le coeur claque, et la couronne s'ouvre autour. Au milieu, on la voit partir. */
-export const GRANDE: Gerbe = {
-  etoile: 1.9,
-  cercle: 2.3,
-  rayons: 7,
-  couches: [
-    { nombre: 3, ouvre: [0, 0.9], loin: [0.1, 0.4], rayon: [0.36, 0.46], dure: [0.17, 0.23], retard: [0.012, 0.03] },
-    { nombre: 8, ouvre: [1, 1.7], loin: [0.55, 0.95], rayon: [0.3, 0.42], dure: [0.28, 0.4], retard: [0.015, 0.045] },
-    { nombre: 20, ouvre: [0.4, 2], loin: [1.2, 2.5], rayon: [0.05, 0.13], dure: [0.22, 0.42], retard: [0.015, 0.04] },
-  ],
-}
+/** Toutes droites ou presque, comme dessinées d'un coup : c'est ce qui les fait briller. */
+const DROITES: Entre = [-0.22, 0.22]
+/** La grande étoile, au coeur : elle claque la première. Une seconde, de travers, s'ouvre dedans. */
+const COEUR: Couche = { nombre: 1, ouvre: [0, 0], loin: [0, 0], branche: [1.9, 2.1], dure: [0.2, 0.23], retard: [0, 0], large: [0.8, 0.95], creux: [0.46, 0.5], penche: DROITES }
+const DE_TRAVERS: Couche = { ...COEUR, branche: [1.05, 1.25], dure: [0.14, 0.16], retard: [0.02, 0.02], creux: [0.5, 0.54], penche: [0.65, 0.95] }
+/** Les étoiles qu'elle jette. */
+const JETEES: Couche = { nombre: 5, ouvre: [0.3, 1.6], loin: [0.8, 1.9], branche: [0.5, 1.05], dure: [0.24, 0.42], retard: [0.03, 0.13], large: [0.55, 0.9], creux: [0.4, 0.5], penche: DROITES }
+/** Les plus petites restent en l'air un moment, et scintillent. */
+const POUSSIERE: Couche = { nombre: 14, ouvre: [0, 2.1], loin: [1.1, 3.2], branche: [0.09, 0.26], dure: [0.35, 0.75], retard: [0.03, 0.2], large: [0.6, 1], creux: [0.38, 0.5], penche: DROITES }
+/** Des éclats pleins, taillés en losange. */
+const LOSANGES: Couche = { nombre: 7, ouvre: [0.3, 1.5], loin: [1.2, 2.6], branche: [0.1, 0.24], dure: [0.2, 0.36], retard: [0, 0.04], large: [0.35, 0.6], creux: [0.85, 1], penche: [-1.5, 1.5] }
+/** De longs traits de lumière, tout droits. */
+const TRAITS: Couche = { nombre: 5, ouvre: [0.2, 1.6], loin: [0.5, 1.8], branche: [0.9, 1.9], dure: [0.16, 0.3], retard: [0.02, 0.1], large: [0.03, 0.05], creux: [0.6, 0.7], penche: [-0.1, 0.1] }
+
+/** Celle qui la jette. */
+export const GRANDE: Gerbe = { anneaux: [2.2, 1.3], couches: [COEUR, DE_TRAVERS, JETEES, POUSSIERE, LOSANGES, TRAITS] }
 
 /** Au ras d'un sol ou d'un mur : tout file le long de lui, de tous les côtés. */
 export const AU_RAS: Gerbe = {
-  etoile: 0,
-  cercle: 2.1,
-  rayons: 0,
+  anneaux: [2.3],
   couches: [
-    { nombre: 10, ouvre: [1.22, 1.45], loin: [0.75, 1.15], rayon: [0.2, 0.32], dure: [0.26, 0.4], retard: [0.02, 0.06] },
-    { nombre: 14, ouvre: [0.7, 1.4], loin: [1.4, 2.2], rayon: [0.04, 0.1], dure: [0.25, 0.42], retard: [0.02, 0.05] },
+    { ...JETEES, nombre: 7, ouvre: [1.2, 1.45], loin: [0.9, 1.9], branche: [0.35, 0.75] },
+    { ...LOSANGES, nombre: 12, ouvre: [0.8, 1.4], loin: [1.2, 2.4] },
+    { ...POUSSIERE, nombre: 8, ouvre: [0.5, 1.4] },
   ],
 }
 
-/** D'une main : une grappe de boules jetée derrière, et des gouttes. */
+/** D'une main qui la porte : une étoile au creux de la paume, et des éclats derrière. */
 export const D_UNE_MAIN: Gerbe = {
-  etoile: 1.7,
-  cercle: 0,
-  rayons: 4,
+  anneaux: [],
   couches: [
-    { nombre: 2, ouvre: [0, 0.8], loin: [0.1, 0.3], rayon: [0.36, 0.46], dure: [0.15, 0.2], retard: [0, 0.012] },
-    { nombre: 6, ouvre: [0.5, 1.5], loin: [0.45, 0.95], rayon: [0.24, 0.38], dure: [0.2, 0.32], retard: [0.008, 0.04] },
-    { nombre: 8, ouvre: [0.1, 1.3], loin: [1.3, 3], rayon: [0.07, 0.16], dure: [0.2, 0.34], retard: [0.01, 0.04] },
+    { ...COEUR, branche: [1.9, 2.3], dure: [0.16, 0.2] },
+    { ...JETEES, nombre: 2, loin: [0.8, 2], retard: [0.01, 0.06] },
+    { ...LOSANGES, nombre: 4, ouvre: [0.1, 1.2] },
+    { ...POUSSIERE, nombre: 4 },
   ],
 }
 
-/** Un petit coup sec, pour la porter ou marquer sa route. */
+/** Un petit coup sec, qui marque sa route. */
 export const PETITE: Gerbe = {
-  etoile: 1.7,
-  cercle: 0,
-  rayons: 0,
+  anneaux: [],
   couches: [
-    { nombre: 4, ouvre: [0.3, 1.5], loin: [0.3, 0.8], rayon: [0.3, 0.5], dure: [0.16, 0.28], retard: [0, 0.035] },
-    { nombre: 5, ouvre: [0.1, 1.4], loin: [1.2, 3], rayon: [0.08, 0.18], dure: [0.18, 0.32], retard: [0, 0.03] },
+    { ...COEUR, branche: [1.5, 2.1], dure: [0.18, 0.28], creux: [0.42, 0.5] },
+    { ...POUSSIERE, nombre: 5, branche: [0.15, 0.4] },
+    { ...LOSANGES, nombre: 3 },
   ],
 }
 
-/** Une main qui la porte : un coup net qui reste en l'air derrière elle, et se déchire. */
+/** Une main qui la porte sans arrêt : une étoile nette qui reste en l'air derrière elle. */
 export const DU_CHAPELET: Gerbe = {
-  etoile: 1.3,
-  cercle: 0,
-  rayons: 0,
+  anneaux: [],
   couches: [
-    { nombre: 1, ouvre: [0, 0.3], loin: [0, 0.15], rayon: [0.42, 0.52], dure: [0.18, 0.25], retard: [0, 0.01] },
-    { nombre: 4, ouvre: [0.5, 1.6], loin: [0.4, 0.85], rayon: [0.26, 0.42], dure: [0.22, 0.34], retard: [0.01, 0.04] },
-    { nombre: 4, ouvre: [0.3, 1.6], loin: [1.1, 2.3], rayon: [0.07, 0.15], dure: [0.2, 0.34], retard: [0.01, 0.03] },
+    { ...COEUR, branche: [1.4, 2.1], dure: [0.15, 0.24], creux: [0.42, 0.52] },
+    { ...POUSSIERE, nombre: 3, branche: [0.18, 0.45] },
+    { ...LOSANGES, nombre: 2 },
   ],
 }
 
@@ -94,8 +97,8 @@ const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
 
 /** Compose ses explosions : tout ce qui jaillit d'un coup, et ce que la ville en garde. */
 export class Gerbes {
-  readonly eclats: Eclats
-  readonly boules: Boules
+  readonly rayons: Rayons
+  readonly etoiles: Etoiles
   readonly debris: Debris
   readonly brulures: Brulures
   private readonly tirage = hasard(47)
@@ -105,34 +108,30 @@ export class Gerbes {
     private readonly terrain: Terrain,
   ) {
     this.brulures = new Brulures(loge, terrain)
-    this.eclats = new Eclats(loge)
-    this.boules = new Boules(loge)
+    this.rayons = new Rayons(loge)
+    this.etoiles = new Etoiles(loge)
     this.debris = new Debris(loge, terrain)
   }
 
   vider(): void {
-    for (const matiere of [this.eclats, this.boules, this.debris, this.brulures]) matiere.vider()
+    for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.vider()
   }
 
   avancer(dt: number): void {
-    for (const matiere of [this.eclats, this.boules, this.debris, this.brulures]) matiere.avancer(dt)
+    for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.avancer(dt)
   }
 
   /** `souffle` : là où tout part, de longueur 1. `taille` : en mètres. `elan` : tout l'accompagne à cette vitesse. */
-  jaillir({ etoile, cercle, rayons, couches }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
+  jaillir({ anneaux, couches }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
     const suivi = elan ? { elan } : {}
-    if (etoile > 0) this.eclats.naitre('éclat', ou, souffle, 0.13, etoile * taille, suivi)
-    if (cercle > 0) this.eclats.naitre('cercle', ou, souffle, 0.28, cercle * taille, suivi)
+    anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: i * 0.05, ...suivi }))
     this.orienter(souffle)
-    for (let i = 0; i < rayons; i++) {
-      this.ecarter(souffle, this.entre([1.1, 1.9]), ((i + this.tirage()) / rayons) * TOUR)
-      this.eclats.naitre('rayon', ou, VERS.multiplyScalar(this.entre([1.3, 2.3]) * taille), this.entre([0.16, 0.26]), this.entre([0.014, 0.03]) * taille, suivi)
-    }
-    for (const { nombre, ouvre, loin, rayon, dure, retard } of couches) {
+    for (const { nombre, ouvre, loin, branche, dure, retard, large, creux, penche } of couches) {
       const debut = this.tirage() * TOUR
       for (let i = 0; i < nombre; i++) {
         this.ecarter(souffle, this.entre(ouvre), debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
-        this.boules.naitre(ou, VERS.multiplyScalar(this.entre(loin) * taille), this.entre(rayon) * taille, this.entre(dure), PORTEE * taille, { retard: this.entre(retard), ...suivi })
+        const allure = { penche: this.entre(penche), large: this.entre(large), creux: this.entre(creux) }
+        this.etoiles.naitre(ou, VERS.multiplyScalar(this.entre(loin) * taille), this.entre(branche) * taille, this.entre(dure), allure, { retard: this.entre(retard), ...suivi })
       }
     }
   }
@@ -181,7 +180,5 @@ export class Gerbes {
 }
 
 const TOUR = Math.PI * 2
-/** Jusqu'où vont ses boules, comptée en tailles de l'explosion : plus loin, elles sont plus rouges. */
-const PORTEE = 1.4
 const vecteur = () => new THREE.Vector3()
 const [COTE, TRAVERS, VERS, LA, FACE, DEPART] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]

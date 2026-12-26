@@ -38,6 +38,8 @@ vec3 normale(vec2 plat) {
 // Les familles de traits, de 200 à 255. Un perso demande les siennes : `trait` dans ses teintes, ou `tracer` dans ses nuanceurs.
 /** 201 : des cheveux, au trait brun. */
 vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(201.5)); }
+/** 203 : de la lumière. Aucun trait autour d'elle. */
+vec2 brillant(vec2 familles) { return step(vec2(202.5), familles) * step(familles, vec2(203.5)); }
 /** À partir de 205 : un corps tout en encre, cerné de clair pour se voir sur le noir. */
 vec2 possede(vec2 familles) { return step(vec2(205.), familles); }
 /** De 211 à 235 : une crinière d'encre. Où on en est le long de la mèche, de 0 à 1. Ailleurs : 1. */
@@ -131,6 +133,9 @@ void main() {
     pli = perso > .5 ? smoothstep(vec2(.62), vec2(.8), pli) * .7 * smoothstep(.014, .005, portee) : smoothstep(vec2(.12), vec2(.2), pli);
 
     vec2 trouve = max(autre, max(vec2(saut), pli * (1. - autre)));
+    // Le trait appartient à ce qui est devant.
+    vec2 brille = mix(brillant(vec2(famille)), brillant(familles), step(vec2(da, db), vec2(d)));
+    trouve *= 1. - max(brille.x, brille.y);
     // Dans sa crinière, un trait naît et s'épaissit avec la mèche qui le porte : celle de devant.
     if (lui > .5) {
       vec2 porte = mix(avance(vec2(famille)), avance(familles), step(vec2(da, db), vec2(d)));

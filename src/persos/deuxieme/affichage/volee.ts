@@ -2,6 +2,9 @@ import * as THREE from 'three'
 import type { Loge } from '../../../affichage/loge'
 import { materiau, type Uniformes } from '../../../affichage/materiau'
 
+/** Pour ce qui n'a pas de contour. */
+export const SANS_TRAIT = 'out vec4 couleur; void main() { couleur = vec4(0.); discard; }'
+
 /** Ses nuanceurs : le mouvement de chacune, ses couleurs, et les données de son trait. */
 interface Nuanceurs {
   readonly sommets: readonly string[]
@@ -27,7 +30,7 @@ export class Volee {
   /** Quand meurt la dernière. */
   private fin = 0
 
-  /** `places` : autant vivent à la fois. Au-delà, les plus anciennes laissent la leur. */
+  /** `places` : autant vivent à la fois. Au-delà, les plus anciennes laissent la leur. `desAplats` : des options pour ses couleurs seules, pas pour son trait, et leur ordre de dessin. */
   constructor(
     loge: Loge,
     modele: THREE.BufferGeometry,
@@ -36,6 +39,7 @@ export class Volee {
     { sommets, aplats, encre }: Nuanceurs,
     siens: Uniformes = {},
     options: THREE.ShaderMaterialParameters = {},
+    { ordre = 0, ...desAplats }: THREE.ShaderMaterialParameters & { ordre?: number } = {},
   ) {
     const { forme } = this
     for (const [nom, attribut] of Object.entries(modele.attributes)) forme.setAttribute(nom, attribut)
@@ -47,7 +51,7 @@ export class Volee {
     })
     this.vider()
     const [uniformes, faces] = [{ uTemps: this.uTemps, ...siens }, { side: THREE.DoubleSide, ...options }]
-    loge.ajouter({ aplats: materiau(sommets, aplats, uniformes, faces), encre: materiau(sommets, encre, uniformes, faces) })(forme)
+    loge.ajouter({ aplats: materiau(sommets, aplats, uniformes, { ...faces, ...desAplats }), encre: materiau(sommets, encre, uniformes, faces), ordre })(forme)
   }
 
   get temps(): number {

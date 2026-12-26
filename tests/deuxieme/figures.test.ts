@@ -1,4 +1,6 @@
+import { Quaternion, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { Assiette } from '../../src/persos/deuxieme/affichage/assiette'
 import { mainsQuiPoussent } from '../../src/persos/deuxieme/affichage/bras'
 import { jetee, rebond, relance } from '../../src/persos/deuxieme/affichage/figures'
 
@@ -29,6 +31,28 @@ describe('ses figures', () => {
     expect(jetee(0.8, -0.9, true).virage).not.toBe(beaucoup.virage)
     expect(relance(-0.9, true).nom).not.toBe(relance(0.9, true).nom)
     expect(rebond(1.4, true).nom).toMatch(/^Roue/)
+  })
+
+  it('de loin, la première explosion la renverse, et la seconde finit son tour', () => {
+    expect(jetee(1.2, 0.1, true, true).nom).toMatch(/^Renversee/)
+    expect(relance(0.1, true).nom).toMatch(/^Relancee/)
+  })
+
+  it('une seule main la fait rouler d’un tour entier, et elle finit droite', () => {
+    const assiette = new Assiette()
+    const penchee = () => {
+      const tour = new Quaternion()
+      assiette.coucher(tour)
+      return new Vector3(0, 1, 0).applyQuaternion(tour).y
+    }
+    assiette.emporter(1, 0.5)
+    let plusBas = 1
+    for (let i = 0; i < 40; i++) {
+      assiette.avancer(0, 0, 1 / 60)
+      plusBas = Math.min(plusBas, penchee())
+    }
+    expect(plusBas).toBeLessThan(-0.9)
+    expect(penchee()).toBeCloseTo(1)
   })
 
   it('elle ne se retourne que pour repartir en arrière', () => {
