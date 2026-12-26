@@ -12,6 +12,7 @@ import { type Bond, bond, chercherQuelquUn } from './combat/bond'
 import { Combat } from './combat/combat'
 import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
+import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
@@ -56,7 +57,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [encaisser, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [encaisser, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],

@@ -13,6 +13,7 @@ import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
 
 type Explosion = Extract<Evenement, { nom: 'explosion' }>
+type Laissee = Extract<Evenement, { nom: 'laissée' }>
 
 /** La lumière d'une explosion. */
 const COULEUR = [1, 0.56, 0.16] as const
@@ -46,7 +47,7 @@ export class Explosions {
   private readonly gerbes: Gerbes
   private readonly paumes: Paumes
   private readonly sillage: Sillage
-  private readonly attente: Explosion[] = []
+  private readonly attente: (Explosion | Laissee)[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private tenue = false
@@ -75,14 +76,18 @@ export class Explosions {
       this.crepite = this.lueurDesMains = 0
       this.seconde = null
     }
+    if (evenement.nom === 'laissée') {
+      this.attente.push(evenement)
+      camera.secouer(0.9)
+    }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['fracas', 'talon', 'encastre', 'détone', 'claque'].includes(evenement.genre)) camera.secouer(1.1)
+    if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
     else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
-    else if (['départ', 'frein', 'appui', 'bond', 'poing', 'jet'].includes(evenement.genre)) camera.secouer(0.35)
+    else if (['départ', 'frein', 'appui', 'bond', 'poing', 'jet', 'esquive'].includes(evenement.genre)) camera.secouer(0.35)
   }
 
   /** Une fois sa pose choisie : tout part de ses mains. `filee` : comment elle file, en charge. */
@@ -90,7 +95,10 @@ export class Explosions {
     this.temps += dt
     // D'abord le temps, puis les naissances : chacun apparaît là où il naît.
     this.gerbes.avancer(dt)
-    for (const explosion of this.attente) this.eclater(explosion, vue)
+    for (const une of this.attente) {
+      if (une.nom === 'laissée') this.laisser(une, vue)
+      else this.eclater(une, vue)
+    }
     this.attente.length = 0
     if (this.seconde && (this.seconde.dans -= dt) <= 0) {
       SOUFFLE.copy(this.seconde.souffle)
@@ -157,6 +165,17 @@ export class Explosions {
         if (vue.coup?.geste.deux) for (const main of DES_DEUX) this.deSaMain(main, 0.85)
         else this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5 * explosion.force)
         break
+      case 'esquive':
+        // La main du côté qu'elle quitte, ou les deux.
+        for (const main of vue.esquive?.geste.deux ? DES_DEUX : [vue.esquive?.aDroite ? 1 : -1]) this.deSaMain(main, explosion.force)
+        this.sillage.lancer(TRAINE, explosion.force)
+        break
+      case 'crâne':
+        // Sa paume sur son crâne : tout part vers le sol, autour de lui.
+        this.deSaMain(vue.esquive?.aDroite ? 1 : -1, 1.05)
+        this.gerbes.jaillir(AU_RAS, OU.setY(vue.y + 0.2), HAUT, 0.9)
+        this.sillage.lancer(TRAINE, 0.9)
+        break
       case 'claque':
         // Entre ses deux paumes, et de là tout autour d'elle.
         this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
@@ -189,6 +208,15 @@ export class Explosions {
         this.desDeuxMains(vue, 0.5 + 0.35 * explosion.force)
         break
     }
+  }
+
+  /** Elle n'est plus là : le poing de l'autre s'enfonce dans ce qu'elle y a laissé. */
+  private laisser({ x, y, z, dx, dz }: Laissee, vue: VueDuDeuxieme): void {
+    OU.set(x, y, z)
+    this.gerbes.jaillir(GRANDE, OU, SOUFFLE.set(dx, 0, dz), 1.15)
+    this.gerbes.jaillir(AU_RAS, LA.set(x, vue.y + 0.15, z), HAUT, 1)
+    this.gerbes.frapper(OU, BAS, 1.5, 18)
+    this.luire(OU, 11, 1.05, 0.45)
   }
 
   /** Dans son dos. */
