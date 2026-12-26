@@ -100,6 +100,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   ) {
     this.terrain = new Terrain(ville.elements)
     this.prises = new Prises(ville.elements)
+    this.prises.suivre(ville.depart.x, ville.depart.z)
     this.adversaires = new Adversaires(ville.mannequins)
     this.rue = ville.croisement ? new Rue(ville.croisement, this.terrain) : null
     this.reprise = ville.depart
@@ -171,6 +172,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Avance d'un pas de 1/120 s : lui d'abord, puis les adversaires, puis ce qu'ils se font. */
   pas(): void {
+    this.prises.suivre(this.corps.x, this.corps.z)
     this.rue?.avancer(this, PAS)
     const { auSol } = this.corps
     this.suivreLeVerrou()

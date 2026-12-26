@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
-import type { Ville } from '../ville/elements'
+import type { Peinture, Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
-import { construireDecor, construireGrillage } from './decor'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
+import { morceauDe, Morceaux } from './morceaux'
 import CIEL from './nuanceurs/ciel.frag.glsl?raw'
 import COMPOSITION from './nuanceurs/composition.frag.glsl?raw'
 import DECOR_ENCRE from './nuanceurs/decor-encre.frag.glsl?raw'
@@ -26,6 +26,7 @@ import { DEFINES_DE_NUIT, Nuit, type Phare } from './nuit'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures, enNeon } from './peintures'
+import { type Planche, Planches } from './planche'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
 const HAUTEUR_DE_REFERENCE = 1080
@@ -33,6 +34,8 @@ const HAUTEUR_DE_REFERENCE = 1080
 const DEMI_TRAIT = 1.15
 /** Les ombres nettes couvrent cette distance autour de lui. Elles se recentrent quand il s'est éloigné de tant de leur milieu. En mètres. */
 const [OMBRES_NETTES, RECENTRER] = [72, 20]
+/** Pareil pour les ombres du lointain. */
+const [OMBRES_DE_LOIN, RECENTRER_LOIN] = [250, 90]
 /** L'ombre du perso couvre cette distance autour de lui : seul, et quand il y a quelqu'un d'autre. */
 const [SEUL, ENTOURE] = [2.6, 15]
 /** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
@@ -80,7 +83,7 @@ export class Rendu {
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
   private readonly ombrePerso = new CarteOmbre(2048, SEUL, 20)
-  /** Le milieu des ombres nettes, et celui de la ville. */
+  /** Le milieu des ombres nettes, et celui des ombres du lointain. */
   private readonly centre = new THREE.Vector3()
   private readonly milieu = new THREE.Vector3()
   private readonly soleil = new THREE.Vector3()
@@ -92,6 +95,8 @@ export class Rendu {
   private readonly lumiere: Uniformes
   /** Les matériaux du décor, l'un pour les aplats, l'autre pour le trait. */
   private decor!: DeuxPasses
+  private morceaux!: Morceaux
+  private readonly chargeAutour = (x: number, z: number, autour: number): boolean => this.morceaux.charge(x, z, autour)
   private readonly trait: THREE.ShaderMaterial
   private readonly lissage: THREE.ShaderMaterial
   private readonly ciel: THREE.ShaderMaterial
@@ -115,11 +120,9 @@ export class Rendu {
       this.soleil.set(0, 0, 0)
       this.nuit?.oublier()
     })
-    this.milieu.set(ville.depart.x, 0, ville.depart.z)
-
     const legere = precision === 'legere'
     this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, OMBRES_NETTES, 130)
-    this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, 250, 400)
+    this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, OMBRES_DE_LOIN, 400)
 
     this.ambiance = new Ambiance(ville.nuit)
     this.lumiere = {
@@ -233,6 +236,8 @@ export class Rendu {
    * Sans ça, elle le ferait en entrant dans le quartier de nuit, et l'image s'arrêterait. L'image suivante efface celle-ci.
    */
   chauffer(oeil: THREE.PerspectiveCamera, sujet: Sujet, reglages: Reglages): void {
+    OEIL.setFromMatrixPosition(oeil.matrixWorld)
+    this.morceaux.suivre(OEIL.x, OEIL.z)
     if (!this.nuit) return
     const caches: { objet: THREE.Object3D; visible: boolean; frustumCulled: boolean }[] = []
     for (const scene of [this.scene, this.sceneEncre, this.scenePerso]) {
@@ -266,9 +271,12 @@ export class Rendu {
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 
-    this.ambiance.avancer(place, reglages, Math.max(0, temps - this.tempsVu))
+    const duree = Math.max(0, temps - this.tempsVu)
+    this.ambiance.avancer(place, reglages, duree)
     this.tempsVu = temps
     const nuit = this.nuit ? this.ambiance.nuit : 0
+    OEIL.setFromMatrixPosition(oeil.matrixWorld)
+    this.morceaux.suivre(OEIL.x, OEIL.z)
     lumiere.uNuit!.value = nuit
 
     this.eclairer(dessin.soleil, dessin.hauteurSoleil, place)
@@ -284,7 +292,7 @@ export class Rendu {
     webgl.render(this.scene, oeil)
 
     this.feuilleDuTrait.material = this.trait
-    if (nuit > 0) this.tomber(nuit, oeil, place, reglages, temps)
+    if (nuit > 0) this.tomber(nuit, oeil, place, reglages, temps, duree)
 
     webgl.setRenderTarget(this.dessin)
     webgl.render(this.sceneTrait, this.sansCamera)
@@ -294,14 +302,15 @@ export class Rendu {
   }
 
   /** La nuit : les lampes éclairent l'image, et la composition y ajoute la pluie et les reflets. */
-  private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number): void {
+  private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number, duree: number): void {
     const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
+    lampes.repartir(this.webgl, this.sceneDecor, OEIL, duree, this.chargeAutour)
     lampes.suivre(this.phares)
     lampes.trier(oeil)
     lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
     lampes.partages.uVersEcran!.value.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
     lampes.partages.uTemps!.value = temps
-    lampes.dessiner(this.webgl, { decor: this.sceneDecor, vivants: this.scenePerso }, place, reglages, nuit)
+    lampes.dessiner(this.webgl, this.scenePerso, place, reglages, nuit)
     trait.uniforms.uReflets!.value = reglages.ambiance.reflets
     this.feuilleDuTrait.material = trait
   }
@@ -313,53 +322,72 @@ export class Rendu {
     const avant = SOLEIL_AVANT.copy(this.soleil)
     this.soleil.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
     const change = avant.distanceToSquared(this.soleil) > 1e-10
-    if (!change && Math.max(Math.abs(x - this.centre.x), Math.abs(z - this.centre.z)) < RECENTRER) return
-    this.centre.set(Math.round(x), 0, Math.round(z))
-    this.ombreDecor.rendre(this.webgl, this.sceneDecor, this.centre, this.soleil)
-    if (change) this.ombreLoin.rendre(this.webgl, this.sceneDecor, this.milieu, this.soleil)
+    const refaire = (carte: CarteOmbre, milieu: THREE.Vector3, loin: number): boolean => {
+      if (!change && Math.max(Math.abs(x - milieu.x), Math.abs(z - milieu.z)) < loin) return false
+      milieu.set(Math.round(x), 0, Math.round(z))
+      carte.rendre(this.webgl, this.sceneDecor, milieu, this.soleil)
+      return true
+    }
+    // Jamais les deux dans la même image, sauf si le soleil change : le lointain peut attendre la suivante.
+    if (refaire(this.ombreDecor, this.centre, RECENTRER) && !change) return
+    refaire(this.ombreLoin, this.milieu, RECENTRER_LOIN)
   }
 
   private ajouterLeDecor(ville: Ville, air: Uniformes): void {
-    const forme = construireDecor(ville.elements)
     const tons = {
       uClair: { value: MATIERES.map((matiere) => new THREE.Vector3(...enUnites(TONS[matiere].clair))) },
       uOmbre: { value: MATIERES.map((matiere) => new THREE.Vector3(...enUnites(TONS[matiere].ombre))) },
-    }
-    const poser = (scene: THREE.Scene, matiere: THREE.Material) => {
-      const objet = new THREE.Mesh(forme, matiere)
-      objet.frustumCulled = false
-      scene.add(objet)
     }
     this.decor = {
       aplats: materiau(DECOR_SOMMETS, [LUMIERE, DECOR], { ...this.lumiere, ...tons, ...air }),
       encre: materiau(DECOR_SOMMETS, [ENCRE, DECOR_ENCRE]),
     }
-    poser(this.scene, this.decor.aplats)
-    poser(this.sceneEncre, this.decor.encre)
-    poser(this.sceneDecor, materiau(DECOR_SOMMETS, RIEN, {}, OPTIONS_OMBRE))
+    this.morceaux = new Morceaux(
+      {
+        image: this.scene,
+        encre: this.sceneEncre,
+        ombre: this.sceneDecor,
+        aplats: this.decor.aplats,
+        trait: this.decor.encre,
+        noir: materiau(DECOR_SOMMETS, RIEN, {}, OPTIONS_OMBRE),
+        grillage: materiau(DECOR_SOMMETS, GRILLAGE, tons, { ...TRANSPARENT, side: THREE.DoubleSide }),
+      },
+      ville.elements,
+    )
 
-    const peindre = (peintures: Ville['peintures'], options: THREE.ShaderMaterialParameters = {}): THREE.Mesh => {
-      const { forme: formePeintures, image } = construirePeintures(peintures)
-      return new THREE.Mesh(
-        formePeintures,
-        materiau(PEINTURE_SOMMETS, [LUMIERE, PEINTURE], { ...this.lumiere, ...tons, uPlanche: { value: image } }, { ...TRANSPARENT, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, ...options }),
-      )
+    const peindre = (peintures: Ville['peintures'], options: THREE.ShaderMaterialParameters = {}) => {
+      const parMorceau = new Map<string, Peinture[]>()
+      for (const peinture of peintures) {
+        const cle = morceauDe(peinture).join(' ')
+        parMorceau.set(cle, [...(parMorceau.get(cle) ?? []), peinture])
+      }
+      const planches = new Planches()
+      const matieres = new Map<Planche, THREE.Material>()
+      const matiereDe = (planche: Planche): THREE.Material => {
+        const deja = matieres.get(planche)
+        if (deja) return deja
+        const image = new THREE.CanvasTexture(planche.toile)
+        image.anisotropy = 8
+        const matiere = materiau(PEINTURE_SOMMETS, [LUMIERE, PEINTURE], { ...this.lumiere, ...tons, uPlanche: { value: image } }, { ...TRANSPARENT, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, ...options })
+        matieres.set(planche, matiere)
+        return matiere
+      }
+      for (const voisines of parMorceau.values()) {
+        for (const [planche, forme] of construirePeintures(voisines, planches)) {
+          const objet = new THREE.Mesh(forme, matiereDe(planche))
+          objet.renderOrder = ORDRE.peinture
+          this.scene.add(objet)
+        }
+      }
     }
-    const peintures = [peindre(ville.peintures.filter((peinture) => !enNeon(peinture)))]
-    const mots = ville.peintures.filter(enNeon)
+    peindre(ville.peintures.filter((peinture) => !enNeon(peinture)))
     // Un mot en néon garde l'alpha au plus bas : c'est ce qui le fait briller la nuit.
-    if (mots.length) peintures.push(peindre(mots, { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }))
-    for (const objet of peintures) objet.renderOrder = ORDRE.peinture
-    const grillage = new THREE.Mesh(construireGrillage(ville), materiau(DECOR_SOMMETS, GRILLAGE, tons, { ...TRANSPARENT, side: THREE.DoubleSide }))
-    grillage.renderOrder = ORDRE.grillage
-    for (const objet of [...peintures, grillage]) {
-      objet.frustumCulled = false
-      this.scene.add(objet)
-    }
+    peindre(ville.peintures.filter(enNeon), { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor })
   }
 }
 
 const CENTRE_PERSO = new THREE.Vector3()
+const OEIL = new THREE.Vector3()
 const SOLEIL_AVANT = new THREE.Vector3()
 
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
