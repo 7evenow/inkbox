@@ -2,17 +2,18 @@ import * as THREE from 'three'
 import { Calque, cote } from '../../../affichage/animations'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
-import { angleCourt, borner, hasard, lisser, melanger, palier } from '../../../commun/maths'
+import { angleCourt, borner, lisser, melanger, palier } from '../../../commun/maths'
 import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { CorpsSouple } from './corps-souple'
 import { LES_FIGURES, Repertoire } from './figures'
+import { Filee } from './filee'
 import type { VueDuDeuxieme } from './vue'
 
-/** Sa charge, et le tour complet qu'elle y glisse de temps en temps, lancé d'une main ou de l'autre. */
-const CHARGES = ['Charge', 'Charge vrille', cote('Charge vrille', true)] as const
-const SIENNES = [...LES_FIGURES, ...CHARGES, 'Pied au mur', cote('Pied au mur', true), 'Charge murale', 'Portee', 'Retombe', 'Vol']
+/** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
+const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
+const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Portee', 'Retombe', 'Vol']
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, à partir du troisième elle cherche le bord.
  * Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -30,6 +31,8 @@ const EN_RETARD = 0.08
 const [DEVANT_ELLE, DE_COTE] = [0.46, 0.2]
 /** Une explosion la prend d'un coup : le geste d'avant s'efface en ce temps-là, en secondes. Un geste qui en suit un autre met plus longtemps. */
 const [CLAQUE, ENCHAINE] = [0.05, 0.13]
+/** En charge, elle passe d'une pose à l'autre en ce temps-là, en secondes. Et une explosion plus forte que les autres la secoue de tant, en m/s. */
+const [GLISSE, SECOUE] = [0.22, 7]
 /** Un peu avant le sol, elle laisse son geste pour tendre les jambes. Elle finit sa figure avant, au pire à cette vitesse, en figures par seconde. Un toit qui surgit lui laisse moins que ça : elle y renonce. */
 const [VA_TOUCHER, AU_PIRE] = [0.12, 3]
 /** Sa figure finie, elle plane sur son élan, puis retombe dès qu'elle descend plus vite que ça, en m/s. */
@@ -46,12 +49,8 @@ const EN_L_AIR = ['propulsion', 'vers un bord', 'rebond', 'arc', 'super saut', '
 const EN_CHARGE = ['charge', 'charge murale']
 /** Ceux où elle entre d'un geste vif, en gardant l'élan du précédent. */
 const FILE = [...EN_CHARGE, 'vol']
-/** Entre deux tours complets, au moins autant d'explosions, et au plus le double. */
-const AVANT_UN_TOUR = 6
 /** Face au mur, elle s'en écarte un peu : ses genoux ont besoin de place. Plus encore quand elle y pose le pied. Le long, elle penche vers le vide, en radians. */
 const [ECART, ECART_DU_PIED, PENCHE] = [0.42, 0.32, 0.55]
-/** En charge, elle se couche dans les virages : tant par radian par seconde, et au plus tant, en radians. */
-const [SE_COUCHE, COUCHEE] = [0.13, 0.5]
 /** Une explosion peut la tourner d'un coup vers ailleurs, d'au moins cet angle en une image, en radians : son corps suit très vite, mais sans sauter. */
 const [RETOURNEE, SE_TOURNE] = [0.4, 24]
 /** En vol, elle se penche vers là où elle va : tant par m/s, et au plus tant, en radians. */
@@ -85,20 +84,18 @@ export class GestesDuDeuxieme extends Gestes {
   private posee = MAINS_POSEES
   /** Là où ses mains se posent, et de quel côté elle passe par-dessus elles. */
   private readonly prise = { x: 0, y: 0, z: 0, dx: 0, dz: 1 }
-  /** En charge : la dernière main était la droite, combien d'explosions avant son prochain tour, combien il en reste à celui-ci, et de quel côté. */
-  private droite = false
-  private coups = AVANT_UN_TOUR
-  private vrille: number | null = null
-  private sens: 1 | 2 = 1
-  private readonly tirage = hasard(61)
+  /** Comment elle file, en charge. */
+  readonly filee = new Filee()
+  /** Un pied posé sur le mur : le gauche, puis le droit. */
+  private piedGauche = false
+  private appuyait = false
   private arme = 0
   /** Une explosion l'a envoyée en l'air : tant qu'elle y est, ses jambes ne courent pas. */
   private lancee = false
   private filait = false
-  /** De combien elle s'écarte du mur, de combien elle monte ou descend à hauteur de ses mains, en mètres, et de combien elle se couche sur le côté, en radians. */
+  /** De combien elle s'écarte du mur, et de combien elle monte ou descend à hauteur de ses mains, en mètres. */
   private face = 0
   private hisse = 0
-  private roule = 0
   /** Une explosion la retourne d'un coup : de combien elle regarde encore ailleurs, en radians. */
   private pivot = 0
   private capAvant = 0
@@ -118,12 +115,13 @@ export class GestesDuDeuxieme extends Gestes {
     if (evenement.nom === 'retour') {
       this.elan = this.plongeon = null
       this.lancee = this.filait = false
-      this.arme = this.face = this.hisse = this.pivot = this.roule = this.penche = this.vit = 0
+      this.arme = this.face = this.hisse = this.pivot = this.penche = this.vit = 0
       this.souple.oublier()
+      this.filee.oublier()
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.elan = null
     if (evenement.nom !== 'explosion') return
-    const { genre, dy, tour } = evenement
+    const { genre, dx, dy, dz, force, tour } = evenement
     if (genre === 'super saut') this.prendre(this.repertoire.decoller())
     else if (genre === 'propulsion' || genre === 'relance' || genre === 'bout') {
       const { nom, claque } = this.repertoire.prendre(dy, vue.duree ?? 1, tour)
@@ -132,7 +130,11 @@ export class GestesDuDeuxieme extends Gestes {
     } else if (genre === 'rebond') {
       if (this.elan) this.elan.place = Math.max(this.elan.place, BAM)
       this.vitesseTasse -= 2.4
-    } else if (genre === 'départ') this.vitesseTasse -= 0.7
+    } else if (genre === 'départ' || genre === 'appui') {
+      this.filee.lancer()
+      this.animations.couper(CLAQUE)
+    } else if (genre === 'frein') this.animations.couper(CLAQUE)
+    else this.souple.pousser(dx * force * SECOUE, dy * force * SECOUE, dz * force * SECOUE)
   }
 
   private prendre(nom: string, claque: Elan['claque'] = null, place = 0, fondu = CLAQUE, suite = false): void {
@@ -149,6 +151,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
     this.claque = 0
+    this.suivreSaRoute(vue, dt)
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.elan !== null || file || (this.lancee && enLAir))
@@ -170,9 +173,16 @@ export class GestesDuDeuxieme extends Gestes {
       if (this.elan.place < 1) this.animations.couper(ENCHAINE)
       this.elan = this.plongeon = null
     }
-    if (vue.appuyee !== null) this.faire(cote('Pied au mur', vue.main > 0), vue.appuyee)
-    else if (mouvement === 'charge') this.charger(vue)
-    else if (mouvement === 'charge murale') this.faire(faceAuMur(vue) ? 'Charge murale' : 'Charge', dUneMain(vue))
+    const appuyait = this.appuyait
+    this.appuyait = vue.appuyee !== null
+    if (vue.appuyee !== null) {
+      if (!appuyait) {
+        this.piedGauche = !this.piedGauche
+        this.animations.couper(CLAQUE)
+      }
+      this.faire(cote('Pied au mur', this.piedGauche), vue.appuyee)
+    } else if (mouvement === 'charge murale' && faceAuMur(vue)) this.tenir('File au mur', 0.6, dt)
+    else if (EN_CHARGE.includes(mouvement)) this.filer(vue, dt)
     else if (mouvement === 'vol') this.tenir('Vol', 0.6, dt)
     else if (this.lancee && !this.enParkour && enLAir && vue.avantLeSol > VA_TOUCHER) this.tenir(vue.vy > -DESCEND ? 'Portee' : 'Retombe', 0.6, dt)
     else {
@@ -184,22 +194,26 @@ export class GestesDuDeuxieme extends Gestes {
     }
   }
 
-  /** Une explosion d'une main, puis de l'autre. Toutes les quelques-unes, elle fait un tour complet entre les deux. */
-  private charger(vue: VueDuDeuxieme): void {
-    const place = dUneMain(vue)
-    const droite = vue.main < 0
-    if (droite !== this.droite) {
-      this.droite = droite
-      this.coups--
-      if (this.vrille !== null && --this.vrille <= 0) this.vrille = null
-      if (this.vrille === null && this.coups <= 0) {
-        this.vrille = 2
-        this.sens = droite ? 1 : 2
-        this.coups = AVANT_UN_TOUR + Math.floor(this.tirage() * AVANT_UN_TOUR)
-      }
-    }
-    if (this.vrille === null) this.faire('Charge', place)
-    else this.faire(CHARGES[this.sens], this.sens === 1 ? place : (place + 0.5) % 1)
+  /** Elle file, stable, portée par ses deux mains. Seule sa route change sa pose. */
+  private filer({ derape }: VueDuDeuxieme, dt: number): void {
+    const { animations, filee: { fond, vire } } = this
+    this.tenir('File', 0.6, dt)
+    for (const nom of EN_ROUTE) this.piste(nom).boucler(dt)
+    animations.remplacer('File a fond', fond)
+    animations.remplacer(cote('File virage', vire < 0), Math.abs(vire))
+    if (derape) animations.remplacer('File derape', 1)
+  }
+
+  /** Sa route tourne : elle s'y couche. Une explosion la retourne d'un coup : son corps suit très vite, mais sans sauter. */
+  private suivreSaRoute(vue: VueDuDeuxieme, dt: number): void {
+    const { mouvement, appui: { nx, nz }, cap } = vue
+    const saute = angleCourt(cap - this.capAvant)
+    this.capAvant = cap
+    const retournee = Math.abs(saute) > RETOURNEE
+    this.pivot = retournee ? angleCourt(this.pivot - saute) : lisser(this.pivot, 0, SE_TOURNE, dt)
+    const tourne = mouvement === 'charge' && dt > 0 && !retournee && !vue.derape ? saute / dt : 0
+    const deQuelCote = Math.sign(nx * Math.cos(cap) - nz * Math.sin(cap))
+    this.filee.avancer(tourne, mouvement === 'charge murale' && !faceAuMur(vue) ? -PENCHE * deQuelCote : 0, dt)
   }
 
   /** Espace est tombé au bon moment : elle quitte sa figure, et plonge vers le bord les mains devant. Un peu tard, elle s'y retrouve d'un coup. */
@@ -258,7 +272,7 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
-    if (vue.mouvement === 'charge' || vue.mouvement === 'charge murale') return 0.08
+    if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
   }
 
@@ -286,18 +300,9 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   protected override basculer(vue: VueDuDeuxieme, dt: number): void {
-    const { nx, nz } = vue.appui
     const auMur = vue.mouvement === 'charge murale'
     this.face = lisser(this.face, vue.appuyee !== null ? ECART_DU_PIED : auMur && faceAuMur(vue) ? ECART : 0, 20, dt)
     if (this.plongeon === null || vue.mouvement === 'arc') this.hisse = lisser(this.hisse, 0, 12, dt)
-    const deQuelCote = Math.sign(nx * Math.cos(vue.cap) - nz * Math.sin(vue.cap))
-    const saute = angleCourt(vue.cap - this.capAvant)
-    this.capAvant = vue.cap
-    const retournee = Math.abs(saute) > RETOURNEE
-    this.pivot = retournee ? angleCourt(this.pivot - saute) : lisser(this.pivot, 0, SE_TOURNE, dt)
-    const tourne = dt > 0 && !retournee ? saute / dt : 0
-    const vire = vue.mouvement === 'charge' ? -borner(tourne * SE_COUCHE, -COUCHEE, COUCHEE) : 0
-    this.roule = lisser(this.roule, auMur && !faceAuMur(vue) ? -PENCHE * deQuelCote : vire, 11, dt)
     this.penche = lisser(this.penche, vue.mouvement === 'vol' ? Math.min(AU_PLUS, vue.vitesse * EN_AVANT) : 0, 7, dt)
     super.basculer(vue, dt)
     this.bascule.position.z -= this.face
@@ -306,13 +311,10 @@ export class GestesDuDeuxieme extends Gestes {
 
   protected override coucher(tour: THREE.Quaternion): void {
     if (Math.abs(this.pivot) > 1e-3) tour.premultiply(TOUR.setFromAxisAngle(HAUT, this.pivot))
-    if (Math.abs(this.roule) > 1e-3) tour.multiply(TOUR.setFromAxisAngle(DEVANT, this.roule))
+    if (Math.abs(this.filee.couche) > 1e-3) tour.multiply(TOUR.setFromAxisAngle(DEVANT, this.filee.couche))
     if (this.penche > 1e-3) tour.multiply(TOUR.setFromAxisAngle(COTE, this.penche))
   }
 }
-
-/** Où elle en est de sa charge : la main droite explose à 0, la gauche à la moitié. */
-const dUneMain = ({ main, bouffee }: VueDuDeuxieme): number => ((main < 0 ? 0 : 0.5) + bouffee / 2) % 1
 
 /** Où en est sa figure à ce moment d'un vol : elle part et finit toujours à la même vitesse, quel que soit le temps qu'il dure. `relance` : ce qu'il en restera quand une autre explosion la prendra. */
 function enVol(depuis: number, duree: number, relance: number): number {

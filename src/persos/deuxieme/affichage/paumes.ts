@@ -6,16 +6,15 @@ const LONG = 0.09
 
 /** D'où partent ses explosions : le creux de chaque main. À créer tant qu'elle est au repos. */
 export class Paumes {
-  private readonly mains: Record<'G' | 'D', { os: THREE.Object3D; creux: THREE.Vector3 }>
+  private readonly mains: Record<'G' | 'D', { os: THREE.Object3D; coude: THREE.Object3D; creux: THREE.Vector3 }>
 
   constructor(perso: Perso) {
     perso.modele.updateMatrixWorld(true)
     const creuser = (cote: 'G' | 'D') => {
-      const os = perso.os(`main${cote}`)
+      const [os, coude] = [perso.os(`main${cote}`), perso.os(`avantbras${cote}`)]
       const poignet = new THREE.Vector3().setFromMatrixPosition(os.matrixWorld)
-      const coude = new THREE.Vector3().setFromMatrixPosition(perso.os(`avantbras${cote}`).matrixWorld)
-      const creux = os.worldToLocal(poignet.clone().add(poignet.clone().sub(coude).setLength(LONG)))
-      return { os, creux }
+      const versElle = new THREE.Vector3().setFromMatrixPosition(coude.matrixWorld).sub(poignet).setLength(LONG)
+      return { os, coude, creux: os.worldToLocal(poignet.sub(versElle)) }
     }
     this.mains = { G: creuser('G'), D: creuser('D') }
   }
@@ -25,4 +24,12 @@ export class Paumes {
     const { os, creux } = this.mains[main > 0 ? 'G' : 'D']
     return ou.copy(creux).applyMatrix4(os.matrixWorld)
   }
+
+  /** Le sens de son avant-bras, du coude vers la main, de longueur 1. */
+  viser(main: number, sens: THREE.Vector3): THREE.Vector3 {
+    const { os, coude } = this.mains[main > 0 ? 'G' : 'D']
+    return sens.setFromMatrixPosition(os.matrixWorld).sub(COUDE.setFromMatrixPosition(coude.matrixWorld)).normalize()
+  }
 }
+
+const COUDE = new THREE.Vector3()

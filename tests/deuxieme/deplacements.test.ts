@@ -158,7 +158,7 @@ describe('la charge', () => {
     return robot
   }
 
-  it('la jette en avant, et tient sa vitesse par à-coups', () => {
+  it('la jette en avant, puis elle file, toujours à la même vitesse', () => {
     const robot = charge(new Robot())
     robot.jouer(0.1)
     expect(robot.corps.vitesse).toBeGreaterThan(15)
@@ -166,12 +166,31 @@ describe('la charge', () => {
     const vitesses: number[] = []
     const { z } = robot.corps
     robot.jouer(2, () => vitesses.push(robot.corps.vitesse))
-    expect((robot.corps.z - z) / 2).toBeCloseTo(21, -0.5)
-    expect(Math.max(...vitesses) - Math.min(...vitesses)).toBeGreaterThan(1.5)
-    expect(robot.explosions.filter((genre) => genre === 'charge').length).toBeGreaterThan(4)
+    expect((robot.corps.z - z) / 2).toBeCloseTo(21, 1)
+    expect(Math.max(...vitesses) - Math.min(...vitesses)).toBeLessThan(0.1)
   })
 
-  it('monte une façade par bonds, et s’envole au bout', () => {
+  it('ses mains claquent sans jamais battre la mesure', () => {
+    const robot = charge(new Robot())
+    const coups: number[] = []
+    robot.jouer(8, (temps) => {
+      if (robot.explosions.includes('charge')) coups.push(temps)
+    })
+    const attentes = coups.slice(1).map((temps, i) => temps - coups[i]!)
+    expect(coups.length).toBeGreaterThan(7)
+    expect(Math.max(...attentes)).toBeGreaterThan(2 * Math.min(...attentes))
+  })
+
+  it('repart dans l’autre sens en deux explosions : une qui l’arrête, une qui la jette', () => {
+    const robot = charge(new Robot()).jouer(1)
+    robot.relever()
+    robot.jeu.diriger(0, -1)
+    robot.jouer(0.25)
+    expect(robot.explosions.filter((genre) => genre !== 'charge')).toEqual(['frein', 'départ'])
+    expect(robot.corps.vz).toBeLessThan(-15)
+  })
+
+  it('monte une façade d’un trait, et s’envole au bout', () => {
     const robot = charge(facade())
     robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 2)
     robot.jusqua(() => robot.corps.y > 30, 3)

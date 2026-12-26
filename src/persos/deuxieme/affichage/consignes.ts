@@ -10,6 +10,8 @@ const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
 const [LAISSEE, RATTRAPEE, RATTRAPE] = [8, 36, [0.05, 0.17]] as const
 /** Ensuite elle vient tout près, et y reste : c'est la ville qui défile, elle ne rapetisse pas. D'ordinaire, elle recule de tant par m/s, jusque-là, en mètres. */
 const [TOUT_PRES, D_ORDINAIRE, Y_VA, Y_VIENT] = [1.5, [0.085, 3], 11, 5] as const
+/** Elle fait demi-tour et fonce vers l'image : la caméra lui laisse la place, ce temps-là, en secondes, et à cette vivacité. */
+const [LAISSE, S_ECARTE] = [0.34, 16]
 /** Le super saut ouvre plus encore, et la caméra ne vient que de cette part-là. Avant, l'image se resserre à mesure qu'elle arme. */
 const [DECOLLE, EN_FUSEE, SE_RESSERRE] = [1.4, 0.6, 0.55]
 const [EN_CHARGE, EN_VOL] = [0.35, 0.15]
@@ -26,13 +28,16 @@ export class ConsignesDuDeuxieme extends Consignes {
   private depuis = Infinity
   /** Une explosion l'emporte, ou vient de le faire : la caméra monte et descend avec elle. */
   private lancee = false
+  /** Le temps que la caméra lui laisse encore la place. */
+  private place = 0
 
   override oublier(): void {
     this.depuis = Infinity
     this.lancee = false
+    this.place = 0
   }
 
-  override donner(vue: VueDuDeuxieme, _camera: Camera, dt: number): void {
+  override donner(vue: VueDuDeuxieme, { lacet }: Camera, dt: number): void {
     const { mouvement, depuisDebut, arme, frappe } = vue
     const jetee = JETEE.includes(mouvement)
     const part = jetee || mouvement === 'super saut'
@@ -49,6 +54,11 @@ export class ConsignesDuDeuxieme extends Consignes {
     const pres = jetee || file ? 1 : mouvement === 'super saut' ? EN_FUSEE : plane ? palier(...LANCEE, vue.vitesse) : 0
     this.recule = pres * (-TOUT_PRES - Math.min(D_ORDINAIRE[1], D_ORDINAIRE[0] * Math.hypot(vue.vitesse, auMur ? vue.vy : 0)))
     this.reculeVite = jetee ? Y_VA : file ? Y_VIENT : VIVACITES.recule
+    this.place = vue.derape && Math.cos(vue.cap - lacet) < 0 ? LAISSE : this.place - dt
+    if (this.place > 0) {
+      this.recule = 0
+      this.reculeVite = S_ECARTE
+    }
     const claque = part && depuis < CLAQUE
     if (frappe !== null) this.champ = RETIENT
     else if (claque) this.champ = jetee ? S_OUVRE : DECOLLE

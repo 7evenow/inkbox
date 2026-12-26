@@ -6,9 +6,8 @@ import type { Jeu } from '../simulation/jeu'
 export class VueDuDeuxieme extends Vue {
   /** De 0 à 1 : la force de son super saut, tant qu'Espace est gardé au sol. */
   arme = 0
-  /** Où elle en est entre deux explosions de sa charge, de 0 à 1, et la main d'où est partie la dernière : 1 la gauche, -1 la droite. */
-  bouffee = 0
-  main: -1 | 1 = 1
+  /** En charge, elle repart dans l'autre sens : elle glisse encore. */
+  derape = false
   /** Un pied posé sur le mur : où elle en est, de 0 à 1. Null : elle ne s'y appuie pas. */
   appuyee: number | null = null
   /** Ce qui lui reste de vol, de 0 à 1. */
@@ -33,8 +32,7 @@ export class VueDuDeuxieme extends Vue {
     const { pouvoirs } = jeu
     const { charge, vol } = pouvoirs.reglages
     this.arme = pouvoirs.charge
-    this.bouffee = Math.min(1, pouvoirs.depuisBouffee / charge.cadence)
-    this.main = pouvoirs.main
+    this.derape = pouvoirs.derape
     this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
     const { elan, frappe } = pouvoirs
     this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))

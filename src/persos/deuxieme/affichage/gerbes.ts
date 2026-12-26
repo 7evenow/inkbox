@@ -52,15 +52,15 @@ export const AU_RAS: Gerbe = {
   ],
 }
 
-/** D'une main : trois boules jetées derrière, et des gouttes. */
+/** D'une main : une grappe de boules jetée derrière, et des gouttes. */
 export const D_UNE_MAIN: Gerbe = {
   etoile: 1.7,
   cercle: 0,
   rayons: 4,
   couches: [
-    { nombre: 1, ouvre: [0, 0.3], loin: [0.1, 0.3], rayon: [0.5, 0.6], dure: [0.16, 0.2], retard: [0, 0.01] },
-    { nombre: 3, ouvre: [0.3, 1], loin: [0.6, 1.3], rayon: [0.3, 0.45], dure: [0.2, 0.3], retard: [0.01, 0.05] },
-    { nombre: 7, ouvre: [0.1, 1.1], loin: [1.4, 3.4], rayon: [0.08, 0.17], dure: [0.2, 0.34], retard: [0.01, 0.04] },
+    { nombre: 2, ouvre: [0, 0.8], loin: [0.1, 0.3], rayon: [0.36, 0.46], dure: [0.15, 0.2], retard: [0, 0.012] },
+    { nombre: 6, ouvre: [0.5, 1.5], loin: [0.45, 0.95], rayon: [0.24, 0.38], dure: [0.2, 0.32], retard: [0.008, 0.04] },
+    { nombre: 8, ouvre: [0.1, 1.3], loin: [1.3, 3], rayon: [0.07, 0.16], dure: [0.2, 0.34], retard: [0.01, 0.04] },
   ],
 }
 
@@ -72,6 +72,18 @@ export const PETITE: Gerbe = {
   couches: [
     { nombre: 4, ouvre: [0.3, 1.5], loin: [0.3, 0.8], rayon: [0.3, 0.5], dure: [0.16, 0.28], retard: [0, 0.035] },
     { nombre: 5, ouvre: [0.1, 1.4], loin: [1.2, 3], rayon: [0.08, 0.18], dure: [0.18, 0.32], retard: [0, 0.03] },
+  ],
+}
+
+/** Une main qui la porte : un coup net qui reste en l'air derrière elle, et se déchire. */
+export const DU_CHAPELET: Gerbe = {
+  etoile: 1.3,
+  cercle: 0,
+  rayons: 0,
+  couches: [
+    { nombre: 1, ouvre: [0, 0.3], loin: [0, 0.15], rayon: [0.42, 0.52], dure: [0.18, 0.25], retard: [0, 0.01] },
+    { nombre: 4, ouvre: [0.5, 1.6], loin: [0.4, 0.85], rayon: [0.26, 0.42], dure: [0.22, 0.34], retard: [0.01, 0.04] },
+    { nombre: 4, ouvre: [0.3, 1.6], loin: [1.1, 2.3], rayon: [0.07, 0.15], dure: [0.2, 0.34], retard: [0.01, 0.03] },
   ],
 }
 
