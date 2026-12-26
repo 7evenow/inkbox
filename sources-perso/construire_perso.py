@@ -255,6 +255,8 @@ def ajouter(q):
         ob.data.set_sharp_from_angle(angle=math.radians(q.get("angle", 32)))
     ob.data.materials.append(bpy.data.materials[q["matiere"]])
     ob["formes"], ob["dessin"], ob["couche"] = q["formes"], int(q["dessin"]), q["couche"]
+    if q.get("meme"):                             # le jeu ne trace pas de trait entre elle et cette autre pièce
+        ob["meme"] = q["meme"]
     ob.select_set(False)
 
     co = np.empty(len(ob.data.vertices) * 3)
@@ -351,9 +353,7 @@ def animer(ob, corps):
         b.matrix_basis = Matrix()
 
 
-def construire(sortie):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.render.fps = animations.IPS
+def matieres():
     for nom, rgb in COULEURS.items():
         m = bpy.data.materials.new(nom)
         m.use_nodes = True
@@ -362,6 +362,12 @@ def construire(sortie):
         b.inputs["Base Color"].default_value = c
         b.inputs["Roughness"].default_value = .9
         m.diffuse_color = c
+
+
+def construire(sortie):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = animations.IPS
+    matieres()
     obs = [ajouter(q | {"couche": i}) for i, q in enumerate(pieces.tout())]
     arm = squelette()
     formes = {"humain, capuche baissée": {"humain", "sans_capuche"}, "humain, capuche mise": {"humain", "capuche"},

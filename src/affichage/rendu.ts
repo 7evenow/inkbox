@@ -283,7 +283,8 @@ export class Rendu {
     const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
     const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, { defines, side: THREE.DoubleSide })
     // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.
-    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, {
+    const uDecolle = { value: 0 }
+    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], { ...uniformes, uDecolle }, {
       defines,
       side: THREE.DoubleSide,
       depthWrite: false,
@@ -297,6 +298,12 @@ export class Rendu {
     const pleins = perso.objet(perso.pleins, aplats)
     const motifs = perso.objet(perso.motifs, aplatsMotifs)
     motifs.renderOrder = ORDRE.motif
+    // Le deuxième porte plusieurs couches : tirés trop loin, ses motifs passeraient à travers celle du dessus.
+    motifs.onBeforeRender = () => {
+      const couches = perso.tenue.qui === 'deuxieme'
+      aplatsMotifs.polygonOffset = !couches
+      uDecolle.value = couches ? 0.006 : 0
+    }
     const [trace, projete] = [perso.objet(perso.pleins, traits), perso.objet(perso.pleins, ombre)]
     this.scene.add(pleins, motifs)
     this.sceneEncre.add(trace)

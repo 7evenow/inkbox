@@ -9,6 +9,7 @@ in vec2 meche;  // sur sa crinière : où, le long de la mèche, de 0 à 1, puis
 
 uniform vec4 uMasse;  // le cœur de la masse d'encre, et de 0 à 1 à quel point il s'y est fondu
 uniform float uPieds;
+uniform float uDecolle;  // un motif du deuxième perso : de combien il passe devant la pièce qui le porte, en mètres
 
 out vec3 vPosition;
 out vec3 vNormale;
@@ -37,4 +38,8 @@ void main() {
   vMembre = membre;
   vMeche = meche;
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.);
+  if (uDecolle > 0.) {
+    vec4 devant = projectionMatrix * viewMatrix * vec4(transformed + normalize(vVersOeil) * uDecolle, 1.);
+    gl_Position.z = devant.z / devant.w * gl_Position.w;
+  }
 }
