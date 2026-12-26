@@ -80,6 +80,9 @@ const [SUR_PLACE, FIXE] = [0.4, 1.3]
 /** Hauteur moyenne de ses pieds, sous la barre. */
 const SOUS_LA_BARRE = 1.6
 
+/** Elle peut peiner à le suivre, mais il ne la distance jamais de bien plus : entre ces deux écarts, en mètres, elle retrouve tout son suivi. */
+const DISTANCEE = [2.6, 4.6] as const
+
 /** À fond, un perso peut ouvrir le champ de cet angle, en degrés. */
 const OUVRE = 10
 /** Il court droit vers le haut d'une façade : elle passe sous lui et un peu de côté, de ces angles. */
@@ -234,8 +237,10 @@ export class Camera {
     this.fixe = lisser(this.fixe, surBarre ? palier(SUR_PLACE, FIXE, vue.depuisDebut) : 0, 8, dt)
     this.vitesseX = lisser(this.vitesseX, vue.vx * (1 - this.fixe), consignes.suit, dt)
     this.vitesseZ = lisser(this.vitesseZ, vue.vz * (1 - this.fixe), consignes.suit, dt)
-    this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), regles.suivi, dt, this.vitesseX)
-    this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), regles.suivi, dt, this.vitesseZ)
+    const tendue = palier(...DISTANCEE, Math.hypot(vue.x - this.x.valeur, vue.z - this.z.valeur))
+    const [suivi, accompagne] = [regles.suivi * melanger(consignes.colle, 1, tendue), melanger(consignes.accompagne, 1, tendue)]
+    this.x.avancer(melanger(vue.x, this.barre.x, this.fixe), suivi, dt, this.vitesseX * accompagne)
+    this.z.avancer(melanger(vue.z, this.barre.z, this.fixe), suivi, dt, this.vitesseZ * accompagne)
     // Dans les grandes chutes, ou quand un pouvoir l'emporte, elle anticipe pour ne pas se laisser distancer.
     const chute = vue.auSol ? 0 : (consignes.emporte ?? palier(9, 16, -vue.vy))
     this.grand = lisser(this.grand, consignes.grand ? 1 : 0, 4, dt)
