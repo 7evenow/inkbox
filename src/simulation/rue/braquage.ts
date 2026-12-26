@@ -4,6 +4,7 @@ import type { Mannequin } from '../adversaires/mannequin'
 import type { Bande } from '../ennemis/bande'
 import type { Jeu } from '../jeu'
 import { cache } from './cachette'
+import { bandeDe, equipe } from './equipe'
 import { ecart, type Incident, MERCI, type Point } from './incident'
 import { Passant, type Passants } from './passants'
 
@@ -71,8 +72,9 @@ export class Braquage implements Incident {
   }
 
   commencer(jeu: Jeu, passants: Passants): boolean {
-    const eux = braqueurs(jeu)
-    if (!jeu.pouvoirs.seBat || eux.length === 0) return false
+    const eux = equipe(jeu, 'braquage')
+    // Ceux d'avant courent peut-être encore.
+    if (!jeu.pouvoirs.seBat || eux.length === 0 || eux.some((lui) => !lui.fini)) return false
     const possibles = this.commerces.filter((boutique) => {
       const loin = ecart(jeu.corps, boutique)
       return loin > PRES && loin < LOIN && cache(jeu.terrain, jeu.corps, devant(boutique, 0, 1)) && this.libre(jeu, boutique)
@@ -90,7 +92,7 @@ export class Braquage implements Incident {
       lui.arriver(x, y, z, Math.atan2(vers.x - x, vers.z - z))
       lui.proie = vers
     })
-    const siens = bande(jeu)
+    const siens = bandeDe(jeu, 'braquage')
     siens.revenir()
     siens.occupee = true
     eux.forEach((lui, n) => siens.poser(lui, n < 2 ? 'vide' : 'traine'))
@@ -111,8 +113,8 @@ export class Braquage implements Incident {
   avancer(jeu: Jeu, _passants: Passants, dt: number): boolean {
     const boutique = this.boutique!
     const { corps } = jeu
-    const eux = braqueurs(jeu)
-    const siens = bande(jeu)
+    const eux = equipe(jeu, 'braquage')
+    const siens = bandeDe(jeu, 'braquage')
     this.depuis += dt
     if ((ecart(corps, boutique) > OUBLI && !this.filent) || !jeu.pouvoirs.seBat) {
       for (const lui of eux) lui.disparaitre()
@@ -201,8 +203,3 @@ function placeDe(boutique: Commerce, n: number): { x: number; z: number; vers: P
 
 /** Sorti de sa boutique, un peu à l'écart. */
 const placeDuCommercant = (boutique: Commerce): { x: number; z: number } => devant(boutique, boutique.large / 2 + 2.6, 1.7)
-
-const braqueurs = ({ adversaires: { mannequins } }: Jeu): Mannequin[] => mannequins.filter(({ depart }) => depart.surgit === 'braquage')
-
-/** Leur groupe n'est à personne d'autre. */
-const bande = (jeu: Jeu): Bande => jeu.adversaires.bandes.de(braqueurs(jeu)[0]!.depart.groupe!)!
