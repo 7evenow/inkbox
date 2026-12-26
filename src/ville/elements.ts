@@ -115,6 +115,8 @@ export interface Place {
 /** Un adversaire à sa place. Ceux d'un même groupe se battent ensemble. */
 export interface Mannequin extends Place {
   groupe?: number
+  /** Il n'est nulle part, sauf quand un événement le fait surgir quelque part. */
+  surgit?: true
 }
 
 /** S'il tombe dans le vide après être passé à moins de `rayon` mètres d'ici, c'est là qu'il réapparaît. */

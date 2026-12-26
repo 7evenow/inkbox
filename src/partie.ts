@@ -108,7 +108,7 @@ export class Partie {
         mannequins.effacer()
       }
       presence.reagir(evenement)
-      if (deLaBase(evenement) && evenement.nom === 'klaxon') this.bruitsDeRue.klaxonner(evenement, camera.oeil)
+      if (deLaBase(evenement)) this.bruitsDeRue.reagir(evenement, camera.oeil)
       hud?.reagir(evenement)
     }
 

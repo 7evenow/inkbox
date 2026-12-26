@@ -228,6 +228,10 @@ export class Premier extends Pouvoirs {
 
   // Face aux adversaires.
 
+  override get seBat(): boolean {
+    return true
+  }
+
   override get enScene(): boolean {
     return this.combat.finisher.scene !== null
   }
