@@ -36,6 +36,7 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
 | Réglages | Tab ou Échap | Bouton Réglages | Start |
 | Revenir au départ | R | | Select |
+| Changer de perso | P, ou à l'accueil | | |
 | Capuche | H | | Croix, gauche |
 | Couper le son | M | | |
 

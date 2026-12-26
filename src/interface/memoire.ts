@@ -1,6 +1,8 @@
+import type { Qui } from '../affichage/perso'
 import { estChange, lister, type Reglages } from '../reglages'
 
 const PLACE = 'inkbox.reglages'
+const PLACE_DU_PERSO = 'inkbox.perso'
 
 /**
  * Garde les réglages changés dans le navigateur, d'une visite à l'autre.
@@ -28,5 +30,23 @@ export function reprendre(reglages: Reglages): void {
   for (const reglage of lister(reglages)) {
     const valeur = gardes[reglage.cle]
     if (typeof valeur === 'number' && Number.isFinite(valeur)) reglage.valeur = valeur
+  }
+}
+
+/** Garde le perso choisi, d'une visite à l'autre. */
+export function garderLePerso(qui: Qui): void {
+  try {
+    localStorage.setItem(PLACE_DU_PERSO, qui)
+  } catch {
+    // Mémoire interdite ou pleine.
+  }
+}
+
+/** Le perso de la visite précédente, ou le premier. */
+export function reprendreLePerso(): Qui {
+  try {
+    return localStorage.getItem(PLACE_DU_PERSO) === 'deuxieme' ? 'deuxieme' : 'premier'
+  } catch {
+    return 'premier'
   }
 }

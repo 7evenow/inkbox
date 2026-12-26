@@ -1,13 +1,13 @@
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { Nettete } from './affichage/nettete'
-import { Perso } from './affichage/perso'
+import { Perso, type Qui } from './affichage/perso'
 import { Trace } from './affichage/trace'
 import { type Action, Commandes } from './commandes/commandes'
 import { Accueil } from './interface/accueil'
 import { Barre } from './interface/barre'
 import { trouver } from './interface/elements'
-import { reprendre } from './interface/memoire'
+import { garderLePerso, reprendre, reprendreLePerso } from './interface/memoire'
 import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
 import { Reserve } from './interface/reserve'
@@ -68,6 +68,7 @@ async function lancer(): Promise<void> {
   const panneau = new Panneau(
     reglages,
     [
+      { groupe: 'perso', nom: 'Nouveau perso', touche: 'P', lire: () => perso.tenue.qui === 'deuxieme', changer: (nouveau) => choisir(nouveau ? 'deuxieme' : 'premier') },
       { groupe: 'perso', nom: 'Transformé', lire: () => perso.tenue.noir, changer: (noir) => perso.habiller({ noir }) },
       { groupe: 'perso', nom: 'Capuche', touche: 'H', lire: () => perso.tenue.capuche, changer: (capuche) => perso.habiller({ capuche }) },
       { groupe: 'son', nom: 'Son', touche: 'M', lire: () => !son.muet, changer: (oui) => (son.muet = !oui) },
@@ -93,7 +94,19 @@ async function lancer(): Promise<void> {
     panneau.ouvrir()
   }
 
+  /** Change de perso, à l'accueil comme en pleine course. */
+  function choisir(qui: Qui): void {
+    perso.habiller({ qui })
+    accueil.montrerLePerso(qui)
+    garderLePerso(qui)
+  }
+
   function agir(action: Action): boolean {
+    if (action === 'perso') {
+      choisir(perso.tenue.qui === 'premier' ? 'deuxieme' : 'premier')
+      panneau.relire()
+      return true
+    }
     if (!enJeu) return false
     switch (action) {
       case 'saut':
@@ -214,6 +227,12 @@ async function lancer(): Promise<void> {
   redimensionner()
   requestAnimationFrame(image)
 
+  choisir(reprendreLePerso())
+  panneau.relire()
+  accueil.proposerLesPersos((qui) => {
+    choisir(qui)
+    panneau.relire()
+  })
   accueil.proposer(() => {
     enJeu = true
     camera.passerDerriere(vue.cap)

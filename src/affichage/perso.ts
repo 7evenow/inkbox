@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { type Greffe, greffer } from './greffe'
 import { mesurerLesMembres } from './membres'
 import { type Couleur, enUnites } from './palette'
 
@@ -26,7 +27,27 @@ const TEINTES: Record<string, { clair: Couleur; ombre: Couleur; debut?: number; 
   Blanc: { clair: [255, 255, 255], ombre: [255, 255, 255] },
   Iris: { clair: [170, 140, 214], ombre: [170, 140, 214] },
   IrisFonce: { clair: [118, 86, 176], ombre: [118, 86, 176] },
+  // Le deuxième perso.
+  PeauBrune: { clair: [191, 124, 99], ombre: [160, 94, 74], debut: -0.12 },
+  PeauBruneOmbre: { clair: [150, 84, 66], ombre: [150, 84, 66] },
+  PeauBruneCou: { clair: [164, 97, 76], ombre: [148, 84, 66], debut: -0.12 },
+  Sable: { clair: [229, 189, 153], ombre: [190, 143, 107], debut: -0.2 },
+  TraitSable: { clair: [92, 62, 42], ombre: [92, 62, 42] },
+  TraitBrun: { clair: [74, 36, 28], ombre: [74, 36, 28] },
+  IrisRouge: { clair: [206, 30, 14], ombre: [206, 30, 14] },
+  IrisRougeFonce: { clair: [140, 8, 4], ombre: [140, 8, 4] },
+  IrisRougeClair: { clair: [252, 92, 34], ombre: [252, 92, 34] },
+  Orange: { clair: [255, 116, 12], ombre: [214, 82, 6] },
+  OrangeOmbre: { clair: [178, 64, 4], ombre: [150, 50, 4] },
+  Menthe: { clair: [119, 249, 175], ombre: [66, 190, 138] },
+  MentheOmbre: { clair: [40, 150, 104], ombre: [40, 150, 104] },
+  Cuir: { clair: [76, 43, 14], ombre: [50, 27, 9] },
+  Charbon: { clair: [56, 53, 57], ombre: [34, 32, 37], lisere: 0.32 },
+  CharbonOmbre: { clair: [25, 23, 27], ombre: [18, 16, 21] },
+  Nuit: { clair: [22, 20, 26], ombre: [10, 9, 13], lisere: 0.6 },
 }
+/** Les cheveux ont leur propre trait, brun. */
+const CHEVEUX: readonly string[] = ['Cheveux', 'Sable']
 const NOMS = Object.keys(TEINTES)
 const DEBUT_OMBRE = 0.06
 
@@ -70,8 +91,12 @@ export const TEINTE_DES_YEUX = NOMS.indexOf('Blanc')
 /** Le seul motif que garde un mannequin : deux yeux blancs dans l'ombre de sa capuche. */
 const YEUX = 'Yeux_pointe_capuche'
 
-/** Ce qui change l'apparence du perso. */
+/** Les persos à jouer. Leurs fichiers : `perso.glb`, qui porte le squelette et toutes les animations, et `deuxieme.glb`. */
+export type Qui = 'premier' | 'deuxieme'
+
+/** Ce qui change l'apparence du perso. Le deuxième n'a qu'une tenue. */
 export interface Tenue {
+  qui: Qui
   noir: boolean
   capuche: boolean
 }
@@ -106,7 +131,7 @@ export class Perso {
   readonly legers: THREE.BufferGeometry
   /** Là où il est tout entier : hors de l'image, il ne se dessine pas. Sans limite, il se dessine toujours. */
   readonly etendue = new THREE.Sphere(new THREE.Vector3(), Infinity)
-  readonly tenue: Tenue = { noir: false, capuche: false }
+  readonly tenue: Tenue = { qui: 'premier', noir: false, capuche: false }
   /** Ce qui le fait fondre dans l'encre. Le perso du joueur et ses effets partagent les mêmes valeurs. */
   readonly fondu: ReturnType<typeof fondu>
   private enEncre = false
@@ -133,23 +158,23 @@ export class Perso {
   }
 
   static async charger(): Promise<Perso> {
-    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await rapporter(), '')
-    const maillages: THREE.SkinnedMesh[] = []
+    const [premier, deuxieme] = await Promise.all([lire(import('./perso.glb?inline')), lire(import('./deuxieme.glb?inline'))])
     let infos: Record<string, InfosGeste> = {}
-    gltf.scene.traverse((objet) => {
-      if ((objet as THREE.SkinnedMesh).isSkinnedMesh) maillages.push(objet as THREE.SkinnedMesh)
-      if (typeof objet.userData.animations === 'string') infos = JSON.parse(objet.userData.animations)
+    premier.scene.traverse(({ userData }) => {
+      if (typeof userData.animations === 'string') infos = JSON.parse(userData.animations)
     })
-    const premier = maillages[0]
-    if (!premier) throw new Error('Le fichier du perso est vide')
-    const { sommets, pieces } = reunir(maillages)
-    for (const maillage of maillages) {
+    const greffe = greffer(premier.maillages[0]!.skeleton, deuxieme.maillages[0]!.skeleton)
+    const { sommets, pieces } = reunir([
+      ...premier.maillages.map((maillage) => ({ maillage, qui: 'premier' as const })),
+      ...deuxieme.maillages.map((maillage) => ({ maillage, qui: 'deuxieme' as const, greffe })),
+    ])
+    for (const maillage of [...premier.maillages, ...deuxieme.maillages]) {
       maillage.removeFromParent()
       maillage.geometry.dispose()
     }
-    gltf.scene.updateMatrixWorld(true)
-    sommets.setAttribute('membre', new THREE.BufferAttribute(mesurerLesMembres(sommets, premier.skeleton), 4))
-    return new Perso(gltf.scene, gltf.animations, infos, premier.skeleton, pieces, sommets, false)
+    premier.scene.updateMatrixWorld(true)
+    sommets.setAttribute('membre', new THREE.BufferAttribute(mesurerLesMembres(sommets, greffe.squelette), 4))
+    return new Perso(premier.scene, premier.animations, infos, greffe.squelette, pieces, sommets, false)
   }
 
   /** Un mannequin d'encre : le même corps, avec son propre squelette. À appeler tant que le perso est au repos. */
@@ -187,8 +212,8 @@ export class Perso {
   /** Change de forme : seules les pièces de la tenue demandée restent visibles. */
   habiller(tenue: Partial<Tenue>): void {
     Object.assign(this.tenue, tenue)
-    const { noir, capuche } = this.tenue
-    const actives = new Set(this.possede ? ['territoire', 'sans_capuche'] : [noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche', 'ailleurs'])
+    const { qui, noir, capuche } = this.tenue
+    const actives = new Set<string>([qui, ...(this.possede ? ['territoire', 'sans_capuche'] : [noir || this.enEncre ? 'ombre' : 'humain', capuche ? 'capuche' : 'sans_capuche', 'ailleurs'])])
     const visibles = this.pieces.filter((piece) => piece.formes.every((forme) => actives.has(forme)))
     const pleins = visibles.filter((piece) => !piece.motif)
     remplir(this.pleins, pleins)
@@ -218,15 +243,21 @@ export class Perso {
  * Le modèle voyage en texte, rangé dans le code du jeu : certains hébergeurs refusent de servir
  * un fichier .glb, et un texte est compressé en route. Il arrive deux fois plus vite.
  */
-async function rapporter(): Promise<ArrayBuffer> {
-  const { default: adresse } = await import('./perso.glb?inline')
+async function lire(fichier: Promise<{ default: string }>): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[]; maillages: THREE.SkinnedMesh[] }> {
+  const { default: adresse } = await fichier
   const octets = atob(adresse.slice(adresse.indexOf(',') + 1))
-  return Uint8Array.from(octets, (octet) => octet.charCodeAt(0)).buffer
+  const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(octets, (octet) => octet.charCodeAt(0)).buffer, '')
+  const maillages: THREE.SkinnedMesh[] = []
+  scene.traverse((objet) => {
+    if ((objet as THREE.SkinnedMesh).isSkinnedMesh) maillages.push(objet as THREE.SkinnedMesh)
+  })
+  if (maillages.length === 0) throw new Error('Le fichier du perso est vide')
+  return { scene, animations, maillages }
 }
 
-/** Réunit les 72 pièces du modèle : une seule liste de sommets, et les triangles de chacune. */
-function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
-  const total = maillages.reduce((somme, { geometry }) => somme + geometry.getAttribute('position').count, 0)
+/** Réunit les pièces des deux modèles : une seule liste de sommets, et les triangles de chacune. */
+function reunir(lots: { maillage: THREE.SkinnedMesh; qui: Qui; greffe?: Greffe }[]): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
+  const total = lots.reduce((somme, { maillage }) => somme + maillage.geometry.getAttribute('position').count, 0)
   const position = new Float32Array(total * 3)
   const normale = new Float32Array(total * 3)
   const os = new Uint8Array(total * 4)
@@ -237,7 +268,9 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
   const pieces: Piece[] = []
   let debut = 0
 
-  maillages.forEach((maillage, rang) => {
+  const place = new THREE.Vector3()
+  const numeros = numeroter(lots)
+  lots.forEach(({ maillage, qui, greffe }, rang) => {
     const { geometry, userData } = maillage
     const nomMatiere = (maillage.material as THREE.Material).name
     const p = geometry.getAttribute('position')
@@ -247,13 +280,15 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
     const uv = geometry.getAttribute('uv')
     const matiereIci = NOMS.indexOf(nomMatiere)
     if (matiereIci < 0) throw new Error(`Matière inconnue : ${nomMatiere}`)
-    const numeroIci = numeroDePiece(maillage.name, nomMatiere, rang)
+    const numeroIci = numeros[rang]!
     for (let i = 0; i < p.count; i++) {
       const k = debut + i
-      position.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
+      place.fromBufferAttribute(p, i)
+      if (greffe) place.applyMatrix4(greffe.passage)
+      place.toArray(position, k * 3)
       normale.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3)
       if (uv) meche.set([uv.getX(i), uv.getY(i)], k * 2)
-      os.set([j.getX(i), j.getY(i), j.getZ(i), j.getW(i)], k * 4)
+      for (let c = 0; c < 4; c++) os[k * 4 + c] = greffe ? greffe.os[j.getComponent(i, c)]! : j.getComponent(i, c)
       const somme = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) || 1
       poids.set([w.getX(i) / somme, w.getY(i) / somme, w.getZ(i) / somme, w.getW(i) / somme], k * 4)
     }
@@ -261,7 +296,7 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
     numero.fill(numeroIci, debut, debut + p.count)
     pieces.push({
       nom: maillage.name,
-      formes: String(userData.formes ?? '').split('+').filter(Boolean),
+      formes: [qui, ...String(userData.formes ?? '').split('+').filter(Boolean)],
       motif: userData.dessin === 1,
       couche: Number(userData.couche ?? 0),
       triangles: Uint32Array.from(geometry.getIndex()!.array, (indice) => indice + debut),
@@ -281,12 +316,20 @@ function reunir(maillages: THREE.SkinnedMesh[]): { sommets: THREE.BufferGeometry
 }
 
 /**
- * Le numéro sert à tracer un trait entre deux pièces. Au-delà de 256, le trait est celui des cheveux.
- * Les mèches partagent le même numéro : elles forment une seule masse.
+ * Le numéro de chaque pièce sert à tracer un trait là où elle en touche une autre. Il dit aussi quel trait : de 1 à 255, le
+ * premier perso ; à partir de 256, les cheveux, au trait brun ; à partir de 512, le deuxième perso.
+ * Les mèches partagent le même numéro : elles forment une seule masse. Les pièces marquées `meme` aussi : un vêtement, ses manches.
  */
-function numeroDePiece(nom: string, matiere: string, rang: number): number {
-  if (matiere !== 'Cheveux') return rang + 1
-  return nom.startsWith('Sourcil') ? 256 + 3 : 256 + 1
+function numeroter(lots: { maillage: THREE.SkinnedMesh; qui: Qui }[]): number[] {
+  const vus: Record<Qui, string[]> = { premier: [], deuxieme: [] }
+  return lots.map(({ maillage: { name, material, userData }, qui }) => {
+    const nom = String(userData.meme ?? name)
+    if (!vus[qui].includes(nom)) vus[qui].push(nom)
+    if (CHEVEUX.includes((material as THREE.Material).name)) return name.startsWith('Sourcil') ? 256 + 3 : 256 + 1
+    const rang = vus[qui].indexOf(nom) + 1
+    if (rang > 255) throw new Error('Trop de pièces pour un seul perso')
+    return qui === 'premier' ? rang : 512 + rang
+  })
 }
 
 function avecTriangles(sommets: THREE.BufferGeometry, nombre: number): THREE.BufferGeometry {

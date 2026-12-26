@@ -35,7 +35,7 @@ void main() {
 #ifdef MANNEQUIN
   bool noir = vMatiere != MANNEQUIN, liquide = noir;
 #else
-  bool noir = sousLEncre(), liquide = noir && vMembre.w > 15.;
+  bool noir = sousLEncre(), liquide = noir && vLequel > 1.5;
 #endif
   float l = dot(n, uSoleil);
   float debut = uReglage[vMatiere].x;

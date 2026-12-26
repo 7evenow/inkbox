@@ -1,5 +1,6 @@
 import { palier } from '../commun/maths'
-import { Criniere } from './criniere'
+import type { Brins } from './brins'
+import { criniere } from './criniere'
 import type { Gouttes } from './gouttes'
 import { type Perso, uniformesFondu } from './perso'
 import type { Vue } from './vue'
@@ -18,11 +19,11 @@ export class Possession {
   private dehors = Infinity
   /** Où en est le changement en cours : il est tout noir à 0. Négatif, l'encre monte ; positif, elle tombe. En secondes. */
   private change = Infinity
-  private readonly criniere: Criniere
+  private readonly criniere: Brins
 
   /** À créer tant que le perso est au repos. */
   constructor(private readonly perso: Perso, private readonly gouttes: Gouttes) {
-    this.criniere = new Criniere(perso)
+    this.criniere = criniere(perso)
   }
 
   effacer(): void {

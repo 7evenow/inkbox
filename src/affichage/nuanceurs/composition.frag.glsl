@@ -33,7 +33,7 @@ vec3 normale(vec2 plat) {
 }
 
 /** Ses cheveux, au trait brun. */
-vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(205.)); }
+vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(201.5)); }
 /** Lui, dans son territoire. */
 vec2 possede(vec2 familles) { return step(vec2(205.), familles); }
 /** Où on en est le long d'une mèche de sa crinière, de 0 à 1. Ailleurs : 1. */
@@ -134,7 +134,10 @@ void main() {
     plume = mix(ENCRE * .5, ENCRE_CHEVEUX, clamp(deCheveux / 2., 0., 1.));
     plume = mix(plume, ENCRE_CRINIERE, clamp(deCrin / 2., 0., 1.));
     // Sur une pièce déjà sombre, un trait noir ne se verrait pas : il devient clair.
-    float sombre = 1. - smoothstep(.16, .24, dot(teinte, vec3(.33)));
+    // Le tissu du deuxième (famille 202) est anthracite : le trait noir s'y voit encore, sauf quand il est tout en encre.
+    float deuxieme = step(201.5, famille) * step(famille, 202.5);
+    vec2 noir = mix(vec2(.16, .24), vec2(.03, .06), deuxieme);
+    float sombre = 1. - smoothstep(noir.x, noir.y, dot(teinte, vec3(.33)));
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
     if (autour > .5) plume = mix(CONTOUR, plume, smoothstep(.16, .3, fond));
   }

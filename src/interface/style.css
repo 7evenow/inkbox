@@ -1003,6 +1003,29 @@ kbd {
   font-size: 17px;
 }
 
+.persos {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.persos button {
+  min-height: 46px;
+  padding: 0 18px 2px;
+  border: 3px solid var(--encre);
+  border-radius: 8px;
+  background: var(--papier);
+  font: 17px/1 var(--titre);
+}
+
+.persos button:hover {
+  background: var(--lilas);
+}
+
+.persos button[aria-pressed='true'] {
+  background: var(--violet);
+}
+
 .depart {
   display: flex;
   align-items: center;
@@ -1163,6 +1186,10 @@ dl.a-la-manette {
 
   .resume {
     display: none;
+  }
+
+  .persos {
+    margin-top: 8px;
   }
 
   .depart {

@@ -1,0 +1,156 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+:root {
+  color-scheme: light;
+  --encre: #17141f;
+  --papier: #fffdf6;
+  --violet: #a68ee8;
+  --jaune: #ffcf3a;
+  --ciel: #8fd4eb;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--ciel);
+  color: var(--encre);
+  font: 500 15px/1.4 'Space Grotesk Variable', system-ui, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#scene {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+figure {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+figure + figure {
+  border-left: 3px solid var(--encre);
+}
+
+figure[hidden] + figure {
+  border-left: 0;
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+figcaption {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  padding: 4px 12px 5px;
+  background: var(--papier);
+  border: 2.5px solid var(--encre);
+  border-radius: 8px;
+  font: 400 17px/1.3 'Dela Gothic One', Impact, sans-serif;
+  pointer-events: none;
+}
+
+#attente {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 22px/1.3 'Dela Gothic One', Impact, sans-serif;
+}
+
+#barre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px 12px;
+  background: var(--papier);
+  border-top: 3px solid var(--encre);
+}
+
+#barre div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+button,
+select {
+  min-height: 38px;
+  padding: 0 12px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  background: #fff;
+  border: 2px solid var(--encre);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  background: #f0eafd;
+}
+
+button[aria-pressed='true'] {
+  background: var(--jaune);
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+.gestes label {
+  margin-right: 4px;
+}
+
+.aide {
+  flex: 1 1 260px;
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  #barre {
+    max-height: 46vh;
+    overflow-y: auto;
+  }
+
+  figcaption {
+    top: 8px;
+    left: 8px;
+    font-size: 14px;
+  }
+}

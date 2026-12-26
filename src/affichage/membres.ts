@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
 /** Les os d'un bras, de la manche au bout des doigts. */
-const OS_DU_BRAS = ['bras', 'manche', 'avantbras', 'main', 'doigts', 'bouts', 'pouce']
-const OS_DE_LA_JAMBE = ['cuisse', 'toile1', 'mollet', 'toile2', 'pied', 'pointe', 'bas']
+const OS_DU_BRAS = ['bras', 'manche', 'cloche', 'avantbras', 'main', 'doigts', 'bouts', 'pouce']
+const OS_DE_LA_JAMBE = ['cuisse', 'pan1', 'pan2', 'toile1', 'mollet', 'toile2', 'pied', 'pointe', 'bas']
 /** Pour les reconnaître, le bras droit est compté 10 m plus loin, les jambes 20 m, et le reste du corps bien au-delà. */
 const [BRAS_DROIT, JAMBES, AILLEURS] = [10, 20, 100]
 

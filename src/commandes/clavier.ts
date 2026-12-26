@@ -36,6 +36,7 @@ const ACTIONS: Record<string, Action> = {
 const LETTRES: Record<string, Action> = {
   k: 'dash',
   r: 'retour',
+  p: 'perso',
   h: 'capuche',
   m: 'son',
 }

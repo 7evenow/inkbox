@@ -11,8 +11,8 @@ uniform float uPossede;
 
 void main() {
   fondre(vPosition);
-  // Famille 200 : le perso. Famille 201 : ses cheveux, au trait brun et plus fin.
-  float piece = mod(vNumero, 256.), famille = 200. + step(256., vNumero);
+  // Famille 200 : le premier perso. 201 : leurs cheveux, au trait brun et plus fin. 202 : le deuxième.
+  float piece = mod(vNumero, 256.), famille = 200. + floor(vNumero / 256.);
 #ifndef MANNEQUIN
   // Famille 210 : lui dans son territoire. De 211 à 235 : sa crinière, selon où on en est le long de la mèche. Chaque mèche est une pièce.
   if (uPossede > .5) famille = 210.;

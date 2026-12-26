@@ -1,3 +1,4 @@
+import type { Qui } from '../affichage/perso'
 import { Branchee, type Etat } from '../commandes/branchee'
 import { trouver } from './elements'
 
@@ -17,6 +18,7 @@ export class Accueil {
   readonly racine = trouver('#accueil')
   private readonly barre = trouver('.chargement', this.racine)
   private readonly bouton = trouver<HTMLButtonElement>('#jouer')
+  private readonly persos = trouver('.persos', this.racine)
   private readonly manette = trouver('.manette', this.racine)
   private readonly panne = trouver('.panne', this.racine)
 
@@ -32,6 +34,17 @@ export class Accueil {
     const texte = MANETTE[branchee.etat]
     if (this.manette.textContent !== texte) this.manette.textContent = texte
     if (!this.racine.classList.contains('parti')) setTimeout(() => this.guetter(branchee), GUET)
+  }
+
+  /** Les persos à choisir. Celui qui est choisi se montre aussitôt à côté. */
+  proposerLesPersos(choisir: (qui: Qui) => void): void {
+    this.persos.hidden = false
+    for (const bouton of this.persos.querySelectorAll('button')) bouton.addEventListener('click', () => choisir(bouton.dataset.qui as Qui))
+  }
+
+  /** Marque celui qui est choisi. */
+  montrerLePerso(qui: Qui): void {
+    for (const bouton of this.persos.querySelectorAll('button')) bouton.setAttribute('aria-pressed', String(bouton.dataset.qui === qui))
   }
 
   /** Tout est prêt : attend que le joueur se lance. */

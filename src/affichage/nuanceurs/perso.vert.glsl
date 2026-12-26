@@ -9,6 +9,7 @@ in vec2 meche;  // sur sa crinière : où, le long de la mèche, de 0 à 1, puis
 
 uniform vec4 uMasse;  // le cœur de la masse d'encre, et de 0 à 1 à quel point il s'y est fondu
 uniform float uPieds;
+uniform float uDecolle;  // un motif du deuxième perso : de combien il passe devant la pièce qui le porte, en mètres
 
 out vec3 vPosition;
 out vec3 vNormale;
@@ -16,6 +17,7 @@ out vec3 vVersOeil;
 flat out int vMatiere;
 flat out float vNumero;
 out vec4 vMembre;
+flat out float vLequel;  // 0 : son bras gauche, 1 : le droit, 2 : une jambe, 3 : le reste. Le même pour tout un triangle : à l'épaule, entre deux, rien ne se troue
 out vec2 vMeche;
 
 void main() {
@@ -35,6 +37,11 @@ void main() {
   vMatiere = int(matiere);
   vNumero = numero;
   vMembre = membre;
+  vLequel = min(floor((membre.w + 5.) / 10.), 3.);
   vMeche = meche;
   gl_Position = projectionMatrix * viewMatrix * vec4(transformed, 1.);
+  if (uDecolle > 0.) {
+    vec4 devant = projectionMatrix * viewMatrix * vec4(transformed + normalize(vVersOeil) * uDecolle, 1.);
+    gl_Position.z = devant.z / devant.w * gl_Position.w;
+  }
 }

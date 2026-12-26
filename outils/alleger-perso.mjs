@@ -1,8 +1,8 @@
 // Prépare le perso pour le jeu : même modèle, même allure, fichier bien plus petit.
 //
-//   npm run alleger-perso -- chemin/vers/perso.glb
+//   npm run alleger-perso -- chemin/vers/perso.glb [chemin/vers/le/resultat.glb]
 //
-// Le résultat remplace src/affichage/perso.glb.
+// Sans deuxième chemin, le résultat remplace src/affichage/perso.glb.
 import { statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +16,7 @@ if (!source) {
   console.error('Donne le chemin du perso : npm run alleger-perso -- chemin/vers/perso.glb')
   process.exit(1)
 }
-const sortie = join(dirname(fileURLToPath(import.meta.url)), '../src/affichage/perso.glb')
+const sortie = process.argv[3] ?? join(dirname(fileURLToPath(import.meta.url)), '../src/affichage/perso.glb')
 
 /** Écart en dessous duquel une valeur d'animation est jugée égale à la pose de repos. */
 const ECART_REPOS = 1e-3
