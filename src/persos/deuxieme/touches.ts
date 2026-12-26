@@ -1,7 +1,7 @@
 import type { Touche } from '../../commandes/touches'
 
 const SAUTER = 'Sauter en lâchant. Gardé au sol, même en courant : super saut. Encore une fois en l’air : second saut, ou voler s’il est gardé'
-const SE_PROPULSER = 'Propulsion : une explosion la pose sur le toit que tu regardes, ou la lance loin devant. Elle peut recommencer en l’air'
+const SE_PROPULSER = 'Propulsion : une explosion l’envoie sur le bord que tu regardes, et sauter au bon moment l’en fait repartir. Sans bord, une seule en l’air'
 const CHARGER = 'Gardé : elle fonce, poussée par ses explosions, au ras du sol, et droit vers le haut des murs'
 
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. */

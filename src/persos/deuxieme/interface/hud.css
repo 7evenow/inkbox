@@ -1,7 +1,10 @@
 /* Tout est dans ce bloc : rien de son HUD ne peut toucher au reste de la page, ni à celui d'un autre perso. */
 .perso-deuxieme {
-  #vol,
-  #atterrir {
+  --eclat: polygon(50% 0, 61% 27%, 85% 15%, 73% 39%, 100% 50%, 73% 61%, 85% 85%, 61% 73%, 50% 100%, 39% 73%, 15% 85%, 27% 61%, 0 50%, 27% 39%, 15% 15%, 39% 27%);
+  --feu: #ff8a1c;
+
+  #en-l-air,
+  #viser {
     position: absolute;
     top: 0;
     left: 0;
@@ -10,13 +13,33 @@
     pointer-events: none;
   }
 
-  #vol.visible,
-  #atterrir.visible {
+  #en-l-air.visible,
+  #viser.visible {
     opacity: 1;
   }
 
-  /* À côté d'elle : ce qu'il lui reste de vol. */
-  #vol {
+  /* Un petit éclat : noir autour, sa couleur dedans. */
+  #viser > i,
+  #avance > i {
+    display: block;
+    background: var(--encre);
+    clip-path: var(--eclat);
+  }
+
+  #viser > i::after,
+  #avance > i::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--feu);
+    clip-path: var(--eclat);
+    transform: scale(0.68);
+  }
+
+  /* À côté d'elle : ce qu'il lui reste de vol, et au-dessus, son explosion sans cible. Vide, elle a servi. */
+  #en-l-air > i {
+    display: block;
     width: 8px;
     height: 58px;
     margin-top: -29px;
@@ -26,24 +49,57 @@
     background: linear-gradient(to top, #ff7a14 calc(var(--reste) * 100%), rgb(20 17 26 / 0.55) 0);
   }
 
-  /* Le bord où sa propulsion va la poser : un petit éclat orange. */
-  #atterrir {
-    width: 34px;
-    height: 34px;
-    margin: -17px 0 0 -17px;
-    background: var(--encre);
-    clip-path: polygon(50% 0, 61% 27%, 85% 15%, 73% 39%, 100% 50%, 73% 61%, 85% 85%, 61% 73%, 50% 100%, 39% 73%, 15% 85%, 27% 61%, 0 50%, 27% 39%, 15% 15%, 39% 27%);
-  }
-
-  #atterrir::after {
-    content: '';
+  #avance {
     position: absolute;
-    inset: 5px;
-    background: #ff8a1c;
-    clip-path: inherit;
+    bottom: 36px;
+    left: 6.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    translate: -50% 0;
   }
 
-  #atterrir.prise::after {
+  #avance > i {
+    width: 26px;
+    height: 26px;
+  }
+
+  #avance > i:not(.pret)::after {
+    background: rgb(255 255 255 / 0.35);
+  }
+
+  /* La marque. Tant qu'elle n'est pas prête, l'éclat se remplit depuis le bas. */
+  #viser > i {
+    position: absolute;
+    inset: -17px;
+  }
+
+  #viser > i::after {
+    background: linear-gradient(to top, var(--feu) calc(var(--plein) * 100%), var(--papier) 0);
+  }
+
+  #viser > b {
+    position: absolute;
+    box-sizing: border-box;
+    border: 5px solid var(--feu);
+    border-radius: 50%;
+    outline: 2px solid var(--encre);
+    visibility: hidden;
+  }
+
+  #viser.file > b {
+    visibility: inherit;
+  }
+
+  #viser.maintenant > i::after {
     background: #fff3c4;
+  }
+
+  #viser.maintenant > b {
+    border-color: var(--jaune);
+  }
+
+  #viser.retenu > b {
+    background: rgb(255 207 58 / 0.55);
   }
 }

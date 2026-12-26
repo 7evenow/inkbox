@@ -14,8 +14,8 @@ def ajout(nom, duree, suite, boucle=False, vent=0, tendu=False):
 
 
 # La fin de chaque élan : ramassée, prête à chercher le sol. Ses bras restent près d'elle.
-RETOMBE = pose(LIBRE, bassin=[8, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[14, 26, 0], coudeG=64, brasD=[-22, 24, 0], coudeD=60, poing=.4,
-               cuisseG=[-62, 8, 0], genouG=66, piedG=[4], cuisseD=[-14, 8, 0], genouD=52, piedD=[24])
+RETOMBE = pose(LIBRE, bassin=[8, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[14, 26, 0], coudeG=64, brasD=[4, 24, 0], coudeD=56, poing=.4,
+               cuisseG=[-72, 8, 0], genouG=88, piedG=[12], cuisseD=[-46, 8, 0], genouD=90, piedD=[28])
 
 
 def clips():
@@ -36,7 +36,7 @@ def clips():
         (0, pose(LIBRE, bassin=[18], dos=[14], torse=[12], tete=[-34], bras=[8, 20, 0], coude=64, main=[-46, 0, 0], poing=0, epaule=[0, 12], cuisseG=[-94, 10, 0], genouG=118, cuisseD=[-70, 10, 0], genouD=112, pied=[24])),
         (.1, pose(LIBRE, bassin=[4], dos=[-10], torse=[-14], tete=[-34], brasG=[14, 17, 0], brasD=[12, 19, 0], coude=2, main=[-78, 0, 0], poing=0, epaule=[0, -10], cuisseG=[-24, 6, 0], genouG=46, cuisseD=[12, 5, 0], genouD=12, pied=[54])),
         (.34, pose(LIBRE, bassin=[6, 0, 5], dos=[-6], torse=[-8, 0, 4], tete=[-26, 0, -6], brasG=[18, 20, 0], brasD=[12, 22, 0], coude=12, main=[-60, 0, 0], poing=.05, epaule=[0, -4], cuisseG=[-80, 8, 0], genouG=102, piedG=[30], cuisseD=[6, 6, 0], genouD=36, piedD=[50])),
-        (.66, pose(LIBRE, bassin=[10, 0, 6], dos=[4], torse=[4, 0, 6], tete=[-12, 0, -6], brasG=[16, 24, 0], brasD=[-12, 24, 0], coude=50, main=[-14, 0, 0], poing=.35, cuisseG=[-88, 8, 0], genouG=100, piedG=[16], cuisseD=[-14, 8, 0], genouD=66, piedD=[36])),
+        (.66, pose(LIBRE, bassin=[10, 0, 6], dos=[4], torse=[4, 0, 6], tete=[-12, 0, -6], brasG=[16, 24, 0], brasD=[-12, 24, 0], coude=50, main=[-14, 0, 0], poing=.35, cuisseG=[-88, 8, 0], genouG=104, piedG=[16], cuisseD=[-38, 8, 0], genouD=88, piedD=[36])),
         (1, RETOMBE)], vent=5)
 
     # Vers le bas : les paumes tirent vers le ciel, elle descend les pieds devant, une jambe tendue comme un marteau
@@ -67,14 +67,20 @@ def clips():
         (.86, pose(LIBRE, bassin=[12, 0, 6], dos=[8], torse=[8, 0, 6], tete=[0, 0, -6], brasG=[18, 26, 0], brasD=[-20, 24, 0], coude=58, poing=.4, cuisseG=[-82, 8, 0], genouG=92, piedG=[12], cuisseD=[-10, 8, 0], genouD=60, piedD=[34])),
         (1, RETOMBE)], vent=3)
 
-    # La charge : couchée au ras du sol, les deux bras tendus derrière elle, les genoux repliés. Ses jambes ne courent pas. 0 ses deux paumes explosent, tout son corps s'étire ; .3 elle se reprend.
-    file = dict(LIBRE, bassin=[78, 0, 0], dos=[-4], torse=[-6, 0, 0], tete=[-62, 0, 0], poing=0, epaule=[-24, 6],
-                cuisseG=[-92, 7, 0], genouG=112, piedG=[34], cuisseD=[-46, 7, 0], genouD=88, piedD=[46])
+    # La charge : portée au-dessus du sol par ses deux paumes, la poitrine haute, les bras tendus derrière elle et vers le bas, un genou devant. Ses jambes ne courent pas. 0 ses paumes explosent, tout son corps monte et s'étire ; .5 elle redescend.
+    file = dict(LIBRE, bassin=[36, 0, 0], dos=[-4], torse=[-8, 0, 0], tete=[-22, 0, 0], poing=0, epaule=[-20, 2],
+                cuisseG=[-74, 8, 0], genouG=112, piedG=[38], cuisseD=[-44, 7, 0], genouD=100, piedD=[48])
     ajout("Charge", .36, [
-        (0, pose(file, depl=[0, 0, -220], bras=[36, 13, 0], coude=2, main=[-78, 0, 0])),
-        (.16, pose(file, depl=[0, 0, -195], bassin=[82, 0, 0], tete=[-66, 0, 0], bras=[44, 16, 0], coude=6, main=[-70, 0, 0], cuisseG=[-84, 7, 0], cuisseD=[-34, 7, 0], genouD=78)),
-        (.55, pose(file, depl=[0, 0, -210], bras=[34, 17, 0], coude=14, main=[-62, 0, 0])),
-        (.85, pose(file, depl=[0, 0, -225], bassin=[76, 0, 0], bras=[30, 15, 0], coude=16, main=[-66, 0, 0]))], boucle=True, vent=16, tendu=True)
+        (0, pose(file, depl=[0, 0, 190], bras=[46, 19, 0], coude=2, main=[-78, 0, 0])),
+        (.2, pose(file, depl=[0, 0, 265], bassin=[31, 0, 0], tete=[-18, 0, 0], bras=[54, 22, 0], coude=6, main=[-70, 0, 0], cuisseG=[-62, 8, 0], genouG=102, cuisseD=[-28, 7, 0], genouD=84)),
+        (.6, pose(file, depl=[0, 0, 230], bassin=[37, 0, 0], bras=[44, 23, 0], coude=12, main=[-62, 0, 0])),
+        (.88, pose(file, depl=[0, 0, 185], bassin=[40, 0, 0], tete=[-26, 0, 0], bras=[40, 20, 0], coude=12, main=[-66, 0, 0], cuisseG=[-80, 8, 0], genouG=116))], boucle=True, vent=14, tendu=True)
+
+    # Après une explosion, tant qu'elle est en l'air : elle flotte sur son élan, les genoux repliés, les bras derrière elle, prête à repartir.
+    flotte = dict(LIBRE, dos=[2], torse=[-2, 0, 4], tete=[-14, 0, -4], poing=.15, cuisseG=[-80, 10, 0], genouG=104, piedG=[24], cuisseD=[-50, 9, 0], genouD=98, piedD=[38])
+    ajout("Lancee", 1.2, [
+        (0, pose(flotte, bassin=[22, 0, 5], brasG=[30, 22, 0], coudeG=26, brasD=[20, 24, 0], coudeD=34, main=[-40, 0, 0])),
+        (.5, pose(flotte, bassin=[18, 0, 3], brasG=[22, 25, 0], coudeG=34, brasD=[28, 22, 0], coudeD=26, main=[-34, 0, 0], cuisseG=[-72, 9, 0], cuisseD=[-56, 9, 0]))], boucle=True, vent=8)
 
     # Elle arrive face à un mur : un pied s'y pose à plat, ses genoux encaissent, son regard est déjà en haut, et ses paumes s'arment sous elle.
     cale = dict(LIBRE, poing=0, piedG=[-34], cuisseD=[-34, 8, 0], genouD=92, piedD=[36])
@@ -83,12 +89,12 @@ def clips():
         (.5, pose(cale, depl=[0, 0, -90], bassin=[-8, 0, 4], dos=[14], torse=[12], tete=[-50], bras=[34, 20, 0], coude=40, main=[-56, 0, 0], cuisseG=[-104, 5, 0], genouG=78)),
         (1, pose(cale, depl=[0, 0, -60], bassin=[-12, 0, 4], dos=[10], torse=[6], tete=[-54], bras=[22, 18, 0], coude=24, main=[-70, 0, 0], cuisseG=[-100, 5, 0], genouG=66))], vent=3)
 
-    # Droit vers le haut d'un mur : toute droite, les bras tendus vers le bas, les genoux repliés.
-    monte = dict(LIBRE, bassin=[4, 0, 0], dos=[-8], torse=[-12, 0, 0], tete=[-34, 0, 0], poing=0, epaule=[0, -10], cuisseG=[-62, 8, 0], genouG=106, piedG=[36], cuisseD=[-16, 7, 0], genouD=72, piedD=[50])
+    # Droit vers le haut d'un mur : le buste loin de lui, le regard en haut, les bras tendus vers le bas, un genou entre elle et le mur.
+    monte = dict(LIBRE, bassin=[-15, 0, 0], dos=[0], torse=[-2, 0, 0], tete=[-20, 0, 0], poing=0, epaule=[0, -10], cuisseG=[-72, 9, 0], genouG=88, piedG=[14], cuisseD=[-4, 7, 0], genouD=52, piedD=[48])
     ajout("Charge murale", .36, [
-        (0, pose(monte, bras=[14, 14, 0], coude=2, main=[-80, 0, 0])),
-        (.16, pose(monte, depl=[0, 0, 25], bassin=[0, 0, 0], bras=[20, 17, 0], coude=6, main=[-72, 0, 0], cuisseG=[-50, 8, 0], cuisseD=[-6, 7, 0], genouD=60)),
-        (.6, pose(monte, bras=[14, 18, 0], coude=16, main=[-64, 0, 0]))], boucle=True, vent=2, tendu=True)
+        (0, pose(monte, bras=[22, 16, 0], coude=2, main=[-80, 0, 0])),
+        (.16, pose(monte, depl=[0, 0, 35], bassin=[-18, 0, 0], bras=[28, 18, 0], coude=6, main=[-72, 0, 0], cuisseG=[-58, 9, 0], genouG=74, cuisseD=[4, 7, 0], genouD=38)),
+        (.6, pose(monte, bras=[22, 20, 0], coude=16, main=[-64, 0, 0]))], boucle=True, vent=2, tendu=True)
 
     # Le vol : debout sur ses deux explosions, les paumes vers le bas, un genou monté. Chaque main donne un coup à son tour, et tout son corps le sent.
     vole = dict(LIBRE, dos=[-2], tete=[-22, 0, 0], poing=0, cuisseG=[-74, 8, 0], genouG=94, piedG=[28], cuisseD=[-6, 7, 0], genouD=40, piedD=[48])

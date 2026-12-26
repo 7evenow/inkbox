@@ -33,5 +33,5 @@ it('résiste à des robots qui font tout exploser n’importe comment, et chacun
       expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
     })
   }
-  for (const nom of ['propulsion', 'charge', 'charge murale', 'vol', 'super saut', 'saut lâché']) expect(vus).toContain(nom)
+  for (const nom of ['propulsion', 'vers un bord', 'rebond', 'arc', 'charge', 'charge murale', 'vol', 'super saut', 'saut lâché']) expect(vus).toContain(nom)
 }, 60_000)

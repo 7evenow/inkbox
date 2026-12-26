@@ -8,7 +8,7 @@ import type { Evenement } from '../simulation/evenements'
 import type { VueDuDeuxieme } from './vue'
 
 const VOLTE = 'Volte'
-const SIENNES = ['Propulsion avant', 'Propulsion haut', 'Propulsion bas', VOLTE, cote(VOLTE, true), 'Fusee', 'Charge', 'Pied au mur', 'Charge murale', 'Vol']
+const SIENNES = ['Propulsion avant', 'Propulsion haut', 'Propulsion bas', VOLTE, cote(VOLTE, true), 'Fusee', 'Charge', 'Pied au mur', 'Charge murale', 'Lancee', 'Vol']
 /** Au-delà de cet angle, en radians, changer de route se voit : elle se déroule vers la nouvelle. */
 const CHANGE_DE_ROUTE = 0.9
 /** Au-delà de cette pente, elle part vers le haut ou vers le bas plutôt que devant. */
@@ -18,9 +18,11 @@ const CLAQUE = 0.05
 /** Un peu avant le sol, elle laisse son geste pour tendre les jambes. */
 const VA_TOUCHER = 0.14
 /** Les mouvements où son geste d'explosion continue. */
-const EN_L_AIR = ['propulsion', 'super saut', 'envol', 'chute']
+const EN_L_AIR = ['propulsion', 'vers un bord', 'arc', 'super saut', 'envol', 'chute']
+/** Ceux où elle court, ou file, au bout de ses explosions. */
+const EN_CHARGE = ['charge', 'charge murale']
 /** Face au mur, elle s'en écarte un peu : ses genoux ont besoin de place. Plus encore quand elle y pose le pied. Le long, elle penche vers le vide, en radians. */
-const [ECART, ECART_DU_PIED, PENCHE] = [0.2, 0.32, 0.55]
+const [ECART, ECART_DU_PIED, PENCHE] = [0.42, 0.32, 0.55]
 /** En charge, elle se couche dans les virages : tant par radian par seconde, et au plus tant, en radians. */
 const [SE_COUCHE, COUCHEE] = [0.13, 0.5]
 /** En vol, elle se penche vers là où elle va : tant par m/s, et au plus tant, en radians. */
@@ -36,6 +38,8 @@ export class GestesDuDeuxieme extends Gestes {
   /** Le geste de sa dernière explosion, et depuis quand elle le fait. */
   private elan: { nom: string; age: number } | null = null
   private arme = 0
+  /** Une explosion l'a envoyée en l'air : tant qu'elle y est, ses jambes ne courent pas. */
+  private lancee = false
   /** De combien elle s'écarte du mur, en mètres, et de combien elle se couche sur le côté, en radians. */
   private face = 0
   private roule = 0
@@ -51,12 +55,14 @@ export class GestesDuDeuxieme extends Gestes {
     super.reagir(evenement, vue)
     if (evenement.nom === 'retour') {
       this.elan = null
+      this.lancee = false
       this.arme = this.face = this.roule = this.penche = 0
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.elan = null
     if (evenement.nom !== 'explosion') return
     const { genre, dy, tour } = evenement
     if (genre === 'super saut') this.prendre('Fusee')
+    else if (genre === 'bout') this.prendre('Propulsion haut')
     else if (genre === 'propulsion') {
       if (Math.abs(dy) > EN_PENTE) this.prendre(dy > 0 ? 'Propulsion haut' : 'Propulsion bas')
       else if (Math.abs(tour) > CHANGE_DE_ROUTE) this.prendre(cote(VOLTE, tour > 0))
@@ -72,6 +78,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
+    this.lancee = !vue.auSol && (this.elan !== null || EN_CHARGE.includes(mouvement) || (this.lancee && EN_L_AIR.includes(mouvement)))
     if (this.elan) {
       const { duree } = this.piste(this.elan.nom)
       const fini = this.elan.age >= duree || this.enParkour || !EN_L_AIR.includes(mouvement) || vue.auSol || vue.avantLeSol < VA_TOUCHER
@@ -86,6 +93,8 @@ export class GestesDuDeuxieme extends Gestes {
     else if (mouvement === 'charge') this.faire('Charge', vue.bouffee % 1)
     else if (mouvement === 'charge murale') this.faire(faceAuMur(vue) ? 'Charge murale' : 'Charge', vue.bouffee % 1)
     else if (mouvement === 'vol') this.tenir('Vol', 0.6, dt)
+    else if (mouvement === 'rebond') this.faire('Propulsion haut', 0)
+    else if (this.lancee && !this.enParkour && EN_L_AIR.includes(mouvement) && vue.avantLeSol > VA_TOUCHER) this.tenir('Lancee', 0.6, dt)
     else super.choisir(vue, reglages, dt)
   }
 

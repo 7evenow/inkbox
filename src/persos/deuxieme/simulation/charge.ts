@@ -30,6 +30,8 @@ const RESTE = 11
 /** À moins de ça, un plafond l'arrête. Elle se décolle alors, et ne revient qu'après ce temps. */
 const [ARRETE, REVIENT] = [0.5, 0.3]
 
+/** Au bout du mur, au-delà de cette vitesse vers le haut, une dernière explosion l'envoie en l'air. En m/s. */
+const SE_JETTE = 6
 /** Elle arrive face au mur au moins à cette vitesse, en m/s, et à cet angle près : un pied s'y pose. Le long du mur, jamais. */
 const [VITE, DE_FACE] = [7, enRadians(50)]
 
@@ -58,7 +60,7 @@ export const charge: Mouvement = {
     const { voulu, force } = routeVoulue(jeu)
     if (pouvoirs.bouffee(cadence)) {
       const { direction } = corps
-      jeu.signaler({ nom: 'explosion', genre: 'charge', dx: Math.sin(direction), dy: 0, dz: Math.cos(direction), main: pouvoirs.main, force: 0.5, tour: 0 })
+      jeu.signaler({ nom: 'explosion', genre: 'charge', dx: Math.sin(direction) * 0.88, dy: 0.47, dz: Math.cos(direction) * 0.88, main: pouvoirs.main, force: 0.5, tour: 0 })
     }
     const { angle, vitesse } = viser({ angle: corps.direction, vitesse: corps.vitesse }, voulu, allure(jeu) * force, poussee(jeu), virage, dt)
     corps.filer(angle, vitesse)
@@ -115,7 +117,8 @@ export const chargeMurale: Mouvement = {
       corps.vx = -appui.nx * PLAQUAGE
       corps.vz = -appui.nz * PLAQUAGE
       corps.vy = 0
-      corps.voler(terrain, 0, Infinity, dt)
+      // Partie du sol, elle le frôle encore : elle ne s'y repose pas.
+      if (corps.voler(terrain, 0, Infinity, dt) !== null) corps.quitterLeSol()
       jeu.tournerVers(-appui.nx, -appui.nz, dt)
       if (pouvoirs.appui > 0) return null
       pouvoirs.depuisBouffee = 0
@@ -226,6 +229,7 @@ function senvoler(jeu: Jeu, leLong: number, monte: number): string {
   corps.vz = -appui.nx * leLong
   corps.vy = monte
   jeu.tempsDepuisLeBord = Infinity
+  if (monte > SE_JETTE) jeu.signaler({ nom: 'explosion', genre: 'bout', dx: 0, dy: 1, dz: 0, main: 0, force: 0.7, tour: 0 })
   return monte > 0 ? 'envol' : 'chute'
 }
 

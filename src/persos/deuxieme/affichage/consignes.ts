@@ -16,14 +16,15 @@ const CLAQUE_VITE = 24
 export class ConsignesDuDeuxieme extends Consignes {
   override donner(vue: VueDuDeuxieme, _camera: Camera, _dt: number): void {
     const { mouvement, depuisDebut, arme } = vue
-    const part = mouvement === 'propulsion' || mouvement === 'super saut'
+    const lancee = mouvement === 'propulsion' || mouvement === 'vers un bord' || mouvement === 'arc'
+    const part = lancee || mouvement === 'super saut'
     const auMur = mouvement === 'charge murale'
     this.suit = part ? melanger(DISTANCEE, VIVACITES.suit, palier(...RATTRAPE, depuisDebut)) : VIVACITES.suit
     this.emporte = part || auMur || mouvement === 'vol' ? 1 : null
     this.monte = auMur
     this.facade = auMur
     const claque = part && depuisDebut < CLAQUE
-    this.champ = claque ? (mouvement === 'propulsion' ? 1 : DECOLLE) : part ? FILE : mouvement === 'charge' || auMur ? EN_CHARGE : mouvement === 'vol' ? EN_VOL : -SE_RESSERRE * palier(0.15, 1, arme)
+    this.champ = claque ? (lancee ? 1 : DECOLLE) : part ? FILE : mouvement === 'charge' || auMur ? EN_CHARGE : mouvement === 'vol' ? EN_VOL : -SE_RESSERRE * palier(0.15, 1, arme)
     this.champVite = claque ? CLAQUE_VITE : VIVACITES.champ
   }
 }

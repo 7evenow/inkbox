@@ -5,12 +5,17 @@ export const FICHES_DU_DEUXIEME = {
   propulsion: {
     titre: 'Propulsion',
     fiches: {
-      vitesse: fiche('Vitesse', 30, [8, 50, 0.5], 'm/s', 'Loin devant, même en l’air et même dans l’autre sens.'),
-      hauteur: fiche('Montée', 11, [0, 30, 0.5], 'm/s', 'En regardant droit devant. En regardant vers le ciel, elle monte bien plus.'),
-      portee: fiche('Portée vers un toit', 36, [6, 60, 1], 'm', 'S’il y en a un là où tu regardes, elle se pose dessus.'),
-      attente: fiche('Temps entre deux', 0.45, [0.05, 2, 0.01], 's', 'Du départ de l’une au départ de l’autre.'),
-      perte: fiche('Montée perdue en l’air', 35, [0, 100, 5], '%', 'À chaque nouvelle explosion sans rien toucher. À 0 : elle peut monter sans fin.'),
-      duree: fiche('Temps tout droit', 0.12, [0.02, 0.6, 0.01], 's', 'Ensuite elle retombe sur sa lancée.'),
+      portee: fiche('Portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
+      allure: fiche('Vitesse vers un bord', 30, [8, 60, 1], 'm/s', 'En moyenne : elle part d’un coup, puis ralentit.'),
+      attente: fiche('Temps entre deux', 0.5, [0, 6, 0.1], 's', 'Une fois arrivée. À 0 : aucun.'),
+      enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, elle repart en touchant le bord. Plus haut : plus facile.'),
+      enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),
+      rebondVite: fiche('Rebond : vitesse', 30, [10, 70, 1], 'm/s', 'Au départ du bord, vers là où tu pousses.'),
+      rebondHaut: fiche('Rebond : hauteur', 12.5, [0, 30, 0.5], 'm/s', 'Plus haut : un plus grand arc.'),
+      nombre: fiche('Sans cible : combien', 1, [0, 5, 1], '', 'Le sol et chaque prise les rendent. À 0 : il lui faut toujours un bord.'),
+      vitesse: fiche('Sans cible : vitesse', 30, [8, 50, 0.5], 'm/s', 'Là où tu pousses, même dans l’autre sens.'),
+      hauteur: fiche('Sans cible : montée', 11, [0, 30, 0.5], 'm/s', 'En regardant droit devant. Vers le ciel, elle monte bien plus.'),
+      duree: fiche('Sans cible : temps tout droit', 0.12, [0.02, 0.6, 0.01], 's', 'Ensuite elle retombe sur sa lancée.'),
     },
   },
   charge: {
