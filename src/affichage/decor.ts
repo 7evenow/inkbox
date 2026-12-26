@@ -84,6 +84,12 @@ export class Ebauche {
 }
 
 const HAUT: Point = [0, 1, 0]
+const BAS: Point = [0, -1, 0]
+/** Un cylindre pas plus gros que ça n'est qu'un fil. */
+const FIL = 0.05
+
+/** Posé au sol, son dessous ne se dessine pas. En l'air, il le faut : sans lui, on verrait à travers en levant les yeux. */
+const seVoitDessous = ({ y }: Element): boolean => y > 0
 
 function dessinerBoite(ebauche: Ebauche, element: Extract<Element, { forme: 'boite' }>): void {
   const a = element.largeur / 2
@@ -95,7 +101,7 @@ function dessinerBoite(ebauche: Ebauche, element: Extract<Element, { forme: 'boi
   ebauche.face([a, 0, b], [0, 0, -1], HAUT, 2 * b, h, travee(2 * b))
   ebauche.face([-a, 0, -b], [0, 0, 1], HAUT, 2 * b, h, travee(2 * b))
   ebauche.face([-a, h, b], [1, 0, 0], [0, 0, -1], 2 * a, 2 * b)
-  if (element.y > 0) ebauche.face([-a, 0, -b], [1, 0, 0], [0, 0, 1], 2 * a, 2 * b)
+  if (seVoitDessous(element)) ebauche.face([-a, 0, -b], [1, 0, 0], [0, 0, 1], 2 * a, 2 * b)
 }
 
 function dessinerPente(ebauche: Ebauche, element: Extract<Element, { forme: 'pente' }>): void {
@@ -105,6 +111,7 @@ function dessinerPente(ebauche: Ebauche, element: Extract<Element, { forme: 'pen
   const longueur = Math.hypot(h, 2 * b)
   ebauche.face([a, 0, -b], [-1, 0, 0], [0, h / longueur, (2 * b) / longueur], 2 * a, longueur)
   ebauche.face([-a, 0, b], [1, 0, 0], HAUT, 2 * a, h)
+  if (seVoitDessous(element)) ebauche.face([-a, 0, -b], [1, 0, 0], [0, 0, 1], 2 * a, 2 * b)
   for (const cote of [1, -1] as const) {
     const normale: Point = [cote, 0, 0]
     const pied = ebauche.sommet([cote * a, 0, -b], normale, 0, 0)
@@ -117,9 +124,11 @@ function dessinerPente(ebauche: Ebauche, element: Extract<Element, { forme: 'pen
 
 function dessinerCylindre(ebauche: Ebauche, element: Extract<Element, { forme: 'cylindre' }>): void {
   const { rayon, hauteur } = element
-  const cotes = rayon < 0.3 ? 12 : 32
+  const cotes = rayon <= FIL ? 8 : rayon < 0.3 ? 12 : 32
   const tour = (i: number): [number, number] => [Math.sin((i / cotes) * Math.PI * 2), Math.cos((i / cotes) * Math.PI * 2)]
   const centre = ebauche.sommet([0, hauteur, 0], HAUT, 0, 0)
+  // Trop mince, on ne voit pas son bout.
+  const fond = seVoitDessous(element) && rayon > FIL ? ebauche.sommet([0, 0, 0], BAS, 0, 0) : null
   for (let i = 0; i < cotes; i++) {
     const [sommets, dessus] = [i, i + 1].reduce<[number[], number[]]>(
       ([cote, couvercle], j) => {
@@ -135,6 +144,9 @@ function dessinerCylindre(ebauche: Ebauche, element: Extract<Element, { forme: '
     ebauche.triangle(bas, basSuivant, hautSuivant)
     ebauche.triangle(bas, hautSuivant, haut)
     ebauche.triangle(centre, dessus[0]!, dessus[1]!)
+    if (fond === null) continue
+    const [a, b] = [tour(i), tour(i + 1)].map(([s, c]) => ebauche.sommet([s * rayon, 0, c * rayon], BAS, s * rayon, c * rayon)) as [number, number]
+    ebauche.triangle(fond, b, a)
   }
 }
 

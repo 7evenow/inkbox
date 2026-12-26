@@ -140,6 +140,48 @@ pourChaquePerso((Robot) => {
       }
     })
 
+    it('coincée près d’un mur, d’un objet ou sous un auvent, elle se pose : elle ne tremble jamais sur place', () => {
+      // Le croisement s'arrête de vivre : une voiture qui passe derrière lui la ferait bouger pour de bon.
+      const { croisement: _, ...ville } = salleEssai()
+      const robot = new Robot({ ...ville, mannequins: [] })
+      const tirage = hasard(5)
+      let genees = 0
+      for (let n = 0; n < 700; n++) {
+        const [x, z] = n % 2 ? [-150 + tirage() * 80, 15 + tirage() * 80] : [-40 + tirage() * 80, -40 + tirage() * 110]
+        const [cap, tangage, tourne] = [tirage() * 2 * Math.PI, tirage() * 1.1 - 0.5, (tirage() - 0.5) * 1.6]
+        const { terrain } = robot.jeu
+        const sol = terrain.sol(x, z, 0.3, 3)
+        if (!sol || terrain.plafond(x, z, 0.4, sol.hauteur + 0.3) < sol.hauteur + 2 || terrain.mur(x, z, 0.35, sol.hauteur + 0.5, sol.hauteur + 1.8)) continue
+        robot.corps.placer(x, sol.hauteur, z, cap)
+        const film = new Tournage(robot)
+        const { camera } = film
+        camera.tangage = tangage
+        // Il ne bouge pas : seule elle se place.
+        for (let i = 0; i < 120; i++) film.filmer()
+        const { position } = camera.oeil
+        const avant = position.clone()
+        if (position.distanceTo({ x, y: sol.hauteur + 1.4, z }) < 4) genees++
+        for (let i = 0; i < 30; i++) {
+          film.filmer()
+          expect(position.distanceTo(avant), `en ${x.toFixed(1)}, ${z.toFixed(1)}, cap ${cap.toFixed(2)}, ${tangage.toFixed(2)}`).toBeLessThan(0.002)
+        }
+        // Le joueur tourne la vue : elle glisse le long des murs, sans aller et venir d'une image à l'autre.
+        const [vitesse, elan, elanAvant] = [position.clone().set(0, 0, 0), position.clone().set(0, 0, 0), position.clone().set(0, 0, 0)]
+        let suite = 0
+        for (let i = 0; i < 60; i++) {
+          avant.copy(position)
+          camera.regarder(tourne * IMAGE, 0)
+          film.filmer()
+          elan.copy(position).sub(avant).sub(vitesse)
+          vitesse.add(elan)
+          suite = i > 1 && elan.dot(elanAvant) < -0.0004 ? suite + 1 : 0
+          expect(suite, `en ${x.toFixed(1)}, ${z.toFixed(1)}, cap ${cap.toFixed(2)}, ${tangage.toFixed(2)}`).toBeLessThan(4)
+          elanAvant.copy(elan)
+        }
+      }
+      expect(genees).toBeGreaterThan(40)
+    })
+
     it('garde sa distance en ligne droite, même quand les images arrivent irrégulièrement', () => {
       const robot = new Robot(terrainVague())
       const film = new Tournage(robot)
