@@ -67,7 +67,11 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 
 **La taille visée** (26 décembre, 14 h 12) : le carrefour, 76 m de côté, n'est qu'un simple carrefour. Un quartier ferait 400 à 500 m de côté, soit 30 à 40 carrefours, et la ville 8 à 10 quartiers. « Il faudra voir, puis il y en aura sûrement qui seront plus grands que d'autres, mais dans l'idée, ça me déplaît pas. »
 
-**L'ordre** : le chargement par morceaux (fait), un premier vrai quartier autour du carrefour avec ses ruelles, et les ennemis plus tard. Théo ne veut pas commencer par eux : ils demandent de nouveaux modèles 3D.
+**L'ordre** (Théo, 26 décembre, 14 h 38) : « on va pas du tout passer au premier quartier tout de suite ». **Ne pas le commencer, ni le reproposer**, avant que ces points soient réglés :
+
+1. Les problèmes de caméra : corrigés le 26 décembre, à juger par lui (voir `PASSATION.md`).
+2. Les ennemis : à quoi ils ressemblent (de nouveaux modèles 3D), leur comportement, et tous les événements qu'on peut rencontrer dans la ville.
+3. Le deuxième perso, fini a minima.
 
 **En place :**
 
