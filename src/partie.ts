@@ -2,15 +2,18 @@ import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule } from './affichage/moule'
 import { Rendu, sansEclair } from './affichage/rendu'
+import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { Incarnation } from './incarnation'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
+import { deLaBase } from './simulation/evenements'
 import { Horloge } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
 import { Pouvoirs } from './simulation/pouvoirs'
+import { BruitsDeRue } from './son/rue'
 import { Son } from './son/son'
 import type { Ville } from './ville/elements'
 
@@ -28,7 +31,9 @@ export class Partie {
   readonly camera: Camera
   readonly rendu: Rendu
   readonly mannequins: Mannequins
+  readonly rue: RueAnimee | null
   readonly son = new Son()
+  private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private enJeu: Incarnation
   readonly page: HTMLElement
   private readonly calme: boolean
@@ -49,6 +54,7 @@ export class Partie {
     this.camera = new Camera(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
     this.mannequins = new Mannequins(this.rendu.ouvrir(), mannequin, this.jeu.adversaires.mannequins.length)
+    this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), mannequin, this.jeu.rue)
     this.enJeu = new Incarnation(perso, this)
   }
 
@@ -102,22 +108,26 @@ export class Partie {
         mannequins.effacer()
       }
       presence.reagir(evenement)
+      if (deLaBase(evenement) && evenement.nom === 'klaxon') this.bruitsDeRue.klaxonner(evenement, camera.oeil)
       hud?.reagir(evenement)
     }
 
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
+    this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
+    if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     this.temps += dtJeu
   }
 
   dessiner(): void {
     const { presence } = this.enJeu
     const sujet = { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    if (this.rue) this.rendu.phares = this.rue.phares
     this.rendu.dessiner(this.camera.oeil, sujet, this.reglages, this.temps)
   }
 }

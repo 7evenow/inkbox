@@ -45,7 +45,7 @@ Pour chaque relais (proposé) :
 - Ce qui compte pour lui : une ville belle et dynamique, « beaucoup par sa lumière », ses ambiances, ses bâtiments, et de la vie : des PNJ qui ne sont pas que des méchants, des voitures, des interactions au hasard.
 - **Le carrefour, demandé à 6 h 46, en cours** : « un bloc de quelques bâtiments plus ou moins grands », avec de la verticalité, des toits, des escaliers de secours, des néons qui éclairent les rues, de la brume et de la pluie. Il est à côté de la salle d'essai, au bout d'un pont, et la nuit tombe quand on y entre. Il veut « presque un rendu, ce qu'on voit de très beau dans les rendus RTX avec la lumière […] c'est ça qui va faire le sel visuel du jeu ».
   1. Les bâtiments et la lumière : faits, à juger par lui.
-  2. Les passants et les voitures.
+  2. Les passants et les voitures. Fait le 26 décembre.
   3. Un premier événement au hasard.
 
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)

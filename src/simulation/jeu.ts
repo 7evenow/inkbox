@@ -11,6 +11,7 @@ import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
 import type { Pouvoirs } from './pouvoirs'
 import { Prises, sansAppui } from './prises'
+import { Rue } from './rue/rue'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
 
@@ -41,6 +42,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   readonly terrain: Terrain
   readonly prises: Prises
   readonly adversaires: Adversaires
+  /** Ce qui vit dans la rue, s'il y en a une. */
+  readonly rue: Rue | null
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
@@ -98,6 +101,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.terrain = new Terrain(ville.elements)
     this.prises = new Prises(ville.elements)
     this.adversaires = new Adversaires(ville.mannequins)
+    this.rue = ville.croisement ? new Rue(ville.croisement, this.terrain) : null
     this.reprise = ville.depart
     this.revenir()
   }
@@ -167,6 +171,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Avance d'un pas de 1/120 s : lui d'abord, puis les adversaires, puis ce qu'ils se font. */
   pas(): void {
+    this.rue?.avancer(this, PAS)
     const { auSol } = this.corps
     this.suivreLeVerrou()
     this.prendreLaMain()

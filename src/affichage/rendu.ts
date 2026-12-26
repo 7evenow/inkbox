@@ -22,7 +22,7 @@ import MOUILLE from './nuanceurs/mouille.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
 import PEINTURE_SOMMETS from './nuanceurs/peinture.vert.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
-import { DEFINES_DE_NUIT, Nuit } from './nuit'
+import { DEFINES_DE_NUIT, Nuit, type Phare } from './nuit'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures, enNeon } from './peintures'
@@ -224,6 +224,14 @@ export class Rendu {
     if (!dernier) materiau.dispose()
   }
 
+  /** De 0, le jour, à 1, la nuit. */
+  get nuitTombee(): number {
+    return this.ambiance.nuit
+  }
+
+  /** Les phares des voitures, à l'instant de l'image. */
+  phares: readonly Phare[] = []
+
   dessiner(oeil: THREE.PerspectiveCamera, { place, entoure, eclair }: Sujet, reglages: Reglages, temps: number): void {
     const { webgl, lumiere } = this
     const trait = this.trait.uniforms
@@ -272,6 +280,7 @@ export class Rendu {
   /** La nuit : les lampes éclairent l'image, et la composition y ajoute la pluie et les reflets. */
   private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number): void {
     const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
+    lampes.suivre(this.phares)
     lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
     lampes.dessiner(this.webgl, { decor: this.sceneDecor, vivants: this.scenePerso }, place, reglages, nuit)
     this.versEcran.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)

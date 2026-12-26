@@ -47,7 +47,7 @@ float eclaire(int i, vec3 p, float distance) {
   vec3 c = q.xyz / q.w;
   if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
   float flou = .0016 + .00016 * distance;
-  float vu = lire(uOmbres, c, vec2(i % COTE, i / COTE), vec2(COTE), flou);
+  float vu = i >= FIXES ? 1. : lire(uOmbres, c, vec2(i % COTE, i / COTE), vec2(COTE), flou);
   for (int k = 0; k < VIVES; k++) if (uVives[k] == i) vu = min(vu, lire(uOmbresVives, c, vec2(k, 0), vec2(VIVES, 1), flou));
   return vu;
 }
@@ -76,12 +76,13 @@ void main() {
   vec3 halo = vec3(0.);
   float visible = min(loin, 160.);
   for (int i = 0; i < LAMPES; i++) {
+    if (uLampes[i].w <= 0.) continue;
     vec3 versElle = uLampes[i].xyz - uOeil;
     // Son halo : ce que la brume renvoie d'elle entre l'oeil et ce qu'on voit.
     float b = dot(versElle, vers);
     float h = sqrt(max(dot(versElle, versElle) - b * b, .12));
     float traverse = (atan((visible - b) / h) + atan(b / h)) / h;
-    halo += uCouleurs[i] * traverse * smoothstep(3.2, .7, h / uLampes[i].w * 3.);
+    halo += uCouleurs[i] * (i < FIXES ? 1. : .45) * traverse * smoothstep(3.2, .7, h / uLampes[i].w * 3.);
     if (ciel) continue;
     vec3 l = uLampes[i].xyz - p;
     float d = length(l);
@@ -89,10 +90,13 @@ void main() {
     l /= d;
     float portee = 1. - d / uLampes[i].w;
     float force = portee * portee * 42. / (6. + d * d * .46);
-    float devant = smoothstep(-.25, .45, dot(-l, uVers[i]));
+    // Une enseigne éclaire toute la rue, un phare seulement devant lui.
+    float dedans = dot(-l, uVers[i]);
+    float devant = i < FIXES ? smoothstep(-.25, .45, dedans) : smoothstep(.8, .94, dedans);
+    if (i >= FIXES) force = portee * 9. / (4. + d * d * .035) * devant;
     float face = dot(n, l);
     // Un peu de sa lumière rebondit partout autour d'elle, même dans les ombres.
-    lumiere += uCouleurs[i] * force * .07 * (.6 + .4 * face);
+    lumiere += uCouleurs[i] * force * (i < FIXES ? .07 : .02) * (.6 + .4 * face);
     if (devant <= 0. || (face <= 0. && corps < .5)) continue;
     float vu = eclaire(i, p + n * .05 + l * .04, d);
     // Deux paliers, comme deux aplats de peinture, adoucis juste ce qu'il faut.

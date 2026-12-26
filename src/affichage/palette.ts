@@ -32,6 +32,8 @@ export const TONS: Record<Matiere, { clair: Couleur; ombre: Couleur }> = {
   asphalte: { clair: [112, 106, 130], ombre: [72, 66, 98] },
   trottoir: { clair: [190, 184, 200], ombre: [134, 124, 170] },
   metal: { clair: [74, 92, 108], ombre: [42, 48, 74] },
+  verreAuto: { clair: [92, 158, 190], ombre: [52, 88, 146] },
+  vitreAuto: { clair: [84, 96, 128], ombre: [44, 48, 82] },
   neonRose: seul([255, 62, 150]),
   neonCyan: seul([60, 226, 255]),
   neonJaune: seul([255, 196, 70]),

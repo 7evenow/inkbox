@@ -1,7 +1,7 @@
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
-import { Moule } from './affichage/moule'
+import { Moule, mouvementsDeBase } from './affichage/moule'
 import { Nettete } from './affichage/nettete'
 import type { Choix } from './affichage/presence'
 import { Trace } from './affichage/trace'
@@ -45,7 +45,7 @@ async function lancer(): Promise<void> {
   let voulu = reprendreLePerso(QUI)
   const [perso, mannequin] = await Promise.all([
     troupe.appeler(voulu),
-    Moule.lire(MANNEQUIN),
+    mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs)),
     // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
   ])

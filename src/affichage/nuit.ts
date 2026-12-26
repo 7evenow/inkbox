@@ -22,6 +22,20 @@ const AIR_NUIT = new THREE.Vector3(0.04, 0.026, 0.088)
 
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
 
+/** Autant de voitures éclairent devant elles. */
+const PHARES = 5
+/** De combien un phare est penché, sa portée en mètres, et sa force. */
+const [PLONGE, PORTEE, FORCE] = [7, 26, 1.1]
+
+/** Un phare allumé, et vers où il éclaire, en radians. */
+export interface Phare {
+  x: number
+  y: number
+  z: number
+  cap: number
+  allume: boolean
+}
+
 /** Ce que la composition a besoin de savoir de la nuit. */
 export const DEFINES_DE_NUIT = { NUIT: '', EXPOSITION } as const
 
@@ -57,16 +71,22 @@ export class Nuit {
   private readonly feuille: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly sansCamera = new THREE.Camera()
 
-  constructor(private readonly lampes: readonly Lampe[], image: Uniformes) {
-    this.cote = Math.ceil(Math.sqrt(lampes.length))
+  private readonly lampes: Lampe[]
+  private readonly fixes: number
+
+  constructor(fixes: readonly Lampe[], image: Uniformes) {
+    this.fixes = fixes.length
+    const eteint: Lampe = { x: 0, y: -100, z: 0, matiere: 'neonBlanc', force: FORCE, portee: 0, cap: 0, penche: PLONGE }
+    const lampes = (this.lampes = [...fixes, ...Array.from({ length: PHARES }, () => ({ ...eteint }))])
+    this.cote = Math.ceil(Math.sqrt(fixes.length))
     this.ombres = planche(this.cote * FINESSE, this.cote * FINESSE)
-    this.defines = { ...DEFINES_DE_NUIT, LAMPES: lampes.length, COTE: this.cote, VIVES }
+    this.defines = { ...DEFINES_DE_NUIT, LAMPES: lampes.length, FIXES: fixes.length, COTE: this.cote, VIVES }
     const vers = lampes.map(({ cap, penche }) => {
       const [a, p] = [enRadians(cap), enRadians(penche)]
       return new THREE.Vector3(Math.sin(a) * Math.cos(p), -Math.sin(p), Math.cos(a) * Math.cos(p))
     })
     this.cameras = lampes.map(({ x, y, z, portee }, i) => {
-      const camera = new THREE.PerspectiveCamera(OUVERTURE, 1, 0.12, portee)
+      const camera = new THREE.PerspectiveCamera(i < fixes.length ? OUVERTURE : 100, 1, 0.12, portee || PORTEE)
       camera.position.set(x, y, z)
       camera.lookAt(camera.position.clone().add(vers[i]!))
       camera.updateMatrixWorld()
@@ -120,12 +140,35 @@ export class Nuit {
     this.aFaire = true
   }
 
+  /** Les phares ont bougé avec leurs voitures. */
+  suivre(phares: readonly Phare[]): void {
+    const { uLampes, uVers } = this.partages
+    for (let k = 0; k < PHARES; k++) {
+      const i = this.fixes + k
+      const [phare, lampe, camera] = [phares[k], this.lampes[i]!, this.cameras[i]!]
+      lampe.portee = phare?.allume ? PORTEE : 0
+      if (!phare?.allume) {
+        uLampes!.value[i].w = 0
+        continue
+      }
+      const { x, y, z, cap } = phare
+      Object.assign(lampe, { x, y, z })
+      const p = enRadians(PLONGE)
+      uVers!.value[i].set(Math.sin(cap) * Math.cos(p), -Math.sin(p), Math.cos(cap) * Math.cos(p))
+      uLampes!.value[i].set(x, y, z, PORTEE)
+      camera.position.set(x, y, z)
+      camera.lookAt(camera.position.clone().add(uVers!.value[i]))
+      camera.updateMatrixWorld()
+      this.eclairage.uniforms.uVersLampe!.value[i].copy(VERS_IMAGE).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)
+    }
+  }
+
   /** `decor` : ce qui ne bouge pas. `vivants` : ceux qui bougent. */
   dessiner(webgl: THREE.WebGLRenderer, { decor, vivants }: { decor: THREE.Scene; vivants: THREE.Scene }, perso: THREE.Vector3, { ambiance }: Reglages, nuit: number): void {
     if (this.aFaire) {
       webgl.setRenderTarget(this.ombres)
       webgl.clear()
-      this.cameras.forEach((camera, i) => this.voir(webgl, this.ombres, decor, camera, [i % this.cote, Math.floor(i / this.cote)], FINESSE))
+      this.cameras.slice(0, this.fixes).forEach((camera, i) => this.voir(webgl, this.ombres, decor, camera, [i % this.cote, Math.floor(i / this.cote)], FINESSE))
       this.aFaire = false
     }
     this.choisir(perso)

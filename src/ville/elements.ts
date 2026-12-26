@@ -23,6 +23,8 @@ export type Matiere =
   | 'asphalte'
   | 'trottoir'
   | 'metal'
+  | 'verreAuto'
+  | 'vitreAuto'
   | 'neonRose'
   | 'neonCyan'
   | 'neonJaune'
@@ -144,6 +146,28 @@ export interface Zone {
   z: readonly [de: number, a: number]
 }
 
+/** Un croisement de deux rues, avec ce qui y circule. */
+export interface Croisement {
+  /** Rien n'y bouge quand il est ailleurs. */
+  zone: Zone
+  x: number
+  z: number
+  /** Du milieu au bord de la chaussée, au milieu du trottoir, et aux passages piétons. */
+  chaussee: number
+  trottoir: number
+  /** La hauteur des trottoirs. */
+  haut: number
+  /** Du milieu au noir, sous les porches : les voitures y entrent et en sortent. */
+  loin: number
+  /** Du milieu au bout des trottoirs. */
+  bout: number
+  voitures: number
+  passants: number
+  /** Ses feux, tournés vers les voitures de la rue qu'ils commandent, et la hauteur de leurs ampoules, du vert au rouge. */
+  feux: readonly { x: number; z: number; cap: number; rue: 'x' | 'z' }[]
+  ampoules: readonly [vert: number, orange: number, rouge: number]
+}
+
 export interface Ville {
   nom: string
   elements: Element[]
@@ -157,6 +181,7 @@ export interface Ville {
   /** Quand il y entre, la nuit tombe et il pleut. */
   nuit?: Zone
   lampes?: Lampe[]
+  croisement?: Croisement
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
   /** La hauteur où la rue commence à se perdre dans la brume. */

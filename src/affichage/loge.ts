@@ -13,7 +13,7 @@ export const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
 /** Pour les ombres, seule la distance compte : rien à colorier. */
 export const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
 export const OPTIONS_OMBRE: THREE.ShaderMaterialParameters = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }
-const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
+const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }'
 
 /** Un objet se dessine deux fois : ses aplats de couleur, et les données de son trait. */
 export interface DeuxPasses {
@@ -62,6 +62,16 @@ export class Loge {
         if (forme) objet.geometry = forme
       }
     }
+  }
+
+  /** Pose un objet qui se déplace, dessiné comme le décor, avec son ombre. Renvoie ses images, une par passe : elles bougent ensemble. */
+  porter(forme: THREE.BufferGeometry | null): THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] {
+    const { image, encre, ombre, decor } = this.plateau
+    return ([[image, decor.aplats], [encre, decor.encre], [ombre, materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE)]] as const).map(([scene, matiere]) => {
+      const objet = new THREE.Mesh(forme ?? new THREE.BufferGeometry(), matiere)
+      objet.frustumCulled = false
+      return this.poser(scene, objet)
+    })
   }
 
   /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou lui donner une forme plus simple, quand il est loin. */
