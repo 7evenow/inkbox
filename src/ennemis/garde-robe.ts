@@ -79,7 +79,8 @@ export const NOMS = Object.keys(MODELES) as NomDeModele[]
 
 /** Qui porte quoi : une arme va mieux à certains. */
 const PORTEURS: Readonly<Record<Arme, readonly NomDeModele[]>> = {
-  poings: ['colosse', 'colosse', 'blouson'],
+  // Les plus solides : ça doit se voir. Voir `VIE`.
+  poings: ['colosse'],
   'poing américain': ['colosse', 'cagoule', 'blouson'],
   couteau: ['rodeur', 'rodeur', 'punk', 'blouson'],
   batte: ['blouson', 'cagoule', 'blouson'],

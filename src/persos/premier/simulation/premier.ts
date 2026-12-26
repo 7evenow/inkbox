@@ -185,9 +185,10 @@ export class Premier extends Pouvoirs {
   }
 
   /** Il fait face au coup, et recule. */
-  override encaisser(jeu: Jeu, dx: number, dz: number): void {
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
     jeu.corps.cap = Math.atan2(-dx, -dz)
     jeu.lancer('encaisser')
+    jeu.corps.filer(jeu.corps.direction, jeu.corps.vitesse * force)
   }
 
   // Ce qu'il change aux mouvements de la base.

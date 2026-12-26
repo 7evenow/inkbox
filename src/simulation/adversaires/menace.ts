@@ -1,5 +1,5 @@
 import { angleCourt, hasard } from '../../commun/maths'
-import { PORTEE } from '../ennemis/armes'
+import { DEGATS, DEGATS_D_ENCRE, PORTEE, PREPARE, REPOUSSE } from '../ennemis/armes'
 import type { Jeu } from '../jeu'
 import { libre } from './adversaires'
 import type { Mannequin } from './mannequin'
@@ -16,34 +16,47 @@ const VARIE = 0.35
 const RIPOSTE = 3
 /** Touché, il a au moins ce temps-là pour se reprendre, en secondes. */
 const REPIT = 1.6
+/** Une bande laisse moins souffler : cette part du temps habituel entre deux attaques, seul face à lui, à deux, puis à trois et plus. Et ce répit-là, une fois qu'il est touché, en secondes. */
+const [PRESSE, SOUFFLE] = [[0.7, 0.5, 0.35], 0.8]
+/** À trois et plus, un deuxième frappe parfois juste après le premier : ce temps-là entre leurs deux coups, en secondes. Il laisse la place d'esquiver ou de contrer deux fois. */
+const DECALE = 0.55
 /** À peine relevé, il laisse passer ce temps avant d'attaquer, en secondes. */
 const REMIS = 0.9
 /** Esquiver sert dans un combat : quelqu'un debout, à cette distance. */
 const AUTOUR = 6.5
 
-/** Qui l'attaque, et quand. Un seul à la fois. Les mannequins d'encre n'attaquent jamais avant qu'il n'ait frappé le premier ; ceux de la bande, dès qu'ils le voient. */
+/** Qui l'attaque, et quand. Un seul à la fois, ou deux de la même bande l'un après l'autre. Les mannequins d'encre n'attaquent jamais avant qu'il n'ait frappé le premier ; ceux de la bande, dès qu'ils le voient. */
 export class Menace {
-  attaquant: Mannequin | null = null
+  private attaquants: Mannequin[] = []
   /** Leur colère, et le temps avant la prochaine attaque. En secondes. */
   private colere = 0
   private attente = 0
   private readonly tirage = hasard(29)
 
-  /** Le perso vient d'en toucher un, ou une bande s'en prend à lui. */
-  reveiller({ reglages }: Jeu): void {
-    if (this.colere <= 0) this.attente = reglages.adversaires.attaque * 0.5
+  /** Le perso vient d'en toucher un, ou une bande s'en prend à lui. `part` : ce qu'il a pour souffler avant la première attaque, sur le temps habituel. */
+  reveiller({ reglages }: Jeu, part = 0.5): void {
+    if (this.colere <= 0) this.attente = reglages.adversaires.attaque * part
     this.colere = COLERE
   }
 
+  /** Celui dont le coup arrive le premier. */
+  get attaquant(): Mannequin | null {
+    return this.attaquants.reduce<Mannequin | null>((premier, lui) => (premier && premier.avantLeCoup <= lui.avantLeCoup ? premier : lui), null)
+  }
+
+  set attaquant(lui: Mannequin) {
+    this.attaquants = [lui]
+  }
+
   revenir(): void {
-    this.attaquant = null
+    this.attaquants = []
     this.colere = 0
   }
 
   /** Une scène commence : personne ne frappe avant qu'elle soit finie. */
   renoncer(): void {
-    this.attaquant?.renoncer()
-    this.attaquant = null
+    for (const lui of this.attaquants) lui.renoncer()
+    this.attaquants = []
     this.colere = COLERE
   }
 
@@ -81,16 +94,18 @@ export class Menace {
 
   /** À appeler une fois les mannequins avancés. */
   avancer(jeu: Jeu, dt: number): void {
-    if (jeu.pouvoirs.enScene) {
+    if (jeu.pouvoirs.enScene || jeu.vie.aTerre !== null) {
       this.attendre(REPIT)
       return
     }
     this.colere -= dt
     this.attente -= dt
-    const { attaquant } = this
-    if (attaquant?.tape) this.porter(jeu, attaquant)
-    else if (attaquant && attaquant.avantLeCoup === Infinity) this.attaquant = null
-    else if (!attaquant && this.colere > 0) this.lancer(jeu)
+    if (this.attaquants.length === 0) {
+      if (this.colere > 0) this.lancer(jeu)
+      return
+    }
+    for (const lui of this.attaquants) if (lui.tape) this.porter(jeu, lui)
+    this.attaquants = this.attaquants.filter((lui) => lui.avantLeCoup < Infinity)
   }
 
   private lancer(jeu: Jeu): void {
@@ -103,29 +118,44 @@ export class Menace {
     // Plutôt un autre que celui qu'il frappe.
     const autres = prets.filter((mannequin) => mannequin !== jeu.pouvoirs.cible)
     const choix = autres.length > 0 ? autres : prets
-    this.designer(jeu, choix[Math.floor(this.tirage() * choix.length)]!)
+    const premier = choix[Math.floor(this.tirage() * choix.length)]!
+    this.designer(jeu, premier)
+    if (!premier.humain) return
+    this.attente *= PRESSE[Math.min(prets.length, PRESSE.length) - 1]!
+    const suivants = prets.filter((lui) => lui !== premier && lui.humain)
+    if (suivants.length < 2 || this.tirage() * 100 >= jeu.reglages.adversaires.duo) return
+    const second = suivants[Math.floor(this.tirage() * suivants.length)]!
+    second.attaquer(premier.prepare + DECALE)
+    this.attaquants.push(second)
+    this.attente += DECALE
   }
 
   private designer(jeu: Jeu, attaquant: Mannequin): void {
     const { attaque, signe } = jeu.reglages.adversaires
+    const { arme } = attaquant.depart
+    const prepare = signe * (arme ? PREPARE[arme] : 1)
     this.attaquant = attaquant
-    attaquant.attaquer(signe)
-    this.attendre(attaque + signe)
+    attaquant.attaquer(prepare)
+    this.attendre(attaque + prepare)
     jeu.signaler({ nom: 'menace' })
   }
 
   private porter(jeu: Jeu, attaquant: Mannequin): void {
     const { corps } = jeu
-    this.attaquant = null
+    const { arme } = attaquant.depart
     const [dx, dz] = [Math.sin(attaquant.cap), Math.cos(attaquant.cap)]
     const vers = Math.atan2(corps.x - attaquant.x, corps.z - attaquant.z)
-    const touche = this.aPortee(jeu, attaquant, ATTEINT + PORTEE[attaquant.depart.arme ?? 'poings'], PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
+    const touche = this.aPortee(jeu, attaquant, ATTEINT + PORTEE[arme ?? 'poings'], PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
     // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
     if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
-    this.attendre(Math.max(this.attente, REPIT))
+    this.attendre(Math.max(this.attente, arme ? SOUFFLE : REPIT))
     if (jeu.pouvoirs.pare(jeu, dx, dz)) return
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
-    jeu.pouvoirs.encaisser(jeu, dx, dz)
+    jeu.vie.perdre(((arme ? DEGATS[arme] : DEGATS_D_ENCRE) * jeu.reglages.adversaires.degats) / 100)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, arme ? REPOUSSE[arme] : 1)
+    if (jeu.vie.aTerre === null) return
+    jeu.signaler({ nom: 'à terre' })
+    this.renoncer()
   }
 
   private attendre(duree: number): void {

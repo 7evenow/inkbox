@@ -15,9 +15,12 @@ import { Prises, sansAppui } from './prises'
 import { Rue } from './rue/rue'
 import { Terrain } from './terrain'
 import { sansTrajet, type Trajet } from './trajet'
+import { Vie } from './vie'
 
 /** Vitesse à laquelle il se tourne vers ce qu'il attrape, en radians par seconde. */
 const PIVOT = 18
+/** Il regarde s'il est en lieu sûr une fois par ce temps, en secondes. */
+const RECONNAITRE = 0.4
 
 /** Ce que le joueur demande, quel que soit le perso, et quelle que soit la commande : clavier, doigts ou manette. */
 export interface Ordres {
@@ -47,6 +50,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   readonly rue: Rue | null
   /** Le métro qui passe dessous, s'il y en a un. */
   readonly metro: Metro | null
+  /** Ce qu'il lui reste avant d'être à terre. */
+  readonly vie = new Vie()
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
@@ -92,6 +97,9 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   private verrouMin = 0
   /** Là où il réapparaît s'il tombe dans le vide. */
   private reprise: Place & { fond?: number }
+  /** Le dernier endroit tranquille où il s'est tenu : il y repart quand on l'a mis à terre. */
+  private abri: Place
+  private depuisLAbri = 0
   private readonly directionVerrouillee = { x: 0, z: 0 }
   private enCours: Mouvement = course
   private evenements: Signal[] = []
@@ -107,7 +115,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.adversaires = new Adversaires(ville.mannequins)
     this.rue = ville.rues ? new Rue(ville.rues, this.terrain) : null
     this.metro = ville.metro ? new Metro(ville.metro) : null
-    this.reprise = ville.depart
+    this.reprise = this.abri = ville.depart
     this.revenir()
   }
 
@@ -176,6 +184,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Avance d'un pas de 1/120 s : lui d'abord, puis les adversaires, puis ce qu'ils se font. */
   pas(): void {
+    if (this.vie.avancer(PAS)) this.reprendre(this.abri)
+    if (this.vie.aTerre !== null) this.ordres.force = this.sautDemande = this.glisseDemandee = 0
     this.prises.suivre(this.corps.x, this.corps.z)
     this.rue?.avancer(this, PAS)
     if (this.metro) {
@@ -229,6 +239,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
    * Faux si elle ne sert à rien pour lui, ou s'il n'en fait rien.
    */
   presser(action: string): boolean {
+    if (this.vie.aTerre !== null) return false
     if (this.pouvoirs.presser(this, action)) return true
     if (action === 'saut') {
       this.appuiNeuf = true
@@ -254,10 +265,16 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   /** Remet le perso au départ, ou à celui du terrain où il est. */
   revenir(): void {
     this.reprise = this.ville.departs?.find(({ zone: { x, z } }) => this.corps.x > x[0] && this.corps.x < x[1] && this.corps.z > z[0] && this.corps.z < z[1]) ?? this.ville.depart
+    this.reprendre(this.reprise)
+  }
+
+  /** Mis à terre, ou revenu au départ : tout le monde rentre chez soi, et il repart comme neuf. */
+  private reprendre(ou: Place): void {
+    this.vie.revenir()
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
     this.rue?.hasards.oublier()
-    this.poser(this.reprise)
+    this.poser(ou)
   }
 
   /**
@@ -276,6 +293,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.adversaires.revenir()
     this.rue?.hasards.oublier()
     this.lesSiens = pouvoirs
+    this.vie.revenir()
     pouvoirs.revenir(this)
     pouvoirs.poser(this)
     this.rendreLesSauts()
@@ -336,6 +354,9 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     for (const reprise of this.ville.reprises ?? []) {
       if (Math.abs(y - reprise.y) < 1.5 && Math.hypot(x - reprise.x, z - reprise.z) < reprise.rayon) this.reprise = reprise
     }
+    if (this.temps - this.depuisLAbri < RECONNAITRE) return
+    this.depuisLAbri = this.temps
+    if (this.adversaires.tranquille(this)) this.abri = { x, y, z, cap: (this.corps.cap * 180) / Math.PI }
   }
 
   /** `partaitDuSol` : il touchait le sol au début de ce pas. */
@@ -369,7 +390,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Un mouvement plus haut dans la table peut interrompre celui en cours. S'il tient quelque chose, seul un pouvoir le peut. */
   private prendreLaMain(): void {
-    if (this.pouvoirs.enScene) return
+    if (this.pouvoirs.enScene || this.vie.aTerre !== null) return
     for (const mouvement of this.pouvoirs.mouvements) {
       if (mouvement === this.enCours || (this.enCours.tient && !mouvement.coupe)) return
       if (mouvement.peutCommencer(this)) return this.commencer(mouvement)

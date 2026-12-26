@@ -111,6 +111,8 @@ export const FICHES = {
     fiches: {
       attaque: fiche('Temps entre deux attaques', 1.8, [0, 8, 0.1], 's', 'Une fois frappés, ils se défendent. À 0 : jamais.'),
       signe: fiche('Temps pour réagir', 0.75, [0.3, 2, 0.05], 's', 'Entre le signe et le coup.'),
+      degats: fiche('Force de leurs coups', 100, [0, 300, 10], '%', 'À 0 : ils ne te font rien perdre.'),
+      duo: fiche('Ils attaquent à deux', 50, [0, 100, 5], '%', 'Quand ils sont au moins trois autour de toi.'),
       parade: fiche('Ils se couvrent', 25, [0, 100, 5], '%', 'Une fois frappés. Le coup gardé ouvre leur garde.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
     },

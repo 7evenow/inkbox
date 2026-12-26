@@ -132,8 +132,44 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #blessures, #a-terre) {
   visibility: hidden;
+}
+
+/* Blessé, l'encre mange les bords de l'image. À terre, elle la couvre. */
+#blessures,
+#a-terre {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#blessures {
+  visibility: hidden;
+  opacity: 0.88;
+}
+
+#blessures.visible {
+  visibility: inherit;
+}
+
+#blessures svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--encre);
+  stroke: none;
+}
+
+#a-terre {
+  background: var(--encre);
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+
+#a-terre.tombee {
+  opacity: 1;
 }
 
 #sauter,
