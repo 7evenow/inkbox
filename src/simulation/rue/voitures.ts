@@ -4,10 +4,10 @@ import { boite } from '../../ville/formes'
 import type { Corps } from '../corps'
 import { preparer, type Solide } from '../terrain'
 import type { Axe, Feux } from './feux'
+import { choisirUnModele, GABARIT, type Modele, MODELES, NOMS } from './modeles'
 
-/** La caisse d'une voiture, et son habitacle : longueur, hauteur, largeur. L'habitacle est un peu vers l'arrière. */
-export const CAISSE = { long: 4.4, haut: 0.92, large: 1.9 }
-export const HABITACLE = { long: 2.1, haut: 1.5, large: 1.6, recul: 0.25 }
+/** L'habitacle est plus étroit que la caisse. En mètres. */
+const PLUS_ETROIT = 0.34
 /** Vitesse en ligne droite et dans un virage, ce qu'elle gagne et ce qu'elle perd au plus par seconde. */
 const [CROISIERE, VIRAGE, REPRISE, FREIN] = [9, 5, 3.4, 9]
 /** L'écart qu'elle garde avec ce qui est devant elle. */
@@ -64,7 +64,8 @@ export interface Voiture {
   engagee: boolean
   /** Depuis combien de temps elle attend son tour devant, en secondes. */
   patiente: number
-  modele: number
+  modele: Modele
+  /** De quoi choisir sa peinture, de 0 à 1. */
   couleur: number
   freine: boolean
   /** De combien elle est enfoncée sur ses roues. */
@@ -94,8 +95,8 @@ export class Voitures {
     this.toutes = Array.from({ length: lieu.voitures }, (_, n) => {
       const trajet = this.trajets[n % this.trajets.length]!
       const depart = trajet.points[0]!
-      const solide = ({ long, haut, large }: typeof CAISSE, bas: number) => preparer(boite([depart.x, bas, depart.z], [large, haut - bas, long], 'metal', { fin: true })) as Mobile
-      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, place: 0, attente: n * 2.6, engagee: false, patiente: 0, modele: n % 3, couleur: n, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: [solide(CAISSE, 0), solide(HABITACLE, CAISSE.haut)] }
+      const modele = NOMS[n % NOMS.length]!
+      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, place: 0, attente: n * 2.6, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: mouler(modele) }
     })
   }
 
@@ -113,7 +114,7 @@ export class Voitures {
         this.entrer(voiture, dt)
         continue
       }
-      const devantLui = this.place(voiture, corps.y < CAISSE.haut - 0.1 ? [corps] : [])
+      const devantLui = this.place(voiture, corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : [])
       const autres = this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0 && surSaVoie(voiture, autre)).flatMap(long)
       const libre = Math.min(this.auCroisement(voiture, feux, dt), devantLui, this.place(voiture, gens), this.place(voiture, autres))
       const { virage } = voiture.trajet
@@ -162,7 +163,8 @@ export class Voitures {
       voiture.attente = 0.8
       return
     }
-    Object.assign(voiture, trajet.points[0]!, { trajet, place: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: Math.floor(this.tirage() * 6), modele: Math.floor(this.tirage() * 3) })
+    const modele = choisirUnModele(this.tirage())
+    Object.assign(voiture, trajet.points[0]!, { trajet, place: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
     voiture.avant = { ...trajet.points[0]! }
     this.poser(voiture)
   }
@@ -183,10 +185,10 @@ export class Voitures {
     this.poser(voiture)
   }
 
-  private poser({ x, z, cap, solides }: Voiture): void {
+  private poser({ x, z, cap, solides, modele }: Voiture): void {
     const [sin, cos] = [Math.sin(cap), Math.cos(cap)]
     solides.forEach((solide: Mobile, n) => {
-      const recul = n * HABITACLE.recul
+      const recul = n * MODELES[modele].recul
       Object.assign(solide, { x: x - sin * recul, z: z - cos * recul, sin, cos })
     })
   }
@@ -223,7 +225,7 @@ export class Voitures {
   private place({ x, z, place, trajet: { points } }: Voiture, eux: readonly Gene[]): number {
     const presents = eux.filter((lui) => Math.hypot(lui.x - x, lui.z - z) < REGARD + 3)
     if (presents.length === 0) return Infinity
-    const debut = Math.floor((place + CAISSE.long / 2) / PAS)
+    const debut = Math.floor((place + GABARIT.long / 2) / PAS)
     for (let i = debut; i < Math.min(points.length, debut + REGARD / PAS); i++) {
       const { x: px, z: pz } = points[i]!
       if (presents.some((lui) => Math.hypot(lui.x - px, lui.z - pz) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
@@ -235,6 +237,13 @@ export class Voitures {
   occupe(x: number, z: number): boolean {
     return this.toutes.some(({ attente, solides: [caisse] }) => attente <= 0 && dedans(caisse, x, z, 0.35))
   }
+}
+
+/** Ce qu'on touche d'elle : sa caisse, et son habitacle posé dessus. */
+function mouler(modele: Modele): [Solide, Solide] {
+  const { long, large, capot, toit, cabine } = MODELES[modele]
+  const solide = (bas: number, taille: [number, number, number]) => preparer(boite([0, bas, 0], taille, 'metal', { fin: true }))
+  return [solide(0, [large, capot, long]), solide(capot, [large - PLUS_ETROIT, toit - capot, cabine])]
 }
 
 /** L'autre est-elle sur la même voie qu'elle ? Au croisement, celles qui se coupent passent chacune leur tour : elles s'ignorent. */
@@ -298,9 +307,9 @@ function tracer({ x, z, chaussee, loin }: Croisement): Trajet[] {
       return { x: x + u, z: z + v, cap: Math.atan2(q[0] - p[0], q[1] - p[1]) }
     })
     const avantLeVirage = loin - rayon
-    const arret = loin - 9.8 - CAISSE.long / 2
+    const arret = loin - 9.8 - GABARIT.long / 2
     const dernier = points.reduce((rang, point, i) => (Math.abs(point.x - x) < 9.8 && Math.abs(point.z - z) < 9.8 ? i : rang), 0)
-    return { points, axe: vers[0] === 0 ? 'z' : 'x', arret, libre: dernier * PAS + CAISSE.long / 2, coupe: new Set(), virage: droit ? null : [avantLeVirage, avantLeVirage + 11], entree: de, sortie: a }
+    return { points, axe: vers[0] === 0 ? 'z' : 'x', arret, libre: dernier * PAS + GABARIT.long / 2, coupe: new Set(), virage: droit ? null : [avantLeVirage, avantLeVirage + 11], entree: de, sortie: a }
   })
   const dedans = ({ points, arret, libre }: Trajet) => points.slice(Math.floor(arret / PAS), Math.ceil(libre / PAS))
   for (const un of trajets) {

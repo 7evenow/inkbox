@@ -27,6 +27,7 @@ export class RenduAveugle {
   phares: unknown = []
 
   redimensionner(): void {}
+  chauffer(): void {}
   dessiner(): void {}
 }
 

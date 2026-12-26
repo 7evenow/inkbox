@@ -56,11 +56,13 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 - **Les ruelles entre les grands bâtiments**, « où il se passe des trucs un peu bizarres » : ce qu'il préfère du carrefour. À exploiter.
 - **De vrais ennemis** (« ils peuvent pas rester comme ça »), avec une vraie conduite : attaquer à vue, s'en prendre aux passants, et quand presque tout leur groupe est tombé, s'enfuir dans les ruelles.
 - **Des PNJ légers et tous différents** (fait le 26 décembre, à juger par lui) : un stock de pièces assemblées au hasard. **Ils doivent coller exactement au style des persos principaux** : il a refusé une première version « en pâte à modeler » (bras mal connectés, visages, yeux et cheveux qui n'ont « rien à voir »). Ils ont leur dossier, comme un perso, avec leurs éléments visuels et toutes leurs réactions et animations, partagées selon la situation : c'est son idée, `src/pnj/`.
-- **Des voitures qu'on reconnaît à leur silhouette** (accordé à 7 h 28) : d'après des photos des vraies, sans logo ni marque ni vrai nom, les belles plus rares. **Deux lui tiennent à cœur et doivent être parfaites : la Nissan Skyline R34 et la Toyota Supra MK4.** Puis une sportive (911, peut-être une Ferrari), le Kangoo, une citadine façon Twingo, une vieille berline, un van, le taxi.
+- **Des voitures qu'on reconnaît à leur silhouette** (accordé à 7 h 28, fait le 26 décembre, à juger par lui) : d'après des photos des vraies, sans logo ni marque ni vrai nom, les belles plus rares. **Deux lui tiennent à cœur et doivent être parfaites : la Nissan Skyline R34 et la Toyota Supra MK4.** Puis une sportive (911, peut-être une Ferrari), le Kangoo, une citadine façon Twingo, une vieille berline, un van, le taxi.
 
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 
 > « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »
+
+- **Le carrefour tient 60 images par seconde sur son MacBook Air M1** depuis l'allégement du 26 décembre (25 avant). Il veut qu'on gagne en fluidité **sans perdre en qualité**, et qu'on ne charge pas ce que le joueur ne voit pas : à poser avant d'agrandir la ville.
 
 Théo veut qu'on y pense dès maintenant, « peut-être pas tout de suite dans la seconde ». **Rien n'est commencé.** À faire avec son accord, juste avant le premier vrai quartier. La ville est une liste d'éléments, et le découpage se fait à partir d'elle : rien de ce qui existe ne sera à refaire.
 
