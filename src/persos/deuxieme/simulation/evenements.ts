@@ -1,8 +1,8 @@
 import type { Evenement as EvenementDeLaBase } from '../../../simulation/evenements'
 import type { Coup } from './combat/coups'
 
-/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, ou la jeter sur quelqu'un. */
-export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond'
+/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, la jeter sur quelqu'un, ou donner toute leur force à ses coups : en l'air au bout du poing, dans son dos, ou dans le sol. */
+export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond' | 'poing' | 'jet' | 'fracas'
 
 /** Une explosion la pousse. */
 interface Explosion {

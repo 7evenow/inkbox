@@ -4,6 +4,12 @@ import type { Effet, Reaction } from '../../../../simulation/adversaires/effets'
 export type Attaque = 'poings' | 'pieds'
 export type Membre = 'main' | 'coude' | 'pied' | 'genou'
 
+/**
+ * Où explose un coup : `jet`, ses deux mains la jettent sur l'autre ; `dessous`, au-dessus de lui ; `côté`, une seule la fait tourner autour de lui ;
+ * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings.
+ */
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas'
+
 /** Un de ses coups. Tous existent des deux côtés, et tous finissent armés de l'autre : n'importe lequel suit n'importe lequel. */
 export interface Coup {
   /** Son animation : voir `sources-perso/deuxieme/animations_bagarre.py`. */
@@ -23,44 +29,66 @@ export interface Coup {
   readonly effet: Effet
   /** Il enfonce une garde. */
   readonly ouvre?: true
+  /** Il part d'un appui un peu plus long. */
+  readonly lourd?: true
+  /** Ses explosions, et à quel moment de son geste, de 0 à 1. */
+  readonly souffles?: readonly { readonly a: number; readonly genre: Souffle }[]
+  /** Elle lui tourne autour, et le frappe dans le dos. */
+  readonly contourne?: true
+  /** Celui qu'il envoie renverse les autres sur son passage. */
+  readonly renverse?: true
 }
 
-type Mesures = Pick<Coup, 'duree' | 'touche' | 'distance' | 'hauteur' | 'arret' | 'poids'>
+/** Assez d'élan pour repartir de l'autre côté, sans jamais revenir en garde. */
+const SUITE = 0.6
 
-/** Assez d'élan pour repartir de l'autre côté, sans attendre d'être revenue en garde. */
-const SUITE = 0.62
-
-const coup = (nom: string, membre: Membre, mesures: Mesures, effet: Effet): Coup => ({ nom, membre, suite: SUITE, effet, ...mesures })
+const coup = (nom: string, membre: Membre, [duree, touche]: readonly [number, number], [distance, hauteur]: readonly [number, number], [arret, poids]: readonly [number, number], effet: Effet): Coup => ({ nom, membre, suite: SUITE, effet, duree, touche, distance, hauteur, arret, poids })
 const recule = (reaction: Reaction, pousse: number): Effet => ({ genre: 'encaisse', reaction, miroir: false, pousse })
 
-const DROITE = coup('Droite', 'main', { duree: 0.5, touche: 0.34, distance: 1.3, hauteur: 1.42, arret: 0.075, poids: 0.45 }, recule('visage', 2.2))
-const CROCHET = coup('Crochet lourd', 'main', { duree: 0.54, touche: 0.36, distance: 1.08, hauteur: 1.42, arret: 0.085, poids: 0.55 }, recule('côté', 2.2))
-const FOIE = coup('Au foie', 'main', { duree: 0.54, touche: 0.36, distance: 1.18, hauteur: 0.98, arret: 0.085, poids: 0.55 }, recule('ventre', 2.8))
-const COUDE = coup('Coup de coude', 'coude', { duree: 0.48, touche: 0.34, distance: 0.95, hauteur: 1.42, arret: 0.08, poids: 0.55 }, recule('tour', 2))
-const REMONTANT = coup('Remontant', 'main', { duree: 0.54, touche: 0.36, distance: 1.02, hauteur: 1.35, arret: 0.09, poids: 0.65 }, recule('visage', 2.2))
-const MARTEAU = coup('Marteau de poing', 'main', { duree: 0.58, touche: 0.4, distance: 1.2, hauteur: 1.5, arret: 0.1, poids: 0.7 }, recule('dessus', 3))
-const TIBIA_BAS = coup('Tibia bas', 'pied', { duree: 0.54, touche: 0.36, distance: 1.08, hauteur: 0.5, arret: 0.08, poids: 0.55 }, recule('côté', 1.8))
-const GENOU = coup('Genou au ventre', 'genou', { duree: 0.52, touche: 0.36, distance: 0.9, hauteur: 0.95, arret: 0.09, poids: 0.65 }, recule('ventre', 3))
-const TIBIA_HAUT = coup('Tibia haut', 'pied', { duree: 0.6, touche: 0.4, distance: 1.06, hauteur: 1.3, arret: 0.09, poids: 0.65 }, recule('tour', 2.4))
-const TALON = coup('Talon lourd', 'pied', { duree: 0.62, touche: 0.42, distance: 1.18, hauteur: 1.35, arret: 0.1, poids: 0.75 }, recule('dessus', 3))
+/** Un peu plus d'un quart de seconde d'un coup au suivant, du premier au dernier. */
+const SWING = coup('Grand swing', 'main', [0.44, 0.34], [1.3, 1.42], [0.085, 0.7], recule('tour', 2))
+const CASSE_NEZ = coup('Casse nez', 'main', [0.38, 0.29], [1.32, 1.42], [0.065, 0.5], recule('visage', 1.8))
+const CROCHET = coup('Crochet lourd', 'main', [0.46, 0.34], [1.18, 1.42], [0.08, 0.65], recule('côté', 2))
+const COUDE_RETOURNE = coup('Coude retourne', 'coude', [0.45, 0.4], [1.02, 1.42], [0.085, 0.7], recule('tour', 1.6))
+const DU_SOL = coup('Du sol', 'main', [0.5, 0.37], [1.26, 1], [0.085, 0.7], recule('ventre', 1.8))
+const COUDE_MARTEAU = coup('Coude marteau', 'coude', [0.54, 0.38], [1, 1.5], [0.095, 0.8], recule('dessus', 1.6))
+const TIBIA_BAS = coup('Tibia bas', 'pied', [0.44, 0.35], [1.06, 0.55], [0.07, 0.6], recule('côté', 1.8))
+const TIBIA_HAUT = coup('Tibia haut', 'pied', [0.5, 0.38], [1.2, 1.42], [0.08, 0.75], recule('tour', 2))
+const TALON = coup('Talon lourd', 'pied', [0.56, 0.42], [1.14, 1.45], [0.095, 0.8], recule('dessus', 1.6))
+const GENOU = coup('Genou au ventre', 'genou', [0.46, 0.35], [1.04, 1], [0.085, 0.7], recule('ventre', 2.2))
+const RUADE = coup('Ruade', 'pied', [0.52, 0.38], [1.2, 1.15], [0.09, 0.75], recule('fort', 2.6))
 /** La semelle en plein torse : elle passe à travers une garde. */
-export const SEMELLE: Coup = { ...coup('Semelle', 'pied', { duree: 0.58, touche: 0.38, distance: 1.18, hauteur: 1.1, arret: 0.1, poids: 0.75 }, recule('fort', 4)), ouvre: true }
+export const SEMELLE: Coup = { ...coup('Semelle', 'pied', [0.5, 0.37], [1.24, 1.1], [0.09, 0.75], recule('fort', 3)), ouvre: true }
 
-// Ceux qui finissent un enchaînement : elle y met tout son poids.
-const GRANDE_DROITE = coup('Grande droite', 'main', { duree: 0.74, touche: 0.42, distance: 1.26, hauteur: 1.42, arret: 0.13, poids: 1 }, { genre: 'projette', plie: false, pousse: 10, monte: 3.6, vol: 'vrille' })
-const DEUX_POINGS = coup('Deux poings', 'main', { duree: 0.76, touche: 0.44, distance: 1.12, hauteur: 1.4, arret: 0.14, poids: 1 }, { genre: 'fauche', pousse: 0.8 })
-const BALAYETTE = coup('Balayette', 'pied', { duree: 0.72, touche: 0.42, distance: 1.12, hauteur: 0.25, arret: 0.12, poids: 0.9 }, { genre: 'fauche', pousse: 1.6 })
-const GENOU_VOLE = coup('Genou vole', 'genou', { duree: 0.72, touche: 0.42, distance: 0.92, hauteur: 1.4, arret: 0.14, poids: 1 }, { genre: 'projette', plie: false, pousse: 6.5, monte: 6, vol: 'culbute' })
+/** Une explosion la fait passer dans son dos. */
+const contourne = (un: Coup): Coup => ({ ...un, contourne: true, souffles: [{ a: 0.1, genre: 'côté' }] })
+const DANS_LE_DOS = contourne(coup('Dans le dos', 'genou', [0.52, 0.52], [0.96, 1], [0.1, 0.85], recule('visage', 2)))
+const DANS_LES_REINS = contourne(coup('Dans les reins', 'main', [0.52, 0.52], [1.28, 1], [0.1, 0.85], recule('visage', 2)))
+
+// Ceux qui finissent un enchaînement : elle y met tout ce qu'elle a, et ses explosions avec.
+const ECRASE: Coup = { ...coup('Ecrase', 'main', [0.88, 0.54], [1.08, 1.3], [0.12, 1], { genre: 'projette', plie: false, pousse: 0.6, monte: -14 }), suite: 0.76, souffles: [{ a: 0.13, genre: 'dessous' }, { a: 0.54, genre: 'fracas' }] }
+const TORPILLE: Coup = { ...coup('Torpille', 'main', [0.8, 0.42], [1.5, 1.42], [0.12, 1], { genre: 'projette', plie: false, pousse: 15, monte: 3.4, vol: 'vrille' }), suite: 0.74, souffles: [{ a: 0.24, genre: 'jet' }], renverse: true }
+const BALAYETTE: Coup = { ...coup('Balayette', 'pied', [0.68, 0.42], [1.12, 0.25], [0.12, 0.9], { genre: 'fauche', pousse: 1.6 }), suite: 0.72 }
+const BOULET: Coup = { ...coup('Boulet', 'pied', [0.8, 0.4], [1.24, 1.3], [0.12, 1], { genre: 'projette', plie: true, pousse: 17, monte: 4.4, vol: 'culbute' }), suite: 0.72, souffles: [{ a: 0.22, genre: 'jet' }], renverse: true }
 
 /**
- * Ses enchaînements : un par ligne, dans l'ordre où elle les prend. Le même rang se lit pour les deux touches, qu'il mélange comme il veut.
- * Le premier coup est toujours vif, et chacun pèse plus que celui d'avant. Le dernier finit l'autre.
+ * Ses coups lourds, un par touche, d'un appui un peu plus long. Tous deux enfoncent une garde.
+ * Le poing part du sol, le cueille au ventre, et une explosion au creux de la main l'envoie en l'air. Les pieds, c'est elle qu'une explosion jette : l'autre valse au loin.
+ */
+export const LOURDS: Readonly<Record<Attaque, Coup>> = {
+  poings: { ...coup('Arrache', 'main', [0.74, 0.38], [1.2, 1.05], [0.13, 1], { genre: 'projette', plie: true, pousse: 1.1, monte: 8.6, releve: true }), suite: 0.7, lourd: true, ouvre: true, souffles: [{ a: 0.38, genre: 'poing' }] },
+  pieds: { ...BOULET, lourd: true, ouvre: true },
+}
+
+/**
+ * Ses enchaînements : un par ligne, dans l'ordre où elle les prend. Le même rang se lit pour les deux touches, qu'il mélange comme il veut : chaque coup part de la fin de n'importe quel autre.
+ * Le quatrième la fait changer de place, ou tombe de haut. Le dernier finit l'autre.
  */
 const ENCHAINEMENTS: readonly Readonly<Record<Attaque, readonly Coup[]>>[] = [
-  { poings: [DROITE, CROCHET, FOIE, REMONTANT, GRANDE_DROITE], pieds: [TIBIA_BAS, GENOU, TIBIA_HAUT, TALON, BALAYETTE] },
-  { poings: [FOIE, COUDE, DROITE, MARTEAU, DEUX_POINGS], pieds: [GENOU, TIBIA_HAUT, TIBIA_BAS, SEMELLE, GENOU_VOLE] },
-  { poings: [CROCHET, DROITE, COUDE, REMONTANT, GRANDE_DROITE], pieds: [TIBIA_BAS, TIBIA_HAUT, GENOU, TALON, GENOU_VOLE] },
-  { poings: [DROITE, FOIE, CROCHET, MARTEAU, DEUX_POINGS], pieds: [GENOU, TIBIA_BAS, SEMELLE, TIBIA_HAUT, BALAYETTE] },
+  { poings: [SWING, COUDE_RETOURNE, DU_SOL, DANS_LES_REINS, ECRASE], pieds: [TIBIA_BAS, TIBIA_HAUT, GENOU, DANS_LE_DOS, BOULET] },
+  { poings: [CASSE_NEZ, CROCHET, DU_SOL, COUDE_MARTEAU, TORPILLE], pieds: [SEMELLE, TIBIA_BAS, GENOU, TALON, BALAYETTE] },
+  { poings: [CASSE_NEZ, SWING, COUDE_RETOURNE, DANS_LES_REINS, TORPILLE], pieds: [RUADE, TIBIA_BAS, TIBIA_HAUT, DANS_LE_DOS, BALAYETTE] },
+  { poings: [CROCHET, COUDE_RETOURNE, DU_SOL, COUDE_MARTEAU, ECRASE], pieds: [TIBIA_HAUT, RUADE, GENOU, TALON, BOULET] },
 ]
 
 /** Combien de coups dans un enchaînement, avec celui qui le finit. */
@@ -70,7 +98,12 @@ export const LONGUEUR = 5
 export const leCoup = (enchainement: number, attaque: Attaque, rang: number): Coup => ENCHAINEMENTS[enchainement % ENCHAINEMENTS.length]![attaque][rang]!
 
 /** Tous ses coups, une fois chacun. */
-export const TOUS_LES_COUPS: readonly Coup[] = [...new Set([...ENCHAINEMENTS.flatMap(({ poings, pieds }) => [...poings, ...pieds]), SEMELLE])]
+export const TOUS_LES_COUPS: readonly Coup[] = [...new Set([...ENCHAINEMENTS.flatMap(({ poings, pieds }) => [...poings, ...pieds]), LOURDS.poings])]
 
-/** Ce qu'il fait à l'autre, du côté où elle le donne. */
-export const effetDe = ({ effet }: Coup, aGauche: boolean): Effet => (effet.genre === 'encaisse' ? { ...effet, miroir: aGauche } : effet)
+/** Ce qu'il fait à l'autre, du côté où elle le donne. `fin` : l'autre n'a plus rien, il ne s'en relèvera pas. */
+export function effetDe({ effet }: Coup, aGauche: boolean, fin: boolean): Effet {
+  if (effet.genre === 'encaisse') return { ...effet, miroir: aGauche }
+  if (!fin || effet.genre !== 'projette') return effet
+  const { releve: _, ...sansRetour } = effet
+  return sansRetour
+}
