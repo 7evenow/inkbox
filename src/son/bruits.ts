@@ -101,6 +101,13 @@ export class Bruits {
         atelier.souffle({ de: 2400, vers: 420, duree: 0.2, force: 0.9, finesse: 0.7 })
         break
       case 'menace':
+        // Celui-là ne se pare pas : un grondement, qu'on ne confond pas.
+        if (evenement.imparable) {
+          atelier.note({ de: 98, vers: 155, duree: 0.34, force: 0.32, onde: 'triangle' })
+          atelier.note({ de: 104, vers: 164, duree: 0.34, force: 0.24, onde: 'triangle' })
+          atelier.souffle({ de: 300, vers: 1500, duree: 0.34, force: 0.35, finesse: 0.8 })
+          break
+        }
         // Un frisson : deux notes tendues qui montent.
         atelier.note({ de: 740, vers: 1180, duree: 0.13, force: 0.11, onde: 'triangle' })
         atelier.note({ de: 880, vers: 1420, duree: 0.16, force: 0.1, onde: 'triangle', retard: 0.08 })

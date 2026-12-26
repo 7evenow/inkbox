@@ -22,6 +22,9 @@ export interface FaceDeMur {
   nz: number
 }
 
+/** Un coup arrive ; c'est le moment de l'esquiver ; ou il ne se pare pas. */
+export type GenreDAlerte = 'coup' | 'maintenant' | 'imparable'
+
 /** Un mannequin, à l'instant de l'image. */
 export interface VueDeMannequin {
   x: number
@@ -64,6 +67,9 @@ export interface VueDeMannequin {
   depuisHumeur: number
   avance: number
   cote: number
+  /** Il va frapper, et de quelle façon. `presse` : une esquive serait parfaite. */
+  alerte: GenreDAlerte | null
+  presse: boolean
 }
 
 /** Un mannequin au pas d'avant. */
@@ -180,13 +186,16 @@ export class Vue {
     this.murProche = this.chercherUnMur(jeu)
   }
 
-  private suivreLesMannequins({ intouchable, adversaires: { mannequins, menace } }: Jeu, part: number): void {
-    this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
+  private suivreLesMannequins({ intouchable, pouvoirs, adversaires: { mannequins, menace } }: Jeu, part: number): void {
+    this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, pouvoirs.parfaite, part))
     const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, reste: menace.reste }
   }
 
-  private placerUnMannequin(mannequin: Mannequin, avant: Avant, part: number): VueDeMannequin {
+  private placerUnMannequin(mannequin: Mannequin, avant: Avant, parfaite: number, part: number): VueDeMannequin {
+    // Déjà esquivé, son coup ne menace plus personne.
+    const menace = mannequin.avantLeCoup < Infinity && !mannequin.perdu && !mannequin.trompe
+    const presse = menace && mannequin.avantLeCoup <= parfaite
     const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe, humeur, depuisHumeur, vx, vz, cap } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
@@ -196,6 +205,8 @@ export class Vue {
       // Un nouveau geste vient de commencer : il ne vient pas de l'ancien.
       placeDuGeste: depuis < avant.depuis ? placeDuGeste : melanger(avant.placeDuGeste, placeDuGeste, part),
       ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe, humeur, depuisHumeur },
+      alerte: !menace ? null : mannequin.imparable ? 'imparable' : presse ? 'maintenant' : 'coup',
+      presse,
       avance: vx * Math.sin(cap) + vz * Math.cos(cap),
       cote: vx * Math.cos(cap) - vz * Math.sin(cap),
     }

@@ -29,7 +29,7 @@ export type Evenement =
   /** Il réapparaît quelque part, à l'arrêt : tout ce qui flottait autour de lui s'efface. */
   | { nom: 'retour' }
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
-  | { nom: 'menace' }
+  | { nom: 'menace'; /** Il ne se pare pas. */ imparable: boolean }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
   /** Le coup de trop : il est à terre. */
   | { nom: 'à terre' }

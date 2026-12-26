@@ -101,6 +101,11 @@ export class Pouvoirs {
 
   // Face aux adversaires.
 
+  /** Combien de temps avant un coup il peut l'esquiver parfaitement, en secondes. 0 : il ne sait pas le faire, et l'aura de celui qui frappe ne jaunit jamais. */
+  get parfaite(): number {
+    return 0
+  }
+
   /** Il sait se battre : la rue peut avoir besoin de lui. */
   get seBat(): boolean {
     return false

@@ -4,9 +4,10 @@ import { Moule, mouvementsDeBase } from '../src/affichage/moule'
 import { hasard } from '../src/commun/maths'
 import { ENNEMI } from '../src/ennemis/apparence'
 import { habiller, NOMS, recruter } from '../src/ennemis/garde-robe'
-import { gestesDe, TENU } from '../src/ennemis/gestes'
+import { ATTAQUES, gestesDe, TENU } from '../src/ennemis/gestes'
 import type { Mannequin } from '../src/simulation/adversaires/mannequin'
 import type { Effet } from '../src/simulation/adversaires/effets'
+import { IMPARABLES } from '../src/simulation/ennemis/armes'
 import { PAS } from '../src/simulation/horloge'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
 import { A_TERRE, PLEINE } from '../src/simulation/vie'
@@ -231,6 +232,36 @@ describe('une bande', () => {
     expect(jeu.vie.aTerre).toBeNull()
     expect(jeu.vie.points).toBe(PLEINE)
     expect(bande(robot, 5).every(({ humeur }) => humeur === 'traine')).toBe(true)
+  })
+
+  it('un coup imparable ne s’arrête pas sur sa garde, les autres si', () => {
+    class Couvert extends Costaud {
+      override pare(): boolean {
+        return true
+      }
+    }
+    const perdue = (imparable: boolean): number => {
+      const robot = face(PLACE.x, 0, PLACE.z - 30, new Couvert())
+      const { jeu, jeu: { corps, adversaires } } = robot
+      const lui = bande(robot, 5).find(({ depart }) => depart.arme === 'batte')!
+      lui.arriver(corps.x, corps.y, corps.z + 1.5, Math.PI)
+      while (lui.prochainImparable !== imparable) lui.attaque++
+      adversaires.menace.attaquant = lui
+      lui.attaquer(0.5)
+      expect(lui.imparable).toBe(imparable)
+      attendre(robot, 0.7)
+      return PLEINE - jeu.vie.points
+    }
+    expect(perdue(false)).toBe(0)
+    expect(perdue(true)).toBeGreaterThan(25)
+  })
+
+  it('un coup imparable a toujours le même geste', () => {
+    for (const [arme, geste] of [['batte', 'Batte dessus'], ['poings', 'Attaque double']] as const) {
+      const { sur, rang } = IMPARABLES[arme]!
+      expect(ATTAQUES[arme]).toHaveLength(sur)
+      expect(ATTAQUES[arme][rang]).toBe(geste)
+    }
   })
 
   it('sa vie revient toute seule quand plus personne ne le touche', () => {
