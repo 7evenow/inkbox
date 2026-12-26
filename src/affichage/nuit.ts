@@ -173,9 +173,11 @@ export class Nuit {
     this.etats.fill('vide')
   }
 
-  /** Les phares ont bougé avec leurs voitures. */
-  suivre(phares: readonly Phare[]): void {
+  /** Les phares ont bougé avec leurs voitures. Les plus proches de l'œil éclairent. */
+  suivre(tous: readonly Phare[], oeil: THREE.Vector3): void {
     const { uLampes } = this.partages
+    const loin = ({ x, y, z }: Phare) => (x - oeil.x) ** 2 + (y - oeil.y) ** 2 + (z - oeil.z) ** 2
+    const phares = tous.filter(({ allume }) => allume).sort((un, autre) => loin(un) - loin(autre))
     for (let k = 0; k < PHARES; k++) {
       const i = this.fixes + k
       const [phare, lampe] = [phares[k], this.lampes[i]!]
@@ -233,7 +235,7 @@ export class Nuit {
   }
 
   /** `vivants` : ceux qui bougent. */
-  dessiner(webgl: THREE.WebGLRenderer, vivants: THREE.Scene, perso: THREE.Vector3, { ambiance }: Reglages, nuit: number): void {
+  dessiner(webgl: THREE.WebGLRenderer, vivants: THREE.Scene, perso: THREE.Vector3, { ambiance }: Reglages, nuit: number, abri: number): void {
     this.choisir(perso)
     webgl.setRenderTarget(this.vives)
     webgl.clear()
@@ -244,7 +246,7 @@ export class Nuit {
     this.partages.uNuit!.value = nuit
     this.partages.uBrumeNuit!.value = ambiance.brume
     this.eclairage.uniforms.uNeons!.value = ambiance.neons
-    this.partages.uPluie!.value = ambiance.pluie
+    this.partages.uPluie!.value = ambiance.pluie * (1 - abri)
     this.passer(webgl, this.halo, this.halos)
     this.passer(webgl, this.eclairage, this.eclairee)
     if (ambiance.reflets > 0) this.passer(webgl, this.reflet, this.reflets)

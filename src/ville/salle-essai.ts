@@ -2,16 +2,16 @@ import { hasard } from '../commun/maths'
 import { avenue, dansLAvenue, OUVERTURE } from './avenue'
 import { boucle } from './boucle'
 import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
-import { AGRESSEURS, carrefour, CROISEMENT, DEPART as DEPART_DU_CARREFOUR, dansLeCarrefour, NUIT, PASSAGE } from './carrefour'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cloture, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
+import { AGRESSEURS, dansLeGrandQuartier, DEPART as DEPART_DU_GRAND_QUARTIER, grandQuartier, LIGNE, NUIT, PASSAGE } from './grand-quartier'
 import { DEPART as DEPART_DU_QUARTIER, dansLeQuartier, ENTREE, quartier } from './quartier'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
 
 /**
  * La salle d'essai : un toit-terrasse pour régler chaque mouvement.
  * Une boucle d'obstacles au milieu, et des mesures autour : les hauteurs et les vides y sont écrits en mètres.
- * Autour, chacun derrière son ouverture, cinq terrains à part : les toits voisins, à gauche, l'avenue, derrière, la cheminée du fouet et le carrefour de nuit, à droite, et le quartier des combats, derrière la fresque.
+ * Autour, chacun derrière son ouverture, cinq terrains à part : les toits voisins, à gauche, l'avenue, derrière, la cheminée du fouet et le premier quartier de la ville, à droite, et le quartier des combats, derrière la fresque.
  *
  * Au départ on regarde vers +z. x positif est à gauche.
  */
@@ -184,7 +184,7 @@ function horizon(): Element[] {
         maison.push(boite([x + (tirage() - 0.5) * reste, sommet + 0.9, z + (tirage() - 0.5) * reste], [5, 2.6 + tirage() * 2, 4], 'mur', { cap, role: 'decor' }))
       }
       if (tirage() < 0.3) maison.push(cylindre([x + 3, sommet + 0.9, z - 2], 1.6, 3.4, tirage() < 0.5 ? 'corail' : 'mur', { role: 'decor' }))
-      if (!dansLAvenue(x, z) && !presDeLaCheminee(x, z) && !dansLeQuartier(x, z) && !dansLeCarrefour(x, z)) elements.push(...maison)
+      if (!dansLAvenue(x, z) && !presDeLaCheminee(x, z) && !dansLeQuartier(x, z) && !dansLeGrandQuartier(x, z)) elements.push(...maison)
     }
   }
   return elements
@@ -199,8 +199,8 @@ const MANNEQUINS = [
 
 export function salleEssai(): Ville {
   const combats = quartier()
-  const coin = carrefour()
-  const terrains = [toits(), avenue(), cheminee(), combats, coin]
+  const ville = grandQuartier()
+  const terrains = [toits(), avenue(), cheminee(), combats, ville]
   const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
   return {
     nom: 'Salle d’essai',
@@ -215,13 +215,14 @@ export function salleEssai(): Ville {
     depart: { x: 0, y: 0, z: -14, cap: 0 },
     departs: [
       { ...DEPART_DU_QUARTIER, zone: { x: [-DEMI_X - 1, Infinity], z: [AVANT + 0.5, Infinity] } },
-      { ...DEPART_DU_CARREFOUR, zone: NUIT },
+      { ...DEPART_DU_GRAND_QUARTIER, zone: NUIT },
     ],
     mannequins: [...MANNEQUINS, ...combats.mannequins, ...AGRESSEURS],
     reprises: terrains.flatMap(({ reprises }) => reprises),
     nuit: NUIT,
-    lampes: coin.lampes,
-    croisement: CROISEMENT,
+    lampes: ville.lampes,
+    rues: ville.rues,
+    metro: LIGNE,
     fond: -9,
     brume: -9,
   }

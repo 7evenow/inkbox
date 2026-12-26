@@ -1,5 +1,5 @@
 import { hasard } from '../../commun/maths'
-import type { Croisement } from '../../ville/elements'
+import type { Plan } from '../../ville/reseau'
 import type { Mannequin } from '../adversaires/mannequin'
 import type { Jeu } from '../jeu'
 import { ecart, type Incident, MERCI } from './incident'
@@ -21,7 +21,7 @@ export class Agression implements Incident {
   private depuis = 0
   private readonly tirage = hasard(71)
 
-  constructor(private readonly lieu: Croisement) {}
+  constructor(private readonly plan: Plan) {}
 
   get repere(): Passant | null {
     return this.engagee ? null : this.victime
@@ -41,11 +41,10 @@ export class Agression implements Incident {
     this.depuis = 0
     victime.trembler()
     // Un de chaque côté de lui sur le trottoir, et un du côté de la chaussée. Le mur ferme le cercle.
-    const [u, v] = [victime.x - this.lieu.x, victime.z - this.lieu.z]
-    const versLaRue = Math.abs(u) < Math.abs(v) ? [-Math.sign(u), 0] : [0, -Math.sign(v)]
-    const places = [[versLaRue[1]!, versLaRue[0]!], [-versLaRue[1]!, -versLaRue[0]!], versLaRue]
+    const { x, z } = this.plan.ecart(victime.x, victime.z)
+    const places = [[z, -x], [-z, x], [x, z]] as const
     agresseurs(jeu).forEach((lui, n) => {
-      const [dx, dz] = places[n % places.length] as [number, number]
+      const [dx, dz] = places[n % places.length]!
       lui.surgir(victime.x + dx * AUTOUR, victime.y, victime.z + dz * AUTOUR, Math.atan2(-dx, -dz), victime)
     })
     jeu.signaler({ nom: 'agression', x: victime.x, z: victime.z })

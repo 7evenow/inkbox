@@ -34,40 +34,47 @@ export function devant({ x, z, cap }: Facade, cote: number, y: number, dehors: n
   return [x + c * cote + s * dehors, y, z - s * cote + c * dehors]
 }
 
-/** Un immeuble : de quel x à quel x, de quel z à quel z, sa hauteur, et de quoi sont faits ses murs. */
+/** Un immeuble : de quel x à quel x, de quel z à quel z, la hauteur de son toit, et de quoi sont faits ses murs. */
 export interface Immeuble {
   x: readonly [de: number, a: number]
   z: readonly [de: number, a: number]
   haut: number
   matiere: Matiere
+  /** Tourné autour de son milieu, en degrés. */
+  cap?: number
+  /** Posé sur un autre, à cette hauteur. */
+  bas?: number
 }
 
 export type Cote = 'est' | 'ouest' | 'nord' | 'sud'
-/** Est : x positif. Nord : z positif. */
-export function facade({ x, z }: Immeuble, cote: Cote): Facade {
-  const [mx, mz, l, p] = [(x[0] + x[1]) / 2, (z[0] + z[1]) / 2, x[1] - x[0], z[1] - z[0]]
-  if (cote === 'est') return { x: x[1], z: mz, cap: 90, largeur: p }
-  if (cote === 'ouest') return { x: x[0], z: mz, cap: -90, largeur: p }
-  return cote === 'nord' ? { x: mx, z: z[1], cap: 0, largeur: l } : { x: mx, z: z[0], cap: 180, largeur: l }
+/** Est : x positif. Nord : z positif. S'il est tourné, ses côtés tournent avec lui. */
+export function facade({ x, z, cap = 0 }: Immeuble, cote: Cote): Facade {
+  const [l, p] = [x[1] - x[0], z[1] - z[0]]
+  const [vers, loin, largeur] = ({ est: [90, l / 2, p], ouest: [-90, l / 2, p], nord: [0, p / 2, l], sud: [180, p / 2, l] } as const)[cote]
+  const [px, , pz] = devant({ x: (x[0] + x[1]) / 2, z: (z[0] + z[1]) / 2, cap: cap + vers, largeur }, 0, 0, loin)
+  return { x: px, z: pz, cap: cap + vers, largeur }
 }
 
 /** Hauteur d'un étage, et du rez-de-chaussée. */
 export const ETAGE = 3.5
-const REZ = 4.4
+export const REZ = 4.4
 const DECOR = { role: 'decor', fin: true } as const
 
 /** Le corps d'un immeuble : un pied en béton, des murs percés de fenêtres, des corniches, et un parapet autour du toit. */
-export function batir({ x: [x1, x2], z: [z1, z2], haut, matiere }: Immeuble): Element[] {
+export function batir({ x: [x1, x2], z: [z1, z2], haut, matiere, cap = 0, bas = 0 }: Immeuble): Element[] {
   const [x, z, l, p] = [(x1 + x2) / 2, (z1 + z2) / 2, x2 - x1, z2 - z1]
   const parapet = 0.7
   const [ep, bord] = [0.4, 0.04]
-  const muret = (dx: number, dz: number, largeur: number, profondeur: number) => boite([x + dx, haut, z + dz], [largeur, parapet, profondeur], 'trottoir')
+  const milieu: Facade = { x, z, cap, largeur: l }
+  const tourne = cap ? { cap } : {}
+  const piece = (y: number, taille: [number, number, number], quoi: Matiere, plus = {}) => boite([x, y, z], taille, quoi, { ...tourne, ...plus })
+  const muret = (dx: number, dz: number, largeur: number, profondeur: number) => boite(devant(milieu, dx, haut, dz), [largeur, parapet, profondeur], 'trottoir', tourne)
   const [cx, cz] = [(l - ep) / 2 + bord, (p - ep) / 2 + bord]
+  const pied = bas > 0 ? 0 : REZ
   return [
-    boite([x, 0, z], [l, REZ, p], 'beton'),
-    boite([x, REZ, z], [l, haut - REZ, p], matiere),
-    boite([x, REZ - 0.12, z], [l + 0.36, 0.34, p + 0.36], 'trottoir', DECOR),
-    ...(haut > 16 ? [boite([x, haut - 2.6, z], [l + 0.24, 0.22, p + 0.24], 'trottoir', DECOR)] : []),
+    ...(pied ? [piece(0, [l, REZ, p], 'beton'), piece(REZ - 0.12, [l + 0.36, 0.34, p + 0.36], 'trottoir', DECOR)] : []),
+    piece(bas + pied, [l, haut - bas - pied, p], matiere),
+    ...(haut - bas > 16 ? [piece(haut - 2.6, [l + 0.24, 0.22, p + 0.24], 'trottoir', DECOR)] : []),
     muret(-cx, 0, ep, p + 2 * bord),
     muret(cx, 0, ep, p + 2 * bord),
     muret(0, -cz, l - 2 * ep + 2 * bord, ep),
@@ -145,7 +152,7 @@ export function drapeau(mur: Facade, cote: number, haut: number, texte: string, 
   const dehors = 0.5 + large / 2
   const milieu = haut - h / 2
   const lettres = [...texte].flatMap((signe, i) =>
-    [-1, 1].map((face) => lettre(signe, devant(mur, cote + face * 0.17, haut - taille * (0.86 + i * 1.22), dehors), signe === 'I' ? taille * 0.9 : taille * 0.9, cap + face * 90, matiere)),
+    signe === ' ' ? [] : [-1, 1].map((face) => lettre(signe, devant(mur, cote + face * 0.17, haut - taille * (0.86 + i * 1.22), dehors), signe === 'I' ? taille * 0.9 : taille * 0.9, cap + face * 90, matiere)),
   )
   return morceau({
     elements: [

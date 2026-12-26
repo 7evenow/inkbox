@@ -146,7 +146,7 @@ export const FICHES = {
   ambiance: {
     titre: 'Ambiance',
     fiches: {
-      partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe qu’au carrefour. À 1, elle est partout.'),
+      partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe que dans la ville. À 1, elle est partout.'),
       neons: fiche('Force des néons', 1, [0, 2.5, 0.05], '×', 'Leur éclat, et leur halo dans la brume.'),
       brume: fiche('Brume', 1, [0, 3, 0.05], '×', 'Plus haut : la rue se perd plus vite.'),
       pluie: fiche('Pluie', 1, [0, 2, 0.05], '×', 'À 0 : il ne pleut plus.'),

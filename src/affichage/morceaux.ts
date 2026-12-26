@@ -16,6 +16,9 @@ const REVOIR = 4
 const PAR_IMAGE = 140
 /** De loin, on ne garde que ce qui est au moins aussi large et aussi haut que ça. En mètres. */
 const MASSE = 1.2
+/** Plus loin encore, il ne reste que les immeubles : d'ici, le reste est plus petit qu'un trait. Même marge pour aller et venir. */
+const [HORIZON, PROCHE] = [290, 265]
+const IMMEUBLE = 5
 /** Au-delà, les numéros recommencent : les suivants sont ceux des voitures et des passants. Deux pièces qui se touchent ne peuvent pas avoir le même. */
 const NUMEROS = 29000
 /** Aucun morceau n'est à plus de ça : ils passent tous avant le reste de l'image. En mètres. */
@@ -39,6 +42,9 @@ interface Morceau {
   /** Son rang dans l'image : le plus petit d'abord. */
   ordre: number
   silhouette: THREE.Object3D[]
+  /** Ce qu'il en reste à l'horizon. */
+  horizon: THREE.Object3D[]
+  auLoin: boolean
   /** Vide tant qu'il n'est pas chargé. */
   detail: THREE.Object3D[] | null
 }
@@ -61,10 +67,16 @@ const deLoin = ({ element }: Piece): boolean => {
   return tailles[1]! >= MASSE
 }
 
+/** Ce qui compte encore à l'horizon. */
+const immense = ({ element }: Piece): boolean => {
+  if (element.forme === 'barre') return false
+  return etendue(element) >= IMMEUBLE && (element.hauteur >= IMMEUBLE || estUnNeon(element.matiere))
+}
+
 /**
  * Le décor, découpé en carrés.
  * La carte graphique ne dessine que les morceaux qui sont dans l'image. Ceux d'à côté restent prêts : on peut tourner la caméra d'un coup.
- * Autour de lui, chaque morceau a tous ses détails. Au loin, il n'en reste que la silhouette, et elle est toujours là : jamais de trou.
+ * Autour de lui, chaque morceau a tous ses détails. Au loin, il n'en reste que la silhouette, puis que les immeubles : quelque chose est toujours là : jamais de trou.
  */
 export class Morceaux {
   private readonly morceaux = new Map<string, Morceau>()
@@ -87,6 +99,8 @@ export class Morceaux {
     this.montrer(this.batir(grands))
     for (const morceau of this.morceaux.values()) {
       morceau.silhouette = this.batir(morceau.pieces.filter((piece) => seVoit(piece.element) && deLoin(piece)))
+      const immeubles = morceau.pieces.filter((piece) => seVoit(piece.element) && immense(piece))
+      morceau.horizon = immeubles.length > 0 ? this.batir(immeubles) : morceau.silhouette
       this.montrer(morceau.silhouette)
     }
   }
@@ -113,7 +127,7 @@ export class Morceaux {
   private ranger(piece: Piece): void {
     const [i, j] = morceauDe(piece.element)
     const cle = `${i} ${j}`
-    const morceau = this.morceaux.get(cle) ?? { i, j, pieces: [], ordre: 0, silhouette: [], detail: null }
+    const morceau = this.morceaux.get(cle) ?? { i, j, pieces: [], ordre: 0, silhouette: [], horizon: [], auLoin: false, detail: null }
     morceau.pieces.push(piece)
     this.morceaux.set(cle, morceau)
   }
@@ -132,6 +146,7 @@ export class Morceaux {
       } else if (loin < pressant) {
         this.charger(morceau, this.batir(morceau.pieces))
       } else if (loin < DETAIL) this.attente.push(morceau)
+      if (!morceau.detail && (morceau.auLoin ? loin < PROCHE : loin > HORIZON)) this.eloigner(morceau, !morceau.auLoin)
     }
     for (const morceau of this.morceaux.values()) this.ordonner(morceau)
     this.attente.sort((a, b) => distance(b, x, z) - distance(a, x, z))
@@ -161,12 +176,19 @@ export class Morceaux {
     morceau.detail = detail
     this.ordonner(morceau)
     this.montrer(detail)
-    for (const objet of morceau.silhouette) objet.removeFromParent()
+    for (const objet of [...morceau.silhouette, ...morceau.horizon]) objet.removeFromParent()
+    morceau.auLoin = false
+  }
+
+  private eloigner(morceau: Morceau, auLoin: boolean): void {
+    morceau.auLoin = auLoin
+    for (const objet of auLoin ? morceau.silhouette : morceau.horizon) objet.removeFromParent()
+    this.montrer(auLoin ? morceau.horizon : morceau.silhouette)
   }
 
   /** Du plus proche au plus loin : ce qui est caché derrière un immeuble ne se colorie pas pour rien. */
-  private ordonner({ ordre, detail, silhouette }: Morceau): void {
-    for (const objet of detail ?? silhouette) if (objet.renderOrder !== ORDRE.grillage) objet.renderOrder = ordre
+  private ordonner({ ordre, detail, silhouette, horizon, auLoin }: Morceau): void {
+    for (const objet of detail ?? (auLoin ? horizon : silhouette)) if (objet.renderOrder !== ORDRE.grillage) objet.renderOrder = ordre
   }
 
   private oublier(morceau: Morceau): void {

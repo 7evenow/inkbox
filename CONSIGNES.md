@@ -43,7 +43,7 @@ Pour chaque relais (proposé) :
 - **La ville qui se recolore quand on la reprend : écartée.** Celui qui manipule l'encre ne sera « qu'un perso parmi d'autres », et le nom du jeu changera sans doute. Ne plus bâtir le jeu autour de l'encre. La phrase de la ligne directrice, plus haut, date d'avant.
 - **Le style graphique reste** : « top, qui me plaît beaucoup ». Mais la salle d'essai, blanche et orange, n'est pas assez poussée pour une ville : elle serait « visuellement ennuyeuse ».
 - Ce qui compte pour lui : une ville belle et dynamique, « beaucoup par sa lumière », ses ambiances, ses bâtiments, et de la vie : des PNJ qui ne sont pas que des méchants, des voitures, des interactions au hasard.
-- **Le carrefour, demandé à 6 h 46, en cours** : « un bloc de quelques bâtiments plus ou moins grands », avec de la verticalité, des toits, des escaliers de secours, des néons qui éclairent les rues, de la brume et de la pluie. Il est à côté de la salle d'essai, au bout d'un pont, et la nuit tombe quand on y entre. Il veut « presque un rendu, ce qu'on voit de très beau dans les rendus RTX avec la lumière […] c'est ça qui va faire le sel visuel du jeu ».
+- **Le carrefour, demandé à 6 h 46, devenu le premier quartier** : « un bloc de quelques bâtiments plus ou moins grands », avec de la verticalité, des toits, des escaliers de secours, des néons qui éclairent les rues, de la brume et de la pluie. Il est à côté de la salle d'essai, au bout d'un pont, et la nuit tombe quand on y entre. Il veut « presque un rendu, ce qu'on voit de très beau dans les rendus RTX avec la lumière […] c'est ça qui va faire le sel visuel du jeu ».
   1. Les bâtiments et la lumière : faits, à juger par lui.
   2. Les passants et les voitures. Fait le 26 décembre.
   3. Un premier événement au hasard. Fait le 26 décembre : une agression à arrêter.
@@ -67,7 +67,11 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 
 **La taille visée** (26 décembre, 14 h 12) : le carrefour, 76 m de côté, n'est qu'un simple carrefour. Un quartier ferait 400 à 500 m de côté, soit 30 à 40 carrefours, et la ville 8 à 10 quartiers. « Il faudra voir, puis il y en aura sûrement qui seront plus grands que d'autres, mais dans l'idée, ça me déplaît pas. »
 
-**L'ordre** (Théo, 26 décembre, 14 h 38) : « on va pas du tout passer au premier quartier tout de suite ». **Ne pas le commencer, ni le reproposer**, avant que ces points soient réglés :
+**Le premier quartier, pour essayer** (Théo, 26 décembre, 15 h 16) : il voulait d'abord l'attendre (14 h 38), puis a demandé d'en faire un tout de suite, à la place du carrefour. « On veut juste voir ce que donne ce quartier en tant que tel. À jouer dedans, à se déplacer […] Est-ce que c'est intéressant à jouer, et à parcourir ? » La même place, après le pont ; des bâtiments et des hauteurs très différents ; un métro, pour essayer un lieu souterrain. **Aucune interaction de plus** que celles qui existent déjà. À juger par lui.
+
+Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on ne voit jamais le bout d'une rue, elles ont des largeurs différentes, un cœur et des repères se voient de loin, chaque coin a sa vie, rien n'est parfaitement régulier, et les toits, les murs et les ruelles s'enchaînent.
+
+**Ensuite, dans l'ordre** (14 h 38) :
 
 1. Les problèmes de caméra : corrigés le 26 décembre, à juger par lui (voir `PASSATION.md`).
 2. Les ennemis : à quoi ils ressemblent (de nouveaux modèles 3D), leur comportement, et tous les événements qu'on peut rencontrer dans la ville.
@@ -75,17 +79,17 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 
 **En place :**
 
-- `affichage/morceaux.ts` : des carrés de 64 m. Ceux qui sont hors de l'image ne se dessinent pas, mais restent prêts. À moins de 150 m, tous les détails. Plus loin, la silhouette (grosses masses et néons), toujours là pour toute la ville : jamais de trou. Un morceau se prépare par petits bouts, le plus proche d'abord, et s'oublie à 175 m. S'il réapparaît ailleurs, ce qui est à moins de 110 m se charge tout de suite.
+- `affichage/morceaux.ts` : des carrés de 64 m. Ceux qui sont hors de l'image ne se dessinent pas, mais restent prêts. À moins de 150 m, tous les détails. Plus loin, la silhouette (grosses masses et néons), puis, au-delà de 290 m, seulement les immeubles : jamais de trou. Un morceau se prépare par petits bouts, le plus proche d'abord, et s'oublie à 175 m. S'il réapparaît ailleurs, ce qui est à moins de 110 m se charge tout de suite.
 - `affichage/places.ts` : la nuit, 32 lampes allumées au plus, celles qui comptent là où est l'œil. Une ville peut donc en avoir des milliers. Avec 32 ou moins, rien ne change jamais.
 - `prises.ts` et `Terrain.rayon` ne regardent plus qu'autour de lui, avec les mêmes résultats qu'avant.
 - Les numéros du trait d'encre recommencent après 29 000, l'ombre lointaine suit le perso, et une planche de motifs pleine en ouvre une autre.
-- `tests/grande-ville.ts` bâtit une ville de N × N carrefours. `morceaux.test.ts` et `grande-ville.test.ts` échouent si une image dessine trop, si un trou apparaît en courant, ou si les règles ralentissent avec la taille de la ville.
+- `tests/grande-ville.ts` répète un pâté de maisons du quartier N × N fois. `morceaux.test.ts` et `grande-ville.test.ts` échouent si une image dessine trop, si un trou apparaît en courant, ou si les règles ralentissent avec la taille de la ville.
 
-**Mesuré** sur 81 carrefours (740 m de côté, 2 025 lampes), sans carte graphique : une image de nuit prend environ 280 ms, contre 215 ms pour un seul carrefour avec l'ancien code. Préparer la ville en courant à 35 m/s prend 0,3 ms par image en moyenne, 6 ms au pire. Sur sa machine : jamais essayé.
+**Mesuré** dans le premier quartier : au plus 380 000 triangles et 75 objets par image, pour une limite de 420 000 et 170. Avant lui, sur 81 carrefours (740 m de côté, 2 025 lampes), sans carte graphique : une image de nuit prend environ 280 ms, contre 215 ms pour un seul carrefour avec l'ancien code. Préparer la ville en courant à 35 m/s prend 0,3 ms par image en moyenne, 6 ms au pire. Sur sa machine : jamais essayé.
 
 **Reste à faire avant une ville entière :**
 
-- Les adversaires, les voitures et les passants : un seul croisement vivant (`CROISEMENT`), et chaque mannequin de la ville existe dès le départ.
+- Chaque mannequin de la ville existe dès le départ. Les voitures et les passants, eux, suivent le perso.
 - La brume a une seule hauteur pour toute la ville (`brume`).
 - La liste des éléments se construit d'un coup au départ, silhouettes comprises.
 

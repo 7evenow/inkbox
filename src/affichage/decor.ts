@@ -88,8 +88,10 @@ const BAS: Point = [0, -1, 0]
 /** Un cylindre pas plus gros que ça n'est qu'un fil. */
 const FIL = 0.05
 
-/** Posé au sol, son dessous ne se dessine pas. En l'air, il le faut : sans lui, on verrait à travers en levant les yeux. */
-const seVoitDessous = ({ y }: Element): boolean => y > 0
+/** Le sol le plus bas où l'on marche : celui des voies du métro. */
+const FOND = -7.4
+/** Posé au sol, son dessous ne se dessine pas. En l'air, il le faut : sans lui, on verrait à travers en levant les yeux. Sous terre aussi, pour les plafonds. */
+const seVoitDessous = ({ y }: Element): boolean => y > 0 || (y > FOND && y < -1)
 
 function dessinerBoite(ebauche: Ebauche, element: Extract<Element, { forme: 'boite' }>): void {
   const a = element.largeur / 2
