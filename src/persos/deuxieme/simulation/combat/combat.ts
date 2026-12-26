@@ -7,6 +7,7 @@ import { type Attaque, type Coup, leCoup, LONGUEUR, LOURDS, SEMELLE } from './co
 import { TOUS_LES_CONTRES } from './coups-de-contre'
 import { AU_SOL, LE_TRAVAILLE, VA_LE_CHERCHER } from './coups-en-l-air'
 import { enHaut } from './en-l-air'
+import type { Esquive } from './esquive'
 import type { Garde } from './garde'
 import { pourFinir, selonSaPlace } from './situation'
 
@@ -87,6 +88,8 @@ export class Combat {
   contres: readonly Coup[] = TOUS_LES_CONTRES
   /** Sa garde. Null : elle ne se couvre pas. */
   garde: Garde | null = null
+  /** Son esquive. Null : elle n'esquive pas. */
+  esquive: Esquive | null = null
 
   demanderLaGarde(jeu: Jeu): void {
     this.contrera = vaContrer(jeu, this.depuisLaGarde)
@@ -96,7 +99,7 @@ export class Combat {
     if (jeu.adversaires.menace.attaquant) this.demande = 0
   }
 
-  /** Un coup arrêté ne casse pas son enchaînement. */
+  /** Ni un coup arrêté ni une esquive ne cassent son enchaînement. */
   tenirLaSuite(): void {
     this.depuis = 0
   }
@@ -132,7 +135,7 @@ export class Combat {
     this.tenu = null
     this.depuis = this.depuisTouche = this.depuisLaGarde = Infinity
     this.contrera = this.seCouvre = false
-    this.garde = null
+    this.garde = this.esquive = null
     this.haut = 0
     this.recommencer()
   }

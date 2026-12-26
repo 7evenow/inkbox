@@ -276,6 +276,12 @@ export class Mannequin {
     return this.etat === 'attaque' && this.depuis < this.prepare ? this.prepare - this.depuis : Infinity
   }
 
+  /** Il se prépare à frapper : là où il sera quand son coup portera. */
+  get arrivee(): { x: number; z: number } {
+    const elan = Math.min(ELAN, this.avantLeCoup)
+    return { x: this.x + this.elanX * elan, z: this.z + this.elanZ * elan }
+  }
+
   /** Il se prépare à frapper, pendant ce temps. */
   attaquer(prepare: number): void {
     this.allure = null

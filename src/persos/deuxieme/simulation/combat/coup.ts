@@ -12,7 +12,7 @@ import { attendreLeCoup, choisirLeContre, guetter } from './contre'
 import type { Coup } from './coups'
 import { elancee } from './elance'
 import { descend, rester } from './en-l-air'
-import { esquiver, veutEsquiver } from './esquive'
+import { glisser, veutGlisser } from './esquive'
 import { garde } from './garde'
 import { garderSonElan, surSaLancee } from './lancee'
 import { unAutre } from './situation'
@@ -80,8 +80,8 @@ export const coup: Mouvement = {
       jeu.garderLeSaut()
       return null
     }
-    // Une esquive part toujours, même au milieu d'un coup.
-    if (veutEsquiver(jeu)) return esquiver(jeu)
+    // Personne à éviter : elle quitte quand même son coup, en glissant. Sinon, son esquive passe devant d'elle-même.
+    if (veutGlisser(jeu)) return glisser(jeu)
     if (frappe.attend !== null) return attendreLeCoup(jeu, frappe, dt)
     return frappe.touche ? finirSonGeste(jeu, frappe, dt) : allerFrapper(jeu, frappe, dt)
   },

@@ -23,6 +23,7 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'touché') return evenement.pare ? this.cogner(0.3, true) : this.cogner(evenement.coup.poids * (evenement.leger ? 0.5 : 1))
     if (evenement.nom === 'bloqué') return this.cogner(0.6, true)
     if (evenement.nom === 'contre') return this.cogner(0.95)
+    if (evenement.nom === 'laissée') return this.grande(1.15)
     if (evenement.nom !== 'explosion') return
     const { genre, force } = evenement
     switch (genre) {
@@ -34,6 +35,8 @@ export class BruitsDuDeuxieme extends Bruits {
         return this.grande(0.35 + 0.2 * force)
       case 'bond':
         return this.grande(0.55)
+      case 'esquive':
+        return this.grande(0.3 + 0.4 * force)
       case 'poing':
         return this.grande(0.7)
       case 'jet':
@@ -46,6 +49,7 @@ export class BruitsDuDeuxieme extends Bruits {
       case 'décolle':
         return this.grande(1.05)
       case 'claque':
+      case 'crâne':
       case 'détone':
         this.grande(1.3)
         return this.gronder(1.1, 0.55)

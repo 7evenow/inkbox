@@ -9,12 +9,13 @@ from coups_pieds import coups_de_pied
 from coups_poings import poings
 from coups_situations import situations
 from entre_deux_coups import entre_deux
+from esquives import esquives
 from garde_et_contres import garde_et_contres
 
 
 def clips(corps, seulement=None):
     """`seulement` : pour un essai rapide, le nom de ceux qu'on veut."""
     atelier = Atelier(corps, seulement)
-    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres):
+    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives):
         ranger(atelier)
     return atelier.faits

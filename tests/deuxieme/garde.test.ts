@@ -83,7 +83,7 @@ describe('sa garde', () => {
 
   it.each([
     ['un coup', 'coup', (robot: Robot) => robot.jeu.presser('poings')],
-    ['une esquive', 'glissade', (robot: Robot) => robot.jeu.presser('glisse')],
+    ['une esquive', 'esquive', (robot: Robot) => robot.jeu.presser('glisse')],
     ['son bond vers quelqu’un', 'bond', (robot: Robot) => robot.jeu.presser('propulsion')],
     ['sa charge', 'charge', (robot: Robot) => (robot.jeu.garder('charge', true), robot.jeu.presser('charge'))],
     ['un saut', 'saut lâché', (robot: Robot) => (robot.jeu.presser('saut'), robot.jeu.garder('saut', false))],
@@ -96,7 +96,7 @@ describe('sa garde', () => {
     robot.jouer(0.3)
     robot.jeu.diriger(0, 1)
     demander(robot)
-    expect(robot.jusqua(() => robot.jeu.mouvement === mouvement, 0.4)).toBeLessThan(0.12)
+    expect(robot.jusqua(() => robot.jeu.mouvement === mouvement, 0.4)).toBeLessThan(0.05)
   })
 
   it('garder la touche ne coupe jamais son enchaînement ; appuyer quand un coup arrive, si', () => {

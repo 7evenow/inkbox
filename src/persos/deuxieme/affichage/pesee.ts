@@ -2,20 +2,21 @@ import type { Camera } from '../../../affichage/camera'
 import { lisser, melanger, palier } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 
-/** Celui qu'elle vient de finir, le dernier debout, et celui dont elle arrête le coup : la vitesse du jeu au plus lent, combien de temps il y reste, combien il met à en revenir, en secondes, et de combien la caméra se rapproche, de 0 à 1. */
-const [UN, DERNIER, CONTRE] = [
+/** Celui qu'elle vient de finir, le dernier debout, celui dont elle arrête le coup, et celui qu'elle évite au tout dernier moment : la vitesse du jeu au plus lent, combien de temps il y reste, combien il met à en revenir, en secondes, et de combien la caméra se rapproche, de 0 à 1. */
+const [UN, DERNIER, CONTRE, ESQUIVE] = [
   { lent: 0.4, tient: 0.06, revient: 0.18, pres: 0.6 },
   { lent: 0.32, tient: 0.1, revient: 0.24, pres: 1 },
   { lent: 0.4, tient: 0.03, revient: 0.1, pres: 0.4 },
+  { lent: 0.28, tient: 0.13, revient: 0.14, pres: 0.4 },
 ]
-/** Quand elle l'arrête, tout se fige ce temps-là avant le ralenti, en secondes. */
-const SE_FIGE = 0.1
+/** Quand elle l'arrête, tout se fige ce temps-là avant le ralenti. Quand elle l'évite, elle part d'abord à toute vitesse, ce temps-là : c'est en plein vol qu'on la voit. En secondes. */
+const [SE_FIGE, S_ENVOLE] = [0.1, 0.22]
 /** Elle se rapproche à cette vivacité, et repart à celle-ci. */
 const [VIENT, S_ELOIGNE] = [26, 5.5]
 /** Dès qu'elle repart, le jeu retrouve toute sa vitesse. */
 const REPART: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'explosion', 'glissade', 'retour']
 
-/** Le coup qui finit quelqu'un pèse, et un contre aussi, un peu moins : après l'arrêt du choc, on le voit partir au ralenti, un court instant, et de plus près. Au temps du joueur. */
+/** Le coup qui finit quelqu'un pèse, et un contre aussi, un peu moins, ou une esquive au dernier moment : après l'arrêt du choc, on le voit partir au ralenti, un court instant, et de plus près. Au temps du joueur. */
 export class Pesee {
   private lequel: typeof UN = UN
   /** Temps depuis la fin de l'arrêt : négatif, il dure encore. */
@@ -32,7 +33,11 @@ export class Pesee {
       this.lequel = CONTRE
       this.depuis = -SE_FIGE
       Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
-    } else if (REPART.includes(evenement.nom)) this.depuis = Infinity
+    } else if (evenement.nom === 'esquive' && evenement.parfaite) {
+      this.lequel = ESQUIVE
+      this.depuis = -S_ENVOLE
+      Object.assign(this.ou, { x: evenement.x, y: evenement.y, z: evenement.z })
+    } else if (REPART.includes(evenement.nom) && !(evenement.nom === 'explosion' && evenement.genre === 'esquive')) this.depuis = Infinity
   }
 
   /** Rend la vitesse du jeu, de 0 à 1. */

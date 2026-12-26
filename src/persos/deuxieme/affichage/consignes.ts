@@ -25,8 +25,8 @@ const [VITE, EN_VOL] = [[22, 44], [0.3, 1.3]] as const
 
 /** Quand elle se bat, la caméra recule un peu : on voit autour d'elle. De tant, en mètres. Elle y reste tant qu'elle a les poings levés. */
 const SE_BAT = 0.8
-/** Elle contre : l'image passe à côté de leur ligne, d'au moins cet angle, et on les voit tous les deux. En radians. Elle y va à cette vivacité, et y reste encore ce temps-là, en secondes. */
-const [DE_BIAIS, Y_PASSE, Y_RESTE] = [0.8, 8, 0.4]
+/** Elle contre, l'évite au dernier moment, ou passe derrière lui : l'image va à côté de leur ligne, d'au moins cet angle, et on les voit tous les deux. Pour une autre esquive, de celui-ci. En radians. Elle y va à cette vivacité, et y reste encore ce temps-là, en secondes. */
+const [DE_BIAIS, UN_PEU, Y_PASSE, Y_RESTE] = [0.8, 0.5, 8, 0.4]
 
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
@@ -95,10 +95,10 @@ export class ConsignesDuDeuxieme extends Consignes {
     this.champVite = claque || frappe !== null ? CLAQUE_VITE : VIVACITES.champ
   }
 
-  /** Elle choisit son côté au début du contre, et le garde. Le joueur peut toujours tourner autour. */
-  private passerDeCote({ coup, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
-    const lui = coup?.geste.contre && !coup.touche ? coup.lui : null
-    if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, DE_BIAIS)
+  /** Elle choisit son côté au début, et le garde. Le joueur peut toujours tourner autour. Une esquive de côté se voit déjà : l'image ne bouge pas. */
+  private passerDeCote({ coup, esquive, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
+    const lui = coup?.geste.contre && !coup.touche ? coup.lui : esquive && !esquive.geste.deCote ? esquive.lui : null
+    if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, esquive && !esquive.parfaite && esquive.demiTour === null ? UN_PEU : DE_BIAIS)
     this.aCote = lui ? Y_RESTE : Math.max(0, this.aCote - dt)
     this.deCote = this.aCote > 0 ? this.biais : 0
     this.vaDeCote = this.aCote > 0 ? Y_PASSE : VIVACITES.revient

@@ -2,6 +2,7 @@ import { Vue } from '../../../affichage/vue'
 import { type Bord, chercherUnBord } from '../simulation/bord'
 import { SONNEE } from '../simulation/combat/encaisser'
 import type { Coup } from '../simulation/combat/coups'
+import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
 import type { Jeu } from '../simulation/jeu'
 
@@ -42,6 +43,8 @@ export class VueDuDeuxieme extends Vue {
   /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
   bond: { readonly place: number; readonly aGauche: boolean } | null = null
   sonnee: number | null = null
+  /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
+  esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle se couvre : où en est son pas, de 0 à 1, à quel point elle avance, et le coup qu'elle arrête, de 0 à 1, ou null. Et de quel côté il vient. Null : elle ne se couvre pas. */
   garde: { readonly pas: number; readonly avance: number; readonly choc: number | null; readonly aGauche: boolean } | null = null
   /** Elle se bat, ou vient de le faire : à l'arrêt, elle garde les poings levés. */
@@ -70,7 +73,8 @@ export class VueDuDeuxieme extends Vue {
     this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
     this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
     this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
-    const { garde } = combat
+    const { garde, esquive } = combat
+    this.esquive = esquive && { ...esquive }
     this.garde = garde && { pas: garde.pas, avance: Math.min(1, this.vitesse / AVANCE), choc: garde.depuisLeChoc < ENCAISSE ? garde.depuisLeChoc / ENCAISSE : null, aGauche: garde.aGauche }
     this.enGarde = combat.depuisTouche < EN_GARDE || jeu.adversaires.menace.enCombat(jeu)
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
