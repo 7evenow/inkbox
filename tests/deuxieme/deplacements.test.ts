@@ -24,8 +24,8 @@ describe('la propulsion', () => {
     expect(robot.jeu.mouvement).toBe('propulsion')
     expect(robot.explosions).toEqual(['propulsion'])
     robot.jusqua(() => robot.corps.auSol)
-    expect(robot.corps.z - z).toBeGreaterThan(14)
-    expect(robot.corps.z - z).toBeLessThan(24)
+    expect(robot.corps.z - z).toBeGreaterThan(18)
+    expect(robot.corps.z - z).toBeLessThan(42)
   })
 
   it('change sa route d’un coup en plein vol, même dans l’autre sens', () => {
@@ -33,7 +33,7 @@ describe('la propulsion', () => {
     robot.jouer(0.5)
     robot.jeu.diriger(0, 1)
     robot.propulser()
-    robot.jouer(0.25)
+    robot.jouer(0.5)
     expect(robot.corps.vz).toBeGreaterThan(18)
     robot.jeu.diriger(0, -1)
     robot.propulser()
@@ -52,42 +52,45 @@ describe('la propulsion', () => {
     }
   })
 
-  it('trois au plus sans toucher le sol, puis le sol les rend', () => {
-    const robot = enLAir(60)
-    robot.jouer(0.2)
-    for (let i = 0; i < 5; i++) {
+  const toits = (loin: number, haut: number) =>
+    new Robot({
+      ...terrainVague(
+        { forme: 'boite', x: 0, y: 0, z: 0, largeur: 20, hauteur: 20, profondeur: 80, matiere: 'mur' },
+        { forme: 'boite', x: 0, y: 0, z: 40 + loin + 16, largeur: 20, hauteur: haut, profondeur: 32, matiere: 'mur' },
+      ),
+      depart: { x: 0, y: 20, z: 20, cap: 0 },
+    })
+
+  it('la pose sur le toit qu’il regarde, plus haut comme plus bas, et de l’autre côté de l’avenue', () => {
+    for (const [loin, haut] of [[8, 20], [22, 20], [12, 30], [12, 12]] as const) {
+      const robot = lance(toits(loin, haut))
+      robot.jusqua(() => robot.corps.z > 36)
+      robot.jeu.regarder(0, Math.atan2(haut - 21.5, loin))
       robot.propulser()
-      robot.jouer(0.25)
+      expect(robot.jeu.pouvoirs.atterrissage?.y).toBeCloseTo(haut)
+      robot.jusqua(() => robot.corps.auSol, 4)
+      expect(robot.corps.y).toBeCloseTo(haut)
+      expect(robot.corps.z).toBeLessThan(40 + loin + 4)
+      robot.jouer(0.1)
+      expect(robot.corps.vitesse).toBeGreaterThan(10)
     }
-    expect(robot.explosions).toHaveLength(3)
-    robot.jeu.presser('propulsion')
-    expect(robot.relever().some(({ nom }) => nom === 'à court')).toBe(true)
-    robot.jusqua(() => robot.corps.auSol)
-    robot.jouer(1.5)
-    expect(robot.jeu.pouvoirs.explosions).toBe(3)
   })
 
-  it('traverse l’avenue avec deux propulsions, mais pas avec une seule', () => {
-    const avenue = () =>
-      lance(
-        new Robot({
-          ...terrainVague(
-            { forme: 'boite', x: 0, y: 0, z: 0, largeur: 20, hauteur: 20, profondeur: 80, matiere: 'mur' },
-            { forme: 'boite', x: 0, y: 0, z: 88, largeur: 20, hauteur: 20, profondeur: 32, matiere: 'mur' },
-          ),
-          depart: { x: 0, y: 20, z: 8, cap: 0 },
-        }),
-      )
-    for (const [combien, passe] of [[1, false], [2, true]] as const) {
-      const robot = avenue()
-      robot.jusqua(() => robot.corps.z > 39)
-      for (let i = 0; i < combien; i++) {
-        robot.propulser()
-        robot.jusqua(() => robot.corps.vy < -4)
-      }
-      robot.jouer(1)
-      expect(robot.corps.y >= 19).toBe(passe)
+  it('en l’air, elle peut recommencer, mais elle monte de moins en moins', () => {
+    const robot = enLAir(60)
+    robot.jouer(0.2)
+    const montees: number[] = []
+    for (let i = 0; i < 5; i++) {
+      robot.propulser()
+      montees.push(robot.corps.vy)
+      robot.jouer(0.5)
     }
+    expect(robot.explosions).toHaveLength(5)
+    expect(montees[4]!).toBeLessThan(montees[0]!)
+    expect(montees[4]!).toBeGreaterThan(0)
+    robot.jusqua(() => robot.corps.auSol, 12)
+    robot.jouer(1)
+    expect(robot.jeu.pouvoirs.tirs).toBe(0)
   })
 })
 
@@ -107,8 +110,8 @@ describe('la charge', () => {
     const { z } = robot.corps
     robot.jouer(2, () => vitesses.push(robot.corps.vitesse))
     expect((robot.corps.z - z) / 2).toBeCloseTo(21, -0.5)
-    expect(Math.max(...vitesses) - Math.min(...vitesses)).toBeGreaterThan(2)
-    expect(robot.explosions.filter((genre) => genre === 'charge').length).toBeGreaterThan(8)
+    expect(Math.max(...vitesses) - Math.min(...vitesses)).toBeGreaterThan(1.5)
+    expect(robot.explosions.filter((genre) => genre === 'charge').length).toBeGreaterThan(4)
   })
 
   it('monte une façade par bonds, et s’envole au bout', () => {
@@ -117,6 +120,31 @@ describe('la charge', () => {
     robot.jusqua(() => robot.corps.y > 30, 3)
     expect(robot.explosions).toContain('mur')
     expect(robot.corps.vy).toBeGreaterThan(5)
+  })
+
+  it('pose d’abord un pied sur le mur, puis part vers le haut', () => {
+    const robot = charge(facade())
+    robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 2)
+    const { y } = robot.corps
+    robot.jouer(0.08)
+    expect(robot.jeu.pouvoirs.appui).toBeGreaterThan(0)
+    expect(robot.corps.y).toBeCloseTo(y, 1)
+    robot.jouer(0.2)
+    expect(robot.explosions).toContain('appui')
+    expect(robot.corps.vy).toBeGreaterThan(14)
+  })
+
+  it('un store au-dessus d’elle ne l’arrête pas', () => {
+    const robot = charge(
+      new Robot(
+        terrainVague(
+          { forme: 'boite', x: 0, y: 0, z: 12, largeur: 60, hauteur: 30, profondeur: 8, matiere: 'mur' },
+          { forme: 'boite', x: 0, y: 3, z: 7.2, largeur: 12, hauteur: 0.4, profondeur: 1.6, matiere: 'mur' },
+        ),
+      ),
+    )
+    robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 2)
+    robot.jusqua(() => robot.corps.y > 25, 3)
   })
 
   it('lâchée, elle se remet à courir', () => {
@@ -163,8 +191,8 @@ describe('le super saut', () => {
     robot.pas()
     expect(robot.explosions).toEqual(['super saut'])
     const sommet = sommetDe(robot)
-    expect(sommet).toBeGreaterThan(8)
-    expect(sommet).toBeLessThan(13)
+    expect(sommet).toBeGreaterThan(16)
+    expect(sommet).toBeLessThan(23)
   })
 
   it('se charge en courant, et même en charge, sans la ralentir', () => {

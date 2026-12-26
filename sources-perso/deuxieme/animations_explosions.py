@@ -67,35 +67,28 @@ def clips():
         (.86, pose(LIBRE, bassin=[12, 0, 6], dos=[8], torse=[8, 0, 6], tete=[0, 0, -6], brasG=[18, 26, 0], brasD=[-20, 24, 0], coude=58, poing=.4, cuisseG=[-82, 8, 0], genouG=92, piedG=[12], cuisseD=[-10, 8, 0], genouD=60, piedD=[34])),
         (1, RETOMBE)], vent=3)
 
-    # La charge : un bond par explosion. 0 la paume gauche explose derrière elle, le genou droit part devant ; .25 le bond ; .5 l'autre côté.
-    def bond(a, b, sens):
-        """`a` : la main qui explose et la jambe qui pousse. `b` : l'autre côté."""
-        buste = dict(LIBRE, tete=[-40, 0, 0], poing=0)
-        coup = pose(buste, depl=[0, 0, -40], bassin=[42, 0, -10 * sens], dos=[-4, 0, 4 * sens], torse=[-2, 0, 26 * sens], tete=[-38, 0, -20 * sens],
-                    **{f"bras{a}": [70, 22, 0], f"coude{a}": 2, f"main{a}": [-76, 0, 0], f"epaule{a}": [-24, 4], f"bras{b}": [-34, 12, 16], f"coude{b}": 96, f"poing{b}": .75,
-                       f"cuisse{a}": [34, 5, 0], f"genou{a}": 16, f"pied{a}": [54], f"cuisse{b}": [-104, 6, 0], f"genou{b}": 104, f"pied{b}": [12]})
-        file = pose(buste, depl=[0, 0, 60], bassin=[44, 0, -2 * sens], dos=[0], torse=[2, 0, 10 * sens], tete=[-42, 0, -8 * sens],
-                    **{f"bras{a}": [46, 24, 0], f"coude{a}": 34, f"main{a}": [-46, 0, 0], f"poing{a}": .1, f"bras{b}": [-4, 18, 8], f"coude{b}": 84, f"poing{b}": .4,
-                       f"cuisse{a}": [8, 6, 0], f"genou{a}": 78, f"pied{a}": [48], f"cuisse{b}": [-86, 6, 0], f"genou{b}": 70, f"pied{b}": [4]})
-        arrive = pose(buste, depl=[0, 0, -20], bassin=[44, 0, 8 * sens], dos=[4, 0, -4 * sens], torse=[4, 0, -14 * sens], tete=[-44, 0, 10 * sens],
-                      **{f"bras{a}": [6, 20, 6], f"coude{a}": 80, f"main{a}": [-10, 0, 0], f"poing{a}": .5, f"bras{b}": [34, 22, 0], f"coude{b}": 60, f"main{b}": [-50, 0, 0],
-                         f"cuisse{a}": [-46, 6, 0], f"genou{a}": 112, f"pied{a}": [30], f"cuisse{b}": [-38, 5, 0], f"genou{b}": 22, f"pied{b}": [6]})
-        return coup, file, arrive
-    g, d = bond("G", "D", 1), bond("D", "G", -1)
-    ajout("Charge", .54, [(0, g[0]), (.2, g[1]), (.4, g[2]), (.5, d[0]), (.7, d[1]), (.9, d[2])], boucle=True, vent=14, tendu=True)
+    # La charge : couchée au ras du sol, les deux bras tendus derrière elle, les genoux repliés. Ses jambes ne courent pas. 0 ses deux paumes explosent, tout son corps s'étire ; .3 elle se reprend.
+    file = dict(LIBRE, bassin=[78, 0, 0], dos=[-4], torse=[-6, 0, 0], tete=[-62, 0, 0], poing=0, epaule=[-24, 6],
+                cuisseG=[-92, 7, 0], genouG=112, piedG=[34], cuisseD=[-46, 7, 0], genouD=88, piedD=[46])
+    ajout("Charge", .36, [
+        (0, pose(file, depl=[0, 0, -220], bras=[36, 13, 0], coude=2, main=[-78, 0, 0])),
+        (.16, pose(file, depl=[0, 0, -195], bassin=[82, 0, 0], tete=[-66, 0, 0], bras=[44, 16, 0], coude=6, main=[-70, 0, 0], cuisseG=[-84, 7, 0], cuisseD=[-34, 7, 0], genouD=78)),
+        (.55, pose(file, depl=[0, 0, -210], bras=[34, 17, 0], coude=14, main=[-62, 0, 0])),
+        (.85, pose(file, depl=[0, 0, -225], bassin=[76, 0, 0], bras=[30, 15, 0], coude=16, main=[-66, 0, 0]))], boucle=True, vent=16, tendu=True)
 
-    # Sur un mur, face à lui : une main explose vers le bas, le genou d'en face monte, l'autre main touche le mur au-dessus d'elle.
-    def appui(a, b, sens):
-        corps = dict(LIBRE, poing=0)
-        coup = pose(corps, depl=[0, 0, 0], bassin=[10, 0, 8 * sens], dos=[-6], torse=[-10, 0, 14 * sens], tete=[-36, 0, -10 * sens],
-                    **{f"bras{a}": [24, 18, 0], f"coude{a}": 2, f"main{a}": [-78, 0, 0], f"epaule{a}": [0, -12], f"bras{b}": [-142, 14, 0], f"coude{b}": 34, f"main{b}": [-30, 0, 0], f"epaule{b}": [0, 14],
-                       f"cuisse{a}": [10, 8, 0], f"genou{a}": 14, f"pied{a}": [46], f"cuisse{b}": [-104, 16, 0], f"genou{b}": 112, f"pied{b}": [6]})
-        passe = pose(corps, depl=[0, 0, 0], bassin=[14], dos=[4], torse=[2], tete=[-36],
-                     **{f"bras{a}": [-40, 22, 0], f"coude{a}": 90, f"main{a}": [-30, 0, 0], f"bras{b}": [-74, 20, 0], f"coude{b}": 84, f"main{b}": [-30, 0, 0],
-                        f"cuisse{a}": [-52, 14, 0], f"genou{a}": 96, f"pied{a}": [24], f"cuisse{b}": [-66, 12, 0], f"genou{b}": 74, f"pied{b}": [14]})
-        return coup, passe
-    g, d = appui("G", "D", 1), appui("D", "G", -1)
-    ajout("Charge murale", .54, [(0, g[0]), (.16, pose(g[0], depl=[0, 0, 20])), (.36, g[1]), (.5, d[0]), (.66, pose(d[0], depl=[0, 0, 20])), (.86, d[1])], boucle=True, vent=2, tendu=True)
+    # Elle arrive face à un mur : un pied s'y pose à plat, ses genoux encaissent, son regard est déjà en haut, et ses paumes s'arment sous elle.
+    cale = dict(LIBRE, poing=0, piedG=[-34], cuisseD=[-34, 8, 0], genouD=92, piedD=[36])
+    ajout("Pied au mur", .3, [
+        (0, pose(cale, depl=[0, 0, -40], bassin=[8, 0, 6], dos=[4], torse=[2], tete=[-20], bras=[46, 18, 0], coude=14, main=[-60, 0, 0], cuisseG=[-98, 5, 0], genouG=44)),
+        (.5, pose(cale, depl=[0, 0, -90], bassin=[-8, 0, 4], dos=[14], torse=[12], tete=[-50], bras=[34, 20, 0], coude=40, main=[-56, 0, 0], cuisseG=[-104, 5, 0], genouG=78)),
+        (1, pose(cale, depl=[0, 0, -60], bassin=[-12, 0, 4], dos=[10], torse=[6], tete=[-54], bras=[22, 18, 0], coude=24, main=[-70, 0, 0], cuisseG=[-100, 5, 0], genouG=66))], vent=3)
+
+    # Droit vers le haut d'un mur : toute droite, les bras tendus vers le bas, les genoux repliés.
+    monte = dict(LIBRE, bassin=[4, 0, 0], dos=[-8], torse=[-12, 0, 0], tete=[-34, 0, 0], poing=0, epaule=[0, -10], cuisseG=[-62, 8, 0], genouG=106, piedG=[36], cuisseD=[-16, 7, 0], genouD=72, piedD=[50])
+    ajout("Charge murale", .36, [
+        (0, pose(monte, bras=[14, 14, 0], coude=2, main=[-80, 0, 0])),
+        (.16, pose(monte, depl=[0, 0, 25], bassin=[0, 0, 0], bras=[20, 17, 0], coude=6, main=[-72, 0, 0], cuisseG=[-50, 8, 0], cuisseD=[-6, 7, 0], genouD=60)),
+        (.6, pose(monte, bras=[14, 18, 0], coude=16, main=[-64, 0, 0]))], boucle=True, vent=2, tendu=True)
 
     # Le vol : debout sur ses deux explosions, les paumes vers le bas, un genou monté. Chaque main donne un coup à son tour, et tout son corps le sent.
     vole = dict(LIBRE, dos=[-2], tete=[-22, 0, 0], poing=0, cuisseG=[-74, 8, 0], genouG=94, piedG=[28], cuisseD=[-6, 7, 0], genouD=40, piedD=[48])

@@ -4,6 +4,7 @@ import { RAYON } from '../../../simulation/corps'
 import { pousseVers, vaVers } from '../../../simulation/mouvements/au-mur'
 import { pivoter, routeVoulue, suivreLeSol } from '../../../simulation/mouvements/au-sol'
 import type { Mur } from '../../../simulation/terrain'
+import { contourner, suivreLeDetour } from './detour'
 import type { Jeu, Mouvement } from './jeu'
 
 /** Pour repartir dans l'autre sens, elle freine d'un coup, au-delà de cet angle, en degrés. En m/s². */
@@ -29,7 +30,10 @@ const RESTE = 11
 /** À moins de ça, un plafond l'arrête. Elle se décolle alors, et ne revient qu'après ce temps. */
 const [ARRETE, REVIENT] = [0.5, 0.3]
 
-/** Maj gardé, au sol : une explosion après l'autre la jette en avant. Elle ne coule pas, elle cogne. */
+/** Elle arrive face au mur au moins à cette vitesse, en m/s, et à cet angle près : un pied s'y pose. Le long du mur, jamais. */
+const [VITE, DE_FACE] = [7, enRadians(50)]
+
+/** Maj gardé, au sol : ses explosions la portent juste au-dessus de lui, les bras en arrière. */
 export const charge: Mouvement = {
   nom: 'charge',
 
@@ -65,7 +69,7 @@ export const charge: Mouvement = {
   },
 }
 
-/** Maj gardé, contre un mur : elle y monte par bonds, une explosion à chaque appui, dans tous les sens. Au bout, elle s'envole. */
+/** Maj gardé, contre un mur : un pied s'y pose, et elle repart vers le haut, ou dans tous les sens. Au bout, elle s'envole. */
 export const chargeMurale: Mouvement = {
   nom: 'charge murale',
   tient: true,
@@ -75,7 +79,7 @@ export const chargeMurale: Mouvement = {
   peutCommencer: (jeu) => murACharger(jeu) !== null,
 
   commencer(jeu) {
-    const { corps, pouvoirs } = jeu
+    const { appui, corps, pouvoirs } = jeu
     const mur = murACharger(jeu)!
     // Ce qui allait vers le mur part vers le haut : elle ne perd rien de sa vitesse.
     const leLong = corps.vx * mur.z - corps.vz * mur.x
@@ -84,7 +88,9 @@ export const chargeMurale: Mouvement = {
     if (corps.auSol) corps.quitterLeSol()
     jeu.murCouru = jeu.murGrimpe = null
     pouvoirs.sansDirection = 0
+    pouvoirs.detour = null
     pouvoirs.depuisBouffee = Infinity
+    pouvoirs.appui = versLui > VITE && Math.abs(appui.angle) < DE_FACE ? pouvoirs.reglages.charge.appui : 0
   },
 
   avancer(jeu, dt) {
@@ -95,6 +101,25 @@ export const chargeMurale: Mouvement = {
     if (pouvoirs.sansDirection > SURSIS) {
       jeu.verrouiller(REVIENT, REVIENT)
       return decoller(jeu)
+    }
+
+    if (pouvoirs.detour) {
+      if (!suivreLeDetour(jeu, pouvoirs.detour, dt)) return null
+      pouvoirs.detour = null
+      corps.vy = appui.allure
+    }
+
+    // Un pied sur le mur, elle se ramasse un instant. Toute sa vitesse repart ensuite vers le haut.
+    if (pouvoirs.appui > 0) {
+      pouvoirs.appui -= dt
+      corps.vx = -appui.nx * PLAQUAGE
+      corps.vz = -appui.nz * PLAQUAGE
+      corps.vy = 0
+      corps.voler(terrain, 0, Infinity, dt)
+      jeu.tournerVers(-appui.nx, -appui.nz, dt)
+      if (pouvoirs.appui > 0) return null
+      pouvoirs.depuisBouffee = 0
+      jeu.signaler({ nom: 'explosion', genre: 'appui', dx: 0, dy: 1, dz: 0, main: 0, force: 0.8, tour: 0 })
     }
 
     // Vers le mur, elle monte. À l'opposé, elle descend. De côté, elle file le long.
@@ -119,8 +144,17 @@ export const chargeMurale: Mouvement = {
     corps.vy = monte
     const { x, z } = corps
     if (corps.voler(terrain, 0, Infinity, dt) !== null) return toucherLeSol(jeu, leLong, -monte)
-    // Un plafond, ou un toit qui avance trop.
+    // Un plafond, ou un toit qui avance trop. Un store, une corniche : une explosion l'en écarte, et elle repasse par-dessus.
     const arrete = monte > ARRETE && corps.vy < ARRETE
+    if (arrete && ordres.force > 0 && Math.cos(appui.angle) > 0.6) {
+      pouvoirs.detour = contourner(jeu)
+      if (pouvoirs.detour) {
+        appui.angle = 0
+        appui.allure = Math.max(monte, ELAN_MIN)
+        jeu.signaler({ nom: 'explosion', genre: 'appui', dx: nx * 0.8, dy: 0.6, dz: nz * 0.8, main: 0, force: 0.8, tour: 0 })
+        return null
+      }
+    }
     if (arrete) appui.allure = Math.abs(leLong)
     pouvoirs.sansDirection = ordres.force > 0 && !(arrete && appui.allure < 1) ? 0 : pouvoirs.sansDirection + dt
 

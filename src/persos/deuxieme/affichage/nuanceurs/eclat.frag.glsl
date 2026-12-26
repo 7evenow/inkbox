@@ -1,8 +1,10 @@
 
+const vec3 TONS[4] = vec3[4](vec3(.86, .17, .05), vec3(1., .47, .05), vec3(1., .84, .22), vec3(1., .99, .92));
+// La nuit, il brille, sans que ses couleurs se noient dans le blanc.
+const float BRILLE[4] = float[4](.6, .4, .35, .7);
+
 void main() {
   int la = dessiner();
   if (la == 0) discard;
-  vec3 coeur = vEtat.z > 1.5 ? vec3(1., .9, .5) : vec3(1., .99, .93);
-  vec3 bord = vEtat.z > 1.5 && vEtat.x > .5 ? vec3(1., .42, .06) : vec3(1., .74, .16);
-  couleur = vec4(la == 2 ? coeur : bord, la == 2 ? .15 : .5);
+  couleur = vec4(TONS[la - 1], 1. - BRILLE[la - 1]);
 }

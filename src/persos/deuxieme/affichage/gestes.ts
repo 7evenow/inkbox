@@ -2,13 +2,13 @@ import * as THREE from 'three'
 import { Calque, cote } from '../../../affichage/animations'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
-import { lisser, palier } from '../../../commun/maths'
+import { angleCourt, borner, lisser, palier } from '../../../commun/maths'
 import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import type { VueDuDeuxieme } from './vue'
 
 const VOLTE = 'Volte'
-const SIENNES = ['Propulsion avant', 'Propulsion haut', 'Propulsion bas', VOLTE, cote(VOLTE, true), 'Fusee', 'Charge', 'Charge murale', 'Vol']
+const SIENNES = ['Propulsion avant', 'Propulsion haut', 'Propulsion bas', VOLTE, cote(VOLTE, true), 'Fusee', 'Charge', 'Pied au mur', 'Charge murale', 'Vol']
 /** Au-delà de cet angle, en radians, changer de route se voit : elle se déroule vers la nouvelle. */
 const CHANGE_DE_ROUTE = 0.9
 /** Au-delà de cette pente, elle part vers le haut ou vers le bas plutôt que devant. */
@@ -19,11 +19,16 @@ const CLAQUE = 0.05
 const VA_TOUCHER = 0.14
 /** Les mouvements où son geste d'explosion continue. */
 const EN_L_AIR = ['propulsion', 'super saut', 'envol', 'chute']
-/** Face au mur, elle s'en écarte un peu : ses genoux ont besoin de place. Le long, elle penche vers le vide, en radians. */
-const [ECART, PENCHE] = [0.2, 0.55]
+/** Face au mur, elle s'en écarte un peu : ses genoux ont besoin de place. Plus encore quand elle y pose le pied. Le long, elle penche vers le vide, en radians. */
+const [ECART, ECART_DU_PIED, PENCHE] = [0.2, 0.32, 0.55]
+/** En charge, elle se couche dans les virages : tant par radian par seconde, et au plus tant, en radians. */
+const [SE_COUCHE, COUCHEE] = [0.13, 0.5]
 /** En vol, elle se penche vers là où elle va : tant par m/s, et au plus tant, en radians. */
 const [EN_AVANT, AU_PLUS] = [0.042, 0.55]
 const DU_BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)/
+
+/** Elle monte ou descend, face au mur. Sinon, elle file le long. */
+const faceAuMur = ({ appui }: VueDuDeuxieme): boolean => Math.abs(Math.cos(appui.angle)) > 0.6
 
 /** Ses gestes : ceux de tout le monde, et ceux où ses explosions la poussent. */
 export class GestesDuDeuxieme extends Gestes {
@@ -31,9 +36,10 @@ export class GestesDuDeuxieme extends Gestes {
   /** Le geste de sa dernière explosion, et depuis quand elle le fait. */
   private elan: { nom: string; age: number } | null = null
   private arme = 0
-  /** De 0 à 1 : elle est contre un mur, face à lui. De -1 à 1 : elle le longe, et penche de l'autre côté. */
+  /** De combien elle s'écarte du mur, en mètres, et de combien elle se couche sur le côté, en radians. */
   private face = 0
   private roule = 0
+  private capAvant = 0
   private penche = 0
 
   constructor(perso: Perso) {
@@ -56,7 +62,7 @@ export class GestesDuDeuxieme extends Gestes {
       else if (Math.abs(tour) > CHANGE_DE_ROUTE) this.prendre(cote(VOLTE, tour > 0))
       else this.prendre('Propulsion avant')
       this.vitesseTasse -= 2.2
-    } else if (genre === 'charge' || genre === 'départ') this.vitesseTasse -= 0.7
+    } else if (genre === 'départ') this.vitesseTasse -= 0.7
   }
 
   private prendre(nom: string): void {
@@ -76,15 +82,11 @@ export class GestesDuDeuxieme extends Gestes {
       }
       this.elan = null
     }
-    if (mouvement === 'charge') this.bondir('Charge', vue)
-    else if (mouvement === 'charge murale') this.bondir(Math.abs(Math.cos(vue.appui.angle)) > 0.6 ? 'Charge murale' : 'Charge', vue)
+    if (vue.appuyee !== null) this.faire('Pied au mur', vue.appuyee)
+    else if (mouvement === 'charge') this.faire('Charge', vue.bouffee % 1)
+    else if (mouvement === 'charge murale') this.faire(faceAuMur(vue) ? 'Charge murale' : 'Charge', vue.bouffee % 1)
     else if (mouvement === 'vol') this.tenir('Vol', 0.6, dt)
     else super.choisir(vue, reglages, dt)
-  }
-
-  /** Un bond par explosion : l'image ne se décale jamais de ce qu'on entend. */
-  private bondir(nom: string, { bouffee, main }: VueDuDeuxieme): void {
-    this.faire(nom, ((main === 1 ? 0 : 0.5) + bouffee * 0.5) % 1)
   }
 
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
@@ -107,19 +109,21 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   protected override basculer(vue: VueDuDeuxieme, dt: number): void {
-    const { nx, nz, angle } = vue.appui
+    const { nx, nz } = vue.appui
     const auMur = vue.mouvement === 'charge murale'
-    const versLui = Math.abs(Math.cos(angle)) > 0.6
-    this.face = lisser(this.face, auMur && versLui ? 1 : 0, 14, dt)
+    this.face = lisser(this.face, vue.appuyee !== null ? ECART_DU_PIED : auMur && faceAuMur(vue) ? ECART : 0, 20, dt)
     const deQuelCote = Math.sign(nx * Math.cos(vue.cap) - nz * Math.sin(vue.cap))
-    this.roule = lisser(this.roule, auMur && !versLui ? deQuelCote : 0, 14, dt)
+    const tourne = dt > 0 ? angleCourt(vue.cap - this.capAvant) / dt : 0
+    this.capAvant = vue.cap
+    const vire = vue.mouvement === 'charge' ? -borner(tourne * SE_COUCHE, -COUCHEE, COUCHEE) : 0
+    this.roule = lisser(this.roule, auMur && !faceAuMur(vue) ? -PENCHE * deQuelCote : vire, 11, dt)
     this.penche = lisser(this.penche, vue.mouvement === 'vol' ? Math.min(AU_PLUS, vue.vitesse * EN_AVANT) : 0, 7, dt)
     super.basculer(vue, dt)
-    this.bascule.position.z -= ECART * this.face
+    this.bascule.position.z -= this.face
   }
 
   protected override coucher(tour: THREE.Quaternion): void {
-    if (Math.abs(this.roule) > 1e-3) tour.multiply(TOUR.setFromAxisAngle(DEVANT, -PENCHE * this.roule))
+    if (Math.abs(this.roule) > 1e-3) tour.multiply(TOUR.setFromAxisAngle(DEVANT, this.roule))
     if (this.penche > 1e-3) tour.multiply(TOUR.setFromAxisAngle(COTE, this.penche))
   }
 }
