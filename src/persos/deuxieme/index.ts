@@ -1,10 +1,19 @@
 import type { FicheDePerso } from '../contrat'
 import { PresenceDuDeuxieme } from './affichage/presence'
+import { HudDuDeuxieme } from './interface/hud'
+import { FICHES_DU_DEUXIEME } from './reglages'
+import { Deuxieme } from './simulation/deuxieme'
+import type { Jeu } from './simulation/jeu'
 import { TEINTES } from './teintes'
+import { TOUCHES } from './touches'
 
-/** Le deuxième perso. Elle n'a encore que la base : ni pouvoir, ni arme, ni touche, ni son, ni HUD à elle. */
-export const deuxieme: FicheDePerso = {
+/** Le deuxième perso : les explosions. Pour l'instant, celles qui la déplacent : la propulsion, la charge, le vol et le super saut. */
+export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DEUXIEME> = {
   nom: 'Le nouveau',
   apparence: { modele: () => import('./deuxieme.glb?inline'), teintes: TEINTES, trait: 'sur sombre' },
+  reglages: FICHES_DU_DEUXIEME,
+  touches: TOUCHES,
+  pouvoirs: (reglages) => new Deuxieme(reglages),
   presence: (outils) => new PresenceDuDeuxieme(outils),
+  hud: (presence, racine) => new HudDuDeuxieme(presence, racine),
 }

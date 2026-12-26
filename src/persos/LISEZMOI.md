@@ -138,7 +138,7 @@ function lesSiennes({ moule, loge, son }: Outils<Jeu>) {
 
 Elle reçoit `entrer` une fois, à son arrivée. Puis la partie l'appelle toujours dans cet ordre, à chaque image : `rythme` (son ralenti), `reagir` par événement, `bouger` (avec `preparer` juste avant la pose), `suivre` (les effets), `filmer`. Glisser le sien avant ou après `super`.
 
-- **Un effet** : une classe qui reçoit la `loge` et y pose ses formes (`FormeVive`, `Ruban`, ou `loge.ajouter()`), avec `partir` et `avancer(dt)`. Jamais `scene.add` : ce qui n'est pas dans la loge resterait à l'image après lui.
+- **Un effet** : une classe qui reçoit la `loge` et y pose ses formes (`FormeVive`, `Ruban`, ou `loge.ajouter()`), avec `partir` et `avancer(dt)`. Jamais `scene.add` : ce qui n'est pas dans la loge resterait à l'image après lui. S'il doit éclairer la rue autour de lui, une explosion par exemple : `loge.luire()` à chaque image, de jour comme de nuit.
 - **Une animation à lui** : dans son `.glb`. Donner son nom au constructeur de `Gestes` (`super(corps, ['Sa pose'])`), puis `this.faire('Sa pose', place)` dans `choisir`. Sans animation à lui, il peut se servir de toutes celles de la base.
 - **S'agripper à sa façon** : étendre `GestesDeParkour`, et le donner en troisième à `Gestes`.
 - **Un choix dans le panneau** (une tenue) : `choix` dans sa présence. Avec `action`, une de ses touches le change aussi.

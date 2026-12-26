@@ -4,6 +4,7 @@ import type { Reglages } from '../reglages'
 import type { Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
 import { construireDecor, construireGrillage } from './decor'
+import { DEFINES_DES_ECLATS, Eclats } from './eclats'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
 import CIEL from './nuanceurs/ciel.frag.glsl?raw'
@@ -12,6 +13,7 @@ import DECOR_ENCRE from './nuanceurs/decor-encre.frag.glsl?raw'
 import DECOR from './nuanceurs/decor.frag.glsl?raw'
 import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
 import ECLAIR from './nuanceurs/eclair.glsl?raw'
+import ECLATS from './nuanceurs/eclats.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
@@ -102,6 +104,8 @@ export class Rendu {
   private readonly traitDeNuit: THREE.ShaderMaterial | null
   private readonly feuilleDuTrait: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
   private tempsVu = 0
+  /** Les lumières brèves des effets, à l'instant de l'image. */
+  readonly eclats = new Eclats()
 
   constructor(
     toile: HTMLCanvasElement,
@@ -149,7 +153,7 @@ export class Rendu {
     const pixel = { uPixel: { value: this.pixel } }
     this.trait = materiau(
       PLEIN_ECRAN,
-      [HASARD, ECLAIR, COMPOSITION],
+      [HASARD, ECLAIR, ECLATS, COMPOSITION],
       {
         ...pixel,
         ...air,
@@ -165,11 +169,13 @@ export class Rendu {
         uBrume: { value: new THREE.Vector2(ville.brume, ville.brume - EPAISSEUR_DE_LA_BRUME) },
         uHauteur: { value: 0 },
         uEclair: { value: new THREE.Vector4() },
+        ...this.eclats.uniformes,
       },
       A_PLAT,
     )
+    Object.assign(this.trait.defines, DEFINES_DES_ECLATS)
     const { uEncre, uProfondeur, uPlans, uVersMonde } = this.trait.uniforms as Record<'uEncre' | 'uProfondeur' | 'uPlans' | 'uVersMonde', THREE.IUniform>
-    this.nuit = ville.lampes?.length ? new Nuit(ville.lampes, { uCouleur: { value: this.couleur.texture }, uEncre, uProfondeur, uPlans, uVersMonde }) : null
+    this.nuit = ville.lampes?.length ? new Nuit(ville.lampes, { uCouleur: { value: this.couleur.texture }, uEncre, uProfondeur, uPlans, uVersMonde, ...this.eclats.uniformes }) : null
     this.traitDeNuit = this.nuit && materiau(
       PLEIN_ECRAN,
       [HASARD, LAMPES, ECLAIR, COMPOSITION.replace('//MOUILLE', MOUILLE)],
@@ -210,8 +216,8 @@ export class Rendu {
 
   /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
   ouvrir(): Loge {
-    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor } = this
-    return new Loge({ image, encre, ombre, lumiere, decor, rendre: (materiau) => this.rendre(materiau) })
+    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor, eclats } = this
+    return new Loge({ image, encre, ombre, lumiere, decor, eclats, rendre: (materiau) => this.rendre(materiau) })
   }
 
   /**
@@ -253,6 +259,7 @@ export class Rendu {
     this.ambiance.avancer(place, reglages, Math.max(0, temps - this.tempsVu))
     this.tempsVu = temps
     const nuit = this.nuit ? this.ambiance.nuit : 0
+    this.eclats.placer(OEIL.setFromMatrixPosition(oeil.matrixWorld))
     lumiere.uNuit!.value = nuit
 
     this.eclairer(dessin.soleil, dessin.hauteurSoleil, place)
@@ -344,6 +351,7 @@ export class Rendu {
 }
 
 const CENTRE_PERSO = new THREE.Vector3()
+const OEIL = new THREE.Vector3()
 const SOLEIL_AVANT = new THREE.Vector3()
 
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }

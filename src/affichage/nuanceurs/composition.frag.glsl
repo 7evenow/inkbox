@@ -71,6 +71,20 @@ void main() {
   teinte = developper(teinte);
   air = mix(uAir, developper(uAirNuit), uNuit);
 #endif
+#ifndef NUIT
+  // La nuit, elles sont déjà dans l'éclairage.
+  if (uAllumes > 0) {
+    vec4 fond = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
+    vec3 rayon = fond.xyz / fond.w * (distanceDe(d) / uPlans.y);
+    float mat = clamp(textureLod(uCouleur, vEcran, 0.).a, 0., 1.);
+    vec3 feu = d < 1. ? feuSur(rayon, normale(ici.xy)) * mat : vec3(0.);
+    float fort = max(feu.r, max(feu.g, feu.b));
+    // En plein jour, une lumière teinte plus qu'elle n'éclaire.
+    if (fort > 0.) teinte = mix(teinte, min(vec3(1.), (teinte * (.75 + .5 * feu / fort) + .2) * feu / fort), min(1., fort) * .72);
+    vec3 lueur = feuDansLAir(normalize(rayon), length(rayon)) * .38 * mat;
+    teinte = 1. - (1. - teinte) * (1. - clamp(lueur, 0., 1.));
+  }
+#endif
   teinte = mix(teinte, air, brume(distanceDe(d)));
   teinte *= 1. + (hacher(gl_FragCoord.xy) - .5) * .03 * uGrain;
   vec3 n = normale(ici.xy);

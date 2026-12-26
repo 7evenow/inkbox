@@ -1,4 +1,4 @@
-"""Construit le deuxième perso : ses pièces, posées sur le squelette commun. Elle n'a pas encore d'animations à elle : elle joue celles que tous partagent.
+"""Construit le deuxième perso : ses pièces, posées sur le squelette commun, et les animations qui ne sont qu'à elle. Pour le reste, elle joue celles que tous partagent.
 
 Usage : python construire_deuxieme.py DOSSIER_DE_SORTIE     (mêmes modules que construire_perso.py)
 Puis : npm run alleger-perso -- DOSSIER_DE_SORTIE/deuxieme.glb src/persos/deuxieme/deuxieme.glb
@@ -10,6 +10,9 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI), str(ICI.parent)]
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+import animations  # noqa: E402
+import animations_explosions  # noqa: E402
 import construire_perso as commun  # noqa: E402
 import souplesse  # noqa: E402
 
@@ -25,11 +28,24 @@ def piece(nom, p, matiere, poids, formes="", dessin=False, **reglages):
     PIECES.append(dict(nom=nom, piece=p, matiere=matiere, poids=poids, formes=formes, dessin=dessin, **reglages))
 
 
+def corps_anime():
+    """Squelette de calcul des animations, avec un échantillon de sa surface pour trouver le point le plus bas."""
+    v = lambda q: np.array([q[0] - commun.CX, commun.CD - q[1], commun.SOL - q[2]], float)
+    pts, poids = [], {k: [] for k in commun.OS}
+    for px, _, w in commun.FAITS.values():
+        pts.append(np.stack([px[:, 0] - commun.CX, commun.CD - px[:, 1], commun.SOL - px[:, 2]], 1)[::9])
+        for k in commun.OS:
+            poids[k].append(w[k][::9] if k in w else np.zeros(len(pts[-1])))
+    poids = {k: np.concatenate(x) for k, x in poids.items()}
+    return animations.Corps({k: (p, v(a), v(b)) for k, (p, a, b) in commun.OS.items()}, np.concatenate(pts), {k: x for k, x in poids.items() if x.any()})
+
+
 def construire(sortie):
     from importlib import import_module
     for module in os.environ.get("MODULES", "tete,cheveux,veste,bas").split(","):       # pour un essai rapide : MODULES=tete,cheveux
         import_module(module).tout(piece)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = animations.IPS
     commun.COULEURS = COULEURS
     commun.OS = {nom: os_ for nom, os_ in commun.OS.items() if not nom.startswith(("crin_", "aile", "meche"))} | souplesse.OS
     commun.SUPPORTS = souplesse.SUPPORTS
@@ -47,8 +63,11 @@ def construire(sortie):
         total += n
         print(f"{o.name:30s} {n:6d}")
     print("TOTAL", total, "OS", len(commun.OS), "PIECES", len(obs))
+    # Ses mèches et ses étoffes vivent dans le jeu (affichage/souplesse.ts) : aucune animation ne les tient.
+    commun.animer(arm, corps_anime(), animations_explosions.clips(), tuple(souplesse.OS))
     sortie.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True,
+                              export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(sortie / "deuxieme.blend"), compress=True)
 
