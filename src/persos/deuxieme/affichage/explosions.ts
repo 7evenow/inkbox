@@ -5,6 +5,7 @@ import type { Perso } from '../../../affichage/perso'
 import { hasard, lisser, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
+import { mainsQuiPoussent } from './bras'
 import type { Filee } from './filee'
 import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE } from './gerbes'
 import { Paumes } from './paumes'
@@ -25,6 +26,10 @@ const CREPITE = 0.06
 const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.6 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
 const [CENTRE, DERRIERE] = [0.8, 0.55]
+/** Une seule main pousse : l'explosion naît à cette distance d'elle. */
+const DEVANT_SA_MAIN = 0.4
+/** Pour la lancer, une main claque, puis l'autre ce temps-là après, en secondes. */
+const BAM_BAM = 0.045
 const BAS = new THREE.Vector3(0, -1, 0)
 
 interface Lueur {
@@ -44,6 +49,9 @@ export class Explosions {
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private tenue = false
+  /** La main qui a claqué la première, et l'autre, qui suit juste après. */
+  private main = 1
+  private seconde: { main: number; dans: number; souffle: THREE.Vector3 } | null = null
   private crepite = 0
   private lueurDesMains = 0
   private temps = 0
@@ -64,11 +72,13 @@ export class Explosions {
       this.sillage.oublier()
       this.attente.length = this.lueurs.length = 0
       this.crepite = this.lueurDesMains = 0
+      this.seconde = null
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
     if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
+    else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
     else if (['départ', 'frein', 'appui'].includes(evenement.genre)) camera.secouer(0.35)
   }
@@ -80,6 +90,11 @@ export class Explosions {
     this.gerbes.avancer(dt)
     for (const explosion of this.attente) this.eclater(explosion, vue)
     this.attente.length = 0
+    if (this.seconde && (this.seconde.dans -= dt) <= 0) {
+      SOUFFLE.copy(this.seconde.souffle)
+      this.deSaMain(this.seconde.main, 1.15)
+      this.seconde = null
+    }
     // L'explosion vient de la lâcher : c'est là qu'elle part.
     if (this.tenue && vue.frappe === null) this.sillage.jeter(vue)
     this.tenue = vue.frappe !== null
@@ -93,8 +108,14 @@ export class Explosions {
     switch (explosion.genre) {
       case 'propulsion':
       case 'relance':
-        this.grande(vue, 1.5)
+        // Bam, bam : une par main.
+        this.main = -this.main
+        this.deSaMain(this.main, 1.15)
+        this.seconde = { main: -this.main, dans: BAM_BAM, souffle: SOUFFLE.clone() }
         this.sillage.lancer(TRAINE, 1)
+        break
+      case 'main':
+        for (const main of mainsQuiPoussent(explosion.dx, explosion.dz, vue.cap)) this.deSaMain(main, 0.65 + 0.3 * explosion.force)
         break
       case 'rebond':
         this.sousLesMains(vue)
@@ -122,9 +143,19 @@ export class Explosions {
     }
   }
 
-  /** Dans son dos. S'il y a un sol dessous ou un mur derrière, il en prend sa part. */
+  /** Dans son dos. */
   private grande(vue: VueDuDeuxieme, taille: number): void {
-    OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE)
+    this.claquer(OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE), taille)
+  }
+
+  /** Devant une de ses paumes : 1 la gauche, -1 la droite. */
+  private deSaMain(main: number, taille: number): void {
+    this.claquer(this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, DEVANT_SA_MAIN * taille), taille)
+  }
+
+  /** S'il y a un sol dessous ou un mur derrière, il en prend sa part. */
+  private claquer(ou: THREE.Vector3, taille: number): void {
+    OU.copy(ou)
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
     this.gerbes.frapper(OU, SOUFFLE, taille, 14)
     if (SOUFFLE.y > -0.7) this.gerbes.frapper(OU, BAS, taille, 12)
@@ -154,15 +185,6 @@ export class Explosions {
     this.gerbes.jaillir(AU_RAS, LA.copy(OU).setY(vue.y + 0.2), HAUT, taille * 0.6)
     this.gerbes.jaillir(GRANDE, OU, HAUT, taille * 0.72)
     this.luire(LA.set(vue.x, vue.y + 1, vue.z), 9 * taille, 1.45, 0.55)
-  }
-
-  /** Une main claque en plein vol, au milieu d'une figure. */
-  claquer(vue: VueDuDeuxieme, main: number): void {
-    ELAN.set(vue.vx, vue.vy, vue.vz)
-    SOUFFLE.copy(ELAN).multiplyScalar(-1).normalize()
-    this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, 0.2)
-    this.gerbes.jaillir(D_UNE_MAIN, OU, SOUFFLE, 0.75, ELAN.multiplyScalar(0.55))
-    this.luire(OU, 7, 0.95, 0.28)
   }
 
   /** Ses deux mains, qui la portent sans arrêt, claquent plus fort. Le sol ou le mur qu'elle longe en garde la marque. */

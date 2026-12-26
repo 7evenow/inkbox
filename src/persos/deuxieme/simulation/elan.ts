@@ -1,44 +1,61 @@
-import { borner } from '../../../commun/maths'
+import { angleCourt, borner } from '../../../commun/maths'
 import { barre } from '../../../simulation/mouvements/barre'
 import { seRecevoir } from '../../../simulation/mouvements/en-lair'
 import { poteau } from '../../../simulation/mouvements/poteau'
 import { secondSaut } from '../../../simulation/mouvements/second-saut'
-import { type Bord, chercherUnBord } from './bord'
+import { type Bord, chercherUnBord, glisser } from './bord'
+import { aPlat, Jet, type Point } from './jet'
 import type { Jeu, Mouvement } from './jeu'
 import { appuiPourVoler } from './vol'
 
-/** L'explosion la jette bien plus vite que son allure, puis l'air la freine : sur un vol entier, sa vitesse est divisée par e puissance ce nombre. */
-const FREIN = 1.7
-/** En passant le bord, elle ne monte plus que de cette part de son allure, et au plus à cette vitesse. */
-const [MONTE_ENCORE, MONTE_AU_PLUS] = [0.4, 4]
-/** Ce qui courbe son vol pour y arriver, entre ces deux valeurs, en m/s². */
-const [PESE_MIN, PESE_MAX] = [6, 40]
+/** Elle passe un peu au-dessus du bord. */
+const MARGE = 0.25
+/** Une courbe plus serrée que ça, en m/s², serait trop cassée : elle prend un peu plus de temps, sans dépasser cette durée. Son vol le plus court, en secondes. */
+const [PESE_MAX, VOL_MIN, VOL_MAX] = [40, 0.3, 1.4]
 /** Quelque chose l'arrêterait en chemin : elle passe par-dessus, en cloche. Sous un plafond, elle file presque droit. */
 const DETOURS = [26, 3]
-/** Le vol le plus court et le plus long, en secondes. */
-const [VOL_MIN, VOL_MAX] = [0.3, 1.4]
-/** Un vol au moins aussi long se fait en deux fois : à cette part de son temps, une autre explosion la relance. La suite va un peu moins vite, à cette part de son allure. */
-const [LONG_VOL, RELANCE, ENSUITE] = [0.8, 0.36, 0.8]
-/** Elle décolle toujours au moins à cette vitesse, et passe un peu au-dessus du bord. */
-const [DECOLLE, MARGE] = [3.5, 0.25]
+/** À partir de cette distance, elle y va en deux fois : à mi-chemin elle ralentit et retombe, une autre explosion la relance tout droit. */
+const EN_DEUX_FOIS = 21
+/** Cette première étape : à quelle part du chemin, et de combien au-dessus de la ligne droite, en mètres. Elle n'y passe pas à moins de ça d'un mur. */
+const [EN_CHEMIN, AU_DESSUS, LARGE] = [[0.36, 0.43], [0.9, 1.7], 0.8] as const
+/** Ce qui l'y fait retomber, en m/s². Et l'air l'y freine moins : elle n'a pas le temps de s'arrêter avant l'autre explosion. */
+const [PESE_EN_CHEMIN, RALENTIT] = [14, 0.9]
+/** La deuxième explosion ne part jamais juste avant d'arriver : il lui reste toujours au moins ce temps de vol. */
+const ENCORE_LOIN = 0.5
+/** Une explosion n'est pas réglée au millimètre : elle part un peu à côté, de cette part de la distance. Sa main la ramène. */
+const A_COTE = [0.05, 0.075] as const
+/** Elle filait déjà de côté, à au moins cette vitesse en m/s : son élan l'emporte d'autant de mètres par m/s, et au plus de tant. */
+const [DEJA_DE_COTE, EMPORTEE, AU_PLUS] = [1.5, 0.2, 2.4]
+/** Sa main la ramène quand il lui reste cette part de son vol. Un vol plus court que ça, en secondes, n'en a pas besoin. */
+const [SE_CORRIGE, ASSEZ_LONG] = [0.62, 0.42]
+/** Il pousse de côté en plein vol : une main la dévie de tant de mètres le long du bord, au plus une fois tous les tant, et pas juste avant d'arriver. En secondes. */
+const [DEVIE, TOUS_LES, TROP_TARD] = [2.4, 0.2, 0.16]
 /** Elle pose le pied sur le bord sans tomber plus vite que ça, et en repart à une allure entre ces deux-là. */
 const [POSE, SORTIE_MIN, SORTIE_MAX] = [-3, 11, 15]
 /** Pousser ailleurs, sauter ou voler en route lui rend la main. Elle garde son élan, jusqu'à ces vitesses à plat et en montée. */
 const [LIBRE_MAX, MONTE_MAX, PROTEGE] = [22, 15, 0.2]
+/** Il pousse vers l'arrière, à partir de là : il ne la dévie pas, il l'arrête. */
+const VERS_L_ARRIERE = -0.35
 /** Arrêtée par quelque chose pendant ce temps-là, elle abandonne. Elle avance alors de moins que cette part. */
 const [PATIENCE, BLOQUE] = [0.1, 0.35]
 const PRISES = { barre, poteau }
+/** Tout près du bord, c'est lui qu'elle trouverait sur sa route. */
+const JUSQU_AU_BORD = 0.8
 
 /** Son vol vers le bord qu'elle a visé. */
 export interface Elan {
-  readonly bord: Bord
-  /** Sa durée, le frein de l'air, et ce qui la fait retomber. */
+  bord: Bord
+  jet: Jet
+  /** Combien dure ce vol, en secondes. */
   readonly duree: number
-  readonly frein: number
-  readonly pese: number
-  /** Le temps qu'il lui reste avant le bord, et ce qu'il en restera quand une autre explosion la relancera. À 0 : aucune. */
+  /** Elle est partie un peu à côté, d'autant : une main va la ramener, quand il lui restera ce temps. Null : elle est dans l'axe. */
+  ecart: (Point & { readonly a: number }) | null
+  /** Le temps avant que le joueur puisse encore la dévier. */
+  repos: number
+  /** Une autre explosion l'attend au bout de ce vol-ci : de combien elle la fera tourner, en radians, positif vers sa gauche. Null : c'est le bord. */
+  readonly relance: number | null
+  /** Le temps qu'il lui reste avant d'y être. */
   reste: number
-  readonly relance: number
   bloque: number
   /** Là où il poussait en partant. */
   readonly pousseX: number
@@ -64,21 +81,21 @@ export const versUnBord: Mouvement = {
   avancer(jeu, dt) {
     const { corps, terrain, pouvoirs } = jeu
     const elan = pouvoirs.elan!
-    const { bord, duree, frein, pese } = elan
+    const { bord, duree, relance } = elan
     pouvoirs.depuisPropulsion = 0
     if (pouvoirs.subir(jeu, dt)) return null
     if (jeu.lache) return reprendreLaMain(jeu)
-    if (elan.reste <= elan.relance) {
+    if (relance !== null && elan.reste <= 0) {
       lancer(jeu, bord, elan)
       return null
     }
     // En approchant du bord, Espace est retenu : elle en repartira en le touchant. Avant, c'est un saut comme un autre.
-    if (jeu.appuiNeuf && elan.reste < pouvoirs.reglages.propulsion.enAvance) {
+    if (jeu.appuiNeuf && relance === null && elan.reste < pouvoirs.reglages.propulsion.enAvance) {
       elan.pret = true
       jeu.appuiNeuf = false
       jeu.sautDemande = 0
     } else if (!elan.pret && pousseAilleurs(jeu, elan)) {
-      return reprendreLaMain(jeu)
+      if (!deviee(jeu, elan)) return reprendreLaMain(jeu)
     } else if (secondSaut.peutCommencer(jeu)) {
       reprendreLaMain(jeu)
       return 'second saut'
@@ -87,28 +104,36 @@ export const versUnBord: Mouvement = {
       return 'vol'
     }
 
-    // Le frein de l'air, compté au milieu du pas : elle arrive exactement là où il faut.
-    const reste = Math.exp(-frein * (elan.reste < duree ? dt : dt / 2))
-    corps.vx *= reste
-    corps.vz *= reste
-    corps.vy = (corps.vy + pese / frein) * reste - pese / frein
+    elan.repos -= dt
+    if (elan.ecart && elan.reste <= elan.ecart.a) ramener(jeu, elan, bord)
+
+    // Sa vitesse au milieu du pas : elle arrive exactement là où il faut.
+    const depuis = elan.jet.duree - elan.reste
+    elan.jet.porter(corps, Math.max(0, depuis - dt / 2), depuis + dt / 2)
     const { x, y, z } = corps
     const prevu = Math.hypot(corps.vitesse, corps.vy) * dt
     if (corps.vitesse > 0.5) jeu.tournerVers(corps.vx, corps.vz, dt)
     const choc = corps.voler(terrain, 0, Infinity, dt)
     elan.reste -= dt
 
-    if (bord.genre !== 'bord' && PRISES[bord.genre].peutCommencer(jeu)) return arrivee(jeu, bord, elan.pret ? 'rebond' : bord.genre)
-    if (elan.reste <= 0 || (choc !== null && elan.reste < PATIENCE)) return seposer(jeu, elan, choc)
+    if (relance === null) {
+      const { bord } = elan
+      if (bord.genre !== 'bord' && PRISES[bord.genre].peutCommencer(jeu)) return arrivee(jeu, bord, elan.pret ? 'rebond' : bord.genre)
+      if (elan.reste <= 0 || (choc !== null && elan.reste < PATIENCE)) return seposer(jeu, elan, choc)
+      if (choc !== null && elan.reste < duree * 0.35) return seRecevoir(jeu, choc)
+    }
     if (choc !== null) {
-      if (elan.reste < duree * 0.35) return seRecevoir(jeu, choc)
       // Elle frôle le sol en partant, sans s'y poser.
       corps.quitterLeSol()
       corps.vy = Math.max(corps.vy, 0)
     }
     const avance = Math.hypot(corps.x - x, corps.y - y, corps.z - z)
     elan.bloque = avance < prevu * BLOQUE ? elan.bloque + dt : 0
-    return elan.bloque > PATIENCE ? 'chute' : null
+    if (elan.bloque <= PATIENCE) return null
+    // Arrêtée avant sa deuxième explosion : elle s'en sert tout de suite.
+    if (relance === null) return 'chute'
+    lancer(jeu, bord, elan)
+    return null
   },
 
   finir({ pouvoirs }) {
@@ -119,56 +144,82 @@ export const versUnBord: Mouvement = {
 /** Une explosion la jette vers ce bord, d'où qu'elle soit. `avant` : elle y volait déjà, et ceci la relance. */
 function lancer(jeu: Jeu, bord: Bord, avant: Elan | null): void {
   const { corps, ordres, pouvoirs } = jeu
-  const { allure } = pouvoirs.reglages.propulsion
-  const [ex, ey, ez] = [bord.piedsX - corps.x, bord.piedsY + MARGE - corps.y, bord.piedsZ - corps.z]
-  let duree = Math.max(VOL_MIN, Math.hypot(ex, ey, ez) / (avant ? allure * ENSUITE : allure))
-  const relance = !avant && duree > LONG_VOL
-  // Au pied d'un mur, ou bien au-dessus du bord, son vol serait trop cassé : elle prend un peu plus de temps.
-  while (duree < VOL_MAX && courbe(ey, duree) > PESE_MAX) duree *= 1.08
-  const frein = FREIN / duree
-  const parcouru = (1 - Math.exp(-FREIN)) / frein
-  const pese = [courbe(ey, duree), ...DETOURS].find((essai) => passe(jeu, ex, ez, monte(ey, essai, duree), essai, frein, duree)) ?? DETOURS.at(-1)!
-  pouvoirs.exploser(jeu, Math.atan2(ex, ez), Math.hypot(ex, ez) / parcouru, monte(ey, pese, duree), avant ? 'relance' : 'propulsion')
+  const vers = versLui(jeu, bord)
+  const etape = avant ? null : enDeuxFois(jeu, vers)
+  const juste = etape?.jet ?? versLeBord(jeu, corps, vers, avant ? ENCORE_LOIN : VOL_MIN)
+  const ecart = etape || juste.duree < ASSEZ_LONG ? null : unPeuACote(jeu, vers)
+  const faux = ecart && juste.vise({ x: vers.x + ecart.x, y: vers.y + ecart.y, z: vers.z + ecart.z })
+  const jet = faux?.passe(jeu.terrain, corps, JUSQU_AU_BORD) ? faux : juste
+  const { x, y, z } = jet.elan
+  pouvoirs.exploser(jeu, Math.atan2(x, z), Math.hypot(x, z), y, avant ? 'relance' : 'propulsion')
   const { pousseX, pousseZ, pret } = avant ?? { pousseX: ordres.x * ordres.force, pousseZ: ordres.z * ordres.force, pret: false }
-  pouvoirs.elan = { bord, duree, frein, pese, reste: duree, relance: relance ? duree * (1 - RELANCE) : 0, bloque: 0, pousseX, pousseZ, pret }
+  const { duree } = jet
+  pouvoirs.elan = { bord, jet, duree, ecart: ecart && jet === faux ? { ...ecart, a: duree * SE_CORRIGE } : null, repos: 0, relance: etape?.relance ?? null, reste: duree, bloque: 0, pousseX, pousseZ, pret }
 }
 
-/** Sa vitesse vers le haut en partant, pour être `haut` plus haut au bout de ce temps malgré ce qu'elle pèse. */
-function monte(haut: number, pese: number, duree: number): number {
-  const frein = FREIN / duree
-  return ((haut + (pese * duree) / frein) * frein) / (1 - Math.exp(-FREIN)) - pese / frein
+const versLui = ({ corps }: Jeu, bord: Bord): Point => ({ x: bord.piedsX - corps.x, y: bord.piedsY + MARGE - corps.y, z: bord.piedsZ - corps.z })
+
+/** Son élan de côté l'emporte. Lancée tout droit, l'explosion la pousse quand même un peu trop d'un côté, un peu trop haut ou trop bas. */
+function unPeuACote({ corps, pouvoirs }: Jeu, { x, y, z }: Point): Point {
+  const plat = Math.hypot(x, z) || 1
+  const deja = (corps.vx * z - corps.vz * x) / plat
+  const loin = Math.hypot(plat, y) * pouvoirs.varier(...A_COTE)
+  pouvoirs.cote = Math.abs(deja) > DEJA_DE_COTE ? Math.sign(deja) : -pouvoirs.cote
+  const cote = pouvoirs.cote * Math.max(loin, Math.min(AU_PLUS, Math.abs(deja) * EMPORTEE))
+  return { x: (z / plat) * cote, y: loin * pouvoirs.varier(-0.6, 0.6), z: (-x / plat) * cote }
 }
 
-/** Ce qu'elle doit peser pour être `haut` plus haut au bout de ce temps, et y passer déjà presque à plat. Vers un bord plus bas, elle décolle quand même un peu. */
-function courbe(haut: number, duree: number): number {
-  const frein = FREIN / duree
-  const parcouru = (1 - Math.exp(-FREIN)) / frein
-  const ouvre = Math.exp(FREIN) - 1
-  const encore = borner((MONTE_ENCORE * haut) / duree, 0, MONTE_AU_PLUS)
-  const couche = (haut * frein - encore * ouvre) / (ouvre / frein - duree)
-  const plonge = (frein * (DECOLLE * parcouru - haut)) / (duree - parcouru)
-  return Math.max(PESE_MIN, couche, plonge)
-}
-
-/** Rien ne l'arrêterait en chemin, des pieds à la tête, si elle partait comme ça. */
-function passe({ corps, terrain }: Jeu, ex: number, ez: number, vy: number, pese: number, frein: number, duree: number): boolean {
-  let [x, y, z] = [corps.x, corps.y, corps.z]
-  for (const part of [0.25, 0.5, 0.75]) {
-    const parcouru = 1 - Math.exp(-FREIN * part)
-    const avance = parcouru / (1 - Math.exp(-FREIN))
-    const suite = [corps.x + ex * avance, corps.y + ((vy + pese / frein) * parcouru) / frein - (pese * part * duree) / frein, corps.z + ez * avance] as const
-    const [dx, dy, dz] = [suite[0] - x, suite[1] - y, suite[2] - z]
-    const loin = Math.hypot(dx, dy, dz) || 1
-    if ([0.3, 1.8].some((haut) => terrain.rayon(x, y + haut, z, dx / loin, dy / loin, dz / loin, loin) !== null)) return false
-    ;[x, y, z] = suite
-  }
+/** Une main la remet sur sa route, ou l'envoie un peu plus loin. Son explosion lui donne juste ce qu'il faut de vitesse. Faux : quelque chose l'arrêterait. */
+function ramener(jeu: Jeu, elan: Elan, bord: Bord): boolean {
+  const { corps, terrain, pouvoirs } = jeu
+  elan.ecart = null
+  const jet = elan.jet.devie(versLui(jeu, bord), elan.reste)
+  if (!jet.passe(terrain, corps, JUSQU_AU_BORD)) return false
+  elan.bord = bord
+  elan.jet = jet
+  pouvoirs.pousserDUneMain(jeu, jet.elan)
   return true
 }
 
-/** Il pousse à l'opposé de son vol, ou en travers, et ce n'est plus ce qu'il faisait en partant. */
+/** Il pousse de côté : une main l'envoie plus loin le long du bord. Faux : il veut aller ailleurs. */
+function deviee(jeu: Jeu, elan: Elan): boolean {
+  const { corps, ordres: { x, z } } = jeu
+  if ((x * corps.vx + z * corps.vz) / corps.vitesse < VERS_L_ARRIERE) return false
+  if (elan.repos > 0 || elan.relance !== null || elan.reste < TROP_TARD) return true
+  const bord = glisser(jeu, elan.bord, x, z, DEVIE)
+  if (!bord || !ramener(jeu, elan, bord)) return false
+  elan.repos = TOUS_LES
+  return true
+}
+
+/** Le vol de `de` jusqu'au bord, d'une seule explosion, tout droit. */
+function versLeBord({ terrain, pouvoirs }: Jeu, de: Point, vers: Point, auMoins: number): Jet {
+  const loin = Math.hypot(vers.x, vers.y, vers.z)
+  let duree = Math.max(auMoins, loin / pouvoirs.reglages.propulsion.allure)
+  // Au pied d'un mur, ou bien au-dessus du bord, son vol serait trop cassé.
+  while (duree < VOL_MAX && aPlat(vers.y, duree) > PESE_MAX) duree *= 1.08
+  const essais = [aPlat(vers.y, duree), ...DETOURS].map((pese) => new Jet(vers, duree, pese))
+  return essais.find((jet) => jet.passe(terrain, de, JUSQU_AU_BORD)) ?? essais.at(-1)!
+}
+
+/** De loin, la première de ses deux explosions l'envoie un peu au-dessus de sa route : ce vol-là, et de combien l'autre la fera tourner. Null : trop près, ou pas la place. */
+function enDeuxFois(jeu: Jeu, vers: Point): { jet: Jet; relance: number } | null {
+  const { corps, terrain, pouvoirs } = jeu
+  if (Math.hypot(vers.x, vers.y, vers.z) < EN_DEUX_FOIS) return null
+  const part = pouvoirs.varier(...EN_CHEMIN)
+  const etape = { x: vers.x * part, y: vers.y * part + pouvoirs.varier(...AU_DESSUS), z: vers.z * part }
+  const de = { x: corps.x + etape.x, y: corps.y + etape.y, z: corps.z + etape.z }
+  const suite = { x: vers.x - etape.x, y: vers.y - etape.y, z: vers.z - etape.z }
+  const jet = new Jet(etape, Math.max(VOL_MIN, Math.hypot(etape.x, etape.y, etape.z) / pouvoirs.reglages.propulsion.allure), PESE_EN_CHEMIN, RALENTIT)
+  if (terrain.mur(de.x, de.z, LARGE, de.y + 0.3, de.y + 1.7) || !jet.passe(terrain, corps, 1)) return null
+  if (!versLeBord(jeu, de, suite, ENCORE_LOIN).passe(terrain, de, JUSQU_AU_BORD)) return null
+  return { jet, relance: angleCourt(Math.atan2(suite.x, suite.z) - Math.atan2(etape.x, etape.z)) }
+}
+
+/** Il pousse de côté, ou à l'opposé de son vol, et ce n'est plus ce qu'il faisait en partant. */
 function pousseAilleurs({ corps, ordres: { x, z, force }, depuisDebut }: Jeu, { pousseX, pousseZ }: Elan): boolean {
   if (force < 0.3 || depuisDebut < PROTEGE || corps.vitesse < 0.1) return false
-  return (x * corps.vx + z * corps.vz) / corps.vitesse < 0.3 && x * pousseX + z * pousseZ < 0.7
+  return (x * corps.vx + z * corps.vz) / corps.vitesse < 0.75 && x * pousseX + z * pousseZ < 0.75
 }
 
 function reprendreLaMain({ corps }: Jeu): string {
