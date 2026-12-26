@@ -4,6 +4,7 @@ import type { Mannequin } from '../adversaires/mannequin'
 import type { Bande } from '../ennemis/bande'
 import type { Jeu } from '../jeu'
 import { cache } from './cachette'
+import { bandeDe, equipe } from './equipe'
 import { ecart, type Incident, MERCI } from './incident'
 import type { Passant, Passants } from './passants'
 
@@ -47,7 +48,7 @@ export class Agression implements Incident {
 
   /** Le chef d'abord. */
   private eux(jeu: Jeu): Mannequin[] {
-    const tous = agresseurs(jeu)
+    const tous = equipe(jeu, 'agression')
     return tous.map((_, n) => tous[(n + this.chef) % tous.length]!)
   }
 
@@ -58,7 +59,7 @@ export class Agression implements Incident {
 
   commencer(jeu: Jeu, passants: Passants): boolean {
     // Celui qui ne sait pas se battre n'y pourrait rien : il ne se passe rien devant lui.
-    if (!jeu.pouvoirs.seBat || agresseurs(jeu).length === 0) return false
+    if (!jeu.pouvoirs.seBat || equipe(jeu, 'agression').length === 0) return false
     const victime = passants.choisirUneVictime(jeu.corps, this.tirage())
     const coin = victime && this.trouverUnCoin(jeu, victime)
     if (!coin) return false
@@ -71,8 +72,8 @@ export class Agression implements Incident {
       const place = [[0, 0], [-0.7, -1.2], [0.7, -1.5]][n % 3]!
       lui.arriver(coin.x + Math.cos(cap) * place[0]! + Math.sin(cap) * place[1]!, passants.hauteur(coin.x, coin.z), coin.z - Math.sin(cap) * place[0]! + Math.cos(cap) * place[1]!, cap)
     })
-    bande(jeu).revenir()
-    bande(jeu).occupee = true
+    bandeDe(jeu, 'agression').revenir()
+    bandeDe(jeu, 'agression').occupee = true
     return true
   }
 
@@ -92,7 +93,7 @@ export class Agression implements Incident {
     const victime = this.victime!
     const { corps } = jeu
     const eux = this.eux(jeu)
-    const siens = bande(jeu)
+    const siens = bandeDe(jeu, 'agression')
     this.depuis += dt
     if (eux.every((lui) => lui.fini || lui.fuit)) {
       siens.occupee = false
@@ -170,8 +171,3 @@ export class Agression implements Incident {
     })
   }
 }
-
-const agresseurs = ({ adversaires: { mannequins } }: Jeu): Mannequin[] => mannequins.filter(({ depart }) => depart.surgit === 'agression')
-
-/** Leur groupe n'est à personne d'autre. */
-const bande = (jeu: Jeu): Bande => jeu.adversaires.bandes.de(agresseurs(jeu)[0]!.depart.groupe!)!

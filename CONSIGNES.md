@@ -201,4 +201,5 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Pas encore fait : des vagues, des ennemis qui grimpent. Les coder pour viser plusieurs joueurs. Pas de troisième arme pour le héros avant son avis.
 8. **Des événements dans la ville** (choisis par Théo le 26 décembre à 19 h 39 : « Braquages, courses-poursuites, bandes qui tiennent un coin de rue : tu te balades et il se passe toujours quelque chose »). Partie par partie :
    - Le braquage d'une boutique : fait, à juger par lui.
-   - La course-poursuite en voiture, puis les bandes qui tiennent un coin de rue : à faire.
+   - La course-poursuite en voiture : faite, à juger par lui.
+   - Les bandes qui tiennent un coin de rue : à faire.
