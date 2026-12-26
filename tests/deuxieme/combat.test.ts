@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { COUPS_ENCHAINES, LONGUEUR, LOURDS } from '../../src/persos/deuxieme/simulation/combat/coups'
-import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
+import { TOUS_EN_L_AIR } from '../../src/persos/deuxieme/simulation/combat/coups-en-l-air'
 import { salleEssai } from '../../src/ville/salle-essai'
-import { face, lui, marteler, type Touche } from './face-a-face'
-import { Robot, terrainVague } from './robots'
+import { appuyer, face, faceALaBande, lui, marteler, type Touche } from './face-a-face'
+import { Robot } from './robots'
 
 it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', 'poings']]] as const)('enchaîne %j sans jamais ralentir, d’un côté puis de l’autre, et finit l’autre au dernier coup', (touches) => {
   const robot = face([[1.4]])
@@ -20,16 +20,10 @@ it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', '
 })
 
 it('contre quelqu’un de la bande, un enchaînement entier le met K.-O. pour de bon, et à bout le premier coup venu le finit', () => {
-  const bande = (): Robot => {
-    const robot = new Robot({ ...terrainVague(), mannequins: [{ x: 0, y: 0, z: 1.4, cap: 180, arme: 'batte' }] })
-    robot.jeu.regarder(0, 0)
-    Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
-    return robot
-  }
-  const robot = bande()
+  const robot = faceALaBande()
   marteler(robot, ['poings', 'pieds'], LONGUEUR)
   expect(lui(robot).vaincu).toBe(true)
-  const autre = bande()
+  const autre = faceALaBande()
   lui(autre).vie = 0
   const [fin] = marteler(autre, ['poings'], 1)
   expect(fin!.coup.coup.nom).toBe('Ecrase')
@@ -50,22 +44,15 @@ it('donne tous ses coups au fil des enchaînements', () => {
   expect([...noms].sort()).toEqual(COUPS_ENCHAINES.filter(({ lourd }) => !lourd).map(({ nom }) => nom).sort())
 })
 
-it.each([['poings', 1], ['pieds', 8]] as const)('avec un appui un peu plus long sur %s, donne son coup lourd, qui l’envoie en l’air ou au loin', (touche, loin) => {
+it.each(['poings', 'pieds'] as const)('avec un appui un peu plus long sur %s, donne son coup lourd, qui l’envoie en l’air ou au loin', (touche) => {
   const robot = face([[1.4]])
-  const { jeu } = robot
-  jeu.presser(touche)
-  jeu.garder(touche, true)
-  const vus: Evenement[] = []
-  robot.jusqua(() => vus.push(...robot.relever()) > 0 && vus.some(({ nom }) => nom === 'touché'), 1)
-  jeu.garder(touche, false)
-  const coups = vus.filter((un): un is Touche => un.nom === 'touché')
-  expect(coups.map(({ coup }) => coup.nom)).toEqual([LOURDS[touche].nom])
+  expect(appuyer(robot, touche).coup).toBe(LOURDS[touche])
   let haut = 0
   robot.jouer(1, () => {
     haut = Math.max(haut, lui(robot).y)
   })
-  if (touche === 'poings') expect(haut).toBeGreaterThan(2)
-  else expect(lui(robot).z).toBeGreaterThan(loin)
+  if (touche === 'poings') expect(haut).toBeGreaterThan(2.5)
+  else expect(lui(robot).z).toBeGreaterThan(10)
 })
 
 it('d’un appui bref, ne donne jamais un coup lourd', () => {
@@ -199,12 +186,14 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       if (tirage() < 0.008) jeu.presser('saut')
       if (tirage() < 0.008) jeu.presser('glisse')
       jeu.garder('charge', Math.sin(temps + numero) > 0.8)
+      for (const touche of ['poings', 'pieds']) jeu.garder(touche, Math.sin(3 * temps + numero) > 0.2)
       vus.add(jeu.mouvement)
+      if (jeu.pouvoirs.combat.frappe) vus.add(jeu.pouvoirs.combat.frappe.coup.nom)
       const { x, y, z, vx, vy, vz } = corps
       expect([x, y, z, vx, vy, vz].every(Number.isFinite)).toBe(true)
       expect(jeu.mouvement === 'coup').toBe(jeu.pouvoirs.combat.frappe !== null)
       expect(jeu.mouvement === 'bond').toBe(jeu.pouvoirs.bond !== null)
     })
   }
-  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge']) expect(vus).toContain(nom)
+  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge', ...TOUS_EN_L_AIR.map((un) => un.nom)]) expect(vus).toContain(nom)
 }, 60_000)

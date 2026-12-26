@@ -1,3 +1,4 @@
+import type { Effet } from '../../../../simulation/adversaires/effets'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON, RAYON_PIEDS } from '../../../../simulation/corps'
 import type { GenreDExplosion } from '../evenements'
@@ -13,6 +14,10 @@ const [ARRET_LEGER, ARRET_AVANT] = [0.03, 0.055]
 const SECOUE = { reaction: 'secousse', pousse: 0.6 } as const
 /** Il touche le mur : tout tremble, et il en revient à cette vitesse, sonné. En secondes et en m/s. */
 const [ARRET_AU_MUR, REVIENT, CHOC] = [0.05, 5.5, 9]
+/** Son poing lancé de côté : de combien vers l'avant, et en travers. Et à bout portant, sa paume explose de haut en bas. */
+const [EN_TRAVERS, VERS_LE_BAS] = [[0.6, 0.8], [0.6, 0.8]] as const
+/** Là-haut, elle le manque s'il est plus haut ou plus bas que prévu d'autant, en mètres. */
+const TROP_BAS = 1.3
 /** Il a le dos contre le mur quand son milieu en est à cette distance de plus que sa largeur. En mètres. */
 const TOUT_CONTRE = 0.06
 
@@ -31,12 +36,19 @@ export function exploser(jeu: Jeu, frappe: Frappe): void {
     fracas: { genre: 'fracas', dx: 0, dy: 1, dz: 0 },
     talon: { genre: 'talon', dx: 0, dy: 1, dz: 0 },
     encastre: { genre: 'encastre', dx: -dx, dy: 0, dz: -dz },
+    décolle: { genre: 'décolle', dx: 0, dy: 1, dz: 0 },
+    accélère: { genre: 'poing', dx: dx * EN_TRAVERS[0] + dz * cote * EN_TRAVERS[1], dy: 0, dz: dz * EN_TRAVERS[0] - dx * cote * EN_TRAVERS[1] },
+    détone: { genre: 'détone', dx: -dx * VERS_LE_BAS[0], dy: VERS_LE_BAS[1], dz: -dz * VERS_LE_BAS[0] },
+    plonge: { genre: 'jet', dx: 0, dy: -1, dz: 0 },
   }[souffle.genre] as { genre: GenreDExplosion; dx: number; dy: number; dz: number }
   jeu.signaler({ nom: 'explosion', genre, ...vers, force: 1, tour: 0 })
 }
 
 /** Trop loin, ou déjà par terre : elle le manque. */
-const manque = ({ corps }: Jeu, cible: Mannequin, distance: number): boolean => !cible.surSesPieds || Math.hypot(cible.x - corps.x, cible.z - corps.z) > distance + MANQUE
+function manque({ corps }: Jeu, cible: Mannequin, { distance, enLAir }: Pick<Coup, 'distance' | 'enLAir'>): boolean {
+  if (enLAir ? !cible.debout || Math.abs(cible.y + enLAir.dessus - corps.y) > TROP_BAS : !cible.surSesPieds) return true
+  return Math.hypot(cible.x - corps.x, cible.z - corps.z) > distance + MANQUE
+}
 
 /** Un de ses coups d'avant le vrai porte déjà. */
 export function effleurer(jeu: Jeu, frappe: Frappe): void {
@@ -44,12 +56,13 @@ export function effleurer(jeu: Jeu, frappe: Frappe): void {
   const un = geste.avant?.[frappe.avant]
   if (!un || frappe.place < un.a) return
   frappe.avant++
-  if (!cible || manque(jeu, cible, un.distance ?? geste.distance)) return
+  if (!cible || manque(jeu, cible, { ...geste, distance: un.distance ?? geste.distance })) return
   const aGauche = un.autre ? !frappe.aGauche : frappe.aGauche
   const pare = cible.etat === 'couvert' && !geste.derriere
   frappe.arret = un.fait ? ARRET_AVANT : ARRET_LEGER
   const { reaction, pousse } = un.fait ?? SECOUE
   if (pare) cible.parer(dx, dz, frappe.arret, false)
+  else if (geste.enLAir) cible.recevoir({ ...(geste.effet as Effet & { genre: 'suspend' }), pousse, monte: 0 }, dx, dz, frappe.arret, jeu.pouvoirs.reglages.combat.suspension)
   else cible.bousculer(reaction, aGauche, pousse, dx, dz, frappe.arret)
   jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: !un.fait, x: cible.x, y: cible.y + (un.hauteur ?? geste.hauteur), z: cible.z, dx, dz })
 }
@@ -72,19 +85,21 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   frappe.touche = true
   if (geste.rayon) autour(jeu, frappe, geste.rayon)
   if (!cible) return
-  corps.filer(Math.atan2(dx, dz), 0)
-  corps.vy = 0
-  const sol = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)
+  const [arriere, haut] = geste.enLAir?.recul ?? [0, 0]
+  corps.filer(Math.atan2(-dx, -dz), arriere)
+  corps.vy = haut
+  const sol = geste.enLAir ? null : terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)
   if (sol && sol.hauteur > corps.y - MARCHE) corps.prendrePied(sol)
   jeu.sommet = corps.y
   jeu.tempsEnLAir = 0
-  if (manque(jeu, cible, geste.distance)) {
+  if (manque(jeu, cible, geste)) {
     cible.vise = false
     frappe.cible = null
     return
   }
   frappe.arret = (geste.arret * reglages.combat.arret) / 100
   combat.depuisTouche = 0
+  if (geste.enLAir) jeu.rendreLesSauts()
   adversaires.menace.reveiller(jeu)
   const pare = cible.etat === 'couvert'
   if (pare) {
@@ -92,7 +107,7 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
     combat.recommencer()
   } else {
     const { cap } = cible
-    porter(geste, aGauche, cible, dx, dz, frappe.arret)
+    porter(jeu, geste, aGauche, cible, dx, dz, frappe.arret)
     // Pris dans le dos, il ne se retourne pas : il se cambre.
     if (geste.contourne && !cible.vaincu) cible.cap = cap
   }
@@ -101,8 +116,8 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 
-function porter(geste: Coup, aGauche: boolean, lui: Mannequin, dx: number, dz: number, arret: number): void {
-  lui.recevoir(effetDe(geste, aGauche, lui.aBout), dx, dz, arret, 0)
+function porter({ pouvoirs: { reglages } }: Jeu, geste: Coup, aGauche: boolean, lui: Mannequin, dx: number, dz: number, arret: number): void {
+  lui.recevoir(effetDe(geste, aGauche, lui.sansDefense), dx, dz, arret, reglages.combat.suspension)
   if (geste.renverse && lui.etat === 'projeté') lui.lance = lui.jete = true
 }
 
@@ -114,7 +129,7 @@ function autour(jeu: Jeu, { coup: geste, aGauche, cible }: Frappe, rayon: number
     const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
     const loin = Math.hypot(ex, ez) || 1
     if (lui === cible || !lui.surSesPieds || loin > rayon || Math.abs(lui.y - corps.y) > 1) continue
-    porter(geste, aGauche, lui, ex / loin, ez / loin, arret)
+    porter(jeu, geste, aGauche, lui, ex / loin, ez / loin, arret)
     if (lui.vaincu) adversaires.achever(jeu, lui, arret)
   }
 }

@@ -41,6 +41,11 @@ export class BruitsDuDeuxieme extends Bruits {
       case 'encastre':
         this.grande(1.15)
         return this.gronder(1, 0.5)
+      case 'décolle':
+        return this.grande(1.05)
+      case 'détone':
+        this.grande(1.3)
+        return this.gronder(1.1, 0.55)
       case 'rebond':
         return this.grande(1.25)
       case 'départ':

@@ -7,8 +7,9 @@ export type Membre = 'main' | 'coude' | 'tete' | 'pied' | 'genou'
 /**
  * Où explose un coup : `jet`, ses deux mains la jettent sur l'autre ; `dessous`, au-dessus de lui ; `côté`, une seule la fait tourner autour de lui ;
  * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings ; `talon`, sous son pied ; `encastre`, dans le mur, sous son poing.
+ * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel.
  */
-export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre'
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge'
 
 /** Un coup qui en prépare un autre dans le même geste. */
 export interface Avant {
@@ -24,9 +25,21 @@ export interface Avant {
   readonly hauteur?: number
 }
 
+/** Un coup donné en l'air. */
+export interface EnLAir {
+  /** Quand elle le touche, elle est plus haut que lui de tant, en mètres. */
+  readonly dessus: number
+  /** Une explosion la fait passer au-dessus de lui avant de le frapper, plus haut encore de tant, en mètres. */
+  readonly saute?: number
+  /** Son explosion la renvoie elle aussi, en arrière et vers le haut, à ces vitesses, en m/s. */
+  readonly recul?: readonly [arriere: number, haut: number]
+  /** Elle descend sur lui jusqu'au sol : son geste en est là quand ils l'atteignent. */
+  readonly jusquAuSol?: number
+}
+
 /** Un de ses coups. Tous existent des deux côtés, et tous finissent armés de l'autre : n'importe lequel suit n'importe lequel. */
 export interface Coup {
-  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py` et `coups_situations.py`. */
+  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py`, `coups_situations.py` et `coups_en_l_air.py`. */
   readonly nom: string
   readonly membre: Membre
   /** La durée de son geste, en secondes, et les moments où il touche et où le suivant peut partir, de 0 à 1. */
@@ -63,6 +76,7 @@ export interface Coup {
   readonly rayon?: number
   /** S'il y en a un autre tout près, une explosion la jette sur lui, et elle lui donne ce coup-là. */
   readonly puis?: Coup
+  readonly enLAir?: EnLAir
 }
 
 /** Assez d'élan pour repartir de l'autre côté, sans jamais revenir en garde. */
@@ -103,11 +117,11 @@ const BOULET: Coup = { ...coup('Boulet', 'pied', [0.8, 0.4], [1.24, 1.3], [0.12,
 
 /**
  * Ses coups lourds, un par touche, d'un appui un peu plus long. Tous deux enfoncent une garde.
- * Le poing part du sol, le cueille au ventre, et une explosion au creux de la main l'envoie en l'air. Les pieds, c'est elle qu'une explosion jette : l'autre valse au loin.
+ * Le poing part du sol, le cueille au ventre, et une explosion au creux de la main l'envoie en l'air : elle peut l'y rejoindre. Les pieds, c'est elle qu'une explosion jette : l'autre valse au loin, et elle peut le rattraper au vol.
  */
 export const LOURDS: Readonly<Record<Attaque, Coup>> = {
-  poings: { ...coup('Arrache', 'main', [0.74, 0.38], [1.2, 1.05], [0.13, 1], { genre: 'projette', plie: true, pousse: 1.1, monte: 8.6, releve: true }), suite: 0.7, lourd: true, ouvre: true, souffles: [{ a: 0.38, genre: 'poing' }] },
-  pieds: { ...BOULET, lourd: true, ouvre: true },
+  poings: { ...coup('Arrache', 'main', [0.74, 0.38], [1.2, 1.05], [0.13, 1], { genre: 'suspend', plie: true, pousse: 1.2, monte: 3.1, tourne: false }), suite: 0.64, lourd: true, ouvre: true, souffles: [{ a: 0.38, genre: 'poing' }] },
+  pieds: { ...BOULET, lourd: true, ouvre: true, effet: { ...BOULET.effet, monte: 6.4, releve: true } as Effet },
 }
 
 /**

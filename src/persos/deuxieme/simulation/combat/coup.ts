@@ -10,6 +10,7 @@ import { arrivee, contourner, foncer, seRetourner, versLui } from './approche'
 import { effleurer, exploser, heurterLeMur, toucher } from './choc'
 import type { Frappe } from './combat'
 import type { Coup } from './coups'
+import { descend, rester } from './en-l-air'
 import { unAutre } from './situation'
 
 /** Dans le vide, elle avance quand même d'un pas à chaque coup. En m/s. */
@@ -51,7 +52,7 @@ export const coup: Mouvement = {
     pouvoirs.elan = pouvoirs.frappe = null
     jeu.verrou = 0
     combat.demande = 0
-    lancer(jeu, combat.veutLourd(jeu) ? combat.lourd() : combat.suivant(jeu, cible), cible)
+    lancer(jeu, combat.veutLourd(jeu) ? combat.lourd(jeu, cible) : combat.suivant(jeu, cible), cible)
   },
 
   finir({ pouvoirs: { combat } }) {
@@ -82,7 +83,7 @@ function allerFrapper(jeu: Jeu, frappe: Frappe, dt: number): string | null {
   const { coup: geste, cible, place: avant } = frappe
   if (!geste.lourd && !geste.puis && combat.veutLourd(jeu)) {
     combat.aGauche = frappe.aGauche
-    lancer(jeu, combat.lourd(), cible)
+    lancer(jeu, combat.lourd(jeu, cible), cible)
     return null
   }
   const retenu = !geste.lourd && combat.tenu !== null && avant / arrivee(geste) >= ARMEE ? RETENU : 1
@@ -104,13 +105,17 @@ function allerFrapper(jeu: Jeu, frappe: Frappe, dt: number): string | null {
 }
 
 function finirSonGeste(jeu: Jeu, frappe: Frappe, dt: number): string | null {
-  const { corps, ordres, pouvoirs: { combat } } = jeu
+  const { corps, ordres, pouvoirs, pouvoirs: { combat } } = jeu
   const { coup: geste } = frappe
-  frappe.place = Math.min(1, frappe.place + dt / geste.duree)
+  // Tant qu'elle descend sur lui, son geste attend le sol.
+  frappe.place = Math.min(descend(jeu, frappe) ? geste.enLAir!.jusquAuSol! - 1e-3 : 1, frappe.place + dt / geste.duree)
   if (geste.derriere) seRetourner(jeu, frappe)
   else jeu.tournerVers(frappe.dx, frappe.dz, dt * PIVOT)
   exploser(jeu, frappe)
-  if (jeu.sautDemande > 0 && jeu.appuiNeuf && corps.auSol) return 'saut'
+  if (jeu.sautDemande > 0 && jeu.appuiNeuf) {
+    if (corps.auSol) return 'saut'
+    if (jeu.sautsEnLAir > 0) return 'second saut'
+  }
   const relance = RELANCES.find((mouvement) => mouvement.peutCommencer(jeu))
   if (relance) return relance.nom
   const fini = frappe.place >= geste.suite
@@ -121,9 +126,10 @@ function finirSonGeste(jeu: Jeu, frappe: Frappe, dt: number): string | null {
     lancer(jeu, reste, autre)
     return null
   }
-  if (fini && combat.demande > 0) return 'coup'
-  const tombe = suivre(jeu, frappe, dt)
-  if (tombe) return tombe
+  if (fini && combat.demande > 0 && coup.peutCommencer(jeu)) return 'coup'
+  const suite = geste.enLAir ? rester(jeu, frappe, dt) : suivre(jeu, frappe, dt)
+  if (suite) return suite
+  if (!corps.auSol) return frappe.place >= 1 || (fini && pouvoirs.gardes.charge) ? 'chute' : null
   if (fini && ordres.force > 0) {
     corps.filer(Math.atan2(ordres.x, ordres.z), jeu.reglages.course.croisiere * REPART * ordres.force)
     return 'course'
@@ -147,7 +153,7 @@ function lancer(jeu: Jeu, choisi: Coup, cible: Mannequin | null): void {
   if (cible) {
     if (!choisi.ouvre && !choisi.derriere && adversaires.menace.seCouvre(jeu, cible)) cible.seCouvrir()
     cible.vise = !choisi.contourne
-    if (Math.abs(cible.y - corps.y) > MARCHE) corps.quitterLeSol()
+    if (choisi.enLAir || Math.abs(cible.y - corps.y) > MARCHE) corps.quitterLeSol()
   } else corps.filer(Math.atan2(dx, dz), UN_PAS)
   jeu.signaler({ nom: 'coup', coup: choisi, aGauche })
 }

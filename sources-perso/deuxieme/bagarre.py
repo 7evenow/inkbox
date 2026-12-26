@@ -6,7 +6,7 @@ Chaque geste est écrit pour son côté droit ; le jeu a les miroirs. Le moment 
 import math
 
 import numpy as np
-from animations import IPS, NEUTRE, complet, miroir, pose
+from animations import IPS, NEUTRE, complet, miroir, pose, rx, ry, rz
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 from scipy.optimize import least_squares
 
@@ -15,6 +15,8 @@ G, D = "G", "D"
 AVANCE = {"bassin": .036, "depl": .028, "dos": .022, "torse": .01, "tete": .02, "epauleG": .006, "epauleD": .006}
 AVANCE |= {k + c: a for k, a in (("pas", .022), ("plante", .022), ("cale", .022), ("cuisse", .012)) for c in (G, D)}
 DU_COUDE = .014
+# La hauteur de ses hanches, debout.
+HANCHES = 423
 # Ses mains, elles, traînent derrière ses poignets.
 TRAINE = {"mainG": .018, "mainD": .018, "poingG": .01, "poingD": .01}
 # Où vont ses poings (g, d) et ses coudes (cg, cd). Un coude qu'on ne précise pas suit.
@@ -44,6 +46,17 @@ def retourne(Q):
     q, lieux = Q
     envers = {"g": "d", "d": "g", "cg": "cd", "cd": "cg"}
     return miroir(q), {envers[k]: None if v is None else (-v[0], *v[1:]) for k, v in lieux.items()}
+
+
+def pivote(Q, bascule=0, vire=0):
+    """La même pose, tout son corps tourné d'un bloc autour de ses hanches. `bascule` : cul par-dessus tête, positif vers l'avant. `vire` : sur elle-même, positif vers sa gauche. En degrés. Ses jambes doivent être libres."""
+    q, lieux = Q
+    x, y, z = np.array(q["bassin"], float)
+    tourne = rz(z + vire) @ ry(y) @ rx(x + bascule) @ (rz(z) @ ry(y) @ rx(x)).T
+    cote, devant, haut = q["depl"]
+    autour, sens = np.array([cote, devant, HANCHES + haut], float), np.array([1, -1, 1])
+    lieux = {k: None if v is None else tuple(float(n) for n in autour + sens * (tourne @ (sens * (np.array(v, float) - autour)))) for k, v in lieux.items()}
+    return pose(q, bassin=[x + bascule, y, z + vire]), lieux
 
 
 def courbe(suite, boucle=False):
@@ -185,3 +198,17 @@ def finit(devant=0, bas=0, vire=0, d=None, **r):
         q["plante" + c] = list(np.array(q["plante" + c], float) + [0, sens * vire, 0])
     lieux = {k: (v[0], v[1] + devant, v[2] + bas) for k, v in lieux.items()}
     return q, lieux if d is None else lieux | {"d": d, "cd": None}
+
+
+# En l'air, la même chose, sans sol sous ses pieds : ramassée, un genou haut, l'autre jambe repliée derrière elle.
+LIBRES = dict(caleG=0, caleD=0)
+EN_VOL = P((-14, 40, -30), 34, -8, -74, menton=4, bosse=12, g=(40, 350, 760), d=(-250, -110, 610), cg=(120, 230, 650), cd=(-280, -90, 730),
+           cuisseG=[-98, 10, 0], genouG=106, piedG=[22], cuisseD=[10, 12, 0], genouD=92, piedD=[52], **LIBRES)
+
+
+def finit_en_vol(devant=0, haut=0, vire=0, bascule=0):
+    """Ramassée, armée à gauche, un peu plus loin ou plus haut, ou après un tour entier."""
+    q, lieux = retourne(EN_VOL)
+    q = pose(q, depl=list(np.array(q["depl"], float) + [0, devant, haut]))
+    lieux = {k: None if v is None else (v[0], v[1] + devant, v[2] + haut) for k, v in lieux.items()}
+    return pivote((q, lieux), bascule, vire) if bascule or vire else (q, lieux)

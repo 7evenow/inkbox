@@ -27,6 +27,7 @@ export const FICHES_DU_DEUXIEME = {
       lourd: fiche('Appui pour un coup lourd', 0.18, [0.08, 0.6, 0.01], 's', 'La touche gardée ce temps-là. Plus court, un appui rapide risque d’en donner un.'),
       arret: fiche('Arrêt sur le choc', 100, [0, 250, 5], '%', 'Tout s’arrête un instant quand un coup touche. Plus haut : plus lourd.'),
       secousse: fiche('Secousses', 100, [0, 200, 5], '%', 'De l’image, quand un coup touche.'),
+      suspension: fiche('Temps en l’air', 1.05, [0.2, 3, 0.05], 's', 'Envoyé en l’air, il y reste ce temps-là, et autant après chaque coup.'),
       bond: fiche('Propulsion sur un ennemi : portée', 10, [0, 24, 0.5], 'm', 'S’il est devant toi. À 0 : elle vise toujours la ville.'),
       vitesse: fiche('Propulsion sur un ennemi : vitesse', 24, [8, 60, 1], 'm/s', 'Plus bas : elle se voit mieux.'),
     },

@@ -13,6 +13,14 @@ export function face(places: readonly (readonly [devant: number, gauche?: number
   return robot
 }
 
+/** Face à quelqu'un de la bande, une batte à la main. Lui non plus ne se défend pas. */
+export function faceALaBande(): Robot {
+  const robot = new Robot({ ...terrainVague(), mannequins: [{ x: 0, y: 0, z: 1.4, cap: 180, arme: 'batte' }] })
+  robot.jeu.regarder(0, 0)
+  Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
+  return robot
+}
+
 /** Le mannequin numéro `n`. */
 export const lui = ({ jeu }: Robot, n = 0): Mannequin => jeu.adversaires.mannequins[n]!
 export type Touche = Extract<Evenement, { nom: 'touché' }>
@@ -32,4 +40,18 @@ export function marteler(robot: Robot, touches: readonly ('poings' | 'pieds')[],
     return vus.length >= combien
   }, 8)
   return vus
+}
+
+/** D'un appui un peu plus long : elle garde la touche jusqu'à ce qu'un coup ait porté. Rend celui-là. */
+export function appuyer(robot: Robot, touche: 'poings' | 'pieds'): Touche {
+  const { jeu } = robot
+  let vu: Touche | undefined
+  jeu.presser(touche)
+  jeu.garder(touche, true)
+  robot.jusqua(() => {
+    vu = robot.relever().find((un): un is Touche => un.nom === 'touché' && !un.leger)
+    return vu !== undefined
+  }, 1)
+  jeu.garder(touche, false)
+  return vu!
 }

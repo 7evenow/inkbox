@@ -31,6 +31,7 @@ const DEVANT_SA_MAIN = 0.4
 /** Pour la lancer, une main claque, puis l'autre ce temps-là après, en secondes. */
 const BAM_BAM = 0.045
 const BAS = new THREE.Vector3(0, -1, 0)
+const DES_DEUX = [1, -1] as const
 
 interface Lueur {
   ou: THREE.Vector3
@@ -76,8 +77,8 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['fracas', 'talon', 'encastre'].includes(evenement.genre)) camera.secouer(1.1)
-    else if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
+    if (['fracas', 'talon', 'encastre', 'détone'].includes(evenement.genre)) camera.secouer(1.1)
+    else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
@@ -145,8 +146,18 @@ export class Explosions {
         this.seconde = { main: -1, dans: BAM_BAM * 0.6, taille: 0.78, souffle: SOUFFLE.clone() }
         this.sillage.lancer(TRAINE * 0.7, 0.8)
         break
+      case 'décolle':
+        // Sa main libre est collée au sol, ou les deux : elle s'en arrache.
+        this.sousLesMains(vue, vue.coup?.geste.deux ? DES_DEUX : [vue.coup?.aGauche ? -1 : 1])
+        this.gerbes.jaillir(AU_RAS, OU.setY(vue.y + 0.15), HAUT, 0.95)
+        this.sillage.lancer(TRAINE, 1)
+        break
+      case 'détone':
+        // À bout portant, la paume sur lui : tout part vers le sol, et lui avec.
+        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5)
+        break
       case 'rebond':
-        this.sousLesMains(vue)
+        this.sousLesMains(vue, DES_DEUX)
         this.sillage.lancer(TRAINE * 1.4, 1.1)
         break
       case 'départ':
@@ -196,10 +207,10 @@ export class Explosions {
     if (LA.lengthSq() > 0.5) this.gerbes.frapper(OU.set(vue.x, vue.y + 0.4, vue.z), LA, taille, 12)
   }
 
-  /** Elle a les deux mains sur le bord : tout part de là, au ras du toit, et un peu derrière elle. */
-  private sousLesMains(vue: VueDuDeuxieme): void {
-    this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
-    OU.y += 0.25
+  /** Elle a les mains posées, sur un bord ou au sol : tout part de là, au ras du toit, et un peu derrière elle. */
+  private sousLesMains(vue: VueDuDeuxieme, mains: readonly number[]): void {
+    OU.set(0, 0.25, 0)
+    for (const main of mains) OU.addScaledVector(this.paumes.trouver(main, LA), 1 / mains.length)
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 1.35)
     this.gerbes.frapper(OU, BAS, 1.75, 22)
     this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.05, 0.45)

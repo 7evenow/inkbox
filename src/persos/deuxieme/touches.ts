@@ -4,9 +4,9 @@ const SAUTER = 'Sauter en lâchant. Gardé au sol, même en courant : super saut
 const SE_PROPULSER = 'Propulsion : une explosion l’envoie sur le bord que tu regardes, et sauter au bon moment l’en fait repartir. Sans bord, une seule en l’air'
 const CHARGER = 'Gardé : elle fonce au ras du sol, et droit vers le haut des murs. En l’air, elle vole là où tu regardes : plonger donne de la vitesse, monter en use, le sol et les murs lui rendent ses forces'
 
-const POINGS = 'Poings et coudes, sur l’adversaire le plus proche. Le cinquième coup d’un enchaînement le finit. Gardé un peu plus longtemps : un coup lourd l’envoie en l’air'
-const PIEDS = 'Pieds et genoux, à mélanger avec les poings comme tu veux. Sur une garde : la semelle l’enfonce. Gardé un peu plus longtemps : un coup de pied poussé par une explosion l’envoie valser'
-const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et un coup demandé en route part en arrivant'
+const POINGS = 'Poings et coudes, sur l’adversaire le plus proche. Le cinquième coup d’un enchaînement le finit. Gardé un peu plus longtemps : un coup lourd l’envoie en l’air, et le coup suivant l’y rejoint. Là-haut, un coup lourd le renvoie au sol'
+const PIEDS = 'Pieds et genoux, à mélanger avec les poings comme tu veux. Sur une garde : la semelle l’enfonce. Gardé un peu plus longtemps : un coup de pied poussé par une explosion l’envoie valser. En l’air, elle lui descend dessus à pieds joints'
+const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et le rattrape même au vol. Un coup demandé en route part en arrivant'
 
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
 export const TOUCHES: readonly Touche[] = [

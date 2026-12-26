@@ -4,6 +4,7 @@ import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON_PIEDS } from '../../../../simulation/corps'
 import type { Jeu, Mouvement } from '../jeu'
 import { versLui } from './approche'
+import { enHaut } from './en-l-air'
 
 /** Plus près, un coup y suffit. En mètres. */
 const TROP_PRES = 2.2
@@ -11,6 +12,12 @@ const TROP_PRES = 2.2
 const [VERS_LUI, VERS_UN_TOIT] = [0.6, 0.24]
 /** Il n'est pas plus haut ni plus bas qu'elle que ça, en mètres. */
 const [PLUS_HAUT, PLUS_BAS] = [2.5, 9]
+/** Celui qui vole, même bas, elle va le rattraper jusque-là, et avant les autres : il compte pour plus près de tant. En mètres. */
+const [MEME_BAS, LA_HAUT, D_ABORD] = [0.25, 10, 4]
+/** Elle arrive : il plane encore ce temps-là, et elle garde de quoi rester avec lui, à cette vitesse vers le haut. En secondes et en m/s. */
+const [PLANE, ELLE_AUSSI] = [0.55, 3.6]
+/** Rattrapé pendant qu'il montait, il monte encore de ce qu'il aurait fait en ce temps-là, en secondes. Trop bas, elle l'emmène au moins à cette hauteur, en mètres. */
+const [MONTE_ENCORE, ASSEZ_HAUT] = [0.12, 1.3]
 /** Un radian d'écart compte autant que ces mètres-là. */
 const DE_TRAVERS = 9
 /** Elle s'arrête à cette distance de lui, le poing armé. En mètres. */
@@ -32,28 +39,29 @@ export interface Bond {
   age: number
 }
 
-/** Celui sur qui R1 la jetterait : celui qu'il regarde, ou vers qui il pousse. Null : personne, et R1 vise la ville. */
+/** Celui sur qui R1 la jetterait : celui qu'il regarde, ou vers qui il pousse. Celui qui vole passe avant tous. Null : personne, et R1 vise la ville. */
 export function chercherQuelquUn(jeu: Jeu): Mannequin | null {
   const { corps, ordres, adversaires, pouvoirs: { reglages } } = jeu
-  if (ordres.hausse > VERS_UN_TOIT) return null
+  const versUnToit = ordres.hausse > VERS_UN_TOIT
   const sens = [ordres.regard ?? corps.cap, ...(ordres.force > 0.2 ? [Math.atan2(ordres.x, ordres.z)] : [])]
   let choix: Mannequin | null = null
   let meilleure = Infinity
   for (const lui of adversaires.mannequins) {
-    if (!lui.surSesPieds) continue
+    const vole = enHaut(jeu, lui, MEME_BAS)
+    if (!vole && (versUnToit || !lui.surSesPieds)) continue
     const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
     const loin = Math.hypot(ex, ez)
-    if (loin < TROP_PRES || loin > reglages.combat.bond || ey > PLUS_HAUT || ey < -PLUS_BAS) continue
+    if ((loin < TROP_PRES && !vole) || loin > reglages.combat.bond || ey > (vole ? LA_HAUT : PLUS_HAUT) || ey < -PLUS_BAS) continue
     const angle = Math.min(...sens.map((la) => Math.abs(angleCourt(Math.atan2(ex, ez) - la))))
-    const note = loin + angle * DE_TRAVERS
-    if (angle > VERS_LUI || note >= meilleure || !libre(jeu, lui)) continue
+    const note = loin + angle * DE_TRAVERS - (vole ? D_ABORD : 0)
+    if ((angle > VERS_LUI && loin > TROP_PRES) || note >= meilleure || !libre(jeu, lui)) continue
     choix = lui
     meilleure = note
   }
   return choix
 }
 
-/** R1 vers quelqu'un : une seule main explose dans son dos, et la jette contre lui, ramassée, l'autre poing déjà armé. */
+/** R1 vers quelqu'un : une seule main explose dans son dos, et la jette contre lui, ramassée, l'autre poing déjà armé. S'il vole, elle le rattrape en l'air. */
 export const bond: Mouvement = {
   nom: 'bond',
   tient: true,
@@ -68,7 +76,7 @@ export const bond: Mouvement = {
   },
 
   commencer(jeu) {
-    const { corps, pouvoirs, pouvoirs: { combat, reglages } } = jeu
+    const { corps, terrain, pouvoirs, pouvoirs: { combat, reglages } } = jeu
     const cible = chercherQuelquUn(jeu)!
     const { dx, dz, loin } = versLui(jeu, cible)
     const { x, y, z } = corps
@@ -78,6 +86,10 @@ export const bond: Mouvement = {
     pouvoirs.propulsionDemandee = 0
     pouvoirs.depuisPropulsion = 0
     pouvoirs.bond = { cible, depuis: { x, y, z }, duree: borner(chemin / reglages.combat.vitesse, AU_MOINS, AU_PLUS), loin: chemin, aGauche: combat.aGauche, age: 0 }
+    if (cible.enLAir) {
+      const sol = terrain.sol(cible.x, cible.z, RAYON_PIEDS, cible.y + MARCHE)?.hauteur ?? -Infinity
+      cible.suspendre(Math.max(sol + ASSEZ_HAUT, cible.y + borner(cible.vy * MONTE_ENCORE, 0, 1)), pouvoirs.bond.duree + PLANE)
+    }
     cible.vise = true
     jeu.verrou = 0
     corps.quitterLeSol()
@@ -97,7 +109,7 @@ export const bond: Mouvement = {
     const { dx, dz } = versLui(jeu, cible)
     const va = 1 - (1 - part) ** JETEE
     const but = { x: cible.x - dx * CONTRE_LUI, z: cible.z - dz * CONTRE_LUI }
-    const sol = terrain.sol(but.x, but.z, RAYON_PIEDS, cible.y + MARCHE)?.hauteur ?? cible.y
+    const sol = cible.enLAir ? cible.y : (terrain.sol(but.x, but.z, RAYON_PIEDS, cible.y + MARCHE)?.hauteur ?? cible.y)
     const rase = RASE * loin * Math.sin(Math.PI * va)
     corps.porter(depuis.x + (but.x - depuis.x) * va, depuis.y + (sol - depuis.y) * va + rase, depuis.z + (but.z - depuis.z) * va, dt)
     corps.sortirDesMurs(terrain)
@@ -112,10 +124,10 @@ export const bond: Mouvement = {
     const pied = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)
     if (pied && pied.hauteur > corps.y - MARCHE) corps.prendrePied(pied)
     corps.filer(Math.atan2(dx, dz), 0)
-    corps.vy = 0
+    corps.vy = cible.enLAir ? ELLE_AUSSI : 0
     jeu.sommet = corps.y
     jeu.tempsEnLAir = 0
-    if (!corps.auSol) return 'chute'
-    return combat.demande > 0 ? 'coup' : 'course'
+    if (combat.demande > 0 && (corps.auSol || cible.enLAir)) return 'coup'
+    return corps.auSol ? 'course' : 'chute'
   },
 }

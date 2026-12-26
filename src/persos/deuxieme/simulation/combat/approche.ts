@@ -11,6 +11,8 @@ const RATTRAPE = 1.6
 const S_ELANCE = 0.8
 /** Avant que son explosion la jette, elle n'a fait que cette part du chemin. */
 const AVANT_LE_SOUFFLE = 0.3
+/** Une explosion sous sa paume va l'arracher du sol : avant elle, elle s'est glissée sous lui de cette part du chemin. */
+const SE_GLISSE = 0.7
 /** Quand elle lui tourne autour, elle y est à cette part de son élan, et frappe ensuite. */
 const TOURNEE = 0.82
 
@@ -29,31 +31,50 @@ export function versLui({ corps, ordres }: Jeu, cible: Mannequin | null): { dx: 
 /** Où en est son geste quand elle est sur lui : au premier de ses coups. */
 export const arrivee = ({ avant, touche }: Coup): number => avant?.[0]?.a ?? touche
 
+/** Un bout de chemin vers lui, jusqu'à ce que son geste en soit à `a`. `encore` : elle vient déjà de le toucher. `souffle` : à ce moment-là, une explosion l'y jette. */
+interface Trajet {
+  readonly a: number
+  readonly encore: boolean
+  readonly souffle: number | null
+}
+
+/** Ce qu'elle a fait de ce chemin, de 0 à 1, quand son geste en est là. Avant l'explosion, elle n'en a fait que `seule`. */
+function parcouru({ a, encore, souffle }: Trajet, ou: number, seule: number): number {
+  if (souffle === null) return encore ? 1 : borner(ou / a, 0, 1) ** S_ELANCE
+  const jetee = borner((ou - souffle) / (a - souffle), 0, 1) ** S_ELANCE
+  if (encore) return jetee
+  return ou < souffle ? (seule * ou) / souffle : melanger(seule, 1, jetee)
+}
+
+/** La part de ce qu'il en reste qu'elle fait à ce pas. */
+function ceQuElleFait(trajet: Trajet, avant: number, place: number, seule: number): number {
+  const deja = parcouru(trajet, avant, seule)
+  return deja < 1 ? (parcouru(trajet, place, seule) - deja) / (1 - deja) : 1
+}
+
 /** Elle est sur lui pile à chacun de ses coups, à la bonne distance. Entre deux, elle reste collée à lui, ou attend qu'une explosion l'y rejette. `avant` : où en était son geste au pas d'avant. */
 export function foncer(jeu: Jeu, frappe: Frappe, cible: Mannequin, avant: number, dt: number): void {
   const { corps, terrain, pouvoirs: { reglages } } = jeu
-  const { coup: { avant: prepare = [], touche, distance, souffles = [] }, place, dx, dz } = frappe
+  const { coup: { avant: prepare = [], touche, distance, souffles = [], enLAir }, place, dx, dz } = frappe
   const moments = [...prepare.map((un) => ({ a: un.a, distance: un.distance ?? distance })), { a: touche, distance }]
   const n = moments.findIndex(({ a }) => avant < a)
   const but = moments[n]
   if (!but) return
   const depuis = moments[n - 1]
-  const jet = souffles.find(({ genre, a }) => genre === 'jet' && a < but.a && a > (depuis?.a ?? 0))?.a
-  if (depuis && jet !== undefined && place < jet) return
-  const trajet = (ou: number): number => {
-    if (jet === undefined) return depuis ? 1 : borner(ou / but.a, 0, 1) ** S_ELANCE
-    const lancee = borner((ou - jet) / (but.a - jet), 0, 1) ** S_ELANCE
-    if (depuis) return lancee
-    return ou < jet ? (AVANT_LE_SOUFFLE * ou) / jet : melanger(AVANT_LE_SOUFFLE, 1, lancee)
-  }
-  const deja = trajet(avant)
-  const part = deja < 1 ? (trajet(place) - deja) / (1 - deja) : 1
-  const ecart = depuis && jet === undefined ? melanger(depuis.distance, but.distance, palier(depuis.a, but.a, place)) : but.distance
+  const jet = souffles.find(({ genre, a }) => (genre === 'jet' || genre === 'décolle') && a < but.a && a > (depuis?.a ?? 0))
+  if (depuis && jet && place < jet.a) return
+  const trajet: Trajet = { a: but.a, encore: depuis !== undefined, souffle: jet?.a ?? null }
+  // Collée au sol, sa paume ne la fait monter qu'en explosant.
+  const [seule, seuleEnHaut] = jet?.genre === 'décolle' ? [SE_GLISSE, 0] : [AVANT_LE_SOUFFLE, AVANT_LE_SOUFFLE]
+  const saute = (ou: number): number => (enLAir?.saute ?? 0) * Math.sin(Math.PI * borner(ou / but.a, 0, 1))
+  const ecart = depuis && !jet ? melanger(depuis.distance, but.distance, palier(depuis.a, but.a, place)) : but.distance
   const [butX, butZ] = [cible.x - dx * ecart, cible.z - dz * ecart]
-  const butY = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur ?? cible.y
-  const [ex, ey, ez] = [butX - corps.x, butY - corps.y, butZ - corps.z]
-  const pas = Math.min(part, (reglages.combat.elan * RATTRAPE * dt) / (Math.hypot(ex, ey, ez) || 1))
-  corps.porter(corps.x + ex * pas, corps.y + ey * pas, corps.z + ez * pas, dt)
+  const sol = terrain.sol(butX, butZ, RAYON_PIEDS, cible.y + MARCHE)?.hauteur
+  const butY = enLAir ? Math.max(cible.y + enLAir.dessus, sol ?? -Infinity) : (sol ?? cible.y)
+  const [ex, ey, ez] = [butX - corps.x, butY + saute(avant) - corps.y, butZ - corps.z]
+  const auPlus = (reglages.combat.elan * RATTRAPE * dt) / (Math.hypot(ex, ey, ez) || 1)
+  const [avance, monte] = [seule, seuleEnHaut].map((part) => Math.min(ceQuElleFait(trajet, avant, place, part), auPlus)) as [number, number]
+  corps.porter(corps.x + ex * avance, corps.y + ey * monte + saute(place) - saute(avant), corps.z + ez * avance, dt)
   corps.sortirDesMurs(terrain)
   const ici = terrain.sol(corps.x, corps.z, RAYON_PIEDS, corps.y + MARCHE)?.hauteur
   if (ici !== undefined && ici > corps.y) corps.y = ici
@@ -62,13 +83,13 @@ export function foncer(jeu: Jeu, frappe: Frappe, cible: Mannequin, avant: number
 /** Une explosion la fait passer derrière lui : la main droite la pousse vers sa gauche, et l'inverse. */
 export function contourner(jeu: Jeu, frappe: Frappe, cible: Mannequin, dt: number): void {
   const { corps, terrain } = jeu
-  const { coup: { touche, distance }, place, tour, aGauche } = frappe
+  const { coup: { touche, distance, enLAir }, place, tour, aGauche } = frappe
   const part = palier(0, TOURNEE, place / touche)
   const angle = tour.angle + (aGauche ? 1 : -1) * Math.PI * part
   const loin = melanger(tour.loin, distance, borner(part * 2, 0, 1))
   const [x, z] = [cible.x + Math.sin(angle) * loin, cible.z + Math.cos(angle) * loin]
   const sol = terrain.sol(x, z, RAYON_PIEDS, corps.y + MARCHE)?.hauteur ?? corps.y
-  corps.porter(x, Math.max(sol, corps.y - MARCHE), z, dt)
+  corps.porter(x, enLAir ? Math.max(sol, melanger(corps.y, cible.y + enLAir.dessus, part)) : Math.max(sol, corps.y - MARCHE), z, dt)
   corps.sortirDesMurs(terrain)
   Object.assign(frappe, { dx: -Math.sin(angle), dz: -Math.cos(angle) })
   corps.cap = Math.atan2(frappe.dx, frappe.dz)

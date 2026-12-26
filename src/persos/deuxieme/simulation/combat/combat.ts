@@ -3,6 +3,8 @@ import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import type { Jeu } from '../jeu'
 import { type Attaque, type Coup, leCoup, LONGUEUR, LOURDS, SEMELLE } from './coups'
+import { AU_SOL, LE_TRAVAILLE, VA_LE_CHERCHER } from './coups-en-l-air'
+import { enHaut } from './en-l-air'
 import { pourFinir, selonSaPlace } from './situation'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -12,6 +14,8 @@ const ENCHAINE = 0.55
 const LIE = 0.05
 /** Elle n'atteint pas ceux qui sont plus haut, ou plus bas que ça, en mètres. */
 const [PLUS_HAUT, PLUS_BAS] = [1.6, 4]
+/** Celui qui est en l'air, elle va le chercher jusque-là, et avant les autres : il compte pour plus près de tant. S'il est au-dessus d'elle de plus que ça, elle y monte d'abord. En mètres. */
+const [LA_HAUT, D_ABORD, PLUS_HAUT_QU_ELLE] = [9, 2.5, 1.3]
 /** Un radian d'écart avec là où il pousse compte autant que ces mètres-là. */
 const DE_TRAVERS = 3
 /** S'il pousse ailleurs que vers quelqu'un, elle ne va pas le chercher, sauf s'il est contre elle. En radians et en mètres. */
@@ -58,6 +62,8 @@ export class Combat {
   /** Le rang du prochain coup dans l'enchaînement, et lequel. */
   private rang = 0
   private numero = 0
+  /** Le rang du prochain, là-haut. À zéro, elle n'y est pas encore. */
+  private haut = 0
   /** Temps depuis la fin du dernier coup, et depuis le dernier qui a touché. */
   private depuis = Infinity
   depuisTouche = Infinity
@@ -92,6 +98,7 @@ export class Combat {
     this.demande = 0
     this.tenu = null
     this.depuis = this.depuisTouche = Infinity
+    this.haut = 0
     this.recommencer()
   }
 
@@ -109,18 +116,24 @@ export class Combat {
     this.depuis = this.frappe ? 0 : this.depuis + dt
   }
 
-  /** Son coup lourd. Il finit l'enchaînement, et il faut relâcher la touche pour en donner un autre. */
-  lourd(): Coup {
+  /** Son coup lourd. Il finit l'enchaînement, et il faut relâcher la touche pour en donner un autre. En l'air, il renvoie l'autre au sol tout de suite. */
+  lourd(jeu: Jeu, cible: Mannequin | null): Coup {
     this.tenu = null
     this.demande = 0
+    this.haut = 0
     this.recommencer()
-    return LOURDS[this.attaque]
+    return (cible && enHaut(jeu, cible) ? AU_SOL : LOURDS)[this.attaque]
   }
 
   /** Le coup qui suit : le joueur choisit la touche, et la situation choisit le coup. Contre une garde, un pied y passe. */
   suivant(jeu: Jeu, cible: Mannequin | null): Coup {
     const { attaque } = this
-    if (this.depuis > ENCHAINE) this.recommencer()
+    if (this.depuis > ENCHAINE) {
+      this.haut = 0
+      this.recommencer()
+    }
+    if (cible && enHaut(jeu, cible)) return this.laHaut(jeu, cible)
+    this.haut = 0
     if (attaque === 'pieds' && cible?.etat === 'couvert') return SEMELLE
     // Il ne tient plus debout, ou sa garde est ouverte : ce coup-ci le finit.
     if (cible?.sansDefense) this.rang = LONGUEUR - 1
@@ -131,6 +144,19 @@ export class Combat {
     return place ?? leCoup(numero, attaque, rang)
   }
 
+  /** Il est en l'air : elle va le chercher, le travaille, et le renvoie au sol. À bout, il n'attend pas : ce coup-ci l'y renvoie. */
+  private laHaut({ corps }: Jeu, cible: Mannequin): Coup {
+    const { attaque } = this
+    this.recommencer()
+    if (cible.aBout || this.haut > LE_TRAVAILLE.length) {
+      this.haut = 0
+      return AU_SOL[attaque]
+    }
+    const dessous = corps.auSol || cible.y - corps.y > PLUS_HAUT_QU_ELLE
+    if (this.haut === 0) this.haut = 1
+    return dessous ? VA_LE_CHERCHER[attaque] : LE_TRAVAILLE[this.haut++ - 1]![attaque]
+  }
+
   /** Celui qu'elle va frapper : le plus proche de là où il pousse. Sinon, de là où il regarde. */
   viser(jeu: Jeu, portee = jeu.pouvoirs.reglages.combat.portee): Mannequin | null {
     const { corps, ordres, adversaires } = jeu
@@ -139,14 +165,15 @@ export class Combat {
     let choix: Mannequin | null = null
     let meilleure = Infinity
     for (const lui of adversaires.mannequins) {
-      if (!lui.surSesPieds) continue
+      const vole = enHaut(jeu, lui)
+      if (!lui.surSesPieds && !vole) continue
       const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
       const loin = Math.hypot(ex, ez)
-      if (loin > portee || ey > PLUS_HAUT || ey < -PLUS_BAS) continue
+      if (loin > portee || ey > (vole ? LA_HAUT : PLUS_HAUT) || ey < -PLUS_BAS) continue
       const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
       if (pousse && angle > AILLEURS && loin > CONTRE_ELLE) continue
       const garde = !pousse && this.depuis < ENCHAINE && lui === this.derniere
-      const note = loin + angle * DE_TRAVERS - (garde ? LE_MEME : 0) - (lui.sansDefense ? A_DECOUVERT : 0)
+      const note = loin + angle * DE_TRAVERS - (garde ? LE_MEME : 0) - (lui.sansDefense ? A_DECOUVERT : 0) - (vole ? D_ABORD : 0)
       if (note >= meilleure || !libre(jeu, lui)) continue
       choix = lui
       meilleure = note
