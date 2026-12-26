@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { angleCourt, borner, lisser } from '../../../commun/maths'
-import type { Impact, Solide, Terrain } from '../../../simulation/terrain'
+import { Recul } from '../../../affichage/camera'
+import { angleCourt, borner, lisser, Ressort } from '../../../commun/maths'
+import type { Solide, Terrain } from '../../../simulation/terrain'
 import { SCENES } from '../simulation/combat/finisher'
 import type { Forme } from '../simulation/combat/formes'
 import { lire, type Partition } from '../simulation/combat/partition'
@@ -109,8 +110,24 @@ const PREFERE = 1.2
 const RESTE = 0.3
 /** Ce qu'elle regarde ne sort jamais de l'image : elle le suit à cette vivacité. */
 const VISE = 11
-/** Elle garde cette distance devant un mur, en mètres, et ne s'approche jamais plus que ça. */
-const [MARGE, AU_PLUS_PRES] = [0.25, 1.4]
+/** Elle garde cette distance devant un mur, et au moins celle-là quoi qu'il arrive. Au-dessus du sol, celle-ci. En mètres. */
+const [MARGE, AU_MOINS, AU_DESSUS] = [0.28, 0.13, 0.14]
+/** Plus près d'eux que ça, on ne lirait plus rien, en mètres. */
+const AU_PLUS_PRES = 1.7
+/** Quand elle n'a pas mieux, elle monte d'autant pour chaque mètre qui lui manque. */
+const MONTE_DESSUS = 1.1
+/**
+ * Un mur est là où elle devait se mettre : elle essaie de tourner autour d'eux de tant de degrés, d'un côté ou de l'autre, et de monter de tant de mètres.
+ * Tourner de tant de degrés, ou monter de tant de mètres, coûte autant que perdre toute sa place.
+ */
+const [TOURNE, SE_LEVE] = [[0, 18, 36, 56, 78, 102, 130, 160], [0, 0.9, 1.8, 2.7]] as const
+const [TOUT_LE_TOUR, TOUT_EN_HAUT] = [260, 5]
+/** Ce que coûte une place où l'un des deux cache l'autre. */
+const CACHE = 0.6
+/** Elle s'y range à cette vivacité. Gênée au point de n'avoir plus que cette part de sa place, elle en cherche une autre, mais pas avant ce temps, en secondes. */
+const [SE_RANGE, GENEE, HESITE] = [9, 0.75, 0.3]
+/** Elle regarde aussi un peu à côté : l'écran a deux bords. En mètres. */
+const LARGEUR = 0.2
 /** Quelqu'un à moins que ça de sa ligne de vue les cacherait, en mètres. */
 const GENE = 0.8
 /** Une fois achevée, elle ne suit pas sa victime plus haut ni plus loin que ça, en mètres. */
@@ -142,8 +159,15 @@ export class MiseEnScene {
   private haut = 0
   private penche = 0
   private champ = 0
-  /** Libre jusque-là, avant un mur. */
-  private libre = Infinity
+  /** De combien elle s'est rangée autour d'eux et vers le haut, parce qu'un mur prenait sa place. En radians, et en mètres. */
+  private readonly ecart = new Ressort()
+  private readonly leve = new Ressort()
+  private ecartVoulu = 0
+  private leveVoulu = 0
+  private aChoisir = true
+  private genee = false
+  private depuisLeChoix = 0
+  private readonly recul = new Recul()
   private readonly centre = new THREE.Vector3()
   /** Les numéros de ceux qui ne se dessinent pas. */
   private readonly caches = new Set<number>()
@@ -158,6 +182,8 @@ export class MiseEnScene {
       this.rang = -1
       this.enCours = true
       this.depuisLaFin = 0
+      this.ecartVoulu = this.leveVoulu = 0
+      this.recul.oublier()
       this.choisirSonCote(vue, SCENES[forme][laquelle]!, A_SA_GAUCHE[forme].includes(laquelle) ? PREFERE : 0)
     } else if (evenement.nom === 'finisher fini') this.enCours = false
     else if (evenement.nom === 'retour') {
@@ -179,6 +205,9 @@ export class MiseEnScene {
     BUT.set(vue.x, vue.y + but.vise, vue.z)
     // Projeté très haut, il sort de l'image : elle ne perd pas l'autre.
     if (lui && this.suit(lui, vue)) BUT.lerp(AUTRE.set(lui.x, (this.enCours ? lui.y : Math.min(lui.y, vue.y + MONTE)) + but.vise, lui.z), but.vers)
+    const hauteur = BUT.y - but.vise
+    // Ce qu'elle regarde ne passe pas derrière un mur.
+    this.retenir(MOI.set(vue.x, vue.y + 1, vue.z), BUT)
     const vers = this.cote * (but.tour + but.glisse * this.depuisLePlan) * DEGRES
     const vif = depart ? Infinity : but.vif
     if (depart) this.centre.copy(BUT)
@@ -189,18 +218,16 @@ export class MiseEnScene {
     this.champ = depart ? but.champ : lisser(this.champ, but.champ, but.vif, dt)
     this.penche = depart ? 0 : lisser(this.penche, but.penche * this.cote, but.vif, dt)
 
-    const angle = this.axe + Math.PI - this.tour
-    VERS.set(Math.sin(angle) * this.loin, this.sol + this.haut + but.monte * Math.max(0, BUT.y - but.vise - this.sol) - this.centre.y, Math.cos(angle) * this.loin)
-    const loin = VERS.length()
-    VERS.divideScalar(loin)
-    const mur: Impact | null = this.terrain.rayon(this.centre.x, this.centre.y, this.centre.z, VERS.x, VERS.y, VERS.z, loin + MARGE, arrete)
-    const libre = mur ? Math.max(AU_PLUS_PRES, mur.distance - MARGE) : loin
-    this.libre = depart ? libre : Math.min(loin, libre < this.libre ? libre : lisser(Math.min(this.libre, loin), libre, PASSE, dt))
-    PLACE.copy(this.centre).addScaledVector(VERS, this.libre)
+    const pieds = this.sol + but.monte * Math.max(0, hauteur - this.sol)
+    this.depuisLeChoix += dt
+    if (this.aChoisir || (this.genee && this.depuisLeChoix > HESITE)) this.choisirSaPlace(vers, but, pieds, vue, lui)
+    if (depart) {
+      this.ecart.poser(this.ecartVoulu)
+      this.leve.poser(this.leveVoulu)
+    }
+    this.placer(this.tour + this.ecart.avancer(this.ecartVoulu, SE_RANGE, dt), this.loin, pieds + this.haut + this.leve.avancer(this.leveVoulu, SE_RANGE, dt), PLACE)
+    this.genee = this.libre(this.centre, PLACE) < Math.min(GENEE * this.loin, PLACE.distanceTo(this.centre) - 0.05)
 
-    CAMERA.position.copy(PLACE)
-    CAMERA.lookAt(this.centre)
-    CAMERA.rotateZ(this.penche * DEGRES)
     const part = this.part * this.part * (3 - 2 * this.part)
     // Elle va d'une place à l'autre en tournant autour d'eux, et non au travers.
     DE.copy(oeil.position).sub(this.centre)
@@ -209,6 +236,12 @@ export class MiseEnScene {
     const autour = angleDe + angleCourt(Math.atan2(VERS.x, VERS.z) - angleDe) * part
     const la = rayon + (Math.hypot(VERS.x, VERS.z) - rayon) * part
     oeil.position.set(this.centre.x + Math.sin(autour) * la, this.centre.y + DE.y + (VERS.y - DE.y) * part, this.centre.z + Math.cos(autour) * la)
+    DE.copy(oeil.position)
+    this.garderDehors(oeil.position, dt)
+    // Un mur l'a poussée : elle regarde toujours au même endroit.
+    CAMERA.position.copy(PLACE).add(oeil.position).sub(DE)
+    CAMERA.lookAt(this.centre)
+    CAMERA.rotateZ(this.penche * DEGRES)
     this.effacer(vue, oeil.position)
     oeil.quaternion.slerp(CAMERA.quaternion, part)
     oeil.fov += (this.champ - oeil.fov) * part
@@ -226,6 +259,84 @@ export class MiseEnScene {
     if (rang === this.rang) return
     this.rang = rang
     this.depuisLePlan = 0
+    this.aChoisir = true
+  }
+
+  /** Une place autour de ce qu'elle regarde : un angle, une distance, et une hauteur dans la ville. */
+  private placer(tour: number, loin: number, haut: number, ou: THREE.Vector3): void {
+    const angle = this.axe + Math.PI - tour
+    ou.set(this.centre.x + Math.sin(angle) * loin, haut, this.centre.z + Math.cos(angle) * loin)
+    ou.y = Math.max(ou.y, this.plancher(ou))
+  }
+
+  private plancher({ x, z }: Sol): number {
+    return (this.terrain.sol(x, z, LARGEUR, this.centre.y)?.hauteur ?? -Infinity) + AU_DESSUS
+  }
+
+  /** Jusqu'où va le regard de `de` vers `a` avant un mur, en mètres. */
+  private libre(de: THREE.Vector3, a: THREE.Vector3, marge = MARGE): number {
+    RAYON.copy(a).sub(de)
+    const loin = RAYON.length()
+    if (loin < 0.01) return loin
+    RAYON.divideScalar(loin)
+    const plat = Math.hypot(RAYON.x, RAYON.z) || 1
+    const [cx, cz] = [(RAYON.z / plat) * LARGEUR, (-RAYON.x / plat) * LARGEUR]
+    let libre = loin
+    for (const cote of [0, 1, -1]) {
+      const mur = this.terrain.rayon(de.x + cx * cote, de.y, de.z + cz * cote, RAYON.x, RAYON.y, RAYON.z, loin + marge, arrete)
+      if (mur) libre = Math.min(libre, mur.distance - marge)
+    }
+    return Math.max(0, libre)
+  }
+
+  /** Ramène `point` du bon côté du mur qui le sépare de `depuis`. */
+  private retenir(depuis: THREE.Vector3, point: THREE.Vector3): void {
+    const loin = depuis.distanceTo(point)
+    const libre = this.libre(depuis, point, AU_MOINS)
+    if (libre < loin) point.sub(depuis).multiplyScalar(libre / loin).add(depuis)
+  }
+
+  /** Entre deux places, elle non plus ne traverse aucun mur, ni le sol. */
+  private garderDehors(ici: THREE.Vector3, dt: number): void {
+    ici.y = Math.max(ici.y, this.plancher(ici))
+    const loin = ici.distanceTo(this.centre)
+    const permis = Math.min(this.recul.suivre(this.libre(this.centre, ici), loin, dt), this.libre(this.centre, ici, AU_MOINS))
+    if (permis >= loin) return
+    ici.sub(this.centre).multiplyScalar(permis / loin).add(this.centre)
+    // Vraiment coincée contre eux, elle passe au-dessus.
+    if (permis < AU_PLUS_PRES) this.retenir(ESSAI.copy(ici), ici.setY(ici.y + (AU_PLUS_PRES - permis) * MONTE_DESSUS))
+  }
+
+  /** La place la plus proche de celle qu'on voulait, d'où on les voit bien tous les deux. */
+  private choisirSaPlace(vers: number, { loin, haut }: Plan, pieds: number, vue: VueDuPremier, lui: { x: number; y: number; z: number } | undefined): void {
+    this.aChoisir = false
+    this.depuisLeChoix = 0
+    let meilleure = -Infinity
+    const [avant, leveAvant] = [this.ecartVoulu, this.leveVoulu]
+    for (const degres of TOURNE) {
+      for (const sens of degres ? [this.cote, -this.cote] : [1]) {
+        for (const leve of SE_LEVE) {
+          const ecart = degres * sens * DEGRES
+          this.placer(vers + ecart, loin, pieds + haut + leve, ESSAI)
+          const libre = this.libre(this.centre, ESSAI)
+          let note = Math.min(1, libre / ESSAI.distanceTo(this.centre)) - degres / TOUT_LE_TOUR - leve / TOUT_EN_HAUT
+          if (libre < AU_PLUS_PRES) note -= 1
+          // Il ne doit pas cacher l'autre, sauf si la scène l'a voulu ainsi. De plus haut, on voit par-dessus lui.
+          if (lui && (degres || leve)) note -= (1 - leve / TOUT_EN_HAUT) * CACHE * borner(1 - deCote(ESSAI, vue, lui) / GENE, 0, 1)
+          for (const celui of [vue, lui]) {
+            if (!celui) continue
+            AUTRE.set(celui.x, celui.y + 1.1, celui.z)
+            if (this.libre(AUTRE, ESSAI, 0) < AUTRE.distanceTo(ESSAI) - 0.05) note -= 0.3
+          }
+          // Autant rester là où elle est déjà.
+          note -= (Math.abs(ecart - avant) / DEGRES / TOUT_LE_TOUR + Math.abs(leve - leveAvant) / TOUT_EN_HAUT) * 0.5
+          if (note <= meilleure) continue
+          meilleure = note
+          this.ecartVoulu = ecart
+          this.leveVoulu = leve
+        }
+      }
+    }
   }
 
   /** Celui-là, qui n'est pas sa victime, boucherait l'image. */
@@ -288,5 +399,11 @@ function devant(ici: Sol, autre: Sol, but: Sol, ecart: number): boolean {
   return long > 0 && long < loin - 0.4 && Math.abs(ax * bz - az * bx) / loin < ecart
 }
 
-const [BUT, AUTRE, VERS, PLACE, DE] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+/** De combien `lui` s'écarte de la ligne qui va d'ici à `moi`, ou l'inverse, en mètres : le plus petit des deux. */
+function deCote(ici: Sol, moi: Sol, lui: Sol): number {
+  const croise = Math.abs((moi.x - ici.x) * (lui.z - ici.z) - (moi.z - ici.z) * (lui.x - ici.x))
+  return croise / Math.max(Math.hypot(moi.x - ici.x, moi.z - ici.z), Math.hypot(lui.x - ici.x, lui.z - ici.z), 0.1)
+}
+
+const [BUT, AUTRE, VERS, PLACE, DE, MOI, ESSAI, RAYON] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
 const CAMERA = new THREE.PerspectiveCamera()

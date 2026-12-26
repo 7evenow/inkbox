@@ -28,6 +28,8 @@ const ECARTS = [
 /** Le long d'un mur, elle s'en tient à cette distance, et se décale au plus de cet angle autour de lui. */
 const ECART_DU_MUR = 0.5
 const DETOUR = 0.6
+/** Elle se décale à cette vivacité, et seulement si elle y gagne autant de place, en mètres : dans un coin, elle hésiterait entre les deux murs. */
+const [SE_DECALE, GAGNE] = [16, 0.5]
 /** Vraiment coincée contre lui, elle passe par-dessus son épaule : de combien elle monte, en mètres et en radians. */
 const [EPAULE, PLONGEE] = [1.6, 0.45]
 const [A_L_AISE, COINCEE] = [2.6, 1.1]
@@ -35,6 +37,27 @@ const [A_L_AISE, COINCEE] = [2.6, 1.1]
 const RETENUE = 18
 /** Au plus près, quand un mur est juste derrière lui. */
 const DISTANCE_MIN = 0.7
+
+/** Elle s'approche vite d'un mur qui arrive, et recule doucement. Mais elle attend un peu avant de reculer : devant une suite d'obstacles, elle ferait des allers-retours. */
+const [APPROCHE, ELOIGNE, PATIENTE] = [26, 7, 0.22]
+
+/** La place que lui laissent les murs, en douceur. */
+export class Recul {
+  valeur = Infinity
+  private depuis = Infinity
+
+  suivre(libre: number, voulu: number, dt: number): number {
+    this.valeur = Math.min(this.valeur, voulu)
+    this.depuis = libre < this.valeur - 0.02 ? 0 : this.depuis + dt
+    if (libre < this.valeur) this.valeur = lisser(this.valeur, libre, APPROCHE, dt)
+    else if (this.depuis > PATIENTE) this.valeur = lisser(this.valeur, libre, ELOIGNE, dt)
+    return this.valeur
+  }
+
+  oublier(): void {
+    this.valeur = this.depuis = Infinity
+  }
+}
 
 /** Comment montrer le perso. Les commandes n'en tiennent pas compte : seule l'image change. */
 export interface Cadrage {
@@ -94,11 +117,13 @@ export class Camera {
   private fixe = 0
   /** Recul voulu, qui suit la vitesse, et recul permis par les murs : séparés pour ne pas trembler. */
   private recul = 0
-  private permis = Infinity
+  private readonly permis = new Recul()
+  /** Le recul que les murs permettraient si elle ne passait pas par-dessus son épaule : c'est lui qui dit si elle est coincée. */
+  private readonly place = new Recul()
   /** Au-delà de ce recul, elle passerait sous le sol. */
   private avantLeSol = Infinity
   /** De combien elle se décale autour de lui pour longer un mur. */
-  private detour = 0
+  private readonly detour = new Ressort()
   /** Hauteur du point visé au-dessus de ses pieds : elle baisse quand il glisse. */
   private hauteur = 1.4
   private champ = 62
@@ -171,12 +196,14 @@ export class Camera {
     this.hauteur = reglages.camera.hauteur
     this.y.poser(vue.y + this.hauteur)
     this.z.poser(vue.z)
-    this.vitesseX = this.vitesseZ = this.fixe = this.detour = this.coup = this.secousse = this.grand = 0
+    this.vitesseX = this.vitesseZ = this.fixe = this.coup = this.secousse = this.grand = 0
     this.profil.poser(0)
     this.retenue.set(0, 0, 0)
     this.cadre = { ...this.cadrage }
     this.recul = this.reculVoulu(reglages, 0)
-    this.permis = Infinity
+    this.permis.oublier()
+    this.place.oublier()
+    this.detour.poser(0)
     this.depuisRegard = Infinity
   }
 
@@ -226,20 +253,23 @@ export class Camera {
     this.profil.avancer(consignes.deCote, consignes.vaDeCote, dt)
     this.recul = lisser(this.recul, this.reculVoulu(reglages, vitesse) + consignes.recule * this.cadre.zoom, consignes.reculeVite, dt)
 
-    const coince = palier(A_L_AISE, COINCEE, this.permis)
-    this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
     if (facade && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
     const lacet = this.lacet + this.cadre.tour + this.profil.valeur + this.biais * pres + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
-    const tangage = borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
+    const incline = (coince: number) => borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
+    // La place se mesure d'abord là où elle serait sans passer par-dessus son épaule. La mesurer là où elle est déjà passée
+    // lui ferait croire qu'il y a de la place : elle redescendrait, remonterait, et tremblerait sans fin.
+    const base = incline(0)
+    const detour = this.detour.avancer(this.longerLeMur(lacet, base), SE_DECALE, dt)
+    const coince = palier(A_L_AISE, COINCEE, this.place.suivre(this.mesurerLeRecul(lacet + detour, base), this.recul, dt))
+    this.cible.y = melanger(this.cible.y, Math.max(this.cible.y, vue.y + EPAULE), coince)
+    const tangage = incline(coince)
     const cp = Math.cos(tangage)
     const dy = Math.sin(tangage)
-    this.detour = lisser(this.detour, this.longerLeMur(lacet, cp, dy), 20, dt)
-    const autour = lacet + this.detour
+    const autour = lacet + detour
     const dx = -Math.sin(autour) * cp
     const dz = -Math.cos(autour) * cp
-    const libre = this.mesurerLeRecul(autour, dx, dy, dz)
-    this.permis = Math.min(this.avantLeSol, lisser(Math.min(this.permis, this.recul), libre, libre < this.permis ? 26 : 7, dt))
-    const distance = Math.max(DISTANCE_MIN, Math.min(this.recul * (1 - SE_COLLE * pres), this.permis))
+    const permis = Math.min(this.permis.suivre(this.mesurerLeRecul(autour, tangage), this.recul, dt), this.avantLeSol)
+    const distance = Math.max(DISTANCE_MIN, Math.min(this.recul * (1 - SE_COLLE * pres), permis))
 
     const elan = Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7))
     this.champ = lisser(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5, dt)
@@ -314,7 +344,8 @@ export class Camera {
    * Un mur lui coupe la vue de biais, comme quand il court dessus : elle se décale pour le longer.
    * Sans ça, elle viendrait se coller au perso. Renvoie l'angle à ajouter autour de lui.
    */
-  private longerLeMur(lacet: number, cp: number, dy: number): number {
+  private longerLeMur(lacet: number, tangage: number): number {
+    const [cp, dy] = [Math.cos(tangage), Math.sin(tangage)]
     const { x, y, z } = this.cible
     const [ax, az] = [-Math.sin(lacet), -Math.cos(lacet)]
     let mur: Impact | null = null
@@ -332,13 +363,16 @@ export class Camera {
     const voulu = Math.asin(borner((ECART_DU_MUR - ecart) / (this.recul * cp), -1, 1))
     const angle = vers + voulu
     // Trop de biais, se décaler ne suffirait pas : elle s'approche.
-    return Math.sign(az * mur.nx - ax * mur.nz) * angle * palier(2 * DETOUR, DETOUR, angle)
+    const detour = Math.sign(az * mur.nx - ax * mur.nz) * angle * palier(2 * DETOUR, DETOUR, angle)
+    const gagne = this.mesurerLeRecul(lacet + detour, tangage) - this.mesurerLeRecul(lacet, tangage)
+    return detour * palier(0, GAGNE, gagne)
   }
 
   /** Jusqu'où reculer sans entrer dans un mur. */
-  private mesurerLeRecul(lacet: number, dx: number, dy: number, dz: number): number {
+  private mesurerLeRecul(lacet: number, tangage: number): number {
     const cx = Math.cos(lacet)
     const cz = -Math.sin(lacet)
+    const [dx, dy, dz] = [cz * Math.cos(tangage), Math.sin(tangage), -cx * Math.cos(tangage)]
     let libre = this.recul
     this.avantLeSol = Infinity
     for (const [cote, haut] of ECARTS) {
