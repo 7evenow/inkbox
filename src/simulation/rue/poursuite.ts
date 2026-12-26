@@ -26,6 +26,7 @@ const VOLEES: readonly Modele[] = ['berline', 'sportive', 'r34', 'supra']
 
 /** Une voiture volée fonce dans les rues. On lui saute dessus et on s'accroche : elle finit en travers, et ils en sortent. */
 export class Poursuite implements Incident {
+  readonly nom = 'Voiture volée'
   voiture: Voiture | null = null
   /** Où il en est, de 0 à 1 : à 1, le conducteur pile. */
   tenue = 0

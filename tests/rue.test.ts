@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { PAS } from '../src/simulation/horloge'
 import { Rue } from '../src/simulation/rue/rue'
 import type { Incident } from '../src/simulation/rue/incident'
-import { GABARIT } from '../src/simulation/rue/modeles'
+import { GABARIT, MODELES } from '../src/simulation/rue/modeles'
 import { DEPART } from '../src/ville/grand-quartier'
 import { CARREFOURS } from '../src/ville/grand-quartier/chaussees'
 import { enX, enZ, RESEAU } from '../src/ville/grand-quartier/plan'
 import { Plan } from '../src/ville/reseau'
 import { salleEssai } from '../src/ville/salle-essai'
+import type { Mannequin } from '../src/simulation/adversaires/mannequin'
+import type { Passant } from '../src/simulation/rue/passants'
 import { RobotDe } from './robots'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
 
@@ -61,9 +63,10 @@ describe('la rue', () => {
         if (voiture.place > arret + 1 && voiture.place < libre) dedans = Math.max(dedans, immobiles.get(voiture)!)
         for (const autre of presentes) if (autre !== voiture) proches = Math.min(proches, Math.hypot(autre.x - voiture.x, autre.z - voiture.z))
         const [sin, cos] = [Math.sin(voiture.cap), Math.cos(voiture.cap)]
+        const { long, large } = MODELES[voiture.modele]
         for (const { x, z } of rue.passants.tous) {
           const [dx, dz] = [x - voiture.x, z - voiture.z]
-          if (Math.abs(dx * sin + dz * cos) < GABARIT.long / 2 && Math.abs(dx * cos - dz * sin) < GABARIT.large / 2) renverses++
+          if (Math.abs(dx * sin + dz * cos) < long / 2 && Math.abs(dx * cos - dz * sin) < large / 2) renverses++
         }
       }
     })
@@ -194,7 +197,7 @@ describe('une agression', () => {
     expect(victime.etat).toBe('tremble')
     expect(robot.jeu.adversaires.menace.enColere).toBe(true)
     robot.jeu.relever()
-    for (const lui of eux) lui.recevoir({ genre: 'eclate' } as never, 1, 0, 0, 0)
+    for (const lui of eux) lui.recevoir({ genre: 'eclate', pousse: 0 } as never, 1, 0, 0, 0)
     attendre(robot, 0.1)
     expect(robot.jeu.relever().some(({ nom }) => nom === 'secouru')).toBe(true)
     expect(victime.etat).toBe('remercie')
@@ -209,7 +212,10 @@ describe('une agression', () => {
     const { robot, rue, eux } = attraper()
     attendre(robot, 61)
     expect(eux.every(({ fuit, fini }) => fuit || fini)).toBe(true)
-    attendre(robot, 25)
+    // Le premier d'entre eux vole aussi des sacs : pas cette fois.
+    attendre(robot, 25, () => {
+      if (rue.hasards.enCours !== rue.agression) rue.hasards.oublier()
+    })
     expect(rue.agression.victime).toBeNull()
     expect(eux.every(({ absent }) => absent)).toBe(true)
     const suite = attraper()
@@ -220,42 +226,55 @@ describe('une agression', () => {
 })
 
 describe('un vol', () => {
-  it('éclate aussi devant quelqu’un qui ne sait pas se battre, et le voleur s’échappe si on le laisse', () => {
+  const voler = (): { robot: RobotDe; rue: Rue; voleur: Mannequin; victime: Passant } => {
     const { robot, rue } = ici(X + 7, 0.2, Z + 20)
     provoquer(robot, rue.vol)
-    const victime = rue.vol.victime!
+    return { robot, rue, voleur: robot.jeu.adversaires.mannequins[rue.vol.sac.numero]!, victime: rue.vol.victime! }
+  }
+  /** Il est là, à côté de quelque chose. */
+  const aller = (robot: RobotDe, { x, z }: { x: number; z: number }): void => {
+    robot.jeu.corps.placer(x + 0.7, 0.2, z, 0)
+    attendre(robot, 0.1)
+  }
+
+  it('éclate aussi devant quelqu’un qui ne sait pas se battre, et le voleur s’échappe si on le laisse', () => {
+    const { robot, rue, voleur, victime } = voler()
     expect(victime.etat).toBe('appelle')
     attendre(robot, 6)
-    const { voleur } = rue.vol
     expect(Math.hypot(voleur.x - victime.x, voleur.z - victime.z)).toBeGreaterThan(8)
-    let mur = 0
+    expect(rue.vol.repere).toBe(rue.vol.sac)
     attendre(robot, 60, () => {
-      if (rue.vol.present) { const { bord, trottoir } = plan.ecart(voleur.x, voleur.z); mur = Math.max(mur, bord - trottoir) }
       if (rue.hasards.enCours !== rue.vol) robot.jeu.rue!.hasards.oublier()
     })
-    expect(mur).toBeLessThan(1)
-    expect(rue.vol.present).toBe(false)
+    expect(voleur.absent).toBe(true)
     expect(victime.etat).not.toBe('appelle')
   })
 
-  it('en lui courant après, on l’attrape, et la victime remercie', () => {
-    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
-    provoquer(robot, rue.vol)
-    const victime = rue.vol.victime!
-    const { voleur } = rue.vol
-    let temps = 0
-    let attrape = false
-    for (; temps < 30 && !attrape; temps += PAS) {
-      const { corps } = robot.jeu
-      robot.jeu.diriger(voleur.x + Math.sin(voleur.cap) * 1.5 - corps.x, voleur.z + Math.cos(voleur.cap) * 1.5 - corps.z)
-      robot.pas()
-      attrape = robot.jeu.relever().some(({ nom }) => nom === 'attrapé')
-    }
-    expect(attrape).toBe(true)
+  it('renversé, il se relève et repart avec le sac ; KO, il le lâche ; et c’est en le rapportant qu’on nous remercie', () => {
+    const { robot, rue: { vol }, voleur, victime } = voler()
+    voleur.recevoir({ genre: 'projette', plie: true, pousse: 3, monte: 3 }, 1, 0, 0, 0)
+    attendre(robot, 3.5)
+    expect(vol.avec).toBe('voleur')
+    expect(voleur.fuit).toBe(true)
+    expect(Math.hypot(voleur.vx, voleur.vz)).toBeGreaterThan(5)
+    voleur.recevoir({ genre: 'eclate', pousse: 0 }, 1, 0, 0, 0)
+    attendre(robot, 0.8)
+    expect(vol.avec).toBe('personne')
+    expect(victime.etat).toBe('appelle')
+    aller(robot, vol.sac)
+    expect(vol.avec).toBe('lui')
+    expect(vol.repere).toBe(victime)
+    aller(robot, victime)
+    expect(vol.avec).toBe('victime')
     expect(victime.etat).toBe('remercie')
-    robot.jeu.diriger(0, 0)
-    attendre(robot, 25)
-    expect(rue.vol.present).toBe(false)
+    attendre(robot, 5)
+    expect(vol.victime).toBeNull()
+  })
+
+  it('qui ne sait pas se battre le lui reprend en le touchant', () => {
+    const { robot, rue: { vol }, voleur } = voler()
+    aller(robot, voleur)
+    expect(vol.avec).not.toBe('voleur')
   })
 })
 

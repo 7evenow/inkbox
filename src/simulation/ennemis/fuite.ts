@@ -13,7 +13,7 @@ const [VITESSE, VARIE] = [5.8, 0.8]
 
 /** Quelqu'un qui s'enfuit : il prend la rue la plus dégagée qui l'éloigne du perso, et s'engouffre dans les ruelles. */
 export class Fuite {
-  readonly vitesse: number
+  vitesse: number
   private sens: { x: number; z: number } | null = null
   private reste = 0
 

@@ -46,7 +46,7 @@ export class Rue {
     this.agression = new Agression(this.plan)
     this.braquage = new Braquage(lieu.commerces)
     this.poursuite = new Poursuite(this.voitures)
-    this.vol = new Vol(this.plan)
+    this.vol = new Vol()
     this.chat = new ChatPerdu(lieu)
     this.coins = new Coins(lieu.coins)
     this.hasards = new Hasards([this.braquage, this.poursuite, this.agression, this.vol, this.chat])
@@ -74,7 +74,7 @@ export class Rue {
     const { enCours } = this.hasards
     this.passants.avancer(corps, this, [...(enCours?.danger && enCours.victime ? [enCours.victime] : []), ...this.coins.dangers], dt)
     if (jeu.vientDeSeRecevoir) this.voitures.enfoncer(corps, jeu.choc)
-    for (const { x, z } of this.voitures.avancer(corps, [...(this.vol.present ? surSaRoute(this.vol.voleur) : []), ...this.passants.tous.flatMap(surSaRoute), ...jeu.adversaires.mannequins.filter(({ depart, etat }) => depart.surgit && etat !== 'défait')], this.feux, dt)) jeu.signaler({ nom: 'klaxon', x, z })
+    for (const { x, z } of this.voitures.avancer(corps, [...this.passants.tous.flatMap(surSaRoute), ...jeu.adversaires.mannequins.filter(({ depart, etat }) => depart.surgit && etat !== 'défait')], this.feux, dt)) jeu.signaler({ nom: 'klaxon', x, z })
     this.terrain.mobiles = this.voitures.solides
   }
 }

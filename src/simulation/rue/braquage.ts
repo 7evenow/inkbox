@@ -5,7 +5,7 @@ import type { Bande } from '../ennemis/bande'
 import type { Jeu } from '../jeu'
 import { cache } from './cachette'
 import { bandeDe, equipe } from './equipe'
-import { ecart, type Incident, MERCI, type Point } from './incident'
+import { auSol, ecart, type Incident, MERCI, type Point } from './incident'
 import { Passant, type Passants } from './passants'
 
 /** Il arrive entre ces distances de lui, là où il ne voit pas la vitrine se briser. En mètres. */
@@ -25,6 +25,7 @@ const REPARE = 60
 
 /** Quatre encagoulés brisent une vitrine et remplissent un sac. On les bat, ou on rattrape celui qui file avec le butin. */
 export class Braquage implements Incident {
+  readonly nom = 'Braquage'
   boutique: Commerce | null = null
   readonly commercant = new Passant(0, 0, 0, 1)
   /** Il est arrivé : ils ne s'occupent plus que de lui. */
@@ -122,7 +123,7 @@ export class Braquage implements Incident {
       this.oublier()
       return false
     }
-    this.suivreLeSac()
+    this.suivreLeSac(jeu)
     if (this.butin === 'perdu') return this.finir(siens)
     // Le sac est par terre, et plus personne ne le défend.
     if (!this.sac.porteur && eux.every((lui) => lui.fini || lui.fuit)) {
@@ -172,7 +173,7 @@ export class Braquage implements Incident {
   }
 
   /** Celui qui le porte tombe : le sac tombe avec lui. Il disparaît au coin d'une rue : tout est perdu. */
-  private suivreLeSac(): void {
+  private suivreLeSac({ terrain }: Jeu): void {
     const { porteur } = this.sac
     if (!porteur) return
     if (porteur.absent) {
@@ -182,7 +183,9 @@ export class Braquage implements Incident {
     }
     const { x, y, z } = porteur
     Object.assign(this.sac, { x, y, z })
-    if (porteur.fini) this.sac.porteur = null
+    if (!porteur.fini) return
+    this.sac.porteur = null
+    this.sac.y = auSol(terrain, porteur)
   }
 }
 

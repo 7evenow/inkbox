@@ -25,6 +25,7 @@ const SECOUE = 2.4
 
 /** Trois de la bande arrivent sur un passant. L'un l'attrape par le col et le secoue, les autres font le guet. On les bat, et il remercie. */
 export class Agression implements Incident {
+  readonly nom = 'On agresse quelqu’un'
   victime: Passant | null = null
   /** Il est arrivé : ils ne s'occupent plus que de lui. */
   engagee = false
