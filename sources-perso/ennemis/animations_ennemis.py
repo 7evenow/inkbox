@@ -278,6 +278,17 @@ def rue():
     # Il détale, et regarde derrière lui.
     ajout("Detale", .42, par_dessus(course(.42, .2, 340), tete=lambda u: [-8, 0, 46 + 8 * math.sin(TAU * u)], torse=lambda u: [12, 0, 14 - 16 * math.cos(TAU * u)], brasG=lambda u: [-10 + 60 * math.cos(TAU * u), 26, 0], brasD=lambda u: [-10 - 60 * math.cos(TAU * u), 26, 0], coudeG=[78], coudeD=[78], poingG=[.6], poingD=[1]), True, 340 / (.2 * .42) * ECH)
     empoigner()
+    vider()
+
+
+def vider():
+    """Il vide une vitrine cassée : la main gauche plonge dedans, et fourre ce qu'elle trouve dans le sac contre sa hanche. Entre deux, il regarde la rue."""
+    base = pose(depl=[0, 30, -64], bassin=[14, 0, 0], dos=[8, 0, 0], torse=[10, 0, 6], tete=[-8, 0, -6], pasG=[88, 96, 68], planteG=[0, 10, 0], pasD=[96, -104, 76], planteD=[10, 36, 0], poingD=1, poingG=.2, brasD=[-6, 34, 0], coudeD=64, brasG=[-70, 10, 0], coudeG=40, epaule=[6, 6])
+    base = arme(base, (-230, 110, 520), (-.2, .7, .5))
+    plonge = lambda x, h, **r: gauche(pose(base, depl=[0, 74, -78], bassin=[22, 0, -12], torse=[14, 0, -16], tete=[-16, 0, 14], epauleG=[16, 6], **r), (x, 440, h))
+    fourre = gauche(pose(base, depl=[-6, 0, -58], bassin=[8, 0, 16], torse=[12, 0, 16], tete=[14, 0, 6], poingG=1), (150, 130, 470))
+    un, deux = plonge(30, 640), plonge(-40, 560, poingG=.1)
+    ajout("Vide la vitrine", 2.4, [(0, fourre), (.14, un), (.22, plus(un, depl=[0, 8, -6], tete=[2, 0, 6]) | dict(poingG=1)), (.38, fourre), (.46, plus(fourre, depl=[0, 4, -10], brasG=[6, 0, 0])), (.58, deux), (.66, plus(deux, depl=[6, 6, -4]) | dict(poingG=1)), (.8, plus(fourre, tete=[-18, 0, 60], torse=[-4, 0, 12])), (.92, plus(fourre, tete=[-16, 0, 52], torse=[-4, 0, 10]))], True)
 
 
 def empoigner():

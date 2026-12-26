@@ -171,7 +171,7 @@ export class Agression implements Incident {
   }
 }
 
-const agresseurs = ({ adversaires: { mannequins } }: Jeu): Mannequin[] => mannequins.filter(({ depart }) => depart.surgit)
+const agresseurs = ({ adversaires: { mannequins } }: Jeu): Mannequin[] => mannequins.filter(({ depart }) => depart.surgit === 'agression')
 
 /** Leur groupe n'est à personne d'autre. */
 const bande = (jeu: Jeu): Bande => jeu.adversaires.bandes.de(agresseurs(jeu)[0]!.depart.groupe!)!

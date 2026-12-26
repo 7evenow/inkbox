@@ -86,6 +86,8 @@ interface Atelier {
   bloc(matiere: Matiere, centre: Coin, taille: Coin): void
   /** Une boule, étirée comme on veut. `meme` : elle ne fait qu'une avec la pièce d'avant, sans trait entre elles. */
   boule(matiere: Matiere, centre: Coin, rayons: Coin, meme?: boolean): void
+  /** Un éclat plat, tourné vers +z : le milieu de sa base, sa largeur, et de combien sa pointe monte, ou descend. */
+  pointe(matiere: Matiere, base: Coin, large: number, haut: number): void
   /** Huit pans de toile tendus, vus des deux côtés : leur sommet à cette hauteur, leur creux et leur rayon. */
   toile(matiere: Matiere, sommet: number, creux: number, rayon: number): void
 }
@@ -126,6 +128,12 @@ export function carrosser(dessiner: (atelier: Atelier) => void, premier: number)
           if (j < ETAGES - 1) ebauche.triangle(a, b, c)
         }
       }
+    },
+    pointe(matiere, [x, y, z], large, haut) {
+      commencer(matiere)
+      const [a, b, c] = ([[-large / 2, 0], [large / 2, 0], [large * 0.16, haut]] as const).map(([dx, dy]) => ebauche.sommet([x + dx, y + dy, z], [0, 0, 1], dx, dy)) as [number, number, number]
+      if (haut > 0) ebauche.triangle(a, b, c)
+      else ebauche.triangle(a, c, b)
     },
     toile(matiere, haut, creux, rayon) {
       commencer(matiere)

@@ -95,6 +95,17 @@ export function habiller(sort: Sort): Allure {
   }
 }
 
+/** Le commerçant qu'on braque : en chemise et en gilet, un peu dégarni, des lunettes. */
+export function habillerLeCommercant(): Allure {
+  const [gilet, toile] = [ETOFFES[3]!, TOILES[1]!]
+  return {
+    pieces: ['ouvert', 'epais', 'neutre', 'ras', 'oreilles', 'moustache', 'rondes', 'veste', 'chemise', 'droit', 'ceinture'],
+    teintes: { ...PEAUX[2]!, ...CHEVEUX.gris, ...iris(IRIS[1]!), Haut: gilet, HautOmbre: plie(gilet), Dessous: ETOFFES[8]!, Bas: toile, BasOmbre: plie(toile), Chaussure: CUIRS[1]!, Accent: ETOFFES[2]! },
+    taille: 0.99,
+    manie: 'Attend',
+  }
+}
+
 /** Le voleur : la capuche sur la tête, masqué, tout en sombre. On le reconnaît de loin. */
 export function habillerLeVoleur(): Allure {
   const [noir, gris] = [ETOFFES[13]!, TOILES[7]!]

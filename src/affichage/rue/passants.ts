@@ -9,7 +9,7 @@ import { Mains } from '../mains'
 import type { Moule } from '../moule'
 import { Perso } from '../perso'
 import type { Vue } from '../vue'
-import { habiller, habillerLeVoleur } from '../../pnj/garde-robe'
+import { habiller, habillerLeCommercant, habillerLeVoleur } from '../../pnj/garde-robe'
 import { TENU } from '../../ennemis/gestes'
 import { DEMARCHES, FUITE, gestesDe, type Manie, REACTIONS } from '../../pnj/gestes'
 import { carrosser } from './voitures'
@@ -45,27 +45,26 @@ export class Passants {
 
   constructor(loge: Loge, private readonly moule: Moule, nombre: number) {
     this.corps = Array.from({ length: nombre }, (_, n) => {
-      // Le voleur, le dernier, a toujours la même tête : on le reconnaît.
-      const voleur = n === nombre - 1
-      const { pieces, teintes, taille, manie } = voleur ? habillerLeVoleur() : habiller(hasard(1009 + n * 31))
+      // Le voleur et le commerçant, les deux derniers, ont toujours la même tête : on les reconnaît.
+      const role = nombre - 1 - n
+      const { pieces, teintes, taille, manie } = role === 0 ? habillerLeVoleur() : role === 1 ? habillerLeCommercant() : habiller(hasard(1009 + n * 31))
       const perso = new Perso(moule.composer(pieces, teintes))
       perso.etendue.radius = AMPLE
       perso.place.scale.setScalar(taille)
       const animations = new Animations(perso, [...gestesDe(manie), TENU.cogne, TENU.menace], {})
       for (const nom of [manie, DEMARCHES[manie]]) animations.piste(nom).place = (n * 0.37) % 1
       // Il faut une main libre pour tenir un parapluie.
-      const parapluie = n % 3 || voleur ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
+      const parapluie = n % 3 || role < 2 ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
       return { perso, animations, mains: new Mains(perso), manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
     })
   }
 
-  avancer({ passants, vol, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
-    // Le dernier corps est celui du voleur, quand il y en a un.
-    const tous = [...passants.tous, vol.voleur]
+  avancer({ passants, vol, braquage, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
+    const tous = [...passants.tous, braquage.commercant, vol.voleur]
     this.corps.forEach((corps, n) => {
       const passant = tous[n]!
       const loin = Math.hypot(passant.x - x, passant.z - z)
-      const visible = eveillee && (passant !== vol.voleur || vol.present) && loin < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
+      const visible = eveillee && (passant !== vol.voleur || vol.present) && (passant !== braquage.commercant || braquage.boutique !== null) && loin < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
       const ombre = visible && loin < OMBRE
       corps.montrer(visible, undefined, ombre)
       corps.parapluie.forEach((objet, passe) => (objet.visible = passe < 2 ? visible : ombre))
