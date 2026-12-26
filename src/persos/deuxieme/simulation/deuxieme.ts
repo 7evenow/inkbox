@@ -1,4 +1,4 @@
-import { angleCourt, palier } from '../../../commun/maths'
+import { angleCourt, hasard, melanger, palier } from '../../../commun/maths'
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
@@ -26,6 +26,9 @@ const OBSTACLES = ['franchir', 'saut de chat', 'monter']
 
 /** Tant qu'une explosion la frappe, elle ne bouge presque pas, en m/s. */
 const FRAPPEE = 1.5
+
+/** Le temps entre deux coups de ses paumes est tiré entre ces deux parts de sa moyenne. */
+const SANS_RYTHME = [0.35, 1.65] as const
 
 /** Une explosion la tient un instant avant de la jeter : le temps qui reste, sur combien, et la vitesse qui l'attend. */
 export interface Frappe {
@@ -63,9 +66,11 @@ export class Deuxieme extends Pouvoirs {
   resteDeVol = 0
   /** Temps depuis qu'Espace est gardé au sol. Null : il ne l'est pas. */
   private ramassee: number | null = null
-  /** Temps depuis la dernière petite explosion de sa charge ou de son vol, et la main d'où elle est partie : 1 la gauche, -1 la droite. */
-  depuisBouffee = Infinity
-  main: -1 | 1 = 1
+  /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
+  avantUnCoup = 0
+  private readonly tirage = hasard(29)
+  /** En charge, elle repart dans l'autre sens : elle glisse encore, et ses mains la freinent. */
+  derape = false
   /** Le temps que son pied reste posé sur le mur, avant qu'elle reparte vers le haut. */
   appui = 0
   /** Sa route autour d'un store ou d'une corniche. Null : rien ne la gêne. */
@@ -91,12 +96,12 @@ export class Deuxieme extends Pouvoirs {
     this.ramassee = null
   }
 
-  /** Vrai quand c'est le moment d'une nouvelle petite explosion, de l'autre main. */
-  bouffee(cadence: number): boolean {
-    if (this.depuisBouffee < cadence) return false
-    this.depuisBouffee = 0
-    this.main = this.main === 1 ? -1 : 1
-    return true
+  /** Ses paumes crépitent sans arrêt, et parfois claquent plus fort : tous les `autour` à peu près, en secondes, mais sans rythme. Renvoie la force de ce coup, ou null. */
+  claquer(autour: number, dt: number): number | null {
+    this.avantUnCoup -= dt
+    if (this.avantUnCoup > 0) return null
+    this.avantUnCoup = autour * melanger(...SANS_RYTHME, this.tirage())
+    return melanger(0.5, 1, this.tirage())
   }
 
   // Ses touches.
@@ -169,7 +174,7 @@ export class Deuxieme extends Pouvoirs {
     corps.vy = 0
     this.frappe = { reste: duree, duree, angle, vite, haut }
     const force = Math.hypot(vite, haut)
-    jeu.signaler({ nom: 'explosion', genre, dx: (Math.sin(angle) * vite) / force, dy: haut / force, dz: (Math.cos(angle) * vite) / force, main: 0, force: 1, tour })
+    jeu.signaler({ nom: 'explosion', genre, dx: (Math.sin(angle) * vite) / force, dy: haut / force, dz: (Math.cos(angle) * vite) / force, force: 1, tour })
   }
 
   /** Vrai tant que l'explosion la tient. Puis elle la jette. */
@@ -191,8 +196,9 @@ export class Deuxieme extends Pouvoirs {
     this.elan = this.frappe = this.bordTouche = null
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
-    this.depuisPropulsion = this.depuisLeBord = this.depuisBouffee = Infinity
-    this.sansDirection = this.appui = 0
+    this.depuisPropulsion = this.depuisLeBord = Infinity
+    this.sansDirection = this.appui = this.avantUnCoup = 0
+    this.derape = false
     this.detour = null
     this.neRienCharger()
   }
@@ -202,7 +208,6 @@ export class Deuxieme extends Pouvoirs {
     this.propulsionDemandee -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
-    this.depuisBouffee += dt
     if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
     else if (ordres.sautGarde) this.ramassee += dt

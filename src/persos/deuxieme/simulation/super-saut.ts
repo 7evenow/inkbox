@@ -27,7 +27,7 @@ export const superSaut: Mouvement = {
     jeu.verrou = 0
     if (ordres.force > 0 && corps.vitesse < DE_COTE) corps.filer(Math.atan2(ordres.x, ordres.z), DE_COTE * ordres.force)
     decoller(jeu, melanger(AU_MOINS, pouvoirs.reglages.superSaut.force, (charge - SUPER) / (1 - SUPER)), 'super')
-    jeu.signaler({ nom: 'explosion', genre: 'super saut', dx: 0, dy: 1, dz: 0, main: 0, force: charge, tour: 0 })
+    jeu.signaler({ nom: 'explosion', genre: 'super saut', dx: 0, dy: 1, dz: 0, force: charge, tour: 0 })
   },
 
   avancer: (jeu, dt) => monter(jeu, dt, true),

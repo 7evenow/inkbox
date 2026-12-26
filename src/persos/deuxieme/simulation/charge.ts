@@ -5,14 +5,15 @@ import { pousseVers, vaVers } from '../../../simulation/mouvements/au-mur'
 import { pivoter, routeVoulue, suivreLeSol } from '../../../simulation/mouvements/au-sol'
 import type { Mur } from '../../../simulation/terrain'
 import { contourner, suivreLeDetour } from './detour'
+import type { GenreDExplosion } from './evenements'
 import type { Jeu, Mouvement } from './jeu'
 
-/** Pour repartir dans l'autre sens, elle freine d'un coup, au-delà de cet angle, en degrés. En m/s². */
-const [DEMI_TOUR, FREIN] = [110, 120]
+/** Au-delà de cet angle, en degrés, elle repart dans l'autre sens : elle se retourne et dérape, freinée d'autant, en m/s², jusqu'à être presque arrêtée, en m/s. */
+const [DEMI_TOUR, FREIN, ARRETEE] = [115, 125, 2]
 /** La première explosion la jette tout de suite à cette part de sa vitesse. */
 const JETEE = 0.8
-/** Entre deux explosions, elle perd son à-coup à cette vivacité. */
-const RETOMBE = 7
+/** Un virage finit en douceur : elle rejoint sa route à cette vivacité, sans tourner plus vite que son réglage. */
+const VIF = 11
 /** Au sol, elle ne monte sur un mur que si elle pousse au moins autant vers lui. En l'air, il suffit de le longer. */
 const [VERS_LE_MUR, LE_LONG] = [0.3, -0.35]
 /** Elle rejoint un mur à cette distance, en plus de ce qu'elle parcourt pendant ce temps-là. Elle le tient d'un peu plus loin. */
@@ -43,28 +44,29 @@ export const charge: Mouvement = {
 
   commencer(jeu) {
     const { corps, ordres, pouvoirs } = jeu
-    const { vitesse } = pouvoirs.reglages.charge
-    // D'une réception ou d'un mur, elle est déjà lancée : l'explosion ne la relance que si elle était lente.
-    const { voulu } = routeVoulue(jeu)
-    pouvoirs.depuisBouffee = 0
+    const { vitesse, cadence } = pouvoirs.reglages.charge
+    pouvoirs.derape = false
+    // D'une réception ou d'un mur, elle est déjà lancée : ses mains claquent, sans plus.
+    pouvoirs.avantUnCoup = 0
     if (corps.vitesse > vitesse * JETEE) return
+    const { voulu } = routeVoulue(jeu)
+    if (corps.vitesse > 5 && Math.abs(angleCourt(voulu - corps.direction)) > enRadians(DEMI_TOUR)) return
+    pouvoirs.avantUnCoup = cadence
     const tour = angleCourt(voulu - corps.cap)
-    if (corps.vitesse < 5 || Math.abs(angleCourt(voulu - corps.direction)) < enRadians(DEMI_TOUR)) corps.filer(voulu, Math.max(corps.vitesse, vitesse * JETEE * ordres.force))
-    jeu.signaler({ nom: 'explosion', genre: 'départ', dx: Math.sin(voulu), dy: 0, dz: Math.cos(voulu), main: 0, force: 0.7, tour })
+    corps.filer(voulu, Math.max(corps.vitesse, vitesse * JETEE * ordres.force))
+    exploser(jeu, 'départ', auSol(voulu), 0.7, tour)
   },
 
   avancer(jeu, dt) {
     const { corps, ordres, pouvoirs } = jeu
     if (!veutCharger(jeu) || ordres.force === 0) return 'course'
-    const { virage, cadence } = pouvoirs.reglages.charge
     const { voulu, force } = routeVoulue(jeu)
-    if (pouvoirs.bouffee(cadence)) {
-      const { direction } = corps
-      jeu.signaler({ nom: 'explosion', genre: 'charge', dx: Math.sin(direction) * 0.88, dy: 0.47, dz: Math.cos(direction) * 0.88, main: pouvoirs.main, force: 0.5, tour: 0 })
-    }
-    const { angle, vitesse } = viser({ angle: corps.direction, vitesse: corps.vitesse }, voulu, allure(jeu) * force, poussee(jeu), virage, dt)
+    const { angle, vitesse } = piloter(jeu, { angle: corps.direction, vitesse: corps.vitesse }, voulu, force, auSol, dt)
     corps.filer(angle, vitesse)
-    pivoter(jeu, vitesse > 1 ? angle : voulu, dt)
+    // Quand elle dérape, elle regarde déjà là où elle repart.
+    pivoter(jeu, vitesse > 1 && !pouvoirs.derape ? angle : voulu, dt)
+    const coup = pouvoirs.derape ? null : pouvoirs.claquer(pouvoirs.reglages.charge.cadence, dt)
+    if (coup !== null) exploser(jeu, 'charge', [Math.sin(angle) * 0.88, 0.47, Math.cos(angle) * 0.88], coup)
     // Maj lâché, elle est déjà lancée.
     jeu.elan = 1
     return suivreLeSol(jeu, dt)
@@ -91,13 +93,12 @@ export const chargeMurale: Mouvement = {
     jeu.murCouru = jeu.murGrimpe = null
     pouvoirs.sansDirection = 0
     pouvoirs.detour = null
-    pouvoirs.depuisBouffee = Infinity
+    pouvoirs.derape = false
     pouvoirs.appui = versLui > VITE && Math.abs(appui.angle) < DE_FACE ? pouvoirs.reglages.charge.appui : 0
   },
 
   avancer(jeu, dt) {
     const { corps, appui, ordres, terrain, pouvoirs } = jeu
-    const { virage, cadence } = pouvoirs.reglages.charge
     if (jeu.sautDemande > 0) return 'appui mural'
     if (!veutCharger(jeu)) return decoller(jeu)
     if (pouvoirs.sansDirection > SURSIS) {
@@ -121,24 +122,23 @@ export const chargeMurale: Mouvement = {
       if (corps.voler(terrain, 0, Infinity, dt) !== null) corps.quitterLeSol()
       jeu.tournerVers(-appui.nx, -appui.nz, dt)
       if (pouvoirs.appui > 0) return null
-      pouvoirs.depuisBouffee = 0
-      jeu.signaler({ nom: 'explosion', genre: 'appui', dx: 0, dy: 1, dz: 0, main: 0, force: 0.8, tour: 0 })
+      pouvoirs.avantUnCoup = pouvoirs.reglages.charge.cadence
+      exploser(jeu, 'appui', [0, 1, 0], 0.8)
     }
 
     // Vers le mur, elle monte. À l'opposé, elle descend. De côté, elle file le long.
     let { nx, nz } = appui
+    const surLeMur = (angle: number): Sens => [Math.sin(angle) * nz, Math.cos(angle), -Math.sin(angle) * nx]
     if (ordres.force > 0) {
       const voulu = Math.atan2(ordres.x * nz - ordres.z * nx, pousseVers(jeu, nx, nz))
-      const { angle, vitesse } = viser({ angle: appui.angle, vitesse: appui.allure }, voulu, allure(jeu) * ordres.force, poussee(jeu), virage, dt)
+      const { angle, vitesse } = piloter(jeu, { angle: appui.angle, vitesse: appui.allure }, voulu, ordres.force, surLeMur, dt)
       appui.angle = angle
       appui.allure = vitesse
     }
     const leLong = Math.sin(appui.angle) * appui.allure
     const monte = Math.cos(appui.angle) * appui.allure
-    if (pouvoirs.bouffee(cadence)) {
-      const [dx, dy, dz] = [Math.sin(appui.angle) * nz, Math.cos(appui.angle), -Math.sin(appui.angle) * nx]
-      jeu.signaler({ nom: 'explosion', genre: 'mur', dx, dy, dz, main: pouvoirs.main, force: 0.55, tour: 0 })
-    }
+    const coup = pouvoirs.claquer(pouvoirs.reglages.charge.cadence, dt)
+    if (coup !== null) exploser(jeu, 'mur', surLeMur(appui.angle), coup)
     // Elle finit de rejoindre le mur sur sa lancée, puis s'y plaque.
     const depasse = terrain.mur(corps.x, corps.z, CONTRE, corps.y + 0.4, corps.y + corps.hauteur + DEPASSE, (_, mx, mz) => mx * nx + mz * nz > 0.6)
     const versLeMur = depasse ? -Math.max(0, depasse.profondeur - 0.02) / dt : corps.auMur ? PLAQUAGE : appui.allure
@@ -154,7 +154,7 @@ export const chargeMurale: Mouvement = {
       if (pouvoirs.detour) {
         appui.angle = 0
         appui.allure = Math.max(monte, ELAN_MIN)
-        jeu.signaler({ nom: 'explosion', genre: 'appui', dx: nx * 0.8, dy: 0.6, dz: nz * 0.8, main: 0, force: 0.8, tour: 0 })
+        exploser(jeu, 'appui', [nx * 0.8, 0.6, nz * 0.8], 0.8)
         return null
       }
     }
@@ -181,26 +181,36 @@ export const chargeMurale: Mouvement = {
 
 const veutCharger = (jeu: Jeu): boolean => jeu.pouvoirs.gardes.charge && !jeu.lache
 
-/** Chaque explosion la jette au-delà de sa vitesse, puis elle en revient : en moyenne, elle la tient. */
-function allure({ pouvoirs: { depuisBouffee, reglages: { charge: { vitesse, acoup, cadence } } } }: Jeu): number {
-  const moyenne = (1 - Math.exp(-RETOMBE * cadence)) / (RETOMBE * cadence)
-  return vitesse * (1 + (acoup / 100) * (Math.exp(-RETOMBE * depuisBouffee) - moyenne))
-}
-
-/** Le coup de l'explosion est bien plus sec que le reste. */
-const poussee = ({ pouvoirs: { depuisBouffee, reglages } }: Jeu): number => reglages.charge.depart * (depuisBouffee < 0.06 ? 2.5 : 1)
-
-/** Où elle va et à quelle vitesse, un pas plus tard. `voulu` : l'angle demandé. `virage` : en degrés par seconde. */
-function viser({ angle, vitesse }: Cap, voulu: number, but: number, force: number, virage: number, dt: number): Cap {
+/** Où elle va et à quelle vitesse, un pas plus tard. `voulu` : l'angle demandé. `sens` : ce que vaut un angle dans la ville. */
+function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number, sens: (angle: number) => Sens, dt: number): Cap {
+  const { pouvoirs } = jeu
+  const { charge } = pouvoirs.reglages
   const ecart = angleCourt(voulu - angle)
-  if (Math.abs(ecart) > enRadians(DEMI_TOUR) && vitesse > 0) {
+  if (Math.abs(ecart) > enRadians(DEMI_TOUR) && vitesse > ARRETEE) {
+    // Déjà retournée, elle glisse encore : une explosion l'arrête, une autre la jette dans l'autre sens.
+    if (!pouvoirs.derape) exploser(jeu, 'frein', sens(voulu), 0.7, ecart)
+    pouvoirs.derape = true
     const reste = vitesse - FREIN * dt
-    return reste > 0 ? { angle, vitesse: reste } : { angle: voulu, vitesse: 0 }
+    if (reste > ARRETEE) return { angle, vitesse: reste }
+    pouvoirs.avantUnCoup = charge.cadence
+    exploser(jeu, 'départ', sens(voulu), 0.8)
+    pouvoirs.derape = false
+    return { angle: voulu, vitesse: charge.vitesse * JETEE * force }
   }
+  pouvoirs.derape = false
   // Presque arrêtée, elle part tout de suite du bon côté.
-  const tour = vitesse < 2 ? ecart : borner(ecart, -enRadians(virage) * dt, enRadians(virage) * dt)
-  return { angle: angle + tour, vitesse: approcher(vitesse, but, force * dt) }
+  const tour = vitesse < ARRETEE ? ecart : borner(ecart * VIF, -enRadians(charge.virage), enRadians(charge.virage)) * dt
+  return { angle: angle + tour, vitesse: approcher(vitesse, charge.vitesse * force, charge.depart * dt) }
 }
+
+/** Une explosion de ses deux mains, qui la pousse dans ce sens. */
+function exploser(jeu: Jeu, genre: GenreDExplosion, [dx, dy, dz]: Sens, force: number, tour = 0): void {
+  jeu.signaler({ nom: 'explosion', genre, dx, dy, dz, force, tour })
+}
+
+/** Une direction dans la ville, de longueur 1. */
+type Sens = readonly [number, number, number]
+const auSol = (angle: number): Sens => [Math.sin(angle), 0, Math.cos(angle)]
 
 interface Cap {
   angle: number
@@ -229,7 +239,7 @@ function senvoler(jeu: Jeu, leLong: number, monte: number): string {
   corps.vz = -appui.nx * leLong
   corps.vy = monte
   jeu.tempsDepuisLeBord = Infinity
-  if (monte > SE_JETTE) jeu.signaler({ nom: 'explosion', genre: 'bout', dx: 0, dy: 1, dz: 0, main: 0, force: 0.7, tour: 0 })
+  if (monte > SE_JETTE) exploser(jeu, 'bout', [0, 1, 0], 0.7)
   return monte > 0 ? 'envol' : 'chute'
 }
 

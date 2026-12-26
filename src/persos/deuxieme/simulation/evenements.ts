@@ -1,7 +1,7 @@
 import type { Evenement as EvenementDeLaBase } from '../../../simulation/evenements'
 
-/** Ce que fait une explosion : la lancer, la relancer en plein vol, ou d'un bord, la faire partir ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, ou la faire décoller. */
-export type GenreDExplosion = 'propulsion' | 'relance' | 'rebond' | 'départ' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut'
+/** Ce que fait une explosion : la lancer, la relancer en plein vol, ou d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, ou la faire décoller. */
+export type GenreDExplosion = 'propulsion' | 'relance' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut'
 
 /** Une explosion la pousse. */
 interface Explosion {
@@ -11,8 +11,6 @@ interface Explosion {
   dx: number
   dy: number
   dz: number
-  /** De quelle main : 1 la gauche, -1 la droite, 0 les deux. */
-  main: -1 | 0 | 1
   /** De 0 à 1. */
   force: number
   /** De combien elle change de direction, en radians : positif vers sa gauche. */

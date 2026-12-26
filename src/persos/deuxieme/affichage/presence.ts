@@ -41,6 +41,6 @@ export class PresenceDuDeuxieme extends Presence<ReturnType<typeof lesSiennes>, 
     super.suivre(dt, dtReel)
     const { vue, gestes } = this.parties
     if (gestes.claque !== 0) this.explosions.claquer(vue, gestes.claque)
-    this.explosions.avancer(vue, dt)
+    this.explosions.avancer(vue, gestes.filee, dt)
   }
 }

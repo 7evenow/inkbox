@@ -254,32 +254,38 @@ def en_l_air():
         (.67, P(bassin=[30, 5, -10], dos=[16], torse=[14, 0, -14], tete=[-4, -4, 16], brasG=[50, 32, 0], coudeG=52, brasD=[70, 30, 0], coudeD=26, main=[-16, 0, 0], poing=.25, cuisseG=[-92, 14, 0], genouG=112, piedG=[16], cuisseD=[-70, 13, 0], genouD=106, piedD=[26]))], boucle=True, vent=2)
 
 
-def charges():
-    """En charge, comme un patineur : chaque explosion part d'une main, la jette de l'autre côté et lui étend la jambe, puis tout se ramasse et l'autre main prend la suite.
-    Ses bras restent derrière elle. À 0, la main droite explose ; à .5, la gauche."""
-    ramassee = P(depl=[-150, 0, 140], bassin=[48, -14, 8], dos=[12], torse=[8, -2, -14], tete=[-44, 6, 8], brasD=[46, 20, 0], coudeD=62, mainD=[-60, 0, 0], brasG=[58, 24, 0], coudeG=22, mainG=[-40, 0, 0], poing=0, epaule=[-12, 4],
-                 cuisseD=[-98, 8, 0], genouD=120, piedD=[14], cuisseG=[-56, 12, 0], genouG=112, piedG=[38])
-    ajout("Charge", .76, deux_fois(
-        (0, ramassee),
-        (.07, P(depl=[-35, 0, 230], bassin=[28, 17, -8], dos=[-8, 0, 4], torse=[-15, 4, 20], tete=[-24, -8, -14], brasD=[74, 32, 0], coudeD=2, mainD=[-78, 0, 0], brasG=[42, 22, 0], coudeG=62, mainG=[-40, 0, 0], poing=0, epauleD=[-24, 8], epauleG=[-8, 2],
-                cuisseD=[18, 24, 0], genouD=14, piedD=[56], cuisseG=[-100, 6, 0], genouG=116, piedG=[16])),
-        (.2, P(depl=[135, 0, 335], bassin=[30, 27, -6], dos=[-4, 0, 4], torse=[-10, 5, 14], tete=[-24, -14, -10], brasD=[62, 36, 0], coudeD=20, mainD=[-50, 0, 0], brasG=[36, 24, 0], coudeG=74, mainG=[-44, 0, 0], poing=.05, epaule=[-14, 5],
-               cuisseD=[8, 30, 0], genouD=46, piedD=[52], cuisseG=[-88, 7, 0], genouG=106, piedG=[24])),
-        (.37, P(depl=[195, 0, 240], bassin=[41, 20, 0], dos=[6], torse=[0, 2, 0], tete=[-36, -10, 0], brasD=[58, 26, 0], coudeD=30, mainD=[-40, 0, 0], brasG=[40, 21, 0], coudeG=72, mainG=[-54, 0, 0], poing=.05, epaule=[-12, 4],
-                cuisseD=[-24, 20, 0], genouD=100, piedD=[44], cuisseG=[-84, 8, 0], genouG=112, piedG=[24]))), boucle=True, vent=14)
+def vivant(p, duree, graine, **bouge):
+    """Une pose tenue, mais vivante : chaque partie du corps dérive un peu autour d'elle, à son propre rythme, sans jamais battre la mesure. `bouge` : de combien, réglage par réglage."""
+    tirage = np.random.default_rng(graine)
+    base, places = complet(p), np.arange(14) / 14
+    derive = {}
+    for k, ampleur in pose(bouge).items():
+        phases, forces = tirage.uniform(0, 2 * np.pi, (3, len(NEUTRE[k]))), tirage.uniform(.5, 1, (3, len(NEUTRE[k])))
+        forces /= forces.sum(0)
+        ampleur = np.atleast_1d(np.array(ampleur, float))
+        ampleur = np.r_[ampleur, np.zeros(len(NEUTRE[k]) - len(ampleur))]
+        derive[k] = [ampleur * sum(forces[h] * np.sin(2 * np.pi * (h + 1) * u + phases[h]) for h in range(3)) for u in places]
+    return [(u, {**base, **{k: base[k] + d[i] for k, d in derive.items()}}) for i, u in enumerate(places)]
 
-    # De temps en temps, un tour complet au ras du sol, le long de sa route : la main droite la lance, la gauche la relance à mi-chemin. Le jeu a le miroir.
-    ajout("Charge vrille", .76, [
-        (0, ramassee),
-        (.07, P(depl=[-30, 0, 250], bassin=[38, 26, -4], dos=[-8, 0, 4], torse=[-14, 4, 22], tete=[-30, -8, -10], brasD=[74, 30, 0], coudeD=2, mainD=[-78, 0, 0], brasG=[20, 18, 14], coudeG=94, mainG=[-30, 0, 0], poingD=0, poingG=.4, epauleD=[-24, 8],
-                cuisseD=[18, 14, 0], genouD=18, piedD=[56], cuisseG=[-60, 6, 0], genouG=100, piedG=[34])),
-        (.22, P(depl=[30, 0, 410], bassin=[62, 92, 0], dos=[-8, 0, 2], torse=[-12, 0, 18], tete=[-34, 0, -8], brasD=[62, 22, 0], coudeD=16, mainD=[-50, 0, 0], brasG=[0, 14, 24], coudeG=108, poing=.4, cuisseD=[16, 7, 0], genouD=44, piedD=[54], cuisseG=[-20, 7, 0], genouG=74, piedG=[46])),
-        (.37, P(depl=[50, 0, 440], bassin=[68, 172, 0], dos=[-4], torse=[-6, 0, 4], tete=[-30, 0, 0], brasD=[50, 20, 0], coudeD=40, brasG=[26, 18, 6], coudeG=82, mainG=[-40, 0, 0], poing=.2, cuisseD=[-14, 7, 0], genouD=74, piedD=[48], cuisseG=[8, 7, 0], genouG=56, piedG=[52])),
-        (.5, P(depl=[40, 0, 400], bassin=[64, 236, 0], dos=[4], torse=[2, 0, -10], tete=[-30, 0, 6], brasG=[42, 20, 0], coudeG=64, mainG=[-60, 0, 0], brasD=[30, 18, 8], coudeD=76, poing=.05, cuisseG=[-46, 7, 0], genouG=94, piedG=[36], cuisseD=[-34, 8, 0], genouD=92, piedD=[40])),
-        (.57, P(depl=[20, 0, 400], bassin=[56, 272, 0], dos=[-8], torse=[-14, 0, -18], tete=[-32, 0, 10], brasG=[76, 24, 0], coudeG=2, mainG=[-78, 0, 0], epauleG=[-24, 8], brasD=[14, 18, 14], coudeD=96, poingG=0, poingD=.4, cuisseG=[16, 10, 0], genouG=22, piedG=[56], cuisseD=[-56, 7, 0], genouD=100, piedD=[34])),
-        (.72, P(depl=[-40, 0, 340], bassin=[44, 330, 2], dos=[-2], torse=[-6, 0, -12], tete=[-32, 0, 8], brasG=[66, 30, 0], coudeG=16, mainG=[-48, 0, 0], brasD=[36, 24, 0], coudeD=76, mainD=[-44, 0, 0], poing=.1, cuisseG=[8, 14, 0], genouG=56, piedG=[50], cuisseD=[-88, 8, 0], genouD=108, piedD=[22])),
-        (.87, P(depl=[-160, 0, 235], bassin=[43, 350, 5], dos=[7], torse=[2, -1, -8], tete=[-38, 4, 6], brasG=[60, 26, 0], coudeG=24, mainG=[-40, 0, 0], brasD=[42, 22, 0], coudeD=70, mainD=[-54, 0, 0], poing=.05, epaule=[-10, 4], cuisseG=[-26, 16, 0], genouG=98, piedG=[44], cuisseD=[-90, 8, 0], genouD=114, piedD=[20])),
-        (1, tour(ramassee, 0, 360))], vent=14)
+
+def charges():
+    """En charge, elle vole au ras du sol, stable : la poitrine en avant, le regard devant, les bras derrière elle, bien écartés, les deux paumes qui poussent.
+    Le jeu mélange ces poses : la croisière, à fond, le virage, le dérapage. Rien ne se balance : c'est elle qui mène."""
+    ajout("File", 4.6, vivant(
+        P(depl=[0, 0, 200], bassin=[48, 5, -8], dos=[-8, 0, 2], torse=[-12, -4, 7], tete=[-37, 0, 2], brasG=[42, 42, 0], brasD=[37, 45, 0], coudeG=10, coudeD=20, main=[-62, 0, 0], poing=0, epaule=[-16, 4],
+          cuisseG=[-68, 9, 0], genouG=110, piedG=[28], cuisseD=[0, 10, 0], genouD=66, piedD=[54]), 4.6, 5,
+        depl=[34, 14, 30], bassin=[3, 4, 4], torse=[3, 3, 4], tete=[3, 3, 4], bras=[6, 5, 0], coude=9, main=[8, 4, 0], cuisse=[9, 3, 0], genou=12, pied=[8]), boucle=True, vent=16)
+    # L'explosion du départ, et la pleine vitesse : tout son corps s'allonge, les bras claqués derrière.
+    fond = P(depl=[0, 0, 195], bassin=[62, 0, 0], dos=[-10], torse=[-18], tete=[-46], bras=[52, 31, 0], coude=3, main=[-76, 0, 0], poing=0, epaule=[-24, 2], cuisseG=[-14, 8, 0], genouG=60, cuisseD=[12, 9, 0], genouD=32, pied=[60])
+    ajout("File a fond", 3.4, vivant(fond, 3.4, 11, depl=[20, 10, 16], bassin=[2, 3, 2], torse=[2, 2, 3], bras=[3, 4, 0], coude=4, cuisse=[5, 2, 0], genou=8), boucle=True, vent=18)
+    # Le virage vers sa gauche : la main du dedans descend vers le sol, l'autre pousse loin derrière. Le jeu a le miroir, et la couche.
+    virage = P(depl=[0, 0, 150], bassin=[40, 0, 10], dos=[-4, 0, 6], torse=[-8, -8, 14], tete=[-28, 8, 22], brasG=[4, 40, 0], coudeG=16, mainG=[-50, 10, 0], brasD=[64, 30, 0], coudeD=3, mainD=[-76, 0, 0], poing=0, epauleG=[0, -4], epauleD=[-26, 2],
+               cuisseG=[-98, 12, 0], genouG=116, piedG=[16], cuisseD=[2, 22, 0], genouD=28, piedD=[56])
+    ajout("File virage", 3, vivant(virage, 3, 23, depl=[14, 10, 14], torse=[2, 2, 3], bras=[4, 4, 0], coude=5, cuisse=[5, 3, 0], genou=8), boucle=True, vent=14)
+    # Elle repart dans l'autre sens : déjà retournée, elle glisse encore, ramassée sur un pied, l'autre jambe tendue vers là d'où elle vient, comme ses deux bras.
+    derape = P(depl=[0, 40, -330], bassin=[38, -4, -14], dos=[4, 0, 4], torse=[2, 0, 10], tete=[-36, 0, 2], brasG=[66, 34, 0], brasD=[58, 38, 0], coude=4, main=[-74, 0, 0], poing=0, epaule=[-24, 4],
+               cuisseG=[-128, 14, 0], genouG=112, piedG=[-22], cuisseD=[8, 20, 0], genouD=16, piedD=[10])
+    ajout("File derape", 1, [(0, derape), (.5, derape)], boucle=True, vent=10)
 
     # Elle arrive face à un mur : un pied s'y pose à plat, elle s'y écrase, et tout se retourne vers le haut, les paumes armées sous elle. Le jeu a le miroir.
     ajout("Pied au mur", .3, [
@@ -288,16 +294,11 @@ def charges():
         (.7, P(depl=[0, 0, -110], bassin=[-10, 0, 8], dos=[18], torse=[14, 0, 8], tete=[-56, 0, -8], bras=[18, 22, 0], coude=70, main=[-60, 0, 0], poing=0, epaule=[0, 12], cuisseG=[-116, 6, 0], genouG=108, piedG=[-36], cuisseD=[-84, 9, 0], genouD=118, piedD=[20])),
         (1, P(depl=[0, 0, -70], bassin=[-14, 0, 4], dos=[8], torse=[4], tete=[-46, 0, 0], bras=[16, 20, 0], coude=40, main=[-70, 0, 0], poing=0, epaule=[0, 4], cuisseG=[-96, 6, 0], genouG=84, piedG=[-20], cuisseD=[-80, 9, 0], genouD=104, piedD=[24]))], vent=2)
 
-    # Droit vers le haut d'un mur, par bonds d'un pied sur l'autre : le buste loin de lui, le regard en haut. À 0, la main droite explose et le pied droit pousse ; à .5, la gauche.
-    ajout("Charge murale", .76, deux_fois(
-        (0, P(depl=[-55, 0, -40], bassin=[-4, -8, 8], dos=[12], torse=[12, 0, -14], tete=[-40, 6, 8], brasD=[14, 18, 0], coudeD=66, mainD=[-60, 0, 0], brasG=[28, 20, 0], coudeG=18, mainG=[-50, 0, 0], poing=0,
-              cuisseD=[-106, 8, 0], genouD=108, piedD=[-10], cuisseG=[-46, 10, 0], genouG=88, piedG=[40])),
-        (.07, P(depl=[-10, 0, 20], bassin=[-22, 12, -8], dos=[-8, 0, 4], torse=[-14, 4, 20], tete=[-18, -8, -14], brasD=[28, 26, 0], coudeD=2, mainD=[-80, 0, 0], brasG=[10, 22, 0], coudeG=72, mainG=[-50, 0, 0], poing=0, epauleD=[0, -10],
-                cuisseD=[-10, 10, 0], genouD=6, piedD=[46], cuisseG=[-108, 8, 0], genouG=104, piedG=[4])),
-        (.2, P(depl=[50, 0, 60], bassin=[-24, 15, -6], dos=[-4, 0, 4], torse=[-10, 4, 14], tete=[-18, -10, -10], brasD=[32, 30, 0], coudeD=18, mainD=[-56, 0, 0], brasG=[6, 24, 0], coudeG=80, mainG=[-50, 0, 0], poing=.05,
-               cuisseD=[2, 14, 0], genouD=34, piedD=[52], cuisseG=[-100, 9, 0], genouG=96, piedG=[4])),
-        (.37, P(depl=[75, 0, 15], bassin=[-12, 8, 0], dos=[6], torse=[4, 2, 0], tete=[-32, -8, 0], brasD=[30, 22, 0], coudeD=26, mainD=[-50, 0, 0], brasG=[10, 20, 0], coudeG=74, mainG=[-56, 0, 0], poing=.05,
-                cuisseD=[-24, 12, 0], genouD=78, piedD=[46], cuisseG=[-104, 8, 0], genouG=106, piedG=[-4]))), boucle=True, vent=4)
+    # Droit vers le haut d'un mur : le même vol, dressé. Le buste loin de lui, le regard en haut, les deux paumes qui poussent vers le bas.
+    ajout("File au mur", 4.2, vivant(
+        P(depl=[0, 0, 0], bassin=[-12, 4, -6], dos=[-6, 0, 2], torse=[-12, -3, 6], tete=[-30, 0, 2], brasG=[28, 42, 0], brasD=[24, 46, 0], coudeG=10, coudeD=20, main=[-74, 0, 0], poing=0, epaule=[-6, 4],
+          cuisseG=[-94, 10, 0], genouG=92, piedG=[-4], cuisseD=[-6, 11, 0], genouD=50, piedD=[50]), 4.2, 31,
+        depl=[30, 20, 24], bassin=[3, 4, 4], torse=[3, 3, 4], tete=[3, 3, 4], bras=[5, 5, 0], coude=8, main=[6, 4, 0], cuisse=[9, 3, 0], genou=12, pied=[8]), boucle=True, vent=4)
 
 
 def montees():
@@ -341,16 +342,11 @@ def montees():
 
 
 def en_vol():
-    """Le vol court : penchée sur ses deux explosions, qui claquent une main après l'autre. Ses hanches se balancent, et ses jambes suivent avec du retard."""
-    suite = []
-    for i in range(8):
-        a = i / 8 * 2 * np.pi
-        roule, suit, traine = np.sin(a), np.sin(a - .8), np.sin(a - 1.5)
-        G, D = (1, 0) if i % 2 == 0 else (0, 1)                      # la main qui claque
-        suite.append((i / 8, P(depl=[70 * roule, 0, 24 * np.cos(2 * a)], bassin=[14 + 5 * np.cos(a), 13 * roule, 9 * suit], dos=[-2, 0, -3 * roule], torse=[-6 - 4 * G + 4 * D, -5 * roule, -13 * suit], tete=[-22, -8 * roule, 6 * suit],
-                               brasG=[20 + 12 * G, 26 + 5 * roule, 0], coudeG=4 + 26 * D, mainG=[-76 + 16 * D, 0, 0], brasD=[20 + 12 * D, 26 - 5 * roule, 0], coudeD=4 + 26 * G, mainD=[-76 + 16 * G, 0, 0], poing=0,
-                               cuisseG=[-66 + 20 * suit, 9 + 7 * roule, 0], genouG=88 + 22 * traine, piedG=[28 + 10 * traine], cuisseD=[-14 + 20 * suit, 9 - 7 * roule, 0], genouD=54 + 26 * traine, piedD=[46 + 8 * traine])))
-    ajout("Vol", .88, suite, boucle=True, vent=4, vague=.6)
+    """Le vol court : dressée sur ses deux explosions, les bras ouverts vers le bas, un genou monté. Stable, elle aussi."""
+    ajout("Vol", 4.4, vivant(
+        P(bassin=[12, 5, -6], dos=[-6, 0, 2], torse=[-10, -4, 6], tete=[-14, 0, 2], brasG=[22, 40, 0], brasD=[18, 44, 0], coudeG=8, coudeD=18, main=[-78, 0, 0], poing=0, epaule=[-4, 2],
+          cuisseG=[-74, 9, 0], genouG=100, piedG=[26], cuisseD=[-6, 10, 0], genouD=42, piedD=[52]), 4.4, 41,
+        depl=[30, 16, 34], bassin=[4, 4, 4], torse=[3, 3, 4], tete=[3, 3, 5], bras=[6, 5, 0], coude=8, main=[6, 4, 0], cuisse=[9, 3, 0], genou=12, pied=[8]), boucle=True, vent=4)
 
     # Elle charge son super saut : seuls ses bras jouent ce geste, par-dessus sa course ou sa pose ramassée. Armés derrière elle, les paumes vers le sol.
     C["Se charge"] = cles([
