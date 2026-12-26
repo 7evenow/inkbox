@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
-import { LONGUEUR, TOUS_LES_COUPS } from '../../src/persos/deuxieme/simulation/combat/coups'
+import { LONGUEUR, LOURDS, TOUS_LES_COUPS } from '../../src/persos/deuxieme/simulation/combat/coups'
 import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
 import type { Mannequin } from '../../src/simulation/adversaires/mannequin'
 import { PAS } from '../../src/simulation/horloge'
@@ -43,7 +43,7 @@ it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', '
   expect(vus[0]!.temps).toBeLessThan(0.21)
   for (const { temps } of vus.slice(1)) {
     expect(temps).toBeGreaterThan(0.3)
-    expect(temps).toBeLessThan(0.62)
+    expect(temps).toBeLessThan(0.6)
   }
   vus.forEach(({ coup }, i) => expect(coup.aGauche).toBe(i % 2 === 1))
   expect(new Set(vus.map(({ coup }) => coup.coup.nom)).size).toBe(LONGUEUR)
@@ -63,7 +63,7 @@ it('contre quelqu’un de la bande, un enchaînement entier le met K.-O. pour de
   const autre = bande()
   lui(autre).vie = 0
   const [fin] = marteler(autre, ['poings'], 1)
-  expect(fin!.coup.coup.nom).toBe('Grande droite')
+  expect(fin!.coup.coup.nom).toBe('Ecrase')
   expect(lui(autre).vaincu).toBe(true)
 })
 
@@ -77,7 +77,44 @@ it('donne tous ses coups au fil des enchaînements', () => {
       robot.corps.placer(0, 0, 0, 0)
     }
   }
-  expect(noms.size).toBe(TOUS_LES_COUPS.length)
+  expect([...noms].sort()).toEqual(TOUS_LES_COUPS.filter(({ lourd }) => !lourd).map(({ nom }) => nom).sort())
+})
+
+it.each([['poings', 1], ['pieds', 8]] as const)('avec un appui un peu plus long sur %s, donne son coup lourd, qui l’envoie en l’air ou au loin', (touche, loin) => {
+  const robot = face([[1.4]])
+  const { jeu } = robot
+  jeu.presser(touche)
+  jeu.garder(touche, true)
+  const vus: Evenement[] = []
+  robot.jusqua(() => vus.push(...robot.relever()) > 0 && vus.some(({ nom }) => nom === 'touché'), 1)
+  jeu.garder(touche, false)
+  const coups = vus.filter((un): un is Touche => un.nom === 'touché')
+  expect(coups.map(({ coup }) => coup.nom)).toEqual([LOURDS[touche].nom])
+  let haut = 0
+  robot.jouer(1, () => {
+    haut = Math.max(haut, lui(robot).y)
+  })
+  if (touche === 'poings') expect(haut).toBeGreaterThan(2)
+  else expect(lui(robot).z).toBeGreaterThan(loin)
+})
+
+it('d’un appui bref, ne donne jamais un coup lourd', () => {
+  const robot = face([[1.4]])
+  robot.jeu.presser('poings')
+  robot.jeu.garder('poings', true)
+  robot.jouer(0.08)
+  robot.jeu.garder('poings', false)
+  const [un] = marteler(robot, ['poings'], 1)
+  expect(un!.coup.coup.lourd).toBeUndefined()
+})
+
+it.each(['poings', 'pieds'] as const)('au quatrième coup de %s, une explosion la fait passer dans le dos de l’autre', (touche) => {
+  const robot = face([[1.4]])
+  marteler(robot, [touche], 3)
+  expect(robot.corps.z).toBeLessThan(lui(robot).z)
+  const [dos] = marteler(robot, [touche], 1)
+  expect(dos!.coup.coup.contourne).toBe(true)
+  expect(robot.corps.z).toBeGreaterThan(lui(robot).z)
 })
 
 it('frappe à la bonne distance, sur les pieds, et va chercher celui vers qui il pousse', () => {
