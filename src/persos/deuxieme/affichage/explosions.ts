@@ -25,6 +25,8 @@ const CREPITE = 0.06
 const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.6 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
 const [CENTRE, DERRIERE] = [0.8, 0.55]
+/** Une seule main pousse : l'explosion naît à cette distance d'elle. */
+const DEVANT_SA_MAIN = 0.4
 const BAS = new THREE.Vector3(0, -1, 0)
 
 interface Lueur {
@@ -92,8 +94,11 @@ export class Explosions {
     SOUFFLE.set(-explosion.dx, -explosion.dy, -explosion.dz)
     switch (explosion.genre) {
       case 'propulsion':
-      case 'relance':
         this.grande(vue, 1.5)
+        this.sillage.lancer(TRAINE, 1)
+        break
+      case 'relance':
+        this.grande(vue, 1.4, explosion.tour > 0 ? -1 : 1)
         this.sillage.lancer(TRAINE, 1)
         break
       case 'rebond':
@@ -122,9 +127,10 @@ export class Explosions {
     }
   }
 
-  /** Dans son dos. S'il y a un sol dessous ou un mur derrière, il en prend sa part. */
-  private grande(vue: VueDuDeuxieme, taille: number): void {
-    OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE)
+  /** Dans son dos, ou devant la main qui pousse : 1 la gauche, -1 la droite. S'il y a un sol dessous ou un mur derrière, il en prend sa part. */
+  private grande(vue: VueDuDeuxieme, taille: number, main?: 1 | -1): void {
+    if (main) this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, DEVANT_SA_MAIN)
+    else OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE)
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
     this.gerbes.frapper(OU, SOUFFLE, taille, 14)
     if (SOUFFLE.y > -0.7) this.gerbes.frapper(OU, BAS, taille, 12)
@@ -154,15 +160,6 @@ export class Explosions {
     this.gerbes.jaillir(AU_RAS, LA.copy(OU).setY(vue.y + 0.2), HAUT, taille * 0.6)
     this.gerbes.jaillir(GRANDE, OU, HAUT, taille * 0.72)
     this.luire(LA.set(vue.x, vue.y + 1, vue.z), 9 * taille, 1.45, 0.55)
-  }
-
-  /** Une main claque en plein vol, au milieu d'une figure. */
-  claquer(vue: VueDuDeuxieme, main: number): void {
-    ELAN.set(vue.vx, vue.vy, vue.vz)
-    SOUFFLE.copy(ELAN).multiplyScalar(-1).normalize()
-    this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, 0.2)
-    this.gerbes.jaillir(D_UNE_MAIN, OU, SOUFFLE, 0.75, ELAN.multiplyScalar(0.55))
-    this.luire(OU, 7, 0.95, 0.28)
   }
 
   /** Ses deux mains, qui la portent sans arrêt, claquent plus fort. Le sol ou le mur qu'elle longe en garde la marque. */

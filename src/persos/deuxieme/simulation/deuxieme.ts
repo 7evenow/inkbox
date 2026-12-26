@@ -24,8 +24,10 @@ const PRESQUE_PRETE = 0.2
 /** Passer un obstacle en courant ne lui fait pas perdre la force de son saut : elle reprend de l'autre côté. */
 const OBSTACLES = ['franchir', 'saut de chat', 'monter']
 
-/** Tant qu'une explosion la frappe, elle ne bouge presque pas, en m/s. */
-const FRAPPEE = 1.5
+/** Tant qu'une explosion la frappe, elle ne bouge presque pas, en m/s. Celle qui la relance en plein vol la tient moins longtemps : cette part seulement. */
+const [FRAPPEE, EN_VOL] = [1.5, 0.6]
+/** Son souffle ne part pas à l'opposé de sa nouvelle route, mais de ce qu'il change : il annule d'abord cette part de sa vitesse d'avant. */
+const ANNULE = 0.8
 
 /** Le temps entre deux coups de ses paumes est tiré entre ces deux parts de sa moyenne. */
 const SANS_RYTHME = [0.35, 1.65] as const
@@ -69,6 +71,8 @@ export class Deuxieme extends Pouvoirs {
   /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
   avantUnCoup = 0
   private readonly tirage = hasard(29)
+  /** Le côté par où elle est passée la dernière fois qu'une explosion l'a jetée vers un bord : 1 sa gauche, -1 sa droite. */
+  cote = 1
   /** En charge, elle repart dans l'autre sens : elle glisse encore, et ses mains la freinent. */
   derape = false
   /** Le temps que son pied reste posé sur le mur, avant qu'elle reparte vers le haut. */
@@ -100,8 +104,13 @@ export class Deuxieme extends Pouvoirs {
   claquer(autour: number, dt: number): number | null {
     this.avantUnCoup -= dt
     if (this.avantUnCoup > 0) return null
-    this.avantUnCoup = autour * melanger(...SANS_RYTHME, this.tirage())
-    return melanger(0.5, 1, this.tirage())
+    this.avantUnCoup = autour * this.varier(...SANS_RYTHME)
+    return this.varier(0.5, 1)
+  }
+
+  /** Entre ces deux valeurs, jamais deux fois la même. */
+  varier(min: number, max: number): number {
+    return melanger(min, max, this.tirage())
   }
 
   // Ses touches.
@@ -169,12 +178,13 @@ export class Deuxieme extends Pouvoirs {
     jeu.verrou = 0
     corps.quitterLeSol()
     corps.cap = angle
-    const { frappe: duree } = this.reglages.propulsion
+    const [dx, dy, dz] = [Math.sin(angle) * vite - corps.vx * ANNULE, haut - corps.vy * ANNULE, Math.cos(angle) * vite - corps.vz * ANNULE]
+    const force = Math.hypot(dx, dy, dz) || 1
+    const duree = this.reglages.propulsion.frappe * (genre === 'relance' ? EN_VOL : 1)
     corps.filer(angle, FRAPPEE)
     corps.vy = 0
     this.frappe = { reste: duree, duree, angle, vite, haut }
-    const force = Math.hypot(vite, haut)
-    jeu.signaler({ nom: 'explosion', genre, dx: (Math.sin(angle) * vite) / force, dy: haut / force, dz: (Math.cos(angle) * vite) / force, force: 1, tour })
+    jeu.signaler({ nom: 'explosion', genre, dx: dx / force, dy: dy / force, dz: dz / force, force: 1, tour })
   }
 
   /** Vrai tant que l'explosion la tient. Puis elle la jette. */

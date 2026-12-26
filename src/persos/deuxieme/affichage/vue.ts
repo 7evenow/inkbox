@@ -12,15 +12,17 @@ export class VueDuDeuxieme extends Vue {
   appuyee: number | null = null
   /** Ce qui lui reste de vol, de 0 à 1. */
   vol = 0
-  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `duree` et `reste` : le temps de ce vol, et ce qu'il en reste. `relance` : ce qu'il en restera quand une autre explosion la relancera, ou 0. Null si elle n'est pas partie. */
+  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `duree` et `reste` : le temps de ce vol, et ce qu'il en reste, ou null si elle n'est pas partie. `relance` : une autre explosion l'attend au bout, et la fera tourner de tant, en radians. */
   vise: Bord | null = null
   duree: number | null = null
   reste: number | null = null
-  relance = 0
+  relance: number | null = null
   /** Le dernier bord qu'elle a touché. */
   bordTouche: Bord | null = null
   /** Une explosion la tient avant de la jeter : où elle en est, de 0 à 1. Null : aucune. */
   frappe: number | null = null
+  /** Dans combien de temps elle touchera ce qu'il y a sous elle, même si elle monte encore, en secondes. */
+  retombeDans = Infinity
   /** Espace est tombé au bon moment : elle en repartira. */
   retenu = false
   /** De 0 à 1 : sa propulsion est prête à 1. Et ce qu'il lui reste d'explosions sans cible. */
@@ -36,14 +38,17 @@ export class VueDuDeuxieme extends Vue {
     this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
     const { elan, frappe } = pouvoirs
     this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))
-    this.duree = elan && elan.duree
+    this.duree = elan && elan.jet.duree
     this.reste = elan && elan.reste
-    this.relance = elan ? elan.relance : 0
+    this.relance = elan && elan.relance
     this.bordTouche = pouvoirs.bordTouche
     this.frappe = frappe && frappe.duree > 0 ? Math.min(1, 1 - frappe.reste / frappe.duree) : null
     this.retenu = elan?.pret === true
     this.recharge = elan ? 1 : pouvoirs.recharge
     this.boosts = pouvoirs.boosts
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
+    const sol = this.auSol ? null : jeu.terrain.sol(this.x, this.z, 0.2, this.y + 0.3)
+    const { chute } = jeu.reglages.saut
+    this.retombeDans = sol ? (this.vy + Math.sqrt(this.vy ** 2 + 2 * chute * Math.max(0, this.y - sol.hauteur))) / chute : Infinity
   }
 }
