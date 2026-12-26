@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../../affichage/perso'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { borner, hasard, melanger, palier } from '../../../../commun/maths'
 import type { Main } from '../bras'
 import { Fibres } from './fibres'
@@ -44,7 +44,7 @@ export class Tentacules {
   private readonly courbe: THREE.CatmullRomCurve3
   private temps = 0
 
-  constructor(rendu: Rendu, perso: Perso, private readonly cote: Main) {
+  constructor(loge: Loge, perso: Perso, private readonly cote: Main) {
     this.os = ['bras', 'main'].map((nom) => perso.os(nom + cote))
     this.sens = cote === 'G' ? 1 : -1
     this.muscle = new Muscle(this.sens * 1.3)
@@ -65,7 +65,7 @@ export class Tentacules {
         ouvre: entre(0.35, 1),
       }
     })
-    this.fibres = new Fibres(rendu, FIBRES, ANNEAUX, (n) => n < COEUR)
+    this.fibres = new Fibres(loge, FIBRES, ANNEAUX, (n) => n < COEUR)
   }
 
   effacer(): void {

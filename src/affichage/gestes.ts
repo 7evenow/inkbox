@@ -142,6 +142,13 @@ export class Gestes {
     ].map(({ nom, part }) => ({ os: perso.os(nom), part }))
   }
 
+  /** Il entre en jeu, peut-être en pleine course : l'élan qu'il a déjà n'est pas un à-coup, et ne le penche pas. */
+  entrer({ cap, vx, vz }: Vue): void {
+    this.avantCap = cap
+    this.avantVx = vx
+    this.avantVz = vz
+  }
+
   /** Un saut ou une réception doit se voir dès l'image suivante. */
   reagir(evenement: Signal, vue: Vue): void {
     this.parkour.reagir(evenement, vue, this.phase)
@@ -184,8 +191,7 @@ export class Gestes {
       case 'retour':
         this.tasse = 0.16
         this.vitesseTasse = 0
-        this.avantCap = vue.cap
-        this.avantVx = this.avantVz = 0
+        this.entrer(vue)
     }
   }
 

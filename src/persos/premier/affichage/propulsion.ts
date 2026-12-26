@@ -1,6 +1,6 @@
 import type { Camera } from '../../../affichage/camera'
 import { FormeVive } from '../../../affichage/forme-vive'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, melanger, palier } from '../../../commun/maths'
 import type { Matiere } from '../../../ville/elements'
 import type { Evenement } from '../simulation/evenements'
@@ -54,7 +54,7 @@ export class EffetDeLaPropulsion {
   private traits: Trait[] = []
   private fait = Infinity
 
-  constructor(rendu: Rendu, private readonly gouttes: Gouttes) {
+  constructor(loge: Loge, private readonly gouttes: Gouttes) {
     const triangles: number[] = []
     for (let n = 0; n < TRAITS; n++) {
       for (let a = 0; a < ANNEAUX - 1; a++) {
@@ -64,7 +64,7 @@ export class EffetDeLaPropulsion {
         }
       }
     }
-    this.forme = new FormeVive(rendu, TRAITS * PAR_TRAIT, triangles, (sommet) => {
+    this.forme = new FormeVive(loge, TRAITS * PAR_TRAIT, triangles, (sommet) => {
       const n = Math.floor(sommet / PAR_TRAIT)
       return { matiere: MATIERES[n % MATIERES.length]!, numero: PREMIER_NUMERO + n }
     })

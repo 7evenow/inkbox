@@ -1,6 +1,6 @@
-import type { Qui } from '../affichage/perso'
 import { Branchee, type Etat } from '../commandes/branchee'
-import { trouver } from './elements'
+import type { Appareil, Touche } from '../commandes/touches'
+import { avecTouches, creer, trouver } from './elements'
 
 /** Ce qu'il dit de la manette. Sans manette, rien : beaucoup jouent au clavier. */
 const MANETTE: Record<Etat, string> = {
@@ -18,13 +18,10 @@ export class Accueil {
   readonly racine = trouver('#accueil')
   private readonly barre = trouver('.chargement', this.racine)
   private readonly bouton = trouver<HTMLButtonElement>('#jouer')
-  private readonly persos = trouver('.persos', this.racine)
   private readonly manette = trouver('.manette', this.racine)
   private readonly panne = trouver('.panne', this.racine)
 
   constructor() {
-    // Une manette branchée, dès qu'on touche un de ses boutons : ses commandes remplacent celles du clavier.
-    addEventListener('gamepadconnected', () => this.racine.classList.add('a-la-manette'))
     this.guetter(new Branchee())
   }
 
@@ -37,14 +34,16 @@ export class Accueil {
   }
 
   /** Les persos à choisir. Celui qui est choisi se montre aussitôt à côté. */
-  proposerLesPersos(choisir: (qui: Qui) => void): void {
-    this.persos.hidden = false
-    for (const bouton of this.persos.querySelectorAll('button')) bouton.addEventListener('click', () => choisir(bouton.dataset.qui as Qui))
+  proposerLesPersos(choix: HTMLElement): void {
+    trouver('.choix', this.racine).append(choix)
   }
 
-  /** Marque celui qui est choisi. */
-  montrerLePerso(qui: Qui): void {
-    for (const bouton of this.persos.querySelectorAll('button')) bouton.setAttribute('aria-pressed', String(bouton.dataset.qui === qui))
+  /** Les touches du perso choisi, pour chaque appareil. */
+  montrerLesTouches(touches: readonly Touche[]): void {
+    for (const liste of this.racine.querySelectorAll<HTMLElement>('[data-appareil]')) {
+      const aides = touches.map(({ aide }) => aide?.[liste.dataset.appareil as Appareil]).filter((aide) => aide !== undefined)
+      liste.replaceChildren(...aides.map(([presse, effet]) => creer('div', {}, creer('dt', {}, ...avecTouches(presse)), creer('dd', {}, ...avecTouches(effet)))))
+    }
   }
 
   /** Tout est prêt : attend que le joueur se lance. */

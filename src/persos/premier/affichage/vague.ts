@@ -5,7 +5,7 @@ import PINCEAU from '../../../affichage/nuanceurs/pinceau.glsl?raw'
 import ENCRE_DE_LA_VAGUE from '../../../affichage/nuanceurs/vague-encre.frag.glsl?raw'
 import COULEURS from '../../../affichage/nuanceurs/vague.frag.glsl?raw'
 import SOMMETS from '../../../affichage/nuanceurs/vague.vert.glsl?raw'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { palier } from '../../../commun/maths'
 import type { Chemin } from './chemin'
 import VAGUE from './nuanceurs/vague.glsl?raw'
@@ -30,9 +30,9 @@ const CADENCE = 12
  * Peint une forme comme une gerbe d'encre. Elle a besoin de `position`, de `trait` (mètres le long du coup de pinceau,
  * du pied à la crête, âge de 0 à 1) et de `voile`, son numéro. `uForce` : ce qu'il en reste.
  */
-export function peindreEnGerbe(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: { uImage: { value: number }; uForce: { value: number } }): void {
+export function peindreEnGerbe(loge: Loge, forme: THREE.BufferGeometry, uniformes: { uImage: { value: number }; uForce: { value: number } }): void {
   const options = { side: THREE.DoubleSide }
-  rendu.ajouter({
+  loge.ajouter({
     aplats: materiau(SOMMETS, [PINCEAU, VAGUE, COULEURS], uniformes, options),
     encre: materiau(SOMMETS, [ENCRE, PINCEAU, VAGUE, ENCRE_DE_LA_VAGUE], uniformes, options),
   })(forme)
@@ -45,7 +45,7 @@ export class Vague {
   private readonly traits = new Float32Array(VOILES.length * PAR_VOILE * 3)
   private readonly uniformes = { uImage: { value: 0 }, uForce: { value: 0 } }
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const voile = new Float32Array(VOILES.length * PAR_VOILE).map((_, i) => Math.floor(i / PAR_VOILE))
     const triangles: number[] = []
     for (let n = 0; n < VOILES.length; n++) {
@@ -61,7 +61,7 @@ export class Vague {
     this.forme.setAttribute('voile', new THREE.BufferAttribute(voile, 1))
     this.forme.setIndex(triangles)
     this.effacer()
-    peindreEnGerbe(rendu, this.forme, this.uniformes)
+    peindreEnGerbe(loge, this.forme, this.uniformes)
   }
 
   effacer(): void {

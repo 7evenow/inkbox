@@ -157,6 +157,12 @@ export class Camera {
   /** Force des secousses, en %. */
   tremblement = 100
 
+  /** Un autre perso est en jeu : ce que le précédent lui demandait ne compte plus. */
+  oublier(): void {
+    this.pres = this.secousse = 0
+    this.tremblement = 100
+  }
+
   /** Se place d'un coup derrière lui, après un retour au départ. */
   poser(vue: Vue, reglages: Reglages): void {
     this.lacet = vue.cap

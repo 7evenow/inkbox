@@ -1,4 +1,4 @@
-import { trouver } from '../../../interface/elements'
+import { creer } from '../../../interface/elements'
 
 /** Une goutte dans un carré de 24 sur 28 : son contour, et son reflet. */
 const CONTOUR = 'M12 2.5C12 2.5 3.5 12.6 3.5 17.6a8.5 8.5 0 0 0 17 0C20.5 12.6 12 2.5 12 2.5Z'
@@ -8,10 +8,14 @@ const AU_REVOIR = 0.6
 
 /** Sa réserve d'encre, en gouttes, juste à côté de lui. Pleine, elle se cache : il n'y a rien à surveiller. */
 export class Reserve {
-  private readonly racine = trouver('#reserve')
+  private readonly racine = creer('div', { id: 'reserve', 'aria-hidden': 'true' })
   private readonly gouttes: SVGSVGElement[] = []
   private pleines = 0
   private depuisPlein = Infinity
+
+  constructor(hud: HTMLElement) {
+    hud.append(this.racine)
+  }
 
   /** `ou` : sa place dans la page, en pixels, ou null si elle ne se voit pas. */
   montrer(pleines: number, total: number, ou: { x: number; y: number } | null, dt: number): void {

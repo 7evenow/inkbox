@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { borner, hasard, melanger, palier } from '../../../../commun/maths'
 import type { Jet } from '../../simulation/combat/flaque'
 import { Fibres } from './fibres'
@@ -43,10 +43,10 @@ export class Jaillissement {
   private readonly hasards = Array.from({ length: LAMES }, () => [this.tirage(), this.tirage()] as const)
   private temps = 0
 
-  constructor(rendu: Rendu) {
-    this.tranchants = new Tranchants(rendu, LAMES * A_LA_FOIS, 13)
-    this.fibres = new Fibres(rendu, TENTACULES * BRINS * A_LA_FOIS, ANNEAUX, (n) => n % BRINS < 2)
-    this.fils = new Fibres(rendu, RETENUS * FILS, LE_LONG, (n) => n % FILS === 0)
+  constructor(loge: Loge) {
+    this.tranchants = new Tranchants(loge, LAMES * A_LA_FOIS, 13)
+    this.fibres = new Fibres(loge, TENTACULES * BRINS * A_LA_FOIS, ANNEAUX, (n) => n % BRINS < 2)
+    this.fils = new Fibres(loge, RETENUS * FILS, LE_LONG, (n) => n % FILS === 0)
   }
 
   effacer(): void {

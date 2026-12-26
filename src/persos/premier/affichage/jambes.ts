@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { approcher, lisser, melanger, palier } from '../../../commun/maths'
 import type { ReglagesDuPremier } from '../reglages'
 import type { Evenement } from '../simulation/evenements'
@@ -61,11 +61,11 @@ export class JambesDEncre {
   private couverte = SANS_ENCRE
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
-    this.eclat = new Eclat(rendu)
+    this.eclat = new Eclat(loge)
     this.os = REMONTE.map(({ os }) => perso.os(os))
     const boule = (liee: boolean): Boule => ({ x: 0, y: 0, z: 0, rayon: 0, liee })
     // Le cœur de la flaque et sa traîne, puis ses bosses, puis l'encre qui remonte.
@@ -74,7 +74,7 @@ export class JambesDEncre {
       ...this.bosses.map((_, n) => boule(n < BOSSES - 1)),
       ...REMONTE.map(({ liee }) => boule(liee)),
     ]
-    peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
+    peindreEnLiquide(loge, this.peau.forme, this.uniformes)
   }
 
   reagir(evenement: Evenement, { x, y, z, vx, vz }: VueDuPremier): void {

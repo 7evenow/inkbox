@@ -132,20 +132,12 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #dasher, #fouetter, #encrer, #railler, #frapper, #armer, #changer, #contrer, #releve) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud) {
   visibility: hidden;
 }
 
 #sauter,
 #glisser,
-#dasher,
-#fouetter,
-#encrer,
-#railler,
-#frapper,
-#armer,
-#changer,
-#contrer,
 #manche {
   display: none;
   user-select: none;
@@ -180,183 +172,14 @@ kbd {
   touch-action: none;
 }
 
-/* Au-dessus des deux autres. Violet, comme les murs qu'il traverse. */
-#dasher {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 74px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 94px);
-  width: 78px;
-  height: 78px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--violet);
-  font: 16px/1 var(--titre);
-  touch-action: none;
-}
-
-/* À gauche du dash. Jaune : c'est lui qui montre la marque. */
-#fouetter {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 154px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 72px);
-  width: 74px;
-  height: 74px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--jaune);
-  font: 15px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Au-dessus du saut, à droite du dash. Noir, comme l'encre qu'il devient : on le garde sous le pouce en regardant autour. */
-#encrer {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) - 8px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 126px);
-  width: 74px;
-  height: 74px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--encre);
-  color: var(--papier);
-  font: 14px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Au-dessus du fouet, à gauche de l'encre. Noir et cerclé de violet : lui aussi se garde sous le pouce. */
-#railler {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 84px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 178px);
-  width: 70px;
-  height: 70px;
-  border: 5px solid var(--violet);
-  border-radius: 50%;
-  background: var(--encre);
-  color: var(--papier);
-  font: 14px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Au-dessus du fouet, à gauche du rail. Corail, comme le saut : les deux gestes qui servent le plus. */
-#frapper {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 166px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 152px);
-  width: 78px;
-  height: 78px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--corail);
-  font: 14px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Au-dessus de la frappe : l'autre attaque. Noir, comme la lame. */
-#armer {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 158px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 236px);
-  width: 78px;
-  height: 78px;
-  border: 5px solid var(--corail);
-  border-radius: 50%;
-  background: var(--encre);
-  color: var(--papier);
-  font: 14px/1 var(--titre);
-  touch-action: none;
-}
-
-/* À droite de l'arme, plus petit : il ne se garde pas. */
-#changer {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) + 92px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 256px);
-  width: 58px;
-  height: 58px;
-  border: 3px solid var(--encre);
-  border-radius: 50%;
-  background: var(--papier);
-  font: 11px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Au-dessus de l'encre, tout au bord : il se trouve sans regarder. Jaune, comme les traits qu'il attend. */
-#contrer {
-  position: absolute;
-  right: calc(var(--pris-droite) + var(--bord) - 4px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 212px);
-  width: 70px;
-  height: 70px;
-  border: 5px solid var(--encre);
-  border-radius: 50%;
-  background: var(--jaune);
-  font: 13px/1 var(--titre);
-  touch-action: none;
-}
-
-/* Téléphone couché : la colonne toucherait le bouton des réglages. L'arme passe à gauche de la frappe, et le contre en bas, à gauche de la glisse. */
-@media (max-height: 480px) {
-  #armer {
-    right: calc(var(--pris-droite) + var(--bord) + 254px);
-    bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 132px);
-  }
-
-  #changer {
-    right: calc(var(--pris-droite) + var(--bord) + 240px);
-    bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 66px);
-  }
-
-  #contrer {
-    right: calc(var(--pris-droite) + var(--bord) + 196px);
-    bottom: calc(var(--pris-bas) + max(20px, env(safe-area-inset-bottom)) - 6px);
-  }
-}
-
-/* Panneau ouvert, ils cacheraient le perso : en colonne, le fouet à côté du dash. */
+/* Panneau ouvert, il cacherait le perso : il passe au-dessus du saut. */
 .regle #glisser {
   right: calc(var(--pris-droite) + var(--bord) + 17px);
   bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
 }
 
-.regle #dasher {
-  right: calc(var(--pris-droite) + var(--bord) + 15px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
-}
-
-.regle #fouetter {
-  right: calc(var(--pris-droite) + var(--bord) + 101px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 188px);
-}
-
-.regle #railler {
-  right: calc(var(--pris-droite) + var(--bord) + 101px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 24px);
-}
-
-.regle #encrer {
-  right: calc(var(--pris-droite) + var(--bord) + 101px);
-  bottom: calc(var(--pris-bas) + max(26px, env(safe-area-inset-bottom)) + 104px);
-}
-
-/* Panneau ouvert, il n'y a plus la place : ils reviennent en le fermant. */
-.regle #frapper,
-.regle #armer,
-.regle #changer,
-.regle #contrer {
-  display: none;
-}
-
 #sauter:active,
-#glisser:active,
-#dasher:active,
-#fouetter:active,
-#encrer:active,
-#railler:active,
-#frapper:active,
-#armer:active,
-#changer:active,
-#contrer:active {
+#glisser:active {
   transform: scale(0.93);
 }
 
@@ -388,14 +211,6 @@ kbd {
 @media (pointer: coarse) {
   #sauter,
   #glisser,
-  #dasher,
-  #fouetter,
-  #encrer,
-  #railler,
-  #frapper,
-  #armer,
-  #changer,
-  #contrer,
   #manche {
     display: block;
   }
@@ -403,186 +218,6 @@ kbd {
   #ouvrir kbd {
     display: none;
   }
-}
-
-/* Sa réserve d'encre : des gouttes en colonne, à côté de lui. */
-
-/* La marque du fouet : un losange sur le bord visé. Pendant qu'il file, un anneau se referme dessus. */
-.visee {
-  position: absolute;
-  top: 0;
-  left: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-}
-
-.visee.visible {
-  opacity: 1;
-}
-
-.visee i,
-.visee b {
-  position: absolute;
-  box-sizing: border-box;
-}
-
-.visee i {
-  inset: -8px;
-  width: 16px;
-  height: 16px;
-  border: 3px solid var(--encre);
-  background: var(--corail);
-  transform: rotate(45deg);
-}
-
-.visee b {
-  inset: -18px;
-  border: 5px solid var(--corail);
-  border-radius: 50%;
-  outline: 2px solid var(--encre);
-  visibility: hidden;
-}
-
-.visee.file b {
-  visibility: inherit;
-}
-
-/* Son fouet se reforme : le losange se remplit depuis sa pointe du bas. */
-.visee.reforme i {
-  background: linear-gradient(315deg, var(--corail) calc(var(--plein) * 100%), var(--papier) 0);
-}
-
-.visee.maintenant i {
-  background: var(--jaune);
-}
-
-.visee.maintenant b {
-  border-color: var(--jaune);
-}
-
-.visee.retenu b {
-  background: rgb(255 207 58 / 0.55);
-}
-
-.a-l-accueil .visee {
-  display: none;
-}
-
-#reserve {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-flow: column wrap;
-  gap: 2px 4px;
-  max-height: 96px;
-  opacity: 0;
-  transition: opacity 0.18s;
-  pointer-events: none;
-}
-
-#reserve.visible {
-  opacity: 1;
-}
-
-#reserve svg {
-  width: 23px;
-  color: var(--encre);
-  stroke-width: 2.6;
-  overflow: visible;
-}
-
-#reserve .halo {
-  stroke: var(--papier);
-  stroke-width: 7;
-}
-
-#reserve .corps {
-  fill: rgb(255 253 246 / 0.6);
-}
-
-#reserve .reflet {
-  stroke: none;
-}
-
-#reserve .pleine .corps {
-  fill: currentColor;
-}
-
-#reserve .pleine .reflet {
-  stroke: var(--papier);
-  stroke-width: 2.2;
-}
-
-.a-l-accueil #reserve {
-  visibility: hidden;
-}
-
-/* Sa barre de finisher : un trait d'encre, en haut à gauche. Pleine, elle jaunit et dit quoi presser. */
-
-#finisher {
-  position: absolute;
-  top: max(20px, env(safe-area-inset-top));
-  left: calc(var(--bord) + 6px);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font: 17px/1 var(--titre);
-  opacity: 0;
-  transition: opacity 0.25s;
-  pointer-events: none;
-}
-
-#finisher.visible {
-  opacity: 1;
-}
-
-#finisher b {
-  width: 190px;
-  height: 17px;
-  overflow: hidden;
-  border: 3px solid var(--encre);
-  background: var(--papier);
-  box-shadow: 0 0 0 3px var(--papier);
-  transform: skewX(-24deg);
-}
-
-#finisher i {
-  display: block;
-  height: 100%;
-  background: var(--encre);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.14s ease-out;
-}
-
-#finisher.pleine i {
-  background: var(--jaune);
-}
-
-#finisher span {
-  visibility: hidden;
-  padding: 5px 9px;
-  border: 3px solid var(--encre);
-  background: var(--jaune);
-}
-
-#finisher .boutons,
-#finisher.a-la-manette .touche {
-  display: none;
-}
-
-#finisher.a-la-manette .boutons {
-  display: block;
-}
-
-#finisher.pleine span {
-  visibility: inherit;
-}
-
-.a-l-accueil #finisher {
-  visibility: hidden;
 }
 
 /* Les mesures : un lettrage à l'encre, cerné de papier, posé sur l'image. */
@@ -1117,17 +752,18 @@ kbd {
   color: var(--discret);
 }
 
-.aux-doigts,
-dl.a-la-manette {
+/* Les touches de l'appareil dont on se sert : la manette dès qu'on y touche, sinon les doigts sur un téléphone, sinon le clavier. */
+[data-appareil='doigts'],
+[data-appareil='manette'] {
   display: none;
 }
 
 @media (pointer: coarse) {
-  .au-clavier {
+  [data-appareil='clavier'] {
     display: none;
   }
 
-  .aux-doigts {
+  [data-appareil='doigts'] {
     display: grid;
   }
 
@@ -1202,11 +838,11 @@ dl.a-la-manette {
   }
 }
 
-#accueil.a-la-manette dl.commandes {
+.a-la-manette [data-appareil] {
   display: none;
 }
 
-#accueil.a-la-manette dl.a-la-manette {
+.a-la-manette [data-appareil='manette'] {
   display: grid;
 }
 

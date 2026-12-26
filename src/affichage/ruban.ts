@@ -6,7 +6,7 @@ import RUBAN from './nuanceurs/ruban.glsl?raw'
 import ENCRE_DU_RUBAN from './nuanceurs/vague-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/vague.frag.glsl?raw'
 import SOMMETS from './nuanceurs/vague.vert.glsl?raw'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 
 /** Points en travers du trait, puis du haut en bas de ses coulures. */
 const [TRAVERS, COULURE] = [9, 3]
@@ -20,7 +20,7 @@ export class Ruban {
   private readonly positions: Float32Array
   private readonly traits: Float32Array
 
-  constructor(rendu: Rendu, tranches: number, uniformes: { uImage: { value: number } }, private readonly coule = true) {
+  constructor(loge: Loge, tranches: number, uniformes: { uImage: { value: number } }, private readonly coule = true) {
     const sommets = tranches * PAR_TRANCHE
     this.positions = new Float32Array(sommets * 3)
     this.traits = new Float32Array(sommets * 3)
@@ -39,7 +39,7 @@ export class Ruban {
     this.forme.setIndex(triangles)
     this.montrer(0)
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
+    loge.ajouter({
       aplats: materiau(SOMMETS, [PINCEAU, RUBAN, COULEURS], uniformes, options),
       encre: materiau(SOMMETS, [ENCRE, PINCEAU, RUBAN, ENCRE_DU_RUBAN], uniformes, options),
     })(this.forme)

@@ -1,4 +1,4 @@
-import { trouver } from '../../../interface/elements'
+import { creer } from '../../../interface/elements'
 
 /** Le rayon de l'anneau autour de la marque, en pixels : d'autant plus large qu'il lui reste du temps avant d'arriver. */
 const RAYON = 18
@@ -7,9 +7,13 @@ const LARGE_MAX = 64
 
 /** La marque du fouet : elle montre le bord qu'il attraperait, puis quand presser Espace pour en repartir. */
 export class Visee {
-  private readonly racine = trouver('.visee')
-  private readonly anneau = trouver('.visee b')
-  private readonly losange = trouver('.visee i')
+  private readonly losange = creer('i')
+  private readonly anneau = creer('b')
+  private readonly racine = creer('div', { class: 'visee', 'aria-hidden': 'true' }, this.losange, this.anneau)
+
+  constructor(hud: HTMLElement) {
+    hud.append(this.racine)
+  }
 
   /**
    * `ou` : sa place dans la page, en pixels, ou null si elle ne se voit pas.

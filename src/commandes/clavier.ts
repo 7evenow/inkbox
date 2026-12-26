@@ -1,4 +1,5 @@
-import type { Action, Agir } from './commandes'
+import type { Agir } from './commandes'
+import { estCommune, type Touche } from './touches'
 
 /** Ces touches se lisent par leur place : ZQSD sur un clavier français, WASD sur un clavier anglais. */
 const DIRECTIONS: Record<string, readonly [number, number]> = {
@@ -12,39 +13,13 @@ const DIRECTIONS: Record<string, readonly [number, number]> = {
   ArrowRight: [1, 0],
 }
 
-const ACTIONS: Record<string, Action> = {
-  Space: 'saut',
-  ControlLeft: 'glisse',
-  ControlRight: 'glisse',
-  KeyC: 'glisse',
-  KeyE: 'fouet',
-  KeyF: 'dash',
-  KeyV: 'rail',
-  KeyJ: 'frappe',
-  KeyL: 'arme',
-  /** Le A d'un clavier français. */
-  KeyQ: 'changer',
-  KeyX: 'contre',
-  KeyG: 'finisher',
-  ShiftLeft: 'encre',
-  ShiftRight: 'encre',
-  Tab: 'menu',
-  Escape: 'menu',
-}
-
-/** Celles-ci se lisent par leur lettre : le M n'est pas à la même place sur tous les claviers. */
-const LETTRES: Record<string, Action> = {
-  k: 'dash',
-  r: 'retour',
-  p: 'perso',
-  h: 'capuche',
-  m: 'son',
-}
-
 export class Clavier {
   /** Vrai quand le panneau est ouvert. */
   libre = true
-  private readonly enfoncees = new Set<string>()
+  /** L'action de chaque touche, par sa place ou par sa lettre. */
+  private readonly actions = new Map<string, string>()
+  /** Les touches enfoncées, et ce que chacune demande. Null : rien, ou plus rien. */
+  private readonly enfoncees = new Map<string, string | null>()
 
   constructor(agir: Agir) {
     addEventListener('keydown', (evenement) => {
@@ -54,11 +29,11 @@ export class Clavier {
       // Maj et Tab ensemble : entrer dans le panneau sans la souris, s'il est ouvert.
       if (code === 'Tab' && evenement.shiftKey && this.libre) return
       if (pourLePanneau(evenement)) return
-      const action = ACTIONS[code] ?? LETTRES[evenement.key.toLowerCase()]
+      const action = this.actions.get(code) ?? this.actions.get(evenement.key.toLowerCase())
       if (!action && !(code in DIRECTIONS)) return
       const nouvelle = !evenement.repeat && !this.enfoncees.has(code)
       if (action && nouvelle && !agir(action)) return
-      this.enfoncees.add(code)
+      if (!this.enfoncees.has(code)) this.enfoncees.set(code, action ?? null)
       evenement.preventDefault()
     })
     addEventListener('keyup', ({ code }) => this.enfoncees.delete(code))
@@ -70,6 +45,13 @@ export class Clavier {
     })
   }
 
+  /** Voir `Commandes.donner`. */
+  donner(touches: readonly Touche[]): void {
+    this.actions.clear()
+    for (const { action, clavier = [] } of touches) if (action !== undefined) for (const touche of clavier) this.actions.set(touche, action)
+    for (const [code, action] of this.enfoncees) if (action !== null && !estCommune(action)) this.enfoncees.set(code, null)
+  }
+
   get x(): number {
     return this.somme(0)
   }
@@ -78,36 +60,9 @@ export class Clavier {
     return this.somme(1)
   }
 
-  get sautGarde(): boolean {
-    return this.enfoncees.has('Space')
-  }
-
-  get glisseGarde(): boolean {
-    return this.ctrl || this.enfoncees.has('KeyC')
-  }
-
-  get fouetGarde(): boolean {
-    return this.enfoncees.has('KeyE')
-  }
-
-  get encreGardee(): boolean {
-    return this.enfoncees.has('ShiftLeft') || this.enfoncees.has('ShiftRight')
-  }
-
-  get railGarde(): boolean {
-    return this.enfoncees.has('KeyV')
-  }
-
-  get frappeGardee(): boolean {
-    return this.enfoncees.has('KeyJ')
-  }
-
-  get armeGardee(): boolean {
-    return this.enfoncees.has('KeyL')
-  }
-
-  get contreGarde(): boolean {
-    return this.enfoncees.has('KeyX')
+  /** Les actions dont la touche est enfoncée. */
+  get gardees(): string[] {
+    return [...this.enfoncees.values()].flatMap((action) => action ?? [])
   }
 
   private get ctrl(): boolean {

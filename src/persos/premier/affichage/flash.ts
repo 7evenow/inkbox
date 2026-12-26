@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard } from '../../../commun/maths'
 import ENCRE_DU_FLASH from './nuanceurs/flash-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/flash.frag.glsl?raw'
@@ -25,13 +25,13 @@ export class Flash {
   private readonly sens = new THREE.Vector3()
   private age = Infinity
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     this.forme.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     this.forme.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2))
     this.forme.setIndex([0, 1, 2, 0, 2, 3])
     this.effacer()
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
+    loge.ajouter({
       aplats: materiau(SOMMETS, [FLASH, COULEURS], this.uniformes, options),
       encre: materiau(SOMMETS, [ENCRE, FLASH, ENCRE_DU_FLASH], this.uniformes, options),
     })(this.forme)

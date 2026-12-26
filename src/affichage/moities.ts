@@ -3,7 +3,7 @@ import type { Mannequin, Placement } from '../simulation/adversaires/mannequin'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { CorpsDeMannequin } from './mannequin'
 import type { Moule } from './moule'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 
 /** Ses deux moitiés s'écartent vite, puis ralentissent, à cette vivacité. */
 const FREINE = 3.2
@@ -27,10 +27,10 @@ export class Moities {
   private avant = Infinity
   private autre: CorpsDeMannequin | null = null
 
-  constructor(rendu: Rendu, moule: Moule) {
+  constructor(loge: Loge, moule: Moule) {
     this.double = new CorpsDeMannequin(moule)
     this.double.place.rotation.order = 'YXZ'
-    this.montrer = rendu.habiter(this.double)
+    this.montrer = loge.habiter(this.double)
     this.montrer(false)
   }
 

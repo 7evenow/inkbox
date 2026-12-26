@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { FormeVive } from '../../../affichage/forme-vive'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { palier } from '../../../commun/maths'
 import { enrober, enTravers, trianglesDeFils } from './fils'
 
@@ -23,8 +23,8 @@ export class FiletsDeLaMain {
   private readonly forme: FormeVive
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
 
-  constructor(rendu: Rendu) {
-    this.forme = new FormeVive(rendu, FILETS.length * PAR_FILET, trianglesDeFils(FILETS.length, ANNEAUX, COTES), (sommet) => {
+  constructor(loge: Loge) {
+    this.forme = new FormeVive(loge, FILETS.length * PAR_FILET, trianglesDeFils(FILETS.length, ANNEAUX, COTES), (sommet) => {
       const n = Math.floor(sommet / PAR_FILET)
       return { matiere: FILETS[n]!.violet ? 'violet' : 'encre', numero: PREMIER_NUMERO + n }
     })

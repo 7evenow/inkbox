@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { Camera } from '../src/affichage/camera'
-import type { Rendu } from '../src/affichage/rendu'
 import { CoupDeGrace } from '../src/persos/premier/affichage/grace'
 import { FICHES_DU_PREMIER } from '../src/persos/premier/reglages'
 import type { Arme } from '../src/persos/premier/simulation/combat/formes'
@@ -79,16 +78,15 @@ describe('le ralenti du coup de grâce', () => {
 
   /** Fait passer ce temps au joueur, et rend le temps perdu par le jeu, sa vitesse la plus basse, et ce qu'a duré l'éclair. En secondes. */
   function regarder(effet: CoupDeGrace, temps: number, reglages = valeursDeDepart(FICHES_DU_PREMIER), pendant: (n: number) => void = () => {}) {
-    const rendu = { eclair: { force: 0, dessin: 0, x: 0, y: 0 } } as unknown as Rendu
     const camera = { approcher: () => {}, situer: () => ({ x: 0.5, y: 0.5 }) } as unknown as Camera
     let [perdu, lent, eclair] = [0, 1, 0]
     for (let n = 0; n * IMAGE < temps; n++) {
       pendant(n)
       effet.avancer(reglages, camera, IMAGE)
-      effet.eclairer(reglages, camera, rendu)
+      effet.eclairer(reglages, camera)
       perdu += (1 - effet.rythme) * IMAGE
       lent = Math.min(lent, effet.rythme)
-      if (rendu.eclair.force > 0) eclair += IMAGE
+      if (effet.eclair.force > 0) eclair += IMAGE
     }
     return { perdu, lent, eclair }
   }
@@ -124,15 +122,11 @@ describe('le ralenti du coup de grâce', () => {
     expect(eclair).toBeLessThan(0.12)
   })
 
-  it('se coupe dans les réglages, et pour qui préfère une image calme', () => {
+  it('se coupe dans les réglages', () => {
     const reglages = valeursDeDepart(FICHES_DU_PREMIER)
     Object.assign(reglages.combat, { ralenti: 0, eclair: 0 })
     const effet = new CoupDeGrace()
     effet.reagir(grace(true))
     expect(regarder(effet, 1, reglages)).toMatchObject({ perdu: 0, eclair: 0 })
-    const autre = new CoupDeGrace()
-    autre.calme = true
-    autre.reagir(grace(true))
-    expect(regarder(autre, 1).eclair).toBe(0)
   })
 })

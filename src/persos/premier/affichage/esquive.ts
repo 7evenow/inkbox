@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { Sillage } from '../../../affichage/sillage'
 import { palier } from '../../../commun/maths'
 import { PARFAITE, TRAVERSE } from '../simulation/combat/esquive'
@@ -23,11 +23,11 @@ export class EffetDeLEsquive {
   private avant = 1
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
-    this.trait = new Sillage(rendu, RESTE)
+    this.trait = new Sillage(loge, RESTE)
   }
 
   effacer(): void {

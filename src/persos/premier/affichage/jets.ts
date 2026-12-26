@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { attributVif } from '../../../affichage/materiau'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { Ruban } from '../../../affichage/ruban'
 import { palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
@@ -69,7 +69,7 @@ export class JetsDEncre {
   private temps = 0
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     perso: Perso,
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
@@ -77,7 +77,7 @@ export class JetsDEncre {
   ) {
     this.jets = (['G', 'D'] as const).map((main, n) => ({
       bras: new Bras(perso, main, PAUME),
-      ruban: new Ruban(rendu, POINTS + 1, this.uniformesDuRuban, false),
+      ruban: new Ruban(loge, POINTS + 1, this.uniformesDuRuban, false),
       points: [],
       attente: 0,
       goutte: (n * GOUTTE) / 2,
@@ -89,7 +89,7 @@ export class JetsDEncre {
     this.fils.setAttribute('normal', attributVif(this.normales, 3))
     this.fils.setIndex(trianglesDeFils(2 * FILS.length, ANNEAUX, COTES))
     this.fils.setDrawRange(0, 0)
-    peindreEnLiquide(rendu, this.fils, this.uniformesDesFils)
+    peindreEnLiquide(loge, this.fils, this.uniformesDesFils)
   }
 
   reagir(evenement: Evenement): void {

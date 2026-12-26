@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { attributVif } from '../../../affichage/materiau'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, palier } from '../../../commun/maths'
 import { peindreEnGerbe } from './vague'
 
@@ -28,7 +28,7 @@ export class Eclat {
   private readonly cote = new THREE.Vector3(1, 0, 0)
   private readonly avant = new THREE.Vector3(0, 0, 1)
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const tirage = hasard(41)
     const entre = (min: number, max: number) => min + (max - min) * tirage()
     this.coups = Array.from({ length: COUPS }, (_, n) => ({
@@ -52,7 +52,7 @@ export class Eclat {
     this.forme.setAttribute('voile', new THREE.BufferAttribute(new Float32Array(COUPS * PAR_COUP).map((_, i) => Math.floor(i / PAR_COUP)), 1))
     this.forme.setIndex(triangles)
     this.effacer()
-    peindreEnGerbe(rendu, this.forme, this.uniformes)
+    peindreEnGerbe(loge, this.forme, this.uniformes)
   }
 
   /** `sens` : la direction du choc. Vers le haut, si rien n'est précisé. `aplati` : la part de sa hauteur qu'elle garde. */

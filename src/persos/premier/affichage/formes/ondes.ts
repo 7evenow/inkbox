@@ -1,5 +1,5 @@
 import type { Camera } from '../../../../affichage/camera'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import type { Terrain } from '../../../../simulation/terrain'
 import type { Gouttes } from '../gouttes'
 import { Croissant } from './croissant'
@@ -24,10 +24,10 @@ export class OndesDEncre {
   /** Le chemin du croissant où est tombée la dernière goutte. */
   private seme = 0
 
-  constructor(rendu: Rendu, private readonly gouttes: Gouttes, private readonly terrain: Terrain) {
-    this.croissants = Array.from({ length: A_LA_FOIS }, () => new Croissant(rendu))
-    this.geysers = Array.from({ length: A_LA_FOIS }, () => new Geyser(rendu))
-    this.fente = new Geyser(rendu)
+  constructor(loge: Loge, private readonly gouttes: Gouttes, private readonly terrain: Terrain) {
+    this.croissants = Array.from({ length: A_LA_FOIS }, () => new Croissant(loge))
+    this.geysers = Array.from({ length: A_LA_FOIS }, () => new Geyser(loge))
+    this.fente = new Geyser(loge)
   }
 
   /** Sa lame vient de s'abattre jusque dans le sol. */

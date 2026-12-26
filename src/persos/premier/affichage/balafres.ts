@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import type { NomDeCoup } from '../simulation/combat/coups'
 import ENCRE_DE_BALAFRE from './nuanceurs/balafre-encre.frag.glsl?raw'
 import COULEURS from './nuanceurs/balafre.frag.glsl?raw'
@@ -62,13 +62,13 @@ class Balafre {
   }
   private duree = 0
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     this.forme.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     this.forme.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2))
     this.forme.setIndex([0, 1, 2, 0, 2, 3])
     this.effacer()
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
+    loge.ajouter({
       aplats: materiau(SOMMETS, [BALAFRE, COULEURS], this.uniformes, options),
       encre: materiau(SOMMETS, [ENCRE, BALAFRE, ENCRE_DE_BALAFRE], this.uniformes, options),
     })(this.forme)
@@ -101,8 +101,8 @@ export class Balafres {
   private readonly toutes: readonly Balafre[]
   private prochaine = 0
 
-  constructor(rendu: Rendu) {
-    this.toutes = Array.from({ length: NOMBRE }, () => new Balafre(rendu))
+  constructor(loge: Loge) {
+    this.toutes = Array.from({ length: NOMBRE }, () => new Balafre(loge))
   }
 
   effacer(): void {

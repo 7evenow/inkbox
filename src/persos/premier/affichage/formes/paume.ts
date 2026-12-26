@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { borner, enRadians, lisser, melanger, palier } from '../../../../commun/maths'
 import { CENTRE } from '../../../../simulation/mouvements/barre'
 import type { Main } from '../bras'
@@ -46,8 +46,8 @@ export class Paume {
   /** Le milieu de celui qu'elle empoigne, et son axe, des pieds à la tête. */
   private readonly tenu = { milieu: new THREE.Vector3(), axe: new THREE.Vector3(0, 1, 0) }
 
-  constructor(rendu: Rendu) {
-    this.main = new MainGeante(rendu)
+  constructor(loge: Loge) {
+    this.main = new MainGeante(loge)
   }
 
   effacer(): void {

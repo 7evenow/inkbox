@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Matiere } from '../ville/elements'
 import { attributVif } from './materiau'
 import { numeroDeMatiere } from './palette'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 
 /** Ce qui ne change pas d'une image à l'autre : la matière d'un sommet, et le numéro qui lui donne son contour à l'encre. */
 interface Detail {
@@ -18,7 +18,7 @@ export class FormeVive {
   readonly normales: Float32Array
   private readonly forme = new THREE.BufferGeometry()
 
-  constructor(rendu: Rendu, sommets: number, triangles: number[], detail: (sommet: number) => Detail) {
+  constructor(loge: Loge, sommets: number, triangles: number[], detail: (sommet: number) => Detail) {
     this.positions = new Float32Array(sommets * 3)
     this.normales = new Float32Array(sommets * 3)
     const surfaces = new Float32Array(sommets * 2)
@@ -37,7 +37,7 @@ export class FormeVive {
     }
     this.forme.setIndex(triangles)
     this.montrer(0)
-    rendu.ajouter()(this.forme)
+    loge.ajouter()(this.forme)
   }
 
   /** Dessine les premiers triangles, avec leurs sommets du moment. `normales` : elles ont changé aussi. */

@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Action } from '../src/commandes/commandes'
-import { Manette } from '../src/commandes/manette'
 import { SCENES } from '../src/persos/premier/simulation/combat/finisher'
 import type { Forme } from '../src/persos/premier/simulation/combat/formes'
 import { lire } from '../src/persos/premier/simulation/combat/partition'
 import type { Element } from '../src/ville/elements'
 import { armer, calme, face, seul, taper } from './combattre'
+import { prendre } from './manettes'
 import type { Robot } from './robots'
 
 /** Joue jusqu'à la fin de la scène, et rend les noms des coups et des événements. */
@@ -201,9 +200,9 @@ describe('triangle et rond ensemble', () => {
     vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons }] })
   }
   /** Le premier bouton, puis l'autre tant d'images après. */
-  function presser(premier: number, second: number, images: number, peut = true): Action[] {
-    const faites: Action[] = []
-    const manette = new Manette((action) => {
+  function presser(premier: number, second: number, images: number, peut = true): string[] {
+    const faites: string[] = []
+    const manette = prendre((action) => {
       faites.push(action)
       return action !== 'finisher' || peut
     })

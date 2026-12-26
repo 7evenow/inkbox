@@ -3,7 +3,7 @@ import { hasard, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { deLaBase, type GenreDePrise, type Signal } from '../simulation/evenements'
 import { FormeVive } from './forme-vive'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 import type { Vue } from './vue'
 
 /** Nuages visibles en même temps. */
@@ -51,7 +51,7 @@ export class Poussiere {
   private suivant = 0
   private attente = 0
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const boule = new THREE.SphereGeometry(1, 12, 8)
     const [place, index] = [boule.attributes.position!, boule.index!]
     const total = PLACES * BOULES
@@ -68,7 +68,7 @@ export class Poussiere {
       for (const sommet of index.array) triangles.push(n * place.count + sommet)
     }
     this.triangles = (index.count * BOULES) / 3
-    this.forme = new FormeVive(rendu, total * place.count, triangles, (sommet) => {
+    this.forme = new FormeVive(loge, total * place.count, triangles, (sommet) => {
       const i = sommet % place.count
       return { matiere: 'mur', numero: PREMIER_NUMERO + Math.floor(sommet / place.count / BOULES), surface: [place.getX(i) * 0.3, place.getY(i) * 0.3] }
     })

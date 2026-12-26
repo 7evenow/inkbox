@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { hasard, melanger, palier } from '../../../../commun/maths'
 import type { Onde } from '../../simulation/combat/ondes'
 import { Tranchants } from './tranchants'
@@ -41,8 +41,8 @@ export class Geyser {
   onde: Depart | null = null
   private temps = 0
 
-  constructor(rendu: Rendu) {
-    this.tranchants = new Tranchants(rendu, LAMES, 13)
+  constructor(loge: Loge) {
+    this.tranchants = new Tranchants(loge, LAMES, 13)
   }
 
   partir(onde: Depart): void {

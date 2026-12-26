@@ -1,4 +1,4 @@
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Solide, Terrain } from '../../../simulation/terrain'
 import type { ReglagesDuPremier } from '../reglages'
@@ -36,13 +36,13 @@ export class EffetDuDash {
   private sol = 0
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: CorpsDuPremier,
     private readonly terrain: Terrain,
     private readonly gouttes: Gouttes,
   ) {
-    this.filets = new Filets(rendu)
-    this.mots = new Mots(rendu)
+    this.filets = new Filets(loge)
+    this.mots = new Mots(loge)
   }
 
   reagir(evenement: Evenement, vue: VueDuPremier, regard: Regard): void {

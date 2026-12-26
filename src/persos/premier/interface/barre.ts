@@ -1,17 +1,17 @@
-import { trouver } from '../../../interface/elements'
+import { creer } from '../../../interface/elements'
 
 /** Le combat fini, elle reste encore ce temps-là, puis s'efface. Pleine, elle reste. En secondes. */
 const S_EFFACE = 6
 
 /** Sa barre de finisher, en haut à gauche. Pleine, elle dit quoi presser. */
 export class Barre {
-  private readonly racine = trouver('#finisher')
-  private readonly encre = trouver('#finisher i')
+  private readonly encre = creer('i')
+  private readonly racine = creer('div', { id: 'finisher', 'aria-hidden': 'true' }, creer('b', {}, this.encre), creer('span', { class: 'touche' }, 'G'), creer('span', { class: 'boutons' }, '△ + ○'))
   private part = 0
   private depuis = Infinity
 
-  constructor() {
-    addEventListener('gamepadconnected', () => this.racine.classList.add('a-la-manette'))
+  constructor(hud: HTMLElement) {
+    hud.append(this.racine)
   }
 
   /** `part` : de 0 à 1. */

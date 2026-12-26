@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { hasard, palier } from '../../../../commun/maths'
 import type { Onde } from '../../simulation/combat/ondes'
 import { Fibres } from './fibres'
@@ -25,9 +25,9 @@ export class Croissant {
   onde: Onde | null = null
   private age = 0
 
-  constructor(rendu: Rendu) {
-    this.lame = new Tranchants(rendu, 1, 45)
-    this.fibres = new Fibres(rendu, FILETS, ANNEAUX, (n) => n % 4 === 1)
+  constructor(loge: Loge) {
+    this.lame = new Tranchants(loge, 1, 45)
+    this.fibres = new Fibres(loge, FILETS, ANNEAUX, (n) => n % 4 === 1)
     const tirage = hasard(23)
     this.filets = Array.from({ length: FILETS }, (_, n) => ({ part: ((n + 0.5) / FILETS) * 1.7 - 0.85, long: 0.45 + 0.55 * tirage(), onde: tirage() * 6.3, gros: 0.022 + 0.03 * tirage() }))
   }

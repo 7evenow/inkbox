@@ -1,4 +1,5 @@
-import type { Action, Agir, ElementsDeJeu } from './commandes'
+import type { Agir, ElementsDeJeu } from './commandes'
+import { estCommune, type Touche } from './touches'
 
 /** Le pouce gauche court dans cette part de l'écran, le droit regarde dans le reste. */
 const COTE_COURSE = 0.42
@@ -10,13 +11,17 @@ const VITESSE = 0.0062
 export class Doigts {
   x = 0
   y = 0
-  private readonly gardes = new Set<Action>()
+  /** Les actions dont le bouton est enfoncé. */
+  readonly gardees = new Set<string>()
   private lacet = 0
   private tangage = 0
   private course: { doigt: number; x: number; y: number } | null = null
   private regard: { doigt: number; x: number; y: number } | null = null
 
-  constructor({ scene, boutonSaut, boutonGlisse, boutonDash, boutonFouet, boutonEncre, boutonRail, boutonFrappe, boutonArme, boutonChanger, boutonContre, manche }: ElementsDeJeu, agir: Agir) {
+  constructor(
+    { scene, boutonSaut, boutonGlisse, manche }: ElementsDeJeu,
+    private readonly agir: Agir,
+  ) {
     const bouton = manche.firstElementChild as HTMLElement
 
     scene.addEventListener('pointerdown', (evenement) => {
@@ -56,53 +61,21 @@ export class Doigts {
     scene.addEventListener('pointerup', lever)
     scene.addEventListener('pointercancel', lever)
 
-    this.brancher(boutonSaut, 'saut', agir)
-    this.brancher(boutonGlisse, 'glisse', agir)
-    this.brancher(boutonDash, 'dash', agir)
-    this.brancher(boutonFouet, 'fouet', agir)
-    this.regarderDepuis(boutonFouet)
-    this.brancher(boutonEncre, 'encre', agir)
-    this.regarderDepuis(boutonEncre)
-    this.brancher(boutonRail, 'rail', agir)
-    this.regarderDepuis(boutonRail)
-    this.brancher(boutonFrappe, 'frappe', agir)
-    this.regarderDepuis(boutonFrappe)
-    this.brancher(boutonArme, 'arme', agir)
-    this.regarderDepuis(boutonArme)
-    this.brancher(boutonChanger, 'changer', agir)
-    this.brancher(boutonContre, 'contre', agir)
+    this.brancher(boutonSaut, 'saut')
+    this.brancher(boutonGlisse, 'glisse')
   }
 
-  get sautGarde(): boolean {
-    return this.gardes.has('saut')
-  }
-
-  get glisseGarde(): boolean {
-    return this.gardes.has('glisse')
-  }
-
-  get encreGardee(): boolean {
-    return this.gardes.has('encre')
-  }
-
-  get fouetGarde(): boolean {
-    return this.gardes.has('fouet')
-  }
-
-  get railGarde(): boolean {
-    return this.gardes.has('rail')
-  }
-
-  get frappeGardee(): boolean {
-    return this.gardes.has('frappe')
-  }
-
-  get armeGardee(): boolean {
-    return this.gardes.has('arme')
-  }
-
-  get contreGarde(): boolean {
-    return this.gardes.has('contre')
+  /** Voir `Commandes.donner`. Les boutons du perso d'avant sont partis avec sa place dans la page. */
+  donner(touches: readonly Touche[], racine: HTMLElement): void {
+    for (const action of this.gardees) if (!estCommune(action)) this.gardees.delete(action)
+    for (const { action, doigts } of touches) {
+      if (action === undefined || !doigts) continue
+      const bouton = document.createElement('button')
+      Object.assign(bouton, { id: doigts.id, type: 'button', textContent: doigts.texte })
+      racine.append(bouton)
+      this.brancher(bouton, action)
+      if (doigts.regarde) this.regarderDepuis(bouton)
+    }
   }
 
   /** Le mouvement du regard depuis la dernière image. */
@@ -130,13 +103,13 @@ export class Doigts {
     }
   }
 
-  private brancher(bouton: HTMLElement, action: Action, agir: Agir): void {
+  private brancher(bouton: HTMLElement, action: string): void {
     bouton.addEventListener('pointerdown', (evenement) => {
       evenement.preventDefault()
       bouton.setPointerCapture(evenement.pointerId)
-      this.gardes.add(action)
-      agir(action)
+      this.gardees.add(action)
+      this.agir(action)
     })
-    for (const fin of ['pointerup', 'pointercancel'] as const) bouton.addEventListener(fin, () => this.gardes.delete(action))
+    for (const fin of ['pointerup', 'pointercancel'] as const) bouton.addEventListener(fin, () => this.gardees.delete(action))
   }
 }

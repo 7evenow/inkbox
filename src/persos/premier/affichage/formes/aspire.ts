@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { borner, hasard, melanger, palier } from '../../../../commun/maths'
 import { Fibres } from './fibres'
 
@@ -21,8 +21,8 @@ export class Aspire {
   /** Où en sont les filets qui montent : de plus en plus vite. */
   private tour = 0
 
-  constructor(rendu: Rendu) {
-    this.fibres = new Fibres(rendu, FILETS, ANNEAUX, (n) => n % 4 === 1)
+  constructor(loge: Loge) {
+    this.fibres = new Fibres(loge, FILETS, ANNEAUX, (n) => n % 4 === 1)
     const tirage = hasard(91)
     this.filets = Array.from({ length: FILETS }, (_, n) => ({
       angle: ((n + tirage() * 0.7) / FILETS) * Math.PI * 2,

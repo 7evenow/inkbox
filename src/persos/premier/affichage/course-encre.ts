@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 import { Chemin } from './chemin'
@@ -45,12 +45,12 @@ export class EffetDeLaCourse {
   private ecart = MILIEU
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
-    this.masse = new Masse(rendu, perso)
-    this.vague = new Vague(rendu)
+    this.masse = new Masse(loge, perso)
+    this.vague = new Vague(loge)
   }
 
   /** Vrai à l'image où la masse touche ce qu'elle court. */

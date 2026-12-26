@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { attributVif, materiau } from '../../../../affichage/materiau'
 import ENCRE from '../../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { trianglesDeFils } from '../fils'
 import ENCRE_DE_FIBRE from '../nuanceurs/fibre-encre.frag.glsl?raw'
 import COULEURS from '../nuanceurs/fibre.frag.glsl?raw'
@@ -21,7 +21,7 @@ export class Fibres {
   private readonly autour: readonly (readonly [number, number])[]
 
   /** `anneaux` : points le long de chaque fibre. `coeur` : les violettes. `cotes` : points autour, plus nombreux si elles sont grosses. */
-  constructor(rendu: Rendu, private readonly nombre: number, private readonly anneaux: number, coeur: (fibre: number) => boolean, private readonly cotes = COTES) {
+  constructor(loge: Loge, private readonly nombre: number, private readonly anneaux: number, coeur: (fibre: number) => boolean, private readonly cotes = COTES) {
     this.parFibre = anneaux * cotes
     this.autour = Array.from({ length: cotes }, (_, c) => [Math.cos((c / cotes) * Math.PI * 2), Math.sin((c / cotes) * Math.PI * 2)] as const)
     const sommets = nombre * this.parFibre
@@ -40,7 +40,7 @@ export class Fibres {
     this.forme.setIndex(trianglesDeFils(nombre, anneaux, cotes))
     this.montrer(false)
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({ aplats: materiau(SOMMETS, COULEURS, {}, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_FIBRE], {}, options), ombre: true })(this.forme)
+    loge.ajouter({ aplats: materiau(SOMMETS, COULEURS, {}, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_FIBRE], {}, options), ombre: true })(this.forme)
   }
 
   /** Pose une fibre le long de ces points. `rayon` : son épaisseur à cette part de sa longueur, en mètres. */

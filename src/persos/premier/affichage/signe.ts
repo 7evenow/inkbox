@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { approcher } from '../../../commun/maths'
 import SOMMETS from './nuanceurs/flash.vert.glsl?raw'
 import ENCRE_DU_SIGNE from './nuanceurs/signe-encre.frag.glsl?raw'
@@ -32,13 +32,13 @@ export class Signe {
   private readonly tete: THREE.Object3D
   private temps = 0
 
-  constructor(rendu: Rendu, perso: Perso) {
+  constructor(loge: Loge, perso: Perso) {
     this.tete = perso.os('tete')
     this.forme.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     this.forme.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2))
     this.forme.setIndex([0, 1, 2, 0, 2, 3])
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
+    loge.ajouter({
       aplats: materiau(SOMMETS, [SIGNE, COULEURS], this.uniformes, options),
       encre: materiau(SOMMETS, [ENCRE, SIGNE, ENCRE_DU_SIGNE], this.uniformes, options),
     })(this.forme)

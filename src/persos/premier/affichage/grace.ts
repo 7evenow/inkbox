@@ -1,5 +1,5 @@
 import type { Camera } from '../../../affichage/camera'
-import type { Rendu } from '../../../affichage/rendu'
+import { sansEclair } from '../../../affichage/rendu'
 import { lisser, melanger, palier } from '../../../commun/maths'
 import type { ReglagesDuPremier } from '../reglages'
 import { TRAVERSE } from '../simulation/combat/esquive'
@@ -37,8 +37,7 @@ const GESTES: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'das
 export class CoupDeGrace {
   /** La vitesse du jeu, de 0 à 1. */
   rythme = 1
-  /** Le joueur préfère une image calme : pas d'éclair. */
-  calme = false
+  readonly eclair = sansEclair()
   private genre: keyof typeof RALENTIS = 'un'
   private scene: Ralenti = RALENTIS.scene
   private age = Infinity
@@ -102,9 +101,10 @@ export class CoupDeGrace {
   }
 
   /** À appeler une fois la caméra placée. */
-  eclairer({ combat }: ReglagesDuPremier, camera: Camera, { eclair }: Rendu): void {
+  eclairer({ combat }: ReglagesDuPremier, camera: Camera): void {
+    const { eclair } = this
     const dessin = Math.floor(this.age / UN_DESSIN)
-    eclair.force = this.calme || !(this.dessine || dessin < DESSINS[this.genre]) ? 0 : combat.eclair / 100
+    eclair.force = this.dessine || dessin < DESSINS[this.genre] ? combat.eclair / 100 : 0
     if (eclair.force === 0) return
     const place = camera.situer(this.ou.x, this.ou.y, this.ou.z)
     Object.assign(eclair, { dessin, x: place?.x ?? 0.5, y: place ? 1 - place.y : 0.5 })

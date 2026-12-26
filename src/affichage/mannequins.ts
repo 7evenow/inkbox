@@ -2,12 +2,11 @@ import * as THREE from 'three'
 import { lisser, melanger, palier } from '../commun/maths'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
 import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/adversaires/mannequin'
-import type { Signal } from '../simulation/evenements'
 import { Animations, cote } from './animations'
 import { CorpsDeMannequin } from './mannequin'
 import { autourDuMilieu, Moities } from './moities'
 import type { Moule } from './moule'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 import { Sillage } from './sillage'
 import type { Vue, VueDeMannequin } from './vue'
 
@@ -89,7 +88,7 @@ const ROUGIT = 14
 interface Corps {
   readonly perso: CorpsDeMannequin
   readonly animations: Animations
-  readonly montrer: ReturnType<Rendu['habiter']>
+  readonly montrer: ReturnType<Loge['habiter']>
   /** Son geste, et depuis combien de temps il est dans cet état. */
   geste: string
   depuis: number
@@ -99,16 +98,16 @@ interface Corps {
 /** Les mannequins d'encre à l'image. */
 export class Mannequins {
   private readonly corps: Corps[]
-  private readonly rendu: Rendu
+  /** L'un d'eux est tout près du perso. */
+  entoure = false
   /** Un seul se fait couper en deux à la fois. */
   private readonly moities: Moities
   /** Un seul attaque à la fois : un seul trait suffit. */
   private readonly sillage: Sillage
 
-  constructor(rendu: Rendu, moule: Moule, nombre: number) {
-    this.rendu = rendu
-    this.sillage = new Sillage(rendu)
-    this.moities = new Moities(rendu, moule)
+  constructor(loge: Loge, moule: Moule, nombre: number) {
+    this.sillage = new Sillage(loge)
+    this.moities = new Moities(loge, moule)
     this.corps = Array.from({ length: nombre }, (_, n) => {
       const perso = new CorpsDeMannequin(moule)
       // Il se couche en arrière dans le sens où il est tourné.
@@ -117,7 +116,7 @@ export class Mannequins {
       const animations = new Animations(perso, Object.keys(GESTES), {})
       // Ils ne respirent pas tous ensemble.
       animations.piste('Garde').place = (n * 0.37) % 1
-      return { perso, animations, montrer: rendu.habiter(perso), geste: 'Garde', depuis: 0, temps: n }
+      return { perso, animations, montrer: loge.habiter(perso), geste: 'Garde', depuis: 0, temps: n }
     })
   }
 
@@ -130,8 +129,8 @@ export class Mannequins {
     return this.moities.jambes ?? this.corpsDe(n)
   }
 
-  reagir(evenement: Signal): void {
-    if (evenement.nom !== 'retour') return
+  /** Tous sont comme neufs : rien ne reste de ce qu'on leur a fait. */
+  effacer(): void {
     this.sillage.effacer()
     this.moities.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
@@ -139,14 +138,14 @@ export class Mannequins {
 
   /** `cache` : une scène peut effacer ceux qui boucheraient son image. */
   avancer({ x, z, mannequins }: Vue, cache: (n: number) => boolean, dt: number): void {
-    this.rendu.entoure = false
+    this.entoure = false
     if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) this.moities.effacer()
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
       const parti = mannequin.etat === 'défait' && mannequin.depuis > (mannequin.enPlace ? ECLATE : SE_DEFAIT)
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
       const visible = !parti && loin < LOIN && !cache(n)
-      if (visible && loin < PROCHE) this.rendu.entoure = true
+      if (visible && loin < PROCHE) this.entoure = true
       corps.montrer(visible, loin > SIMPLE ? corps.perso.legers : undefined)
       if (visible) this.animer(corps, mannequin, dt)
       if (mannequin.coupe || mannequin.jambes) this.moities.montrer(visible)

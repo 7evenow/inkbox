@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../../affichage/perso'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { enRadians, lisser, melanger } from '../../../../commun/maths'
 import type { NomDeCoup } from '../../simulation/combat/coups'
 import { type Etape, lire } from '../../simulation/combat/partition'
@@ -35,9 +35,9 @@ export class Poing {
   /** Sa longueur, celle de son bras, et vers où il est tourné. */
   private etat: readonly number[] = [0, 0, 0]
 
-  constructor(rendu: Rendu, private readonly perso: Perso, private readonly manches: Manches) {
-    this.main = new MainGeante(rendu)
-    this.bras = new Fibres(rendu, FIBRES, ANNEAUX, (n) => n % 4 === 1)
+  constructor(loge: Loge, private readonly perso: Perso, private readonly manches: Manches) {
+    this.main = new MainGeante(loge)
+    this.bras = new Fibres(loge, FIBRES, ANNEAUX, (n) => n % 4 === 1)
   }
 
   effacer(): void {

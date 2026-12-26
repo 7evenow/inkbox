@@ -4,7 +4,7 @@ import type { Place, Ville } from '../ville/elements'
 import { hauteurLibre } from './abords'
 import { Adversaires } from './adversaires/adversaires'
 import { Corps } from './corps'
-import type { Evenement, Signal } from './evenements'
+import { deLaBase, type Evenement, type Signal } from './evenements'
 import { PAS } from './horloge'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
@@ -243,6 +243,23 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.poser(this.reprise)
   }
 
+  /**
+   * Un autre perso prend sa place : au même endroit, avec le même élan, et rien de ce qu'avait le précédent.
+   * Un mouvement que tous partagent continue. Un mouvement qui n'était qu'au précédent s'arrête net, avec la vitesse qu'il lui donnait.
+   */
+  incarner(pouvoirs: P): void {
+    const partage = pouvoirs.mouvements.includes(this.enCours)
+    if (!partage) this.enCours.finir?.(this)
+    // Ce que l'autre vient de signaler ne veut rien dire pour lui.
+    this.evenements = this.evenements.filter(deLaBase)
+    this.adversaires.revenir()
+    this.lesSiens = pouvoirs
+    pouvoirs.revenir(this)
+    pouvoirs.poser(this)
+    this.rendreLesSauts()
+    if (!partage) this.reprendrePied()
+  }
+
   signaler(evenement: Evenement | E): void {
     this.evenements.push(evenement)
   }
@@ -276,6 +293,18 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.toucherLeSol()
     this.commencer(course)
     this.signaler({ nom: 'retour' })
+  }
+
+  /** Un pouvoir l'emportait, et il ne l'a plus : il court s'il a les pieds au sol, sinon il tombe. */
+  private reprendrePied(): void {
+    const { corps, reglages } = this
+    corps.sortirDesMurs(this.terrain)
+    corps.filer(corps.direction, Math.min(corps.vitesse, reglages.course.record))
+    corps.vy = Math.min(corps.vy, reglages.saut.impulsion)
+    this.verrou = this.charge = 0
+    this.tempsEnLAir = 0
+    this.sommet = corps.y
+    this.lancer(!corps.auSol ? 'chute' : corps.peutSeRelever(this.terrain) ? 'course' : 'glissade')
   }
 
   /** Debout près d'une reprise, il la garde pour sa prochaine chute. */

@@ -1,0 +1,113 @@
+import * as THREE from 'three'
+import { materiau, type Uniformes } from './materiau'
+import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
+import CORPS from './nuanceurs/corps.glsl?raw'
+import ENCRE from './nuanceurs/encre.glsl?raw'
+import LUMIERE from './nuanceurs/lumiere.glsl?raw'
+import SQUELETTE from './nuanceurs/squelette.glsl?raw'
+import type { Perso } from './perso'
+
+/** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
+export const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
+
+/** Pour les ombres, seule la distance compte : rien à colorier. */
+export const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
+export const OPTIONS_OMBRE: THREE.ShaderMaterialParameters = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }
+const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
+
+/** Un objet se dessine deux fois : ses aplats de couleur, et les données de son trait. */
+export interface DeuxPasses {
+  aplats: THREE.Material
+  encre: THREE.Material
+}
+
+/** Ce que toutes les loges partagent : les scènes où l'on dessine, la lumière, et de quoi peindre comme le décor. */
+export interface Plateau {
+  /** Les aplats de couleur, les données du trait, et ce qui a une ombre nette. */
+  readonly image: THREE.Scene
+  readonly encre: THREE.Scene
+  readonly ombre: THREE.Scene
+  readonly lumiere: Uniformes
+  readonly decor: DeuxPasses
+}
+
+/**
+ * La place de quelqu'un dans l'image, avec tout ce qu'il y pose : son corps, ses effets.
+ * Chaque perso a la sienne, et la quitte en la fermant : il ne laisse rien derrière lui.
+ */
+export class Loge {
+  private readonly objets: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = []
+
+  constructor(private readonly plateau: Plateau) {}
+
+  /** Ajoute un objet, dessiné comme le décor si rien n'est précisé, avec une `ombre` s'il le demande. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
+  ajouter({ aplats, encre, ombre = false }: DeuxPasses & { ombre?: boolean } = this.plateau.decor): (forme: THREE.BufferGeometry | null) => void {
+    const { plateau } = this
+    const objets = [
+      { scene: plateau.image, matiere: aplats },
+      { scene: plateau.encre, matiere: encre },
+      ...(ombre ? [{ scene: plateau.ombre, matiere: materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE) }] : []),
+    ].map(({ scene, matiere }) => {
+      const objet = new THREE.Mesh(new THREE.BufferGeometry(), matiere)
+      objet.frustumCulled = false
+      objet.visible = false
+      return this.poser(scene, objet)
+    })
+    return (forme) => {
+      objets[0]!.geometry.dispose()
+      for (const objet of objets) {
+        objet.visible = forme !== null
+        if (forme) objet.geometry = forme
+      }
+    }
+  }
+
+  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou lui donner une forme plus simple, quand il est loin. */
+  habiter(perso: Perso): (visible: boolean, forme?: THREE.BufferGeometry) => void {
+    const { plateau } = this
+    const { nuanceurs, uniformes, moule: { couleurs } } = perso
+    const defines = { MATIERES: couleurs.uClair.value.length }
+    const deuxFaces = { defines, side: THREE.DoubleSide }
+    const eclaires = { ...plateau.lumiere, ...couleurs, ...uniformes }
+    const [sommets, tons] = [[SQUELETTE, ...nuanceurs.sommets], [LUMIERE, CORPS, ...nuanceurs.aplats]]
+    const aplats = materiau(sommets, tons, eclaires, deuxFaces)
+    // Un motif est posé sur une pièce : ses nuanceurs le tirent vers la caméra pour qu'il ne s'y enfonce pas.
+    const aplatsMotifs = materiau(sommets, tons, eclaires, { ...deuxFaces, depthWrite: false, ...nuanceurs.motifs, defines: { ...defines, ...nuanceurs.motifs.defines } })
+    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], uniformes, deuxFaces)
+    const ombre = materiau(sommets, ['in vec3 vPosition; out vec4 couleur;', ...nuanceurs.ombre], uniformes, { ...OPTIONS_OMBRE, ...deuxFaces })
+
+    const pleins = this.poser(plateau.image, perso.objet(perso.pleins, aplats))
+    const motifs = this.poser(plateau.image, perso.objet(perso.motifs, aplatsMotifs))
+    motifs.renderOrder = ORDRE.motif
+    const trace = this.poser(plateau.encre, perso.objet(perso.pleins, traits))
+    const projete = this.poser(plateau.ombre, perso.objet(perso.pleins, ombre))
+    return (visible, forme = perso.pleins) => {
+      for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
+      for (const objet of [pleins, trace, projete]) objet.geometry = forme
+    }
+  }
+
+  /**
+   * Retire de l'image tout ce qui a été posé ici, et rend sa mémoire à la carte graphique.
+   * Les matériaux, eux, gardent leurs nuanceurs déjà compilés : quand il revient, l'image ne s'arrête pas pour les refaire.
+   */
+  fermer(): void {
+    const partages = new Set(Object.values(this.plateau.lumiere))
+    for (const objet of this.objets) {
+      const { geometry, material } = objet
+      objet.removeFromParent()
+      geometry.dispose()
+      if (objet instanceof THREE.SkinnedMesh) objet.skeleton.dispose()
+      // Les images qu'il a peintes pour ses effets. Celles de la lumière sont à tout le monde.
+      if (!(material instanceof THREE.ShaderMaterial)) continue
+      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture) uniforme.value.dispose()
+    }
+    this.objets.length = 0
+  }
+
+  private poser<T extends THREE.Mesh<THREE.BufferGeometry, THREE.Material>>(scene: THREE.Scene, objet: T): T {
+    scene.add(objet)
+    this.objets.push(objet)
+    return objet
+  }
+}

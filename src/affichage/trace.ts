@@ -1,6 +1,6 @@
 import type { ReleveDeSaut } from '../simulation/mesures'
 import { construireDecor } from './decor'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 
 const PASTILLE = { forme: 'cylindre', rayon: 0.055, hauteur: 0.05, matiere: 'corail' } as const
 /** Loin des numéros de la ville : chaque pastille garde ainsi son contour. */
@@ -8,11 +8,11 @@ const PREMIER_NUMERO = 50_000
 
 /** Des pastilles laissées le long du dernier saut, pour voir ce qu'un réglage a changé. */
 export class Trace {
-  private readonly poser: ReturnType<Rendu['ajouter']>
+  private readonly poser: ReturnType<Loge['ajouter']>
   private montre: ReleveDeSaut | null = null
 
-  constructor(rendu: Rendu) {
-    this.poser = rendu.ajouter()
+  constructor(loge: Loge) {
+    this.poser = loge.ajouter()
   }
 
   montrer(saut: ReleveDeSaut | null): void {

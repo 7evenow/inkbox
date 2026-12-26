@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { attributVif, materiau } from '../../../../affichage/materiau'
 import ENCRE from '../../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import ENCRE_DE_LAME from '../nuanceurs/lame-encre.frag.glsl?raw'
 import COULEURS from '../nuanceurs/lame.frag.glsl?raw'
 import SOMMETS from '../nuanceurs/lame.vert.glsl?raw'
@@ -28,7 +28,7 @@ export class Tranchants {
   private readonly tranche: Tranche = { dos: new THREE.Vector3(), fil: new THREE.Vector3(), travers: new THREE.Vector3() }
 
   /** `tranches` : combien chacune en a, d'un bout à l'autre. */
-  constructor(rendu: Rendu, nombre: number, private readonly tranches: number) {
+  constructor(loge: Loge, nombre: number, private readonly tranches: number) {
     const sommets = nombre * tranches * PAR_TRANCHE
     this.positions = new Float32Array(sommets * 3)
     const plats = new Float32Array(sommets * 3)
@@ -47,7 +47,7 @@ export class Tranchants {
     this.forme.setIndex(triangles)
     this.effacer()
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({ aplats: materiau(SOMMETS, COULEURS, this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LAME], {}, options), ombre: true })(this.forme)
+    loge.ajouter({ aplats: materiau(SOMMETS, COULEURS, this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LAME], {}, options), ombre: true })(this.forme)
   }
 
   /** `part` : d'un bout de la lame à l'autre, de 0 à 1. */

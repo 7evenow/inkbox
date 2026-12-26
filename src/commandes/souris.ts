@@ -1,4 +1,5 @@
-import type { Action, Agir } from './commandes'
+import type { Agir } from './commandes'
+import type { BoutonDeSouris, Touche } from './touches'
 
 /** Radians par pixel de souris. */
 const VITESSE = 0.0024
@@ -10,13 +11,11 @@ const SILENCE = { demande: 400, capture: 80 }
 const BORD = 0.12
 const VITESSE_AU_BORD = 2.4
 
-/** Ce que fait chaque bouton, par son numéro. */
-const BOUTONS: Partial<Record<number, 'frappe' | 'arme' | 'contre'>> = { 0: 'frappe', 1: 'contre', 2: 'arme' }
 /** Un coup de molette compte une fois : le temps mort avant le suivant, en millisecondes. */
 const MOLETTE = 250
 
 /**
- * Le regard à la souris, les coups rapides au clic gauche, l'arme au clic droit, la molette pour en changer, et son clic pour se couvrir ou contrer. Un clic la capture ; si le navigateur refuse,
+ * Le regard à la souris. Ses boutons et sa molette sont au perso en jeu. Un clic la capture ; si le navigateur refuse,
  * elle guide quand même le regard, et il continue de tourner quand elle touche le bord de l'écran.
  */
 export class Souris {
@@ -30,8 +29,9 @@ export class Souris {
   private tangage = 0
   private auBord = 0
   private bouton = false
-  /** Les boutons gardés, qui servent à se battre. */
-  private readonly gardes = new Set<Action>()
+  /** Ce que fait chaque bouton, et ceux qui sont enfoncés. */
+  private readonly actions = new Map<BoutonDeSouris, string>()
+  private readonly enfonces = new Map<number, string>()
   private molette = -Infinity
   /** Ce clic ne fait que reprendre la souris, perdue un instant. Là où elle ne se capture jamais, chaque clic compte. */
   private dejaCapturee = false
@@ -50,15 +50,12 @@ export class Souris {
     // `pointerdown` ne dit rien d'un second bouton pressé pendant que le premier est tenu ; `mousedown`, si.
     scene.addEventListener('mousedown', (evenement) => {
       const { button } = evenement
-      const action = BOUTONS[button]
+      const action = this.actions.get(button as BoutonDeSouris)
       // Le clic de la molette ferait défiler la page.
       if (button === 1) evenement.preventDefault()
-      if (action && !this.libre && !this.reprend && agir(action)) this.gardes.add(action)
+      if (action !== undefined && !this.libre && !this.reprend && agir(action)) this.enfonces.set(button, action)
     })
-    addEventListener('mouseup', ({ button }) => {
-      const action = BOUTONS[button]
-      if (action) this.gardes.delete(action)
-    })
+    addEventListener('mouseup', ({ button }) => this.enfonces.delete(button))
     scene.addEventListener('contextmenu', (evenement) => evenement.preventDefault())
     // Ctrl sert à glisser : avec la molette, il agrandirait la page.
     scene.addEventListener(
@@ -66,9 +63,10 @@ export class Souris {
       (evenement) => {
         if (evenement.ctrlKey) evenement.preventDefault()
         const { timeStamp } = evenement
-        if (this.libre || evenement.deltaY === 0) return
+        const action = this.actions.get('molette')
+        if (action === undefined || this.libre || evenement.deltaY === 0) return
         // Un pavé tactile en envoie des dizaines de suite : elles comptent ensemble.
-        if (timeStamp - this.molette > MOLETTE) agir('changer')
+        if (timeStamp - this.molette > MOLETTE) agir(action)
         this.molette = timeStamp
       },
       { passive: false },
@@ -76,7 +74,7 @@ export class Souris {
     addEventListener('pointerup', () => (this.bouton = false))
     addEventListener('blur', () => {
       this.bouton = false
-      this.gardes.clear()
+      this.enfonces.clear()
       this.auBord = 0
     })
     document.addEventListener('mouseleave', () => (this.auBord = 0))
@@ -93,16 +91,16 @@ export class Souris {
     return document.pointerLockElement === this.scene
   }
 
-  get frappeGardee(): boolean {
-    return this.gardes.has('frappe') && !this.libre
+  /** Les actions dont le bouton est enfoncé. */
+  get gardees(): Iterable<string> {
+    return this.libre ? [] : this.enfonces.values()
   }
 
-  get armeGardee(): boolean {
-    return this.gardes.has('arme') && !this.libre
-  }
-
-  get contreGarde(): boolean {
-    return this.gardes.has('contre') && !this.libre
+  /** Voir `Commandes.donner`. */
+  donner(touches: readonly Touche[]): void {
+    this.actions.clear()
+    this.enfonces.clear()
+    for (const { action, souris } of touches) if (action !== undefined && souris !== undefined) this.actions.set(souris, action)
   }
 
   /** Doit être appelée pendant un clic ou un appui. Un refus n'est pas une erreur. */

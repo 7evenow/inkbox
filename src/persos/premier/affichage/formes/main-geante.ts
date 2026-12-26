@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { enRadians, melanger, palier } from '../../../../commun/maths'
 import { Fibres } from './fibres'
 
@@ -51,8 +51,8 @@ export class MainGeante {
   private readonly pouce = new THREE.Vector3()
   private temps = 0
 
-  constructor(rendu: Rendu) {
-    this.fibres = new Fibres(rendu, FIBRES, ANNEAUX, (n) => n > 4 && n % 2 === 0, COTES)
+  constructor(loge: Loge) {
+    this.fibres = new Fibres(loge, FIBRES, ANNEAUX, (n) => n > 4 && n % 2 === 0, COTES)
   }
 
   effacer(): void {

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Camera } from '../../../affichage/camera'
 import { attributVif, materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, lisser, melanger, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Flaque } from '../simulation/combat/flaque'
@@ -47,7 +47,7 @@ export class EncreAuSol {
   /** De combien l'encre l'avale, en mètres. */
   enfonce = 0
 
-  constructor(rendu: Rendu, private readonly gouttes: Gouttes, private readonly terrain: Terrain) {
+  constructor(loge: Loge, private readonly gouttes: Gouttes, private readonly terrain: Terrain) {
     const bords = new Float32Array(TOUR * ANNEAUX + 1)
     const triangles: number[] = []
     for (let n = 0; n < TOUR; n++) {
@@ -65,9 +65,9 @@ export class EncreAuSol {
     this.forme.setDrawRange(0, 0)
     const options = { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }
     const encre = { aplats: materiau(SOMMETS, [`#define NOMBRE ${MARQUES}`, LIQUIDE, TRAIT, COULEURS], this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_FLAQUE], this.uniformes, options) }
-    rendu.ajouter(encre)(this.forme)
-    rendu.ajouter(encre)(this.couronne.forme)
-    this.jaillissement = new Jaillissement(rendu)
+    loge.ajouter(encre)(this.forme)
+    loge.ajouter(encre)(this.couronne.forme)
+    this.jaillissement = new Jaillissement(loge)
   }
 
   reagir(evenement: Evenement, camera: Camera): void {

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { attributVif, materiau } from '../../../../affichage/materiau'
 import ENCRE from '../../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Perso } from '../../../../affichage/perso'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { angleCourt, borner, hasard, lisser, melanger, palier } from '../../../../commun/maths'
 import ENCRE_DE_LAME from '../nuanceurs/lame-encre.frag.glsl?raw'
 import COULEURS from '../nuanceurs/lame.frag.glsl?raw'
@@ -74,7 +74,7 @@ export class Lame {
   private neuve = true
   private temps = 0
 
-  constructor(rendu: Rendu, private readonly perso: Perso) {
+  constructor(loge: Loge, private readonly perso: Perso) {
     this.os = { torse: perso.os('torse'), epaule: perso.os('brasD'), coude: perso.os('avantbrasD'), main: perso.os('mainD') }
     const tirage = hasard(77)
     const entre = (min: number, max: number) => min + (max - min) * tirage()
@@ -87,11 +87,11 @@ export class Lame {
       gros: entre(0.011, 0.026),
       face: n % 2 ? 1 : -1,
     }))
-    this.fibres = new Fibres(rendu, FIBRES, ANNEAUX, (n) => n % 5 === 1)
-    this.preparer(rendu)
+    this.fibres = new Fibres(loge, FIBRES, ANNEAUX, (n) => n % 5 === 1)
+    this.preparer(loge)
   }
 
-  private preparer(rendu: Rendu): void {
+  private preparer(loge: Loge): void {
     const plats = new Float32Array(TRANCHES * PAR_TRANCHE * 3)
     const triangles: number[] = []
     for (let t = 0; t < TRANCHES; t++) {
@@ -112,7 +112,7 @@ export class Lame {
     this.forme.setIndex(triangles)
     this.effacer()
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({ aplats: materiau(SOMMETS, COULEURS, this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LAME], {}, options), ombre: true })(this.forme)
+    loge.ajouter({ aplats: materiau(SOMMETS, COULEURS, this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LAME], {}, options), ombre: true })(this.forme)
   }
 
   effacer(): void {

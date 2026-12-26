@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { FormeVive } from '../../../affichage/forme-vive'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { lisser, melanger, palier } from '../../../commun/maths'
 import type { Evenement, GenreDeGrappin } from '../simulation/evenements'
 import type { Gouttes } from './gouttes'
@@ -49,7 +49,7 @@ export class CordeDEncre {
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     perso: Perso,
     private readonly gouttes: Gouttes,
   ) {
@@ -61,7 +61,7 @@ export class CordeDEncre {
         triangles.push(i, j + COTES, j, i, i + COTES, j + COTES)
       }
     }
-    this.forme = new FormeVive(rendu, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
+    this.forme = new FormeVive(loge, ANNEAUX * COTES, triangles, () => ({ matiere: 'encre', numero: NUMERO }))
   }
 
   reagir(evenement: Evenement, vue: VueDuPremier): void {

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { borner, hasard, palier } from '../../../../commun/maths'
 import { Fibres } from './fibres'
 
@@ -32,8 +32,8 @@ export class Pieux {
   private pieux: Pieu[] = []
   private age = Infinity
 
-  constructor(rendu: Rendu) {
-    this.fibres = new Fibres(rendu, PIEUX * BRINS, ANNEAUX, (n) => n % BRINS === 0)
+  constructor(loge: Loge) {
+    this.fibres = new Fibres(loge, PIEUX * BRINS, ANNEAUX, (n) => n % BRINS === 0)
   }
 
   effacer(): void {

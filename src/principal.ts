@@ -1,19 +1,23 @@
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
+import { MANNEQUIN } from './affichage/mannequin'
+import { Moule } from './affichage/moule'
 import { Nettete } from './affichage/nettete'
-import { Perso, type Qui } from './affichage/perso'
+import type { Choix } from './affichage/presence'
 import { Trace } from './affichage/trace'
-import { type Action, Commandes } from './commandes/commandes'
+import { Commandes, type Demande } from './commandes/commandes'
+import type { Touche } from './commandes/touches'
 import { Accueil } from './interface/accueil'
+import { ChoixDuPerso } from './interface/choix-du-perso'
 import { trouver } from './interface/elements'
-import { garderLePerso, reprendre, reprendreLePerso } from './interface/memoire'
+import { interrupteur } from './interface/interrupteur'
+import { garder, garderLePerso, reprendre, reprendreLePerso } from './interface/memoire'
 import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
 import { Partie } from './partie'
-import { Barre } from './persos/premier/interface/barre'
-import { Reserve } from './persos/premier/interface/reserve'
-import { Visee } from './persos/premier/interface/visee'
-import { reglagesDeDepart } from './reglages'
+import { PERSOS, QUI, type Qui } from './persos/tous'
+import { Troupe } from './persos/troupe'
+import { FICHES, reglagesDeDepart } from './reglages'
 import { salleEssai } from './ville/salle-essai'
 
 /** Au-delà, la page était en pause : on ne rattrape pas ce temps. */
@@ -23,9 +27,6 @@ const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
 
 /** L'appui sur Échap qui a libéré la souris ne doit pas refermer le panneau qu'il vient d'ouvrir. */
 const MEME_APPUI = 300
-
-/** Là où flotte sa réserve d'encre, en mètres : à côté de lui, et au-dessus de ses pieds. */
-const [A_COTE, POITRINE] = [0.62, 1.15]
 
 const tactile = matchMedia('(pointer: coarse)').matches
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -37,54 +38,48 @@ lancer().catch((erreur: unknown) => {
 })
 
 async function lancer(): Promise<void> {
-  const reglages = reglagesDeDepart()
-  reprendre(reglages)
-  const [perso] = await Promise.all([
-    Perso.charger(),
+  const troupe = new Troupe()
+  const base = { de: '', groupes: FICHES, valeurs: reglagesDeDepart() }
+  const tiroirs = [base, ...Object.values(troupe.tiroirs)]
+  reprendre(tiroirs)
+  let voulu = reprendreLePerso(QUI)
+  const [perso, mannequin] = await Promise.all([
+    troupe.appeler(voulu),
+    Moule.lire(MANNEQUIN),
     // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
   ])
 
   const toile = trouver<HTMLCanvasElement>('#toile')
-  const partie = new Partie(toile, salleEssai(), perso, reglages, { legere: tactile })
-  const { camera, jeu, mesures, son, vue } = partie
-  partie.grace.calme = calme
-  const trace = new Trace(partie.rendu)
+  const reglages = base.valeurs
+  const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin }, { legere: tactile, calme })
+  const { camera, jeu, mesures, son } = partie
+  const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
-  const reserve = new Reserve()
-  const visee = new Visee()
-  const barre = new Barre()
-  partie.quandArrive = (evenement) => {
-    const { nom } = evenement
-    if (nom === 'à sec') reserve.refuser()
-    if (nom === 'fouet' && evenement.genre === 'pas prête') visee.refuser()
-    if (nom === 'propulsion') visee.eclater()
-    if (nom === 'finisher prêt') barre.annoncer()
-    if (nom === 'finisher refusé') barre.refuser()
-  }
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
   let enJeu = false
 
+  const noms = Object.fromEntries(QUI.map((qui) => [qui, PERSOS[qui].nom])) as Record<Qui, string>
+  const lequel = () => partie.perso.pret.qui
+  const aLAccueil = new ChoixDuPerso(noms, lequel, choisir)
   const panneau = new Panneau(
-    reglages,
-    [
-      { groupe: 'perso', nom: 'Nouveau perso', touche: 'P', lire: () => perso.tenue.qui === 'deuxieme', changer: (nouveau) => choisir(nouveau ? 'deuxieme' : 'premier') },
-      { groupe: 'perso', nom: 'Transformé', lire: () => perso.tenue.noir, changer: (noir) => perso.habiller({ noir }) },
-      { groupe: 'perso', nom: 'Capuche', touche: 'H', lire: () => perso.tenue.capuche, changer: (capuche) => perso.habiller({ capuche }) },
-      { groupe: 'son', nom: 'Son', touche: 'M', lire: () => !son.muet, changer: (oui) => (son.muet = !oui) },
-    ],
-    (ouvert) => {
-      // Un bouton cliqué ne doit pas garder Espace pour lui.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      commandes.libres = ouvert
-      installer()
+    base,
+    {
+      perso: [new ChoixDuPerso(noms, lequel, choisir)],
+      son: [interrupteur({ nom: 'Son [M]', lire: () => !son.muet, changer: (oui) => (son.muet = !oui) })],
+    },
+    {
+      garder: () => garder(tiroirs),
+      quandOuvert(ouvert) {
+        // Un bouton cliqué ne doit pas garder Espace pour lui.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        commandes.libres = ouvert
+        installer()
+      },
     },
   )
 
-  const commandes = new Commandes(
-    { scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), boutonDash: trouver('#dasher'), boutonFouet: trouver('#fouetter'), boutonEncre: trouver('#encrer'), boutonRail: trouver('#railler'), boutonFrappe: trouver('#frapper'), boutonArme: trouver('#armer'), boutonChanger: trouver('#changer'), boutonContre: trouver('#contrer'), manche: trouver('#manche') },
-    agir,
-  )
+  const commandes = new Commandes({ scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), manche: trouver('#manche') }, agir)
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
   // Échap libère d'abord la souris, et certains navigateurs ne disent rien d'autre : c'est là que le panneau s'ouvre.
   let perdue = -Infinity
@@ -94,67 +89,44 @@ async function lancer(): Promise<void> {
     panneau.ouvrir()
   }
 
-  /** Change de perso, à l'accueil comme en pleine course. */
-  function choisir(qui: Qui): void {
-    perso.habiller({ qui })
-    accueil.montrerLePerso(qui)
-    garderLePerso(qui)
+  /** Change de perso, à l'accueil comme en pleine course. Celui d'avant reste en jeu tant que le nouveau n'est pas prêt. */
+  async function choisir(qui: Qui): Promise<void> {
+    voulu = qui
+    try {
+      const pret = await troupe.appeler(qui)
+      // On a pu en choisir encore un autre pendant qu'il se chargeait.
+      if (voulu !== qui || partie.perso.pret === pret) return
+      partie.incarner(pret)
+      presenter()
+    } catch (erreur) {
+      console.error(erreur)
+      if (voulu === qui) voulu = partie.perso.pret.qui
+    }
   }
 
-  function agir(action: Action): boolean {
+  /** Un perso vient d'entrer en jeu : ses touches, son aide et ses réglages remplacent ceux du précédent. */
+  function presenter(): void {
+    const { pret, touches, racine, presence } = partie.perso
+    commandes.donner(touches, racine)
+    accueil.montrerLesTouches(touches)
+    aLAccueil.montrer()
+    panneau.donner(pret.fiche.nom, pret.reglages, presence.choix.map((choix) => interrupteur({ ...choix, nom: avecSaTouche(choix, touches) })))
+    garderLePerso(pret.qui)
+  }
+
+  function agir(action: string): boolean {
     if (action === 'perso') {
-      choisir(perso.tenue.qui === 'premier' ? 'deuxieme' : 'premier')
-      panneau.relire()
+      void choisir(QUI[(QUI.indexOf(voulu) + 1) % QUI.length]!)
       return true
     }
     if (!enJeu) return false
-    switch (action) {
-      case 'saut':
-        jeu.presser('saut')
-        break
-      case 'glisse':
-        jeu.presser('glisse')
-        break
-      case 'dash':
-        jeu.presser('dash')
-        break
-      case 'fouet':
-        jeu.presser('fouet')
-        break
-      case 'frappe':
-        jeu.presser('frappe')
-        break
-      case 'arme':
-        jeu.presser('arme')
-        break
-      case 'contre':
-        jeu.presser('contre')
-        break
-      case 'finisher':
-        return jeu.presser('finisher')
-      case 'changer':
-        jeu.presser('changer')
-        break
-      case 'rail':
-        jeu.presser('rail')
-        break
-      // Seul le garder compte : voir `Demande`.
-      case 'encre':
-        break
-      case 'retour':
-        jeu.revenir()
-        break
-      case 'capuche':
-        perso.habiller({ capuche: !perso.tenue.capuche })
-        panneau.relire()
-        break
-      case 'son':
-        son.muet = !son.muet
-        panneau.relire()
-        break
-      case 'menu':
-        if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
-    }
+    const choix = partie.perso.presence.choix.find((choix) => choix.action === action)
+    if (choix) choix.changer(!choix.lire())
+    else if (action === 'son') son.muet = !son.muet
+    else if (action === 'retour') jeu.revenir()
+    else if (action !== 'menu') return jeu.presser(action)
+    else if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
+    panneau.relire()
     return true
   }
 
@@ -192,28 +164,13 @@ async function lancer(): Promise<void> {
 
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (!enJeu) {
-      Object.assign(demande, { x: 0, y: 0, sautGarde: false, glisseGarde: false, fouetGarde: false, encreGardee: false, railGarde: false, frappeGardee: false, armeGardee: false, contreGarde: false })
+      Object.assign(demande, { x: 0, y: 0, gardees: new Set() } satisfies Partial<Demande>)
       if (!calme) camera.regarder(dt * 0.12, 0)
     }
     partie.avancer(dt, demande)
-    // La réserve d'encre flotte à sa droite, à hauteur de poitrine.
-    const { lacet } = camera
-    const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
-    reserve.montrer(jeu.pouvoirs.encre.gouttes, jeu.pouvoirs.reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
-    barre.montrer(jeu.pouvoirs.combat.finisher.barre, dt)
-    // La marque sur le mannequin ou le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
-    const { fouet } = vue
-    const tend = jeu.mouvement === 'fouet'
-    const vole = jeu.mouvement === 'catapulte'
-    const { enAvance, enRetard } = jeu.pouvoirs.reglages.grappins
-    const arrive = !tend && !vole && jeu.pouvoirs.depuisRebord < enRetard
-    const but = tend || vole || arrive ? fouet : vue.vise
-    const ou = but && camera.situer(but.x, but.y, but.z)
-    const reste = arrive ? 0 : vole ? fouet.reste : null
-    visee.montrer(ou && { x: ou.x * innerWidth, y: ou.y * innerHeight }, reste, enAvance, tend ? fouet.charge : 0, vole && fouet.pret, tend || vole || arrive ? 1 : vue.reforme)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
-      releve.montrer(vue.vitesse, mesures.dernier, dtReel)
+      releve.montrer(partie.vue.vitesse, mesures.dernier, dtReel)
     } else trace.montrer(null)
     // Changer de finesse efface l'image : toujours avant de dessiner.
     if (nettete.suivre(dtReel)) redimensionner()
@@ -224,20 +181,26 @@ async function lancer(): Promise<void> {
   if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete } })
 
   addEventListener('resize', redimensionner)
+  // Quand une manette parle, la page montre ses boutons, et plus les touches du clavier.
+  addEventListener('gamepadconnected', () => document.documentElement.classList.add('a-la-manette'))
   redimensionner()
+  presenter()
   requestAnimationFrame(image)
 
-  choisir(reprendreLePerso())
-  panneau.relire()
-  accueil.proposerLesPersos((qui) => {
-    choisir(qui)
-    panneau.relire()
-  })
+  accueil.proposerLesPersos(aLAccueil.racine)
   accueil.proposer(() => {
     enJeu = true
-    camera.passerDerriere(vue.cap)
+    camera.passerDerriere(partie.vue.cap)
     son.demarrer()
     commandes.libres = false
     installer()
   })
+  // Les autres se chargent pendant qu'on lit l'accueil : en changer sera immédiat. S'il en manque un, le choisir réessaiera.
+  for (const qui of QUI) troupe.appeler(qui).catch(() => {})
+}
+
+/** Le nom d'un choix, suivi de la touche du clavier qui le change aussi, s'il en a une. */
+function avecSaTouche({ nom, action }: Choix, touches: readonly Touche[]): string {
+  const touche = touches.find((touche) => action !== undefined && touche.action === action)
+  return [nom, touche?.aide?.clavier?.[0]].filter(Boolean).join(' ')
 }

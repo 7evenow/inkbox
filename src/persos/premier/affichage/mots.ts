@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import { enUnites, TONS } from '../../../affichage/palette'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, palier } from '../../../commun/maths'
 import MOT_ENCRE from './nuanceurs/mot-encre.frag.glsl?raw'
 import MOT from './nuanceurs/mot.frag.glsl?raw'
@@ -52,7 +52,7 @@ export class Mots {
   private readonly normales = new THREE.BufferAttribute(new Float32Array(PLACES * 12), 3).setUsage(THREE.DynamicDrawUsage)
   private readonly forme = new THREE.BufferGeometry()
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     this.forme.setAttribute('position', this.positions)
     this.forme.setAttribute('normal', this.normales)
     this.forme.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: PLACES }, () => [0, 0, 1, 0, 1, 1, 0, 1]).flat(), 2))
@@ -61,7 +61,7 @@ export class Mots {
     const teinte = (couleur: Parameters<typeof enUnites>[0]) => ({ value: new THREE.Vector3(...enUnites(couleur)) })
     const uMot = { value: ecrire() }
     const options = { side: THREE.DoubleSide }
-    rendu.ajouter({
+    loge.ajouter({
       aplats: materiau(MOT_SOMMETS, MOT, { uMot, uCorps: teinte(TONS.mur.clair), uContour: teinte([22, 18, 30]), uRelief: teinte(TONS.violet.clair) }, options),
       encre: materiau(MOT_SOMMETS, [ENCRE, MOT_ENCRE], { uMot, uNumero: { value: NUMERO } }, options),
     })(this.forme)

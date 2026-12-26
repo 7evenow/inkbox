@@ -55,7 +55,7 @@ export class Perso {
   }
 
   /** Un objet à dessiner, qui suit le squelette. Chaque passe de dessin a le sien. */
-  objet(geometrie: THREE.BufferGeometry, materiau: THREE.Material): THREE.SkinnedMesh {
+  objet(geometrie: THREE.BufferGeometry, materiau: THREE.Material): THREE.SkinnedMesh<THREE.BufferGeometry, THREE.Material> {
     const objet = new THREE.SkinnedMesh(geometrie, materiau)
     objet.bind(this.squelette, new THREE.Matrix4())
     objet.boundingSphere = this.etendue

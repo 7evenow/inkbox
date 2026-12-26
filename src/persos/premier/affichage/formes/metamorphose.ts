@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Camera } from '../../../../affichage/camera'
 import type { Mannequins } from '../../../../affichage/mannequins'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { angleCourt, approcher, borner, lisser, palier } from '../../../../commun/maths'
 import type { Terrain } from '../../../../simulation/terrain'
 import type { NomDeCharge, NomDeCoup } from '../../simulation/combat/coups'
@@ -139,22 +139,22 @@ export class Metamorphose {
   private avant = Infinity
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: CorpsDuPremier,
     private readonly mannequins: Mannequins,
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
     private readonly terrain: Terrain,
   ) {
-    this.lame = new Lame(rendu, perso)
-    this.tentacules = [new Tentacules(rendu, perso, 'G'), new Tentacules(rendu, perso, 'D')]
-    this.pieux = new Pieux(rendu)
-    this.ondes = new OndesDEncre(rendu, gouttes, terrain)
-    this.aspire = new Aspire(rendu)
-    this.paume = new Paume(rendu)
-    this.poing = new Poing(rendu, perso, manches)
-    this.tourbillon = new Tourbillon(rendu)
-    this.eclats = [0, 1].map(() => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
+    this.lame = new Lame(loge, perso)
+    this.tentacules = [new Tentacules(loge, perso, 'G'), new Tentacules(loge, perso, 'D')]
+    this.pieux = new Pieux(loge)
+    this.ondes = new OndesDEncre(loge, gouttes, terrain)
+    this.aspire = new Aspire(loge)
+    this.paume = new Paume(loge)
+    this.poing = new Poing(loge, perso, manches)
+    this.tourbillon = new Tourbillon(loge)
+    this.eclats = [0, 1].map(() => ({ eclat: new Eclat(loge), ou: new THREE.Vector3() }))
   }
 
   reagir(evenement: Evenement): void {

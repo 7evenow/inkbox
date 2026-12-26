@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { borner, melanger, palier } from '../../../commun/maths'
 import type { Chemin } from './chemin'
 import LIQUIDE from './nuanceurs/liquide.glsl?raw'
@@ -71,9 +71,9 @@ export const uniformesLiquides = () => ({
 })
 
 /** Peint une forme comme son encre : noire, luisante, parcourue de coups de pinceau. */
-export function peindreEnLiquide(rendu: Rendu, forme: THREE.BufferGeometry, uniformes: ReturnType<typeof uniformesLiquides>): void {
+export function peindreEnLiquide(loge: Loge, forme: THREE.BufferGeometry, uniformes: ReturnType<typeof uniformesLiquides>): void {
   const options = { side: THREE.DoubleSide }
-  rendu.ajouter({
+  loge.ajouter({
     aplats: materiau(SOMMETS, [LIQUIDE, COULEURS], uniformes, options),
     encre: materiau(SOMMETS, [ENCRE, ENCRE_DE_LA_MASSE], uniformes, options),
     ombre: true,
@@ -92,9 +92,9 @@ export class Masse {
   private readonly uniformes = uniformesLiquides()
   private vide = true
 
-  constructor(rendu: Rendu, perso: Perso) {
+  constructor(loge: Loge, perso: Perso) {
     this.os = GOUTTES.map(({ os }) => perso.os(os))
-    peindreEnLiquide(rendu, this.peau.forme, this.uniformes)
+    peindreEnLiquide(loge, this.peau.forme, this.uniformes)
   }
 
   effacer(): void {

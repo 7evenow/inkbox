@@ -1,5 +1,5 @@
 import { FormeVive } from '../../../affichage/forme-vive'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, melanger, palier } from '../../../commun/maths'
 import type { Matiere } from '../../../ville/elements'
 import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
@@ -47,7 +47,7 @@ export class Filets {
   private readonly passages: Passage[] = []
   private readonly forme: FormeVive
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const nombre = DASHS * FILETS
     const triangles: number[] = []
     for (let n = 0; n < nombre; n++) {
@@ -58,7 +58,7 @@ export class Filets {
         }
       }
     }
-    this.forme = new FormeVive(rendu, nombre * PAR_FILET, triangles, (sommet) => {
+    this.forme = new FormeVive(loge, nombre * PAR_FILET, triangles, (sommet) => {
       const n = Math.floor(sommet / PAR_FILET)
       return { matiere: MATIERES[n % MATIERES.length]!, numero: PREMIER_NUMERO + n }
     })

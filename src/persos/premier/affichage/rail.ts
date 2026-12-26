@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { Ruban } from '../../../affichage/ruban'
 import { borner, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
@@ -68,16 +68,16 @@ export class RailDEncre {
   private readonly avant = new THREE.Vector3()
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     perso: Perso,
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
     private readonly terrain: Terrain,
   ) {
     this.bras = { G: new Bras(perso, 'G', PAUME), D: new Bras(perso, 'D', PAUME) }
-    this.filets = new FiletsDeLaMain(rendu)
+    this.filets = new FiletsDeLaMain(loge)
     this.traces = Array.from({ length: RAILS }, () => ({
-      ruban: new Ruban(rendu, TRANCHES, this.uniformes),
+      ruban: new Ruban(loge, TRANCHES, this.uniformes),
       points: Array.from({ length: POINTS }, () => ({ place: new THREE.Vector3(), loin: 0 })),
       poses: 0,
       etat: 'caché',

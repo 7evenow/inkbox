@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Camera } from '../../../affichage/camera'
 import type { Perso } from '../../../affichage/perso'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { Sillage } from '../../../affichage/sillage'
 import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Evenement } from '../simulation/evenements'
@@ -204,18 +204,18 @@ export class EffetDesCoups {
   private readonly boulets = new Map<number, { x: number; z: number; age: number }>()
 
   constructor(
-    rendu: Rendu,
+    loge: Loge,
     private readonly perso: Perso,
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
     private readonly jambes: JambesDEncre,
     private readonly metamorphose: Metamorphose,
   ) {
-    this.flash = new Flash(rendu)
-    this.balafres = new Balafres(rendu)
+    this.flash = new Flash(loge)
+    this.balafres = new Balafres(loge)
     this.ampleur = new Ampleur(perso)
-    this.sillages = { G: new Sillage(rendu), D: new Sillage(rendu) }
-    this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(rendu), ou: new THREE.Vector3() }))
+    this.sillages = { G: new Sillage(loge), D: new Sillage(loge) }
+    this.gerbes = Array.from({ length: GERBES }, () => ({ eclat: new Eclat(loge), ou: new THREE.Vector3() }))
   }
 
   reagir(evenement: Evenement, vue: VueDuPremier, camera: Camera): void {

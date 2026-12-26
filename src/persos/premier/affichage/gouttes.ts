@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { FormeVive } from '../../../affichage/forme-vive'
-import type { Rendu } from '../../../affichage/rendu'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, palier } from '../../../commun/maths'
 import type { Matiere } from '../../../ville/elements'
 import type { Evenement } from '../simulation/evenements'
@@ -56,14 +56,14 @@ export class Gouttes {
   private readonly triangles: number
   private suivante = 0
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const boule = new THREE.SphereGeometry(1, 8, 6)
     const [place, index] = [boule.attributes.position!, boule.index!]
     this.boule = Float32Array.from(place.array)
     this.triangles = index.count / 3
     const triangles: number[] = []
     for (let n = 0; n < PLACES; n++) for (const sommet of index.array) triangles.push(n * place.count + sommet)
-    this.forme = new FormeVive(rendu, PLACES * place.count, triangles, (sommet) => {
+    this.forme = new FormeVive(loge, PLACES * place.count, triangles, (sommet) => {
       const n = Math.floor(sommet / place.count)
       return { matiere: MATIERES[n % MATIERES.length]!, numero: PREMIER_NUMERO + n }
     })

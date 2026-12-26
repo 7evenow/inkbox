@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Rendu } from '../../../../affichage/rendu'
+import type { Loge } from '../../../../affichage/loge'
 import { hasard, melanger, palier } from '../../../../commun/maths'
 import { Fibres } from './fibres'
 
@@ -19,8 +19,8 @@ export class Tourbillon {
   private readonly rubans: { haut: number; depart: number; long: number; vite: number; gros: number; onde: number }[]
   private temps = 0
 
-  constructor(rendu: Rendu) {
-    this.fibres = new Fibres(rendu, RUBANS, ANNEAUX, (n) => n % 5 === 2)
+  constructor(loge: Loge) {
+    this.fibres = new Fibres(loge, RUBANS, ANNEAUX, (n) => n % 5 === 2)
     const tirage = hasard(37)
     this.rubans = Array.from({ length: RUBANS }, (_, n) => ({
       haut: ((n + 0.8 * tirage()) / RUBANS) ** 1.15,
