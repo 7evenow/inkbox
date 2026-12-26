@@ -7,6 +7,7 @@ import { Braquage } from './braquage'
 import { ChatPerdu } from './chat'
 import { Feux } from './feux'
 import { Hasards } from './hasards'
+import { Poursuite } from './poursuite'
 import { type Passant, Passants } from './passants'
 import { type Gene, Voitures } from './voitures'
 import { Vol } from './vol'
@@ -23,6 +24,7 @@ export class Rue {
   readonly passants: Passants
   readonly agression: Agression
   readonly braquage: Braquage
+  readonly poursuite: Poursuite
   readonly vol: Vol
   readonly chat: ChatPerdu
   /** Ce qui arrive au hasard, un incident à la fois. */
@@ -40,9 +42,10 @@ export class Rue {
     this.passants = new Passants(lieu, this.plan, terrain)
     this.agression = new Agression(this.plan)
     this.braquage = new Braquage(lieu.commerces)
+    this.poursuite = new Poursuite(this.voitures)
     this.vol = new Vol(this.plan)
     this.chat = new ChatPerdu(lieu)
-    this.hasards = new Hasards([this.braquage, this.agression, this.vol, this.chat])
+    this.hasards = new Hasards([this.braquage, this.poursuite, this.agression, this.vol, this.chat])
   }
 
   avancer(jeu: Jeu, dt: number): void {

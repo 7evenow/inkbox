@@ -29,6 +29,7 @@ export class BruitsDeRue {
     else if (evenement.nom === 'vol') this.crier(evenement, oreille)
     else if (evenement.nom === 'vitrine') this.briser(evenement, oreille)
     else if (evenement.nom === 'alarme') this.sonner(evenement, oreille)
+    else if (evenement.nom === 'crissement') this.crisser(evenement, oreille)
     else if (evenement.nom === 'miaou') this.miauler(evenement, oreille)
     else if (evenement.nom === 'attrapé') this.attraper()
     else if (evenement.nom === 'secouru') this.remercier()
@@ -67,6 +68,16 @@ export class BruitsDeRue {
     const force = 0.08 + 0.22 * palier(70, 8, loin)
     atelier.souffle({ de: 5200, vers: 2600, duree: 0.34, force: force * 1.5, cote })
     ;[3100, 4200, 2700, 3700, 4900].forEach((de, n) => atelier.note({ de, duree: 0.09, force: force * 0.3, retard: 0.06 + n * 0.07, onde: 'triangle' }))
+  }
+
+  /** De la gomme sur l'asphalte mouillé : un cri aigu qui descend. */
+  private crisser({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+    const { atelier } = this.son
+    const [loin, cote] = placer(x, z, oreille)
+    const force = 0.2 * palier(80, 6, loin)
+    if (!atelier || force <= 0) return
+    atelier.souffle({ de: 2300, vers: 1500, duree: 0.7, force, finesse: 9, cote })
+    atelier.souffle({ de: 1250, vers: 820, duree: 0.6, force: force * 0.7, finesse: 7, cote })
   }
 
   /** L'alarme d'une boutique : deux tons, qu'on entend de plus en plus fort en approchant. */

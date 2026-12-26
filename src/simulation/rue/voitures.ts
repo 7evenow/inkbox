@@ -1,4 +1,4 @@
-import { angleCourt, borner, hasard, retenir } from '../../commun/maths'
+import { angleCourt, borner, hasard, palier, retenir } from '../../commun/maths'
 import type { Rues } from '../../ville/elements'
 import { boite } from '../../ville/formes'
 import { ARRET, type Bras, type Carrefour, carrefours, croiser, entre, lelong } from '../../ville/reseau'
@@ -12,6 +12,18 @@ import { choisirUnModele, GABARIT, type Modele, MODELES, NOMS } from './modeles'
 const PLUS_ETROIT = 0.34
 /** Vitesse en ligne droite et dans un virage, ce qu'elle gagne et ce qu'elle perd au plus par seconde. */
 const [CROISIERE, VIRAGE, REPRISE, FREIN] = [9, 5, 3.4, 9]
+/** En fuite : ses vitesses selon qu'il est sur ses talons, derrière, ou loin, et dans un virage. Ce qu'elle gagne et perd par seconde. */
+const [TALONNEE, SUIVIE, SEUL, VIRE, ELAN, PILE] = [14.5, 13, 9.5, 8, 7, 13]
+/** Elle double quand la route est prise à moins de ça, si l'autre voie est libre sur cette longueur. En mètres. */
+const [DOUBLE, VOIE_LIBRE] = [24, 30]
+/** Elle change de voie à cette vitesse, en part de la sienne. */
+const DEPORTE = 0.36
+/** Les autres la voient venir de ce temps, en secondes : ils freinent, et la laissent passer. */
+const VOIENT_VENIR = 1.3
+/** Elle finit sa course en travers de la rue, tournée de cet angle, en radians. */
+const EN_TRAVERS = 0.62
+/** Elle ne dérape pas si une autre est à moins de ça, et tout à fait s'il n'y en a pas à moins de ça. En mètres. */
+const DERAPE = [5, 9] as const
 /** L'écart qu'elle garde avec ce qui est devant elle. */
 const ECART = 1.6
 /** De chaque côté de sa route, elle évite ce qui est à moins de cette distance. */
@@ -59,6 +71,8 @@ export interface Trajet {
   sortie: string
   /** Elle vient du noir d'un porche. */
   duNoir: boolean
+  /** De combien ses voies sont écartées du milieu de la rue. */
+  voie: number
   /** Passé cette distance, elle a libéré le croisement. */
   libre: number
   /** Les trajets qui coupent le sien dans le croisement. */
@@ -91,6 +105,11 @@ export interface Voiture {
   enfonce: number
   rebond: number
   bloquee: number
+  /** Elle s'enfuit : elle grille les feux et double tout le monde, jusqu'à ce qu'on l'arrête. */
+  fuite: { arretee: boolean; bloquee: number; reste: number } | null
+  /** De combien elle s'écarte de sa voie, vers l'autre, et de combien elle dérape. En mètres et en radians. */
+  decale: number
+  travers: number
   solides: [Solide, Solide]
 }
 
@@ -115,7 +134,7 @@ export class Voitures {
       const trajet = this.trajets[n % this.trajets.length]!
       const depart = trajet.points[0]!
       const modele = NOMS[n % NOMS.length]!
-      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, suite: null, place: 0, attente: 0.01 + n * 0.05, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: mouler(modele) }
+      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, suite: null, place: 0, attente: 0.01 + n * 0.05, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, fuite: null, decale: 0, travers: 0, solides: mouler(modele) }
     })
   }
 
@@ -127,10 +146,16 @@ export class Voitures {
   /** `gens` : ceux qu'il ne faut pas renverser. Renvoie celles qui klaxonnent. */
   avancer(corps: Corps, gens: readonly Gene[], feux: readonly Feux[], dt: number): Voiture[] {
     const klaxons: Voiture[] = []
+    const enFuite = this.toutes.find(({ fuite }) => fuite)
+    const place = enFuite && !enFuite.fuite!.arretee ? this.traverse(enFuite) : []
     for (const voiture of this.toutes) {
       voiture.avant = { x: voiture.x, z: voiture.z, cap: voiture.cap }
       if (voiture.attente > 0) {
         this.entrer(voiture, corps, dt)
+        continue
+      }
+      if (voiture.fuite) {
+        this.filer(voiture, corps, gens, dt)
         continue
       }
       if (Math.hypot(voiture.x - corps.x, voiture.z - corps.z) > PARTIE) {
@@ -139,13 +164,16 @@ export class Voitures {
       }
       const devantLui = this.place(voiture, corps.y > -1 && corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : [])
       const autres = this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0 && surSaVoie(voiture, autre)).flatMap(long)
-      const libre = Math.min(this.auCroisement(voiture, feux[voiture.trajet.noeud]!, dt), jusquAuSuivant(voiture), devantLui, this.place(voiture, gens), this.place(voiture, autres))
+      const libre = Math.min(this.auCroisement(voiture, feux[voiture.trajet.noeud]!, dt), jusquAuSuivant(voiture), devantLui, this.place(voiture, gens), this.place(voiture, autres), this.place(voiture, place))
       const { virage } = voiture.trajet
       const tourne = virage !== null && voiture.place > virage[0] - 3 && voiture.place < virage[1]
       const voulue = Math.min(tourne ? VIRAGE : CROISIERE, Math.sqrt(Math.max(0, 2 * FREIN * 0.55 * (libre - ECART))))
       voiture.freine = voulue < voiture.vitesse - 0.3 || voiture.vitesse < 0.1
       voiture.vitesse += borner(voulue - voiture.vitesse, -FREIN * 1.6 * dt, REPRISE * dt)
       const surElle = this.porte(voiture, corps)
+      // Après une fuite, elle se remet dans sa voie en roulant.
+      voiture.decale -= borner(voiture.decale, -0.16 * voiture.vitesse * dt, 0.16 * voiture.vitesse * dt)
+      voiture.travers -= borner(voiture.travers, -0.12 * voiture.vitesse * dt, 0.12 * voiture.vitesse * dt)
       this.suivre(voiture, dt)
       if (surElle) emporter(corps, voiture)
       this.osciller(voiture, dt)
@@ -160,6 +188,81 @@ export class Voitures {
     return klaxons
   }
 
+  /** L'une d'elles prend la fuite, entre ces distances de lui, là où il ne la voit pas. */
+  prendreLaFuite(corps: Corps, pres: number, loin: number, modele: Modele): Voiture | null {
+    const possibles = this.toutes.filter((voiture) => {
+      const ecart = Math.hypot(voiture.x - corps.x, voiture.z - corps.z)
+      return voiture.attente <= 0 && ecart > pres && ecart < loin && voiture.trajet.suites.some(({ suites }) => suites.length > 0) && cache(this.terrain, corps, voiture)
+    })
+    const voiture = possibles[Math.floor(this.tirage() * possibles.length)]
+    if (!voiture) return null
+    Object.assign(voiture, { fuite: { arretee: false, bloquee: 0, reste: Infinity }, modele, solides: mouler(modele), suite: this.issue(voiture.trajet) })
+    this.poser(voiture)
+    return voiture
+  }
+
+  /** Pied au plancher : elle grille les feux, double par l'autre voie, et prend ses virages en dérapant. */
+  private filer(voiture: Voiture, corps: Corps, gens: readonly Gene[], dt: number): void {
+    const { trajet } = voiture
+    const fuite = voiture.fuite!
+    const eux = [...gens, ...(corps.y > -1 && corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : []), ...this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0).flatMap(long)]
+    const ecartee = 2 * trajet.voie
+    const [ici, aCote] = [this.place(voiture, eux, 0, REGARD * 1.6, 4), this.place(voiture, eux, ecartee, VOIE_LIBRE + 4, 4)]
+    const double = voiture.decale > ecartee / 2 ? aCote > 12 && ici < DOUBLE + 6 : ici < DOUBLE && aCote > VOIE_LIBRE
+    const but = fuite.arretee ? voiture.decale : double ? ecartee : 0
+    const pas = DEPORTE * voiture.vitesse * dt
+    const bouge = borner(but - voiture.decale, -pas, pas)
+    voiture.decale += bouge
+
+    const loin = Math.hypot(voiture.x - corps.x, voiture.z - corps.z)
+    const { virage } = trajet
+    const tourne = virage !== null && voiture.place > virage[0] - 8 && voiture.place < virage[1]
+    const libre = Math.min(this.place(voiture, eux, voiture.decale, REGARD * 1.6), Math.abs(but - voiture.decale) > 1 ? Infinity : but ? aCote : ici)
+    const vite = tourne ? VIRE : loin < 16 ? TALONNEE : loin < 45 ? SUIVIE : SEUL
+    const voulue = fuite.arretee ? 0 : Math.min(vite, Math.sqrt(Math.max(0, 2 * PILE * 0.8 * (libre - ECART))))
+    voiture.freine = voulue < voiture.vitesse - 0.3 || voiture.vitesse < 0.1
+    voiture.vitesse += borner(voulue - voiture.vitesse, -PILE * dt, ELAN * dt)
+    fuite.bloquee = voiture.vitesse < 0.5 ? fuite.bloquee + dt : 0
+    voiture.engagee = trajet.feux && voiture.place > trajet.arret - 14 && voiture.place < trajet.libre
+
+    const surElle = this.porte(voiture, corps)
+    const avant = voiture.cap - voiture.travers
+    this.suivre(voiture, dt)
+    // L'arrière chasse dans les virages. Pour finir, elle se met en travers.
+    const tour = angleCourt(voiture.cap - voiture.travers - avant) / dt
+    // Pas la place de déraper : elle passerait dans une autre.
+    const serre = this.toutes.reduce((pres, autre) => (autre === voiture || autre.attente > 0 ? pres : Math.min(pres, Math.hypot(autre.x - voiture.x, autre.z - voiture.z))), Infinity)
+    const voulu = palier(DERAPE[0], DERAPE[1], serre) * (fuite.arretee ? EN_TRAVERS : borner(tour * 0.24, -0.42, 0.42) + (bouge / (pas || 1)) * 0.2)
+    voiture.travers += (voulu - voiture.travers) * (1 - Math.exp(-(fuite.arretee ? 3.4 * Math.min(1, voiture.vitesse / 3) : 7) * dt))
+    if (surElle) emporter(corps, voiture)
+    this.osciller(voiture, dt)
+    fuite.reste -= dt
+    if (fuite.reste <= 0) this.rendre(voiture)
+  }
+
+  /** Elle redevient une voiture comme les autres. Le croisement n'est encore à elle que si elle est dedans. */
+  rendre(voiture: Voiture): void {
+    voiture.fuite = null
+    voiture.engagee &&= voiture.place > voiture.trajet.arret
+  }
+
+  /** Là où celle qui s'enfuit va passer dans un instant. */
+  private traverse(voiture: Voiture): Gene[] {
+    const { place, trajet: { points }, suite, vitesse, decale } = voiture
+    const [debut, fin] = [Math.floor(place / PAS), Math.floor((place + 3 + vitesse * VOIENT_VENIR) / PAS)]
+    return Array.from({ length: Math.floor((fin - debut) / 3) + 1 }, (_, n) => {
+      const i = debut + n * 3
+      const { x, z, cap } = points[i] ?? suite?.points[i - points.length + 1] ?? points.at(-1)!
+      return { x: x + Math.cos(cap) * decale, z: z - Math.sin(cap) * decale }
+    })
+  }
+
+  /** En fuite, elle ne s'engouffre pas dans une impasse. */
+  private issue(trajet: Trajet): Trajet | null {
+    const libres = trajet.suites.filter((suite) => suite.suites.some(({ suites }) => suites.length > 0))
+    return libres[Math.floor(this.tirage() * libres.length)] ?? this.choisir(trajet)
+  }
+
   /** Il vient de tomber dessus, à cette vitesse. */
   enfoncer(corps: Corps, choc: number): Voiture | null {
     const voiture = this.toutes.find((une) => une.attente <= 0 && this.porte(une, corps))
@@ -167,7 +270,8 @@ export class Voitures {
     return voiture ?? null
   }
 
-  private porte({ solides }: Voiture, { x, y, z, auSol }: Corps): boolean {
+  /** Il est debout sur elle. */
+  porte({ solides }: Voiture, { x, y, z, auSol }: Corps): boolean {
     return auSol && y > 0.5 && solides.some((solide) => Math.abs(y - solide.haut) < 0.08 && dedans(solide, x, z, 0.25))
   }
 
@@ -192,7 +296,7 @@ export class Voitures {
       if (loin < HORS_DE_VUE && !trajet.duNoir && !cache(this.terrain, corps, depart)) continue
       if (this.toutes.some((autre) => autre !== voiture && autre.attente <= 0 && Math.hypot(autre.x - depart.x, autre.z - depart.z) < 13)) continue
       const modele = choisirUnModele(this.tirage())
-      Object.assign(voiture, depart, { trajet, suite: this.choisir(trajet), place, attente: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
+      Object.assign(voiture, depart, { trajet, suite: this.choisir(trajet), place, attente: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, fuite: null, decale: 0, travers: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
       voiture.avant = { ...depart }
       this.poser(voiture)
       return
@@ -214,7 +318,7 @@ export class Voitures {
       }
       voiture.place -= fin
       voiture.trajet = voiture.suite
-      voiture.suite = this.choisir(voiture.trajet)
+      voiture.suite = voiture.fuite ? this.issue(voiture.trajet) : this.choisir(voiture.trajet)
       voiture.engagee = false
       voiture.patiente = 0
     }
@@ -222,9 +326,10 @@ export class Voitures {
     const rang = voiture.place / PAS
     const [un, deux] = [points[Math.floor(rang)]!, points[Math.floor(rang) + 1]!]
     const part = rang - Math.floor(rang)
-    voiture.x = un.x + (deux.x - un.x) * part
-    voiture.z = un.z + (deux.z - un.z) * part
-    voiture.cap = un.cap + angleCourt(deux.cap - un.cap) * part
+    const cap = un.cap + angleCourt(deux.cap - un.cap) * part
+    voiture.x = un.x + (deux.x - un.x) * part + Math.cos(cap) * voiture.decale
+    voiture.z = un.z + (deux.z - un.z) * part - Math.sin(cap) * voiture.decale
+    voiture.cap = cap + voiture.travers
     this.poser(voiture)
   }
 
@@ -278,16 +383,17 @@ export class Voitures {
     return devant.length * FILE <= suite.arret
   }
 
-  /** La place libre sur sa route, avant le premier d'entre eux. */
-  private place({ x, z, place, trajet: { points }, suite }: Voiture, eux: readonly Gene[]): number {
-    const presents = eux.filter((lui) => Math.hypot(lui.x - x, lui.z - z) < REGARD + 3)
+  /** La place libre sur sa route, avant le premier d'entre eux. `decale` : sur une voie d'à côté. `derriere` : même à sa hauteur, de cette longueur. */
+  private place({ x, z, place, trajet: { points }, suite }: Voiture, eux: readonly Gene[], decale = 0, regard = REGARD, derriere = 0): number {
+    const presents = eux.filter((lui) => Math.hypot(lui.x - x, lui.z - z) < regard + 3 + decale)
     if (presents.length === 0) return Infinity
     const debut = Math.floor((place + GABARIT.long / 2) / PAS)
-    for (let i = debut; i < debut + REGARD / PAS; i++) {
+    for (let i = Math.max(0, debut - Math.floor(derriere / PAS)); i < debut + regard / PAS; i++) {
       // Le dernier point d'un trajet est le premier du suivant.
       const point = points[i] ?? suite?.points[i - points.length + 1]
       if (!point) break
-      if (presents.some((lui) => Math.hypot(lui.x - point.x, lui.z - point.z) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
+      const [px, pz] = decale ? [point.x + Math.cos(point.cap) * decale, point.z - Math.sin(point.cap) * decale] : [point.x, point.z]
+      if (presents.some((lui) => Math.hypot(lui.x - px, lui.z - pz) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
     }
     return Infinity
   }
@@ -384,6 +490,7 @@ export function tracer(lieux: readonly Carrefour[]): Trajet[] {
           arret: feux ? loin - de.recul - ARRET - GABARIT.long / 2 : 0,
           libre: feux ? total - apres + (a.recul + 1.4 - u2) + GABARIT.long / 2 : 0,
           coupe: new Set(),
+          voie: gauche,
           virage: tourne ? [debut, total - apres] : null,
           entree: nom(de.vers, noeud),
           sortie: nom(noeud, a.vers),

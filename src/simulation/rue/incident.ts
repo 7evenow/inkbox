@@ -1,10 +1,10 @@
 import type { Jeu } from '../jeu'
-import type { Passant, Passants } from './passants'
+import type { Passants } from './passants'
 
 /** Ce qui peut arriver dans la rue. Un seul à la fois : `Hasards` choisit lequel, et quand. */
 export interface Incident {
-  /** Celui à qui ça arrive. */
-  readonly victime: Passant | null
+  /** Celui à qui ça arrive, ou là où ça se passe. */
+  readonly victime: { readonly x: number; readonly z: number } | null
   /** Là où on a besoin de lui : l'image y met un signe rouge. Null : il y est déjà. */
   readonly repere: Readonly<Point> | null
   /** Les autres passants s'enfuient. */

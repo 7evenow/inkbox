@@ -121,6 +121,9 @@ export class Poussiere {
       case 'mannequin écrasé':
         if (evenement.sonne && !evenement.mur) this.couronne(evenement, 7, 2.2, 0.15, 0.4)
         break
+      case 'crissement':
+        this.couronne({ ...evenement, y: 0 }, 9, 3.6, 0.26, 0.5)
+        break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
         this.eau.effacer()
