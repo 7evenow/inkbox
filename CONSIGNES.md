@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 26 décembre 2026, 6 h 35.
+Dernière mise à jour : 26 décembre 2026, 6 h 55.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -20,6 +20,10 @@ Pour chaque relais (proposé) :
 - **En travaillant** : pousser après chaque morceau qui marche, car le quota peut finir sans prévenir.
 - **En partant** : écrire dans `PASSATION.md` ce qui est fini, ce qui est en cours, et la prochaine chose à faire.
 - Un seul Claude code à la fois.
+- **Exception, depuis le 26 décembre à 6 h 48** : Théo fait avancer deux choses en même temps. Un Claude fait le petit quartier d'essai à côté de la salle (l'environnement visuel), l'autre les pouvoirs et la façon de jouer du deuxième perso. Pour ne pas se gêner (proposé) :
+  - le deuxième perso : seulement `src/persos/deuxieme/`, `tests/deuxieme/` et `sources-perso/deuxieme/`, plus une question dans `pouvoirs.ts` s'il en manque une ;
+  - le quartier : la ville, le décor et le rendu ;
+  - avant chaque envoi, récupérer la branche et la fusionner, jamais de force. Avant de fusionner sur `main`, vérifier que ce que l'autre a posé sur la branche est prêt, sinon n'envoyer que sa partie.
 - Une animation livrée = son nom, sa durée et l'instant où elle touche (`IMPACT`), notés dans `PASSATION.md`.
 
 ## La ligne directrice (décidé)
@@ -86,6 +90,7 @@ Les trois essais sont dans `combat/outils-essai/` : `ville-regles.cjs`, `ville-d
 - **Tout ce qui existait est au premier.** Dans le doute, une ressource est à lui.
 - Il veut un système « logique, simple et répétable », pour que les prochains persos s'ajoutent « sans accroc » : passer par la fiche, ne jamais contourner.
 - **Le premier est validé** (« pouvoir, arme, finisher, territoire, tout ça c'est bon ») : ne plus y toucher, et pas la peine de le tester à nouveau.
+- **Ses pouvoirs se décident avec Théo depuis le 26 décembre à 6 h 48.** Trois pistes proposées, sa réponse attendue : les cœurs (marquer, se téléporter, faire sauter), le feu, la gravité. Pas d'encre : elle est au premier.
 - **Le deuxième n'a encore aucun pouvoir** : « ça va être nouveau avec des nouveaux pouvoirs ». C'est lui qui les décidera. Ne rien inventer en attendant, ni toucher à son modèle.
 - **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
 - Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
