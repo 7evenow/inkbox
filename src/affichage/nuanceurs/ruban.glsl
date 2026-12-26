@@ -4,9 +4,9 @@ in vec3 vTrait;  // chemin parcouru, en mètres ; en travers, de -1 à 1, ou du 
 flat in float vVoile;
 
 uniform float uImage;  // le dessin change douze fois par seconde, comme animé à la main
-uniform float uClair;  // 1 : le trait d'un poing ou d'un pied, de papier, bordé de violet et d'encre. 2 : celui d'une esquive, sans aucun noir
+uniform float uClair;  // 1 : le trait d'un poing ou d'un pied, de papier, bordé de violet et d'encre. 2 : celui d'une esquive, sans aucun noir. 3 : de papier, bordé d'orange et d'encre
 
-/** 0 : rien, 1 : encre, 2 : papier, 3 : violet. */
+/** 0 : rien, 1 : encre, 2 : papier, 3 : violet, 4 : orange. */
 int peindre() {
   float x = vTrait.x, u = vTrait.y, sec = vTrait.z;
   if (vVoile > .5) {
@@ -25,6 +25,7 @@ int peindre() {
   if (sec > 0. && grainTrait(vec2(x * 1.7, u * 6.)) * .7 + poil * .3 < sec * 1.1) return 0;
   // Des filets de papier suivent la courbe, et un trait violet.
   float v = u + (grainTrait(vec2(x * .45, 1.)) - .5) * .55;
+  if (uClair > 2.5) return abs(v) < .36 ? 2 : abs(v) < .7 ? 4 : 1;
   if (uClair > 1.5) return abs(v) < .5 ? 2 : 3;
   if (uClair > .5) return abs(v) < .4 ? 2 : abs(v) < .62 ? 3 : 1;
   float fin = grainTrait(vec2(x * .7, 31.));

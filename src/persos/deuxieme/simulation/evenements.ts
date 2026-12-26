@@ -22,8 +22,8 @@ interface Explosion {
 export type EvenementDuDeuxieme =
   | Explosion
   | { nom: 'rien à exploser' }
-  /** Un de ses coups part, puis il touche là, dans cette direction. `pare` : sur une garde. */
+  /** Un de ses coups part, puis il touche là, dans cette direction. `pare` : sur une garde. `leger` : un des petits coups d'avant le vrai. */
   | { nom: 'coup'; coup: Coup; aGauche: boolean }
-  | { nom: 'touché'; coup: Coup; aGauche: boolean; pare: boolean; x: number; y: number; z: number; dx: number; dz: number }
+  | { nom: 'touché'; coup: Coup; aGauche: boolean; pare: boolean; leger: boolean; x: number; y: number; z: number; dx: number; dz: number }
 
 export type Evenement = EvenementDeLaBase | EvenementDuDeuxieme

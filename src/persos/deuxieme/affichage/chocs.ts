@@ -20,8 +20,8 @@ const PLACES = 24
 const CHAMPS = { ou: 3, sens: 4, vie: 4 } as const
 /** Du plus léger au plus lourd : sa taille, en mètres, le temps qu'il reste, en secondes, la secousse de l'image, et combien de miettes sautent. */
 const [TAILLE, DURE, SECOUE, MIETTES] = [[0.5, 0.95], [0.14, 0.22], [0.35, 1.2], [3, 11]] as const
-/** Une garde n'en laisse passer que cette part. */
-const PARE = 0.5
+/** Une garde n'en laisse passer que cette part, et un petit coup d'avant le vrai n'en a que celle-ci. */
+const [PARE, LEGER] = [0.5, 0.3]
 /** Il naît un peu devant celui qui le prend, du côté d'où vient le coup, en mètres. */
 const DEVANT = 0.22
 
@@ -44,7 +44,7 @@ export class Chocs {
       this.debris.vider()
     }
     if (evenement.nom !== 'touché') return
-    const poids = evenement.coup.poids * (evenement.pare ? PARE : 1)
+    const poids = evenement.coup.poids * (evenement.pare ? PARE : 1) * (evenement.leger ? LEGER : 1)
     camera.secouer(melanger(...SECOUE, poids) * secousse)
     this.claquer(evenement, poids)
   }
