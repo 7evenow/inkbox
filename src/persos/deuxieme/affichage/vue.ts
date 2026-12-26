@@ -1,4 +1,5 @@
 import { Vue } from '../../../affichage/vue'
+import { type Bord, chercherUnBord } from '../simulation/bord'
 import type { Jeu } from '../simulation/jeu'
 
 /** Ce que l'image montre d'elle, en plus de ce qu'elle montre de tous. */
@@ -11,6 +12,14 @@ export class VueDuDeuxieme extends Vue {
   appuyee: number | null = null
   /** Ce qui lui reste de vol, de 0 à 1. */
   vol = 0
+  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `reste` : le temps avant d'y arriver, null si elle n'est pas partie. */
+  vise: Bord | null = null
+  reste: number | null = null
+  /** Espace est tombé au bon moment : elle en repartira. */
+  retenu = false
+  /** De 0 à 1 : sa propulsion est prête à 1. Et ce qu'il lui reste d'explosions sans cible. */
+  recharge = 1
+  boosts = 0
 
   override placer(jeu: Jeu, part: number): void {
     super.placer(jeu, part)
@@ -19,6 +28,12 @@ export class VueDuDeuxieme extends Vue {
     this.arme = pouvoirs.charge
     this.bouffee = Math.min(1, pouvoirs.depuisBouffee / charge.cadence)
     this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
+    const { elan } = pouvoirs
+    this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))
+    this.reste = elan && elan.reste
+    this.retenu = elan?.pret === true
+    this.recharge = elan ? 1 : pouvoirs.recharge
+    this.boosts = pouvoirs.boosts
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
   }
 }

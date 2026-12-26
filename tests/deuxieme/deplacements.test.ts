@@ -16,13 +16,69 @@ const sommetDe = (robot: Robot): number => {
   return robot.corps.y
 }
 
-describe('la propulsion', () => {
+/** Deux toits face à face. Elle court sur le premier, qui finit à z = 40. */
+const toits = (loin: number, haut: number) =>
+  new Robot({
+    ...terrainVague(
+      { forme: 'boite', x: 0, y: 0, z: 0, largeur: 20, hauteur: 20, profondeur: 80, matiere: 'mur' },
+      { forme: 'boite', x: 0, y: 0, z: 40 + loin + 40, largeur: 20, hauteur: haut, profondeur: 80, matiere: 'mur' },
+    ),
+    depart: { x: 0, y: 20, z: 20, cap: 0 },
+  })
+/** Elle arrive au bout du premier toit, les yeux sur le bord de l'autre. */
+function face(loin: number, haut: number): Robot {
+  const robot = lance(toits(loin, haut))
+  robot.jusqua(() => robot.corps.z > 36)
+  robot.jeu.regarder(0, Math.atan2(haut - 21.4, 4 + loin) + 0.1)
+  return robot
+}
+
+describe('la propulsion vers un bord', () => {
+  it('l’y porte, plus haut comme plus bas, puis elle continue sur son élan', () => {
+    for (const [loin, haut] of [[8, 20], [22, 20], [12, 30], [12, 14]] as const) {
+      const robot = face(loin, haut).propulser()
+      expect(robot.jeu.mouvement).toBe('vers un bord')
+      expect(robot.explosions).toEqual(['propulsion'])
+      expect(robot.jeu.pouvoirs.elan!.bord.z).toBeCloseTo(40 + loin)
+      robot.jusqua(() => robot.jeu.mouvement !== 'vers un bord', 2)
+      expect(robot.corps.z).toBeCloseTo(40 + loin, -0.5)
+      robot.jusqua(() => robot.corps.auSol, 1)
+      expect(robot.corps.y).toBeCloseTo(haut)
+      expect(robot.corps.vitesse).toBeGreaterThan(9)
+    }
+  })
+
+  it('Espace au bon moment l’en fait repartir, un peu avant comme un peu après', () => {
+    for (const enRetard of [false, true]) {
+      const robot = face(14, 24).propulser()
+      robot.jusqua(() => (enRetard ? robot.jeu.pouvoirs.depuisLeBord < 1 : robot.jeu.pouvoirs.elan!.reste < 0.3), 2)
+      robot.jeu.presser('saut')
+      robot.jusqua(() => robot.jeu.mouvement === 'arc', 1)
+      expect(robot.explosions).toEqual(['propulsion', 'propulsion'])
+      const { z } = robot.corps
+      robot.jouer(0.8)
+      expect(robot.corps.z - z).toBeGreaterThan(14)
+      expect(robot.corps.y).toBeGreaterThan(27)
+    }
+  })
+
+  it('ne repart pas aussitôt arrivée', () => {
+    const robot = face(14, 24).propulser()
+    robot.jusqua(() => robot.jeu.mouvement !== 'vers un bord', 2)
+    robot.relever()
+    robot.propulser()
+    expect(robot.explosions).toEqual([])
+    robot.jouer(0.6).propulser()
+    expect(robot.explosions).toEqual(['propulsion'])
+  })
+})
+
+describe('la propulsion sans cible', () => {
   it('la lance du sol, loin devant', () => {
     const robot = lance()
     const { z } = robot.corps
     robot.propulser()
     expect(robot.jeu.mouvement).toBe('propulsion')
-    expect(robot.explosions).toEqual(['propulsion'])
     robot.jusqua(() => robot.corps.auSol)
     expect(robot.corps.z - z).toBeGreaterThan(18)
     expect(robot.corps.z - z).toBeLessThan(42)
@@ -30,11 +86,8 @@ describe('la propulsion', () => {
 
   it('change sa route d’un coup en plein vol, même dans l’autre sens', () => {
     const robot = enLAir()
-    robot.jouer(0.5)
     robot.jeu.diriger(0, 1)
-    robot.propulser()
     robot.jouer(0.5)
-    expect(robot.corps.vz).toBeGreaterThan(18)
     robot.jeu.diriger(0, -1)
     robot.propulser()
     expect(robot.corps.vz).toBeLessThan(-18)
@@ -52,45 +105,16 @@ describe('la propulsion', () => {
     }
   })
 
-  const toits = (loin: number, haut: number) =>
-    new Robot({
-      ...terrainVague(
-        { forme: 'boite', x: 0, y: 0, z: 0, largeur: 20, hauteur: 20, profondeur: 80, matiere: 'mur' },
-        { forme: 'boite', x: 0, y: 0, z: 40 + loin + 16, largeur: 20, hauteur: haut, profondeur: 32, matiere: 'mur' },
-      ),
-      depart: { x: 0, y: 20, z: 20, cap: 0 },
-    })
-
-  it('la pose sur le toit qu’il regarde, plus haut comme plus bas, et de l’autre côté de l’avenue', () => {
-    for (const [loin, haut] of [[8, 20], [22, 20], [12, 30], [12, 12]] as const) {
-      const robot = lance(toits(loin, haut))
-      robot.jusqua(() => robot.corps.z > 36)
-      robot.jeu.regarder(0, Math.atan2(haut - 21.5, loin))
-      robot.propulser()
-      expect(robot.jeu.pouvoirs.atterrissage?.y).toBeCloseTo(haut)
-      robot.jusqua(() => robot.corps.auSol, 4)
-      expect(robot.corps.y).toBeCloseTo(haut)
-      expect(robot.corps.z).toBeLessThan(40 + loin + 4)
-      robot.jouer(0.1)
-      expect(robot.corps.vitesse).toBeGreaterThan(10)
-    }
-  })
-
-  it('en l’air, elle peut recommencer, mais elle monte de moins en moins', () => {
+  it('une seule en l’air, puis le sol la rend', () => {
     const robot = enLAir(60)
     robot.jouer(0.2)
-    const montees: number[] = []
-    for (let i = 0; i < 5; i++) {
-      robot.propulser()
-      montees.push(robot.corps.vy)
-      robot.jouer(0.5)
-    }
-    expect(robot.explosions).toHaveLength(5)
-    expect(montees[4]!).toBeLessThan(montees[0]!)
-    expect(montees[4]!).toBeGreaterThan(0)
+    for (let i = 0; i < 4; i++) robot.propulser().jouer(0.6)
+    const faits = robot.relever()
+    expect(faits.filter(({ nom }) => nom === 'explosion')).toHaveLength(1)
+    expect(faits.some(({ nom }) => nom === 'rien à exploser')).toBe(true)
     robot.jusqua(() => robot.corps.auSol, 12)
-    robot.jouer(1)
-    expect(robot.jeu.pouvoirs.tirs).toBe(0)
+    robot.jouer(1).propulser()
+    expect(robot.explosions).toEqual(['propulsion'])
   })
 })
 
@@ -145,6 +169,17 @@ describe('la charge', () => {
     )
     robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 2)
     robot.jusqua(() => robot.corps.y > 25, 3)
+  })
+
+  it('en haut d’un obstacle moyen, une dernière explosion l’envoie en l’air', () => {
+    for (const hauteur of [2.4, 3.5, 5]) {
+      const robot = charge(new Robot(terrainVague({ forme: 'boite', x: 0, y: 0, z: 14, largeur: 20, hauteur, profondeur: 8, matiere: 'mur' })))
+      robot.jusqua(() => robot.jeu.mouvement === 'charge murale', 2)
+      robot.jusqua(() => robot.jeu.mouvement === 'envol', 2)
+      expect(robot.explosions).toContain('bout')
+      // Sans quoi ses jambes courraient dans le vide.
+      expect(robot.corps.auSol).toBe(false)
+    }
   })
 
   it('lâchée, elle se remet à courir', () => {

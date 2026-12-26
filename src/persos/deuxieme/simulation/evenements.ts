@@ -1,10 +1,10 @@
 import type { Evenement as EvenementDeLaBase } from '../../../simulation/evenements'
 
-/** Ce que fait une explosion : la lancer, la faire partir ou avancer en charge, monter un mur, l'en faire repartir d'un pied, la porter en vol, ou la faire décoller. */
-export type GenreDExplosion = 'propulsion' | 'départ' | 'charge' | 'mur' | 'appui' | 'vol' | 'super saut'
+/** Ce que fait une explosion : la lancer, la faire partir ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, ou la faire décoller. */
+export type GenreDExplosion = 'propulsion' | 'départ' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut'
 
-/** Ce qui n'arrive qu'à elle. */
-export interface EvenementDuDeuxieme {
+/** Une explosion la pousse. */
+interface Explosion {
   nom: 'explosion'
   genre: GenreDExplosion
   /** Là où l'explosion la pousse, de longueur 1. Le souffle part à l'opposé. */
@@ -18,5 +18,8 @@ export interface EvenementDuDeuxieme {
   /** De combien elle change de direction, en radians : positif vers sa gauche. */
   tour: number
 }
+
+/** Ce qui n'arrive qu'à elle. `rien à exploser` : pas encore prête, ou pas de bord et plus d'explosion d'avance. */
+export type EvenementDuDeuxieme = Explosion | { nom: 'rien à exploser' }
 
 export type Evenement = EvenementDeLaBase | EvenementDuDeuxieme

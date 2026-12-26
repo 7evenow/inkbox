@@ -88,6 +88,7 @@ export class Explosions {
         this.grande(vue, 0.7)
         break
       case 'appui':
+      case 'bout':
         this.grande(vue, 0.8)
         this.lancerLaTraine(TRAINE * 0.7, 0.8)
         break
