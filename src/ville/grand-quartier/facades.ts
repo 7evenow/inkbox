@@ -1,5 +1,5 @@
-import { hasard } from '../../commun/maths'
-import type { Element, Matiere } from '../elements'
+import { enRadians, hasard } from '../../commun/maths'
+import type { Commerce, Element, Matiere } from '../elements'
 import { boite, climatiseur, gouttiere, pente, reservoir } from '../formes'
 import { distributeur, echafaudage, linge, panneau, passerelle, rebuts, terrasse } from '../pieces'
 import { Plan } from '../reseau'
@@ -120,6 +120,8 @@ export interface Gouttiere {
   u: number
 }
 export const GOUTTIERES: Gouttiere[] = []
+/** Les vitrines devant lesquelles un trottoir assez large est dégagé. */
+export const COMMERCES: Commerce[] = []
 
 /** Un rideau de fer, avec ses lames. */
 const rideau = (mur: Facade, cote: number, large: number): Element[] => [
@@ -189,6 +191,10 @@ function habiller({ bati, cote, mur, sur, ecart, face, trottoir }: Mur): Morceau
         const taille = Math.min(1.15, large / (texte.length * 0.98 + 0.8))
         if (tirage() < (vie === 'centre' ? 0.5 : 0.85)) morceaux.push(enseigne(mur, ou, 4.6 + taille * 0.85, texte, taille, pris(NEONS)))
         if (vie === 'restos' && tirage() < 0.6) poser(terrasse(mur, ou, 2, base, pris(['jaune', 'mur', 'violet'] as const)))
+        else if (trottoir > 2.8 && !sousUnPorche(...devant(mur, ou, 0, 1))) {
+          const [x, , z] = devant(mur, ou, 0, 0)
+          COMMERCES.push({ x, z, cap: enRadians(mur.cap), large })
+        }
       }
     }
     // Sur un trottoir étroit, il gênerait le passage.

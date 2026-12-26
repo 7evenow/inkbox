@@ -4,7 +4,7 @@ import type { Incident } from './incident'
 import type { Passants } from './passants'
 
 /** Le calme avant le premier, puis entre deux : au moins ça, et au plus ça en plus. En secondes. */
-const [PREMIER, ENTRE_DEUX, HASARD] = [14, 24, 26]
+const [PREMIER, ENTRE_DEUX, HASARD] = [12, 15, 17]
 
 /** Ce qui arrive au hasard dans la rue : un incident à la fois, et jamais deux fois le même de suite s'il y en a d'autres. */
 export class Hasards {
@@ -17,7 +17,7 @@ export class Hasards {
 
   /** La rue redevient calme un moment. */
   oublier(): void {
-    this.enCours?.oublier()
+    for (const incident of this.incidents) incident.oublier()
     this.finir()
   }
 

@@ -101,7 +101,7 @@ export interface Vis {
 }
 
 /** Ce que fait quelqu'un de la bande tant qu'il est debout et que rien ne lui arrive. Un mannequin d'encre, lui, attend en garde. */
-export type Humeur = 'traine' | 'marche' | 'court' | 'nargue' | 'combat' | 'empoigne' | 'fuit'
+export type Humeur = 'traine' | 'marche' | 'court' | 'nargue' | 'combat' | 'empoigne' | 'vide' | 'fuit'
 /** Il change d'allure avec cette vivacité. Il se tourne vers où il va à cette vitesse, en radians par seconde. */
 const [ELANCE, TOURNE] = [8, 9]
 /** À bout, un coup ordinaire l'achève aussi, passé ce temps, en secondes : personne ne le garde debout sans fin. */
@@ -679,7 +679,7 @@ export class Mannequin {
     const route = allure && humeur !== 'combat' && Math.hypot(allure.x, allure.z) > 0.2
     if (route) this.regarder({ x: this.x + allure.x, y: 0, z: this.z + allure.z }, dt, TOURNE)
     else this.regarder(perso, dt, humeur === 'traine' ? SUIT : this.vise ? PIVOT : TOURNE)
-    if (humeur !== 'empoigne' && humeur !== 'traine') this.laisserPasser(perso)
+    if (humeur !== 'empoigne' && humeur !== 'vide' && humeur !== 'traine') this.laisserPasser(perso)
     this.glisser(terrain, dt)
     this.suivreLeSol(terrain)
   }

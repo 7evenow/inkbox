@@ -143,7 +143,7 @@ describe('une agression', () => {
     const rue = robot.jeu.rue!
     provoquer(robot, rue.agression)
     expect(rue.agression.victime).not.toBeNull()
-    return { robot, rue, eux: robot.jeu.adversaires.mannequins.filter(({ depart }) => depart.surgit) }
+    return { robot, rue, eux: robot.jeu.adversaires.mannequins.filter(({ depart }) => depart.surgit === 'agression') }
   }
 
   it('n’arrive jamais devant quelqu’un qui ne sait pas se battre', () => {

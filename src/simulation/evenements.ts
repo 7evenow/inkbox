@@ -46,6 +46,8 @@ export type Evenement =
   /** Un passant se fait agresser ici, puis il est tiré d'affaire. */
   | { nom: 'agression'; x: number; z: number }
   | { nom: 'secouru'; x: number; z: number }
+  /** Une vitrine vole en éclats, et son alarme sonne. */
+  | { nom: 'vitrine' | 'alarme'; x: number; z: number }
   /** On arrache le sac d'un passant ; un chat perdu miaule ; il vient d'attraper l'un ou l'autre. */
   | { nom: 'vol' | 'miaou' | 'attrapé'; x: number; z: number }
 
@@ -71,6 +73,8 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   klaxon: true,
   agression: true,
   secouru: true,
+  vitrine: true,
+  alarme: true,
   vol: true,
   miaou: true,
   attrapé: true,

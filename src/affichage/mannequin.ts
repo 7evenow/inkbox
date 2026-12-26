@@ -27,8 +27,9 @@ const encre = () => ({
   /** De 0 (entier) à 1 (disparu). */
   uVide: { value: 0 },
   uCoule: { value: 0 },
-  /** Il se prépare à frapper, de 0 à 1 : son encre rougit. */
+  /** Il se prépare à frapper, de 0 à 1 : son aura le borde, de cette couleur. */
   uMenace: { value: 0 },
+  uAura: { value: new THREE.Color() },
   /** Coupé en deux : ce qui est derrière ce plan ne se voit pas. Tout à zéro, il est entier. */
   uCoupe: { value: new THREE.Vector4(0, 0, 0, 0) },
 })

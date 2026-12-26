@@ -35,7 +35,8 @@ export const EMPOIGNE: Readonly<Record<Arme, string>> = { poings: 'Empoigne poin
 /** Celui qu'il tient fait le geste qui va avec. */
 export const TENU = { cogne: 'Tenu et cogne', menace: 'Tenu au col' } as const
 
-export const [NARGUE, MARCHE, COURSE, FUITE] = ['Nargue', 'Marche voyou', 'Course', 'Detale']
+/** Le bras dans une vitrine cassée, il remplit son sac. */
+export const [NARGUE, MARCHE, COURSE, FUITE, VIDE] = ['Nargue', 'Marche voyou', 'Course', 'Detale', 'Vide la vitrine']
 
 /** Le bout de son arme, depuis le creux de sa main, en mètres. */
 export const LONGUEUR: Readonly<Record<Arme, number>> = { poings: 0, 'poing américain': 0, couteau: 0.31, batte: 0.7, tuyau: 0.6 }
@@ -43,5 +44,5 @@ export const LONGUEUR: Readonly<Record<Arme, number>> = { poings: 0, 'poing amé
 /** Tous les gestes dont il a besoin, en plus de ceux des mannequins. */
 export function gestesDe(arme: Arme): string[] {
   const garde = GARDES[arme]
-  return [...new Set([`Garde ${garde}`, `Avance ${garde}`, `Contourne ${garde}`, ...ATTAQUES[arme], ...BLOQUE[arme], ...TRAINE[arme], EMPOIGNE[arme], NARGUE, MARCHE, COURSE, FUITE])]
+  return [...new Set([`Garde ${garde}`, `Avance ${garde}`, `Contourne ${garde}`, ...ATTAQUES[arme], ...BLOQUE[arme], ...TRAINE[arme], EMPOIGNE[arme], NARGUE, MARCHE, COURSE, FUITE, VIDE])]
 }

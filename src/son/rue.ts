@@ -27,6 +27,8 @@ export class BruitsDeRue {
     if (evenement.nom === 'klaxon') this.klaxonner(evenement, oreille)
     else if (evenement.nom === 'agression') this.crier(evenement, oreille)
     else if (evenement.nom === 'vol') this.crier(evenement, oreille)
+    else if (evenement.nom === 'vitrine') this.briser(evenement, oreille)
+    else if (evenement.nom === 'alarme') this.sonner(evenement, oreille)
     else if (evenement.nom === 'miaou') this.miauler(evenement, oreille)
     else if (evenement.nom === 'attrapé') this.attraper()
     else if (evenement.nom === 'secouru') this.remercier()
@@ -55,6 +57,22 @@ export class BruitsDeRue {
       atelier.note({ de: 880, vers: 520, duree: duree * 0.7, force, retard: retard + duree * 0.35, onde: 'triangle' })
       atelier.souffle({ de: 1500, vers: 1000, duree, force: force * 1.6, retard, finesse: 3, cote })
     }
+  }
+
+  /** Une vitre tombe en morceaux : un choc sec, puis des éclats qui tintent. */
+  private briser({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+    const { atelier } = this.son
+    if (!atelier) return
+    const [loin, cote] = placer(x, z, oreille)
+    const force = 0.08 + 0.22 * palier(70, 8, loin)
+    atelier.souffle({ de: 5200, vers: 2600, duree: 0.34, force: force * 1.5, cote })
+    ;[3100, 4200, 2700, 3700, 4900].forEach((de, n) => atelier.note({ de, duree: 0.09, force: force * 0.3, retard: 0.06 + n * 0.07, onde: 'triangle' }))
+  }
+
+  /** L'alarme d'une boutique : deux tons, qu'on entend de plus en plus fort en approchant. */
+  private sonner({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+    const force = 0.012 + 0.05 * palier(75, 6, placer(x, z, oreille)[0])
+    ;[988, 740].forEach((de, n) => this.son.atelier?.note({ de, duree: 0.42, force, retard: n * 0.5, onde: 'square' }))
   }
 
   /** Une plainte qui monte, puis retombe. */
