@@ -118,9 +118,14 @@ export interface Place {
   cap: number
 }
 
+/** Ce qu'un ennemi a dans la main. */
+export type Arme = 'poings' | 'poing américain' | 'couteau' | 'batte' | 'tuyau'
+
 /** Un adversaire à sa place. Ceux d'un même groupe se battent ensemble. */
 export interface Mannequin extends Place {
   groupe?: number
+  /** Quelqu'un de la bande, avec cette arme. Sans rien, c'est un mannequin d'encre. */
+  arme?: Arme
   /** Il n'est nulle part, sauf quand un événement le fait surgir quelque part. */
   surgit?: true
 }

@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import type { Mannequin, Placement } from '../simulation/adversaires/mannequin'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { CorpsDeMannequin } from './mannequin'
-import type { Moule } from './moule'
 import type { Loge } from './loge'
 
 /** Ses deux moitiés s'écartent vite, puis ralentissent, à cette vivacité. */
@@ -20,15 +19,14 @@ export function autourDuMilieu({ position, quaternion, scale }: THREE.Object3D):
 
 /** Un mannequin en deux morceaux, coupé net ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
 export class Moities {
-  private readonly double: CorpsDeMannequin
   readonly montrer: (visible: boolean) => void
   /** Le plan de la coupe à l'instant où elle est faite : par où elle passe, depuis ses pieds. */
   private readonly ou = new THREE.Vector3()
   private avant = Infinity
   private autre: CorpsDeMannequin | null = null
 
-  constructor(loge: Loge, moule: Moule) {
-    this.double = new CorpsDeMannequin(moule)
+  /** `double` : un corps tout pareil à celui qu'elle ouvrira. */
+  constructor(loge: Loge, private readonly double: CorpsDeMannequin) {
     this.double.place.rotation.order = 'YXZ'
     this.montrer = loge.habiter(this.double)
     this.montrer(false)
@@ -82,6 +80,7 @@ export class Moities {
   private dedoubler(perso: CorpsDeMannequin): void {
     this.autre = perso
     this.double.copier(perso)
+    this.double.place.scale.copy(perso.place.scale)
     const { uVide, uCoule } = this.double.uniformes
     uVide.value = perso.uniformes.uVide.value
     uCoule.value = perso.uniformes.uCoule.value

@@ -1,4 +1,5 @@
 """Construit les PNJ : toutes leurs pièces, à mélanger dans le jeu, posées sur le squelette commun, et les animations qu'ils partagent.
+Les ennemis se construisent avec les mêmes outils : voir `ennemis/construire_ennemis.py`.
 
 Usage : python construire_pnj.py DOSSIER_DE_SORTIE     (mêmes modules que construire_perso.py)
 Puis : npm run alleger-perso -- DOSSIER_DE_SORTIE/pnj.glb src/pnj/pnj.glb
@@ -17,7 +18,7 @@ import animations  # noqa: E402
 import construire_perso as commun  # noqa: E402
 from outils import degre  # noqa: E402
 
-MATIERES = ("Peau PeauOmbre TraitPeau Cheveux TraitCheveux Haut HautOmbre Dessous Bas BasOmbre Collant Chaussure Semelle Accent Cuir Metal Monture Verre Ecran Iris IrisFonce Trait Blanc Masque").split()
+MATIERES = ("Peau PeauOmbre TraitPeau Cheveux TraitCheveux Haut HautOmbre Dessous Bas BasOmbre Collant Chaussure Semelle Accent Cuir Metal Monture Verre Ecran Iris IrisFonce Trait Blanc Masque Crete Marque Tatouage Acier Lame Bois Ruban Laiton Maillot Rase").split()
 PIECES = []
 
 
@@ -42,6 +43,8 @@ def poids(groupe, p, anciens):
         return commun.deux_cotes(p, lambda c: commun.chaine(p, [f"epaule.{c}", f"bras.{c}", f"avantbras.{c}", f"main.{c}"], [30, 26, 12]), np.zeros(len(p)))
     if groupe == "main":
         return {"main.G": cote, "main.D": 1 - cote}
+    if groupe == "phalanges":
+        return {"doigts.G": cote, "doigts.D": 1 - cote}
     if groupe == "jambes_droites":
         # Le même pantalon que celui du premier, sans la toile qui bouffe quand il court.
         return commun.deux_cotes(p, lambda c: droites(p, c), 26 * degre(y, 684, 655))
@@ -81,9 +84,13 @@ def corps_anime():
     return animations.Corps({k: (p, v(a), v(b)) for k, (p, a, b) in commun.OS.items()}, np.concatenate(pts), {k: q for k, q in poids_.items() if q.any()})
 
 
-def construire(sortie):
-    for module in ("visages", "coiffures", "habits"):
-        import_module(module).tout(piece)
+def construire(sortie, nom="pnj", modules=("visages", "coiffures", "habits"), gestes="animations_pnj", etoffe=lambda formes, matiere: matiere):
+    """`etoffe` : la matière de chaque pièce, selon le nom qu'elle porte dans le jeu. Rien, si elle ne sert pas."""
+    def choisir(nom, p, matiere, poids, formes="", **reglages):
+        if voulue := etoffe(formes, matiere):
+            piece(nom, p, voulue, poids, formes, **reglages)
+    for module in modules:
+        import_module(module).tout(choisir)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = animations.IPS
     # Leurs vraies couleurs sont dans le jeu. Ici, il suffit qu'elles soient toutes différentes : deux matières égales seraient fondues en une.
@@ -103,13 +110,13 @@ def construire(sortie):
         total += n
         print(f"{o.name:30s} {n:6d}  {o['formes']}")
     print("TOTAL", total, "PIECES", len(obs))
-    clips = import_module("animations_pnj").clips() if (ICI / "animations_pnj.py").exists() and not os.environ.get("SANS_CLIPS") else {}
+    clips = {} if os.environ.get("SANS_CLIPS") else import_module(gestes).clips()
     if clips:
         commun.animer(arm, corps_anime(), clips, ())
     else:
         arm["animations"] = json.dumps({})
     sortie.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(sortie / "pnj.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True,
+    bpy.ops.export_scene.gltf(filepath=str(sortie / f"{nom}.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True,
                               export_animations=bool(clips), export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)
 
 

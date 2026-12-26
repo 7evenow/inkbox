@@ -1,4 +1,5 @@
 import type { Mannequin as Place } from '../../ville/elements'
+import { Bandes } from '../ennemis/bandes'
 import type { Jeu } from '../jeu'
 import type { Effet } from './effets'
 import { Mannequin } from './mannequin'
@@ -21,22 +22,27 @@ const DISPARU = 2
 export class Adversaires {
   readonly mannequins: readonly Mannequin[]
   readonly menace = new Menace()
+  /** Ceux qui ont une arme vivent en bandes. */
+  readonly bandes: Bandes
   /** Ceux qui bougent à ce pas : les autres attendent, trop loin de lui. */
   private eveilles: Mannequin[] = []
 
   constructor(places: readonly Place[] = []) {
     this.mannequins = places.map((place) => new Mannequin(place))
+    this.bandes = new Bandes(this.mannequins)
   }
 
   /** Chacun est à sa place, comme neuf, et personne n'est en colère. */
   revenir(): void {
     this.menace.revenir()
     for (const mannequin of this.mannequins) mannequin.revenir()
+    this.bandes.revenir()
   }
 
   /** Chacun avance d'un pas, là où le dernier coup l'a envoyé. */
   bouger(jeu: Jeu, dt: number): void {
     this.eveilles = []
+    this.bandes.avancer(jeu, dt)
     for (const mannequin of this.mannequins) {
       const { x: chezLuiX, z: chezLuiZ, groupe, surgit } = mannequin.depart
       // Il n'est pas là : rien à calculer.
@@ -45,7 +51,7 @@ export class Adversaires {
         continue
       }
       const seul = groupe === undefined
-      const parti = !surgit && (seul || Math.hypot(jeu.corps.x - chezLuiX, jeu.corps.z - chezLuiZ) > PARTI)
+      const parti = !surgit && (seul || Math.hypot(jeu.corps.x - chezLuiX, jeu.corps.z - chezLuiZ) > PARTI) && !this.bandes.sorti(jeu, mannequin)
       if (parti && !seul) {
         mannequin.rentrer()
         // Il est loin d'eux, et rien ne leur arrive : ils attendent sans rien calculer.

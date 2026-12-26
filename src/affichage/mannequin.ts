@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Apparence, Moule, Piece } from './moule'
 import DEFAIT from './nuanceurs/defait.glsl?raw'
+import COULEUR_D_ENNEMI from './nuanceurs/ennemi.frag.glsl?raw'
 import FILETS from './nuanceurs/filets.glsl?raw'
 import COULEUR from './nuanceurs/mannequin.frag.glsl?raw'
 import SOMMETS from './nuanceurs/mannequin.vert.glsl?raw'
@@ -12,6 +13,7 @@ export const MANNEQUIN: Apparence = {
   teintes: { Noir: { clair: [22, 18, 29], ombre: [5, 4, 8] }, Blanc: { clair: [255, 255, 255], ombre: [255, 255, 255] } },
 }
 
+/** Un mannequin d'encre, ou quelqu'un qui se défait et se coupe comme lui. */
 const LES_SIENS: Nuanceurs = {
   sommets: [SOMMETS],
   aplats: [FILETS, DEFAIT, COULEUR],
@@ -36,7 +38,7 @@ const CASE = 0.035
 
 /** Le corps d'un mannequin d'encre. */
 export class CorpsDeMannequin extends Perso {
-  override readonly nuanceurs = LES_SIENS
+  override readonly nuanceurs: Nuanceurs = LES_SIENS
   override readonly uniformes = encre()
   /** Le même corps en bien moins de triangles, pour ceux qu'on voit de loin. */
   readonly legers: THREE.BufferGeometry
@@ -62,12 +64,41 @@ export class CorpsDeMannequin extends Perso {
   }
 }
 
-/** Les triangles déjà allégés de chaque pièce : tous les mannequins ont les mêmes. */
-const ALLEGES = new WeakMap<Piece, Uint32Array>()
+const [LONG, PLAT] = [new THREE.Vector3(), new THREE.Vector3()]
+const [VERS, BRAS, BRAS_INVERSE] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()]
+
+/** Quelqu'un de la bande : le même corps, avec ses vraies couleurs. Seul ce qu'il a dans le ventre est en encre. */
+export class CorpsDEnnemi extends CorpsDeMannequin {
+  override readonly nuanceurs: Nuanceurs = { ...LES_SIENS, aplats: [FILETS, DEFAIT, COULEUR_D_ENNEMI], motifs: { defines: { MOTIF: 1 } } }
+
+  /** Par terre, sa main lâche prise : ce qu'elle tient, dans la direction `long`, retombe à plat. `part` : de 0, comme son geste la place, à 1. */
+  coucherLaMain(long: THREE.Vector3, part: number): void {
+    const main = this.os('mainD')
+    const n = this.squelette.bones.indexOf(main as THREE.Bone)
+    LONG.copy(long).transformDirection(this.squelette.boneInverses[n]!).transformDirection(main.matrixWorld)
+    PLAT.set(LONG.x, 0, LONG.z)
+    if (PLAT.lengthSq() < 1e-4) PLAT.set(1, 0, 0)
+    VERS.setFromUnitVectors(LONG, PLAT.normalize())
+    main.parent!.getWorldQuaternion(BRAS)
+    // Le même tour, vu depuis son bras.
+    VERS.premultiply(BRAS_INVERSE.copy(BRAS).invert()).multiply(BRAS).multiply(main.quaternion)
+    main.quaternion.slerp(VERS, part)
+    main.updateMatrixWorld(true)
+  }
+
+  /** Où est dans la ville un point tenu dans sa main droite : `la` est sa place quand son bras pend, au repos. */
+  tenuEn(la: THREE.Vector3, sortie: THREE.Vector3): THREE.Vector3 {
+    const n = this.squelette.bones.findIndex(({ name }) => name === 'mainD')
+    return sortie.copy(la).applyMatrix4(this.squelette.boneInverses[n]!).applyMatrix4(this.squelette.bones[n]!.matrixWorld)
+  }
+}
+
+/** Les triangles déjà allégés de chaque pièce : ceux qui portent la même se la partagent. */
+const ALLEGES = new WeakMap<Uint32Array, Uint32Array>()
 
 /** Réunit les sommets d'une pièce qui sont dans la même case, et oublie les triangles qui n'ont plus de surface. */
 function alleger(piece: Piece, sommets: THREE.BufferGeometry): Uint32Array {
-  const deja = ALLEGES.get(piece)
+  const deja = ALLEGES.get(piece.triangles)
   if (deja) return deja
   const position = sommets.getAttribute('position')
   const cases = new Map<string, number>()
@@ -82,6 +113,6 @@ function alleger(piece: Piece, sommets: THREE.BufferGeometry): Uint32Array {
     if (a !== b && b !== c && c !== a) triangles.push(a, b, c)
   }
   const allege = Uint32Array.from(triangles)
-  ALLEGES.set(piece, allege)
+  ALLEGES.set(piece.triangles, allege)
   return allege
 }

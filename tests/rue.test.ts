@@ -151,25 +151,47 @@ describe('une agression', () => {
     attendre(robot, 70, () => expect(rue.agression.victime).toBeNull())
   })
 
-  it('éclate autour d’un passant, à distance de lui, et les autres s’enfuient', () => {
-    const { robot, rue, eux } = eclater()
+  /** Ils l'ont rejoint, et le tiennent. */
+  function attraper(): ReturnType<typeof eclater> {
+    const scene = eclater()
+    const victime = scene.rue.agression.victime!
+    for (let i = 0; i < 16 / PAS && !scene.rue.agression.tenue; i++) {
+      scene.robot.pas()
+      if (!scene.rue.agression.tenue) expect(victime.etat).not.toBe('tenu')
+    }
+    expect(scene.rue.agression.tenue).toBe(true)
+    return scene
+  }
+
+  it('ils arrivent de là où il ne les voit pas, en marchant, et personne ne se doute de rien', () => {
+    const { robot, eux } = eclater()
+    for (const { x, z } of eux) expect(Math.hypot(x - robot.jeu.corps.x, z - robot.jeu.corps.z)).toBeGreaterThan(8)
+    expect(robot.jeu.relever().some(({ nom }) => nom === 'agression')).toBe(false)
+  })
+
+  it('l’un d’eux attrape un passant par le col, les autres l’entourent, et tout le monde s’enfuit', () => {
+    const { robot, rue, eux } = attraper()
     const victime = rue.agression.victime!
     expect(robot.jeu.relever().some(({ nom }) => nom === 'agression')).toBe(true)
-    expect(Math.hypot(victime.x - robot.jeu.corps.x, victime.z - robot.jeu.corps.z)).toBeGreaterThan(10)
-    attendre(robot, 2)
-    expect(eux.map(({ etat }) => etat)).toEqual(['garde', 'garde', 'garde'])
+    attendre(robot, 3)
+    expect(victime.etat).toBe('tenu')
+    const chefs = eux.filter(({ humeur }) => humeur === 'empoigne')
+    expect(chefs).toHaveLength(1)
+    // Juste à la distance où leurs gestes vont ensemble, et face à face.
+    expect(Math.hypot(chefs[0]!.x - victime.x, chefs[0]!.z - victime.z)).toBeCloseTo(0.74, 1)
+    expect(Math.cos(chefs[0]!.cap - victime.cap)).toBeLessThan(-0.95)
     for (const { x, z } of eux) expect(Math.hypot(x - victime.x, z - victime.z)).toBeLessThan(2.6)
-    expect(victime.etat).toBe('tremble')
     for (const passant of rue.passants.tous) if (passant !== victime && Math.hypot(passant.x - victime.x, passant.z - victime.z) < 10) expect(passant.etat).toBe('fuit')
   })
 
   it('il s’approche : ils se retournent contre lui. Battus, le passant le remercie, puis repart', () => {
-    const { robot, rue, eux } = eclater()
+    const { robot, rue, eux } = attraper()
     const victime = rue.agression.victime!
     attendre(robot, 1)
     robot.jeu.corps.placer(victime.x + Math.sin(victime.cap) * 4, 0.2, victime.z + Math.cos(victime.cap) * 4, 0)
     attendre(robot, 0.2)
     expect(rue.agression.engagee).toBe(true)
+    expect(victime.etat).toBe('tremble')
     expect(robot.jeu.adversaires.menace.enColere).toBe(true)
     robot.jeu.relever()
     for (const lui of eux) lui.recevoir({ genre: 'eclate' } as never, 1, 0, 0, 0)
@@ -183,15 +205,17 @@ describe('une agression', () => {
     expect(eux.every(({ etat }) => etat === 'défait')).toBe(true)
   })
 
-  it('s’il ne vient pas, ou s’il recommence, tout le monde disparaît', () => {
-    const { robot, rue, eux } = eclater()
+  it('s’il ne vient pas, ils finissent par s’en aller ; et s’il recommence, tout le monde disparaît', () => {
+    const { robot, rue, eux } = attraper()
     attendre(robot, 61)
+    expect(eux.every(({ fuit, fini }) => fuit || fini)).toBe(true)
+    attendre(robot, 25)
     expect(rue.agression.victime).toBeNull()
-    expect(eux.every(({ etat }) => etat === 'défait')).toBe(true)
-    const suite = eclater()
+    expect(eux.every(({ absent }) => absent)).toBe(true)
+    const suite = attraper()
     suite.robot.jeu.revenir()
     expect(suite.rue.agression.victime).toBeNull()
-    expect(suite.eux.every(({ etat }) => etat === 'défait')).toBe(true)
+    expect(suite.eux.every(({ absent }) => absent)).toBe(true)
   })
 })
 

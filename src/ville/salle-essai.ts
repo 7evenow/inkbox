@@ -4,7 +4,7 @@ import { boucle } from './boucle'
 import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cloture, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
-import { AGRESSEURS, dansLeGrandQuartier, DEPART as DEPART_DU_GRAND_QUARTIER, grandQuartier, LIGNE, NUIT, PASSAGE } from './grand-quartier'
+import { dansLeGrandQuartier, DEPART as DEPART_DU_GRAND_QUARTIER, grandQuartier, LIGNE, NUIT, PASSAGE } from './grand-quartier'
 import { DEPART as DEPART_DU_QUARTIER, dansLeQuartier, ENTREE, quartier } from './quartier'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
 
@@ -217,7 +217,7 @@ export function salleEssai(): Ville {
       { ...DEPART_DU_QUARTIER, zone: { x: [-DEMI_X - 1, Infinity], z: [AVANT + 0.5, Infinity] } },
       { ...DEPART_DU_GRAND_QUARTIER, zone: NUIT },
     ],
-    mannequins: [...MANNEQUINS, ...combats.mannequins, ...AGRESSEURS],
+    mannequins: [...MANNEQUINS, ...combats.mannequins, ...ville.mannequins],
     reprises: terrains.flatMap(({ reprises }) => reprises),
     nuit: NUIT,
     lampes: ville.lampes,

@@ -1,9 +1,10 @@
+import { type Groupe, membres } from './bandes'
 import type { Element, Mannequin, Peinture, Place, Reprise } from './elements'
 import { bloc, boite, climatiseur, cloture, fleche, gouttiere, immeuble, mot, type Partie, pente, poteau, reservoir } from './formes'
 import { RUE } from './toits'
 
 /**
- * Le quartier : derrière la fresque, des rues, une place et des toits, tenus par des groupes d'adversaires.
+ * Le quartier : derrière la fresque, des rues, une place et des toits, tenus par des bandes.
  * Il sert à juger les combats selon le nombre, et le chemin de l'un à l'autre : au sol, par les toits, ou au fouet.
  *
  * On y entre par la gauche du mur du fond. Le nombre peint au sol est celui du groupe.
@@ -34,16 +35,6 @@ export const ENTREPOT: Pate = { x: [-33, -10], z: [117, 130], haut: 9.6 }
 export const GARAGE: Pate = { x: [-4, 14], z: [118, 129], haut: 4.4 }
 const PATES = [GUET, BAS, HAUT, RAMPE, PASSAGE, ENTREPOT, GARAGE]
 
-/** Un groupe : où il se tient, combien ils sont, sur combien de mètres ils s'étalent, et vers où ils regardent, en degrés. */
-interface Groupe {
-  x: number
-  y: number
-  z: number
-  nombre: number
-  large: number
-  cap: number
-}
-
 const sur = ({ x, z, haut }: Pate, dx = 0, dz = 0) => ({ x: milieu(x) + dx, y: haut, z: milieu(z) + dz })
 
 /** Du plus petit au plus grand. */
@@ -56,16 +47,6 @@ export const GROUPES: readonly Groupe[] = [
   { x: -3, y: 0, z: 99, nombre: 6, large: 3.6, cap: 30 },
   { x: 6, y: 0, z: 139, nombre: 8, large: 4.6, cap: 180 },
 ]
-
-/** Ceux d'un groupe forment un cercle un peu bousculé. À partir de six, l'un d'eux est au milieu. */
-function membres({ x, y, z, nombre, large, cap }: Groupe, groupe: number): Mannequin[] {
-  const autour = nombre >= 6 ? nombre - 1 : nombre
-  return Array.from({ length: nombre }, (_, n) => {
-    const angle = ((n + groupe * 0.37) / autour) * 2 * Math.PI
-    const loin = n < autour ? large * (n % 2 ? 0.88 : 1.1) : 0
-    return { x: x + Math.sin(angle) * loin, y, z: z + Math.cos(angle) * loin, cap: cap + ((n * 47) % 50) - 25, groupe }
-  })
-}
 
 /** Rien d'autre ne doit pousser ici. */
 export function dansLeQuartier(x: number, z: number): boolean {

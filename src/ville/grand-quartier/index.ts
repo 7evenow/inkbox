@@ -1,4 +1,5 @@
 import { hasard } from '../../commun/maths'
+import { bandes } from './bandes'
 import type { Element, Lampe, Mannequin, Reprise, Rues } from '../elements'
 import { boite, cloture, type Partie } from '../formes'
 import { assembler, enseigne, type Facade, lampadaire, type Morceau, morceau } from '../rue'
@@ -85,8 +86,8 @@ function pont(): Morceau {
   )
 }
 
-/** Ceux qui s'en prennent parfois à un passant. Leur groupe n'est à personne d'autre. */
-export const AGRESSEURS: Mannequin[] = [0, 1, 2].map(() => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 100, surgit: true }))
+/** Ceux qui s'en prennent parfois à un passant : le premier l'attrape. Leur groupe n'est à personne d'autre. */
+const AGRESSEURS: Mannequin[] = (['couteau', 'batte', 'poing américain'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 100, surgit: true, arme }))
 
 /** Là où R le ramène quand il est dans le quartier. */
 export const DEPART = { x: ORIGINE.x - 5, y: TROTTOIR, z: ORIGINE.z, cap: -90 }
@@ -103,12 +104,13 @@ const reprises = (): Reprise[] => [
 /** Assez de monde autour de lui pour que ça vive, assez peu pour que l'image reste fluide. */
 const [VOITURES, PASSANTS] = [11, 20]
 
-export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]; rues: Rues } {
+export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]; rues: Rues; mannequins: Mannequin[] } {
   const ville = assembler(morceau({ elements: [...sol(), ...contour(), ...alentours()] }), ...chaussees(), ...immeubles(), lieux(), ...metro(), pont())
   const tirage = hasard(17)
   return {
     ...ville,
     reprises: reprises(),
+    mannequins: [...bandes(), ...AGRESSEURS],
     rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8) },
   }
 }

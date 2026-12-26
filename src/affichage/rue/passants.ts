@@ -10,6 +10,7 @@ import type { Moule } from '../moule'
 import { Perso } from '../perso'
 import type { Vue } from '../vue'
 import { habiller, habillerLeVoleur } from '../../pnj/garde-robe'
+import { TENU } from '../../ennemis/gestes'
 import { DEMARCHES, FUITE, gestesDe, type Manie, REACTIONS } from '../../pnj/gestes'
 import { carrosser } from './voitures'
 
@@ -50,7 +51,7 @@ export class Passants {
       const perso = new Perso(moule.composer(pieces, teintes))
       perso.etendue.radius = AMPLE
       perso.place.scale.setScalar(taille)
-      const animations = new Animations(perso, gestesDe(manie), {})
+      const animations = new Animations(perso, [...gestesDe(manie), TENU.cogne, TENU.menace], {})
       for (const nom of [manie, DEMARCHES[manie]]) animations.piste(nom).place = (n * 0.37) % 1
       // Il faut une main libre pour tenir un parapluie.
       const parapluie = n % 3 || voleur ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
@@ -85,12 +86,14 @@ export class Passants {
       piste.boucler((dt * vitesse) / infos[nom]!.vitesse)
     }
     // Ce qui lui arrive l'emporte sur sa manie.
-    const reaction = REACTIONS[passant.etat]
+    const tenu = passant.etat === 'tenu'
+    const reaction = tenu ? TENU[passant.prise.cogne ? 'cogne' : 'menace'] : REACTIONS[passant.etat]
     const immobile = Math.max(0, 1 - marche - court)
     const geste = animations.piste(reaction ?? manie)
     geste.but = immobile
     if (reaction && corps.etat !== passant.etat) geste.place = 0
-    if (!reaction || infos[reaction]!.boucle) geste.boucler(dt)
+    if (tenu) geste.place = passant.prise.place
+    else if (!reaction || infos[reaction]!.boucle) geste.boucler(dt)
     else geste.place = Math.min(1, geste.place + dt / geste.duree)
     corps.etat = passant.etat
     animations.poser(FONDU, dt)

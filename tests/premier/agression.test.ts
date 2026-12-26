@@ -14,7 +14,8 @@ it('en frappant sans réfléchir, il bat les agresseurs, et le passant le remerc
     if (rue.agression.commencer(jeu, rue.passants)) rue.hasards.enCours = rue.agression
   }
   const victime = rue.agression.victime!
-  jeu.corps.placer(victime.x + Math.sin(victime.cap) * 3, 0.2, victime.z + Math.cos(victime.cap) * 3, 0)
+  for (let i = 0; i < 16 / PAS && !rue.agression.tenue; i++) robot.pas()
+  jeu.corps.placer(victime.x - Math.sin(victime.cap) * 3, 0.2, victime.z - Math.cos(victime.cap) * 3, 0)
   let secouru = false
   for (let i = 0; i < 60 / PAS && !secouru; i++) {
     const proche = jeu.adversaires.menace.plusProche(jeu)
