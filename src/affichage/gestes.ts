@@ -143,7 +143,7 @@ export class Gestes {
   }
 
   /** Il entre en jeu, peut-être en pleine course : l'élan qu'il a déjà n'est pas un à-coup, et ne le penche pas. */
-  entrer({ cap, vx, vz }: Vue): void {
+  entrer({ cap, vx, vz }: Pick<Vue, 'cap' | 'vx' | 'vz'>): void {
     this.avantCap = cap
     this.avantVx = vx
     this.avantVz = vz
@@ -191,7 +191,7 @@ export class Gestes {
       case 'retour':
         this.tasse = 0.16
         this.vitesseTasse = 0
-        this.entrer(vue)
+        this.entrer({ cap: vue.cap, vx: 0, vz: 0 })
     }
   }
 

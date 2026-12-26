@@ -166,7 +166,7 @@ function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noi
     const nom = String(userData.meme ?? name)
     if (!vues.includes(nom)) vues.push(nom)
     const rang = vues.indexOf(nom) + 1
-    if (rang > 255) throw new Error('Trop de pièces')
+    if (rang > 127) throw new Error('Trop de pièces')
     // Les cheveux forment une seule masse, à part des sourcils.
     const cheveux = teinte.trait === 'cheveux'
     matiere.fill(matieres.indexOf(nomMatiere), debut, debut + p.count)
