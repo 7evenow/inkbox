@@ -1,4 +1,5 @@
 import { type Brin, Brins } from './brins'
+import { Coudes } from './coudes'
 import type { Perso } from './perso'
 
 /** Le bas de sa veste, devant puis dans le dos : chacun s'écarte d'elle de son côté, et ne lui rentre jamais dedans. */
@@ -12,6 +13,7 @@ const VESTE: readonly Brin[] = (['devant', 'dos'] as const).map((ou) => ({
   pese: 6,
   flotte: 0,
   dehors: [0, 0, ou === 'devant' ? 1 : -1],
+  glisse: 0.16,
 }))
 /** Ce qu'elle a de souple des deux côtés. `dehors` : vu du côté gauche. */
 const PAIRES: readonly Brin[] = [
@@ -25,15 +27,33 @@ const PAIRES: readonly Brin[] = [
   { os: [['lien', 0.8]], dernier: 0.065, ressort: 150, mollit: 1, calme: 4.5, air: 1.5, pese: 9, flotte: 0, dehors: [0, 0, 1] },
 ]
 
-/** Fait vivre ce qui est souple sur le deuxième perso. À créer tant qu'il est au repos. */
-export function souplesse(perso: Perso): Brins {
-  const paires = (['G', 'D'] as const).flatMap((cote) =>
-    PAIRES.map((brin): Brin => {
-      const os = brin.os.map(([nom, plie]) => [nom + cote, plie] as const)
-      if (!brin.dehors) return { ...brin, os }
-      const [x, y, z] = brin.dehors
-      return { ...brin, os, dehors: [cote === 'G' ? x : -x, y, z] }
-    }),
-  )
-  return new Brins(perso, [...VESTE, ...paires])
+/** Fait vivre sur elle ce que le premier perso n'a pas : ses étoffes et ses mèches, et des coudes qui n'entrent pas dans sa veste. */
+export class Souplesse {
+  private readonly coudes: Coudes
+  private readonly brins: Brins
+
+  /** À créer tant qu'elle est au repos. */
+  constructor(perso: Perso) {
+    this.coudes = new Coudes(perso)
+    const paires = (['G', 'D'] as const).flatMap((cote) =>
+      PAIRES.map((brin): Brin => {
+        const os = brin.os.map(([nom, plie]) => [nom + cote, plie] as const)
+        if (!brin.dehors) return { ...brin, os }
+        const [x, y, z] = brin.dehors
+        return { ...brin, os, dehors: [cote === 'G' ? x : -x, y, z] }
+      }),
+    )
+    this.brins = new Brins(perso, [...VESTE, ...paires])
+  }
+
+  /** À appeler une fois sa pose choisie. */
+  avancer(dt: number): void {
+    this.coudes.ecarter()
+    this.brins.avancer(dt)
+  }
+
+  /** Elle n'est plus là, ou elle prend la pose de son dessin. */
+  oublier(): void {
+    this.brins.oublier()
+  }
 }

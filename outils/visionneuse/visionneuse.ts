@@ -1,10 +1,9 @@
 import './visionneuse.css'
 import * as THREE from 'three'
 import { borner } from '../../src/commun/maths'
-import type { Brins } from '../../src/affichage/brins'
 import { Perso, type Qui } from '../../src/affichage/perso'
 import { Rendu } from '../../src/affichage/rendu'
-import { souplesse } from '../../src/affichage/souplesse'
+import { Souplesse } from '../../src/affichage/souplesse'
 import { reglagesDeDepart } from '../../src/reglages'
 import type { Ville } from '../../src/ville/elements'
 
@@ -63,7 +62,7 @@ class Loge {
   private readonly mixeur: THREE.AnimationMixer
   private action: THREE.AnimationAction | null = null
   /** Ce qui ballotte quand il bouge. */
-  private readonly souple: Brins | null
+  private readonly souple: Souplesse | null
 
   constructor(
     readonly cadre: HTMLElement,
@@ -72,7 +71,7 @@ class Loge {
     private readonly rendu: Rendu,
   ) {
     this.mixeur = new THREE.AnimationMixer(perso.modele)
-    this.souple = perso.tenue.qui === 'deuxieme' ? souplesse(perso) : null
+    this.souple = perso.tenue.qui === 'deuxieme' ? new Souplesse(perso) : null
   }
 
   static async ouvrir(cadre: HTMLElement): Promise<Loge> {

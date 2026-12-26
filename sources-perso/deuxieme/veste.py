@@ -63,7 +63,7 @@ def suit_le_bras(p, trou):
     """De combien le corps de la veste suit le bras, autour du trou. Sous l'aisselle, bien plus bas qu'ailleurs : quand le bras se lève, le tissu monte avec lui et se tend."""
     a, y = p.T
     autour = .35 * degre([trou.distance(Point(q)) for q in p * (CARRE, 1)], 30, 0)
-    return np.maximum(autour, .8 * degre(y, 408, 334) * degre(np.abs(a + 8), 66, 20))
+    return np.maximum(autour, .5 * degre(y, 412, 334) * degre(np.abs(a + 8), 66, 20))
 
 
 def veste():

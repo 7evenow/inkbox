@@ -151,7 +151,7 @@ function plier({ epaule: osEpaule, coude: osCoude, poignet, creux }: Bras, but: 
 }
 
 /** Ajoute à un os une rotation donnée dans la ville, puis remet à jour tout ce qu'il porte. */
-function tourner(os: THREE.Object3D, rotation: THREE.Quaternion): void {
+export function tourner(os: THREE.Object3D, rotation: THREE.Quaternion): void {
   parent.setFromRotationMatrix(matrice.extractRotation(os.parent!.matrixWorld))
   resultat.copy(rotation).multiply(parent).multiply(os.quaternion)
   os.quaternion.copy(parent.invert().multiply(resultat)).normalize()

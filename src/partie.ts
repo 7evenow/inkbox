@@ -1,4 +1,3 @@
-import type { Brins } from './affichage/brins'
 import { Camera } from './affichage/camera'
 import { CordeDEncre } from './affichage/corde'
 import { EffetDesCoups } from './affichage/coups'
@@ -22,7 +21,7 @@ import { RailDEncre } from './affichage/rail'
 import { Rendu } from './affichage/rendu'
 import { MiseEnScene } from './affichage/scenes'
 import { Signe } from './affichage/signe'
-import { souplesse } from './affichage/souplesse'
+import { Souplesse } from './affichage/souplesse'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { palier } from './commun/maths'
@@ -58,7 +57,7 @@ export class Partie {
   readonly signe: Signe
   readonly encreAuSol: EncreAuSol
   readonly possession: Possession
-  private readonly souplesse: Brins
+  private readonly souplesse: Souplesse
   readonly mannequins: Mannequins
   readonly metamorphose: Metamorphose
   readonly grace = new CoupDeGrace()
@@ -98,7 +97,7 @@ export class Partie {
     this.signe = new Signe(this.rendu, perso)
     this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
     this.possession = new Possession(perso, this.gouttes)
-    this.souplesse = souplesse(perso)
+    this.souplesse = new Souplesse(perso)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */

@@ -23,6 +23,8 @@ export interface Brin {
   readonly boules?: readonly Boule[]
   /** Posé contre son corps, il ne peut s'en écarter que de ce côté : à droite, en haut, devant. */
   readonly dehors?: readonly [number, number, number]
+  /** Et il ne glisse pas plus que ça à gauche ou à droite de ce côté-là, en radians. */
+  readonly glisse?: number
 }
 
 /** La vitesse où la prise de l'air ne grandit plus, en m/s, et le rythme de ce qui flotte. */
@@ -39,6 +41,7 @@ interface Os {
   readonly plie: number
   /** Le côté où il peut s'écarter, vu de l'os d'avant. */
   readonly dehors: THREE.Vector3 | null
+  readonly glisse: number
   /** Son bout : où il est, à quelle vitesse, et où il aurait dû être à l'image d'avant. */
   readonly bout: THREE.Vector3
   readonly elan: THREE.Vector3
@@ -73,6 +76,7 @@ export class Brins {
         long: chaine[n + 1]?.position.length() ?? brin.dernier,
         plie: brin.os[n]![1],
         dehors: brin.dehors ? vuDe(un.parent!, new THREE.Vector3(...brin.dehors)) : null,
+        glisse: brin.glisse ?? Infinity,
         bout: new THREE.Vector3(),
         elan: new THREE.Vector3(),
         but: new THREE.Vector3(),
@@ -136,7 +140,7 @@ export class Brins {
 }
 
 /** Un os ne s'allonge pas, ne plie pas trop et n'entre pas dans son corps. Il se tourne vers son bout, et le suivant part de là. */
-function tenir({ os, long, plie, dehors, bout }: Os, boules: Pret['boules']): void {
+function tenir({ os, long, plie, dehors, glisse, bout }: Os, boules: Pret['boules']): void {
   for (const { ou, rayon } of boules) {
     sens.subVectors(bout, ou)
     const loin = sens.length()
@@ -147,6 +151,9 @@ function tenir({ os, long, plie, dehors, bout }: Os, boules: Pret['boules']): vo
     cote.copy(dehors).applyQuaternion(tour)
     const rentre = droit.dot(cote) - sens.dot(cote)
     if (rentre > 0) sens.addScaledVector(cote, rentre).normalize()
+    cote.cross(droit).normalize()
+    const place = sens.dot(cote)
+    if (Math.abs(place) > glisse) sens.addScaledVector(cote, Math.sign(place) * glisse - place).normalize()
   }
   pli.setFromUnitVectors(droit, sens)
   const angle = 2 * Math.acos(Math.min(1, Math.abs(pli.w)))
