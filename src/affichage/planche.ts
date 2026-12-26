@@ -24,7 +24,7 @@ type Trace = (pinceau: CanvasRenderingContext2D, largeur: number, hauteur: numbe
 const ENCRES = ['#f00', '#0f0', '#00f'] as const
 
 /**
- * Tous les motifs peints du jeu, dans une seule image.
+ * Des motifs peints, dans une seule image. Chacun n'y est qu'une fois. Rend `null` quand il n'y a plus de place.
  * Chaque motif n'occupe qu'un des trois canaux de couleur : trois fois plus de place.
  */
 export class Planche {
@@ -41,7 +41,7 @@ export class Planche {
     this.pinceau.globalCompositeOperation = 'lighter'
   }
 
-  texte(texte: string): Case {
+  texte(texte: string): Case | null {
     return this.tracer(`texte ${texte}`, () => {
       this.pinceau.font = `${HAUTEUR_TEXTE}px ${POLICE}`
       const mesure = this.pinceau.measureText(texte)
@@ -57,12 +57,12 @@ export class Planche {
   }
 
   /** Un rectangle plein. */
-  trait(): Case {
+  trait(): Case | null {
     return this.tracer('trait', () => ({ largeur: 32, hauteur: 32, trace: (pinceau) => pinceau.fillRect(-4, -4, 40, 40) }))
   }
 
   /** Trois chevrons, pour dire « par ici ». */
-  fleche(): Case {
+  fleche(): Case | null {
     return this.tracer('fleche', () => ({
       largeur: 200,
       hauteur: 220,
@@ -78,15 +78,16 @@ export class Planche {
   }
 
   /** Une couche de la fresque « INKBOX ». */
-  fresque(couche: CoucheDeFresque): Case {
+  fresque(couche: CoucheDeFresque): Case | null {
     return this.tracer(`fresque ${couche}`, () => ({ ...TAILLE_FRESQUE, trace: (pinceau) => FRESQUE[couche](pinceau) }))
   }
 
-  private tracer(nom: string, preparer: () => { largeur: number; hauteur: number; trace: Trace }): Case {
+  private tracer(nom: string, preparer: () => { largeur: number; hauteur: number; trace: Trace }): Case | null {
     const deja = this.cases.get(nom)
     if (deja) return deja
     const { largeur, hauteur, trace } = preparer()
     const place = this.reserver(Math.ceil(largeur), Math.ceil(hauteur))
+    if (!place) return null
     const { pinceau } = this
     pinceau.save()
     pinceau.translate(place.x, place.y)
@@ -98,7 +99,7 @@ export class Planche {
   }
 
   /** Range les motifs ligne par ligne, dans le premier canal qui a de la place. */
-  private reserver(largeur: number, hauteur: number): Case {
+  private reserver(largeur: number, hauteur: number): Case | null {
     for (const [canal, rangee] of this.rangees.entries()) {
       let { x, y, hauteur: haute } = rangee
       if (x + largeur + MARGE > COTE) {
@@ -110,7 +111,24 @@ export class Planche {
       this.rangees[canal] = { x: x + largeur + MARGE * 2, y, hauteur: Math.max(haute, hauteur) }
       return { x, y, largeur, hauteur, canal: canal as Case['canal'] }
     }
-    throw new Error('La planche de motifs est pleine')
+    return null
+  }
+}
+
+/** Autant de planches qu'il en faut : une nouvelle commence quand un motif ne tient plus dans les autres. */
+export class Planches {
+  readonly toutes: Planche[] = []
+
+  poser(tracer: (planche: Planche) => Case | null): { planche: Planche; place: Case } {
+    for (const planche of this.toutes) {
+      const place = tracer(planche)
+      if (place) return { planche, place }
+    }
+    const planche = new Planche()
+    const place = tracer(planche)
+    if (!place) throw new Error('Ce motif est trop grand pour une planche')
+    this.toutes.push(planche)
+    return { planche, place }
   }
 }
 
