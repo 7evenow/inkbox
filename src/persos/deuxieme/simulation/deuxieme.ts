@@ -157,6 +157,7 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override garder(action: string, oui: boolean): void {
+    if (action === 'poings' || action === 'pieds') return this.combat.garder(action, oui)
     if (action !== 'charge') return
     this.gardes.charge = oui
     if (!oui) this.volNeuf = false

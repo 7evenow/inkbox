@@ -24,6 +24,7 @@ export const FICHES_DU_DEUXIEME = {
     fiches: {
       portee: fiche('Portée', 5.5, [2, 14, 0.5], 'm', 'Elle se jette sur quelqu’un à cette distance.'),
       elan: fiche('Vitesse de l’élan', 21, [8, 50, 1], 'm/s', 'Pour arriver sur lui. Plus bas : plus lourd.'),
+      lourd: fiche('Appui pour un coup lourd', 0.18, [0.08, 0.6, 0.01], 's', 'La touche gardée ce temps-là. Plus court, un appui rapide risque d’en donner un.'),
       arret: fiche('Arrêt sur le choc', 100, [0, 250, 5], '%', 'Tout s’arrête un instant quand un coup touche. Plus haut : plus lourd.'),
       secousse: fiche('Secousses', 100, [0, 200, 5], '%', 'De l’image, quand un coup touche.'),
       bond: fiche('Propulsion sur un ennemi : portée', 10, [0, 24, 0.5], 'm', 'S’il est devant toi. À 0 : elle vise toujours la ville.'),

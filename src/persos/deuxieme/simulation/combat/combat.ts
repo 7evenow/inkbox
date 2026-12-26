@@ -2,12 +2,13 @@ import { angleCourt } from '../../../../commun/maths'
 import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import type { Jeu } from '../jeu'
-import { type Attaque, type Coup, leCoup, LONGUEUR, SEMELLE } from './coups'
+import { type Attaque, type Coup, leCoup, LONGUEUR, LOURDS, SEMELLE } from './coups'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
 const PATIENCE = 0.24
 /** Le coup suivant continue l'enchaînement s'il vient avant ce temps, en secondes. */
 const ENCHAINE = 0.55
+const LIE = 0.05
 /** Elle n'atteint pas ceux qui sont plus haut, ou plus bas que ça, en mètres. */
 const [PLUS_HAUT, PLUS_BAS] = [1.6, 4]
 /** Un radian d'écart avec là où il pousse compte autant que ces mètres-là. */
@@ -28,8 +29,13 @@ export interface Frappe {
   dz: number
   /** Où en est son geste, de 0 à 1, et le temps qu'il met à toucher, en secondes. */
   place: number
+  readonly debut: number
   approche: number
   touche: boolean
+  /** Combien de ses explosions sont parties. */
+  explosions: number
+  /** Quand elle lui tourne autour : d'où elle est partie, en radians autour de lui, et à quelle distance. */
+  readonly tour: { readonly angle: number; readonly loin: number }
   /** Le temps que tout reste arrêté sur le choc, en secondes. */
   arret: number
 }
@@ -40,6 +46,9 @@ export class Combat {
   /** L'attaque demandée, et le temps pendant lequel elle compte encore. */
   attaque: Attaque = 'poings'
   demande = 0
+  /** Depuis combien de temps cette touche est gardée, en secondes. Null : elle est lâchée, ou a déjà servi à un coup lourd. */
+  tenu: number | null = null
+  private neuf = false
   /** Le prochain coup part de la gauche. */
   aGauche = false
   /** Le rang du prochain coup dans l'enchaînement, et lequel. */
@@ -52,11 +61,32 @@ export class Combat {
   demander(attaque: Attaque): void {
     this.attaque = attaque
     this.demande = PATIENCE
+    this.tenu = null
+    this.neuf = true
+  }
+
+  /** À chaque image : la touche est encore enfoncée, ou ne l'est plus. */
+  garder(attaque: Attaque, oui: boolean): void {
+    if (attaque !== this.attaque) return
+    if (!oui) this.tenu = null
+    else if (this.neuf) this.tenu = 0
+    this.neuf = false
+  }
+
+  /** Gardée assez longtemps : ce sera un coup lourd. */
+  veutLourd({ pouvoirs: { reglages } }: Jeu): boolean {
+    return this.tenu !== null && this.tenu >= reglages.combat.lourd
+  }
+
+  /** Elle sort à peine du coup d'avant : elle est déjà armée. */
+  get lancee(): boolean {
+    return this.depuis < LIE
   }
 
   oublier(): void {
     this.frappe = null
     this.demande = 0
+    this.tenu = null
     this.depuis = this.depuisTouche = Infinity
     this.recommencer()
   }
@@ -68,9 +98,19 @@ export class Combat {
   }
 
   avancer(dt: number): void {
-    this.demande -= dt
+    // Tant qu'il la garde, il l'attend toujours.
+    if (this.tenu === null) this.demande -= dt
+    else this.tenu += dt
     this.depuisTouche += dt
     this.depuis = this.frappe ? 0 : this.depuis + dt
+  }
+
+  /** Son coup lourd. Il finit l'enchaînement, et il faut relâcher la touche pour en donner un autre. */
+  lourd(): Coup {
+    this.tenu = null
+    this.demande = 0
+    this.recommencer()
+    return LOURDS[this.attaque]
   }
 
   /** Le coup qui suit, selon la touche et celui d'en face. Contre une garde, un pied y passe. */

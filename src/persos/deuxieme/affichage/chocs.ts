@@ -19,7 +19,7 @@ const PLACES = 24
 /** Pour chacun : où il est, le sens du coup et sa part de hasard, sa naissance, sa durée, sa taille, et 1 sur une garde. */
 const CHAMPS = { ou: 3, sens: 4, vie: 4 } as const
 /** Du plus léger au plus lourd : sa taille, en mètres, le temps qu'il reste, en secondes, la secousse de l'image, et combien de miettes sautent. */
-const [TAILLE, DURE, SECOUE, MIETTES] = [[0.34, 0.68], [0.13, 0.2], [0.28, 0.95], [2, 7]] as const
+const [TAILLE, DURE, SECOUE, MIETTES] = [[0.5, 0.95], [0.14, 0.22], [0.35, 1.2], [3, 11]] as const
 /** Une garde n'en laisse passer que cette part. */
 const PARE = 0.5
 /** Il naît un peu devant celui qui le prend, du côté d'où vient le coup, en mètres. */

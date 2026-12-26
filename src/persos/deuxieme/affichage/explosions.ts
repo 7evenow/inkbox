@@ -51,7 +51,7 @@ export class Explosions {
   private tenue = false
   /** La main qui a claqué la première, et l'autre, qui suit juste après. */
   private main = 1
-  private seconde: { main: number; dans: number; souffle: THREE.Vector3 } | null = null
+  private seconde: { main: number; dans: number; taille: number; souffle: THREE.Vector3 } | null = null
   private crepite = 0
   private lueurDesMains = 0
   private temps = 0
@@ -76,11 +76,12 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
+    if (evenement.genre === 'fracas') camera.secouer(1.1)
+    else if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
-    else if (['départ', 'frein', 'appui', 'bond'].includes(evenement.genre)) camera.secouer(0.35)
+    else if (['départ', 'frein', 'appui', 'bond', 'poing', 'jet'].includes(evenement.genre)) camera.secouer(0.35)
   }
 
   /** Une fois sa pose choisie : tout part de ses mains. `filee` : comment elle file, en charge. */
@@ -92,7 +93,7 @@ export class Explosions {
     this.attente.length = 0
     if (this.seconde && (this.seconde.dans -= dt) <= 0) {
       SOUFFLE.copy(this.seconde.souffle)
-      this.deSaMain(this.seconde.main, 1.15)
+      this.deSaMain(this.seconde.main, this.seconde.taille)
       this.seconde = null
     }
     // L'explosion vient de la lâcher : c'est là qu'elle part.
@@ -111,7 +112,7 @@ export class Explosions {
         // Bam, bam : une par main.
         this.main = -this.main
         this.deSaMain(this.main, 1.15)
-        this.seconde = { main: -this.main, dans: BAM_BAM, souffle: SOUFFLE.clone() }
+        this.seconde = { main: -this.main, dans: BAM_BAM, taille: 1.15, souffle: SOUFFLE.clone() }
         this.sillage.lancer(TRAINE, 1)
         break
       case 'main':
@@ -121,6 +122,19 @@ export class Explosions {
         // Son poing libre reste armé : c'est l'autre main qui claque, derrière elle.
         this.deSaMain(vue.bond?.aGauche ? 1 : -1, 0.85)
         this.sillage.lancer(TRAINE * 0.6, 0.6)
+        break
+      case 'poing':
+        // Au creux de la main qui frappe.
+        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 0.9)
+        break
+      case 'fracas':
+        this.dansLeSol(vue)
+        break
+      case 'jet':
+        // Ses deux mains, l'une juste après l'autre : c'est tout son corps qui part.
+        this.deSaMain(1, 0.78)
+        this.seconde = { main: -1, dans: BAM_BAM * 0.6, taille: 0.78, souffle: SOUFFLE.clone() }
+        this.sillage.lancer(TRAINE * 0.7, 0.8)
         break
       case 'rebond':
         this.sousLesMains(vue)
@@ -180,6 +194,16 @@ export class Explosions {
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 1.35)
     this.gerbes.frapper(OU, BAS, 1.75, 22)
     this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.05, 0.45)
+  }
+
+  /** Ses deux poings s'enfoncent dans le sol : il saute tout autour. */
+  private dansLeSol(vue: VueDuDeuxieme): void {
+    this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+    OU.y = vue.y + 0.12
+    this.gerbes.jaillir(AU_RAS, OU, HAUT, 1.5)
+    this.gerbes.jaillir(GRANDE, OU, HAUT, 0.75)
+    this.gerbes.frapper(LA.copy(OU).setY(vue.y + 0.4), BAS, 1.9, 26)
+    this.luire(LA.set(OU.x, vue.y + 0.8, OU.z), 12, 1.05, 0.45)
   }
 
   /** Sous ses pieds : tout le sol saute en couronne, en deux vagues. */

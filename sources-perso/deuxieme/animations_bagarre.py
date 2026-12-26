@@ -15,8 +15,9 @@ from scipy.interpolate import PchipInterpolator
 from scipy.optimize import least_squares
 
 # Où chaque coup touche, de 0 à 1 dans son animation. Le jeu s'en sert (simulation/combat/coups.ts) : à garder d'accord avec lui.
-IMPACT = {"Droite": .34, "Crochet lourd": .36, "Au foie": .36, "Coup de coude": .34, "Remontant": .36, "Marteau de poing": .4, "Grande droite": .42, "Deux poings": .44,
-          "Tibia bas": .36, "Semelle": .38, "Genou au ventre": .36, "Tibia haut": .4, "Talon lourd": .42, "Balayette": .42, "Genou vole": .42}
+IMPACT = {"Grand swing": .34, "Casse nez": .29, "Crochet lourd": .34, "Coude retourne": .4, "Du sol": .37, "Coude marteau": .38,
+          "Semelle": .37, "Tibia bas": .35, "Tibia haut": .38, "Talon lourd": .42, "Genou au ventre": .35, "Ruade": .38,
+          "Dans le dos": .52, "Dans les reins": .52, "Torpille": .42, "Ecrase": .54, "Boulet": .4, "Balayette": .42, "Arrache": .38}
 
 G, D = "G", "D"
 # Le retard de sa tête et de ses mains sur le reste, en secondes. Son coude et son poing arrivent ensemble : c'est tout son poids qui tape.
@@ -25,14 +26,15 @@ RETARD = {"tete": .02, "mainG": .03, "mainD": .03}
 LIEUX = ("g", "d", "cg", "cd")
 
 
-def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, partage=(.42, .22, .36), g=None, d=None, cg=None, cd=None, **r):
+def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, .22, .36), g=None, d=None, cg=None, cd=None, **r):
     """`ou` : de combien ses hanches se déplacent. `avant`, `gauche` : là où penche son buste, vu de l'autre, quel que soit son `tour` (positif : vers sa gauche).
-    Sa tête reste sur l'autre, le menton rentré. Le reste : comme `pose`."""
-    tronc, t = [], 0
+    `vire` : tout son corps a déjà tourné de cet angle, en plus. Sa tête reste sur l'autre, le menton rentré. Le reste : comme `pose`."""
+    tronc, t = [], vire
     for part in partage:
         t += part * tour
         c, s = math.cos(math.radians(t)), math.sin(math.radians(t))
         tronc.append([part * (gauche * s + avant * c), part * (gauche * c - avant * s), part * tour])
+    tronc[0][2] += vire
     return pose(depl=list(ou), bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[menton - .85 * avant, -.8 * gauche, max(-88, min(88, regarde - .95 * tour))], poing=1, **r), dict(g=g, d=d, cg=cg, cd=cd)
 
 
@@ -134,163 +136,206 @@ def clips(corps, seulement=None):
         """Ses deux chevilles : (écart, devant, haut), et comment sont tournés ses pieds."""
         return dict(pasG=list(g), planteG=list(tg), pasD=list(d), planteD=list(td))
 
-    # Chargée à droite : basse, large, tordue sur sa jambe arrière. Le poing droit traîne à la hanche, le gauche devant son visage.
-    chargee = P((-18, 30, -92), 24, -8, -52, g=(70, 230, 760), d=(-190, -60, 480), cg=(150, 130, 610), cd=(-250, -110, 590),
-                **pieds((104, 150, 68), (112, -150, 84), (0, 10, 0), (16, 46, 0)))
+    # Tout part d'ici et y revient. Chargée à droite : presque à genoux, jetée sur sa jambe avant, tout le corps tordu, le poing droit qui traîne loin derrière.
+    # Un coup de la droite la laisse dans la même pose en miroir : n'importe lequel suit donc n'importe lequel, poing ou pied.
+    chargee = P((-24, 170, -206), 42, -12, -80, menton=2, g=(10, 390, 600), d=(-230, -100, 430), cg=(90, 260, 520), cd=(-250, -90, 560),
+                **pieds((104, 270, 68), (98, -130, 108), (0, 14, 0), (38, 34, 0)))
     fin = retourne(chargee)
 
-    def finit(devant=0, bas=0, d=None, **r):
-        """Chargée à gauche, un peu plus loin devant. `d` : son poing droit n'est pas encore revenu."""
+    def finit(devant=0, bas=0, vire=0, d=None, **r):
+        """Chargée à gauche, un peu plus loin devant, ou après un tour entier. `d` : son poing droit n'est pas encore revenu."""
         q, lieux = fin
         q = pose(q, **r)
         q["depl"] = list(np.array(q["depl"], float) + [0, devant, bas])
-        for c in (G, D):
+        q["bassin"] = list(np.array(q["bassin"], float) + [0, 0, vire])
+        for c, sens in ((G, 1), (D, -1)):
             q["pas" + c] = list(np.array(q["pas" + c], float) + [0, 0 if "pas" + c in r else devant, 0])
+            q["plante" + c] = list(np.array(q["plante" + c], float) + [0, sens * vire, 0])
         lieux = {k: (v[0], v[1] + devant, v[2] + bas) for k, v in lieux.items()}
         return q, lieux if d is None else lieux | {"d": d, "cd": None}
 
-    # ================================================================ les poings
-    # La droite : elle part de la hanche, tout le corps jeté derrière, et l'épaule finit dans le menton. Elle ne revient pas : elle traverse.
-    ajout("Droite", .5, [
+    # ================================================================ les poings et les coudes
+    # Le grand swing : elle lui montre son dos, le poing haut derrière la tête, et se jette tout entière dessus. Une seule ligne, du talon au poing.
+    ajout("Grand swing", .44, [
         (0, chargee),
-        (.15, P((-34, 50, -118), 16, -16, -74, g=(60, 270, 740), d=(-240, -130, 560), cg=(140, 160, 590), cd=(-260, -120, 640), **pieds((104, 160, 68), (110, -120, 92), (0, 10, 0), (24, 50, 0)))),
-        (.34, P((24, 200, -56), 26, 12, 62, g=(150, 90, 600), d=(-6, 664, 772), cg=(210, 20, 560), epauleD=[24, 10], **pieds((104, 90, 74), (96, 150, 92), (12, 20, 0), (-6, -4, 0)))),
-        (.45, P((44, 240, -96), 40, 26, 92, g=(170, 50, 560), d=(170, 580, 640), cg=(230, -20, 560), cd=(-20, 500, 690), epauleD=[26, 6], **pieds((104, 20, 92), (100, 230, 68), (28, 34, 0), (0, 0, 0)))),
-        (.7, finit(56, -14, d=(60, 330, 600))),
-        (1, finit(40))], vent=6)
+        (.15, P((-46, 60, -120), -2, -28, -100, menton=6, g=(60, 370, 760), d=(-180, -240, 900), cg=(110, 240, 660), cd=(-230, -140, 790), epauleD=[-20, 24], **pieds((110, 300, 150), (108, -160, 72), (-20, 6, 0), (6, 56, 0)))),
+        (.34, P((22, 224, -152), 34, 12, 66, menton=2, g=(180, 60, 500), d=(-6, 700, 770), cg=(230, -50, 560), epauleD=[34, 12], **pieds((104, 372, 68), (70, -236, 142), (0, 14, 0), (62, 0, 0)))),
+        (.46, P((44, 260, -226), 58, 28, 104, menton=0, g=(170, 40, 470), d=(240, 580, 450), cg=(230, -70, 560), cd=(100, 540, 560), epauleD=[28, -4], **pieds((106, 372, 68), (62, -170, 180), (0, 20, 0), (66, -6, 0)))),
+        (.72, finit(40, -30, d=(130, 480, 500))),
+        (1, finit(20))], vent=9)
 
-    # Le crochet : le bras très large, le coude à hauteur d'épaule, et tout le buste qui tourne avec. Il arrive de l'extérieur, là où on ne l'attend pas.
-    ajout("Crochet lourd", .54, [
+    # Le direct d'épaule : bas, sec, l'épaule devant comme on enfonce une porte, et le poing au bout. Le plus vif.
+    ajout("Casse nez", .38, [
         (0, chargee),
-        (.17, P((-44, 60, -130), 18, -26, -70, g=(60, 260, 750), d=(-330, 0, 690), cg=(140, 150, 600), cd=(-270, 30, 720), **pieds((108, 170, 68), (112, -110, 90), (0, 12, 0), (22, 50, 0)))),
-        (.36, P((26, 180, -56), 20, 6, 58, g=(140, 120, 640), d=(20, 540, 800), cg=(210, 30, 580), cd=(-190, 400, 780), epauleD=[18, 16], **pieds((106, 100, 74), (100, 130, 84), (10, 24, 0), (10, -20, 0)))),
-        (.47, P((48, 210, -96), 30, 24, 104, g=(160, 40, 600), d=(260, 440, 700), cg=(230, -30, 570), cd=(60, 470, 760), epauleD=[26, 10], **pieds((106, 40, 92), (104, 210, 68), (28, 40, 0), (0, -10, 0)))),
-        (.72, finit(40, -16, d=(120, 280, 640))),
-        (1, finit(30))], vent=7)
+        (.12, P((-34, 120, -226), 46, -20, -92, menton=2, g=(10, 400, 660), d=(-240, -60, 640), cg=(90, 260, 540), cd=(-260, -110, 640), **pieds((104, 300, 90), (104, -150, 74), (-8, 12, 0), (6, 46, 0)))),
+        (.29, P((26, 230, -186), 30, -6, 74, menton=2, g=(170, 100, 600), d=(-10, 710, 740), cg=(230, 0, 540), epauleD=[36, 8], **pieds((100, 372, 68), (76, -220, 126), (0, 12, 0), (56, 2, 0)))),
+        (.42, P((34, 256, -196), 34, 4, 92, menton=2, g=(180, 60, 580), d=(40, 700, 700), cg=(230, -40, 540), epauleD=[34, 6], **pieds((100, 372, 68), (76, -200, 136), (0, 16, 0), (58, 0, 0)))),
+        (.7, finit(36, -10, d=(70, 480, 600))),
+        (1, finit(16))], vent=8)
 
-    # Au foie : elle plonge sous le coude, presque à genoux, et remonte le poing dans les côtes en poussant sur ses jambes.
-    ajout("Au foie", .54, [
+    # Le crochet de chantier : le bras presque tendu, à l'horizontale, comme une barre de fer, et tout le corps qui bascule derrière.
+    ajout("Crochet lourd", .46, [
         (0, chargee),
-        (.17, P((-60, 90, -186), 34, -30, -62, g=(70, 300, 700), d=(-250, -20, 330), cg=(150, 180, 560), cd=(-270, -60, 450), **pieds((112, 190, 68), (116, -100, 96), (0, 14, 0), (28, 48, 0)))),
-        (.36, P((-10, 240, -110), 26, -14, 52, g=(110, 190, 780), d=(0, 610, 580), cg=(190, 90, 640), cd=(-110, 400, 510), epauleD=[22, -4], **pieds((106, 130, 72), (104, 150, 82), (8, 24, 0), (6, -20, 0)))),
-        (.47, P((14, 250, -70), 12, 0, 78, g=(130, 140, 740), d=(60, 540, 720), cg=(210, 40, 620), epauleD=[24, 4], **pieds((106, 80, 90), (104, 214, 68), (26, 34, 0), (0, -12, 0)))),
-        (.72, finit(40, 6, d=(20, 340, 720))),
-        (1, finit(30))], vent=5)
+        (.17, P((-70, 130, -240), 30, -48, -92, menton=4, g=(20, 370, 700), d=(-380, -40, 600), cg=(100, 240, 560), cd=(-330, -60, 640), **pieds((112, 290, 68), (120, -130, 104), (0, 14, 0), (34, 50, 0)))),
+        (.34, P((20, 210, -120), 12, 30, 44, menton=4, g=(190, 90, 640), d=(-90, 640, 800), cg=(240, -20, 580), cd=(-190, 450, 780), epauleD=[26, 20], **pieds((110, 330, 80), (80, -150, 132), (18, 30, 0), (56, -10, 0)))),
+        (.46, P((64, 230, -170), 28, 52, 112, menton=2, g=(200, 20, 560), d=(330, 440, 620), cg=(250, -90, 560), cd=(180, 470, 700), epauleD=[30, 8], **pieds((112, 330, 96), (76, -60, 170), (32, 46, 0), (60, -20, 0)))),
+        (.72, finit(30, -20, d=(230, 400, 520))),
+        (1, finit(10))], vent=9)
 
-    # Le coude : collée à l'autre, le bras replié comme une masse, elle lui passe le coude en travers du visage.
-    ajout("Coup de coude", .48, [
+    # Le coude retourné : l'élan continue, elle passe dos à lui, et le coude arrive avec tout le tour.
+    ajout("Coude retourne", .5, [
         (0, chargee),
-        (.15, P((-30, 80, -120), 14, -14, -72, g=(80, 250, 720), d=(-120, 60, 770), cg=(160, 140, 590), cd=(-250, -40, 720), **pieds((104, 170, 68), (108, -90, 88), (0, 12, 0), (20, 48, 0)))),
-        (.34, P((14, 250, -54), 24, 10, 66, g=(150, 130, 620), d=(60, 290, 790), cg=(210, 40, 560), cd=(-14, 450, 790), epauleD=[26, 14], **pieds((104, 120, 76), (98, 170, 84), (12, 24, 0), (0, -10, 0)))),
-        (.45, P((36, 262, -104), 34, 22, 100, g=(170, 80, 580), d=(200, 200, 700), cg=(230, -20, 560), cd=(130, 390, 740), epauleD=[28, 8], **pieds((104, 60, 94), (102, 236, 68), (28, 38, 0), (0, -4, 0)))),
-        (.7, finit(56, -10, d=(80, 260, 640))),
-        (1, finit(40))], vent=6)
+        (.17, P((-10, 200, -230), 46, 0, -40, menton=2, vire=-90, g=(-150, 220, 620), d=(40, 150, 680), cg=(-170, 130, 540), pasG=[50, 250, 72], planteG=[4, -90, 0], pasD=[60, 80, 150], planteD=[30, 110, 0])),
+        (.29, P((-4, 214, -160), 22, 8, -30, menton=2, vire=-162, regarde=-60, g=(120, 120, 690), d=(130, 270, 790), cg=(150, 20, 640), cd=(170, 380, 760), pasG=[36, 236, 80], planteG=[20, -170, 0], pasD=[-90, 300, 170], planteD=[20, 200, 0])),
+        (.4, P((0, 250, -140), 20, 4, -36, menton=0, vire=-226, regarde=-110, g=(210, 60, 560), d=(110, 440, 790), cg=(220, -40, 640), cd=(-10, 590, 780), epauleD=[-4, 20], pasG=[70, 130, 104], planteG=[42, -234, 0], pasD=[20, 390, 72], planteD=[0, 270, 0])),
+        (.52, P((-20, 262, -180), 26, -14, -40, menton=0, vire=-270, regarde=-70, g=(220, 30, 520), d=(-130, 480, 700), cg=(230, -70, 600), cd=(-200, 430, 690), pasG=[90, 40, 124], planteG=[54, -286, 0], pasD=[84, 380, 68], planteD=[0, 310, 0])),
+        (.76, finit(50, -10, vire=-360, d=(-10, 420, 640))),
+        (1, finit(20, vire=-360))], vent=9)
 
-    # Le remontant : ramassée sous lui, elle se déplie d'un coup, le poing sous le menton. Ses talons décollent presque.
-    ajout("Remontant", .54, [
+    # Du sol : une main par terre, le poing qui racle derrière, et tout remonte dans le foie, en vrille, jusqu'au-dessus de sa tête.
+    ajout("Du sol", .5, [
         (0, chargee),
-        (.17, P((-40, 110, -196), 36, -16, -56, g=(70, 300, 680), d=(-190, 40, 300), cg=(150, 180, 540), cd=(-240, -60, 420), **pieds((108, 190, 68), (112, -90, 96), (0, 12, 0), (30, 46, 0)))),
-        (.36, P((10, 220, -44), -4, -2, 40, menton=2, g=(150, 100, 620), d=(-20, 420, 790), cg=(210, 20, 570), cd=(-70, 330, 640), epauleD=[16, 14], **pieds((102, 130, 88), (98, 160, 84), (24, 22, 0), (14, -10, 0)))),
-        (.47, P((18, 224, -20), -14, 6, 56, menton=0, g=(170, 40, 600), d=(10, 370, 960), cg=(220, -40, 570), epauleD=[12, 26], **pieds((102, 90, 104), (98, 200, 80), (34, 28, 0), (12, -10, 0)))),
-        (.74, finit(44, 4, d=(-20, 320, 840))),
-        (1, finit(36))], vent=5)
+        (.18, P((56, 180, -344), 70, 20, -76, menton=-6, g=(190, 450, 40), d=(-310, -110, 240), cg=(230, 300, 230), cd=(-280, -120, 430), epauleG=[24, -10], **pieds((130, 300, 68), (120, -190, 118), (0, 26, 0), (50, 40, 0)))),
+        (.37, P((-10, 266, -150), 24, -20, 58, menton=2, g=(210, 60, 640), d=(-4, 650, 600), cg=(250, -40, 580), cd=(-120, 440, 470), epauleD=[28, 2], **pieds((108, 280, 100), (92, -60, 116), (36, 40, 0), (48, -20, 0)))),
+        (.5, P((-16, 276, 0), -18, -4, 100, menton=0, g=(220, -30, 560), d=(80, 420, 1090), cg=(240, -120, 620), epauleD=[10, 30], **pieds((100, 240, 150), (90, 60, 170), (58, 50, 0), (60, -30, 0)))),
+        (.76, finit(40, 60, d=(110, 380, 760))),
+        (1, finit(20))], vent=8)
 
-    # Le marteau : le poing monte au-dessus de sa tête, et s'abat sur la nuque comme on enfonce un pieu. Elle finit pliée en deux dessus.
-    ajout("Marteau de poing", .58, [
+    # Le coude qui tombe : elle saute sur lui, et le coude lui descend sur la nuque avec tout son poids.
+    ajout("Coude marteau", .54, [
         (0, chargee),
-        (.2, P((-20, 90, -50), -12, -16, -46, menton=4, g=(80, 290, 760), d=(-130, 0, 1010), cg=(150, 170, 620), cd=(-190, 20, 860), epauleD=[-6, 26], **pieds((104, 170, 68), (108, -90, 104), (0, 12, 0), (36, 40, 0)))),
-        (.4, P((14, 220, -120), 40, 8, 34, g=(150, 120, 560), d=(-6, 480, 790), cg=(220, 20, 520), epauleD=[26, 8], **pieds((106, 130, 74), (100, 180, 80), (10, 20, 0), (0, 0, 0)))),
-        (.5, P((26, 250, -190), 62, 16, 50, menton=0, g=(180, 90, 470), d=(40, 460, 420), cg=(250, 10, 480), cd=(-60, 440, 540), epauleD=[22, -6], **pieds((108, 90, 86), (106, 240, 68), (22, 30, 0), (0, 0, 0)))),
-        (.74, finit(56, -60, d=(0, 320, 460))),
-        (1, finit(44))], vent=6)
-
-    # Pour en finir, la grande droite : elle arme jusqu'à lui montrer son dos, et y met tout. Le poing traverse, et l'emporte elle aussi d'un pas de trop.
-    ajout("Grande droite", .74, [
-        (0, chargee),
-        (.24, P((-60, 40, -150), 12, -22, -104, g=(40, 290, 760), d=(-150, -270, 600), cg=(110, 200, 610), cd=(-170, -210, 720), epauleD=[-24, 8], **pieds((112, 200, 68), (118, -170, 84), (0, 14, 0), (18, 64, 0)))),
-        (.34, P((-20, 130, -140), 24, -6, -40, g=(110, 230, 680), d=(-300, 0, 700), cg=(190, 90, 590), cd=(-240, 0, 740), **pieds((110, 160, 68), (112, -40, 110), (0, 16, 0), (30, 40, 0)))),
-        (.42, P((36, 270, -70), 30, 16, 68, g=(180, 60, 560), d=(0, 730, 765), cg=(240, -30, 540), epauleD=[30, 8], **pieds((108, 100, 80), (98, 230, 88), (18, 26, 0), (-6, -4, 0)))),
-        (.54, P((66, 310, -170), 48, 36, 122, menton=2, g=(150, -50, 560), d=(290, 520, 520), cg=(210, -130, 560), cd=(110, 520, 610), epauleD=[28, 0], **pieds((110, 40, 104), (110, 370, 68), (36, 44, 0), (0, -8, 0)))),
-        (.78, finit(110, -40, d=(120, 340, 520))),
-        (1, finit(80))], vent=8)
-
-    # Les deux poings joints : elle se cambre, et l'écrase au sol de tout son poids.
-    ajout("Deux poings", .76, [
-        (0, chargee),
-        (.26, P((-6, 80, -30), -26, -6, -18, menton=-2, partage=(.34, .28, .38), g=(10, -40, 1040), d=(-40, -50, 1040), cg=(120, 60, 960), cd=(-150, 40, 960), epaule=[-4, 28], **pieds((106, 170, 72), (108, -60, 110), (0, 12, 0), (40, 32, 0)))),
-        (.44, P((6, 220, -130), 48, 2, 8, g=(24, 480, 770), d=(-16, 484, 770), cg=(120, 330, 690), cd=(-110, 330, 690), epaule=[22, 4], **pieds((112, 150, 70), (108, 170, 76), (6, 18, 0), (4, 14, 0)))),
-        (.53, P((8, 250, -240), 82, 2, 8, menton=-10, g=(26, 420, 210), d=(-14, 424, 210), cg=(130, 330, 300), cd=(-120, 330, 300), epaule=[16, -8], **pieds((120, 130, 72), (118, 230, 68), (8, 24, 0), (0, 20, 0)))),
-        (.7, P((8, 240, -220), 72, 2, 8, menton=-4, g=(60, 390, 240), d=(-50, 394, 240), **pieds((120, 120, 74), (118, 230, 68), (10, 24, 0), (0, 20, 0)))),
-        (1, finit(80, -20))], vent=7)
+        (.19, P((-20, 190, 40), -10, -14, -58, menton=4, g=(60, 330, 960), d=(-150, 100, 1130), cg=(130, 200, 860), cd=(-180, 60, 990), epauleD=[-4, 28], caleG=0, caleD=0, cuisseG=[-84, 8, 0], genouG=104, piedG=[30], cuisseD=[20, 8, 0], genouD=60, piedD=[52])),
+        (.38, P((6, 290, -120), 50, 6, 36, menton=-2, g=(200, 130, 600), d=(-20, 380, 1000), cg=(250, 40, 560), cd=(-20, 530, 810), epauleD=[26, 10], **pieds((108, 330, 68), (80, -110, 150), (0, 14, 0), (56, 10, 0)))),
+        (.5, P((14, 300, -276), 72, 10, 50, menton=-8, g=(210, 100, 470), d=(10, 400, 520), cg=(260, 10, 480), cd=(10, 500, 330), epauleD=[24, -8], **pieds((112, 340, 68), (92, -60, 140), (0, 18, 0), (56, 6, 0)))),
+        (.76, finit(50, -60)),
+        (1, finit(20))], vent=9)
 
     # ================================================================ les pieds et les genoux
-    def frappe_du_pied(ou, avant, gauche, tour, cheville, pied, appui, **r):
-        """Debout sur la jambe gauche, le pied droit à cette place."""
-        (x, a, h), (pit, yaw) = appui
-        return P(ou, avant, gauche, tour, pasG=[x, a, h], planteG=[pit, yaw, 0], pasD=[-cheville[0], cheville[1], cheville[2]], planteD=list(pied), **r)
-
-    # Le tibia dans la cuisse : une batte. La hanche ouvre, la jambe tombe en travers, et elle repose le pied devant, déjà sur l'autre.
-    ajout("Tibia bas", .54, [
+    # La semelle : le genou contre la poitrine, puis toute la jambe à plat dans le ventre, le buste jeté en arrière. Un piston.
+    ajout("Semelle", .5, [
         (0, chargee),
-        (.17, frappe_du_pied((20, 80, -96), 16, -4, -34, (-190, -90, 170), (50, -30, 0), ((90, 150, 68), (0, 40)), g=(60, 270, 740), d=(-150, 120, 740), cg=(150, 160, 600), cd=(-250, 30, 600))),
-        (.36, frappe_du_pied((56, 130, -84), 4, 22, 62, (-20, 470, 300), (40, 60, 10), ((84, 130, 74), (8, 74)), g=(190, 210, 760), d=(-210, -90, 520), cg=(270, 100, 640), cd=(-250, -60, 640))),
-        (.47, frappe_du_pied((62, 150, -96), 10, 22, 92, (110, 440, 250), (40, 80, 10), ((84, 120, 78), (12, 84)), g=(210, 170, 740), d=(-150, -130, 520), cg=(280, 60, 620))),
-        (.72, finit(44, -14, pasD=[100, 190, 92], planteD=[4, 10, 0])),
-        (1, finit(36))], vent=5)
+        (.2, P((0, 130, -120), 34, 6, -24, menton=4, g=(120, 330, 700), d=(-190, 220, 660), cg=(210, 200, 580), cd=(-250, 70, 560), pasG=[84, 190, 70], planteG=[0, 30, 0], pasD=[-60, 270, 440], planteD=[-20, 0, 0])),
+        (.37, P((26, 190, -50), -40, 14, 40, menton=20, g=(230, 60, 620), d=(-240, -40, 520), cg=(290, -40, 600), cd=(-250, -120, 610), pasG=[78, 130, 92], planteG=[26, 58, 0], pasD=[0, 700, 580], planteD=[-80, 4, 0])),
+        (.49, P((28, 220, -60), -36, 14, 46, menton=20, g=(240, 30, 600), d=(-240, -60, 500), cg=(290, -70, 590), cd=(-240, -140, 600), pasG=[78, 130, 104], planteG=[36, 60, 0], pasD=[0, 716, 560], planteD=[-76, 4, 0])),
+        (.72, finit(60, 20, pasD=[96, 420, 120], planteD=[-10, 10, 0])),
+        (1, finit(30))], vent=7)
 
-    # La semelle : le genou remonte contre sa poitrine, puis toute la jambe part à plat dans le ventre, comme on enfonce une porte.
-    ajout("Semelle", .58, [
+    # Le tibia : une batte dans la cuisse. La hanche s'ouvre, elle se couche de l'autre côté, et la jambe fauche en travers.
+    hanche = dict(partage=(.86, .07, .07), caleD=0)
+    ajout("Tibia bas", .44, [
         (0, chargee),
-        (.2, frappe_du_pied((10, 60, -70), 20, 4, -10, (-60, 200, 420), (-20, 0, 0), ((82, 120, 68), (0, 26)), g=(110, 250, 740), d=(-140, 230, 700), cg=(200, 130, 600), cd=(-230, 90, 580))),
-        (.38, frappe_du_pied((26, 170, -48), -20, 12, 30, (0, 580, 490), (-78, 4, 0), ((80, 110, 84), (20, 46)), menton=14, g=(210, 130, 700), d=(-230, 20, 560), cg=(270, 20, 600), cd=(-250, -60, 620))),
-        (.48, frappe_du_pied((28, 196, -56), -16, 12, 34, (0, 600, 470), (-74, 4, 0), ((80, 110, 90), (26, 48)), menton=14, g=(220, 110, 680), d=(-230, 0, 540), cg=(270, 0, 590), cd=(-250, -80, 610))),
-        (.72, finit(70, -30, pasD=[104, 260, 78], planteD=[-10, 10, 0])),
-        (1, finit(60))], vent=6)
+        (.17, P((30, 130, -150), 24, 16, -26, menton=2, g=(60, 370, 720), d=(-230, 110, 700), cg=(160, 240, 600), cd=(-280, -20, 600), caleD=0, cuisseD=[36, 40, 0], genouD=92, piedD=[30], pasG=[92, 220, 68], planteG=[0, 44, 0])),
+        (.35, P((74, 190, -96), 0, 50, 82, menton=4, regarde=-6, g=(330, 190, 600), d=(-150, -130, 520), cg=(330, 60, 560), cd=(-190, -130, 640), cuisseD=[-16, 34, 0], genouD=4, piedD=[24], pasG=[84, 160, 96], planteG=[34, 96, 0], **hanche)),
+        (.47, P((80, 204, -120), 10, 44, 124, menton=4, regarde=-6, g=(330, 100, 600), d=(20, -170, 540), cg=(330, -20, 570), cd=(-70, -220, 640), cuisseD=[-16, 24, 0], genouD=24, piedD=[20], pasG=[84, 150, 100], planteG=[36, 124, 0], **hanche)),
+        (.72, finit(40, 0, pasD=[110, 330, 110], planteD=[4, 10, 0])),
+        (1, finit(20))], vent=8)
 
-    # Le genou : elle rentre dedans, les deux coudes qui tirent en arrière, et le genou monte dans l'estomac.
-    ajout("Genou au ventre", .52, [
+    # Le tibia dans la tête : elle est couchée à l'horizontale, et la jambe arrive de tout là-haut.
+    ajout("Tibia haut", .5, [
         (0, chargee),
-        (.16, P((-6, 80, -130), 28, -6, -44, g=(100, 330, 760), d=(-90, 270, 720), cg=(180, 200, 620), cd=(-220, 110, 580), **pieds((96, 170, 68), (104, -110, 110), (0, 14, 0), (40, 30, 0)))),
-        (.36, P((26, 220, -20), -14, 8, 38, menton=16, g=(170, 60, 500), d=(-160, 90, 520), cg=(230, -60, 580), cd=(-230, -40, 600), caleD=0, cuisseD=[-112, -6, 0], genouD=118, piedD=[44], pasG=[74, 110, 96], planteG=[32, 24, 0])),
-        (.46, P((30, 240, -8), -18, 8, 44, menton=18, g=(180, 20, 480), d=(-170, 60, 500), cg=(230, -90, 570), cd=(-230, -70, 590), caleD=0, cuisseD=[-122, -6, 0], genouD=122, piedD=[46], pasG=[74, 110, 104], planteG=[38, 26, 0])),
-        (.72, finit(60, -20, pasD=[104, 220, 96], planteD=[-4, 10, 0])),
-        (1, finit(50))], vent=5)
+        (.19, P((40, 130, -110), 16, 24, -16, menton=2, g=(90, 350, 740), d=(-220, 140, 700), cg=(190, 210, 620), cd=(-270, 10, 600), caleD=0, cuisseD=[-20, 66, 0], genouD=120, piedD=[30], pasG=[82, 210, 72], planteG=[6, 50, 0])),
+        (.38, P((60, 180, 26), -6, 66, 86, menton=2, regarde=-6, g=(340, 150, 520), d=(-110, -110, 560), cg=(340, 20, 520), cd=(-150, -130, 700), cuisseD=[-14, 78, 0], genouD=2, piedD=[26], pasG=[66, 160, 124], planteG=[54, 100, 0], **hanche)),
+        (.5, P((60, 196, 10), 0, 60, 126, menton=2, regarde=-6, g=(330, 60, 540), d=(60, -170, 560), cg=(330, -60, 540), cd=(-30, -230, 680), cuisseD=[-12, 70, 0], genouD=16, piedD=[24], pasG=[66, 150, 126], planteG=[56, 126, 0], **hanche)),
+        (.74, finit(50, 20, pasD=[110, 330, 200], planteD=[10, 16, 0])),
+        (1, finit(20))], vent=9)
 
-    # Le tibia dans les côtes : la hanche passe devant, le corps bascule de l'autre côté, et la jambe arrive à plat, sans élégance.
-    ajout("Tibia haut", .6, [
+    # Le talon : la jambe monte plus haut que sa tête, et retombe comme une hache. Elle s'écrase avec.
+    ajout("Talon lourd", .56, [
         (0, chargee),
-        (.2, frappe_du_pied((34, 80, -90), 10, 6, -24, (-230, 0, 330), (50, -30, 0), ((86, 150, 68), (0, 46)), g=(100, 260, 740), d=(-130, 160, 720), cg=(190, 140, 600), cd=(-240, 50, 580))),
-        (.4, frappe_du_pied((76, 130, -30), -14, 40, 74, (-10, 480, 680), (46, 60, 40), ((78, 110, 92), (26, 92)), menton=4, g=(250, 200, 680), d=(-240, -90, 520), cg=(300, 80, 600), cd=(-230, -50, 640))),
-        (.5, frappe_du_pied((80, 140, -44), -8, 38, 106, (150, 430, 620), (46, 86, 40), ((78, 100, 96), (28, 108)), menton=4, g=(260, 150, 660), d=(-160, -160, 520), cg=(300, 40, 590))),
-        (.74, finit(50, -24, pasD=[104, 200, 110], planteD=[6, 16, 0])),
+        (.24, P((20, 150, 10), -30, 12, 6, menton=16, g=(230, 170, 760), d=(-230, 60, 700), cg=(290, 30, 660), cd=(-270, -50, 660), pasG=[72, 130, 116], planteG=[44, 34, 0], pasD=[-20, 430, 1080], planteD=[-40, 0, 0])),
+        (.42, P((14, 250, -80), 16, 8, 24, menton=2, g=(230, 170, 560), d=(-230, -30, 520), cg=(290, 40, 560), cd=(-250, -90, 610), pasG=[78, 110, 100], planteG=[34, 36, 0], pasD=[-6, 620, 740], planteD=[-40, 4, 0])),
+        (.53, P((10, 310, -250), 66, 4, 34, menton=-6, g=(230, 170, 380), d=(-210, 60, 380), cg=(300, 60, 460), cd=(-260, -50, 500), **pieds((100, 40, 130), (92, 520, 68), (56, 34, 0), (-4, 4, 0)))),
+        (.76, finit(90, -40)),
+        (1, finit(50))], vent=8)
+
+    # Le genou plongeant : elle se jette dedans, les deux coudes tirés en arrière, tout le corps derrière le genou.
+    ajout("Genou au ventre", .46, [
+        (0, chargee),
+        (.16, P((-10, 180, -190), 46, 0, -40, menton=2, g=(130, 480, 740), d=(-130, 440, 740), cg=(210, 320, 620), cd=(-230, 260, 600), **pieds((96, 280, 68), (100, -120, 130), (0, 14, 0), (50, 24, 0)))),
+        (.35, P((20, 300, 40), -30, 6, 34, menton=20, g=(210, 40, 470), d=(-200, 60, 480), cg=(250, -110, 580), cd=(-250, -90, 600), caleG=0, caleD=0, cuisseD=[-112, -6, 0], genouD=128, piedD=[46], cuisseG=[34, 6, 0], genouG=14, piedG=[54])),
+        (.47, P((24, 330, 24), -34, 6, 40, menton=20, g=(220, 10, 450), d=(-210, 30, 460), cg=(250, -140, 570), cd=(-250, -120, 590), caleG=0, caleD=0, cuisseD=[-120, -6, 0], genouD=126, piedD=[46], cuisseG=[40, 6, 0], genouG=30, piedG=[54])),
+        (.74, finit(80, -10)),
         (1, finit(40))], vent=7)
 
-    # Le talon : la jambe monte haut, et retombe comme une hache sur l'épaule. Le sol le sent.
-    ajout("Talon lourd", .62, [
+    # La ruade : elle lui tourne le dos, les mains presque au sol, et le talon part droit derrière elle, comme une mule.
+    ajout("Ruade", .52, [
         (0, chargee),
-        (.22, frappe_du_pied((20, 100, -36), -14, 14, 14, (-60, 380, 800), (-10, 0, 0), ((82, 130, 84), (18, 34)), menton=12, g=(190, 200, 720), d=(-220, 90, 640), cg=(270, 80, 610), cd=(-260, 0, 600))),
-        (.42, frappe_du_pied((20, 190, -66), 14, 8, 26, (-10, 470, 640), (-34, 4, 0), ((84, 120, 78), (12, 36)), g=(230, 160, 620), d=(-230, -60, 560), cg=(280, 40, 570), cd=(-250, -80, 640))),
-        (.54, P((12, 250, -170), 44, 6, 30, menton=0, g=(210, 170, 500), d=(-190, 20, 480), cg=(280, 60, 520), cd=(-250, -50, 560), **pieds((104, 100, 90), (90, 360, 72), (24, 36, 0), (-6, 4, 0)))),
-        (.76, finit(90, -50)),
-        (1, finit(70))], vent=6)
+        (.2, P((10, 170, -190), 40, 6, -40, menton=2, vire=-96, regarde=-20, g=(-120, 260, 520), d=(80, 160, 560), pasG=[60, 230, 72], planteG=[4, -100, 0], pasD=[10, 190, 260], planteD=[10, 130, 0])),
+        (.38, P((20, 190, -70), -66, 0, -20, menton=14, vire=-172, regarde=-60, g=(170, 40, 330), d=(-60, -40, 380), cg=(230, 60, 500), pasG=[40, 180, 100], planteG=[34, -190, 0], pasD=[0, 740, 640], planteD=[-60, 176, 0])),
+        (.5, P((20, 214, -80), -62, 0, -20, menton=14, vire=-184, regarde=-60, g=(180, 60, 320), d=(-60, -30, 370), cg=(230, 70, 490), pasG=[40, 180, 110], planteG=[42, -200, 0], pasD=[0, 750, 610], planteD=[-56, 176, 0])),
+        (.76, finit(60, 0, vire=-360, pasD=[100, 400, 100], planteD=[-6, 360, 0])),
+        (1, finit(30, vire=-360))], vent=8)
 
-    # Pour en finir, la balayette : accroupie, une main presque au sol, la jambe rase tout et lui prend les deux pieds.
-    ajout("Balayette", .72, [
+    # ================================================================ avec une explosion
+    # Dans son dos : une main claque sur le côté, elle lui tourne autour couchée dans le virage, une main au ras du sol. Et le genou, ou le poing, lui rentre dans les reins.
+    vire = [
         (0, chargee),
-        (.22, frappe_du_pied((40, 70, -200), 34, 0, -40, (-250, -70, 90), (30, -30, 0), ((100, 150, 68), (0, 40)), g=(170, 280, 420), d=(-170, 120, 620), cg=(230, 160, 510), cd=(-270, 20, 540))),
-        (.42, frappe_du_pied((70, 90, -226), 26, 34, 56, (-30, 470, 100), (24, 40, 20), ((104, 110, 76), (8, 72)), g=(300, 160, 230), d=(-230, 10, 620), cg=(310, 100, 350), cd=(-270, -60, 650))),
-        (.54, frappe_du_pied((66, 100, -214), 26, 30, 116, (230, 340, 110), (24, 100, 20), ((104, 90, 84), (14, 110)), g=(300, 60, 260), d=(-90, -70, 640), cg=(320, 30, 380))),
-        (.78, finit(20, -80)),
-        (1, finit(20))], vent=7)
+        (.12, P((60, 90, -270), 40, 46, -30, menton=0, g=(260, 250, 230), d=(-300, 60, 560), cg=(260, 170, 420), cd=(-250, 0, 640), epauleD=[0, 16], **pieds((170, 130, 68), (60, -160, 110), (0, 30, 0), (40, 20, 0)))),
+        (.32, P((120, 60, -170), 30, 62, -10, menton=2, g=(330, 210, 140), d=(-200, 40, 760), cg=(330, 130, 340), caleG=0, caleD=0, cuisseG=[-74, 10, 0], genouG=104, piedG=[24], cuisseD=[-6, 40, 0], genouD=40, piedD=[40]))]
+    ajout("Dans le dos", .6, [
+        *vire,
+        (.42, P((40, 120, -80), 30, 14, -26, menton=0, g=(200, 360, 760), d=(-240, 280, 760), cg=(250, 210, 680), cd=(-290, 130, 700), caleG=0, caleD=0, cuisseG=[-20, 8, 0], genouG=60, piedG=[40], cuisseD=[-50, 6, 0], genouD=110, piedD=[40])),
+        (.52, P((10, 270, 50), -28, 4, 20, menton=16, g=(200, 40, 560), d=(-200, 60, 560), cg=(240, -100, 640), cd=(-250, -90, 640), caleG=0, caleD=0, cuisseD=[-118, -4, 0], genouD=130, piedD=[48], cuisseG=[34, 6, 0], genouG=24, piedG=[54])),
+        (.62, P((10, 306, 36), -34, 4, 26, menton=18, g=(220, 0, 540), d=(-230, 20, 540), cg=(240, -130, 640), cd=(-250, -120, 640), caleG=0, caleD=0, cuisseD=[-124, -4, 0], genouD=126, piedD=[48], cuisseG=[40, 8, 0], genouG=36, piedG=[54])),
+        (.82, finit(40, 0)),
+        (1, finit(20))], vent=9)
+    ajout("Dans les reins", .6, [
+        *vire,
+        (.42, P((-30, 130, -210), 40, -30, -88, menton=2, g=(40, 380, 640), d=(-300, -90, 420), cg=(110, 250, 540), cd=(-290, -110, 560), **pieds((112, 310, 90), (110, -140, 90), (-8, 14, 0), (22, 48, 0)))),
+        (.52, P((14, 246, -180), 34, -8, 70, menton=2, g=(200, 60, 560), d=(-6, 700, 600), cg=(240, -40, 540), epauleD=[34, -2], **pieds((106, 380, 68), (76, -220, 134), (0, 14, 0), (60, 0, 0)))),
+        (.62, P((26, 270, -196), 40, 8, 98, menton=2, g=(200, 20, 540), d=(110, 660, 600), cg=(240, -80, 540), epauleD=[32, -2], **pieds((106, 380, 68), (72, -190, 146), (0, 18, 0), (62, -4, 0)))),
+        (.82, finit(40, -10)),
+        (1, finit(20))], vent=9)
 
-    # Et le genou volé : elle saute dedans, tout le corps derrière le genou, en plein visage.
-    ajout("Genou vole", .72, [
+    # La torpille : l'explosion part dans son dos, et elle vole droit sur lui, tout le corps à plat derrière son poing.
+    ajout("Torpille", .8, [
         (0, chargee),
-        (.2, P((-6, 90, -190), 40, 0, -30, g=(130, 180, 480), d=(-180, 60, 420), cg=(210, 40, 520), cd=(-250, -60, 510), **pieds((100, 170, 68), (106, -80, 104), (0, 14, 0), (36, 30, 0)))),
-        (.42, P((16, 260, 150), -10, 4, 22, menton=16, g=(170, 20, 540), d=(-170, 60, 540), cg=(220, -80, 640), cd=(-220, -60, 650), caleG=0, caleD=0, cuisseD=[-128, -4, 0], genouD=128, piedD=[48], cuisseG=[24, 6, 0], genouG=48, piedG=[52])),
-        (.54, P((20, 290, 130), -20, 4, 26, menton=18, g=(210, -10, 560), d=(-210, 20, 560), cg=(230, -110, 650), cd=(-230, -90, 660), caleG=0, caleD=0, cuisseD=[-122, -4, 0], genouD=120, piedD=[46], cuisseG=[30, 8, 0], genouG=66, piedG=[50])),
-        (.78, finit(110, -110)),
-        (1, finit(90))], vent=6)
+        (.18, P((-30, 40, -280), 58, -14, -92, menton=0, g=(20, 330, 420), d=(-260, -230, 380), cg=(100, 200, 400), cd=(-270, -170, 480), **pieds((108, 190, 68), (112, -190, 100), (0, 14, 0), (36, 44, 0)))),
+        (.3, P((-6, 130, -90), 62, -10, -40, menton=-10, g=(90, 330, 560), d=(-290, -60, 640), cg=(170, 190, 560), cd=(-270, -60, 660), caleG=0, caleD=0, cuisseG=[-60, 6, 0], genouG=90, piedG=[30], cuisseD=[30, 8, 0], genouD=20, piedD=[54])),
+        (.42, P((16, 210, 60), 74, 6, 62, menton=-20, g=(210, 60, 620), d=(-6, 860, 780), cg=(240, 0, 700), epauleD=[38, 10], caleG=0, caleD=0, cuisseG=[24, 10, 0], genouG=70, piedG=[54], cuisseD=[10, 6, 0], genouD=6, piedD=[56])),
+        (.54, P((26, 270, 10), 76, 10, 92, menton=-20, g=(220, 60, 580), d=(60, 880, 660), cg=(250, 0, 660), epauleD=[36, 6], caleG=0, caleD=0, cuisseG=[16, 10, 0], genouG=80, piedG=[50], cuisseD=[4, 6, 0], genouD=24, piedD=[52])),
+        (.7, P((26, 260, -260), 60, 10, 92, menton=0, g=(210, -20, 440), d=(160, 560, 330), cg=(260, -70, 540), cd=(80, 480, 420), **pieds((112, 60, 120), (100, 330, 68), (50, 34, 0), (0, -6, 0)))),
+        (1, finit(20))], vent=9)
+
+    # Elle l'écrase : une explosion sous elle la jette au-dessus de lui, cambrée comme un arc, et les deux poings tombent avec tout son corps.
+    ajout("Ecrase", .88, [
+        (0, chargee),
+        (.12, P((0, 130, -300), 58, 0, 0, menton=0, g=(210, -120, 300), d=(-210, -120, 300), cg=(260, -80, 450), cd=(-260, -80, 450), **pieds((112, 190, 68), (112, 40, 76), (0, 12, 0), (12, 14, 0)))),
+        (.27, P((0, 90, 300), 6, 0, 0, menton=4, g=(120, 180, 1200), d=(-120, 180, 1200), cg=(190, 120, 1080), cd=(-190, 120, 1080), caleG=0, caleD=0, cuisseG=[20, 4, 0], genouG=30, piedG=[56], cuisseD=[-50, 4, 0], genouD=90, piedD=[50])),
+        (.4, P((0, 110, 470), -40, 0, 0, menton=10, partage=(.3, .3, .4), g=(30, -170, 1370), d=(-30, -170, 1370), cg=(150, -60, 1360), cd=(-150, -60, 1360), epaule=[-8, 30], caleG=0, caleD=0, cuisse=[24, 10, 0], genou=112, pied=[50])),
+        (.54, P((0, 230, 60), 62, 0, 0, menton=-6, g=(30, 560, 780), d=(-30, 560, 780), cg=(130, 420, 800), cd=(-130, 420, 800), epaule=[26, 2], caleG=0, caleD=0, cuisse=[-40, 14, 0], genou=84, pied=[30])),
+        (.62, P((0, 262, -330), 88, 0, 0, menton=-20, g=(40, 500, 60), d=(-40, 500, 60), cg=(160, 400, 220), cd=(-160, 400, 220), epaule=[22, -8], **pieds((140, 180, 68), (140, 120, 80), (0, 30, 0), (10, 30, 0)))),
+        (.78, P((0, 256, -316), 80, 0, 0, menton=-14, g=(60, 480, 70), d=(-60, 480, 70), cg=(170, 370, 240), cd=(-170, 370, 240), epaule=[20, -8], **pieds((140, 180, 68), (140, 120, 80), (0, 30, 0), (10, 30, 0)))),
+        (1, finit(20))], vent=9)
+
+    # Le boulet : ramassée, les deux mains ouvertes derrière elle. L'explosion la jette, elle part toute droite derrière ses deux semelles, couchée en l'air.
+    ajout("Boulet", .8, [
+        (0, chargee),
+        (.17, P((0, 60, -270), 60, 0, -10, menton=0, g=(220, -110, 360), d=(-230, -120, 360), cg=(260, -50, 520), cd=(-270, -60, 520), **pieds((106, 170, 68), (110, -60, 92), (0, 12, 0), (30, 24, 0)))),
+        (.27, P((0, 110, -60), 20, 0, 0, menton=8, g=(190, -200, 470), d=(-190, -200, 470), cg=(250, -110, 600), cd=(-250, -110, 600), caleG=0, caleD=0, cuisse=[-124, 8, 0], genou=128, pied=[6])),
+        (.4, P((0, 230, 130), -84, 0, 0, menton=34, g=(260, 20, 420), d=(-260, 20, 420), cg=(290, 20, 580), cd=(-290, 20, 580), caleG=0, caleD=0, cuisse=[-84, 4, 0], genou=4, pied=[-22])),
+        (.52, P((0, 270, 110), -86, 0, 0, menton=34, g=(270, 40, 410), d=(-270, 40, 410), cg=(290, 40, 570), cd=(-290, 40, 570), caleG=0, caleD=0, cuisse=[-82, 6, 0], genou=10, pied=[-16])),
+        (.7, P((0, 160, -230), 20, 0, 10, menton=8, g=(230, 60, 380), d=(-220, 60, 380), cg=(290, 0, 500), cd=(-280, 0, 500), **pieds((116, 210, 72), (116, 240, 80), (0, 14, 0), (4, 10, 0)))),
+        (1, finit(20))], vent=9)
+
+    # La faux : une main au sol, elle tourne au ras du béton, et sa jambe lui prend les deux chevilles.
+    ajout("Balayette", .68, [
+        (0, chargee),
+        (.2, P((40, 170, -330), 60, 10, -50, menton=-4, g=(200, 430, 40), d=(-210, 150, 520), cg=(240, 290, 220), pasG=[110, 250, 68], planteG=[4, 20, 0], pasD=[-260, -80, 100], planteD=[20, -40, 0])),
+        (.42, P((60, 160, -330), 50, 30, 50, menton=-2, g=(330, 260, 40), d=(-170, -60, 620), cg=(330, 150, 230), cd=(-210, -80, 640), pasG=[104, 190, 76], planteG=[16, 70, 0], pasD=[-20, 640, 96], planteD=[14, 40, 20])),
+        (.55, P((60, 160, -326), 50, 30, 120, menton=-2, g=(340, 200, 40), d=(20, -120, 640), cg=(340, 100, 230), pasG=[104, 170, 84], planteG=[24, 110, 0], pasD=[330, 440, 100], planteD=[14, 100, 20])),
+        (.78, finit(10, -60)),
+        (1, finit(10))], vent=8)
+
+    # L'arrache : elle racle le sol du poing, et le remonte dans le ventre avec toutes ses jambes. Ça l'arrache du sol, et elle décolle aussi.
+    ajout("Arrache", .74, [
+        (0, chargee),
+        (.2, P((-60, 110, -320), 64, -20, -90, menton=-2, g=(90, 440, 560), d=(-280, -230, 130), cg=(170, 290, 430), cd=(-290, -190, 340), **pieds((114, 290, 68), (120, -170, 104), (0, 14, 0), (40, 54, 0)))),
+        (.38, P((-6, 266, -110), 14, -10, 44, menton=4, g=(180, 90, 620), d=(-6, 610, 600), cg=(230, -20, 570), cd=(-110, 420, 430), epauleD=[20, 2], **pieds((104, 260, 90), (92, -40, 130), (24, 22, 0), (56, -12, 0)))),
+        (.52, P((14, 280, 120), -30, 8, 66, menton=-6, g=(220, -40, 540), d=(0, 340, 1200), cg=(240, -130, 600), epauleD=[6, 30], caleG=0, caleD=0, cuisseG=[16, 6, 0], genouG=20, piedG=[56], cuisseD=[-60, 6, 0], genouD=100, piedD=[46])),
+        (.66, P((16, 280, 80), -24, 10, 64, menton=-2, g=(220, -40, 530), d=(6, 350, 1150), cg=(240, -130, 590), epauleD=[6, 28], caleG=0, caleD=0, cuisseG=[4, 6, 0], genouG=36, piedG=[50], cuisseD=[-50, 6, 0], genouD=96, piedD=[40])),
+        (.84, finit(60, -30, d=(20, 420, 760))),
+        (1, finit(30))], vent=9)
 
     # ================================================================ entre deux coups
     # Elle attend le suivant, basse, les épaules qui roulent, les poings ouverts puis serrés. Rien de sage.
