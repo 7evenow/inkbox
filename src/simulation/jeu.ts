@@ -249,7 +249,11 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
    */
   incarner(pouvoirs: P): void {
     const partage = pouvoirs.mouvements.includes(this.enCours)
-    if (!partage) this.enCours.finir?.(this)
+    if (!partage) {
+      // Tant que le précédent est encore là : lui seul sait finir ce qu'il faisait.
+      this.enCours.finir?.(this)
+      this.enCours = course
+    }
     // Ce que l'autre vient de signaler ne veut rien dire pour lui.
     this.evenements = this.evenements.filter(deLaBase)
     this.adversaires.revenir()

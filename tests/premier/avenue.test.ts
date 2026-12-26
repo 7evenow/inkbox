@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
-import { DEMI_LARGEUR, enZ, PREMIERE, TOUR } from '../src/ville/avenue'
-import { salleEssai } from '../src/ville/salle-essai'
+import { chercherUnBord } from '../../src/persos/premier/simulation/pouvoirs/bord'
+import { DEMI_LARGEUR, enZ, PREMIERE, TOUR } from '../../src/ville/avenue'
+import { salleEssai } from '../../src/ville/salle-essai'
 import { Robot } from './robots'
 
 /** Les bords qu'il vise l'un après l'autre, de la terrasse à la tour. `rebond` : il s'en propulse. */

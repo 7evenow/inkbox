@@ -1,10 +1,10 @@
-import type { Attaque } from '../src/persos/premier/simulation/combat/combat'
-import type { Coup } from '../src/persos/premier/simulation/combat/coups'
-import type { Arme } from '../src/persos/premier/simulation/combat/formes'
-import type { Evenement } from '../src/persos/premier/simulation/evenements'
-import type { Mannequin } from '../src/simulation/adversaires/mannequin'
-import { PAS } from '../src/simulation/horloge'
-import type { Element } from '../src/ville/elements'
+import type { Attaque } from '../../src/persos/premier/simulation/combat/combat'
+import type { Coup } from '../../src/persos/premier/simulation/combat/coups'
+import type { Arme } from '../../src/persos/premier/simulation/combat/formes'
+import type { Evenement } from '../../src/persos/premier/simulation/evenements'
+import type { Mannequin } from '../../src/simulation/adversaires/mannequin'
+import { PAS } from '../../src/simulation/horloge'
+import type { Element } from '../../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
 /** Un robot tourné vers +z, et des mannequins posés là, en mètres devant lui et à sa gauche. */

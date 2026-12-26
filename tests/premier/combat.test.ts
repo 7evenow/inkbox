@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { EN_LAIR, FINS, SUITES } from '../src/persos/premier/simulation/combat/coups'
-import { PARFAITE, TRAVERSE } from '../src/persos/premier/simulation/combat/esquive'
-import type { Element } from '../src/ville/elements'
-import { salleEssai } from '../src/ville/salle-essai'
+import { EN_LAIR, FINS, SUITES } from '../../src/persos/premier/simulation/combat/coups'
+import { PARFAITE, TRAVERSE } from '../../src/persos/premier/simulation/combat/esquive'
+import type { Element } from '../../src/ville/elements'
+import { salleEssai } from '../../src/ville/salle-essai'
 import { calme, face, noms, rythme, seul, soulever, taper } from './combattre'
 import { Robot } from './robots'
 

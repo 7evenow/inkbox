@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
-import { PAS } from '../src/simulation/horloge'
-import type { Boite, Element } from '../src/ville/elements'
-import { salleEssai } from '../src/ville/salle-essai'
+import { chercherUnBord } from '../../src/persos/premier/simulation/pouvoirs/bord'
+import { PAS } from '../../src/simulation/horloge'
+import type { Boite, Element } from '../../src/ville/elements'
+import { salleEssai } from '../../src/ville/salle-essai'
 import { Robot, terrainVague } from './robots'
 
 /** Un immeuble qui commence à cette distance devant lui. */

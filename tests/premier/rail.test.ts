@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
-import { bloc } from '../src/ville/formes'
+import { chercherUnBord } from '../../src/persos/premier/simulation/pouvoirs/bord'
+import { bloc } from '../../src/ville/formes'
 import { Robot, terrainVague } from './robots'
 
 /** Il court vers +z, et regarde dans cette direction. En radians, positif vers le haut. */

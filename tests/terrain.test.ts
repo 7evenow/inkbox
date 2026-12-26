@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { Terrain } from '../src/simulation/terrain'
 import type { Element } from '../src/ville/elements'
-import { Robot, terrainVague } from './robots'
+import { Pouvoirs } from '../src/simulation/pouvoirs'
+import { RobotDe, terrainVague } from './robots'
 
 const mur = (plus: Partial<Element> = {}): Element =>
   ({ forme: 'boite', x: 0, y: 0, z: 10, largeur: 30, hauteur: 5, profondeur: 1, matiere: 'mur', ...plus }) as Element
 
 describe('les murs', () => {
   it('l’arrêtent, même à une vitesse folle', () => {
-    const robot = new Robot(terrainVague(mur({ role: 'limite' })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ role: 'limite' })))
     robot.reglages.course.croisiere = robot.reglages.course.lancee = 60
     robot.jeu.diriger(0, 1)
     robot.jouer(3)
@@ -17,7 +18,7 @@ describe('les murs', () => {
   })
 
   it('le laissent filer à pleine vitesse s’il les frôle', () => {
-    const robot = new Robot(terrainVague(mur({ cap: 78 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ cap: 78 })))
     robot.jeu.diriger(0, 1)
     robot.jouer(0.6)
     const avant = robot.corps.vitesse
@@ -26,7 +27,7 @@ describe('les murs', () => {
   })
 
   it('ne le font pas trembler quand il pousse dedans de biais', () => {
-    const robot = new Robot(terrainVague({ ...mur(), largeur: 200 } as Element))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague({ ...mur(), largeur: 200 } as Element))
     robot.jeu.diriger(1, 1)
     robot.jouer(1.6)
     const caps: number[] = []
@@ -36,7 +37,7 @@ describe('les murs', () => {
   })
 
   it('ne le bloquent pas dans un coin : il peut toujours repartir', () => {
-    const robot = new Robot(terrainVague(mur(), mur({ x: 10, z: 0, cap: 90 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur(), mur({ x: 10, z: 0, cap: 90 })))
     robot.jeu.diriger(1, 1)
     robot.jouer(3)
     robot.jeu.diriger(-1, -1)
@@ -45,14 +46,14 @@ describe('les murs', () => {
   })
 
   it('ne l’accrochent pas quand il passe dessous', () => {
-    const robot = new Robot(terrainVague(mur({ y: 2 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ y: 2 })))
     robot.jeu.diriger(0, 1)
     robot.jouer(2)
     expect(robot.corps.z).toBeGreaterThan(15)
   })
 
   it('arrêtent sa tête s’il saute sous un plafond', () => {
-    const robot = new Robot(terrainVague(mur({ y: 2.2, z: 0, profondeur: 10 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ y: 2.2, z: 0, profondeur: 10 })))
     robot.jeu.presser('saut')
     let haut = 0
     robot.jouer(1, () => (haut = Math.max(haut, robot.corps.y)))
@@ -63,7 +64,7 @@ describe('les murs', () => {
 
 describe('les marches et les pentes', () => {
   it('monte une marche basse sans ralentir', () => {
-    const robot = new Robot(terrainVague(mur({ hauteur: 0.4, profondeur: 20, z: 20 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ hauteur: 0.4, profondeur: 20, z: 20 })))
     robot.jeu.diriger(0, 1)
     robot.jouer(2)
     expect(robot.corps.y).toBe(0.4)
@@ -72,7 +73,7 @@ describe('les marches et les pentes', () => {
   })
 
   it('est arrêté par une marche trop haute, au bord du terrain', () => {
-    const robot = new Robot(terrainVague(mur({ hauteur: 0.6, role: 'limite' })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ hauteur: 0.6, role: 'limite' })))
     robot.jeu.diriger(0, 1)
     robot.jouer(2)
     expect(robot.corps.y).toBe(0)
@@ -82,7 +83,7 @@ describe('les marches et les pentes', () => {
   const rampe: Element = { forme: 'pente', x: 0, y: 0, z: 10, largeur: 6, hauteur: 2, profondeur: 6, matiere: 'corail' }
 
   it('passe d’une rampe à sa plateforme sans décoller ni faire de cran', () => {
-    const robot = new Robot(terrainVague(rampe, mur({ z: 23, hauteur: 2, profondeur: 20 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(rampe, mur({ z: 23, hauteur: 2, profondeur: 20 })))
     robot.jeu.diriger(0, 1)
     let creux = 0
     let avant = 0
@@ -96,7 +97,7 @@ describe('les marches et les pentes', () => {
   })
 
   it('redescend une rampe en restant collé au sol', () => {
-    const robot = new Robot({
+    const robot = new RobotDe(new Pouvoirs(), {
       ...terrainVague({ ...rampe, cap: 180 }, mur({ z: -3, hauteur: 2, profondeur: 20 })),
       depart: { x: 0, y: 2, z: -5, cap: 0 },
     })
@@ -106,7 +107,7 @@ describe('les marches et les pentes', () => {
   })
 
   it('décolle au bout d’une rampe qui donne dans le vide', () => {
-    const robot = new Robot(terrainVague(rampe))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(rampe))
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => !robot.corps.auSol)
     expect(robot.corps.vy).toBeGreaterThan(3)
@@ -118,7 +119,7 @@ describe('les marches et les pentes', () => {
   it('se pose sur une rampe raide en sautant vers elle, même s’il monte encore', () => {
     const raide: Element = { ...rampe, hauteur: 5, profondeur: 5 }
     for (let elan = 0.2; elan < 4; elan += 0.3) {
-      const robot = new Robot(terrainVague(raide))
+      const robot = new RobotDe(new Pouvoirs(), terrainVague(raide))
       const { corps, jeu } = robot
       corps.placer(0, 0, 7.5 - elan, 0)
       corps.vz = 11
@@ -133,7 +134,7 @@ describe('les marches et les pentes', () => {
   })
 
   it('attrape une plateforme ratée de peu', () => {
-    const robot = new Robot(terrainVague(mur({ z: 20, hauteur: 2, profondeur: 16 })))
+    const robot = new RobotDe(new Pouvoirs(), terrainVague(mur({ z: 20, hauteur: 2, profondeur: 16 })))
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => robot.corps.z > 7)
     robot.sauter(1)
@@ -141,7 +142,7 @@ describe('les marches et les pentes', () => {
   })
 
   it('tient debout tout au bord d’une plateforme', () => {
-    const robot = new Robot({
+    const robot = new RobotDe(new Pouvoirs(), {
       ...terrainVague(mur({ z: 0, hauteur: 2, profondeur: 4 })),
       depart: { x: 0, y: 2, z: 2.15, cap: 0 },
     })

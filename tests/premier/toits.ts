@@ -1,6 +1,6 @@
-import { hasard } from '../src/commun/maths'
-import type { Ville } from '../src/ville/elements'
-import { AXE_RETOUR, AXE_SORTIE, BORD, DEUXIEME, MUR, PANNEAU, PREMIER, TROISIEME, X } from '../src/ville/toits'
+import { hasard } from '../../src/commun/maths'
+import type { Ville } from '../../src/ville/elements'
+import { AXE_RETOUR, AXE_SORTIE, BORD, DEUXIEME, MUR, PANNEAU, PREMIER, TROISIEME, X } from '../../src/ville/toits'
 import { Robot } from './robots'
 
 /** Le bord de la terrasse, du côté des toits. */

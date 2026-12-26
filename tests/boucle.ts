@@ -1,4 +1,4 @@
-import type { Robot } from './robots'
+import type { RobotDe } from './robots'
 
 /** Ce qu'un tour de la boucle a donné. */
 export interface Bilan {
@@ -20,7 +20,7 @@ const RETOUR = 15
  * Un joueur sage fait le tour de la boucle : il court vers la suite,
  * et n'appuie sur Espace que là où c'est peint au sol, ou en tenant une prise.
  */
-export function faireLaBoucle(robot: Robot, nombre: number): Bilan {
+export function faireLaBoucle(robot: RobotDe, nombre: number): Bilan {
   const { corps, jeu } = robot
   const bilan: Bilan = { tours: [], arret: 0, ou: '', vus: new Set() }
   let lent = 0

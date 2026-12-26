@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MOUVEMENTS } from '../src/persos/premier/simulation/mouvements'
-import type { Barre, Boite, Element } from '../src/ville/elements'
+import { MOUVEMENTS } from '../../src/persos/premier/simulation/mouvements'
+import type { Barre, Boite, Element } from '../../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
 const mur = (z: number, epaisseur: number, hauteur: number, plus: Partial<Boite> = {}): Boite => ({

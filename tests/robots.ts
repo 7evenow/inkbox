@@ -1,10 +1,12 @@
-import { FICHES_DU_PREMIER } from '../src/persos/premier/reglages'
-import type { Evenement, EvenementDuPremier } from '../src/persos/premier/simulation/evenements'
-import { Premier } from '../src/persos/premier/simulation/premier'
+import { describe } from 'vitest'
+import type { FicheDePerso } from '../src/persos/contrat'
+import { PERSOS, QUI, type Qui } from '../src/persos/tous'
 import { type Reglages, reglagesDeDepart, valeursDeDepart } from '../src/reglages'
+import type { Signal } from '../src/simulation/evenements'
 import { Horloge, PAS } from '../src/simulation/horloge'
 import { Jeu } from '../src/simulation/jeu'
 import { Mesures } from '../src/simulation/mesures'
+import { Pouvoirs } from '../src/simulation/pouvoirs'
 import type { Element, Ville } from '../src/ville/elements'
 
 /** Un grand sol vide, avec les éléments voulus posés dessus. */
@@ -22,19 +24,19 @@ export function terrainVague(...elements: Element[]): Ville {
   }
 }
 
-/** Un robot joue sans écran : il donne ses ordres à chaque pas, et on regarde le résultat. */
-export class Robot {
+/** Un robot joue sans écran : il donne ses ordres à chaque pas, et on regarde le résultat. `P` et `E` : les pouvoirs du perso qu'il joue, et ce qui n'arrive qu'à lui. */
+export class RobotDe<P extends Pouvoirs = Pouvoirs, E extends Signal = never> {
   readonly reglages: Reglages = reglagesDeDepart()
-  readonly jeu: Jeu<Premier, EvenementDuPremier>
+  readonly jeu: Jeu<P, E>
   readonly mesures = new Mesures()
 
-  constructor(ville: Ville = terrainVague()) {
-    this.jeu = new Jeu(ville, this.reglages, new Premier(valeursDeDepart(FICHES_DU_PREMIER)))
+  constructor(pouvoirs: P, ville: Ville = terrainVague()) {
+    this.jeu = new Jeu(ville, this.reglages, pouvoirs)
   }
 
-  /** Ce qui est arrivé depuis la dernière fois, avec ce qui n'arrive qu'à ce perso. */
-  relever(): readonly Evenement[] {
-    return this.jeu.relever() as readonly Evenement[]
+  /** Ce qui est arrivé depuis la dernière fois. */
+  relever() {
+    return this.jeu.relever()
   }
 
   get corps() {
@@ -46,7 +48,7 @@ export class Robot {
     this.mesures.suivre(this.jeu)
   }
 
-  /** Un appui bref sur Espace. Gardé en l'air, il planerait. */
+  /** Un appui bref sur Espace. */
   presser(): void {
     this.jeu.presser('saut')
     this.jeu.ordres.sautGarde = false
@@ -73,7 +75,7 @@ export class Robot {
     return temps
   }
 
-  /** Saute en gardant Espace pendant `appui` secondes, au plus jusqu'au sommet pour ne pas planer, et attend de retomber. */
+  /** Saute en gardant Espace pendant `appui` secondes, au plus jusqu'au sommet, et attend de retomber. */
   sauter(appui: number) {
     this.jeu.presser('saut')
     this.jeu.ordres.sautGarde = true
@@ -98,5 +100,23 @@ export class Robot {
         this.pas()
       })
     }
+  }
+}
+
+/** Des pouvoirs tout neufs pour ce perso, avec ses réglages de départ. Ceux de la base, s'il n'en a pas. */
+export function neufs(qui: Qui): Pouvoirs {
+  const { pouvoirs, reglages = {} }: FicheDePerso = PERSOS[qui]
+  return pouvoirs?.(valeursDeDepart(reglages)) ?? new Pouvoirs()
+}
+
+/** Rejoue ces tests avec chaque perso : ce qui est à tous doit marcher pour tous, et de la même façon. Un perso ajouté au registre y passe tout seul. */
+export function pourChaquePerso(tests: (Robot: new (ville?: Ville) => RobotDe, qui: Qui) => void): void {
+  for (const qui of QUI) {
+    class Robot extends RobotDe {
+      constructor(ville?: Ville) {
+        super(neufs(qui), ville)
+      }
+    }
+    describe(PERSOS[qui].nom, () => tests(Robot, qui))
   }
 }

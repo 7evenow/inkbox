@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bloc, immeuble } from '../src/ville/formes'
+import { bloc, immeuble } from '../../src/ville/formes'
 import { Robot, terrainVague } from './robots'
 
 /** Il court vers +z, Maj gardé. */

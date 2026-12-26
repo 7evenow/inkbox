@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { GESTES, LECTURES, repos } from '../src/persos/premier/affichage/formes/gestes'
-import { MAILLONS, Muscle } from '../src/persos/premier/affichage/formes/muscle'
-import { CHARGES } from '../src/persos/premier/simulation/combat/coups-lourds'
+import { GESTES, LECTURES, repos } from '../../src/persos/premier/affichage/formes/gestes'
+import { MAILLONS, Muscle } from '../../src/persos/premier/affichage/formes/muscle'
+import { CHARGES } from '../../src/persos/premier/simulation/combat/coups-lourds'
 
 const lire = (geste: string, cote: 'G' | 'D', u: number) => {
   const vers = repos()

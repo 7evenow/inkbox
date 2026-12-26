@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Element } from '../src/ville/elements'
+import type { Element } from '../../src/ville/elements'
 import { armer, calme, noms, seul, taper } from './combattre'
 import type { Robot } from './robots'
 

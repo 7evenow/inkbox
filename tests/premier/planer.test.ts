@@ -84,6 +84,17 @@ describe('planer', () => {
     robot.jusqua(() => mouvement(robot) === 'planer', 1.2)
   })
 
+  it('son second saut attend qu’il lâche Espace : gardé, ce sont ses jets qui partent', () => {
+    const robot = saute()
+    robot.jouer(0.35)
+    robot.jeu.presser('saut')
+    robot.jouer(0.05)
+    expect(mouvement(robot)).toBe('saut')
+    robot.jeu.ordres.sautGarde = false
+    robot.pas()
+    expect(mouvement(robot)).toBe('second saut')
+  })
+
   it('un grand saut reste le même s’il lâche Espace au sommet', () => {
     const robot = saute()
     robot.jusqua(() => {

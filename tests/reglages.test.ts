@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { garder, garderLePerso, reprendre, reprendreLePerso } from '../src/interface/memoire'
 import { Troupe } from '../src/persos/troupe'
 import { enTexte, estChange, FICHES, lister, reglagesDeDepart, type Tiroir } from '../src/reglages'
-import { Robot } from './robots'
+import { Pouvoirs } from '../src/simulation/pouvoirs'
+import { RobotDe } from './robots'
 
 /** Des tiroirs neufs : celui de la base, puis celui de chaque perso. */
 const tiroirs = (): Tiroir[] => [{ de: '', groupes: FICHES, valeurs: reglagesDeDepart() }, ...Object.values(new Troupe().tiroirs)]
@@ -35,7 +36,7 @@ describe('les réglages', () => {
   })
 
   it('agissent tout de suite sur la course, sans relancer', () => {
-    const robot = new Robot()
+    const robot = new RobotDe(new Pouvoirs())
     robot.jeu.diriger(0, 1)
     robot.jouer(3)
     expect(robot.corps.vitesse).toBeCloseTo(12.2)
@@ -47,7 +48,7 @@ describe('les réglages', () => {
   })
 
   it('agissent tout de suite au milieu d’un saut', () => {
-    const [normal, lune] = [new Robot(), new Robot()]
+    const [normal, lune] = [new RobotDe(new Pouvoirs()), new RobotDe(new Pouvoirs())]
     for (const robot of [normal, lune]) {
       robot.jeu.presser('saut')
       robot.jouer(0.1)

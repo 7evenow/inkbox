@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Forme } from '../src/persos/premier/simulation/combat/formes'
+import type { Forme } from '../../src/persos/premier/simulation/combat/formes'
 import { armer, aTerre, calme, noms, seul, soulever, taper } from './combattre'
 import type { Robot } from './robots'
 

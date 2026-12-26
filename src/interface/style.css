@@ -307,6 +307,20 @@ kbd {
   border-bottom: var(--trait) solid var(--encre);
 }
 
+/* Les réglages du perso en jeu, à part de ceux de tout le monde. */
+#siens {
+  background: var(--creme);
+}
+
+#siens h3 {
+  padding: 7px 18px 1px;
+  font: 15px/1.2 var(--titre);
+}
+
+#siens [role='tablist'] {
+  grid-template-columns: repeat(4, auto);
+}
+
 [role='tab'] {
   position: relative;
   flex: 1 1 auto;
@@ -651,6 +665,17 @@ kbd {
   border-radius: 8px;
   background: var(--papier);
   font: 17px/1 var(--titre);
+}
+
+#panneau .persos {
+  margin: 12px 0 4px;
+}
+
+#panneau .persos button {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 6px 2px;
+  font-size: 15px;
 }
 
 .persos button:hover {

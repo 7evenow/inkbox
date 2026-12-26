@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Arme, Forme } from '../src/persos/premier/simulation/combat/formes'
-import { RIPOSTES } from '../src/persos/premier/simulation/combat/ripostes'
-import { AU_TAPIS, RELEVE } from '../src/simulation/adversaires/mannequin'
+import type { Arme, Forme } from '../../src/persos/premier/simulation/combat/formes'
+import { RIPOSTES } from '../../src/persos/premier/simulation/combat/ripostes'
+import { AU_TAPIS, RELEVE } from '../../src/simulation/adversaires/mannequin'
 import { armer, calme, face, noms, seul, taper } from './combattre'
 import type { Robot } from './robots'
 

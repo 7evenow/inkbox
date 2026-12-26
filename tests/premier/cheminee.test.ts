@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
-import { CHEMINEE, DERNIER, PREMIER } from '../src/ville/cheminee'
-import { salleEssai } from '../src/ville/salle-essai'
+import { chercherUnBord } from '../../src/persos/premier/simulation/pouvoirs/bord'
+import { CHEMINEE, DERNIER, PREMIER } from '../../src/ville/cheminee'
+import { salleEssai } from '../../src/ville/salle-essai'
 import { Robot } from './robots'
 
 type Point = readonly [x: number, y: number, z: number]

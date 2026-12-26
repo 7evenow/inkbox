@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TENU } from '../src/persos/premier/simulation/combat/flaque'
-import type { Element } from '../src/ville/elements'
+import { TENU } from '../../src/persos/premier/simulation/combat/flaque'
+import type { Element } from '../../src/ville/elements'
 import { armer, calme, face, noms, seul } from './combattre'
 import type { Robot } from './robots'
 

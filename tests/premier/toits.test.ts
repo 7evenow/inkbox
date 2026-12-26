@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Element } from '../src/ville/elements'
-import { salleEssai } from '../src/ville/salle-essai'
-import { AXE_SORTIE, BORD, DEUXIEME, PANNEAU, PREMIER, TROISIEME, X } from '../src/ville/toits'
+import type { Element } from '../../src/ville/elements'
+import { salleEssai } from '../../src/ville/salle-essai'
+import { AXE_SORTIE, BORD, DEUXIEME, PANNEAU, PREMIER, TROISIEME, X } from '../../src/ville/toits'
 import { Robot } from './robots'
 import { Joueur, PASSAGES } from './toits'
 
