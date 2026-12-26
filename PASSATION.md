@@ -23,6 +23,7 @@
   - Une voiture **réserve le croisement** avant d'y entrer (`auCroisement`) et ne s'y arrête plus pour une autre : avant, deux voitures pouvaient s'y attendre pour toujours. Les piétons ont leur propre temps de feu, où toutes les voitures attendent.
   - Sur un sol mouillé, `poussiere.ts` fait jaillir de l'eau (`eclaboussures.ts`) aux mêmes moments que la poussière.
   - **Les événements au hasard** : `simulation/rue/hasards.ts` en choisit un à la fois (le premier après 14 s, puis toutes les 24 à 50 s, jamais deux fois le même de suite). Chacun est un `Incident` (`incident.ts`) ; pour en ajouter un, l'écrire et le donner à `Hasards` dans `rue.ts`. `repere` : là où l'image met le « ! » rouge.
+    - `affichage/rue/garde-robe.ts` : les passants. `habiller(moule, sort)` tire au hasard peau, visage, coiffure, haut, bas, chaussures et accessoires, et les coud (`couture.ts`) sur le squelette du mannequin : environ 3 900 triangles au lieu de 29 000. Pour en ajouter, une ligne dans une des listes suffit. Le dernier passant est le voleur (`voleur = true`).
     - `agression.ts` : trois mannequins `surgit` autour d'un passant. Seulement si le perso sait se battre (`pouvoirs.seBat`, faux par défaut, donc jamais avec le deuxième).
     - `vol.ts` : un voleur arrache un sac et fuit dans les rues, à 9,3 m/s ; le toucher suffit. Pour tous les persos.
     - `chat.ts` : un chat au bord d'un toit (`croisement.perches`), à ramener à celui qui l'appelle. Pour tous les persos.
