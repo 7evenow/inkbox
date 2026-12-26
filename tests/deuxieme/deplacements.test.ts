@@ -62,19 +62,25 @@ describe('la propulsion vers un bord', () => {
     }
   })
 
-  it('la tient un instant, puis la jette d’un coup, bien plus vite que son allure', () => {
+  it('la retient un instant sans l’arrêter, puis la jette d’un coup, et elle passe le bord sur son élan', () => {
     const robot = face(18, 20).propulser()
     const { z } = robot.corps
     robot.jouer(0.04)
-    expect(robot.corps.z - z).toBeLessThan(0.2)
+    expect(robot.corps.z - z).toBeGreaterThan(0.2)
+    expect(robot.corps.z - z).toBeLessThan(1)
     robot.jouer(0.04)
-    expect(robot.corps.vitesse).toBeGreaterThan(45)
-    robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
-    expect(robot.corps.vitesse).toBeLessThan(16)
+    expect(robot.corps.vitesse).toBeGreaterThan(40)
+    let auPlusBas = Infinity
+    robot.jusqua(() => {
+      auPlusBas = Math.min(auPlusBas, robot.corps.vitesse)
+      return robot.jeu.pouvoirs.elan === null
+    }, 2)
+    expect(auPlusBas).toBeGreaterThan(20)
+    expect(robot.corps.vitesse).toBeGreaterThan(20)
   })
 
   it('quand le bord est loin, une autre explosion la relance en chemin', () => {
-    for (const [loin, explosions] of [[12, ['propulsion']], [27, ['propulsion', 'relance', 'main']]] as const) {
+    for (const [loin, explosions] of [[12, ['propulsion']], [33, ['propulsion', 'relance', 'main']]] as const) {
       const robot = face(loin, 20).propulser()
       robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
       expect(robot.explosions).toEqual(explosions)
@@ -82,20 +88,23 @@ describe('la propulsion vers un bord', () => {
     }
   })
 
-  it('cette deuxième explosion part loin du bord, et la relance tout droit', () => {
-    for (const loin of [24, 27, 30]) {
+  it('cette deuxième explosion part loin du bord, et la relance tout droit, plus vite encore', () => {
+    for (const loin of [30, 33, 36]) {
       const robot = face(loin, 20).propulser()
       const { corps, jeu: { pouvoirs } } = robot
       robot.jusqua(() => pouvoirs.elan!.reste < 0.02, 2)
       expect(Math.abs(corps.x)).toBeLessThan(0.1)
+      const { vitesse } = corps
       robot.jusqua(() => robot.explosions.includes('relance'), 1)
-      expect(pouvoirs.elan!.reste).toBeGreaterThan(0.48)
+      robot.pas()
+      expect(corps.vitesse).toBeGreaterThan(vitesse)
+      expect(pouvoirs.elan!.reste).toBeGreaterThan(0.4)
       expect(40 + loin - corps.z).toBeGreaterThan(12)
     }
   })
 
   it('partie un peu à côté, une main la ramène', () => {
-    const robot = face(18, 20).propulser()
+    const robot = face(24, 20).propulser()
     let ecart = 0
     robot.jusqua(() => {
       ecart = Math.max(ecart, Math.abs(robot.corps.x))
@@ -105,7 +114,7 @@ describe('la propulsion vers un bord', () => {
     expect(ecart).toBeGreaterThan(0.3)
     expect(ecart).toBeLessThan(1.2)
     expect(Math.abs(robot.corps.x)).toBeLessThan(0.3)
-    expect(robot.corps.z).toBeCloseTo(58, -0.5)
+    expect(robot.corps.z).toBeCloseTo(64, -0.5)
   })
 
   it('en plein vol, pousser de côté la dévie le long du bord ; vers l’arrière, il reprend la main', () => {
@@ -157,7 +166,7 @@ describe('la propulsion sans cible', () => {
     expect(robot.jeu.mouvement).toBe('propulsion')
     robot.jusqua(() => robot.corps.auSol)
     expect(robot.corps.z - z).toBeGreaterThan(18)
-    expect(robot.corps.z - z).toBeLessThan(42)
+    expect(robot.corps.z - z).toBeLessThan(50)
   })
 
   it('change sa route d’un coup en plein vol, même dans l’autre sens', () => {

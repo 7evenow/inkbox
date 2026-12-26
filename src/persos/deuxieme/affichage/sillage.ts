@@ -1,8 +1,10 @@
 import * as THREE from 'three'
+import type { Loge } from '../../../affichage/loge'
 import { hasard, palier } from '../../../commun/maths'
 import type { Filee } from './filee'
 import { DU_CHAPELET, type Gerbes, PETITE } from './gerbes'
 import type { Paumes } from './paumes'
+import { Trainee } from './trainee'
 import type { VueDuDeuxieme } from './vue'
 
 /** Là où ses mains la portent sans arrêt, la taille de chacune de leurs explosions, en mètres. */
@@ -18,7 +20,11 @@ const [DU_DEHORS, A_FOND] = [0.45, 0.35]
 /** Une grande explosion la lance : elle laisse un chapelet serré, une explosion tous les tant, en mètres. */
 const ESPACE = 1.15
 /** Autant de traits filent autour d'elle quand elle est jetée. Puis un tous les tant, en mètres, à partir de cette vitesse et tout à fait à celle-ci, en m/s. Ils naissent loin devant elle, en mètres. */
-const [TRAITS, UN_TOUS_LES, TRES_VITE, DEVANT] = [12, 0.9, [15, 31], 9] as const
+const [TRAITS, UN_TOUS_LES, TRES_VITE, DEVANT] = [16, 0.6, [17, 36], 9] as const
+
+/** Ses mains laissent un ruban de lumière entre ces deux vitesses, de rien à sa pleine largeur, en m/s. */
+const EN_RUBAN = [17, 32] as const
+const EN_L_AIR = ['propulsion', 'vers un bord', 'arc', 'envol', 'chute', 'super saut', 'vol']
 
 /** Ce que ses mains laissent derrière elle : des explosions de chaque côté de sa route, et des traits qui filent autour. */
 export class Sillage {
@@ -33,14 +39,19 @@ export class Sillage {
   private main = 1
   private avantUnTrait = 0
   private readonly tirage = hasard(43)
+  private readonly trainees: readonly { cote: number; trainee: Trainee }[]
 
   constructor(
+    loge: Loge,
     private readonly gerbes: Gerbes,
     private readonly paumes: Paumes,
-  ) {}
+  ) {
+    this.trainees = [1, -1].map((cote) => ({ cote, trainee: new Trainee(loge) }))
+  }
 
   oublier(): void {
     this.reste = 0
+    for (const { trainee } of this.trainees) trainee.oublier()
   }
 
   /** Une grande explosion vient de la lancer. `duree` : le temps qu'elle laisse un chapelet serré, en secondes. */
@@ -54,11 +65,18 @@ export class Sillage {
     ROUTE.set(vue.vx, vue.vy, vue.vz)
     const vite = ROUTE.length()
     if (vite > 1) ROUTE.divideScalar(vite)
+    this.filer(vue, vite, dt)
     const taille = vue.appuyee === null ? PORTEE[vue.mouvement] : undefined
     if (taille !== undefined) this.porter(taille, vite, filee, dt)
     if (vite <= 1) return
     this.trainer(vite, dt)
     if (vue.frappe === null) this.defiler(vue, vite, dt)
+  }
+
+  /** Lancée, chaque main laisse un ruban de lumière : ses vrilles et ses saltos se dessinent dans l'air. */
+  private filer({ auSol, frappe, mouvement }: VueDuDeuxieme, vite: number, dt: number): void {
+    const force = auSol || frappe !== null || !EN_L_AIR.includes(mouvement) ? 0 : palier(...EN_RUBAN, vite)
+    for (const { cote, trainee } of this.trainees) trainee.avancer(this.paumes.trouver(cote, OU), force, dt)
   }
 
   /** Ses deux mains explosent sans arrêt, chacune à son rythme. */
@@ -111,7 +129,7 @@ export class Sillage {
       const loin = this.entre(1.8, 4.6)
       OU.set(vue.x, vue.y + 1.1, vue.z).addScaledVector(COTE, Math.cos(angle) * loin).addScaledVector(TRAVERS, Math.sin(angle) * loin)
       OU.addScaledVector(route, devant + this.entre(0, 7))
-      this.gerbes.rayons.naitre(OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.022, 0.045))
+      this.gerbes.rayons.naitre(OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.025, 0.06))
     }
   }
 

@@ -1,12 +1,11 @@
 import * as THREE from 'three'
 import { borner, Ressort } from '../../../commun/maths'
+import { Tour } from './tour'
 
 /** Ce qui la pousse de côté la couche dans son virage : de tant de radians par seconde pour chaque m/s. Elle se redresse à cette vivacité, et ne se couche jamais plus que ça, en radians. */
 const [PENCHE, SE_REDRESSE, COUCHEE] = [0.9, 9, 0.85]
 /** Elle s'aligne sur la pente de sa route à cette vivacité. */
 const SUIT = 13
-/** Emportée, elle roule d'autant plus vite au début que ce nombre est grand. */
-const FREINE = 1.7
 /** Un mur l'arrête net : ce n'est pas un virage. En m/s, en une image. */
 const CHOC = 18
 
@@ -17,18 +16,15 @@ const CHOC = 18
 export class Assiette {
   private readonly roulis = new Ressort()
   private readonly tangage = new Ressort()
-  /** Une main l'a fait rouler : de quel côté, depuis quand, et en combien de temps, en secondes. */
-  private tour = { sens: 0, depuis: 0, duree: 1 }
+  /** Ses explosions l'emportent : par-dessus elle-même, et autour de sa route. */
+  readonly salto = new Tour()
+  readonly vrille = new Tour()
 
   oublier(): void {
     this.roulis.poser(0)
     this.tangage.poser(0)
-    this.tour.sens = 0
-  }
-
-  /** Une seule main l'a poussée : elle roule tout entière autour de sa route, vite d'abord, puis de moins en moins. `sens` : 1 vers sa gauche. */
-  emporter(sens: 1 | -1, duree: number): void {
-    this.tour = { sens, depuis: 0, duree }
+    this.salto.oublier()
+    this.vrille.oublier()
   }
 
   /** `deCote` : ce que sa vitesse vient de gagner vers sa gauche, en m/s. `pente` : de combien sa route la penche en avant, en radians. */
@@ -36,16 +32,15 @@ export class Assiette {
     this.roulis.vitesse += borner(deCote, -CHOC, CHOC) * PENCHE
     this.roulis.avancer(0, SE_REDRESSE, dt)
     this.tangage.avancer(pente, SUIT, dt)
-    this.tour.depuis += dt
-    if (this.tour.depuis >= this.tour.duree) this.tour.sens = 0
+    this.salto.avancer(dt)
+    this.vrille.avancer(dt)
   }
 
   /** Autour de sa route, par-dessus ce qui la tourne déjà. */
   coucher(tour: THREE.Quaternion): void {
-    const { sens, depuis, duree } = this.tour
-    const reste = Math.max(0, 1 - depuis / duree)
-    const roulis = COUCHEE * Math.tanh(this.roulis.valeur / COUCHEE) + sens * Math.PI * 2 * (1 - reste ** FREINE)
-    if (Math.abs(this.tangage.valeur) > 1e-3) tour.premultiply(TOUR.setFromAxisAngle(A_SA_GAUCHE, this.tangage.valeur))
+    const roulis = COUCHEE * Math.tanh(this.roulis.valeur / COUCHEE) + this.vrille.angle
+    const tangage = this.tangage.valeur + this.salto.angle
+    if (Math.abs(tangage) > 1e-3) tour.premultiply(TOUR.setFromAxisAngle(A_SA_GAUCHE, tangage))
     if (Math.abs(roulis) > 1e-3) tour.premultiply(TOUR.setFromAxisAngle(DEVANT, -roulis))
   }
 }

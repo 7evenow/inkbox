@@ -4,12 +4,12 @@ import type { Camera } from '../../../affichage/camera'
 import type { VueDuDeuxieme } from './vue'
 
 /** Une grande explosion la frappe : l'image se resserre tant qu'elle la tient, puis s'ouvre d'un coup pendant ce temps-là. Il lui en reste cette part tant qu'elle file. */
-const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.25, 0.35]
+const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.5, 0.5]
 const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
 /** La caméra la laisse partir, puis la rattrape d'un coup entre ces deux moments, en secondes : on la voit s'arracher. */
 const [LAISSEE, RATTRAPEE, RATTRAPE] = [8, 36, [0.05, 0.17]] as const
 /** Ensuite elle vient tout près, et y reste : c'est la ville qui défile, elle ne rapetisse pas. D'ordinaire, elle recule de tant par m/s, jusque-là, en mètres. */
-const [TOUT_PRES, D_ORDINAIRE, Y_VA, Y_VIENT] = [1.5, [0.085, 3], 11, 5] as const
+const [TOUT_PRES, D_ORDINAIRE, Y_VA, Y_VIENT] = [2, [0.085, 3], 11, 5] as const
 /** Elle fait demi-tour et fonce vers l'image : la caméra lui laisse la place, ce temps-là, en secondes, et à cette vivacité. */
 const [LAISSE, S_ECARTE] = [0.34, 16]
 /** Le super saut ouvre plus encore, et la caméra ne vient que de cette part-là. Avant, l'image se resserre à mesure qu'elle arme. */

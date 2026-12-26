@@ -39,8 +39,12 @@ const [DEVANT_ELLE, DE_COTE] = [0.46, 0.2]
 const [CLAQUE, ENCHAINE] = [0.05, 0.13]
 /** En charge, elle passe d'une pose à l'autre en ce temps-là, en secondes. Et une explosion plus forte que les autres la secoue de tant, en m/s. */
 const [GLISSE, SECOUE] = [0.22, 7]
-/** Une main la fait rouler tout autour de sa route en ce temps-là, au plus. Elle a fini un peu avant le bord, et ne commence pas s'il lui en faut moins que ça. En secondes. */
-const [TOUT_LE_TOUR, AVANT_LE_BORD, ASSEZ_DE_TEMPS] = [0.6, 0.05, 0.3]
+/** Une explosion lui fait faire un tour entier en ce temps-là, au plus. Elle a fini un peu avant le bord, et ne commence pas s'il lui en faut moins que ça. En secondes. */
+const [TOUT_LE_TOUR, AVANT_LE_BORD, ASSEZ_DE_TEMPS] = [0.62, 0.06, 0.2]
+/** Elle arrive plus tôt que prévu : elle finit son tour en ce temps-là, en secondes. */
+const FINIT_VITE = 0.14
+/** En vol libre, rien ne la presse : il dure un peu plus, en secondes. */
+const EN_LIBERTE = 0.8
 /** Un peu avant le sol, elle laisse son geste pour tendre les jambes. S'il est plus proche que ce second temps-là, elle ne plane pas : elle se reçoit tout de suite. En secondes. */
 const [VA_TOUCHER, TOUT_PRES] = [0.12, 0.55]
 /** Sa figure finie, elle plane sur son élan, puis retombe dès qu'elle descend plus vite que ça, en m/s. */
@@ -151,9 +155,11 @@ export class GestesDuDeuxieme extends Gestes {
       else {
         const tourne = angleCourt(vue.cap - this.capAvant - this.pivot)
         this.droite = !this.droite
-        this.prendre(genre === 'relance' ? relance(tour, this.droite) : jetee(vue.duree ?? 1, tourne, this.droite, vue.relance !== null))
+        this.prendre(genre === 'relance' ? relance(tour, this.droite) : jetee(vue.duree ?? 1, tourne, this.droite, vue.relance !== null, this.pente))
         if (this.geste!.figure.nom.startsWith('Volte')) this.dosAuVol = -tourne
       }
+      const { salto = 0, vrille = 0 } = this.geste!.figure
+      this.emporter(vue, salto, vrille)
     } else if (genre === 'rebond') {
       if (this.geste) this.geste.place = Math.max(this.geste.place, BAM)
       this.vitesseTasse -= 2.4
@@ -168,10 +174,18 @@ export class GestesDuDeuxieme extends Gestes {
   /** Une seule main la pousse : son corps part de l'autre côté. S'il en a le temps, il se laisse emporter et fait tout le tour. */
   private pousserDUneMain(x: number, y: number, z: number, vue: VueDuDeuxieme): void {
     this.bras.pousser({ x, y, z }, vue.cap)
-    const temps = vue.reste === null ? TOUT_LE_TOUR : Math.min(TOUT_LE_TOUR, vue.reste - AVANT_LE_BORD)
     const [main, autre] = mainsQuiPoussent(x, z, vue.cap)
-    const deja = this.geste !== null && /^(Renversee|Relancee|Volte)/.test(this.geste.figure.nom)
-    if (autre === undefined && !deja && temps > ASSEZ_DE_TEMPS && vue.retombeDans > temps) this.assiette.emporter(main === -1 ? 1 : -1, temps)
+    const { salto, vrille } = this.assiette
+    const deja = salto.tourne || vrille.tourne || /^(Renversee|Relancee|Volte)/.test(this.geste?.figure.nom ?? '')
+    if (autre === undefined && !deja) this.emporter(vue, 0, main === -1 ? 1 : -1)
+  }
+
+  /** L'explosion la fait tourner, tant qu'elle vole : elle a fini juste avant d'arriver. */
+  private emporter(vue: VueDuDeuxieme, salto: number, vrille: number): void {
+    const temps = vue.reste === null ? Math.min(EN_LIBERTE, vue.retombeDans) : Math.min(TOUT_LE_TOUR, vue.reste - AVANT_LE_BORD)
+    if (temps < ASSEZ_DE_TEMPS) return
+    if (salto) this.assiette.salto.lancer(salto, temps)
+    if (vrille) this.assiette.vrille.lancer(vrille, temps)
   }
 
   private prendre(figure: Figure, place = 0, fondu = CLAQUE, prepare = false): void {
@@ -340,6 +354,8 @@ export class GestesDuDeuxieme extends Gestes {
     const [vx, vy, vz] = tenue ? allure.toArray() : [vue.vx, vue.vy, vue.vz]
     const [dvx, dvz] = [vx - allure.x, vz - allure.z]
     this.souple.avancer(this.vit, dvx, vy - allure.y, dvz, vx, vy, vz, dt)
+    const { salto, vrille } = this.assiette
+    if (!this.lancee || this.enParkour) for (const tour of [salto, vrille]) tour.finir(FINIT_VITE)
     const libre = this.lancee && !EN_CHARGE.includes(vue.mouvement)
     this.assiette.avancer(libre ? dvx * Math.cos(vue.cap) - dvz * Math.sin(vue.cap) : 0, this.surSaPente(vue), dt)
     allure.set(vx, vy, vz)

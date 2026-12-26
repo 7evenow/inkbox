@@ -24,8 +24,8 @@ const PRESQUE_PRETE = 0.2
 /** Passer un obstacle en courant ne lui fait pas perdre la force de son saut : elle reprend de l'autre côté. */
 const OBSTACLES = ['franchir', 'saut de chat', 'monter']
 
-/** Tant qu'une explosion la frappe, elle ne bouge presque pas, en m/s. Celle qui la relance en plein vol la tient moins longtemps : cette part seulement. */
-const [FRAPPEE, EN_VOL] = [1.5, 0.6]
+/** Tant qu'une explosion la frappe, elle garde cette part de son élan. Celle qui la relance en plein vol ne la retient pas : rien ne l'arrête en l'air. */
+const FRAPPEE = 0.45
 /** Son souffle ne part pas à l'opposé de sa nouvelle route, mais de ce qu'il change : il annule d'abord cette part de sa vitesse d'avant. */
 const ANNULE = 0.8
 
@@ -168,6 +168,11 @@ export class Deuxieme extends Pouvoirs {
     return attente > 0 ? Math.min(1, this.depuisPropulsion / attente) : 1
   }
 
+  /** Avant de partir, elle avancera encore de ce temps-là à sa vitesse d'avant, en secondes. */
+  get retenue(): number {
+    return this.reglages.propulsion.frappe * FRAPPEE
+  }
+
   /** Il l'a demandé, elle est prête, et rien ne la gêne. */
   peutExploser({ corps, terrain }: Jeu): boolean {
     if (this.propulsionDemandee <= 0 || this.recharge < 1 || !corps.peutSeRelever(terrain)) return false
@@ -189,9 +194,11 @@ export class Deuxieme extends Pouvoirs {
     corps.cap = angle
     const [dx, dy, dz] = [Math.sin(angle) * vite - corps.vx * ANNULE, haut - corps.vy * ANNULE, Math.cos(angle) * vite - corps.vz * ANNULE]
     const force = Math.hypot(dx, dy, dz) || 1
-    const duree = this.reglages.propulsion.frappe * (genre === 'relance' ? EN_VOL : 1)
-    corps.filer(angle, FRAPPEE)
-    corps.vy = 0
+    const duree = genre === 'relance' ? 0 : this.reglages.propulsion.frappe
+    if (duree > 0) {
+      corps.filer(corps.direction, corps.vitesse * FRAPPEE)
+      corps.vy = 0
+    }
     this.mains = FOIS
     this.reposDesMains = TOUS_LES
     this.frappe = { reste: duree, duree, angle, vite, haut }
