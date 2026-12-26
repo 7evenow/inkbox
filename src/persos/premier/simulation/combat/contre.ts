@@ -46,7 +46,7 @@ export const sansContre = (): Contre => ({ forme: 'normale', lui: null, riposte:
  */
 function tombePile({ corps, terrain, adversaires, pouvoirs: { reglages } }: Jeu): boolean {
   const { attaquant, reste } = adversaires.menace
-  if (!attaquant || attaquant.trompe || attaquant.perdu) return false
+  if (!attaquant || attaquant.trompe || attaquant.perdu || attaquant.imparable) return false
   if (reste > reglages.combat.parfaite + EN_AVANCE) return false
   if (!corps.peutSeRelever(terrain)) return false
   return Math.hypot(attaquant.x - corps.x, attaquant.z - corps.z) < AU_DEVANT && Math.abs(attaquant.y - corps.y) < HAUTEUR

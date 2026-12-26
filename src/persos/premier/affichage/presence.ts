@@ -23,7 +23,6 @@ import { PoussiereDuPremier } from './poussiere'
 import { EffetDeLaPropulsion } from './propulsion'
 import { RailDEncre } from './rail'
 import { MiseEnScene } from './scenes'
-import { Signe } from './signe'
 import { VueDuPremier } from './vue'
 
 /** Ce dont il est fait. Il change un peu chaque partie de la base. */
@@ -53,7 +52,6 @@ export class PresenceDuPremier extends Presence<ReturnType<typeof lesSiennes>, J
   private readonly metamorphose: Metamorphose
   private readonly coups: EffetDesCoups
   private readonly esquive: EffetDeLEsquive
-  private readonly signe: Signe
   private readonly encreAuSol: EncreAuSol
   private readonly possession: Possession
 
@@ -74,7 +72,6 @@ export class PresenceDuPremier extends Presence<ReturnType<typeof lesSiennes>, J
     this.metamorphose = new Metamorphose(loge, corps, mannequins, this.gouttes, this.manches, terrain)
     this.coups = new EffetDesCoups(loge, corps, this.gouttes, this.manches, this.jambes, this.metamorphose)
     this.esquive = new EffetDeLEsquive(loge, corps, this.gouttes)
-    this.signe = new Signe(loge, corps)
     this.encreAuSol = new EncreAuSol(loge, this.gouttes, terrain)
     this.possession = new Possession(corps, this.gouttes)
   }
@@ -138,7 +135,6 @@ export class PresenceDuPremier extends Presence<ReturnType<typeof lesSiennes>, J
     this.metamorphose.avancer(vue, gestes, camera, dt)
     this.coups.avancer(vue, oeil, dt, this.grace.dessine ? dtReel : dt)
     this.esquive.avancer(vue, dt)
-    this.signe.avancer(vue, oeil, dt)
     this.encreAuSol.avancer(vue, dt)
     this.possession.avancer(vue, dt)
     this.manches.avancer(dt)

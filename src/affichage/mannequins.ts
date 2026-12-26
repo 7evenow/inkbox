@@ -3,7 +3,8 @@ import { borner, hasard, lisser, melanger, palier } from '../commun/maths'
 import { habiller, recruter } from '../ennemis/garde-robe'
 import * as VOYOU from '../ennemis/gestes'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
-import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/adversaires/mannequin'
+import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, UN_TOUR } from '../simulation/adversaires/mannequin'
+import { Alertes } from './alertes'
 import { Animations, cote } from './animations'
 import type { Arme, Mannequin as SaPlace } from '../ville/elements'
 import { CorpsDeMannequin, CorpsDEnnemi } from './mannequin'
@@ -84,7 +85,7 @@ const [PARE, PLIE] = [0.34, 0.62]
 
 /** Il laisse un trait derrière son poing entre ces deux moments de son attaque, de cette largeur. */
 const [TRACE, LARGE] = [[0.52, 0.76], 0.9]
-/** Son encre rougit à cette vitesse quand il se prépare, et se calme de même. */
+/** Il rougit à cette vitesse quand il prépare un coup imparable, et se calme de même. */
 const ROUGIT = 14
 
 /** Quelqu'un de la bande, battu, reste au sol ce temps-là, et disparaît à la fin en celui-ci. En secondes. */
@@ -124,9 +125,11 @@ export class Mannequins {
   private readonly moities = new Map<CorpsDeMannequin | null, Moities>()
   /** Un seul attaque à la fois : un seul trait suffit. */
   private readonly sillage: Sillage
+  private readonly alertes: Alertes
 
   constructor(private readonly loge: Loge, { encre, ennemi }: { encre: Moule; ennemi: Moule }, places: readonly SaPlace[]) {
     this.sillage = new Sillage(loge)
+    this.alertes = new Alertes(loge)
     this.moities.set(null, new Moities(loge, new CorpsDeMannequin(encre)))
     this.corps = places.map(({ arme }, n) => {
       const sort = hasard(4001 + n * 37)
@@ -167,6 +170,7 @@ export class Mannequins {
   /** Tous sont comme neufs : rien ne reste de ce qu'on leur a fait. */
   effacer(): void {
     this.sillage.effacer()
+    this.alertes.effacer()
     for (const moities of this.moities.values()) moities.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
   }
@@ -185,6 +189,7 @@ export class Mannequins {
       if (visible) this.animer(corps, mannequin, dt)
       if (mannequin.coupe || mannequin.jambes) this.moitiesDe(corps).montrer(visible)
     })
+    this.alertes.avancer(mannequins, (n) => this.corps[n]!.perso.os('tete'), dt)
     this.tracer(mannequins.findIndex(({ etat, place }) => etat === 'attaque' && place > TRACE[0] && place < TRACE[1]), dt)
   }
 
@@ -230,7 +235,7 @@ export class Mannequins {
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
 
     const { uVide, uCoule, uMenace } = perso.uniformes
-    uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)
+    uMenace.value = lisser(uMenace.value, mannequin.alerte === 'imparable' ? 1 : 0, ROUGIT, dt)
     uCoule.value += dt * COULE
     uVide.value = etat === 'défait' ? seDefait(dureeDuCorps(corps, mannequin), depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0
   }
