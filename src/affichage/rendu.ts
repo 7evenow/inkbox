@@ -168,7 +168,18 @@ export class Rendu {
 
   /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
   ouvrir(): Loge {
-    return new Loge({ image: this.scene, encre: this.sceneEncre, ombre: this.scenePerso, lumiere: this.lumiere, decor: this.decor })
+    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor } = this
+    return new Loge({ image, encre, ombre, lumiere, decor, rendre: (materiau) => this.rendre(materiau) })
+  }
+
+  /**
+   * Un matériau ne sert plus : il rend sa mémoire, sauf s'il est le dernier à garder un nuanceur compilé.
+   * Sans lui, l'image s'arrêterait le temps de le refaire, quand ce perso revient.
+   */
+  private rendre(materiau: THREE.Material): void {
+    const { programs } = this.webgl.properties.get(materiau) as { programs?: ReadonlyMap<string, { readonly usedTimes: number }> }
+    const dernier = [...(programs?.values() ?? [])].some(({ usedTimes }) => usedTimes === 1)
+    if (!dernier) materiau.dispose()
   }
 
   dessiner(oeil: THREE.PerspectiveCamera, { place, entoure, eclair }: Sujet, reglages: Reglages, temps: number): void {

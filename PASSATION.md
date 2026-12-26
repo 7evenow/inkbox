@@ -11,6 +11,7 @@
   - `perso.glb` n'existe plus : `npm run decouper-premier` en fait trois, les mouvements communs, les mannequins, et le premier.
   - **Le premier n'a pas changé** : 400 parties au hasard et 16 800 images avec leurs sons, rejouées avec l'ancien code puis le nouveau, sont identiques. Une seule différence voulue : quand il touche un mannequin, un trait les sépare toujours, sur quelques pixels. Les outils qui comparent sont dans `/mnt/project-files/combat/outils-essai/trace/` (`lancer.sh` et `comparer.cjs` pour les parties, `b.sh` pour les images), contre l'ancien code (`git archive f8d26ef`).
   - En changer en plein mouvement marche, mais Théo a prévu un endroit précis pour ça (5 h 33) : la touche P n'est là que pour essayer.
+  - **Relu par l'autre Claude le 26 décembre vers 6 h 15**, à la demande de Théo : code, tests, 600 parties et 792 images comparées, 1 000 changements de perso au milieu de toutes les touches. Rien à redire, sauf un point corrigé : ses matériaux restaient en mémoire à chaque départ (1 Mo par aller-retour). `Loge.fermer()` les rend maintenant, sauf un par nuanceur, pour ne rien recompiler quand il revient (`Rendu.rendre`).
 - Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.
 - **Au tour du Claude du fil « Construire les systèmes de combat »**, depuis le 25 décembre à 20 h (« On va reprendre ici la suite le combas a bien avancer avec l'autre claude »). Le dernier morceau : le grappin (demandé le 25 décembre à 22 h 56, validé le 26 à 0 h 20 par « push »), qui ne se martèle plus et propulse en un grand arc vers l'avant, avec le bond qu'il avait avant, bras jetés vers l'avant. On attend son avis sur la forme du territoire, et sur le territoire lui-même : ses pouvoirs y sont gratuits douze secondes, c'est peut-être trop fort.
@@ -281,7 +282,7 @@ Il a dit oui à la proposition, avec une exigence : « il faut penser correcteme
 ## Pièges connus
 
 - Repère : +z devant au départ, x positif à gauche ; cap = `atan2(vx, vz)`.
-- Le dessin se fait en deux passes (aplats, puis données du trait). Un objet à matériaux propres passe par `rendu.ajouter({ aplats, encre, ombre })`.
+- Le dessin se fait en deux passes (aplats, puis données du trait). Un objet à matériaux propres passe par la loge de son perso, `loge.ajouter({ aplats, encre, ombre })`, et part avec lui.
 - Les mots peints partagent une image presque pleine : au-delà, le jeu ne démarre plus. Réutiliser les mots, ou réduire leur finesse dans `planche.ts`.
 - Dans `principal.ts`, chaque action a son cas : une action oubliée ouvrait le menu.
 - Cinq appuis de suite sur Maj ouvrent les « touches rémanentes » de Windows.

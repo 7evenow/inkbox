@@ -29,6 +29,8 @@ export interface Plateau {
   readonly ombre: THREE.Scene
   readonly lumiere: Uniformes
   readonly decor: DeuxPasses
+  /** Rend un matériau qui ne sert plus. */
+  readonly rendre: (materiau: THREE.Material) => void
 }
 
 /**
@@ -87,20 +89,19 @@ export class Loge {
     }
   }
 
-  /**
-   * Retire de l'image tout ce qui a été posé ici, et rend sa mémoire à la carte graphique.
-   * Les matériaux, eux, gardent leurs nuanceurs déjà compilés : quand il revient, l'image ne s'arrête pas pour les refaire.
-   */
+  /** Retire de l'image tout ce qui a été posé ici, et en rend la mémoire. */
   fermer(): void {
-    const partages = new Set(Object.values(this.plateau.lumiere))
+    const { lumiere, decor, rendre } = this.plateau
+    const partages = new Set(Object.values(lumiere))
     for (const objet of this.objets) {
       const { geometry, material } = objet
       objet.removeFromParent()
       geometry.dispose()
       if (objet instanceof THREE.SkinnedMesh) objet.skeleton.dispose()
-      // Les images qu'il a peintes pour ses effets. Celles de la lumière sont à tout le monde.
-      if (!(material instanceof THREE.ShaderMaterial)) continue
+      // Le décor et la lumière sont à tout le monde. Le reste est à lui, avec les images qu'il a peintes pour ses effets.
+      if (!(material instanceof THREE.ShaderMaterial) || material === decor.aplats || material === decor.encre) continue
       for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture) uniforme.value.dispose()
+      rendre(material)
     }
     this.objets.length = 0
   }
