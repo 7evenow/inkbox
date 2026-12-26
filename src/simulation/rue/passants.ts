@@ -13,7 +13,7 @@ const [FROLE, EN_TROMBE, SURPRIS] = [1.7, 6, 1.7]
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
 
-export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'recroquevillé'
+export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'remercie'
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
 interface Noeud {
@@ -22,21 +22,42 @@ interface Noeud {
   liens: { vers: number; axe?: Axe }[]
 }
 
-export interface Passant {
-  x: number
-  y: number
-  z: number
-  cap: number
-  avant: { x: number; y: number; z: number; cap: number }
-  vitesse: number
-  etat: EtatDePassant
+/** Quelqu'un du quartier. */
+export class Passant {
+  x = 0
+  y = 0
+  z = 0
+  cap = 0
+  avant = { x: 0, y: 0, z: 0, cap: 0 }
+  vitesse = 0
+  etat: EtatDePassant = 'marche'
   /** Le temps qu'il reste dans cet état, en secondes. */
-  reste: number
-  de: number
-  vers: number
-  /** Chacun marche un peu à côté du milieu, et à son allure. */
-  ecart: number
-  allure: number
+  reste = 0
+
+  /** `ecart` et `allure` : chacun marche un peu à côté du milieu, et à sa vitesse. */
+  constructor(
+    public de: number,
+    public vers: number,
+    readonly ecart: number,
+    readonly allure: number,
+  ) {}
+
+  /** Rien ne lui arrive. */
+  get tranquille(): boolean {
+    return this.etat === 'marche' || this.etat === 'attend'
+  }
+
+  /** On s'en prend à lui : il ne bouge plus, jusqu'à ce qu'on le libère. */
+  trembler(): void {
+    this.etat = 'tremble'
+    this.reste = Infinity
+  }
+
+  /** C'est fini. Il remercie pendant ce temps, ou s'enfuit s'il n'y a personne à remercier. */
+  liberer(merci: number): void {
+    this.etat = merci > 0 ? 'remercie' : 'fuit'
+    this.reste = merci > 0 ? merci : 4
+  }
 }
 
 /** Les gens du quartier : ils marchent sur les trottoirs, attendent leur tour pour traverser, et réagissent à lui. */
@@ -52,8 +73,9 @@ export class Passants {
       const vers = this.noeuds[de]!.liens.find(({ axe }) => !axe)!.vers
       const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
       const part = this.tirage()
+      const passant = new Passant(de, vers, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35)
       const place = { x: un.x + (deux.x - un.x) * part, y: lieu.haut, z: un.z + (deux.z - un.z) * part, cap: Math.atan2(deux.x - un.x, deux.z - un.z) }
-      return { ...place, avant: { ...place }, vitesse: 0, etat: 'marche', reste: 0, de, vers, ecart: (this.tirage() - 0.5) * 1.1, allure: 0.85 + this.tirage() * 0.35 }
+      return Object.assign(passant, place, { avant: { ...place } })
     })
   }
 
@@ -65,8 +87,8 @@ export class Passants {
       passant.reste -= dt
       this.reagir(passant, corps, dangers)
       const { etat } = passant
-      if (etat === 'recroquevillé') passant.vitesse = 0
-      else if (etat === 'regarde') {
+      if (etat === 'tremble') passant.vitesse = 0
+      else if (etat === 'regarde' || etat === 'remercie') {
         this.tourner(passant, corps.x - x, corps.z - z, dt)
         passant.vitesse = Math.max(0, passant.vitesse - 6 * dt)
       } else if (etat === 'attend') {
@@ -81,8 +103,9 @@ export class Passants {
   }
 
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
-    if (dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
-      if (passant.etat !== 'recroquevillé' && passant.etat !== 'fuit') {
+    if (passant.etat === 'tremble') return
+    if (passant.etat !== 'remercie' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
+      if (passant.etat !== 'fuit') {
         // Il repart par où il est venu si le danger est devant lui.
         const cible = this.noeuds[passant.vers]!
         const devant = dangers.some((d) => (d.x - passant.x) * (cible.x - passant.x) + (d.z - passant.z) * (cible.z - passant.z) > 0)
@@ -92,8 +115,8 @@ export class Passants {
       passant.reste = Math.max(passant.reste, 4)
       return
     }
-    if (passant.reste <= 0 && (passant.etat === 'fuit' || passant.etat === 'regarde' || passant.etat === 'recroquevillé')) passant.etat = 'marche'
-    if (passant.etat === 'fuit' || passant.etat === 'recroquevillé') return
+    if (passant.reste <= 0 && !passant.tranquille) passant.etat = 'marche'
+    if (!passant.tranquille) return
     const pres = Math.hypot(x - passant.x, z - passant.z) < FROLE && Math.abs(y - passant.y) < 1.8
     if (pres && vitesse > EN_TROMBE) {
       passant.etat = 'regarde'

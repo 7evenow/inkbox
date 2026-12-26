@@ -41,6 +41,9 @@ export type Evenement =
   | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
   /** Une voiture qu'il bloque s'impatiente. */
   | { nom: 'klaxon'; x: number; z: number }
+  /** Un passant se fait agresser ici, puis il est tiré d'affaire. */
+  | { nom: 'agression'; x: number; z: number }
+  | { nom: 'secouru'; x: number; z: number }
 
 /** Leurs noms. Le type refuse d'en oublier un. */
 const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
@@ -61,6 +64,8 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   'mannequin ouvert': true,
   'coup de grâce': true,
   klaxon: true,
+  agression: true,
+  secouru: true,
 }
 
 /** Vrai si la base le connaît. Les autres sont à un perso : elle les laisse passer. */

@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PAS } from '../src/simulation/horloge'
 import { Rue } from '../src/simulation/rue/rue'
 import { CAISSE } from '../src/simulation/rue/voitures'
-import { DEPART } from '../src/ville/carrefour'
-import { CROISEMENT } from '../src/ville/carrefour'
+import { CROISEMENT, DEPART } from '../src/ville/carrefour'
 import { salleEssai } from '../src/ville/salle-essai'
 import { RobotDe } from './robots'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
@@ -102,5 +101,72 @@ describe('la rue', () => {
     expect(Math.hypot(corps.x - depart.x, corps.z - depart.z)).toBeGreaterThan(3)
     expect(Math.hypot(corps.x - voiture.x, corps.z - voiture.z)).toBeLessThan(2.4)
     expect(corps.y).toBeGreaterThan(0.8)
+  })
+})
+
+/** Quelqu'un qui sait se battre, sans rien d'autre. */
+class Costaud extends Pouvoirs {
+  override get seBat(): boolean {
+    return true
+  }
+}
+
+describe('une agression', () => {
+  /** Attend qu'elle éclate. */
+  function eclater(): { robot: RobotDe; rue: Rue; eux: RobotDe['jeu']['adversaires']['mannequins'] } {
+    const robot = new RobotDe(new Costaud(), ville)
+    robot.jeu.corps.placer(X + 7, 0.2, Z + 20, 0)
+    const rue = robot.jeu.rue!
+    for (let i = 0; i < 60 / PAS && !rue.agression.victime; i++) robot.pas()
+    expect(rue.agression.victime).not.toBeNull()
+    return { robot, rue, eux: robot.jeu.adversaires.mannequins.filter(({ depart }) => depart.surgit) }
+  }
+
+  it('n’arrive jamais devant quelqu’un qui ne sait pas se battre', () => {
+    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
+    attendre(robot, 70, () => expect(rue.agression.victime).toBeNull())
+  })
+
+  it('éclate autour d’un passant, à distance de lui, et les autres s’enfuient', () => {
+    const { robot, rue, eux } = eclater()
+    const victime = rue.agression.victime!
+    expect(robot.jeu.relever().some(({ nom }) => nom === 'agression')).toBe(true)
+    expect(Math.hypot(victime.x - robot.jeu.corps.x, victime.z - robot.jeu.corps.z)).toBeGreaterThan(10)
+    attendre(robot, 2)
+    expect(eux.map(({ etat }) => etat)).toEqual(['garde', 'garde', 'garde'])
+    for (const { x, z } of eux) expect(Math.hypot(x - victime.x, z - victime.z)).toBeLessThan(2.6)
+    expect(victime.etat).toBe('tremble')
+    for (const passant of rue.passants.tous) if (passant !== victime && Math.hypot(passant.x - victime.x, passant.z - victime.z) < 10) expect(passant.etat).toBe('fuit')
+  })
+
+  it('il s’approche : ils se retournent contre lui. Battus, le passant le remercie, puis repart', () => {
+    const { robot, rue, eux } = eclater()
+    const victime = rue.agression.victime!
+    attendre(robot, 1)
+    robot.jeu.corps.placer(victime.x + (victime.x > X ? -4 : 4), 0.2, victime.z, 0)
+    attendre(robot, 0.2)
+    expect(rue.agression.engagee).toBe(true)
+    expect(robot.jeu.adversaires.menace.enColere).toBe(true)
+    robot.jeu.relever()
+    for (const lui of eux) lui.recevoir({ genre: 'eclate' } as never, 1, 0, 0, 0)
+    attendre(robot, 0.1)
+    expect(robot.jeu.relever().some(({ nom }) => nom === 'secouru')).toBe(true)
+    expect(victime.etat).toBe('remercie')
+    attendre(robot, 5)
+    expect(rue.agression.victime).toBeNull()
+    expect(victime.etat).not.toBe('remercie')
+    // Personne ne se reforme : la rue redevient calme.
+    expect(eux.every(({ etat }) => etat === 'défait')).toBe(true)
+  })
+
+  it('s’il ne vient pas, ou s’il recommence, tout le monde disparaît', () => {
+    const { robot, rue, eux } = eclater()
+    attendre(robot, 61)
+    expect(rue.agression.victime).toBeNull()
+    expect(eux.every(({ etat }) => etat === 'défait')).toBe(true)
+    const suite = eclater()
+    suite.robot.jeu.revenir()
+    expect(suite.rue.agression.victime).toBeNull()
+    expect(suite.eux.every(({ etat }) => etat === 'défait')).toBe(true)
   })
 })

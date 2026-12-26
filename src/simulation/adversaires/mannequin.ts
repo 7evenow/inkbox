@@ -185,6 +185,9 @@ export class Mannequin {
   private elanX = 0
   private elanZ = 0
 
+  /** Il en veut à quelqu'un d'autre que le perso : c'est lui qu'il regarde. */
+  proie: Vis | null = null
+
   constructor(readonly depart: SaPlace) {
     this.revenir()
   }
@@ -291,6 +294,21 @@ export class Mannequin {
     const { x, y, z, cap } = this.depart
     Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
     this.passer('garde')
+    if (this.depart.surgit) this.disparaitre()
+  }
+
+  /** Il se forme là, tourné vers `proie`. Pour ceux qui ne sont nulle part. */
+  surgir(x: number, y: number, z: number, cap: number, proie: Vis): void {
+    this.revenir()
+    Object.assign(this, { x, y, z, cap, proie })
+    this.passer('revient')
+  }
+
+  /** Il se défait sur place, et n'est plus là. */
+  disparaitre(): void {
+    this.proie = null
+    this.seReleve = false
+    this.passer('défait')
   }
 
   /** Un coup le touche. `dx`, `dz` : sa direction. `suspension` : combien de temps il peut rester en l'air. */

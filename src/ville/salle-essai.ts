@@ -2,7 +2,7 @@ import { hasard } from '../commun/maths'
 import { avenue, dansLAvenue, OUVERTURE } from './avenue'
 import { boucle } from './boucle'
 import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
-import { carrefour, CROISEMENT, DEPART as DEPART_DU_CARREFOUR, dansLeCarrefour, NUIT, PASSAGE } from './carrefour'
+import { AGRESSEURS, carrefour, CROISEMENT, DEPART as DEPART_DU_CARREFOUR, dansLeCarrefour, NUIT, PASSAGE } from './carrefour'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cloture, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
 import { DEPART as DEPART_DU_QUARTIER, dansLeQuartier, ENTREE, quartier } from './quartier'
@@ -217,7 +217,7 @@ export function salleEssai(): Ville {
       { ...DEPART_DU_QUARTIER, zone: { x: [-DEMI_X - 1, Infinity], z: [AVANT + 0.5, Infinity] } },
       { ...DEPART_DU_CARREFOUR, zone: NUIT },
     ],
-    mannequins: [...MANNEQUINS, ...combats.mannequins],
+    mannequins: [...MANNEQUINS, ...combats.mannequins, ...AGRESSEURS],
     reprises: terrains.flatMap(({ reprises }) => reprises),
     nuit: NUIT,
     lampes: coin.lampes,
