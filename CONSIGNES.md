@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 26 décembre 2026, 5 h 50.
+Dernière mise à jour : 26 décembre 2026, 6 h 35.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -30,6 +30,7 @@ Pour chaque relais (proposé) :
 - Le déplacement a tout ce qu'il lui faut : ne pas ajouter de pouvoir. Le rail reste à 28 m (« ça va »).
 - Le combat doit être grandiose, à la Devil May Cry, avec de gros finishes.
 - Un deuxième perso est là, d'autres viendront. Plus tard : jouer à deux dans la même ville contre des vagues d'ennemis.
+- **Envisagé par Théo pour plus tard** (26 décembre, 6 h 30, pas encore décidé) : « une très grande ville, une histoire, des cinématiques, plusieurs personnages ». Le poids le permet : tout le jeu fait 3,5 Mo compressé, dont 1,9 Mo pour le premier perso. À faire **avant** de commencer une grande ville : tout le décor est aujourd'hui un seul objet, dessiné en entier à chaque image (`rendu.ts`). Il faudra le découper en quartiers et ne dessiner que ce qui est proche et visible. Les collisions sont déjà rangées par cases (`terrain.ts`). Des cinématiques jouées par le jeu, comme les finishers, pas en vidéo. Avec beaucoup de persos, ne plus tous les charger dès l'accueil (dernière ligne de `principal.ts`).
 - **Pas de version mobile pour l'instant** (25 décembre, 12 h 47) : « on perd du temps à faire la version mobile à chaque fois ». Une fois le jeu terminé, il décidera si elle est utile. Les boutons tactiles restent comme ils sont : ne plus en ajouter, ni les placer, ni les vérifier. On pense manette, clavier et souris.
 
 ## Les persos (décidé le 26 décembre, 3 h 20 et 3 h 52)
