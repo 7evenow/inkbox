@@ -52,7 +52,7 @@ describe('une course-poursuite', () => {
     const { robot, rue, voiture } = lancer(u, v)
     let [contacts, renverses, chemin, lente, vite] = [0, 0, 0, 0, 0]
     // Il la suit de loin, d'en haut.
-    for (let i = 0; i < 60 / PAS && rue.poursuite.voiture === voiture && !voiture.fuite!.arretee; i++) {
+    for (let i = 0; i < 60 / PAS && rue.poursuite.voiture === voiture && voiture.fuite && !voiture.fuite.arretee; i++) {
       robot.jeu.corps.placer(voiture.x + 25, 30, voiture.z, 0)
       robot.pas()
       chemin += voiture.vitesse * PAS

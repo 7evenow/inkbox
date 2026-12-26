@@ -1,4 +1,4 @@
-import { angleCourt, borner, hasard, retenir } from '../../commun/maths'
+import { angleCourt, borner, hasard, palier, retenir } from '../../commun/maths'
 import type { Rues } from '../../ville/elements'
 import { boite } from '../../ville/formes'
 import { ARRET, type Bras, type Carrefour, carrefours, croiser, entre, lelong } from '../../ville/reseau'
@@ -22,6 +22,8 @@ const DEPORTE = 0.36
 const VOIENT_VENIR = 1.3
 /** Elle finit sa course en travers de la rue, tournée de cet angle, en radians. */
 const EN_TRAVERS = 0.62
+/** Elle ne dérape pas si une autre est à moins de ça, et tout à fait s'il n'y en a pas à moins de ça. En mètres. */
+const DERAPE = [5, 9] as const
 /** L'écart qu'elle garde avec ce qui est devant elle. */
 const ECART = 1.6
 /** De chaque côté de sa route, elle évite ce qui est à moins de cette distance. */
@@ -190,7 +192,7 @@ export class Voitures {
   prendreLaFuite(corps: Corps, pres: number, loin: number, modele: Modele): Voiture | null {
     const possibles = this.toutes.filter((voiture) => {
       const ecart = Math.hypot(voiture.x - corps.x, voiture.z - corps.z)
-      return voiture.attente <= 0 && ecart > pres && ecart < loin && voiture.trajet.suites.length > 0 && cache(this.terrain, corps, voiture)
+      return voiture.attente <= 0 && ecart > pres && ecart < loin && voiture.trajet.suites.some(({ suites }) => suites.length > 0) && cache(this.terrain, corps, voiture)
     })
     const voiture = possibles[Math.floor(this.tirage() * possibles.length)]
     if (!voiture) return null
@@ -228,12 +230,20 @@ export class Voitures {
     this.suivre(voiture, dt)
     // L'arrière chasse dans les virages. Pour finir, elle se met en travers.
     const tour = angleCourt(voiture.cap - voiture.travers - avant) / dt
-    const voulu = fuite.arretee ? EN_TRAVERS : borner(tour * 0.24, -0.42, 0.42) + (bouge / (pas || 1)) * 0.2
+    // Pas la place de déraper : elle passerait dans une autre.
+    const serre = this.toutes.reduce((pres, autre) => (autre === voiture || autre.attente > 0 ? pres : Math.min(pres, Math.hypot(autre.x - voiture.x, autre.z - voiture.z))), Infinity)
+    const voulu = palier(DERAPE[0], DERAPE[1], serre) * (fuite.arretee ? EN_TRAVERS : borner(tour * 0.24, -0.42, 0.42) + (bouge / (pas || 1)) * 0.2)
     voiture.travers += (voulu - voiture.travers) * (1 - Math.exp(-(fuite.arretee ? 3.4 * Math.min(1, voiture.vitesse / 3) : 7) * dt))
     if (surElle) emporter(corps, voiture)
     this.osciller(voiture, dt)
     fuite.reste -= dt
-    if (fuite.reste <= 0) voiture.fuite = null
+    if (fuite.reste <= 0) this.rendre(voiture)
+  }
+
+  /** Elle redevient une voiture comme les autres. Le croisement n'est encore à elle que si elle est dedans. */
+  rendre(voiture: Voiture): void {
+    voiture.fuite = null
+    voiture.engagee &&= voiture.place > voiture.trajet.arret
   }
 
   /** Là où celle qui s'enfuit va passer dans un instant. */
@@ -249,7 +259,7 @@ export class Voitures {
 
   /** En fuite, elle ne s'engouffre pas dans une impasse. */
   private issue(trajet: Trajet): Trajet | null {
-    const libres = trajet.suites.filter(({ suites }) => suites.length > 0)
+    const libres = trajet.suites.filter((suite) => suite.suites.some(({ suites }) => suites.length > 0))
     return libres[Math.floor(this.tirage() * libres.length)] ?? this.choisir(trajet)
   }
 
