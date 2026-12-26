@@ -66,7 +66,7 @@ void main() {
   float clair = textureLod(uCouleur, vEcran, 0.).a;
   vec3 dessous = normale(ici.xy);
   vec3 la = mondeDe(vEcran, d);
-  if (d < 1. && dessous.y > .9 && ici.w * 255. < 199.5) teinte = mix(teinte, mouiller(teinte, dessous, la, distanceDe(d)), clair);
+  if (d < 1. && dessous.y > .9 && ici.w * 255. < 199.5) teinte = mix(teinte, mouiller(teinte, la, distanceDe(d)), clair);
   teinte += (textureLod(uLueur, vEcran, 0.).rgb * .55 + textureLod(uLueurLarge, vEcran, 0.).rgb * .5) * uNuit;
   teinte = developper(teinte);
   air = mix(uAir, developper(uAirNuit), uNuit);

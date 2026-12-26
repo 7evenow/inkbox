@@ -7,6 +7,7 @@ in vec2 vEcran;
 uniform sampler2D uCouleur;       // l'alpha dit ce qui brille : 1 pour rien, moins pour une vitre ou un néon
 uniform sampler2D uEncre;
 uniform sampler2D uProfondeur;
+uniform sampler2D uHalos;         // la brume autour des lampes, en petit
 uniform vec2 uPlans;
 uniform mat4 uVersMonde;
 uniform vec3 uOeil;
@@ -17,6 +18,8 @@ uniform mat4 uVersLampe[LAMPES];  // de la ville à ce que voit chaque lampe
 uniform sampler2DShadow uOmbres;       // ce que voient les lampes : le décor, qui ne bouge pas
 uniform sampler2DShadow uOmbresVives;  // et ceux qui bougent, pour les lampes les plus proches de lui
 uniform int uVives[VIVES];
+uniform int uProches[LAMPES];     // celles qui éclairent quelque chose dans l'image
+uniform int uNombre;
 
 out vec4 couleur;
 
@@ -28,13 +31,16 @@ vec3 normale(vec2 plat) {
   return normalize(n);
 }
 
+/** Vers où lire les ombres : au hasard d'un point à l'autre, pour un bord doux. */
+vec2 tour;
+
 /** Lit la case d'une lampe dans une planche d'ombres : le bord est plus flou loin d'elle. */
 float lire(sampler2DShadow planche, vec3 c, vec2 rang, vec2 cases, float flou) {
   float somme = 0.;
-  float tour = hacher(gl_FragCoord.xy) * 6.2832;
+  vec2 autour = tour * flou;
   for (int i = 0; i < 4; i++) {
-    float a = tour + float(i) * 1.5708;
-    vec2 q = clamp(c.xy + vec2(cos(a), sin(a)) * flou, .004, .996);
+    vec2 q = clamp(c.xy + autour, .004, .996);
+    autour = vec2(-autour.y, autour.x);
     somme += textureLod(planche, vec3((rang + q) / cases, c.z), 0.);
   }
   return somme * .25;
@@ -73,20 +79,16 @@ void main() {
   vec3 lueur = mix(vec3(.045, .026, .07), vec3(.032, .042, .125), n.y * .5 + .5);
   vec3 lumiere = lueur;
   vec3 lisere = vec3(.02, .03, .07);
-  vec3 halo = vec3(0.);
   float visible = min(loin, 160.);
-  for (int i = 0; i < LAMPES; i++) {
-    if (uLampes[i].w <= 0.) continue;
-    vec3 versElle = uLampes[i].xyz - uOeil;
-    // Son halo : ce que la brume renvoie d'elle entre l'oeil et ce qu'on voit.
-    float b = dot(versElle, vers);
-    float h = sqrt(max(dot(versElle, versElle) - b * b, .12));
-    float traverse = (atan((visible - b) / h) + atan(b / h)) / h;
-    halo += uCouleurs[i] * (i < FIXES ? 1. : .45) * traverse * smoothstep(3.2, .7, h / uLampes[i].w * 3.);
-    if (ciel) continue;
+  vec3 halo = agrandir(uHalos, vEcran, visible, 2).rgb;
+  float angle = hacher(gl_FragCoord.xy) * 6.2832;
+  tour = vec2(cos(angle), sin(angle));
+  if (!ciel) for (int j = 0; j < uNombre; j++) {
+    int i = uProches[j];
     vec3 l = uLampes[i].xyz - p;
-    float d = length(l);
-    if (d > uLampes[i].w) continue;
+    float d = dot(l, l);
+    if (d > uLampes[i].w * uLampes[i].w) continue;
+    d = sqrt(d);
     l /= d;
     float portee = 1. - d / uLampes[i].w;
     float force = portee * portee * 42. / (6. + d * d * .46);
@@ -98,9 +100,11 @@ void main() {
     // Un peu de sa lumière rebondit partout autour d'elle, même dans les ombres.
     lumiere += uCouleurs[i] * force * (i < FIXES ? .07 : .02) * (.6 + .4 * face);
     if (devant <= 0. || (face <= 0. && corps < .5)) continue;
-    float vu = eclaire(i, p + n * .05 + l * .04, d);
     // Deux paliers, comme deux aplats de peinture, adoucis juste ce qu'il faut.
     float pale = mix(clamp(face, 0., 1.), smoothstep(.04, .16, face) * .45 + smoothstep(.42, .56, face) * .4, .65);
+    // Trop faible pour se voir : inutile de chercher ses ombres.
+    if (force * devant * max(uCouleurs[i].r, max(uCouleurs[i].g, uCouleurs[i].b)) < .002) continue;
+    float vu = eclaire(i, p + n * .05 + l * .04, d);
     lumiere += uCouleurs[i] * force * devant * pale * vu;
     lisere += uCouleurs[i] * force * devant * vu * smoothstep(-.5, .4, face);
   }

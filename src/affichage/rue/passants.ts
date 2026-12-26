@@ -15,6 +15,8 @@ import { carrosser } from './voitures'
 
 /** Au-delà, on ne les dessine plus. En mètres. */
 const LOIN = 75
+/** Au-delà, leur ombre ne se voit plus assez pour la calculer. En mètres. */
+const OMBRE = 17
 /** Rien d'eux ne dépasse cette distance autour de leur torse. */
 const AMPLE = 1.4
 /** Plus près que ça de la caméra, et pas plus bas qu'elle de cette hauteur, ils boucheraient l'image. */
@@ -32,7 +34,7 @@ interface Corps {
   readonly manie: Manie
   /** Ce qui lui arrivait à l'image d'avant. */
   etat: EtatDePassant
-  readonly montrer: (visible: boolean) => void
+  readonly montrer: ReturnType<Loge['habiter']>
   readonly parapluie: readonly THREE.Object3D[]
 }
 
@@ -61,9 +63,11 @@ export class Passants {
     const tous = [...passants.tous, vol.voleur]
     this.corps.forEach((corps, n) => {
       const passant = tous[n]!
-      const visible = eveillee && (passant !== vol.voleur || vol.present) && Math.hypot(passant.x - x, passant.z - z) < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
-      corps.montrer(visible)
-      for (const objet of corps.parapluie) objet.visible = visible
+      const loin = Math.hypot(passant.x - x, passant.z - z)
+      const visible = eveillee && (passant !== vol.voleur || vol.present) && loin < LOIN && (oeil.y > passant.y + HAUTEUR || Math.hypot(passant.x - oeil.x, passant.z - oeil.z) > DEVANT_L_OEIL)
+      const ombre = visible && loin < OMBRE
+      corps.montrer(visible, undefined, ombre)
+      corps.parapluie.forEach((objet, passe) => (objet.visible = passe < 2 ? visible : ombre))
       if (visible) this.animer(corps, passant, part, dt)
     })
   }

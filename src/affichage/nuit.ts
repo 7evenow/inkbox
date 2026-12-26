@@ -3,11 +3,13 @@ import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Lampe } from '../ville/elements'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
+import HALOS from './nuanceurs/halos.frag.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
 import LAMPES from './nuanceurs/lampes.glsl?raw'
 import LUEUR from './nuanceurs/lueur.frag.glsl?raw'
 import NUIT from './nuanceurs/nuit.frag.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
+import REFLETS from './nuanceurs/reflets.frag.glsl?raw'
 import { VERS_IMAGE } from './ombres'
 import { enUnites, TONS } from './palette'
 
@@ -46,7 +48,11 @@ const planche = (largeur: number, hauteur: number): THREE.WebGLRenderTarget => {
   return new THREE.WebGLRenderTarget(largeur, hauteur, { format: THREE.RedFormat, depthTexture: profondeur, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
 }
 
-const lumineuse = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+const lumineuse = (options: THREE.RenderTargetOptions = {}): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...options })
+/** Une petite image dont chaque point garde sa distance : elle se lit point par point. */
+const petite = (): THREE.WebGLRenderTarget => lumineuse({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+/** De combien les halos et les reflets sont plus petits que l'image. */
+const [PART_DES_HALOS, PART_DES_REFLETS] = [4, 2]
 
 /**
  * La nuit du carrefour : chaque lampe éclaire la rue, y projette des ombres, et brille dans la brume.
@@ -54,6 +60,8 @@ const lumineuse = (): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(1, 
  */
 export class Nuit {
   readonly eclairee = lumineuse()
+  private readonly halos = petite()
+  private readonly reflets = petite()
   private readonly lueurs = [lumineuse(), lumineuse(), lumineuse(), lumineuse()] as const
   private readonly cote: number
   private readonly ombres: THREE.WebGLRenderTarget
@@ -67,6 +75,8 @@ export class Nuit {
   readonly defines: Record<string, string | number>
   private readonly eclairage: THREE.ShaderMaterial
   private readonly lueur: THREE.ShaderMaterial
+  private readonly halo: THREE.ShaderMaterial
+  private readonly reflet: THREE.ShaderMaterial
   private readonly scene = new THREE.Scene()
   private readonly feuille: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly sansCamera = new THREE.Camera()
@@ -100,6 +110,10 @@ export class Nuit {
       uAirNuit: { value: AIR_NUIT },
       uOeil: { value: new THREE.Vector3() },
       uNuit: { value: 0 },
+      uVersEcran: { value: new THREE.Matrix4() },
+      uTemps: { value: 0 },
+      uPluie: { value: 1 },
+      uRefletsDuSol: { value: this.reflets.texture },
     }
     this.eclairage = materiau(
       PLEIN_ECRAN,
@@ -108,14 +122,21 @@ export class Nuit {
         ...image,
         ...this.partages,
         uNeons: { value: 1 },
+        uHalos: { value: this.halos.texture },
         uVersLampe: { value: this.cameras.map((camera) => VERS_IMAGE.clone().multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)) },
         uOmbres: { value: this.ombres.depthTexture },
         uOmbresVives: { value: this.vives.depthTexture },
         uVives: { value: this.choisies },
+        uProches: { value: this.lampes.map(() => 0) },
+        uNombre: { value: 0 },
       },
       A_PLAT,
     )
     Object.assign(this.eclairage.defines, this.defines)
+    const { uProfondeur, uPlans, uVersMonde } = image as Record<'uProfondeur' | 'uPlans' | 'uVersMonde', THREE.IUniform>
+    this.halo = materiau(PLEIN_ECRAN, [HASARD, LAMPES, HALOS], { ...this.partages, uProfondeur, uPlans, uVersMonde }, A_PLAT)
+    this.reflet = materiau(PLEIN_ECRAN, [HASARD, LAMPES, REFLETS], { ...image, ...this.partages, uCouleur: { value: this.eclairee.texture } }, A_PLAT)
+    for (const { defines } of [this.halo, this.reflet]) Object.assign(defines, this.defines)
     this.lueur = materiau(PLEIN_ECRAN, LUEUR, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uSeuil: { value: 0 } }, A_PLAT)
     this.feuille = new THREE.Mesh(pleinEcran(), this.eclairage)
     this.feuille.frustumCulled = false
@@ -129,10 +150,10 @@ export class Nuit {
 
   redimensionner(largeur: number, hauteur: number): void {
     this.eclairee.setSize(largeur, hauteur)
-    this.lueurs.forEach((cible, i) => {
-      const part = i < 2 ? 4 : 16
-      cible.setSize(Math.max(1, Math.round(largeur / part)), Math.max(1, Math.round(hauteur / part)))
-    })
+    const reduire = (cible: THREE.WebGLRenderTarget, part: number) => cible.setSize(Math.max(1, Math.round(largeur / part)), Math.max(1, Math.round(hauteur / part)))
+    reduire(this.halos, PART_DES_HALOS)
+    reduire(this.reflets, PART_DES_REFLETS)
+    this.lueurs.forEach((cible, i) => reduire(cible, i < 2 ? 4 : 16))
   }
 
   /** La carte graphique a tout oublié : les ombres fixes sont à refaire. */
@@ -181,7 +202,10 @@ export class Nuit {
     this.partages.uNuit!.value = nuit
     this.partages.uBrumeNuit!.value = ambiance.brume
     this.eclairage.uniforms.uNeons!.value = ambiance.neons
+    this.partages.uPluie!.value = ambiance.pluie
+    this.passer(webgl, this.halo, this.halos)
     this.passer(webgl, this.eclairage, this.eclairee)
+    if (ambiance.reflets > 0) this.passer(webgl, this.reflet, this.reflets)
 
     let source = this.eclairee
     this.lueurs.forEach((cible, i) => {
@@ -208,6 +232,20 @@ export class Nuit {
     webgl.render(scene, camera)
   }
 
+  /** Seules comptent les lampes dont la lumière touche ce que voit la caméra. */
+  trier(oeil: THREE.PerspectiveCamera): void {
+    const { uProches, uNombre } = this.eclairage.uniforms
+    CHAMP.setFromProjectionMatrix(VERS_L_ECRAN.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse))
+    let nombre = 0
+    this.lampes.forEach(({ x, y, z, portee }, i) => {
+      if (portee <= 0) return
+      PORTEE_VUE.center.set(x, y, z)
+      PORTEE_VUE.radius = portee
+      if (CHAMP.intersectsSphere(PORTEE_VUE)) uProches!.value[nombre++] = i
+    })
+    uNombre!.value = nombre
+  }
+
   /** Les lampes qui éclairent le plus le perso. */
   private choisir({ x, y, z }: THREE.Vector3): void {
     const notes = this.lampes.map((lampe, i) => {
@@ -218,6 +256,10 @@ export class Nuit {
     for (let k = 0; k < VIVES; k++) this.choisies[k] = notes[k]?.note ? notes[k]!.i : -1
   }
 }
+
+const CHAMP = new THREE.Frustum()
+const VERS_L_ECRAN = new THREE.Matrix4()
+const PORTEE_VUE = new THREE.Sphere()
 
 /** Une couleur de l'écran, en lumière. */
 function lineaire(matiere: Lampe['matiere']): [number, number, number] {
