@@ -1,0 +1,74 @@
+import * as THREE from 'three'
+import type { Camera } from '../../../affichage/camera'
+import type { Loge } from '../../../affichage/loge'
+import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
+import { hasard, melanger } from '../../../commun/maths'
+import type { Terrain } from '../../../simulation/terrain'
+import type { Evenement } from '../simulation/evenements'
+import { Debris } from './debris'
+import COULEURS from './nuanceurs/choc.frag.glsl?raw'
+import ENCRE_DU_CHOC from './nuanceurs/choc-encre.frag.glsl?raw'
+import CHOC from './nuanceurs/choc.glsl?raw'
+import SOMMETS from './nuanceurs/choc.vert.glsl?raw'
+import { Volee } from './volee'
+
+type Touche = Extract<Evenement, { nom: 'touché' }>
+
+/** Autant vivent à la fois. */
+const PLACES = 24
+/** Pour chacun : où il est, le sens du coup et sa part de hasard, sa naissance, sa durée, sa taille, et 1 sur une garde. */
+const CHAMPS = { ou: 3, sens: 4, vie: 4 } as const
+/** Du plus léger au plus lourd : sa taille, en mètres, le temps qu'il reste, en secondes, la secousse de l'image, et combien de miettes sautent. */
+const [TAILLE, DURE, SECOUE, MIETTES] = [[0.34, 0.68], [0.13, 0.2], [0.28, 0.95], [2, 7]] as const
+/** Une garde n'en laisse passer que cette part. */
+const PARE = 0.5
+/** Il naît un peu devant celui qui le prend, du côté d'où vient le coup, en mètres. */
+const DEVANT = 0.22
+
+/** Ses coups portent sans rien faire exploser : un éclat sec et blanc, dessiné à la main, là où ça touche, et l'image qui tremble. */
+export class Chocs {
+  private readonly volee: Volee
+  private readonly debris: Debris
+  private readonly tirage = hasard(83)
+
+  constructor(loge: Loge, terrain: Terrain) {
+    const carre = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
+    carre.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)).setIndex([0, 1, 2, 0, 2, 3])
+    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [CHOC, COULEURS], encre: [CHOC, ENCRE, ENCRE_DU_CHOC] })
+    this.debris = new Debris(loge, terrain)
+  }
+
+  reagir(evenement: Evenement, camera: Camera, secousse: number): void {
+    if (evenement.nom === 'retour') {
+      this.volee.vider()
+      this.debris.vider()
+    }
+    if (evenement.nom !== 'touché') return
+    const poids = evenement.coup.poids * (evenement.pare ? PARE : 1)
+    camera.secouer(melanger(...SECOUE, poids) * secousse)
+    this.claquer(evenement, poids)
+  }
+
+  avancer(dt: number): void {
+    this.volee.avancer(dt)
+    this.debris.avancer(dt)
+  }
+
+  private claquer({ x, y, z, dx, dz, pare }: Touche, poids: number): void {
+    const { temps } = this.volee
+    const duree = melanger(...DURE, poids)
+    OU.set(x - dx * DEVANT, y, z - dz * DEVANT)
+    this.volee.naitre(temps + duree, OU.toArray(), [dx, 0, dz, this.tirage()], [temps, duree, melanger(...TAILLE, poids), pare ? 1 : 0])
+    const miettes = Math.round(melanger(...MIETTES, poids))
+    for (let i = 0; i < miettes; i++) {
+      VERS.set(dx * this.entre(1, 4) + dz * this.entre(-2, 2), this.entre(0.8, 3.4), dz * this.entre(1, 4) - dx * this.entre(-2, 2))
+      this.debris.naitre(OU, VERS, this.entre(0.03, 0.07), this.entre(0.4, 0.8))
+    }
+  }
+
+  private entre(a: number, b: number): number {
+    return melanger(a, b, this.tirage())
+  }
+}
+
+const [OU, VERS] = [new THREE.Vector3(), new THREE.Vector3()]

@@ -1,6 +1,11 @@
 import { Vue } from '../../../affichage/vue'
 import { type Bord, chercherUnBord } from '../simulation/bord'
+import { SONNEE } from '../simulation/combat/encaisser'
+import type { Coup } from '../simulation/combat/coups'
 import type { Jeu } from '../simulation/jeu'
+
+/** Elle garde les poings levés ce temps-là après un coup, en secondes, et tant qu'on lui en veut. */
+const EN_GARDE = 2.2
 
 /** Ce que l'image montre d'elle, en plus de ce qu'elle montre de tous. */
 export class VueDuDeuxieme extends Vue {
@@ -31,6 +36,13 @@ export class VueDuDeuxieme extends Vue {
   /** De 0 à 1 : sa propulsion est prête à 1. Et ce qu'il lui reste d'explosions sans cible. */
   recharge = 1
   boosts = 0
+  /** Le coup qu'elle donne, de quel côté, et où en est son geste, de 0 à 1. Null : aucun. */
+  coup: { readonly geste: Coup; readonly aGauche: boolean; readonly place: number; readonly touche: boolean } | null = null
+  /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
+  bond: { readonly place: number; readonly aGauche: boolean } | null = null
+  sonnee: number | null = null
+  /** Elle se bat, ou vient de le faire : à l'arrêt, elle garde les poings levés. */
+  enGarde = false
 
   override placer(jeu: Jeu, part: number): void {
     super.placer(jeu, part)
@@ -51,6 +63,11 @@ export class VueDuDeuxieme extends Vue {
     this.recharge = elan ? 1 : pouvoirs.recharge
     this.boosts = pouvoirs.boosts
     this.portee = pouvoirs.portee
+    const { combat, bond } = pouvoirs
+    this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche }
+    this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
+    this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
+    this.enGarde = combat.depuisTouche < EN_GARDE || jeu.adversaires.menace.enCombat(jeu)
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
     const sol = this.auSol ? null : jeu.terrain.sol(this.x, this.z, 0.2, this.y + 0.3)
     const { chute } = jeu.reglages.saut

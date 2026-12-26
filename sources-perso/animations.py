@@ -427,6 +427,26 @@ class Corps:
                 T[n] = T[parent] + R[parent] @ (a - self.os[parent][1])
         return R, T
 
+    def un_bras(self, P, c, s):
+        """Les os d'un bras, de l'épaule au bout des doigts."""
+        L = {}
+        p, e, y = P["bras" + c]
+        A, B = self.bras[c]
+        W = rz(s * y) @ rx(p) @ ry(-s * e)                       # bras voulu, par rapport au torse
+        haut = np.clip((math.degrees(math.acos(np.clip((W @ [0, 0, -1.])[2] * -1, -1, 1))) - 30) / 150, 0, 1)
+        E = melange(np.eye(3), aligner(np.array([s * .55, 0, -.83]), unit(W @ [0, 0, -1.]) + np.array([s * .3, 0, 0])), .34 * haut)   # l'épaule accompagne le bras levé
+        av, ha = P["epaule" + c]
+        E = rz(-s * av) @ ry(-s * ha) @ E
+        L["epaule." + c] = E
+        L["bras." + c] = E.T @ W @ A
+        K = rx(-float(P["coude" + c][0]))
+        L["avantbras." + c] = A.T @ K @ B
+        mx, my, mz = P["main" + c]
+        L["main." + c] = B.T @ rz(s * mz) @ rx(mx) @ ry(-s * my) @ B
+        f = float(np.clip(P["poing" + c][0], 0, 1))
+        L["doigts." + c], L["bouts." + c], L["pouce." + c] = ry(s * 84 * f), ry(s * 88 * f), rx(38 * f) @ ry(-s * 8 * f)
+        return L
+
     def poser(self, P):
         L = {}
         for n in ("bassin", "dos", "torse", "tete"):
@@ -434,21 +454,7 @@ class Corps:
             L[n] = rz(z) @ ry(y) @ rx(x)
         base = np.array([P["depl"][0], -P["depl"][1], P["depl"][2]])
         for c, s in COTES:
-            p, e, y = P["bras" + c]
-            A, B = self.bras[c]
-            W = rz(s * y) @ rx(p) @ ry(-s * e)                       # bras voulu, par rapport au torse
-            haut = np.clip((math.degrees(math.acos(np.clip((W @ [0, 0, -1.])[2] * -1, -1, 1))) - 30) / 150, 0, 1)
-            E = melange(np.eye(3), aligner(np.array([s * .55, 0, -.83]), unit(W @ [0, 0, -1.]) + np.array([s * .3, 0, 0])), .34 * haut)   # l'épaule accompagne le bras levé
-            av, ha = P["epaule" + c]
-            E = rz(-s * av) @ ry(-s * ha) @ E
-            L["epaule." + c] = E
-            L["bras." + c] = E.T @ W @ A
-            K = rx(-float(P["coude" + c][0]))
-            L["avantbras." + c] = A.T @ K @ B
-            mx, my, mz = P["main" + c]
-            L["main." + c] = B.T @ rz(s * mz) @ rx(mx) @ ry(-s * my) @ B
-            f = float(np.clip(P["poing" + c][0], 0, 1))
-            L["doigts." + c], L["bouts." + c], L["pouce." + c] = ry(s * 84 * f), ry(s * 88 * f), rx(38 * f) @ ry(-s * 8 * f)
+            L |= self.un_bras(P, c, s)
             al, ar, bl, br = P["aile" + c]
             L["aile1." + c], L["aile2." + c] = rz(s * ar) @ ry(-s * al), rz(s * br) @ ry(-s * bl)
         R, T = self.monde(L, base)

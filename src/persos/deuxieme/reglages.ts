@@ -19,6 +19,17 @@ export const FICHES_DU_DEUXIEME = {
       duree: fiche('Sans cible : temps tout droit', 0.12, [0.02, 0.6, 0.01], 's', 'Ensuite elle retombe sur sa lancée.'),
     },
   },
+  combat: {
+    titre: 'Corps à corps',
+    fiches: {
+      portee: fiche('Portée', 5.5, [2, 14, 0.5], 'm', 'Elle se jette sur quelqu’un à cette distance.'),
+      elan: fiche('Vitesse de l’élan', 21, [8, 50, 1], 'm/s', 'Pour arriver sur lui. Plus bas : plus lourd.'),
+      arret: fiche('Arrêt sur le choc', 100, [0, 250, 5], '%', 'Tout s’arrête un instant quand un coup touche. Plus haut : plus lourd.'),
+      secousse: fiche('Secousses', 100, [0, 200, 5], '%', 'De l’image, quand un coup touche.'),
+      bond: fiche('Propulsion sur un ennemi : portée', 10, [0, 24, 0.5], 'm', 'S’il est devant toi. À 0 : elle vise toujours la ville.'),
+      vitesse: fiche('Propulsion sur un ennemi : vitesse', 24, [8, 60, 1], 'm/s', 'Plus bas : elle se voit mieux.'),
+    },
+  },
   charge: {
     titre: 'Charge',
     fiches: {

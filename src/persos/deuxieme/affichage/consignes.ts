@@ -23,6 +23,9 @@ const EN_CHARGE = 0.35
 /** En vol, le champ s'ouvre avec sa vitesse, entre ces deux-là, en m/s, jusque-là. */
 const [VITE, EN_VOL] = [[22, 44], [0.3, 1.3]] as const
 
+/** Quand elle se bat, la caméra recule un peu : on voit autour d'elle. De tant, en mètres. Elle y reste tant qu'elle a les poings levés. */
+const SE_BAT = 0.8
+
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
 const EN_L_AIR = ['envol', 'chute']
@@ -70,7 +73,7 @@ export class ConsignesDuDeuxieme extends Consignes {
     const vite = Math.hypot(vue.vitesse, this.monte ? vue.vy : 0)
     const dOrdinaire = Math.min(D_ORDINAIRE[1], D_ORDINAIRE[0] * vite)
     if (mouvement === 'super saut') this.recule = -EN_FUSEE * (TOUT_PRES + dOrdinaire)
-    else this.recule = this.lancee ? RECULE * palier(...DE_VITE, vite) - dOrdinaire : 0
+    else this.recule = this.lancee ? RECULE * palier(...DE_VITE, vite) - dOrdinaire : vue.enGarde ? SE_BAT : 0
     this.reculeVite = jetee ? Y_VA : file ? Y_VIENT : VIVACITES.recule
     this.place = vue.derape && Math.cos(vue.cap - lacet) < 0 ? LAISSE : this.place - dt
     if (this.place > 0) {

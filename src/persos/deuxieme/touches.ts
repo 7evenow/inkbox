@@ -4,15 +4,22 @@ const SAUTER = 'Sauter en lâchant. Gardé au sol, même en courant : super saut
 const SE_PROPULSER = 'Propulsion : une explosion l’envoie sur le bord que tu regardes, et sauter au bon moment l’en fait repartir. Sans bord, une seule en l’air'
 const CHARGER = 'Gardé : elle fonce au ras du sol, et droit vers le haut des murs. En l’air, elle vole là où tu regardes : plonger donne de la vitesse, monter en use, le sol et les murs lui rendent ses forces'
 
-/** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. */
+const POINGS = 'Poings et coudes, sur l’adversaire le plus proche. Le cinquième coup d’un enchaînement le finit'
+const PIEDS = 'Pieds et genoux, à mélanger avec les poings comme tu veux. Sur une garde : la semelle l’enfonce'
+const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et un coup demandé en route part en arrivant'
+
+/** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
 export const TOUCHES: readonly Touche[] = [
   { action: 'saut', aide: { clavier: ['[Espace]', SAUTER], manette: ['[A][✕]', SAUTER] } },
+  { action: 'poings', clavier: ['KeyJ'], souris: 0, manette: [2], aide: { clavier: ['Clic gauche', POINGS], manette: ['[X][□]', POINGS] } },
+  { action: 'pieds', clavier: ['KeyL'], souris: 2, manette: [3], aide: { clavier: ['Clic droit', PIEDS], manette: ['[Y][△]', PIEDS] } },
   {
     action: 'propulsion',
     clavier: ['KeyE'],
     manette: [5],
     aide: { clavier: ['[E]', SE_PROPULSER], manette: ['[RB][R1]', SE_PROPULSER] },
   },
+  { aide: { clavier: ['[E] vers quelqu’un', SUR_QUELQU_UN], manette: ['[RB][R1] vers quelqu’un', SUR_QUELQU_UN] } },
   {
     action: 'charge',
     clavier: ['ShiftLeft', 'ShiftRight'],

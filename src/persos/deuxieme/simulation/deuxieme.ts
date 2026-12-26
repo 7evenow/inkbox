@@ -4,9 +4,14 @@ import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
 import { Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuDeuxieme } from '../reglages'
+import type { Mannequin } from '../../../simulation/adversaires/mannequin'
 import { chercherUnBord } from './bord'
 import { charge, chargeMurale } from './charge'
 import type { Bord } from './bord'
+import { type Bond, bond, chercherQuelquUn } from './combat/bond'
+import { Combat } from './combat/combat'
+import { coup } from './combat/coup'
+import { encaisser } from './combat/encaisser'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
 import type { GenreDExplosion } from './evenements'
@@ -47,15 +52,18 @@ export interface Frappe {
   readonly haut: number
 }
 
-/** Tout ce qu'elle a de plus que la base : ses explosions, et ce qu'elles lui font faire. */
+/** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [rebond, versUnBord, propulsion],
+    'saut de chat': [encaisser, bond, coup, rebond, versUnBord, propulsion],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
     'demi-tour': [charge],
   })
+  /** Son corps à corps. Et son bond vers quelqu'un : null, elle n'y est pas. */
+  readonly combat = new Combat()
+  bond: Bond | null = null
   /** Ses touches encore enfoncées. */
   readonly gardes = { charge: false }
   /** Les explosions sans cible qu'il lui reste. Le sol et chaque prise les rendent. */
@@ -134,6 +142,10 @@ export class Deuxieme extends Pouvoirs {
       case 'propulsion':
         this.demander(jeu)
         return true
+      case 'poings':
+      case 'pieds':
+        this.combat.demander(action)
+        return true
       // Au sol, seul la garder compte.
       case 'charge':
         this.volNeuf = true
@@ -166,7 +178,7 @@ export class Deuxieme extends Pouvoirs {
   private demander(jeu: Jeu): void {
     this.propulsionDemandee = PATIENCE
     const reste = (1 - this.recharge) * this.reglages.propulsion.attente
-    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
+    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
     else this.propulsionDemandee += reste
   }
 
@@ -262,6 +274,8 @@ export class Deuxieme extends Pouvoirs {
     this.derape = this.volNeuf = this.portee = false
     this.detour = null
     this.mains = 0
+    this.bond = null
+    this.combat.oublier()
     this.neRienCharger()
   }
 
@@ -270,6 +284,7 @@ export class Deuxieme extends Pouvoirs {
     this.propulsionDemandee -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
+    this.combat.avancer(dt)
     this.devier(jeu, dt)
     if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
@@ -301,5 +316,20 @@ export class Deuxieme extends Pouvoirs {
 
   override suiteDuSaut(jeu: Jeu): string | null {
     return veutVoler(jeu) ? vol.nom : null
+  }
+
+  // Face aux adversaires.
+
+  override get seBat(): boolean {
+    return true
+  }
+
+  override get cible(): Mannequin | null {
+    return this.combat.frappe?.cible ?? this.bond?.cible ?? null
+  }
+
+  override encaisser(jeu: Jeu, dx: number, dz: number): void {
+    jeu.corps.cap = Math.atan2(-dx, -dz)
+    jeu.lancer(encaisser.nom)
   }
 }

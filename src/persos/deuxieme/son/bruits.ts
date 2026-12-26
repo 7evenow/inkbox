@@ -19,6 +19,8 @@ export class BruitsDuDeuxieme extends Bruits {
 
   override reagir(evenement: Evenement): void {
     super.reagir(evenement)
+    if (evenement.nom === 'coup') return this.fendre(evenement.coup.poids)
+    if (evenement.nom === 'touché') return evenement.pare ? this.cogner(0.3, true) : this.cogner(evenement.coup.poids)
     if (evenement.nom !== 'explosion') return
     const { genre, force } = evenement
     switch (genre) {
@@ -28,6 +30,8 @@ export class BruitsDuDeuxieme extends Bruits {
         return this.grande(0.85)
       case 'main':
         return this.grande(0.35 + 0.2 * force)
+      case 'bond':
+        return this.grande(0.55)
       case 'rebond':
         return this.grande(1.25)
       case 'départ':
@@ -75,6 +79,26 @@ export class BruitsDuDeuxieme extends Bruits {
     atelier.souffle({ de: 1500 * ton, vers: 240, duree: 0.09, force: 0.8 * force, filtre: 'lowpass', finesse: 0.5 })
     atelier.souffle({ de: 620 * ton, vers: 85, duree: 0.4 * taille, force: 0.95 * force, filtre: 'lowpass', finesse: 0.6 })
     this.gronder(0.75 * taille, 0.4 * force)
+  }
+
+  /** Son poing, ou sa jambe, fend l'air : plus c'est lourd, plus c'est grave. */
+  private fendre(poids: number): void {
+    const { atelier } = this
+    if (!atelier) return
+    const ton = atelier.entre(0.9, 1.1) * (1.2 - 0.5 * poids)
+    atelier.souffle({ de: 380 * ton, vers: 1150 * ton, duree: 0.12 + 0.05 * poids, force: 0.28 + 0.2 * poids, finesse: 0.8 })
+  }
+
+  /** De la viande et des os : un coup mat, très grave, avec un craquement sec au début. Sur une garde, plus court et plus creux. */
+  private cogner(poids: number, creux = false): void {
+    const { atelier } = this
+    if (!atelier) return
+    const ton = atelier.entre(0.92, 1.08) * (1.15 - 0.35 * poids)
+    const force = 0.6 + 0.4 * poids
+    atelier.note({ de: (creux ? 210 : 165) * ton, vers: 38 * ton, duree: 0.13 + 0.13 * poids, force: 0.7 * force })
+    atelier.souffle({ de: 900 * ton, vers: 130, duree: 0.1 + 0.08 * poids, force: 1.05 * force, filtre: 'lowpass', finesse: 0.6 })
+    if (!creux) atelier.souffle({ de: 2600 * ton, vers: 900, duree: 0.035, force: 0.6 * force, finesse: 1.1 })
+    if (poids > 0.8) this.gronder(0.5, 0.35)
   }
 
   private gronder(duree: number, force: number): void {

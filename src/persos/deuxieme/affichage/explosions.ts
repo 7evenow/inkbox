@@ -80,7 +80,7 @@ export class Explosions {
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
-    else if (['départ', 'frein', 'appui'].includes(evenement.genre)) camera.secouer(0.35)
+    else if (['départ', 'frein', 'appui', 'bond'].includes(evenement.genre)) camera.secouer(0.35)
   }
 
   /** Une fois sa pose choisie : tout part de ses mains. `filee` : comment elle file, en charge. */
@@ -116,6 +116,11 @@ export class Explosions {
         break
       case 'main':
         for (const main of mainsQuiPoussent(explosion.dx, explosion.dz, vue.cap)) this.deSaMain(main, 0.65 + 0.3 * explosion.force)
+        break
+      case 'bond':
+        // Son poing libre reste armé : c'est l'autre main qui claque, derrière elle.
+        this.deSaMain(vue.bond?.aGauche ? 1 : -1, 0.85)
+        this.sillage.lancer(TRAINE * 0.6, 0.6)
         break
       case 'rebond':
         this.sousLesMains(vue)

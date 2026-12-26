@@ -1,0 +1,166 @@
+import { expect, it } from 'vitest'
+import { hasard } from '../../src/commun/maths'
+import { LONGUEUR, TOUS_LES_COUPS } from '../../src/persos/deuxieme/simulation/combat/coups'
+import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
+import type { Mannequin } from '../../src/simulation/adversaires/mannequin'
+import { PAS } from '../../src/simulation/horloge'
+import type { Element } from '../../src/ville/elements'
+import { salleEssai } from '../../src/ville/salle-essai'
+import { Robot, terrainVague } from './robots'
+
+/** Tournée vers +z, et des mannequins posés là, en mètres devant elle et à sa gauche. Ils ne se défendent pas. */
+function face(places: readonly (readonly [devant: number, gauche?: number])[], ...elements: Element[]): Robot {
+  const robot = new Robot({ ...terrainVague(...elements), mannequins: places.map(([z, x = 0]) => ({ x, y: 0, z, cap: 180 })) })
+  robot.corps.placer(0, 0, 0, 0)
+  robot.jeu.regarder(0, 0)
+  Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
+  return robot
+}
+
+const lui = ({ jeu }: Robot, n = 0): Mannequin => jeu.adversaires.mannequins[n]!
+type Touche = Extract<Evenement, { nom: 'touché' }>
+
+/** Presse sans arrêt, tour à tour, jusqu'à ce que `combien` coups aient touché. Rend chacun, et le temps depuis le précédent. */
+function marteler(robot: Robot, touches: readonly ('poings' | 'pieds')[], combien: number): { coup: Touche; temps: number }[] {
+  const vus: { coup: Touche; temps: number }[] = []
+  let depuis = 0
+  robot.jusqua(() => {
+    robot.jeu.presser(touches[vus.length % touches.length]!)
+    depuis += PAS
+    for (const evenement of robot.relever()) {
+      if (evenement.nom !== 'touché') continue
+      vus.push({ coup: evenement, temps: depuis })
+      depuis = 0
+    }
+    return vus.length >= combien
+  }, 8)
+  return vus
+}
+
+it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', 'poings']]] as const)('enchaîne %j sans jamais ralentir, d’un côté puis de l’autre, et finit l’autre au dernier coup', (touches) => {
+  const robot = face([[1.4]])
+  const vus = marteler(robot, touches, LONGUEUR)
+  expect(vus[0]!.temps).toBeLessThan(0.21)
+  for (const { temps } of vus.slice(1)) {
+    expect(temps).toBeGreaterThan(0.3)
+    expect(temps).toBeLessThan(0.62)
+  }
+  vus.forEach(({ coup }, i) => expect(coup.aGauche).toBe(i % 2 === 1))
+  expect(new Set(vus.map(({ coup }) => coup.coup.nom)).size).toBe(LONGUEUR)
+  expect(lui(robot).fini).toBe(true)
+})
+
+it('donne tous ses coups au fil des enchaînements', () => {
+  const noms = new Set<string>()
+  for (const touche of ['poings', 'pieds'] as const) {
+    const robot = face([[1.4]])
+    for (let i = 0; i < 4; i++) {
+      for (const { coup } of marteler(robot, [touche], LONGUEUR)) noms.add(coup.coup.nom)
+      robot.jeu.adversaires.revenir()
+      robot.corps.placer(0, 0, 0, 0)
+    }
+  }
+  expect(noms.size).toBe(TOUS_LES_COUPS.length)
+})
+
+it('frappe à la bonne distance, sur les pieds, et va chercher celui vers qui il pousse', () => {
+  const robot = face([[3.5], [0, 4]])
+  const [un] = marteler(robot, ['poings'], 1)
+  const { corps, jeu } = robot
+  expect(corps.auSol).toBe(true)
+  expect(Math.hypot(lui(robot).x - corps.x, lui(robot).z - corps.z)).toBeCloseTo(un!.coup.coup.distance, 1)
+  jeu.diriger(1, -0.5)
+  robot.jouer(0.4)
+  marteler(robot, ['poings'], 1)
+  expect(corps.x).toBeGreaterThan(2)
+})
+
+it('avec la semelle, enfonce une garde que les poings ne passent pas', () => {
+  const robot = face([[1.3]])
+  lui(robot).seCouvrir()
+  const [poing] = marteler(robot, ['poings'], 1)
+  expect(poing!.coup.pare).toBe(true)
+  expect(lui(robot).etat).toBe('couvert')
+  const [pied] = marteler(robot, ['pieds'], 1)
+  expect(pied!.coup.coup.nom).toBe('Semelle')
+  expect(lui(robot).etat).toBe('ouvert')
+})
+
+it('avec R1, bondit contre un adversaire, sans aller plus loin, et frappe en arrivant', () => {
+  const robot = face([[8]])
+  const { jeu, corps } = robot
+  robot.propulser()
+  expect(jeu.mouvement).toBe('bond')
+  expect(robot.explosions).toEqual(['bond'])
+  jeu.presser('poings')
+  const temps = robot.jusqua(() => jeu.mouvement === 'coup', 1)
+  expect(temps).toBeLessThan(0.45)
+  expect(corps.z).toBeGreaterThan(6)
+  expect(corps.z).toBeLessThan(7.2)
+  expect(corps.auSol).toBe(true)
+  robot.jusqua(() => robot.relever().some(({ nom }) => nom === 'touché'), 0.4)
+})
+
+it('avec R1, ne se jette sur personne s’il regarde un toit, ni plus loin que son bond', () => {
+  const leve = face([[8]])
+  leve.jeu.regarder(0, 0.6)
+  expect(leve.propulser().jeu.mouvement).toBe('propulsion')
+  expect(face([[20]]).propulser().jeu.mouvement).toBe('propulsion')
+})
+
+it('dès que son coup a porté, repart d’un saut ou d’un bond, et esquive même avant', () => {
+  const robot = face([[1.4], [7]])
+  marteler(robot, ['poings'], 1)
+  robot.jeu.pouvoirs.combat.demande = 0
+  lui(robot).disparaitre()
+  robot.jouer(0.12)
+  expect(robot.propulser().jeu.mouvement).toBe('bond')
+  const autre = face([[1.4]])
+  autre.jeu.presser('poings')
+  autre.jouer(0.05)
+  autre.jeu.diriger(1, 0)
+  autre.jeu.presser('glisse')
+  autre.jouer(0.05)
+  expect(autre.jeu.mouvement).toBe('glissade')
+})
+
+it('prend les coups : elle recule d’un pas, perd son enchaînement, et repart vite', () => {
+  const robot = face([[1.4]])
+  const { jeu, corps } = robot
+  jeu.pouvoirs.encaisser(jeu, 0, -1)
+  expect(jeu.mouvement).toBe('encaisser')
+  robot.jusqua(() => jeu.mouvement === 'course', 0.4)
+  expect(corps.z).toBeLessThan(-0.4)
+  expect(corps.z).toBeGreaterThan(-1.5)
+})
+
+it('résiste à des robots qui frappent et bondissent n’importe comment, au milieu de tout le monde', () => {
+  const ville = salleEssai()
+  const vus = new Set<string>()
+  for (let numero = 1; numero <= 24; numero++) {
+    const robot = new Robot(ville)
+    const { jeu, corps } = robot
+    const tirage = hasard(numero * 31)
+    const depart = ville.mannequins![Math.floor(tirage() * ville.mannequins!.length)]!
+    corps.placer(depart.x, depart.y, depart.z - 3, 0)
+    robot.jouer(20, (temps) => {
+      if (Math.round(temps * 120) % 40 === 0) {
+        const proche = jeu.adversaires.menace.plusProche(jeu, 30)
+        const angle = proche && tirage() < 0.7 ? Math.atan2(proche.x - corps.x, proche.z - corps.z) : tirage() * 6.3
+        jeu.diriger(Math.sin(angle), Math.cos(angle))
+        jeu.regarder(angle, tirage() * 0.5 - 0.2)
+      }
+      if (tirage() < 0.05) jeu.presser(tirage() < 0.5 ? 'poings' : 'pieds')
+      if (tirage() < 0.012) jeu.presser('propulsion')
+      if (tirage() < 0.008) jeu.presser('saut')
+      if (tirage() < 0.008) jeu.presser('glisse')
+      jeu.garder('charge', Math.sin(temps + numero) > 0.8)
+      vus.add(jeu.mouvement)
+      const { x, y, z, vx, vy, vz } = corps
+      expect([x, y, z, vx, vy, vz].every(Number.isFinite)).toBe(true)
+      expect(jeu.mouvement === 'coup').toBe(jeu.pouvoirs.combat.frappe !== null)
+      expect(jeu.mouvement === 'bond').toBe(jeu.pouvoirs.bond !== null)
+    })
+  }
+  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge']) expect(vus).toContain(nom)
+}, 60_000)

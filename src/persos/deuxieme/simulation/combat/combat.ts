@@ -1,0 +1,111 @@
+import { angleCourt } from '../../../../commun/maths'
+import { libre } from '../../../../simulation/adversaires/adversaires'
+import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
+import type { Jeu } from '../jeu'
+import { type Attaque, type Coup, leCoup, LONGUEUR, SEMELLE } from './coups'
+
+/** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
+const PATIENCE = 0.24
+/** Le coup suivant continue l'enchaînement s'il vient avant ce temps, en secondes. */
+const ENCHAINE = 0.55
+/** Elle n'atteint pas ceux qui sont plus haut, ou plus bas que ça, en mètres. */
+const [PLUS_HAUT, PLUS_BAS] = [1.6, 4]
+/** Un radian d'écart avec là où il pousse compte autant que ces mètres-là. */
+const DE_TRAVERS = 3
+/** S'il pousse ailleurs que vers quelqu'un, elle ne va pas le chercher, sauf s'il est contre elle. En radians et en mètres. */
+const [AILLEURS, CONTRE_ELLE] = [1.2, 1.6]
+/** Sans rien pousser, elle garde celui qu'elle frappe. Quelqu'un à découvert passe d'abord. En mètres. */
+const [LE_MEME, A_DECOUVERT] = [2.5, 1.5]
+
+/** Le coup qu'elle donne. */
+export interface Frappe {
+  readonly coup: Coup
+  /** Elle le donne de la gauche. */
+  readonly aGauche: boolean
+  cible: Mannequin | null
+  /** Vers où, de longueur 1. */
+  dx: number
+  dz: number
+  /** Où en est son geste, de 0 à 1, et le temps qu'il met à toucher, en secondes. */
+  place: number
+  approche: number
+  touche: boolean
+  /** Le temps que tout reste arrêté sur le choc, en secondes. */
+  arret: number
+}
+
+/** Où elle en est de son combat. */
+export class Combat {
+  frappe: Frappe | null = null
+  /** L'attaque demandée, et le temps pendant lequel elle compte encore. */
+  attaque: Attaque = 'poings'
+  demande = 0
+  /** Le prochain coup part de la gauche. */
+  aGauche = false
+  /** Le rang du prochain coup dans l'enchaînement, et lequel. */
+  private rang = 0
+  private numero = 0
+  /** Temps depuis la fin du dernier coup, et depuis le dernier qui a touché. */
+  private depuis = Infinity
+  depuisTouche = Infinity
+
+  demander(attaque: Attaque): void {
+    this.attaque = attaque
+    this.demande = PATIENCE
+  }
+
+  oublier(): void {
+    this.frappe = null
+    this.demande = 0
+    this.depuis = this.depuisTouche = Infinity
+    this.recommencer()
+  }
+
+  /** L'enchaînement est perdu : le prochain coup en commence un autre. */
+  recommencer(): void {
+    if (this.rang > 0) this.numero++
+    this.rang = 0
+  }
+
+  avancer(dt: number): void {
+    this.demande -= dt
+    this.depuisTouche += dt
+    this.depuis = this.frappe ? 0 : this.depuis + dt
+  }
+
+  /** Le coup qui suit, selon la touche et celui d'en face. Contre une garde, un pied y passe. */
+  suivant(cible: Mannequin | null): Coup {
+    if (this.depuis > ENCHAINE) this.recommencer()
+    if (this.attaque === 'pieds' && cible?.etat === 'couvert') return SEMELLE
+    const coup = leCoup(this.numero, this.attaque, this.rang)
+    this.rang++
+    if (this.rang >= LONGUEUR) this.recommencer()
+    return coup
+  }
+
+  /** Celui qu'elle va frapper : le plus proche de là où il pousse. Sinon, de là où il regarde. */
+  viser(jeu: Jeu, portee = jeu.pouvoirs.reglages.combat.portee): Mannequin | null {
+    const { corps, ordres, adversaires } = jeu
+    const pousse = ordres.force > 0.2
+    const vers = pousse ? Math.atan2(ordres.x, ordres.z) : (ordres.regard ?? corps.cap)
+    let choix: Mannequin | null = null
+    let meilleure = Infinity
+    for (const lui of adversaires.mannequins) {
+      if (!lui.surSesPieds) continue
+      const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
+      const loin = Math.hypot(ex, ez)
+      if (loin > portee || ey > PLUS_HAUT || ey < -PLUS_BAS) continue
+      const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - vers))
+      if (pousse && angle > AILLEURS && loin > CONTRE_ELLE) continue
+      const garde = !pousse && this.depuis < ENCHAINE && lui === this.derniere
+      const note = loin + angle * DE_TRAVERS - (garde ? LE_MEME : 0) - (lui.sansDefense ? A_DECOUVERT : 0)
+      if (note >= meilleure || !libre(jeu, lui)) continue
+      choix = lui
+      meilleure = note
+    }
+    return choix
+  }
+
+  /** Celle qu'elle vient de frapper. */
+  derniere: Mannequin | null = null
+}

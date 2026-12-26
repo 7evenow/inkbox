@@ -12,6 +12,7 @@ sys.path[:0] = [str(ICI), str(ICI.parent)]
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 import animations  # noqa: E402
+import animations_bagarre  # noqa: E402
 import animations_explosions  # noqa: E402
 import construire_perso as commun  # noqa: E402
 import souplesse  # noqa: E402
@@ -64,7 +65,8 @@ def construire(sortie):
         print(f"{o.name:30s} {n:6d}")
     print("TOTAL", total, "OS", len(commun.OS), "PIECES", len(obs))
     # Ses mèches et ses étoffes vivent dans le jeu (affichage/souplesse.ts) : aucune animation ne les tient.
-    commun.animer(arm, corps_anime(), animations_explosions.clips(), tuple(souplesse.OS))
+    corps = corps_anime()
+    commun.animer(arm, corps, animations_explosions.clips() | animations_bagarre.clips(corps), tuple(souplesse.OS))
     sortie.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)

@@ -5,6 +5,7 @@ import type { Perso } from '../../../affichage/perso'
 import { angleCourt, borner, lisser, melanger, palier } from '../../../commun/maths'
 import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
+import { TOUS_LES_COUPS } from '../simulation/combat/coups'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
@@ -16,6 +17,9 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
 const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const DE_COMBAT = [...TOUS_LES_COUPS.map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue'].flatMap((nom) => [nom, cote(nom, true)])
+/** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. En secondes. */
+const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET] = [0.055, 0.08, 0.16]
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, et file jusqu'au troisième.
  * Alors ses jambes passent devant, et elle cherche le bord. Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -127,12 +131,15 @@ export class GestesDuDeuxieme extends Gestes {
   private pente = 0
   private decollage = 1
   private capAvant = 0
+  /** Le geste de combat en cours, avec son côté. Null : elle ne se bat pas. Et de quel côté elle tient sa garde. */
+  private combat: string | null = null
+  private gardeAGauche = false
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private vit = 0
   private readonly allure = new THREE.Vector3()
 
   constructor(perso: Perso) {
-    super(perso, SIENNES)
+    super(perso, [...SIENNES, ...DE_COMBAT])
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.souple = new CorpsSouple(perso)
     this.bras = new Bras(perso)
@@ -209,6 +216,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
     this.suivreSaRoute(vue, dt)
+    if (this.seBattre(vue, dt)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.geste !== null || file || (this.lancee && enLAir))
@@ -248,6 +256,32 @@ export class GestesDuDeuxieme extends Gestes {
       }
       super.choisir(vue, reglages, dt)
     }
+  }
+
+  /** Un coup, un bond, un coup reçu, ou sa garde. Vrai si elle se bat. */
+  private seBattre(vue: VueDuDeuxieme, dt: number): boolean {
+    const { coup, bond, sonnee } = vue
+    const avant = this.combat
+    // Chaque coup finit armé de l'autre côté : sa garde aussi.
+    const [nom, aGauche, place] = coup ? [coup.geste.nom, coup.aGauche, coup.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['Sonnee', this.gardeAGauche, sonnee ?? 0]
+    if (coup || bond || sonnee !== null) {
+      this.combat = cote(nom, aGauche)
+      if (this.combat !== avant) this.animations.couper(avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
+      if (coup) this.gardeAGauche = !aGauche
+      this.geste = this.plongeon = this.dosAuVol = null
+      this.lancee = this.plane = false
+      this.faire(this.combat, place)
+      return true
+    }
+    this.combat = null
+    if (vue.enGarde && this.arrete(vue)) {
+      this.combat = 'Garde de rue'
+      if (avant !== this.combat) this.animations.couper(SE_REMET)
+      this.tenir(cote('Garde de rue', this.gardeAGauche), 0, dt)
+      return true
+    }
+    if (avant !== null) this.animations.couper(SE_REMET)
+    return false
   }
 
   /** Rien ne l'attend, et le sol est loin : sa courbe l'emporte. Un saut commence par le geste de tout le monde, et une figure se finit. */
@@ -369,7 +403,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Lancée, c'est `Assiette` qui la penche. */
   protected override estTenu(vue: VueDuDeuxieme): boolean {
-    return super.estTenu(vue) || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
+    return super.estTenu(vue) || this.combat !== null || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
   }
 
   /** Quand elle arme son saut, son corps reste ferme : la force se voit dans ses mains. */
@@ -381,7 +415,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override completer(vue: VueDuDeuxieme, dt: number): void {
     this.arme = lisser(this.arme, vue.auSol ? palier(0.12, 0.45, vue.arme) : 0, 16, dt)
     if (this.arme > 0.01) this.armer.poser(1, this.arme * 0.92)
-    const vit = this.geste !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'
+    const vit = this.geste !== null || vue.bond !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'
     this.vit = lisser(this.vit, vit ? 1 : 0, vit ? 40 : 9, dt)
     const { corrige } = vue
     if (corrige && corrige.dans < PREVU) {

@@ -7,7 +7,7 @@ import type { Jeu } from './simulation/jeu'
 import { TEINTES } from './teintes'
 import { TOUCHES } from './touches'
 
-/** Le deuxième perso : les explosions. Pour l'instant, celles qui la déplacent : la propulsion, la charge, le vol et le super saut. */
+/** Le deuxième perso : les explosions. Celles qui la déplacent, la propulsion, la charge, le vol et le super saut, et son corps à corps, aux poings et aux pieds. */
 export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DEUXIEME> = {
   nom: 'Le nouveau',
   apparence: { modele: () => import('./deuxieme.glb?inline'), teintes: TEINTES, trait: 'sur sombre' },

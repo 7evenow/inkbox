@@ -1,7 +1,8 @@
 import type { Evenement as EvenementDeLaBase } from '../../../simulation/evenements'
+import type { Coup } from './combat/coups'
 
-/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, ou la faire décoller. */
-export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut'
+/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, ou la jeter sur quelqu'un. */
+export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond'
 
 /** Une explosion la pousse. */
 interface Explosion {
@@ -18,6 +19,11 @@ interface Explosion {
 }
 
 /** Ce qui n'arrive qu'à elle. `rien à exploser` : pas encore prête, ou pas de bord et plus d'explosion d'avance. */
-export type EvenementDuDeuxieme = Explosion | { nom: 'rien à exploser' }
+export type EvenementDuDeuxieme =
+  | Explosion
+  | { nom: 'rien à exploser' }
+  /** Un de ses coups part, puis il touche là, dans cette direction. `pare` : sur une garde. */
+  | { nom: 'coup'; coup: Coup; aGauche: boolean }
+  | { nom: 'touché'; coup: Coup; aGauche: boolean; pare: boolean; x: number; y: number; z: number; dx: number; dz: number }
 
 export type Evenement = EvenementDeLaBase | EvenementDuDeuxieme
