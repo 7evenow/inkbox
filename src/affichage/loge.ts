@@ -86,8 +86,8 @@ export class Loge {
     })
   }
 
-  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou lui donner une forme plus simple, quand il est loin. */
-  habiter(perso: Perso): (visible: boolean, forme?: THREE.BufferGeometry) => void {
+  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, lui donner une forme plus simple, ou lui retirer son ombre, quand il est loin. */
+  habiter(perso: Perso): (visible: boolean, forme?: THREE.BufferGeometry, ombre?: boolean) => void {
     const { plateau } = this
     const { nuanceurs, uniformes, moule: { couleurs } } = perso
     const defines = { MATIERES: couleurs.uClair.value.length }
@@ -105,8 +105,9 @@ export class Loge {
     motifs.renderOrder = ORDRE.motif
     const trace = this.poser(plateau.encre, perso.objet(perso.pleins, traits))
     const projete = this.poser(plateau.ombre, perso.objet(perso.pleins, ombre))
-    return (visible, forme = perso.pleins) => {
-      for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
+    return (visible, forme = perso.pleins, avecOmbre = visible) => {
+      for (const objet of [pleins, motifs, trace]) objet.visible = visible
+      projete.visible = avecOmbre
       for (const objet of [pleins, trace, projete]) objet.geometry = forme
     }
   }

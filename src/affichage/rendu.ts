@@ -87,7 +87,6 @@ export class Rendu {
   private readonly milieu = new THREE.Vector3()
   private readonly soleil = new THREE.Vector3()
   private readonly versMonde = new THREE.Matrix4()
-  private readonly versEcran = new THREE.Matrix4()
   /** Taille d'un pixel, en part de l'image. */
   private readonly pixel = new THREE.Vector2()
 
@@ -185,10 +184,7 @@ export class Rendu {
         uCouleur: { value: this.nuit.eclairee.texture },
         uLueur: { value: this.nuit.eclats[0] },
         uLueurLarge: { value: this.nuit.eclats[1] },
-        uVersEcran: { value: this.versEcran },
-        uTemps: { value: 0 },
         uReflets: { value: 1 },
-        uPluie: { value: 1 },
       },
       A_PLAT,
     )
@@ -288,12 +284,12 @@ export class Rendu {
   private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number): void {
     const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
     lampes.suivre(this.phares)
+    lampes.trier(oeil)
     lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
+    lampes.partages.uVersEcran!.value.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
+    lampes.partages.uTemps!.value = temps
     lampes.dessiner(this.webgl, { decor: this.sceneDecor, vivants: this.scenePerso }, place, reglages, nuit)
-    this.versEcran.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
-    trait.uniforms.uTemps!.value = temps
     trait.uniforms.uReflets!.value = reglages.ambiance.reflets
-    trait.uniforms.uPluie!.value = reglages.ambiance.pluie
     this.feuilleDuTrait.material = trait
   }
 
