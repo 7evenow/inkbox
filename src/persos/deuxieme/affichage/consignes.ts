@@ -25,6 +25,8 @@ const [VITE, EN_VOL] = [[22, 44], [0.3, 1.3]] as const
 
 /** Quand elle se bat, la caméra recule un peu : on voit autour d'elle. De tant, en mètres. Elle y reste tant qu'elle a les poings levés. */
 const SE_BAT = 0.8
+/** Elle contre : l'image passe à côté de leur ligne, d'au moins cet angle, et on les voit tous les deux. En radians. Elle y va à cette vivacité, et y reste encore ce temps-là, en secondes. */
+const [DE_BIAIS, Y_PASSE, Y_RESTE] = [0.8, 8, 0.4]
 
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
@@ -41,16 +43,21 @@ export class ConsignesDuDeuxieme extends Consignes {
   /** Sa propulsion l'emporte encore. Et de 0 à 1 : à quel point la caméra peine à la suivre. */
   private propulsee = false
   private peine = 0
+  /** De quel angle elle passe de côté, et le temps qu'elle y reste. */
+  private biais = 0
+  private aCote = 0
 
   override oublier(): void {
     this.depuis = Infinity
     this.lancee = this.propulsee = false
-    this.place = this.peine = 0
+    this.place = this.peine = this.aCote = 0
     this.colle = this.accompagne = 1
   }
 
-  override donner(vue: VueDuDeuxieme, { lacet }: Camera, dt: number): void {
+  override donner(vue: VueDuDeuxieme, camera: Camera, dt: number): void {
     const { mouvement, depuisDebut, arme, frappe } = vue
+    const { lacet } = camera
+    this.passerDeCote(vue, camera, dt)
     const jetee = JETEE.includes(mouvement)
     const part = jetee || mouvement === 'super saut'
     const auMur = mouvement === 'charge murale'
@@ -86,5 +93,14 @@ export class ConsignesDuDeuxieme extends Consignes {
     else if (part) this.champ = FILE
     else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : vole ? melanger(...EN_VOL, palier(...VITE, Math.hypot(vue.vitesse, vue.vy))) : -SE_RESSERRE * palier(0.15, 1, arme)
     this.champVite = claque || frappe !== null ? CLAQUE_VITE : VIVACITES.champ
+  }
+
+  /** Elle choisit son côté au début du contre, et le garde. Le joueur peut toujours tourner autour. */
+  private passerDeCote({ coup, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
+    const lui = coup?.geste.contre && !coup.touche ? coup.lui : null
+    if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, DE_BIAIS)
+    this.aCote = lui ? Y_RESTE : Math.max(0, this.aCote - dt)
+    this.deCote = this.aCote > 0 ? this.biais : 0
+    this.vaDeCote = this.aCote > 0 ? Y_PASSE : VIVACITES.revient
   }
 }

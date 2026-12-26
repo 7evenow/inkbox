@@ -9,8 +9,9 @@ export type Membre = 'main' | 'coude' | 'tete' | 'pied' | 'genou'
  * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings ; `talon`, sous son pied ; `encastre`, dans le mur, sous son poing.
  * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel ;
  * `soulève`, ses deux paumes sous lui ; `pousse`, une seule derrière elle.
+ * Et quand elle contre : `heurt`, entre son poing et celui de l'autre ; `redresse`, sous ses deux paumes, et elle se relève d'un bloc ; `face`, à bout portant, la paume grande ouverte sur lui ; `dans son dos`, pareil, mais derrière elle : plus petite, elle éclate juste devant l'image ; `claque`, entre ses deux paumes, et tout autour d'elle.
  */
-export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse'
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse' | 'heurt' | 'redresse' | 'face' | 'dans son dos' | 'claque'
 
 /** Un coup qui en prépare un autre dans le même geste. */
 export interface Avant {
@@ -53,7 +54,7 @@ export interface Elance {
 
 /** Un de ses coups. Tous existent des deux côtés, et tous finissent armés de l'autre : n'importe lequel suit n'importe lequel. */
 export interface Coup {
-  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py`, `coups_situations.py`, `coups_en_l_air.py` et `coups_elances.py`. */
+  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py`, `coups_situations.py`, `coups_en_l_air.py`, `coups_elances.py` et `garde_et_contres.py`. */
   readonly nom: string
   readonly membre: Membre
   /** La durée de son geste, en secondes, et les moments où il touche et où le suivant peut partir, de 0 à 1. */
@@ -93,6 +94,10 @@ export interface Coup {
   readonly puis?: Coup
   readonly enLAir?: EnLAir
   readonly elance?: Elance
+  /** Un contre : son geste commence par arrêter le coup de l'autre, à ce moment-là, quand il est à cette distance d'elle, en mètres. */
+  readonly contre?: { readonly a: number; readonly loin: number }
+  /** Il lui passe par-dessus : ensuite, elle se retourne vers lui. */
+  readonly parDessus?: true
 }
 
 /** Assez d'élan pour repartir de l'autre côté, sans jamais revenir en garde. */

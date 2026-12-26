@@ -2,9 +2,12 @@ import { angleCourt } from '../../../../commun/maths'
 import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import type { Jeu } from '../jeu'
+import { vaContrer } from './contre'
 import { type Attaque, type Coup, leCoup, LONGUEUR, LOURDS, SEMELLE } from './coups'
+import { TOUS_LES_CONTRES } from './coups-de-contre'
 import { AU_SOL, LE_TRAVAILLE, VA_LE_CHERCHER } from './coups-en-l-air'
 import { enHaut } from './en-l-air'
+import type { Garde } from './garde'
 import { pourFinir, selonSaPlace } from './situation'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -41,7 +44,7 @@ export interface Frappe {
   dz: number
   /** Où en est son geste, de 0 à 1, et le temps qu'il met à toucher, en secondes. */
   place: number
-  readonly debut: number
+  debut: number
   approche: number
   touche: boolean
   /** Combien de ses explosions sont parties, et combien de ses coups d'avant le vrai. */
@@ -53,6 +56,8 @@ export interface Frappe {
   readonly tour: { readonly angle: number; readonly loin: number }
   /** Le temps que tout reste arrêté sur le choc, en secondes. */
   arret: number
+  /** Elle contre : le temps avant que son geste ne rencontre le coup de l'autre, en secondes. Null : c'est fait, ou elle ne contre pas. */
+  attend: number | null
 }
 
 /** Où elle en est de son combat. */
@@ -74,6 +79,27 @@ export class Combat {
   /** Temps depuis la fin du dernier coup, et depuis le dernier qui a touché. */
   private depuis = Infinity
   depuisTouche = Infinity
+  /** L'appui sur sa touche de garde arrive pile avec un coup : elle va le contrer. Sinon, elle se couvre. Et le temps depuis cet appui, en secondes. */
+  contrera = false
+  seCouvre = false
+  private depuisLaGarde = Infinity
+  /** Ses contres, du plus ancien au dernier qu'elle a fait. */
+  contres: readonly Coup[] = TOUS_LES_CONTRES
+  /** Sa garde. Null : elle ne se couvre pas. */
+  garde: Garde | null = null
+
+  demanderLaGarde(jeu: Jeu): void {
+    this.contrera = vaContrer(jeu, this.depuisLaGarde)
+    this.seCouvre = !this.contrera
+    this.depuisLaGarde = 0
+    // Un coup arrive : se couvrir passe avant celui qu'elle allait donner.
+    if (jeu.adversaires.menace.attaquant) this.demande = 0
+  }
+
+  /** Un coup arrêté ne casse pas son enchaînement. */
+  tenirLaSuite(): void {
+    this.depuis = 0
+  }
 
   demander(attaque: Attaque): void {
     this.attaque = attaque
@@ -104,7 +130,9 @@ export class Combat {
     this.frappe = null
     this.demande = 0
     this.tenu = null
-    this.depuis = this.depuisTouche = Infinity
+    this.depuis = this.depuisTouche = this.depuisLaGarde = Infinity
+    this.contrera = this.seCouvre = false
+    this.garde = null
     this.haut = 0
     this.recommencer()
   }
@@ -127,6 +155,8 @@ export class Combat {
     if (this.tenu === null) this.demande -= dt
     else this.tenu += dt
     this.depuisTouche += dt
+    this.depuisLaGarde += dt
+    this.contrera = this.seCouvre = false
     this.depuis = this.frappe ? 0 : this.depuis + dt
   }
 

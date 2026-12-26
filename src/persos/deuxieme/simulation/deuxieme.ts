@@ -12,6 +12,7 @@ import { type Bond, bond, chercherQuelquUn } from './combat/bond'
 import { Combat } from './combat/combat'
 import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
+import { arreter, garde } from './combat/garde'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
 import type { GenreDExplosion } from './evenements'
@@ -55,7 +56,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [encaisser, bond, coup, rebond, versUnBord, propulsion],
+    'saut de chat': [encaisser, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -65,7 +66,7 @@ export class Deuxieme extends Pouvoirs {
   readonly combat = new Combat()
   bond: Bond | null = null
   /** Ses touches encore enfoncées. */
-  readonly gardes = { charge: false }
+  readonly gardes = { charge: false, contre: false }
   /** Les explosions sans cible qu'il lui reste. Le sol et chaque prise les rendent. */
   boosts = 0
   /** Son vol vers un bord. Null : rien ne l'y emmène. */
@@ -146,6 +147,10 @@ export class Deuxieme extends Pouvoirs {
       case 'pieds':
         this.combat.demander(action)
         return true
+      // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
+      case 'contre':
+        this.combat.demanderLaGarde(jeu)
+        return true
       // Au sol, seul la garder compte.
       case 'charge':
         this.volNeuf = true
@@ -158,6 +163,7 @@ export class Deuxieme extends Pouvoirs {
 
   override garder(action: string, oui: boolean): void {
     if (action === 'poings' || action === 'pieds') return this.combat.garder(action, oui)
+    if (action === 'contre') this.gardes.contre = oui
     if (action !== 'charge') return
     this.gardes.charge = oui
     if (!oui) this.volNeuf = false
@@ -327,6 +333,22 @@ export class Deuxieme extends Pouvoirs {
 
   override get cible(): Mannequin | null {
     return this.combat.frappe?.cible ?? this.bond?.cible ?? null
+  }
+
+  override get parfaite(): number {
+    return this.reglages.combat.parfaite
+  }
+
+  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
+  override intouchable(): boolean {
+    const { frappe } = this.combat
+    return frappe?.coup.contre !== undefined && !frappe.touche
+  }
+
+  override pare(jeu: Jeu, dx: number, dz: number): boolean {
+    if (jeu.mouvement !== garde.nom) return false
+    arreter(jeu, dx, dz)
+    return true
   }
 
   override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {

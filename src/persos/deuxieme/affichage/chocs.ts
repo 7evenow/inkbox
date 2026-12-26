@@ -12,7 +12,7 @@ import CHOC from './nuanceurs/choc.glsl?raw'
 import SOMMETS from './nuanceurs/choc.vert.glsl?raw'
 import { Volee } from './volee'
 
-type Touche = Extract<Evenement, { nom: 'touché' }>
+type Touche = Pick<Extract<Evenement, { nom: 'touché' }>, 'x' | 'y' | 'z' | 'dx' | 'dz' | 'pare'>
 
 /** Autant vivent à la fois. */
 const PLACES = 24
@@ -22,6 +22,8 @@ const CHAMPS = { ou: 3, sens: 4, vie: 4 } as const
 const [TAILLE, DURE, SECOUE, MIETTES] = [[0.5, 0.95], [0.14, 0.22], [0.35, 1.2], [3, 11]] as const
 /** Une garde n'en laisse passer que cette part, et un petit coup d'avant le vrai n'en a que celle-ci. */
 const [PARE, LEGER] = [0.5, 0.3]
+/** Ce que pèse un coup qui s'arrête sur sa garde, et celui que son poing rencontre. */
+const [BLOQUE, HEURTE] = [0.55, 0.9]
 /** Il naît un peu devant celui qui le prend, du côté d'où vient le coup, en mètres. */
 const DEVANT = 0.22
 
@@ -42,6 +44,11 @@ export class Chocs {
     if (evenement.nom === 'retour') {
       this.volee.vider()
       this.debris.vider()
+    }
+    if (evenement.nom === 'bloqué' || evenement.nom === 'contre') {
+      const poids = evenement.nom === 'contre' ? HEURTE : BLOQUE
+      camera.secouer(melanger(...SECOUE, poids) * secousse)
+      this.claquer({ ...evenement, pare: evenement.nom === 'bloqué' }, poids)
     }
     if (evenement.nom !== 'touché') return
     const poids = evenement.coup.poids * (evenement.pare ? PARE : 1) * (evenement.leger ? LEGER : 1)

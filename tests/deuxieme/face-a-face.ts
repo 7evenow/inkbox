@@ -27,6 +27,15 @@ function entourer(mannequins: Ville['mannequins'], elements: readonly Element[])
 
 /** Le mannequin numéro `n`. */
 export const lui = ({ jeu }: Robot, n = 0): Mannequin => jeu.adversaires.mannequins[n]!
+
+/** Celui-là l'attaque, seul : son coup porte dans ce temps-là, en secondes. */
+export function attaquer(robot: Robot, prepare: number, qui: Mannequin = lui(robot)): void {
+  const { jeu, jeu: { adversaires: { menace } } } = robot
+  menace.reveiller(jeu)
+  menace.attaquant = qui
+  qui.attaquer(prepare)
+}
+
 export type Touche = Extract<Evenement, { nom: 'touché' }>
 
 /** Presse sans arrêt, tour à tour, jusqu'à ce que `combien` coups aient touché. Rend chacun, et le temps depuis le précédent. Les petits coups d'une rafale ne comptent pas. */

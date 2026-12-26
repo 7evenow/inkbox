@@ -1,17 +1,19 @@
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE } from '../../../../simulation/corps'
 import { suivreLeSol } from '../../../../simulation/mouvements/au-sol'
-import { glissade } from '../../../../simulation/mouvements/glissade'
 import { borner, melanger, palier } from '../../../../commun/maths'
 import { versUnBord } from '../elan'
 import type { Jeu, Mouvement } from '../jeu'
 import { propulsion } from '../propulsion'
 import { arrivee, contourner, foncer, seRetourner, versLui } from './approche'
-import { effleurer, exploser, heurterLeMur, toucher } from './choc'
+import { effleurer, exploser, heurterLeMur, passeDerriere, toucher } from './choc'
 import type { Frappe, Place } from './combat'
+import { attendreLeCoup, choisirLeContre, guetter } from './contre'
 import type { Coup } from './coups'
 import { elancee } from './elance'
 import { descend, rester } from './en-l-air'
+import { esquiver, veutEsquiver } from './esquive'
+import { garde } from './garde'
 import { garderSonElan, surSaLancee } from './lancee'
 import { unAutre } from './situation'
 
@@ -23,8 +25,6 @@ const COLLEE = 3.4
 const PIVOT = 1.8
 /** Il pousse ailleurs : elle repart à cette part de sa vitesse de croisière. */
 const REPART = 0.75
-/** Elle esquive en glissant là où il pousse, à cette vitesse, en m/s. */
-const ESQUIVE = 8.4
 /** Dans un enchaînement, le coup d'avant a déjà fait cette part de son geste. */
 const DEJA_ARMEE = 0.09
 /** Lancée, elle freine s'il est tout près, mais jamais jusqu'à s'arrêter : voir `Frappe.lance`. */
@@ -36,7 +36,7 @@ const S_ENFONCE = 0.16
 /** Ce qui la relance ailleurs dès que son coup a porté. */
 const RELANCES: readonly Mouvement[] = [versUnBord, propulsion]
 
-/** Carré ou triangle : elle se jette sur le plus proche, et le frappe. Chaque coup l'arme de l'autre côté pour le suivant. */
+/** Carré ou triangle : elle se jette sur le plus proche, et le frappe. Sa touche de garde, pile quand un coup arrive : elle l'arrête, et le même geste finit l'autre. Chaque coup l'arme de l'autre côté pour le suivant. */
 export const coup: Mouvement = {
   nom: 'coup',
   tient: true,
@@ -44,6 +44,7 @@ export const coup: Mouvement = {
 
   peutCommencer(jeu) {
     const { corps, terrain, pouvoirs: { combat } } = jeu
+    if (combat.contrera) return true
     if (combat.demande <= 0 || !corps.peutSeRelever(terrain)) return false
     // En l'air, ou emportée, il lui faut quelqu'un à atteindre, ou de quoi tomber.
     return combat.viser(jeu) !== null || (corps.auSol && !jeu.tient) || elancee(jeu) !== null
@@ -51,12 +52,13 @@ export const coup: Mouvement = {
 
   commencer(jeu) {
     const { pouvoirs, pouvoirs: { combat } } = jeu
-    const elan = elancee(jeu, jeu.precedent)
-    const cible = elan ? elan.lui : combat.viser(jeu)
     pouvoirs.neRienCharger()
     pouvoirs.elan = pouvoirs.frappe = null
     jeu.verrou = 0
     combat.demande = 0
+    if (combat.contrera) return contrer(jeu)
+    const elan = elancee(jeu, jeu.precedent)
+    const cible = elan ? elan.lui : combat.viser(jeu)
     if (elan) combat.elancer()
     lancer(jeu, elan ? elan.coup : combat.veutLourd(jeu) ? combat.lourd(jeu, cible) : combat.suivant(jeu, cible), cible, elan?.la)
   },
@@ -67,8 +69,11 @@ export const coup: Mouvement = {
   },
 
   avancer(jeu, dt) {
-    const { corps, ordres, pouvoirs: { combat } } = jeu
+    const { corps, adversaires: { menace }, pouvoirs: { combat } } = jeu
     const frappe = combat.frappe!
+    // Un coup arrive, et elle l'a vu : elle laisse là le sien.
+    if (combat.contrera) return coup.nom
+    if (combat.seCouvre && corps.auSol && menace.attaquant) return garde.nom
     if (frappe.arret > 0) {
       frappe.arret -= dt
       frappe.place = Math.min(frappe.coup.suite, frappe.place + (S_ENFONCE * dt) / frappe.coup.duree)
@@ -76,18 +81,25 @@ export const coup: Mouvement = {
       return null
     }
     // Une esquive part toujours, même au milieu d'un coup.
-    if (corps.auSol && jeu.glisseDemandee > 0 && ordres.force > 0) {
-      corps.filer(Math.atan2(ordres.x, ordres.z), ESQUIVE)
-      return glissade.nom
-    }
+    if (veutEsquiver(jeu)) return esquiver(jeu)
+    if (frappe.attend !== null) return attendreLeCoup(jeu, frappe, dt)
     return frappe.touche ? finirSonGeste(jeu, frappe, dt) : allerFrapper(jeu, frappe, dt)
   },
+}
+
+/** Son geste arrête d'abord le coup de l'autre. */
+function contrer(jeu: Jeu): void {
+  const { adversaires, pouvoirs: { combat } } = jeu
+  const lui = adversaires.menace.attaquant!
+  combat.contrera = false
+  lancer(jeu, choisirLeContre(jeu, lui, combat), lui)
+  guetter(jeu, combat.frappe!)
 }
 
 function allerFrapper(jeu: Jeu, frappe: Frappe, dt: number): string | null {
   const { pouvoirs: { combat } } = jeu
   const { coup: geste, cible, place: avant } = frappe
-  const libre = !geste.lourd && !geste.elance
+  const libre = !geste.lourd && !geste.elance && !geste.contre
   if (libre && !geste.puis && combat.veutLourd(jeu)) {
     combat.aGauche = frappe.aGauche
     lancer(jeu, combat.lourd(jeu, cible), cible)
@@ -117,7 +129,7 @@ function finirSonGeste(jeu: Jeu, frappe: Frappe, dt: number): string | null {
   const { coup: geste } = frappe
   // Tant qu'elle descend sur lui, son geste attend le sol.
   frappe.place = Math.min(descend(jeu, frappe) ? geste.enLAir!.jusquAuSol! - 1e-3 : 1, frappe.place + dt / geste.duree)
-  if (geste.derriere || geste.elance?.apres?.genre === 'dessous') seRetourner(jeu, frappe)
+  if (geste.derriere || passeDerriere(geste)) seRetourner(jeu, frappe)
   else jeu.tournerVers(frappe.dx, frappe.dz, dt * PIVOT)
   exploser(jeu, frappe)
   if (jeu.sautDemande > 0 && jeu.appuiNeuf) {
@@ -157,7 +169,7 @@ function lancer(jeu: Jeu, choisi: Coup, cible: Mannequin | null, la: Place | nul
   combat.aGauche = !aGauche
   if (combat.frappe?.cible) combat.frappe.cible.vise = false
   combat.frappe = {
-    ...{ coup: choisi, aGauche, cible, but: la ?? corps, dx, dz, debut: place, place, approche, touche: false, explosions: 0, avant: 0, auMur: false, arret: 0 },
+    ...{ coup: choisi, aGauche, cible, but: la ?? corps, dx, dz, debut: place, place, approche, touche: false, explosions: 0, avant: 0, auMur: false, arret: 0, attend: null },
     ...{ tour: { angle: Math.atan2(-dx, -dz), loin }, elan: { x: corps.vx, y: corps.vy, z: corps.vz } },
     lance: choisi.elance && corps.auSol && chemin > 0 ? borner(((corps.vx * dx + corps.vz * dz) * approche) / chemin, 0, FREINEE) : null,
   }

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { COUPS_ENCHAINES, LONGUEUR, LOURDS } from '../../src/persos/deuxieme/simulation/combat/coups'
 import { TOUS_LES_ELANCES } from '../../src/persos/deuxieme/simulation/combat/coups-elances'
+import { TOUS_LES_CONTRES } from '../../src/persos/deuxieme/simulation/combat/coups-de-contre'
 import { TOUS_EN_L_AIR } from '../../src/persos/deuxieme/simulation/combat/coups-en-l-air'
 import { salleEssai } from '../../src/ville/salle-essai'
 import { appuyer, face, faceALaBande, lui, marteler, type Touche } from './face-a-face'
@@ -172,7 +173,7 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
   for (let numero = 1; numero <= 24; numero++) {
     const robot = new Robot(ville)
     const { jeu, corps } = robot
-    const tirage = hasard(numero * 31)
+    const [tirage, garde] = [hasard(numero * 31), hasard(numero * 53)]
     const depart = ville.mannequins![Math.floor(tirage() * ville.mannequins!.length)]!
     corps.placer(depart.x, depart.y, depart.z - 3, 0)
     robot.jouer(20, (temps) => {
@@ -186,7 +187,9 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       if (tirage() < 0.012) jeu.presser('propulsion')
       if (tirage() < 0.008) jeu.presser('saut')
       if (tirage() < 0.008) jeu.presser('glisse')
-      jeu.garder('charge', Math.sin(temps + numero) > 0.8)
+      if (garde() < (jeu.adversaires.menace.reste < 0.25 ? 0.05 : 0.004)) jeu.presser('contre')
+      jeu.garder('contre', Math.sin(1.7 * temps + numero) > 0.8)
+      jeu.garder('charge', Math.sin(temps + numero) > 0.6)
       for (const touche of ['poings', 'pieds']) jeu.garder(touche, Math.sin(3 * temps + numero) > 0.2)
       vus.add(jeu.mouvement)
       if (jeu.pouvoirs.combat.frappe) vus.add(jeu.pouvoirs.combat.frappe.coup.nom)
@@ -194,7 +197,8 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       expect([x, y, z, vx, vy, vz].every(Number.isFinite)).toBe(true)
       expect(jeu.mouvement === 'coup').toBe(jeu.pouvoirs.combat.frappe !== null)
       expect(jeu.mouvement === 'bond').toBe(jeu.pouvoirs.bond !== null)
+      expect(jeu.mouvement === 'garde').toBe(jeu.pouvoirs.combat.garde !== null)
     })
   }
-  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge', ...[...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES].map((un) => un.nom)]) expect(vus).toContain(nom)
+  for (const nom of ['coup', 'bond', 'garde', 'encaisser', 'glissade', 'saut', 'charge', ...[...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES, ...TOUS_LES_CONTRES].map((un) => un.nom)]) expect(vus).toContain(nom)
 }, 60_000)

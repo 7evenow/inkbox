@@ -77,7 +77,7 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['fracas', 'talon', 'encastre', 'détone'].includes(evenement.genre)) camera.secouer(1.1)
+    if (['fracas', 'talon', 'encastre', 'détone', 'claque'].includes(evenement.genre)) camera.secouer(1.1)
     else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
@@ -148,14 +148,22 @@ export class Explosions {
         break
       case 'décolle':
         // Sa main libre est collée au sol, ou les deux : elle s'en arrache.
-        this.sousLesMains(vue, vue.coup?.geste.deux ? DES_DEUX : [vue.coup?.aGauche ? -1 : 1])
-        this.gerbes.jaillir(AU_RAS, OU.setY(vue.y + 0.15), HAUT, 0.95)
-        this.sillage.lancer(TRAINE, 1)
+        this.sousLesMains(vue, vue.coup?.geste.deux ? DES_DEUX : [vue.coup?.aGauche ? -1 : 1], explosion.force)
+        this.gerbes.jaillir(AU_RAS, OU.setY(vue.y + 0.15), HAUT, 0.95 * explosion.force)
+        this.sillage.lancer(TRAINE, explosion.force)
         break
       case 'détone':
         // À bout portant, la paume sur lui : tout part vers le sol, et lui avec. Ou les deux paumes, et il décolle.
         if (vue.coup?.geste.deux) for (const main of DES_DEUX) this.deSaMain(main, 0.85)
-        else this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5)
+        else this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5 * explosion.force)
+        break
+      case 'claque':
+        // Entre ses deux paumes, et de là tout autour d'elle.
+        this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+        this.gerbes.jaillir(AU_RAS, OU, HAUT, 1.35)
+        this.gerbes.jaillir(GRANDE, OU, HAUT, 0.95)
+        this.gerbes.frapper(OU, BAS, 1.8, 24)
+        this.luire(OU, 13, 1.05, 0.45)
         break
       case 'rebond':
         this.sousLesMains(vue, DES_DEUX)
@@ -209,12 +217,12 @@ export class Explosions {
   }
 
   /** Elle a les mains posées, sur un bord ou au sol : tout part de là, au ras du toit, et un peu derrière elle. */
-  private sousLesMains(vue: VueDuDeuxieme, mains: readonly number[]): void {
+  private sousLesMains(vue: VueDuDeuxieme, mains: readonly number[], force = 1): void {
     OU.set(0, 0.25, 0)
     for (const main of mains) OU.addScaledVector(this.paumes.trouver(main, LA), 1 / mains.length)
-    this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 1.35)
-    this.gerbes.frapper(OU, BAS, 1.75, 22)
-    this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.05, 0.45)
+    this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 1.35 * force)
+    this.gerbes.frapper(OU, BAS, 1.75 * force, 22)
+    this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13 * force, 1.05, 0.45)
   }
 
   /** Ses poings ou son talon s'enfoncent dans le sol, là : il saute tout autour. */

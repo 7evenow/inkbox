@@ -17,9 +17,11 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
 const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...TOUS_LES_COUPS.map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue'].flatMap((nom) => [nom, cote(nom, true)])
+const DE_COMBAT = [...TOUS_LES_COUPS.map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET] = [0.12, 0.1, 0.2]
+/** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
+const [SE_COUVRE, SECOUEE, S_EFFACE, PREND_SON_PAS] = [0.09, 0.05, 0.6, 14]
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, et file jusqu'au troisième.
  * Alors ses jambes passent devant, et elle cherche le bord. Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -137,6 +139,9 @@ export class GestesDuDeuxieme extends Gestes {
   /** Le geste de combat en cours, avec son côté. Null : elle ne se bat pas. Et de quel côté elle tient sa garde. */
   private combat: string | null = null
   private gardeAGauche = false
+  /** Dans sa garde, elle avance, de 0 à 1. Et où en est le coup qu'elle arrête. */
+  private marche = 0
+  private choc = 1
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
@@ -278,6 +283,10 @@ export class GestesDuDeuxieme extends Gestes {
       return true
     }
     this.combat = null
+    if (vue.garde) {
+      this.seCouvrir(vue.garde, avant, dt)
+      return true
+    }
     if (vue.enGarde && this.arrete(vue)) {
       this.combat = 'Garde de rue'
       if (avant !== this.combat) this.animations.couper(SE_REMET)
@@ -286,6 +295,29 @@ export class GestesDuDeuxieme extends Gestes {
     }
     if (avant !== null) this.animations.couper(SE_REMET)
     return false
+  }
+
+  /** Les mains sur le front, elle attend, ou avance en passant d'un pied sur l'autre. Un coup arrêté la tasse, et elle revient dessus. */
+  private seCouvrir({ pas, avance, choc, aGauche }: NonNullable<VueDuDeuxieme['garde']>, avant: string | null, dt: number): void {
+    const { animations } = this
+    this.combat = 'Garde fermee'
+    if (avant !== this.combat) {
+      animations.couper(SE_COUVRE)
+      this.marche = 0
+    }
+    this.geste = this.plongeon = this.dosAuVol = null
+    this.lancee = this.plane = false
+    this.tenir('Garde fermee', 0, dt)
+    this.marche = lisser(this.marche, choc === null ? avance : 0, PREND_SON_PAS, dt)
+    this.piste('Garde avance').place = pas
+    animations.remplacer('Garde avance', this.marche)
+    if (choc !== null) {
+      const encaisse = cote('Garde encaisse', aGauche)
+      if (choc < this.choc) animations.couper(SECOUEE)
+      this.piste(encaisse).place = choc
+      animations.remplacer(encaisse, 1 - palier(S_EFFACE, 1, choc))
+    }
+    this.choc = choc ?? 1
   }
 
   /** Rien ne l'attend, et le sol est loin : sa courbe l'emporte. Un saut commence par le geste de tout le monde, et une figure se finit. */

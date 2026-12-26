@@ -30,6 +30,8 @@ export const FICHES_DU_DEUXIEME = {
       suspension: fiche('Temps en l’air', 1.05, [0.2, 3, 0.05], 's', 'Envoyé en l’air, il y reste ce temps-là, et autant après chaque coup.'),
       bond: fiche('Propulsion sur un ennemi : portée', 10, [0, 24, 0.5], 'm', 'S’il est devant toi. À 0 : elle vise toujours la ville.'),
       vitesse: fiche('Propulsion sur un ennemi : vitesse', 24, [8, 60, 1], 'm/s', 'Plus bas : elle se voit mieux.'),
+      parfaite: fiche('Contre : appui en avance', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup, quand les traits autour de sa tête sont jaunes. Plus haut : plus facile.'),
+      contre: fiche('Contre : temps entre deux', 0.45, [0, 1.5, 0.05], 's', 'Marteler la touche ne contre jamais. À 0 : aucun contre.'),
     },
   },
   charge: {

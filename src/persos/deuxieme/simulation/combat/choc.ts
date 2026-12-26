@@ -16,7 +16,7 @@ const SECOUE = { reaction: 'secousse', pousse: 0.6 } as const
 const [ARRET_AU_MUR, REVIENT, CHOC] = [0.05, 5.5, 9]
 /** Son poing lancé de côté : de combien vers l'avant, et en travers. Et à bout portant, sa paume explose de haut en bas. */
 const [EN_TRAVERS, VERS_LE_BAS] = [[0.6, 0.8], [0.6, 0.8]] as const
-/** Une main la pousse encore : son explosion n'a que cette part de sa force, et ne la cache pas. */
+/** Une main la pousse encore, ou un contre commence : son explosion n'a que cette part de sa force, et ne la cache pas. */
 const UN_PEU = 0.5
 /** Là-haut, elle le manque s'il est plus haut ou plus bas que prévu d'autant, en mètres. */
 const TROP_BAS = 1.3
@@ -44,9 +44,17 @@ export function exploser(jeu: Jeu, frappe: Frappe): void {
     plonge: { genre: 'jet', dx: 0, dy: -1, dz: 0 },
     soulève: { genre: 'détone', dx: 0, dy: -1, dz: 0 },
     pousse: { genre: 'poing', dx, dy: 0, dz, force: UN_PEU },
+    heurt: { genre: 'poing', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
+    redresse: { genre: 'décolle', dx: 0, dy: 1, dz: 0, force: UN_PEU },
+    face: { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: 0.85 },
+    'dans son dos': { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
+    claque: { genre: 'claque', dx: 0, dy: -1, dz: 0 },
   }[souffle.genre] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number }
   jeu.signaler({ nom: 'explosion', force: 1, ...vers, genre, tour: 0 })
 }
+
+/** Une fois touché, il est derrière elle : elle lui est passée dessous, ou c'est lui qui lui passe par-dessus. */
+export const passeDerriere = ({ elance, parDessus }: Coup): boolean => parDessus === true || elance?.apres?.genre === 'dessous'
 
 /** Trop loin, ou déjà par terre : elle le manque. */
 function manque({ corps }: Jeu, cible: Mannequin, { distance, enLAir }: Pick<Coup, 'distance' | 'enLAir'>): boolean {
@@ -117,15 +125,16 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
     // Pris dans le dos, il ne se retourne pas : il se cambre.
     if (geste.contourne && !cible.vaincu) cible.cap = cap
   }
-  // Passée sous lui, elle va se retourner.
-  if (geste.elance?.apres?.genre === 'dessous') Object.assign(frappe, { dx: -dx, dz: -dz })
+  // Elle va se retourner.
+  if (passeDerriere(geste)) Object.assign(frappe, { dx: -dx, dz: -dz })
   const { x, y, z } = cible
   jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: false, x, y: y + geste.hauteur, z, dx, dz })
   if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 
 function porter({ pouvoirs: { reglages } }: Jeu, geste: Coup, aGauche: boolean, lui: Mannequin, dx: number, dz: number, arret: number): void {
-  lui.recevoir(effetDe(geste, aGauche, lui.sansDefense), dx, dz, arret, reglages.combat.suspension)
+  // Un contre ouvre lui-même sa garde : il ne le tue pas pour autant.
+  lui.recevoir(effetDe(geste, aGauche, lui.sansDefense && !geste.contre), dx, dz, arret, reglages.combat.suspension)
   if (geste.renverse && lui.etat === 'projeté') lui.lance = lui.jete = true
 }
 

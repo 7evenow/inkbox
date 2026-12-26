@@ -1,4 +1,5 @@
 import { type Attaque, type Coup, coup, COUPS_ENCHAINES, ECRASE, recule } from './coups'
+import { TOUS_LES_CONTRES } from './coups-de-contre'
 import { TOUS_LES_ELANCES } from './coups-elances'
 import { TOUS_EN_L_AIR } from './coups-en-l-air'
 
@@ -42,4 +43,4 @@ export const ENTOUREE: Readonly<Record<Attaque, Coup>> = {
 }
 
 /** Tous ses coups, une fois chacun. */
-export const TOUS_LES_COUPS: readonly Coup[] = [...COUPS_ENCHAINES, ...[DE_LOIN, DANS_SON_DOS, CONTRE_UN_MUR, ENTOUREE].flatMap(({ poings, pieds }) => [poings, pieds]), COUDE_VOLANT, ...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES]
+export const TOUS_LES_COUPS: readonly Coup[] = [...COUPS_ENCHAINES, ...[DE_LOIN, DANS_SON_DOS, CONTRE_UN_MUR, ENTOUREE].flatMap(({ poings, pieds }) => [poings, pieds]), COUDE_VOLANT, ...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES, ...TOUS_LES_CONTRES]
