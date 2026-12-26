@@ -46,7 +46,17 @@ Pour chaque relais (proposé) :
 - **Le carrefour, demandé à 6 h 46, en cours** : « un bloc de quelques bâtiments plus ou moins grands », avec de la verticalité, des toits, des escaliers de secours, des néons qui éclairent les rues, de la brume et de la pluie. Il est à côté de la salle d'essai, au bout d'un pont, et la nuit tombe quand on y entre. Il veut « presque un rendu, ce qu'on voit de très beau dans les rendus RTX avec la lumière […] c'est ça qui va faire le sel visuel du jeu ».
   1. Les bâtiments et la lumière : faits, à juger par lui.
   2. Les passants et les voitures. Fait le 26 décembre.
-  3. Un premier événement au hasard.
+  3. Un premier événement au hasard. Fait le 26 décembre : une agression à arrêter.
+
+## Ses idées pour la suite (26 décembre, 7 h 23, après avoir joué au carrefour)
+
+Il est « assez impressionné » : la ville « très belle », les lumières, les reflets, l'eau. À garder pour plus tard, sauf les passants, en cours :
+
+- **Un jeu de justiciers** : « un groupe de jeunes héros, mais pas vraiment des héros officiels, ils font un peu ce qu'ils veulent, un peu comme My Hero Academia Vigilantes ». Une envie forte, pas encore une décision.
+- **Les ruelles entre les grands bâtiments**, « où il se passe des trucs un peu bizarres » : ce qu'il préfère du carrefour. À exploiter.
+- **De vrais ennemis** (« ils peuvent pas rester comme ça »), avec une vraie conduite : attaquer à vue, s'en prendre aux passants, et quand presque tout leur groupe est tombé, s'enfuir dans les ruelles.
+- **Des passants légers et tous différents** : un stock de pièces (cheveux, visages, habits, parapluies, accessoires), assemblées au hasard. Pas d'outil : une image d'une rangée de passants suffit pour qu'il juge. Le même stock servira aux ennemis.
+- **Des voitures qu'on reconnaît** (911, Skyline R34, Kangoo…), dans notre style. Proposé : la silhouette, sans logo ni vrai nom, 6 à 8 modèles, les belles plus rares. **Ne rien commencer sans son oui.**
 
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 

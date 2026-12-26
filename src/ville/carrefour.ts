@@ -1,5 +1,5 @@
 import { hasard } from '../commun/maths'
-import type { Croisement, Element, Lampe, Peinture, Reprise, Zone } from './elements'
+import type { Croisement, Element, Mannequin, Lampe, Peinture, Reprise, Zone } from './elements'
 import { boite, climatiseur, cloture, cylindre, gouttiere, type Partie, poteau, reservoir } from './formes'
 import {
   antenne, applique, assembler, batir, benne, borne, boutique, cable, type Cote, devant, drapeau, enseigne, escalierDeSecours, type Facade, facade, feu, type Immeuble, lampadaire, type Morceau, morceau, porte,
@@ -291,6 +291,9 @@ function alentours(): Element[] {
 const reprise = (u: number, v: number, y: number, rayon: number): Reprise => ({ x: X + u, y, z: Z + v, cap: 0, rayon })
 
 export const CROISEMENT: Croisement = { zone: NUIT, x: X, z: Z, chaussee: CHAUSSEE, trottoir: 7.1, haut: TROTTOIR, loin: DEMI + 9, bout: DEMI - 3, voitures: 5, passants: 9, feux: FEUX, ampoules: [TROTTOIR + 3.32, TROTTOIR + 3.7, TROTTOIR + 4.08] }
+
+/** Ceux qui s'en prennent parfois à un passant. Leur groupe n'est à personne d'autre. */
+export const AGRESSEURS: Mannequin[] = [0, 1, 2].map(() => ({ x: X, y: 0, z: Z, cap: 0, groupe: 100, surgit: true }))
 
 /** Là où R le ramène quand il est au carrefour. */
 export const DEPART = { x: X + DEMI - 5, y: 0, z: Z, cap: -90 }

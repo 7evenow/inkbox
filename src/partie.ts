@@ -108,7 +108,7 @@ export class Partie {
         mannequins.effacer()
       }
       presence.reagir(evenement)
-      if (deLaBase(evenement) && evenement.nom === 'klaxon') this.bruitsDeRue.klaxonner(evenement, camera.oeil)
+      if (deLaBase(evenement)) this.bruitsDeRue.reagir(evenement, camera.oeil)
       hud?.reagir(evenement)
     }
 
@@ -116,6 +116,8 @@ export class Partie {
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)
+    const { poussiere, bruits } = presence.parties
+    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)

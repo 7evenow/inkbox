@@ -6,14 +6,16 @@ import type { Voitures } from './voitures'
 
 /** Leur allure en marchant et quand ils s'enfuient, en m/s, et à quelle vitesse ils se tournent, en radians par seconde. */
 const [MARCHE, FUITE, PIVOT] = [1.35, 4.6, 7]
-/** Temps pour traverser, avec de la marge. */
-const TRAVERSEE = 9.5
+/** Temps pour traverser, avec de la marge. Ils y pressent un peu le pas, de cette part. */
+const [TRAVERSEE, PRESSE] = [8, 1.35]
+/** Une voiture lui coupe la route : il recule à cette vitesse, en m/s. */
+const RECUL = 0.7
 /** Il passe en trombe à cette distance : ils sursautent, s'écartent, et le regardent. */
 const [FROLE, EN_TROMBE, SURPRIS] = [1.7, 6, 1.7]
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
 
-export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'recroquevillé'
+export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'remercie'
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
 interface Noeud {
@@ -22,21 +24,44 @@ interface Noeud {
   liens: { vers: number; axe?: Axe }[]
 }
 
-export interface Passant {
-  x: number
-  y: number
-  z: number
-  cap: number
-  avant: { x: number; y: number; z: number; cap: number }
-  vitesse: number
-  etat: EtatDePassant
+/** Quelqu'un du quartier. */
+export class Passant {
+  x = 0
+  y = 0
+  z = 0
+  cap = 0
+  avant = { x: 0, y: 0, z: 0, cap: 0 }
+  vitesse = 0
+  etat: EtatDePassant = 'marche'
+  /** Une voiture lui barre le passage : il la laisse partir. */
+  cede = false
   /** Le temps qu'il reste dans cet état, en secondes. */
-  reste: number
-  de: number
-  vers: number
-  /** Chacun marche un peu à côté du milieu, et à son allure. */
-  ecart: number
-  allure: number
+  reste = 0
+
+  /** `ecart` et `allure` : chacun marche un peu à côté du milieu, et à sa vitesse. */
+  constructor(
+    public de: number,
+    public vers: number,
+    readonly ecart: number,
+    readonly allure: number,
+  ) {}
+
+  /** Rien ne lui arrive. */
+  get tranquille(): boolean {
+    return this.etat === 'marche' || this.etat === 'attend'
+  }
+
+  /** On s'en prend à lui : il ne bouge plus, jusqu'à ce qu'on le libère. */
+  trembler(): void {
+    this.etat = 'tremble'
+    this.reste = Infinity
+  }
+
+  /** C'est fini. Il remercie pendant ce temps, ou s'enfuit s'il n'y a personne à remercier. */
+  liberer(merci: number): void {
+    this.etat = merci > 0 ? 'remercie' : 'fuit'
+    this.reste = merci > 0 ? merci : 4
+  }
 }
 
 /** Les gens du quartier : ils marchent sur les trottoirs, attendent leur tour pour traverser, et réagissent à lui. */
@@ -52,8 +77,9 @@ export class Passants {
       const vers = this.noeuds[de]!.liens.find(({ axe }) => !axe)!.vers
       const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
       const part = this.tirage()
+      const passant = new Passant(de, vers, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35)
       const place = { x: un.x + (deux.x - un.x) * part, y: lieu.haut, z: un.z + (deux.z - un.z) * part, cap: Math.atan2(deux.x - un.x, deux.z - un.z) }
-      return { ...place, avant: { ...place }, vitesse: 0, etat: 'marche', reste: 0, de, vers, ecart: (this.tirage() - 0.5) * 1.1, allure: 0.85 + this.tirage() * 0.35 }
+      return Object.assign(passant, place, { avant: { ...place } })
     })
   }
 
@@ -65,24 +91,30 @@ export class Passants {
       passant.reste -= dt
       this.reagir(passant, corps, dangers)
       const { etat } = passant
-      if (etat === 'recroquevillé') passant.vitesse = 0
-      else if (etat === 'regarde') {
+      passant.cede = false
+      if (etat === 'tremble') passant.vitesse = 0
+      else if (etat === 'regarde' || etat === 'remercie') {
         this.tourner(passant, corps.x - x, corps.z - z, dt)
         passant.vitesse = Math.max(0, passant.vitesse - 6 * dt)
       } else if (etat === 'attend') {
         passant.vitesse = 0
         const lien = this.noeuds[passant.de]!.liens.find(({ vers }) => vers === passant.vers)
-        if (passant.reste <= 0 && (!lien?.axe || feux.laissePasser(lien.axe, TRAVERSEE))) passant.etat = 'marche'
-      } else if (voitures.occupe(x + Math.sin(cap) * 0.8, z + Math.cos(cap) * 0.8)) passant.vitesse = 0
-      else this.marcher(passant, dt)
+        if (passant.reste <= 0 && (!lien?.axe || feux.laissePasser(TRAVERSEE))) passant.etat = 'marche'
+      } else if (voitures.occupe(x + Math.sin(cap) * 0.8, z + Math.cos(cap) * 0.8)) {
+        passant.vitesse = 0
+        passant.cede = true
+        passant.x -= Math.sin(cap) * RECUL * dt
+        passant.z -= Math.cos(cap) * RECUL * dt
+      } else this.marcher(passant, dt)
       this.separer(passant, corps)
       passant.y = this.hauteur(passant.x, passant.z)
     }
   }
 
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
-    if (dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
-      if (passant.etat !== 'recroquevillé' && passant.etat !== 'fuit') {
+    if (passant.etat === 'tremble') return
+    if (passant.etat !== 'remercie' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
+      if (passant.etat !== 'fuit') {
         // Il repart par où il est venu si le danger est devant lui.
         const cible = this.noeuds[passant.vers]!
         const devant = dangers.some((d) => (d.x - passant.x) * (cible.x - passant.x) + (d.z - passant.z) * (cible.z - passant.z) > 0)
@@ -92,8 +124,8 @@ export class Passants {
       passant.reste = Math.max(passant.reste, 4)
       return
     }
-    if (passant.reste <= 0 && (passant.etat === 'fuit' || passant.etat === 'regarde' || passant.etat === 'recroquevillé')) passant.etat = 'marche'
-    if (passant.etat === 'fuit' || passant.etat === 'recroquevillé') return
+    if (passant.reste <= 0 && !passant.tranquille) passant.etat = 'marche'
+    if (!passant.tranquille) return
     const pres = Math.hypot(x - passant.x, z - passant.z) < FROLE && Math.abs(y - passant.y) < 1.8
     if (pres && vitesse > EN_TROMBE) {
       passant.etat = 'regarde'
@@ -111,7 +143,7 @@ export class Passants {
     const cible = Math.min(long, fait + 1.6)
     const [cx, cz] = [un.x + ux * cible - uz * passant.ecart, un.z + uz * cible + ux * passant.ecart]
     this.tourner(passant, cx - passant.x, cz - passant.z, dt)
-    const voulue = fuit ? FUITE : MARCHE * passant.allure
+    const voulue = fuit ? FUITE : MARCHE * passant.allure * (this.noeuds[passant.de]!.liens.some(({ vers, axe }) => axe && vers === passant.vers) ? PRESSE : 1)
     passant.vitesse += borner(voulue - passant.vitesse, -12 * dt, (fuit ? 14 : 4) * dt)
     passant.x += Math.sin(passant.cap) * passant.vitesse * dt
     passant.z += Math.cos(passant.cap) * passant.vitesse * dt

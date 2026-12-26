@@ -1,4 +1,5 @@
 import { palier } from '../commun/maths'
+import type { Evenement } from '../simulation/evenements'
 import type { Rue } from '../simulation/rue/rue'
 import type { Boucle } from './atelier'
 import type { Son } from './son'
@@ -20,7 +21,13 @@ export class BruitsDeRue {
 
   constructor(private readonly son: Son) {}
 
-  klaxonner({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+  reagir(evenement: Evenement, oreille: Oreille): void {
+    if (evenement.nom === 'klaxon') this.klaxonner(evenement, oreille)
+    else if (evenement.nom === 'agression') this.crier(evenement, oreille)
+    else if (evenement.nom === 'secouru') this.remercier()
+  }
+
+  private klaxonner({ x, z }: { x: number; z: number }, oreille: Oreille): void {
     const { atelier } = this.son
     const [loin, cote] = placer(x, z, oreille)
     const force = 0.16 * palier(PORTEE, 4, loin)
@@ -30,6 +37,24 @@ export class BruitsDeRue {
       for (const de of [392, 494]) atelier.note({ de, duree, force, retard, onde: 'sawtooth' })
       atelier.souffle({ de: 900, vers: 700, duree, force: force * 0.6, retard, cote })
     }
+  }
+
+  /** Un cri, puis des bruits de lutte : on sait de quel côté aller. */
+  private crier({ x, z }: { x: number; z: number }, oreille: Oreille): void {
+    const { atelier } = this.son
+    if (!atelier) return
+    const [loin, cote] = placer(x, z, oreille)
+    const force = 0.1 + 0.2 * palier(60, 8, loin)
+    for (const [retard, duree] of [[0, 0.32], [0.42, 0.5]] as const) {
+      atelier.note({ de: 640, vers: 880, duree: duree * 0.4, force, retard, onde: 'triangle' })
+      atelier.note({ de: 880, vers: 520, duree: duree * 0.7, force, retard: retard + duree * 0.35, onde: 'triangle' })
+      atelier.souffle({ de: 1500, vers: 1000, duree, force: force * 1.6, retard, finesse: 3, cote })
+    }
+  }
+
+  /** Il est tiré d'affaire : trois notes claires. */
+  private remercier(): void {
+    ;[523, 659, 784].forEach((de, n) => this.son.atelier?.note({ de, duree: 0.26, force: 0.12, retard: 0.12 * n, onde: 'triangle' }))
   }
 
   /** `nuit` et `averse` : de 0 à 1. */

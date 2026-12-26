@@ -100,7 +100,7 @@ export class Passants {
       perso.etendue.radius = AMPLE
       const taille = 0.94 + ((n * 7) % 5) * 0.03
       perso.place.scale.setScalar(taille)
-      const animations = new Animations(perso, ['Attente', 'Marche', 'Course'], {})
+      const animations = new Animations(perso, ['Attente', 'Marche', 'Course', 'Bloque'], {})
       for (const nom of ['Attente', 'Marche']) animations.piste(nom).place = (n * 0.37) % 1
       const parapluie = n % 2 ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 2) % PARAPLUIES.length]!, NUMERO + n * 24))
       return { perso, animations, mains: new Mains(perso), montrer: loge.habiter(perso), parapluie }
@@ -129,7 +129,10 @@ export class Passants {
       piste.boucler((dt * vitesse) / infos[nom]!.vitesse)
     }
     const attente = animations.piste('Attente')
-    attente.but = 1 - marche - court
+    const peur = animations.piste('Bloque')
+    peur.but = passant.etat === 'tremble' ? 1 : 0
+    peur.boucler(dt)
+    attente.but = Math.max(0, 1 - marche - court - peur.but)
     attente.boucler(dt)
     animations.poser(FONDU, dt)
 
@@ -139,14 +142,20 @@ export class Passants {
     perso.place.rotation.y = cap
     perso.place.updateMatrixWorld(true)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
-    if (parapluie.length === 0) return
+    mains.liberer()
+    if (passant.etat === 'remercie') {
+      // Il lui fait signe, le bras levé.
+      const balance = Math.sin(passant.reste * 11) * 0.16
+      TORSE.setFromMatrixPosition(perso.os('torse').matrixWorld)
+      mains.tenir('G', TORSE.x + Math.cos(cap) * (0.3 + balance), TORSE.y + 0.62, TORSE.z - Math.sin(cap) * (0.3 + balance))
+    }
+    if (parapluie.length === 0) return mains.avancer(null, dt)
 
     // Il tient le manche devant son épaule droite, et le parapluie suit son buste.
     const taille = perso.place.scale.x
-    EPAULE.setFromMatrixPosition(perso.os('torse').matrixWorld)
+    TORSE.setFromMatrixPosition(perso.os('torse').matrixWorld)
     const [sin, cos] = [Math.sin(cap), Math.cos(cap)]
-    const [px, py, pz] = [EPAULE.x - cos * 0.17 + sin * 0.24, y + 1.16 * taille + (EPAULE.y - y - 1.15 * taille) * 0.5, EPAULE.z + sin * 0.17 + cos * 0.24]
-    mains.liberer()
+    const [px, py, pz] = [TORSE.x - cos * 0.17 + sin * 0.24, y + 1.16 * taille + (TORSE.y - y - 1.15 * taille) * 0.5, TORSE.z + sin * 0.17 + cos * 0.24]
     mains.tenir('D', px, py, pz)
     mains.avancer(null, dt)
     for (const objet of parapluie) {
@@ -157,7 +166,7 @@ export class Passants {
   }
 }
 
-const EPAULE = new THREE.Vector3()
+const TORSE = new THREE.Vector3()
 
 /** Autour de la main qui le tient : le manche, et huit pans de toile. */
 function ouvrirUnParapluie(matiere: Matiere, numero: number): THREE.BufferGeometry {

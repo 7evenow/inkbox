@@ -19,6 +19,9 @@ const NUMERO = 32_000
 export class RueAnimee {
   private readonly voitures: Voitures
   private readonly passants: Passants
+  /** Au-dessus de celui qu'on agresse, un signe rouge qui se voit de loin. */
+  private readonly alerte: readonly THREE.Object3D[]
+  private temps = 0
   private readonly ampoules: { rue: 'x' | 'z'; couleur: Couleur; objets: readonly THREE.Object3D[] }[]
 
   constructor(
@@ -29,6 +32,10 @@ export class RueAnimee {
     const { feux, ampoules } = rue.lieu
     this.voitures = new Voitures(loge, rue.voitures.toutes.length)
     this.passants = new Passants(loge, moule, rue.passants.tous.length)
+    this.alerte = loge.porter(carrosser(({ bloc }) => {
+      bloc('neonRouge', [0, 0.62, 0], [0.2, 0.62, 0.2])
+      bloc('neonRouge', [0, 0.1, 0], [0.2, 0.2, 0.2])
+    }, NUMERO + 60)).slice(0, 2)
     this.ampoules = (['x', 'z'] as const).flatMap((axe, a) =>
       COULEURS.map((couleur, n) => {
         const forme = carrosser(({ bloc }) => {
@@ -51,6 +58,15 @@ export class RueAnimee {
     const { rue } = this
     this.voitures.placer(rue, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
+    const { victime, engagee } = rue.agression
+    this.temps += dt
+    for (const objet of this.alerte) {
+      objet.visible = victime !== null && !engagee
+      if (!victime) continue
+      objet.position.set(victime.x, victime.y + 2.5 + Math.abs(Math.sin(this.temps * 4)) * 0.18, victime.z)
+      objet.rotation.y = Math.atan2(oeil.x - victime.x, oeil.z - victime.z)
+      objet.updateMatrixWorld()
+    }
     for (const { rue: axe, couleur, objets } of this.ampoules) for (const objet of objets) objet.visible = rue.eveillee && rue.feux.couleur(axe) === couleur
   }
 }

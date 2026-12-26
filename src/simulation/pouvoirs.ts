@@ -101,6 +101,11 @@ export class Pouvoirs {
 
   // Face aux adversaires.
 
+  /** Il sait se battre : la rue peut avoir besoin de lui. */
+  get seBat(): boolean {
+    return false
+  }
+
   /** Il joue une scène réglée d'avance : rien ne l'interrompt, et personne n'attaque. */
   get enScene(): boolean {
     return false

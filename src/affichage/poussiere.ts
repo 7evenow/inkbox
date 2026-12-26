@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import { deLaBase, type GenreDePrise, type Signal } from '../simulation/evenements'
+import { Eclaboussures } from './eclaboussures'
 import { FormeVive } from './forme-vive'
 import type { Loge } from './loge'
 import type { Vue } from './vue'
@@ -16,6 +17,8 @@ const PREMIER_NUMERO = 49_000
 const RYTHME = 0.045
 /** Au-dessus de cette vitesse, chaque pas soulève un peu de poussière. */
 const PAS_RAPIDE = 10
+/** Sur un sol mouillé, l'eau jaillit bien avant. */
+const PAS_MOUILLE = 2.5
 /** L'air les arrête vite. */
 const FREIN = 5
 /** Ses pieds touchent un mur à cette distance de son centre, et ses mains prennent une barre à cet écart. */
@@ -39,9 +42,13 @@ type Ici = Pick<Vue, 'x' | 'y' | 'z'> & Partial<Pick<Vue, 'vx' | 'vz'>>
 
 /**
  * De petits nuages blancs, cernés d'encre comme le reste : ils montrent les appuis, les glissades et les chocs.
+ * Sous la pluie, plus de poussière : c'est l'eau qui jaillit, aux mêmes moments.
  * Un perso qui en soulève à sa façon l'étend dans son dossier.
  */
 export class Poussiere {
+  /** Le sol est mouillé. */
+  mouille = false
+  private readonly eau: Eclaboussures
   private readonly nuages: Nuage[] = Array.from({ length: PLACES }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, taille: 0, age: 0, duree: 0 }))
   private readonly tirage = hasard(23)
   /** Les sommets de chaque nuage autour de son centre, pour une taille de 1. */
@@ -52,6 +59,7 @@ export class Poussiere {
   private attente = 0
 
   constructor(loge: Loge) {
+    this.eau = new Eclaboussures(loge)
     const boule = new THREE.SphereGeometry(1, 12, 8)
     const [place, index] = [boule.attributes.position!, boule.index!]
     const total = PLACES * BOULES
@@ -115,13 +123,18 @@ export class Poussiere {
         break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
+        this.eau.effacer()
     }
   }
 
   /** Un pied vient de se poser. */
   poserUnPied(vue: Vue): void {
     if (vue.surUnMur) this.surLeMur(vue, 1, 0.5, 0.085, 0.22)
-    else if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
+    else if (this.mouille && vue.vitesse > PAS_MOUILLE) {
+      const force = palier(PAS_MOUILLE, 13, vue.vitesse)
+      this.eau.jaillir(vue.x, vue.y, vue.z, -vue.vx * 0.12, -vue.vz * 0.12, 0.03 + 0.11 * force)
+      this.eau.onduler(vue.x, vue.y, vue.z, 0.22 + 0.25 * force)
+    } else if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
   }
 
   avancer(vue: Vue, reglages: Reglages, dt: number): void {
@@ -143,6 +156,7 @@ export class Poussiere {
       nuage.vz *= reste
     }
     this.dessiner(reglages.dessin.poussiere)
+    this.eau.avancer(dt)
   }
 
   /** Ce que ses pieds soulèvent tant que dure un mouvement. Appelé à un rythme régulier. */
@@ -154,6 +168,7 @@ export class Poussiere {
 
   /** Un anneau qui s'écarte de ses pieds. */
   protected couronne(vue: Ici, nombre: number, vitesse: number, taille: number, duree: number): void {
+    if (this.mouille && nombre > 3) this.eau.onduler(vue.x, vue.y, vue.z, 0.35 + vitesse * 0.35)
     const depart = this.tirage() * Math.PI
     for (let i = 0; i < nombre; i++) {
       const angle = depart + ((i + this.entre(-0.2, 0.2)) / nombre) * Math.PI * 2
@@ -219,6 +234,7 @@ export class Poussiere {
   }
 
   private poser(x: number, y: number, z: number, vx: number, vy: number, vz: number, taille: number, duree: number): void {
+    if (this.mouille) return this.eau.jaillir(x, y - taille * 0.35, z, vx, vz, taille * 0.8)
     // Les places servent à tour de rôle : la plus ancienne est libre, ou presque finie.
     const nuage = this.nuages[this.suivant]!
     this.suivant = (this.suivant + 1) % PLACES

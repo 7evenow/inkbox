@@ -14,6 +14,8 @@ const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 
 const ARRET = 0.08
 /** Ceux d'un groupe ne se reforment, ou ne reviennent à leur place, que quand le perso est à cette distance d'elle : un groupe battu le reste tant qu'il est là. En mètres. */
 const PARTI = 26
+/** Celui qui surgit puis s'en va a fini de se défaire après ce temps, en secondes. */
+const DISPARU = 2
 
 /** Les adversaires de la ville, les mêmes pour tous les persos : ils attendent, encaissent, volent et se défendent. Ce qui leur arrive vient du perso qu'on joue. */
 export class Adversaires {
@@ -36,16 +38,21 @@ export class Adversaires {
   bouger(jeu: Jeu, dt: number): void {
     this.eveilles = []
     for (const mannequin of this.mannequins) {
-      const { x: chezLuiX, z: chezLuiZ, groupe } = mannequin.depart
+      const { x: chezLuiX, z: chezLuiZ, groupe, surgit } = mannequin.depart
+      // Il n'est pas là : rien à calculer.
+      if (surgit && mannequin.etat === 'défait' && mannequin.depuis > DISPARU) {
+        mannequin.ouvre = mannequin.tape = false
+        continue
+      }
       const seul = groupe === undefined
-      const parti = seul || Math.hypot(jeu.corps.x - chezLuiX, jeu.corps.z - chezLuiZ) > PARTI
+      const parti = !surgit && (seul || Math.hypot(jeu.corps.x - chezLuiX, jeu.corps.z - chezLuiZ) > PARTI)
       if (parti && !seul) {
         mannequin.rentrer()
         // Il est loin d'eux, et rien ne leur arrive : ils attendent sans rien calculer.
         if (mannequin.etat === 'garde') continue
       }
       this.eveilles.push(mannequin)
-      if (mannequin.avancer(jeu.terrain, jeu.corps, jeu.ville.fond, parti ? jeu.reglages.adversaires.retour : Infinity, dt)) {
+      if (mannequin.avancer(jeu.terrain, mannequin.proie ?? jeu.corps, jeu.ville.fond, parti ? jeu.reglages.adversaires.retour : Infinity, dt)) {
         const { x, y, z, cap, etat, choc, seReleve } = mannequin
         jeu.signaler({ nom: 'mannequin écrasé', x, y, z, cap, mur: etat !== 'écrasé', choc, sonne: seReleve })
       }
