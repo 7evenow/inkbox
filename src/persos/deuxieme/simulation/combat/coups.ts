@@ -74,6 +74,3 @@ export const TOUS_LES_COUPS: readonly Coup[] = [...new Set([...ENCHAINEMENTS.fla
 
 /** Ce qu'il fait à l'autre, du côté où elle le donne. */
 export const effetDe = ({ effet }: Coup, aGauche: boolean): Effet => (effet.genre === 'encaisse' ? { ...effet, miroir: aGauche } : effet)
-
-/** Celui qui le prend ne se relèvera pas. */
-export const acheve = ({ effet }: Coup): boolean => effet.genre === 'projette' || effet.genre === 'fauche'

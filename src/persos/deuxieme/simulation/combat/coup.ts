@@ -7,7 +7,7 @@ import { versUnBord } from '../elan'
 import type { Jeu, Mouvement } from '../jeu'
 import { propulsion } from '../propulsion'
 import type { Frappe } from './combat'
-import { acheve, effetDe } from './coups'
+import { effetDe } from './coups'
 
 /** Dans le vide, elle avance quand même d'un pas à chaque coup. En m/s. */
 const UN_PAS = 3.2
@@ -165,7 +165,7 @@ function toucher(jeu: Jeu, frappe: Frappe): void {
   } else cible.recevoir(effetDe(geste, aGauche), dx, dz, frappe.arret, 0)
   const { x, y, z } = cible
   jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, x, y: y + geste.hauteur, z, dx, dz })
-  if (!pare && acheve(geste)) adversaires.achever(jeu, cible, frappe.arret)
+  if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 
 /** Son geste se finit : elle reste contre lui s'il recule. Sans personne, elle finit son pas. */

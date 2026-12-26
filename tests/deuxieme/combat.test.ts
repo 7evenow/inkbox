@@ -50,6 +50,23 @@ it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', '
   expect(lui(robot).fini).toBe(true)
 })
 
+it('contre quelqu’un de la bande, un enchaînement entier le met K.-O. pour de bon, et à bout le premier coup venu le finit', () => {
+  const bande = (): Robot => {
+    const robot = new Robot({ ...terrainVague(), mannequins: [{ x: 0, y: 0, z: 1.4, cap: 180, arme: 'batte' }] })
+    robot.jeu.regarder(0, 0)
+    Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
+    return robot
+  }
+  const robot = bande()
+  marteler(robot, ['poings', 'pieds'], LONGUEUR)
+  expect(lui(robot).vaincu).toBe(true)
+  const autre = bande()
+  lui(autre).vie = 0
+  const [fin] = marteler(autre, ['poings'], 1)
+  expect(fin!.coup.coup.nom).toBe('Grande droite')
+  expect(lui(autre).vaincu).toBe(true)
+})
+
 it('donne tous ses coups au fil des enchaînements', () => {
   const noms = new Set<string>()
   for (const touche of ['poings', 'pieds'] as const) {

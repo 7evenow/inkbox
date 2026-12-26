@@ -328,8 +328,10 @@ export class Deuxieme extends Pouvoirs {
     return this.combat.frappe?.cible ?? this.bond?.cible ?? null
   }
 
-  override encaisser(jeu: Jeu, dx: number, dz: number): void {
-    jeu.corps.cap = Math.atan2(-dx, -dz)
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
+    const { corps } = jeu
+    corps.cap = Math.atan2(-dx, -dz)
     jeu.lancer(encaisser.nom)
+    corps.filer(corps.direction, corps.vitesse * force)
   }
 }

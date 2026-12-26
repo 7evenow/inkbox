@@ -77,6 +77,8 @@ export class Combat {
   suivant(cible: Mannequin | null): Coup {
     if (this.depuis > ENCHAINE) this.recommencer()
     if (this.attaque === 'pieds' && cible?.etat === 'couvert') return SEMELLE
+    // Il ne tient plus debout : ce coup-ci le finit.
+    if (cible?.aBout) this.rang = LONGUEUR - 1
     const coup = leCoup(this.numero, this.attaque, this.rang)
     this.rang++
     if (this.rang >= LONGUEUR) this.recommencer()
@@ -106,6 +108,6 @@ export class Combat {
     return choix
   }
 
-  /** Celle qu'elle vient de frapper. */
+  /** Celui qu'elle vient de frapper. */
   derniere: Mannequin | null = null
 }
