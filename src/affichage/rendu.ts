@@ -11,21 +11,19 @@ import DECOR from './nuanceurs/decor.frag.glsl?raw'
 import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
 import ECLAIR from './nuanceurs/eclair.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
-import FONDU from './nuanceurs/fondu.glsl?raw'
+import CORPS from './nuanceurs/corps.glsl?raw'
+import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
-import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import LISSAGE from './nuanceurs/lissage.frag.glsl?raw'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
 import PEINTURE_SOMMETS from './nuanceurs/peinture.vert.glsl?raw'
-import PERSO_ENCRE from './nuanceurs/perso-encre.frag.glsl?raw'
-import PERSO from './nuanceurs/perso.frag.glsl?raw'
-import PERSO_SOMMETS from './nuanceurs/perso.vert.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
+import SQUELETTE from './nuanceurs/squelette.glsl?raw'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures } from './peintures'
-import { NOMBRE_TEINTES, type Perso, TEINTE_DES_YEUX, uniformesPerso } from './perso'
+import type { Perso } from './perso'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
 const HAUTEUR_DE_REFERENCE = 1080
@@ -276,41 +274,29 @@ export class Rendu {
     }
   }
 
-  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou l'alléger quand il est loin. */
-  habiter(perso: Perso): (visible: boolean, leger?: boolean) => void {
-    const { fondu } = perso
-    const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
-    const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
-    const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, { defines, side: THREE.DoubleSide })
-    // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.
-    const uDecolle = { value: 0 }
-    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], { ...uniformes, uDecolle }, {
-      defines,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -3000,
-    })
-    const traits = materiau(PERSO_SOMMETS, [ENCRE, FONDU, PERSO_ENCRE], fondu, { defines, side: THREE.DoubleSide })
-    const ombre = materiau(PERSO_SOMMETS, [FONDU, OMBRE_PERSO], fondu, { ...OPTIONS_OMBRE, defines, side: THREE.DoubleSide })
+  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou lui donner une forme plus simple, quand il est loin. */
+  habiter(perso: Perso): (visible: boolean, forme?: THREE.BufferGeometry) => void {
+    const { nuanceurs, uniformes, moule: { couleurs } } = perso
+    const defines = { MATIERES: couleurs.uClair.value.length }
+    const deuxFaces = { defines, side: THREE.DoubleSide }
+    const eclaires = { ...this.lumiere, ...couleurs, ...uniformes }
+    const [sommets, couleurs_] = [[SQUELETTE, ...nuanceurs.sommets], [LUMIERE, CORPS, ...nuanceurs.aplats]]
+    const aplats = materiau(sommets, couleurs_, eclaires, deuxFaces)
+    // Un motif est posé sur une pièce : ses nuanceurs le tirent vers la caméra pour qu'il ne s'y enfonce pas.
+    const aplatsMotifs = materiau(sommets, couleurs_, eclaires, { ...deuxFaces, depthWrite: false, ...nuanceurs.motifs, defines: { ...defines, ...nuanceurs.motifs.defines } })
+    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], uniformes, deuxFaces)
+    const ombre = materiau(sommets, ['in vec3 vPosition; out vec4 couleur;', ...nuanceurs.ombre], uniformes, { ...OPTIONS_OMBRE, ...deuxFaces })
 
     const pleins = perso.objet(perso.pleins, aplats)
     const motifs = perso.objet(perso.motifs, aplatsMotifs)
     motifs.renderOrder = ORDRE.motif
-    // Le deuxième porte plusieurs couches : tirés trop loin, ses motifs passeraient à travers celle du dessus.
-    motifs.onBeforeRender = () => {
-      const couches = perso.tenue.qui === 'deuxieme'
-      aplatsMotifs.polygonOffset = !couches
-      uDecolle.value = couches ? 0.006 : 0
-    }
     const [trace, projete] = [perso.objet(perso.pleins, traits), perso.objet(perso.pleins, ombre)]
     this.scene.add(pleins, motifs)
     this.sceneEncre.add(trace)
     this.scenePerso.add(projete)
-    return (visible, leger = false) => {
+    return (visible, forme = perso.pleins) => {
       for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
-      for (const objet of [pleins, trace, projete]) objet.geometry = leger ? perso.legers : perso.pleins
+      for (const objet of [pleins, trace, projete]) objet.geometry = forme
     }
   }
 }
@@ -321,7 +307,6 @@ const SOLEIL_AVANT = new THREE.Vector3()
 /** Pour les ombres, seule la distance compte : rien à colorier. */
 const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
 const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
-const OMBRE_PERSO = 'in vec3 vPosition; out vec4 couleur; void main() { fondre(vPosition); couleur = vec4(1.); }'
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
 const TRANSPARENT: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false }
 const OPTIONS_OMBRE: THREE.ShaderMaterialParameters = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }

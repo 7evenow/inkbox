@@ -1,6 +1,6 @@
-import { SANS_ENCRE, uniformesFondu } from '../../../affichage/perso'
 import { approcher } from '../../../commun/maths'
 import type { Main } from './bras'
+import { type CorpsDuPremier, SANS_ENCRE } from './corps'
 
 /** L'encre grimpe sur une manche à cette vitesse, puis redescend, en m/s. */
 const [GRIMPE, REDESCEND] = [2, 1.1]
@@ -12,6 +12,8 @@ export class Manches {
   private readonly voulu = { G: SANS_ENCRE, D: SANS_ENCRE }
   private vite = GRIMPE
 
+  constructor(private readonly perso: CorpsDuPremier) {}
+
   /** `hauteur` : en mètres depuis le poignet, vers le coude. `vite` : elle y grimpe à cette vitesse, en m/s. */
   couvrir(main: Main, hauteur: number, vite = GRIMPE): void {
     this.vite = Math.max(this.vite, vite)
@@ -20,7 +22,7 @@ export class Manches {
 
   /** À appeler après tous les pouvoirs. */
   avancer(dt: number): void {
-    const { uManche, uCoule } = uniformesFondu
+    const { uManche, uCoule } = this.perso.uniformes
     uCoule.value += dt
     for (const [axe, main] of COTES) {
       const ici = uManche.value[axe]
@@ -32,6 +34,6 @@ export class Manches {
   }
 
   effacer(): void {
-    uniformesFondu.uManche.value.set(SANS_ENCRE, SANS_ENCRE)
+    this.perso.uniformes.uManche.value.set(SANS_ENCRE, SANS_ENCRE)
   }
 }

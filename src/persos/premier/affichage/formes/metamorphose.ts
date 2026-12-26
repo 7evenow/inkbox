@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import type { Camera } from '../../../../affichage/camera'
 import type { Mannequins } from '../../../../affichage/mannequins'
-import { type Perso, SANS_ENCRE, uniformesFondu } from '../../../../affichage/perso'
 import type { Rendu } from '../../../../affichage/rendu'
 import { angleCourt, approcher, borner, lisser, palier } from '../../../../commun/maths'
 import type { Terrain } from '../../../../simulation/terrain'
@@ -10,6 +9,7 @@ import type { Forme } from '../../simulation/combat/formes'
 import { type Etape, lire } from '../../simulation/combat/partition'
 import type { Evenement } from '../../simulation/evenements'
 import type { Main } from '../bras'
+import { type CorpsDuPremier, SANS_ENCRE } from '../corps'
 import { Eclat } from '../eclat'
 import type { Gouttes } from '../gouttes'
 import type { Manches } from '../manches'
@@ -140,7 +140,7 @@ export class Metamorphose {
 
   constructor(
     rendu: Rendu,
-    private readonly perso: Perso,
+    private readonly perso: CorpsDuPremier,
     private readonly mannequins: Mannequins,
     private readonly gouttes: Gouttes,
     private readonly manches: Manches,
@@ -380,7 +380,7 @@ export class Metamorphose {
       if (forme === 'tentacules') this.manches.couvrir('G', naissante ? TOUT_LE_BRAS : RESTE, GRIMPE)
     }
     const [gauche, droit] = this.tentacules.map(({ sorties }) => (sorties > SORTIES ? SANS_LE_BRAS : SANS_ENCRE)) as [number, number]
-    uniformesFondu.uSansBras.value.set(gauche, droit)
+    this.perso.uniformes.uSansBras.value.set(gauche, droit)
   }
 
   private fouetter(vue: VueDuPremier, nom: string, place: number, dt: number): void {

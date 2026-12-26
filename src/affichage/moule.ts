@@ -1,0 +1,188 @@
+import * as THREE from 'three'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { type Couleur, enUnites } from './palette'
+import { Repos } from './repos'
+
+/** Un fichier `.glb`, rangé dans le code du jeu : `() => import('./lui.glb?inline')`. */
+export type Fichier = () => Promise<{ default: string }>
+
+/** Les traits que sait faire `composition.frag.glsl` autour d'une pièce : noir ; brun et plus fin ; noir aussi sur un tissu anthracite, où les autres s'éclaircissent. */
+const TRAITS = { noir: 0, cheveux: 1, 'sur sombre': 2 } as const
+type Trait = keyof typeof TRAITS
+
+/** Une matière : son ton au soleil et à l'ombre, où commence l'ombre, un liseré clair pour les plus sombres, et son trait si ce n'est pas celui des autres pièces. */
+export interface Teinte {
+  clair: Couleur
+  ombre: Couleur
+  debut?: number
+  lisere?: number
+  trait?: Trait
+}
+
+/** Tout ce qu'il faut pour dessiner quelqu'un. */
+export interface Apparence {
+  modele: Fichier
+  /** Ses couleurs : une par matière de son modèle, au même nom. */
+  teintes: Readonly<Record<string, Teinte>>
+  /** Le trait de ses pièces. Noir, si rien n'est dit. */
+  trait?: Trait
+}
+
+export interface InfosGeste {
+  duree: number
+  boucle: boolean
+  /** Vitesse à laquelle ses pieds ne glissent pas, en m/s. */
+  vitesse: number
+}
+
+export interface Mouvements {
+  readonly animations: ReadonlyMap<string, THREE.AnimationClip>
+  readonly infos: Readonly<Record<string, InfosGeste>>
+}
+
+export interface Piece {
+  readonly nom: string
+  /** Les formes auxquelles elle appartient. Vide : toujours visible. */
+  readonly formes: readonly string[]
+  /** Un motif posé sur une autre pièce : il se dessine après elle. */
+  readonly motif: boolean
+  readonly couche: number
+  readonly triangles: Uint32Array
+}
+
+const DEBUT_OMBRE = 0.06
+
+let deBase: Promise<Mouvements> | null = null
+/** Les mouvements de base, que tous les persos partagent : courir, sauter, s'agripper. Ils ne sont lus qu'une fois. */
+export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= lire(() => import('./mouvements.glb?inline')))
+
+/** Ce qu'il y a dans le modèle de quelqu'un. Il n'est lu qu'une fois, ne change jamais, et on en tire autant de corps qu'on veut : voir `Perso`. */
+export class Moule implements Mouvements {
+  /** Ses couleurs, comme les nuanceurs les lisent : une par matière. */
+  readonly couleurs: { uClair: THREE.IUniform<THREE.Vector3[]>; uOmbre: THREE.IUniform<THREE.Vector3[]>; uReglage: THREE.IUniform<THREE.Vector2[]> }
+
+  private constructor(
+    readonly animations: ReadonlyMap<string, THREE.AnimationClip>,
+    readonly infos: Readonly<Record<string, InfosGeste>>,
+    /** Tous ses sommets, réunis. */
+    readonly sommets: THREE.BufferGeometry,
+    readonly pieces: readonly Piece[],
+    teintes: readonly Teinte[],
+    private readonly modele: THREE.Object3D,
+    private readonly squelette: THREE.Skeleton,
+  ) {
+    this.couleurs = {
+      uClair: { value: teintes.map(({ clair }) => new THREE.Vector3(...enUnites(clair))) },
+      uOmbre: { value: teintes.map(({ ombre }) => new THREE.Vector3(...enUnites(ombre))) },
+      uReglage: { value: teintes.map(({ debut = DEBUT_OMBRE, lisere = 0 }) => new THREE.Vector2(debut, lisere)) },
+    }
+  }
+
+  /** `base` : les mouvements qu'il partage avec d'autres. À nom égal, les siens gagnent. */
+  static async lire(apparence: Apparence, base?: Mouvements): Promise<Moule> {
+    const { scene, animations, infos, maillages } = await lire(apparence.modele)
+    if (maillages.length === 0) throw new Error('Ce modèle est vide')
+    const { sommets, pieces } = reunir(maillages, apparence)
+    const { skeleton } = maillages[0]!
+    for (const maillage of maillages) {
+      maillage.removeFromParent()
+      maillage.geometry.dispose()
+    }
+    scene.updateMatrixWorld(true)
+    return new Moule(new Map([...(base?.animations ?? []), ...animations]), { ...base?.infos, ...infos }, sommets, pieces, Object.values(apparence.teintes), scene, skeleton)
+  }
+
+  /** Un squelette tout neuf, au repos. */
+  tirer(): { modele: THREE.Object3D; squelette: THREE.Skeleton } {
+    const modele = clone(this.modele)
+    const os = this.squelette.bones.map(({ name }) => modele.getObjectByName(name) as THREE.Bone)
+    return { modele, squelette: new THREE.Skeleton(os, this.squelette.boneInverses) }
+  }
+
+  /** Mesure une chose de plus sur chaque sommet, au repos et une fois pour toutes. Ses nuanceurs la lisent sous ce nom. */
+  avec(nom: string, taille: number, preparer: (repos: Repos) => (sommet: number) => ArrayLike<number>): this {
+    if (this.sommets.hasAttribute(nom)) return this
+    const mesurer = preparer(new Repos(this.sommets, this.squelette))
+    const { count } = this.sommets.getAttribute('position')
+    const mesures = new Float32Array(count * taille)
+    for (let i = 0; i < count; i++) mesures.set(mesurer(i), i * taille)
+    this.sommets.setAttribute(nom, new THREE.BufferAttribute(mesures, taille))
+    return this
+  }
+}
+
+/**
+ * Un modèle voyage en texte, rangé dans le code du jeu : certains hébergeurs refusent de servir
+ * un fichier .glb, et un texte est compressé en route. Il arrive deux fois plus vite.
+ */
+async function lire(fichier: Fichier): Promise<Mouvements & { scene: THREE.Group; maillages: THREE.SkinnedMesh[] }> {
+  const { default: adresse } = await fichier()
+  const octets = atob(adresse.slice(adresse.indexOf(',') + 1))
+  const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(octets, (octet) => octet.charCodeAt(0)).buffer, '')
+  const maillages: THREE.SkinnedMesh[] = []
+  let infos: Record<string, InfosGeste> = {}
+  scene.traverse((objet) => {
+    if ((objet as THREE.SkinnedMesh).isSkinnedMesh) maillages.push(objet as THREE.SkinnedMesh)
+    if (typeof objet.userData.animations === 'string') infos = JSON.parse(objet.userData.animations)
+  })
+  return { scene, maillages, infos, animations: new Map(animations.map((animation) => [animation.name, animation])) }
+}
+
+/** Réunit toutes les pièces : une seule liste de sommets, et les triangles de chacune. */
+function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noir' }: Apparence): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
+  const total = maillages.reduce((somme, { geometry }) => somme + geometry.getAttribute('position').count, 0)
+  const position = new Float32Array(total * 3)
+  const normale = new Float32Array(total * 3)
+  const os = new Uint8Array(total * 4)
+  const poids = new Float32Array(total * 4)
+  const uv = new Float32Array(total * 2)
+  const matiere = new Uint8Array(total)
+  const numero = new Uint16Array(total)
+  const matieres = Object.keys(teintes)
+  const vues: string[] = []
+  let debut = 0
+
+  const pieces = maillages.map(({ name, geometry, material, userData }): Piece => {
+    const p = geometry.getAttribute('position')
+    const n = geometry.getAttribute('normal')
+    const j = geometry.getAttribute('skinIndex')
+    const w = geometry.getAttribute('skinWeight')
+    const t = geometry.getAttribute('uv')
+    const nomMatiere = (material as THREE.Material).name
+    const teinte = teintes[nomMatiere]
+    if (!teinte) throw new Error(`Matière inconnue : ${nomMatiere}`)
+    for (let i = 0; i < p.count; i++) {
+      const k = debut + i
+      position.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
+      normale.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3)
+      if (t) uv.set([t.getX(i), t.getY(i)], k * 2)
+      for (let c = 0; c < 4; c++) os[k * 4 + c] = j.getComponent(i, c)
+      const somme = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) || 1
+      poids.set([w.getX(i) / somme, w.getY(i) / somme, w.getZ(i) / somme, w.getW(i) / somme], k * 4)
+    }
+    // Le numéro d'une pièce sert à tracer un trait là où elle en touche une autre. Les pièces marquées `meme` partagent le leur : un vêtement, ses manches.
+    const nom = String(userData.meme ?? name)
+    if (!vues.includes(nom)) vues.push(nom)
+    const rang = vues.indexOf(nom) + 1
+    if (rang > 255) throw new Error('Trop de pièces')
+    // Les cheveux forment une seule masse, à part des sourcils.
+    const cheveux = teinte.trait === 'cheveux'
+    matiere.fill(matieres.indexOf(nomMatiere), debut, debut + p.count)
+    numero.fill((cheveux ? (name.startsWith('Sourcil') ? 3 : 1) : rang) + 256 * TRAITS[teinte.trait ?? trait], debut, debut + p.count)
+    const triangles = Uint32Array.from(geometry.getIndex()!.array, (indice) => indice + debut)
+    debut += p.count
+    return { nom: name, formes: String(userData.formes ?? '').split('+').filter(Boolean), motif: userData.dessin === 1, couche: Number(userData.couche ?? 0), triangles }
+  })
+
+  const sommets = new THREE.BufferGeometry()
+  sommets.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  sommets.setAttribute('normal', new THREE.BufferAttribute(normale, 3))
+  sommets.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  sommets.setAttribute('skinIndex', new THREE.BufferAttribute(os, 4))
+  sommets.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4))
+  sommets.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1))
+  sommets.setAttribute('numero', new THREE.BufferAttribute(numero, 1))
+  return { sommets, pieces }
+}

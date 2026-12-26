@@ -1,12 +1,12 @@
 import * as THREE from 'three'
 import { lisser, melanger, palier } from '../commun/maths'
-import type { MiseEnScene } from '../persos/premier/affichage/scenes'
-import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Reaction, Vol } from '../simulation/adversaires/effets'
 import { ENCAISSE, FAUCHE, FENDU, OUVERT, PLAQUE, RELEVE, REVIENT, TOUCHE, UN_TOUR } from '../simulation/adversaires/mannequin'
+import type { Signal } from '../simulation/evenements'
 import { Animations, cote } from './animations'
+import { CorpsDeMannequin } from './mannequin'
 import { autourDuMilieu, Moities } from './moities'
-import type { Perso } from './perso'
+import type { Moule } from './moule'
 import type { Rendu } from './rendu'
 import { Sillage } from './sillage'
 import type { Vue, VueDeMannequin } from './vue'
@@ -87,7 +87,7 @@ const ROUGIT = 14
 
 /** Un mannequin à l'image : son corps, ses gestes, et le temps qu'il a passé dans l'encre. */
 interface Corps {
-  readonly perso: Perso
+  readonly perso: CorpsDeMannequin
   readonly animations: Animations
   readonly montrer: ReturnType<Rendu['habiter']>
   /** Son geste, et depuis combien de temps il est dans cet état. */
@@ -96,7 +96,7 @@ interface Corps {
   temps: number
 }
 
-/** Les mannequins d'encre à l'image. Chacun a le corps du perso, sous sa capuche. */
+/** Les mannequins d'encre à l'image. */
 export class Mannequins {
   private readonly corps: Corps[]
   private readonly rendu: Rendu
@@ -105,50 +105,49 @@ export class Mannequins {
   /** Un seul attaque à la fois : un seul trait suffit. */
   private readonly sillage: Sillage
 
-  /** À créer avant les gestes du perso : ils partent de son corps au repos. */
-  constructor(rendu: Rendu, perso: Perso, nombre: number) {
+  constructor(rendu: Rendu, moule: Moule, nombre: number) {
     this.rendu = rendu
     this.sillage = new Sillage(rendu)
-    this.moities = new Moities(rendu, perso)
+    this.moities = new Moities(rendu, moule)
     this.corps = Array.from({ length: nombre }, (_, n) => {
-      const jumeau = perso.dedoubler()
+      const perso = new CorpsDeMannequin(moule)
       // Il se couche en arrière dans le sens où il est tourné.
-      jumeau.place.rotation.order = 'YXZ'
-      jumeau.etendue.radius = AMPLE
-      const animations = new Animations(jumeau, Object.keys(GESTES), {})
+      perso.place.rotation.order = 'YXZ'
+      perso.etendue.radius = AMPLE
+      const animations = new Animations(perso, Object.keys(GESTES), {})
       // Ils ne respirent pas tous ensemble.
       animations.piste('Garde').place = (n * 0.37) % 1
-      return { perso: jumeau, animations, montrer: rendu.habiter(jumeau), geste: 'Garde', depuis: 0, temps: n }
+      return { perso, animations, montrer: rendu.habiter(perso), geste: 'Garde', depuis: 0, temps: n }
     })
   }
 
   /** Le corps de l'un d'eux, pour viser ses os. Et celui de ses jambes : le même, tant qu'il est entier. */
-  corpsDe(n: number): Perso {
+  corpsDe(n: number): CorpsDeMannequin {
     return this.corps[n]!.perso
   }
 
-  jambesDe(n: number): Perso {
+  jambesDe(n: number): CorpsDeMannequin {
     return this.moities.jambes ?? this.corpsDe(n)
   }
 
-  reagir(evenement: Evenement): void {
+  reagir(evenement: Signal): void {
     if (evenement.nom !== 'retour') return
     this.sillage.effacer()
     this.moities.effacer()
     for (const corps of this.corps) corps.geste = 'Garde'
   }
 
-  /** `scene` : celle d'un finisher, s'il y en a une. Ceux qui boucheraient son image s'effacent. */
-  avancer({ x, z, mannequins }: Vue, scene: MiseEnScene, dt: number): void {
+  /** `cache` : une scène peut effacer ceux qui boucheraient son image. */
+  avancer({ x, z, mannequins }: Vue, cache: (n: number) => boolean, dt: number): void {
     this.rendu.entoure = false
     if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) this.moities.effacer()
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
       const parti = mannequin.etat === 'défait' && mannequin.depuis > (mannequin.enPlace ? ECLATE : SE_DEFAIT)
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
-      const visible = !parti && loin < LOIN && !scene.cache(n)
+      const visible = !parti && loin < LOIN && !cache(n)
       if (visible && loin < PROCHE) this.rendu.entoure = true
-      corps.montrer(visible, loin > SIMPLE)
+      corps.montrer(visible, loin > SIMPLE ? corps.perso.legers : undefined)
       if (visible) this.animer(corps, mannequin, dt)
       if (mannequin.coupe || mannequin.jambes) this.moities.montrer(visible)
     })
@@ -187,7 +186,7 @@ export class Mannequins {
     perso.place.updateMatrixWorld(true)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
 
-    const { uVide, uCoule, uMenace } = perso.fondu
+    const { uVide, uCoule, uMenace } = perso.uniformes
     uMenace.value = lisser(uMenace.value, etat === 'attaque' && mannequin.place < TOUCHE ? 1 : 0, ROUGIT, dt)
     uCoule.value += dt * COULE
     uVide.value = etat === 'défait' ? palier(0, enPlace ? ECLATE : SE_DEFAIT, depuis) : etat === 'revient' ? palier(REVIENT * SE_REFORME, 0, depuis) : 0

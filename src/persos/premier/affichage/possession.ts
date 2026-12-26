@@ -1,6 +1,6 @@
 import type { Brins } from '../../../affichage/brins'
-import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import { palier } from '../../../commun/maths'
+import type { CorpsDuPremier } from './corps'
 import { criniere } from './criniere'
 import type { Gouttes } from './gouttes'
 import type { VueDuPremier } from './vue'
@@ -22,7 +22,7 @@ export class Possession {
   private readonly criniere: Brins
 
   /** À créer tant que le perso est au repos. */
-  constructor(private readonly perso: Perso, private readonly gouttes: Gouttes) {
+  constructor(private readonly perso: CorpsDuPremier, private readonly gouttes: Gouttes) {
     this.criniere = criniere(perso)
   }
 
@@ -42,7 +42,7 @@ export class Possession {
       this.devenir(veut)
       this.gouttes.eclater([vue.x, vue.y + MILIEU, vue.z], [0, 0.6, 0], 4, GOUTTES, vue.y)
     }
-    const { uNoirceur, uPossede } = uniformesFondu
+    const { uNoirceur, uPossede } = this.perso.uniformes
     const couvert = this.change < 0 ? 1 + this.change / RECOUVRE : 1 - palier(0, DECOUVRE, this.change)
     uNoirceur.value = Math.max(uNoirceur.value, couvert)
     uPossede.value = this.possede ? 1 : 0
@@ -53,7 +53,7 @@ export class Possession {
   private devenir(possede: boolean): void {
     this.possede = possede
     this.perso.posseder(possede)
-    uniformesFondu.uPossede.value = possede ? 1 : 0
+    this.perso.uniformes.uPossede.value = possede ? 1 : 0
   }
 
   /** Il est dans son territoire, ou au-dessus. */

@@ -6,7 +6,8 @@ import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, type Piste } from './animations'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
-import type { InfosGeste, Perso } from './perso'
+import type { InfosGeste } from './moule'
+import type { Perso } from './perso'
 import type { Vue } from './vue'
 
 /** Les quatre allures, de l'arrêt au sprint : la vitesse du jeu à laquelle chacune se voit seule. */
@@ -78,7 +79,7 @@ const POUSSEE = 0.2
  */
 export class Gestes {
   protected readonly animations: Animations
-  protected readonly infos: Record<string, InfosGeste>
+  protected readonly infos: Readonly<Record<string, InfosGeste>>
   protected readonly bascule = new THREE.Group()
   protected readonly inclinaison = new THREE.Group()
   private readonly corps = new THREE.Group()
@@ -131,7 +132,7 @@ export class Gestes {
     this.bascule.add(this.inclinaison)
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
-    this.infos = perso.infos
+    this.infos = perso.moule.infos
     const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...siennes, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new Parkour(this.animations, this.mains)

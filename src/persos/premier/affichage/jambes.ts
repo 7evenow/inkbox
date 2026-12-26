@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { type Perso, SANS_ENCRE, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { approcher, lisser, melanger, palier } from '../../../commun/maths'
 import type { ReglagesDuPremier } from '../reglages'
 import type { Evenement } from '../simulation/evenements'
+import { type CorpsDuPremier, SANS_ENCRE } from './corps'
 import { Eclat } from './eclat'
 import type { Gouttes } from './gouttes'
 import { peindreEnLiquide, uniformesLiquides } from './masse'
@@ -62,7 +62,7 @@ export class JambesDEncre {
 
   constructor(
     rendu: Rendu,
-    perso: Perso,
+    private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
     this.eclat = new Eclat(rendu)
@@ -105,7 +105,7 @@ export class JambesDEncre {
 
   /** À appeler avant de choisir sa pose. */
   avancer(vue: VueDuPremier, { chute }: ReglagesDuPremier, dt: number): void {
-    const { uJambes, uSol } = uniformesFondu
+    const { uJambes, uSol } = this.perso.uniformes
     const brisees = vue.mouvement === 'jambes brisées'
     this.age += dt
     if (brisees) this.manque = Math.min(palier(0, ECLATE, this.age), 1 - palier(REPREND, 1, vue.depuisDebut / chute.duree))

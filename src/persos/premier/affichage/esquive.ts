@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { Sillage } from '../../../affichage/sillage'
 import { palier } from '../../../commun/maths'
 import { PARFAITE, TRAVERSE } from '../simulation/combat/esquive'
+import type { CorpsDuPremier } from './corps'
 import type { Gouttes } from './gouttes'
 import type { VueDuPremier } from './vue'
 
@@ -24,7 +24,7 @@ export class EffetDeLEsquive {
 
   constructor(
     rendu: Rendu,
-    private readonly perso: Perso,
+    private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
     this.trait = new Sillage(rendu, RESTE)
@@ -51,7 +51,7 @@ export class EffetDeLEsquive {
   }
 
   private seFondre({ x, y, z, esquive: { lui } }: VueDuPremier, place: number): void {
-    const { uVide, uSens } = uniformesFondu
+    const { uVide, uSens } = this.perso.uniformes
     const fondu = palier(SE_FOND[0]!, SE_FOND[1]!, place) * palier(SE_REFAIT[1]!, SE_REFAIT[0]!, place)
     uVide.value = Math.max(uVide.value, fondu * MANQUE)
     if (!lui) return

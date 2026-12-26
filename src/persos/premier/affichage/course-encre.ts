@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 import { Chemin } from './chemin'
+import type { CorpsDuPremier } from './corps'
 import type { Gouttes } from './gouttes'
 import { Masse } from './masse'
 import { Rebond } from './rebond'
@@ -46,7 +46,7 @@ export class EffetDeLaCourse {
 
   constructor(
     rendu: Rendu,
-    private readonly perso: Perso,
+    private readonly perso: CorpsDuPremier,
     private readonly gouttes: Gouttes,
   ) {
     this.masse = new Masse(rendu, perso)
@@ -94,7 +94,7 @@ export class EffetDeLaCourse {
     const coule = court || (vue.liquide && this.horsSol < EN_LAIR && !vue.auSol)
     this.fondu = approcher(this.fondu, coule ? 1 : 0, dt / (coule ? FOND : RESSORT))
 
-    const { uSens, uNoirceur, uLiquide, uMasse, uPieds } = uniformesFondu
+    const { uSens, uNoirceur, uLiquide, uMasse, uPieds } = this.perso.uniformes
     const { vx, vy, vz } = vue
     const allure = Math.hypot(vx, vy, vz)
     if (this.force > 0 && vue.mouvement !== 'dash' && allure > 1) {
@@ -146,7 +146,7 @@ export class EffetDeLaCourse {
     else {
       DESSUS.set(0, 1, 0)
       if (!vue.auSol && allure > 1) {
-        const { value: sens } = uniformesFondu.uSens
+        const { value: sens } = this.perso.uniformes.uSens
         // Presque à la verticale, il garde le côté qu'il avait.
         if (Math.abs(sens.y) > 0.9) DESSUS.copy(this.dessus)
         DESSUS.addScaledVector(sens, -DESSUS.dot(sens)).normalize()

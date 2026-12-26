@@ -9,7 +9,9 @@
   1. Les règles du jeu : **fait**. `src/simulation/pouvoirs.ts` dit tout ce que la base demande à un perso ; `src/persos/premier/simulation/premier.ts` y répond pour le premier.
   2. Ce qui se voit et s'entend. Le principe, partout le même : la base a une classe qui suffit à courir, sauter et s'agripper, et un perso l'étend dans son dossier.
      - **Fait** : ses effets, ses armes, son HUD rangés dans `src/persos/premier/` ; coupés en deux, `Vue`, `Poussiere`, `Consignes` (ce qu'il demande à la caméra), `Bruits`, `Gestes`, `GestesDeParkour` (chacun a son `…DuPremier`).
-     - À faire : le corps (`perso.ts`, ses nuanceurs), ce qui réunit tout ça pour un perso (`presence.ts`, une fiche par perso, `tous.ts`), le changement de perso, le HUD et les touches, les réglages, puis la découpe de `perso.glb`.
+     - **Fait** : `perso.glb` découpé en trois par `npm run decouper-premier` (`src/affichage/mouvements.glb` : la base ; `src/affichage/mannequin.glb` ; `src/persos/premier/premier.glb` : le reste), valeurs identiques à l'ancien, comparées une par une.
+     - **En cours, le code ne compile pas encore** (26 décembre, 4 h 50) : le corps. `moule.ts` lit un `.glb` une seule fois, `perso.ts` en tire un corps, `CorpsDuPremier` et `CorpsDeMannequin` l'étendent, chacun avec ses nuanceurs. Reste `partie.ts` et `principal.ts` à brancher dessus.
+     - À faire : ce qui réunit tout ça pour un perso (`presence.ts`, une fiche par perso, `tous.ts`), le changement de perso (`Loge` : tout ce qu'un perso pose dans l'image, retiré d'un coup), le HUD et les touches, les réglages.
   3. Le nouveau perso : la base et rien d'autre, avec sa fiche. À faire.
   4. Des tests qui refusent tout mélange, et le mode d'emploi `src/persos/LISEZMOI.md` : à faire.
   - **Le premier ne doit pas changer d'un cheveu** : il est validé. Pour le prouver, `/mnt/project-files/combat/outils-essai/trace/` rejoue 400 parties au hasard et 17 000 images avec leurs sons, avec l'ancien code (`git archive f8d26ef`) puis le nouveau, et compare tout (`b.sh` pour les images). Après chaque morceau fait : identiques.

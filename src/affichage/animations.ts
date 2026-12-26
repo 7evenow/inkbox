@@ -108,21 +108,23 @@ export class Animations {
   private fondu = 0
   private coupe = false
 
-  /** `sauts` : les animations où le corps monte tout seul, et les moments où il quitte le sol et le retrouve. */
+  /** `sauts` : les animations où le corps monte tout seul, et les moments où il quitte le sol et le retrouve. Un os que ce perso n'a pas ne bouge pas. */
   constructor(
     private readonly perso: Perso,
     noms: Iterable<string>,
     sauts: Record<string, { envol: number; touche: number }>,
   ) {
-    const modeles = new Map(perso.animations.map((animation) => [animation.name, animation]))
+    // Le modèle garde les siennes intactes : d'autres corps s'en servent.
+    const pretes = new Map<string, THREE.AnimationClip>()
     for (const nom of noms) {
-      const modele = modeles.get(nom.replace(MIROIR, ''))
+      const [original, moments] = [nom.replace(MIROIR, ''), sauts[nom]]
+      const modele = pretes.get(original) ?? perso.moule.animations.get(original)
       if (!modele) throw new Error(`Animation introuvable : ${nom}`)
-      const animation = nom.endsWith(MIROIR) ? enMiroir(modele, nom) : modele
-      const moments = sauts[nom]
+      const animation = nom.endsWith(MIROIR) ? enMiroir(modele, nom) : moments ? modele.clone() : modele
       if (moments) garderAuSol(animation, moments.envol, moments.touche)
-      const courbes = animation.tracks.map((trace) => new Courbe(this.canal(trace.name), lecteur(trace)))
-      this.pistes.set(nom, new Piste(courbes, animation.duration))
+      pretes.set(nom, animation)
+      const siennes = animation.tracks.filter(({ name }) => perso.a(name.split('.')[0]!))
+      this.pistes.set(nom, new Piste(siennes.map((trace) => new Courbe(this.canal(trace.name), lecteur(trace))), animation.duration))
     }
   }
 
@@ -184,7 +186,7 @@ export class Calque {
   private readonly courbes: { os: THREE.Object3D; lecture: ReturnType<typeof lecteur> }[]
 
   constructor(perso: Perso, nom: string, choisir: (os: string) => boolean) {
-    const animation = perso.animations.find(({ name }) => name === nom)
+    const animation = perso.moule.animations.get(nom)
     if (!animation) throw new Error(`Animation introuvable : ${nom}`)
     this.duree = animation.duration
     this.courbes = animation.tracks.flatMap((trace) => {

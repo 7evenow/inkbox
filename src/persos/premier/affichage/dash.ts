@@ -1,10 +1,10 @@
-import { type Perso, uniformesFondu } from '../../../affichage/perso'
 import type { Rendu } from '../../../affichage/rendu'
 import { approcher, melanger, palier } from '../../../commun/maths'
 import type { Solide, Terrain } from '../../../simulation/terrain'
 import type { ReglagesDuPremier } from '../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
+import type { CorpsDuPremier } from './corps'
 import { Filets } from './filets'
 import type { Gouttes } from './gouttes'
 import { Mots, type Regard } from './mots'
@@ -37,7 +37,7 @@ export class EffetDuDash {
 
   constructor(
     rendu: Rendu,
-    private readonly perso: Perso,
+    private readonly perso: CorpsDuPremier,
     private readonly terrain: Terrain,
     private readonly gouttes: Gouttes,
   ) {
@@ -65,8 +65,8 @@ export class EffetDuDash {
     if (this.enCours && this.depuis < FONDU) place.position.set(trait.x, hauteurA(trait, 0), trait.z)
     const plat = Math.cos(trait.pente) ** 2
     place.scale.set(1, 1 + melanger(ALLONGE, -APLATI, plat) * this.vide, 1 + melanger(-APLATI, ALLONGE, plat) * this.vide)
-    uniformesFondu.uVide.value = this.vide
-    uniformesFondu.uNoirceur.value = this.enCours ? palier(0, FONDU / 2, this.depuis) : 1 - palier(ENCORE_NOIR, EN_COULEURS, this.apres)
+    this.perso.uniformes.uVide.value = this.vide
+    this.perso.uniformes.uNoirceur.value = this.enCours ? palier(0, FONDU / 2, this.depuis) : 1 - palier(ENCORE_NOIR, EN_COULEURS, this.apres)
 
     this.filets.avancer(this.enCours ? fait : trait.longueur, dt)
     this.mots.avancer(reglages.effets.mots, dt)
@@ -78,7 +78,7 @@ export class EffetDuDash {
     this.depuis = 0
     this.sol = this.terrain.sol(x, z, 0.2, hauteurA(trait, 0) + 0.3)?.hauteur ?? -Infinity
     const sens = [dx * Math.cos(pente), Math.sin(pente), dz * Math.cos(pente)] as const
-    uniformesFondu.uSens.value.set(...sens)
+    this.perso.uniformes.uSens.value.set(...sens)
     this.filets.jaillir(trait)
     const [depart, arrivee] = [this.milieuA(trait, 0), this.milieuA(trait, longueur)]
     this.gouttes.eclater(depart, sens, 3, 10, this.sol)
