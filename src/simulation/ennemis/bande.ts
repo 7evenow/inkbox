@@ -47,13 +47,19 @@ export class Bande {
   private installee = false
   private readonly membres: readonly Membre[]
   private readonly tirage: () => number
-  private readonly centre: { x: number; y: number; z: number }
+  private centre!: { x: number; y: number; z: number }
 
   constructor(eux: readonly Mannequin[], graine: number) {
     this.tirage = hasard(311 + graine * 7)
     this.membres = eux.map((lui, n) => ({ lui, sens: n % 2 ? 1 : -1, reste: 0, bouge: false, fuite: new Fuite(this.tirage) }))
-    const moyenne = (axe: 'x' | 'y' | 'z') => eux.reduce((somme, { depart }) => somme + depart[axe], 0) / eux.length
+    this.demenager()
+  }
+
+  /** Leur place est au milieu de celles de chacun. */
+  demenager(): void {
+    const moyenne = (axe: 'x' | 'y' | 'z') => this.membres.reduce((somme, { lui: { depart } }) => somme + depart[axe], 0) / this.membres.length
     this.centre = { x: moyenne('x'), y: moyenne('y'), z: moyenne('z') }
+    this.revenir()
   }
 
   revenir(): void {

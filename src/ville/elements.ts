@@ -127,7 +127,14 @@ export interface Mannequin extends Place {
   /** Quelqu'un de la bande, avec cette arme. Sans rien, c'est un mannequin d'encre. */
   arme?: Arme
   /** Il n'est nulle part, sauf quand un événement le fait surgir quelque part. */
-  surgit?: 'agression' | 'braquage'
+  surgit?: 'agression' | 'braquage' | 'coin 1' | 'coin 2'
+}
+
+/** Un coin de rue que la bande tient : son milieu, et vers où est la rue, en radians. */
+export interface CoinTenu {
+  x: number
+  z: number
+  cap: number
 }
 
 /** Une vitrine sur la rue : le pied de son milieu, vers où elle est tournée, en radians, et sa largeur. */
@@ -208,6 +215,8 @@ export interface Rues {
   perches: readonly { x: number; y: number; z: number }[]
   /** Ceux qu'on peut braquer. */
   commerces: readonly Commerce[]
+  /** Ceux qu'il faut libérer. */
+  coins: readonly CoinTenu[]
 }
 
 /** Un métro : des voies toutes droites, du sud au nord, et ses stations. */

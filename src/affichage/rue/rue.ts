@@ -7,6 +7,7 @@ import type { Moule } from '../moule'
 import type { Phare } from '../nuit'
 import type { Vue } from '../vue'
 import { Incidents } from './incidents'
+import { Mats } from './coins'
 import { Passants } from './passants'
 import { carrosser, Voitures } from './voitures'
 
@@ -23,6 +24,7 @@ export class RueAnimee {
   private readonly voitures: Voitures
   private readonly passants: Passants
   private readonly incidents: Incidents
+  private readonly mats: Mats
   /** Là où on a besoin de lui, un signe rouge qui se voit de loin. */
   private readonly alerte: readonly THREE.Object3D[]
   private temps = 0
@@ -37,6 +39,7 @@ export class RueAnimee {
     this.voitures = new Voitures(loge, rue.voitures.toutes.length)
     this.passants = new Passants(loge, moule, rue.passants.tous.length + 2)
     this.incidents = new Incidents(loge)
+    this.mats = new Mats(loge, rue.coins)
     this.alerte = loge.porter(carrosser(({ bloc }) => {
       bloc('neonRouge', [0, 0.62, 0], [0.2, 0.62, 0.2])
       bloc('neonRouge', [0, 0.1, 0], [0.2, 0.2, 0.2])
@@ -68,6 +71,7 @@ export class RueAnimee {
     this.voitures.placer(rue, oeil, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
     this.incidents.placer(rue, vue, part, dt)
+    this.mats.placer(rue, oeil, dt)
     const repere = rue.hasards.enCours?.repere ?? null
     this.temps += dt
     for (const objet of this.alerte) {
