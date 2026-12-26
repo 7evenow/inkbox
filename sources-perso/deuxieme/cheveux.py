@@ -5,10 +5,10 @@ Les bords des mèches sont relevés sur son dessin. Rien n'est tout à fait pare
 import math
 
 import numpy as np
-from outils import fusion, poser, trait
+from outils import fusion, meche, poser, trait
 from scipy.interpolate import PchipInterpolator
 
-from formes import bvh, corne, degre, lame, tube
+from formes import bvh, corne, degre, etirer, lame, tube
 from mesures import DOS, E, dos, face, haut, tete as profondeur
 
 # hauteur, demi-largeur, devant, derrière : la surface de ses cheveux
@@ -134,9 +134,57 @@ def cotes():
     return fusion(*r)
 
 
-def crochet():
-    """Au sommet de sa tête."""
-    return corne([(304, 776, 66), (301, 772, 55), (303, 775, 47.5), (309, 782, 43.6), (317, 791, 43)], 10, 7, (1, 0, 0), ventre=.3, pointe=1.2)
+# ------------------------------------------------------------------ le volume du dessus
+def sur(az, y, h=0.0):
+    """Un point de la surface de ses cheveux, `h` au-dessus. `az` : 0 devant, 90 à sa gauche, 180 derrière."""
+    large, avant, arriere = mesure(y)
+    a, demi = math.radians(az), (avant - arriere) / 2
+    c, s = math.cos(a), math.sin(a)
+    k = (abs(c) ** ROND + abs(s) ** ROND) ** (-1 / ROND)
+    p = np.array([large * k * s, demi * k * c, 0])
+    leve = np.interp(y, [54, 70, 100, 140], [1, .72, .3, 0])                # au sommet, « au-dessus » est vers le haut
+    n = np.array([p[0] / large ** 2, p[1] / demi ** 2, 0])
+    n = n / (np.linalg.norm(n) + 1e-9) * math.sqrt(1 - leve ** 2) + (0, 0, -leve)
+    return np.array([310, (avant + arriere) / 2, y]) + p + n * h
+
+
+# Chaque mèche : d'où elle part, par où elle passe, où elle finit (angle autour de la tête, hauteur, écart à la surface), puis sa demi-largeur.
+# Elles partent toutes de l'épi, au sommet, et se recouvrent comme des tuiles. Leurs pointes rebiquent : ce sont les accroche-cœurs du dessin.
+BOUCLES = [
+    # le bas, sous les autres
+    ([(-52, 112, -8), (-60, 140, 6), (-70, 164, 10), (-84, 166, 17)], 16), ([(50, 110, -8), (58, 138, 6), (70, 160, 10), (84, 160, 17)], 16),
+    ([(-160, 112, -8), (-158, 142, 6), (-163, 168, 10), (-176, 172, 18)], 17), ([(166, 110, -8), (162, 140, 6), (160, 164, 10), (150, 170, 16)], 16),
+    ([(184, 116, -8), (180, 146, 7), (184, 172, 11), (196, 178, 18)], 15),
+    ([(-74, 118, -8), (-79, 138, 6), (-88, 160, 10), (-102, 159, 17)], 15), ([(76, 116, -8), (80, 136, 6), (88, 156, 10), (102, 153, 17)], 15),
+    ([(-94, 96, -8), (-97, 116, 6), (-104, 138, 10), (-117, 138, 17)], 14), ([(93, 98, -8), (97, 118, 6), (105, 139, 10), (117, 137, 17)], 14),
+    # le milieu
+    ([(-16, 82, -8), (-32, 104, 9), (-42, 130, 13), (-34, 141, 19)], 17), ([(16, 80, -8), (26, 100, 9), (42, 122, 14), (60, 120, 22)], 17),
+    ([(-56, 80, -8), (-68, 102, 9), (-80, 124, 13), (-94, 124, 21)], 16), ([(58, 78, -8), (68, 100, 9), (82, 118, 13), (97, 112, 22)], 16),
+    ([(0, 88, -8), (-3, 108, 8), (-10, 128, 12), (-1, 137, 17)], 12),
+    ([(-168, 84, -8), (-166, 108, 9), (-172, 134, 14), (-187, 138, 21)], 17), ([(158, 82, -8), (156, 104, 9), (150, 126, 13), (140, 128, 20)], 15),
+    # le tour de l'épi
+    ([(-74, 58, -6), (-79, 72, 11), (-88, 96, 16), (-104, 98, 24)], 17), ([(78, 58, -6), (82, 72, 11), (90, 94, 16), (106, 93, 24)], 17),
+    ([(-30, 58, -6), (-34, 72, 11), (-52, 92, 16), (-70, 90, 24)], 16), ([(40, 58, -6), (42, 70, 11), (58, 88, 16), (74, 82, 24)], 16),
+    ([(-8, 60, -6), (-12, 72, 11), (-24, 92, 15), (-14, 104, 21)], 14), ([(10, 60, -6), (14, 74, 11), (24, 92, 15), (38, 92, 22)], 14),
+    ([(-110, 58, -6), (-112, 72, 11), (-124, 94, 16), (-142, 92, 24)], 16), ([(110, 58, -6), (112, 70, 11), (124, 90, 16), (142, 86, 24)], 16),
+    ([(-170, 59, -6), (-172, 74, 11), (-182, 98, 16), (-198, 100, 23)], 16),
+]
+
+
+def boucle(chemin, large, gras=.52, rangs=17, seg=8):
+    t = 1 - (1 - np.linspace(0, 1, rangs)) ** 1.15
+    c = etirer([sur(*q) for q in chemin], t)
+    f = np.maximum(np.where(t < .42, .72 + .28 * degre(t, 0, .42), 1 - np.clip((t - .42) / .58, 0, 1) ** 1.55), .012)
+    dehors = c - np.array([310, 777, 0])
+    dehors[:, 2] = np.interp(c[:, 2], [50, 80, 130], [-90, -45, -12])
+    return meche(c, large * f, large * gras * f ** .85, dehors, seg)
+
+
+def epi():
+    """Au sommet : trois pointes dressées, la plus grande devant."""
+    return [corne([(303, 774, 68), (299, 769, 53), (301, 773, 41), (309, 783, 34.6), (320, 794, 35)], 12, 8, (1, 0, 0), ventre=.3, pointe=1.25),
+            corne([(312, 764, 68), (322, 758, 55), (333, 756, 46), (345, 760, 43)], 10, 7, (.3, .9, 0), ventre=.3, pointe=1.25),
+            corne([(298, 762, 68), (289, 754, 56), (279, 748, 48.6), (267, 744, 47.6)], 10, 7, (.3, -.9, 0), ventre=.3, pointe=1.25)]
 
 
 # ------------------------------------------------------------------ les macarons
@@ -239,36 +287,13 @@ def flammes(c):
     return fusion(*r)
 
 
-# ------------------------------------------------------------------ les traits de plume
-def traits(b):
-    """Les accroche-cœurs du dessin, à l'encre, sur la masse."""
-    vues = [("face", [[(255, 152), (249.6, 141), (252.4, 128), (259, 118.4), (270, 113.4)], [(276.6, 140), (279, 148.6), (285, 153.6)], [(286, 97), (288.6, 91), (294, 88.8), (299.6, 90.6)], [(304, 88.8), (310, 90.6), (314, 95.4), (314.4, 101)],
-                      [(323.6, 119.6), (331, 128.6), (340, 133.4), (352, 134.4)], [(299.4, 160), (300.6, 168.6), (298.2, 177), (292.4, 185.4)], [(311.6, 152), (310.8, 163), (306, 172.4), (298, 179.6)], [(337, 160), (340.4, 170), (346.6, 178), (354, 183)],
-                      [(247, 176), (254, 172), (260, 163)]]),
-            ("dos", [[(1167.6, 95.4), (1156.8, 102), (1149.6, 112), (1146.6, 124), (1147, 136), (1150.6, 147)], [(1174.6, 126), (1174, 136), (1178, 149), (1186, 160), (1195, 168)], [(1186, 138), (1187.4, 150), (1194, 164)],
-                     [(1219, 99), (1229, 107), (1234.4, 119), (1234, 132), (1229, 143)], [(1207, 96), (1211, 106), (1208, 126)]]),
-            ("droite", [[(735, 104.6), (725, 109), (720, 118), (721.4, 128.6), (733, 137)], [(714.6, 137), (711, 148), (713.4, 160), (720.6, 170), (730, 174.4)], [(757, 90.4), (751.4, 97), (753, 106.6), (759.6, 112.4)], [(779, 92), (788, 97), (792, 106), (787, 116)],
-                        [(797, 129), (801.6, 136), (797.6, 146), (786, 152.6)]])]
-    r = []
-    for vue, lignes in vues:
-        for l in lignes:
-            if vue == "droite":
-                p = [(float(profondeur(d)), float(haut(y))) for d, y in l]
-                r += [poser(trait(p, 3.2), "autre_profil", b, 1.4, 4), poser(trait(p, 3.2), "profil", b, 1.4, 4)]
-            elif vue == "face":
-                r.append(poser(trait([tuple(face(q)) for q in l], 3.2), "face", b, 1.4, 4))
-            else:                                                           # l'outil attend le repère de la vue de dos du premier perso
-                r.append(poser(trait([(1229 + (x - DOS) * E, float(haut(y))) for x, y in l], 3.4), "dos", b, 1.4, 4))
-    return fusion(*r)
-
-
 def tout(piece):
     cap, avant, arriere = calotte(), frange(), nuque()
     piece("Cheveux2", fusion(cap, arriere), "Sable", "masse", angle=80)
-    piece("Tempes2", fusion(tempes(), cotes(), crochet()), "Sable", "masse", angle=80)
+    piece("Tempes2", fusion(tempes(), cotes(), *epi()), "Sable", "masse", angle=80)
     piece("Frange2", avant, "Sable", "frange", angle=80)
+    piece("Boucles2", fusion(*[boucle(*q) for q in BOUCLES]), "Sable", "masse", angle=80)
     for c in "GD":
         piece("Macaron2_" + c, macaron(c), "Sable", "macaron." + c, angle=80)
         piece("Dessin2_macaron_" + c, traits_du_macaron(c), "TraitSable", "macaron." + c, dessin=True)
         piece("Flammes2_" + c, flammes(c), "Sable", "flammes." + c, angle=80)
-    piece("Dessin2_cheveux", traits(bvh(cap, avant, arriere)), "TraitSable", "cheveux2", dessin=True)

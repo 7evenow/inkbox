@@ -49,7 +49,7 @@ def crane():
     for s in (-1, 1):                                                       # le creux de l'œil, la pommette
         relief += -2 * np.exp(-((x - 32 * s) / 17) ** 2 - ((y - 191) / 13) ** 2) + 1.2 * np.exp(-((x - 34 * s) / 15) ** 2 - ((y - 215) / 9) ** 2)
     v[:, 1] += relief * degre(d, 790, 822)
-    return v, f, len(angles) * 15                                           # les premières faces : son cou, jusque sous la mâchoire
+    return v, f, len(angles) * 21                                           # les premières faces : son cou, jusque sous la mâchoire
 
 
 def garder(v, f):
@@ -69,7 +69,7 @@ def tout(piece):
     v, f, cou = crane()
     b = bvh((v, f))
     piece("Tete2", garder(v, f[cou:]), "PeauBrune", "tete2", angle=80)
-    piece("Cou2", garder(v, f[:cou]), "PeauBruneCou", "tete2", angle=80, meme="Tete2")       # à l'ombre de sa tête, sans trait entre les deux
+    piece("Cou2", garder(v, f[:cou]), "PeauBruneCou", "tete2", angle=80)       # à l'ombre de sa tête ; le trait entre les deux dessine sa mâchoire sous tous les angles
     racine = lambda d, y: (310 + float(np.interp(y, [150, 180, 200, 212, 224], [62.4, 62.6, 58, 51.4, 43])), d, y)     # son lobe rejoint la mâchoire
     o = poser(oreille(), "profil", b, 2, 3, bombe=12, rayon=10, fond=racine)
     piece("Oreilles2", double(o), "PeauBrune", "tete", angle=80)
@@ -108,5 +108,5 @@ def tout(piece):
     deux("sourcils", "Sable", 1.7, sourcil)
     deux("grains", "Trait", 1.4, rond(327.6, 227.4, 1.6, 1.9, 14))
     ligne = lambda pts, l: trait([tuple(face(p)) for p in pts], l)
-    centre = [ligne([(288.4, 247.9), (292, 247.4), (296, 247.5)], 1.35), ligne([(297.4, 247.5), (301.4, 247.4), (305, 247.9)], 1.35), disque(*face((296.7, 230.4)), 1.1, .94, 10)]
+    centre = [ligne([(288.4, 247.9), (292, 247.4), (296, 247.5)], 1.35), ligne([(297.4, 247.5), (301.4, 247.4), (305, 247.9)], 1.35)]
     piece("Dessin2_bouche", fusion(*[poser(c, "face", b, 1.3, 2.6) for c in centre]), "TraitBrun", "tete", dessin=True)
