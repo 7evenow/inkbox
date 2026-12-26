@@ -69,14 +69,15 @@ export class Moule implements Mouvements {
     /** Tous ses sommets, réunis. */
     readonly sommets: THREE.BufferGeometry,
     readonly pieces: readonly Piece[],
-    teintes: readonly Teinte[],
+    private readonly teintes: Readonly<Record<string, Teinte>>,
     private readonly modele: THREE.Object3D,
     private readonly squelette: THREE.Skeleton,
   ) {
+    const tons = Object.values(teintes)
     this.couleurs = {
-      uClair: { value: teintes.map(({ clair }) => new THREE.Vector3(...enUnites(clair))) },
-      uOmbre: { value: teintes.map(({ ombre }) => new THREE.Vector3(...enUnites(ombre))) },
-      uReglage: { value: teintes.map(({ debut = DEBUT_OMBRE, lisere = 0 }) => new THREE.Vector2(debut, lisere)) },
+      uClair: { value: tons.map(({ clair }) => new THREE.Vector3(...enUnites(clair))) },
+      uOmbre: { value: tons.map(({ ombre }) => new THREE.Vector3(...enUnites(ombre))) },
+      uReglage: { value: tons.map(({ debut = DEBUT_OMBRE, lisere = 0 }) => new THREE.Vector2(debut, lisere)) },
     }
   }
 
@@ -92,7 +93,7 @@ export class Moule implements Mouvements {
     }
     scene.updateMatrixWorld(true)
     const { animations, infos } = communs ? marier(communs, siens) : siens
-    return new Moule(animations, infos, sommets, pieces, Object.values(apparence.teintes), scene, skeleton)
+    return new Moule(animations, infos, sommets, pieces, apparence.teintes, scene, skeleton)
   }
 
   /** Un squelette tout neuf, au repos. */
@@ -102,18 +103,11 @@ export class Moule implements Mouvements {
     return { modele, squelette: new THREE.Skeleton(os, this.squelette.boneInverses) }
   }
 
-  /** Les noms de ses os, dans l'ordre où ses sommets les comptent. */
-  get os(): readonly string[] {
-    return this.squelette.bones.map(({ name }) => name)
-  }
-
-  /** Le même squelette et les mêmes mouvements, sous un autre corps. `sommets` : là où ils sont au repos, et les os qui les portent. */
-  rhabiller(sommets: THREE.BufferGeometry, teintes: readonly Teinte[]): Moule {
-    const { modele, squelette: { bones } } = this.tirer()
-    modele.updateMatrixWorld(true)
-    const repos = new THREE.Skeleton(this.squelette.bones, bones.map(({ matrixWorld }) => matrixWorld.clone().invert()))
-    const piece: Piece = { nom: 'Corps', formes: [], motif: false, couche: 0, triangles: Uint32Array.from(sommets.getIndex()!.array) }
-    return new Moule(this.animations, this.infos, sommets, [piece], teintes, this.modele, repos)
+  /** Le même modèle, mais seulement quelques-unes de ses pièces, et d'autres couleurs. Les sommets et les mouvements restent partagés. */
+  composer(formes: readonly string[], teintes: Readonly<Record<string, Teinte>>): Moule {
+    const pieces = this.pieces.filter((piece) => piece.formes.every((forme) => formes.includes(forme))).map((piece) => ({ ...piece, formes: [] }))
+    const noms = Object.keys(this.teintes)
+    return new Moule(this.animations, this.infos, this.sommets, pieces, Object.fromEntries(noms.map((nom) => [nom, teintes[nom] ?? this.teintes[nom]!])), this.modele, this.squelette)
   }
 
   /** Mesure une chose de plus sur chaque sommet, au repos et une fois pour toutes. Ses nuanceurs la lisent sous ce nom. */

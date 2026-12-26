@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { angleCourt, borner, hasard } from '../../commun/maths'
-import type { Passant } from '../../simulation/rue/passants'
+import type { EtatDePassant, Passant } from '../../simulation/rue/passants'
 import type { Rue } from '../../simulation/rue/rue'
 import type { Matiere } from '../../ville/elements'
 import { Animations } from '../animations'
@@ -9,7 +9,8 @@ import { Mains } from '../mains'
 import type { Moule } from '../moule'
 import { Perso } from '../perso'
 import type { Vue } from '../vue'
-import { habiller } from './garde-robe'
+import { habiller, habillerLeVoleur } from '../../pnj/garde-robe'
+import { DEMARCHES, FUITE, gestesDe, type Manie, REACTIONS } from '../../pnj/gestes'
 import { carrosser } from './voitures'
 
 /** Au-delà, on ne les dessine plus. En mètres. */
@@ -28,6 +29,9 @@ interface Corps {
   readonly perso: Perso
   readonly animations: Animations
   readonly mains: Mains
+  readonly manie: Manie
+  /** Ce qui lui arrivait à l'image d'avant. */
+  etat: EtatDePassant
   readonly montrer: (visible: boolean) => void
   readonly parapluie: readonly THREE.Object3D[]
 }
@@ -35,19 +39,20 @@ interface Corps {
 /** Les passants à l'image : ils marchent, attendent sous la pluie, et courent quand ils ont peur. */
 export class Passants {
   private readonly corps: Corps[]
-  private temps = 0
 
   constructor(loge: Loge, private readonly moule: Moule, nombre: number) {
     this.corps = Array.from({ length: nombre }, (_, n) => {
       // Le voleur, le dernier, a toujours la même tête : on le reconnaît.
-      const { corps, allure: { taille, carrure } } = habiller(moule, hasard(1009 + n * 31), n === nombre - 1)
-      const perso = new Perso(corps)
+      const voleur = n === nombre - 1
+      const { pieces, teintes, taille, manie } = voleur ? habillerLeVoleur() : habiller(hasard(1009 + n * 31))
+      const perso = new Perso(moule.composer(pieces, teintes))
       perso.etendue.radius = AMPLE
-      perso.place.scale.set(taille * carrure, taille, taille * carrure)
-      const animations = new Animations(perso, ['Repos', 'Marche', 'Course', 'Bloque'], {})
-      for (const nom of ['Repos', 'Marche']) animations.piste(nom).place = (n * 0.37) % 1
-      const parapluie = n % 3 || n === nombre - 1 ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
-      return { perso, animations, mains: new Mains(perso), montrer: loge.habiter(perso), parapluie }
+      perso.place.scale.setScalar(taille)
+      const animations = new Animations(perso, gestesDe(manie), {})
+      for (const nom of [manie, DEMARCHES[manie]]) animations.piste(nom).place = (n * 0.37) % 1
+      // Il faut une main libre pour tenir un parapluie.
+      const parapluie = n % 3 || voleur ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
+      return { perso, animations, mains: new Mains(perso), manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
     })
   }
 
@@ -63,23 +68,27 @@ export class Passants {
     })
   }
 
-  private animer({ perso, animations, mains, parapluie }: Corps, passant: Passant, part: number, dt: number): void {
+  private animer(corps: Corps, passant: Passant, part: number, dt: number): void {
+    const { perso, animations, mains, manie, parapluie } = corps
     const { avant, vitesse } = passant
     const { infos } = this.moule
     const court = borner((vitesse - 2) / 1.5, 0, 1)
     const marche = borner(vitesse / 0.8, 0, 1) * (1 - court)
     animations.vider()
-    for (const [nom, but] of [['Marche', marche], ['Course', court]] as const) {
+    for (const [nom, but] of [[DEMARCHES[manie], marche], [FUITE, court]] as const) {
       const piste = animations.piste(nom)
       piste.but = but
       piste.boucler((dt * vitesse) / infos[nom]!.vitesse)
     }
-    const attente = animations.piste('Repos')
-    const peur = animations.piste('Bloque')
-    peur.but = passant.etat === 'tremble' ? 1 : 0
-    peur.boucler(dt)
-    attente.but = Math.max(0, 1 - marche - court - peur.but)
-    attente.boucler(dt)
+    // Ce qui lui arrive l'emporte sur sa manie.
+    const reaction = REACTIONS[passant.etat]
+    const immobile = Math.max(0, 1 - marche - court)
+    const geste = animations.piste(reaction ?? manie)
+    geste.but = immobile
+    if (reaction && corps.etat !== passant.etat) geste.place = 0
+    if (!reaction || infos[reaction]!.boucle) geste.boucler(dt)
+    else geste.place = Math.min(1, geste.place + dt / geste.duree)
+    corps.etat = passant.etat
     animations.poser(FONDU, dt)
 
     const [x, y, z] = [avant.x + (passant.x - avant.x) * part, avant.y + (passant.y - avant.y) * part, avant.z + (passant.z - avant.z) * part]
@@ -89,13 +98,6 @@ export class Passants {
     perso.place.updateMatrixWorld(true)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
     mains.liberer()
-    if (passant.etat === 'remercie' || passant.etat === 'appelle') {
-      // Il fait signe, le bras levé. S'il appelle à l'aide, bien plus vite.
-      this.temps += dt
-      const balance = Math.sin(this.temps * (passant.etat === 'appelle' ? 15 : 10)) * 0.16
-      TORSE.setFromMatrixPosition(perso.os('torse').matrixWorld)
-      mains.tenir('G', TORSE.x + Math.cos(cap) * (0.3 + balance), TORSE.y + 0.62, TORSE.z - Math.sin(cap) * (0.3 + balance))
-    }
     if (parapluie.length === 0) return mains.avancer(null, dt)
 
     // Il tient le manche devant son épaule droite, et le parapluie suit son buste.

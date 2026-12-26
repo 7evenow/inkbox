@@ -17,6 +17,7 @@ import { Releve } from './interface/releve'
 import { Partie } from './partie'
 import { PERSOS, QUI, type Qui } from './persos/tous'
 import { Troupe } from './persos/troupe'
+import { PNJ } from './pnj/apparence'
 import { FICHES, reglagesDeDepart } from './reglages'
 import { salleEssai } from './ville/salle-essai'
 
@@ -43,16 +44,17 @@ async function lancer(): Promise<void> {
   const tiroirs = [base, ...Object.values(troupe.tiroirs)]
   reprendre(tiroirs)
   let voulu = reprendreLePerso(QUI)
-  const [perso, mannequin] = await Promise.all([
+  const [perso, mannequin, pnj] = await Promise.all([
     troupe.appeler(voulu),
     mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs)),
+    mouvementsDeBase().then((communs) => Moule.lire(PNJ, communs)),
     // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
   ])
 
   const toile = trouver<HTMLCanvasElement>('#toile')
   const reglages = base.valeurs
-  const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin }, { legere: tactile, calme })
+  const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin, pnj }, { legere: tactile, calme })
   const { camera, jeu, mesures, son } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
