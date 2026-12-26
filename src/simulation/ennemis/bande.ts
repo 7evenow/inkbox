@@ -21,6 +21,8 @@ const [EN_GARDE, MARCHE, COURSE] = [1.5, 1.7, 5]
 const [BOUGE, POSE] = [[0.7, 1.4], [0.5, 1.3]] as const
 /** À partir de trois, quand il n'en reste plus que cette part, les derniers s'enfuient. */
 const PEUR = 0.34
+/** Plus loin que ça, ils attendent sans rien calculer, une fois chacun à sa place. En mètres. */
+const HORS_DE_VUE = 45
 
 type Etat = 'calme' | 'nargue' | 'combat' | 'déroute'
 
@@ -41,6 +43,8 @@ export class Bande {
   private horsDAtteinte = 0
   /** Une scène de rue les occupe : c'est elle qui les dirige, tant qu'ils ne se battent pas. */
   occupee = false
+  /** Tous sont chez eux, et rien ne leur est arrivé depuis. */
+  private installee = false
   private readonly membres: readonly Membre[]
   private readonly tirage: () => number
   private readonly centre: { x: number; y: number; z: number }
@@ -60,7 +64,8 @@ export class Bande {
   /** Ils se battent ou rentrent chez eux : ils ne sont plus à leur place. */
   sortie({ corps }: Jeu): boolean {
     if (this.etat !== 'calme') return true
-    return this.membres.some(({ lui }) => lui.etat === 'garde' && lui.humeur !== 'traine' && Math.hypot(lui.x - corps.x, lui.z - corps.z) < 45)
+    if (this.installee) return false
+    return this.membres.some(({ lui }) => lui.etat === 'garde' && lui.humeur !== 'traine' && Math.hypot(lui.x - corps.x, lui.z - corps.z) < HORS_DE_VUE)
   }
 
   /** Ils s'en prennent à lui. */
@@ -79,6 +84,8 @@ export class Bande {
 
   avancer(jeu: Jeu, dt: number): void {
     this.depuis += dt
+    if (this.installee && Math.hypot(jeu.corps.x - this.centre.x, jeu.corps.z - this.centre.z) > HORS_DE_VUE) return
+    this.installee = false
     const debout = this.membres.filter(({ lui }) => !lui.fini)
     if (debout.length === 0) {
       if (this.etat !== 'calme') this.passer('calme')
@@ -95,11 +102,13 @@ export class Bande {
 
   private trainer(jeu: Jeu, debout: readonly Membre[]): void {
     if (this.occupee) return
+    this.installee = debout.length === this.membres.length
     for (const { lui } of debout) {
       const { x, z } = lui.depart
       const loin = Math.hypot(x - lui.x, z - lui.z)
       lui.proie = this.centre
       // Il rentre à sa place en marchant.
+      if (lui.etat !== 'garde' || loin > 0.4) this.installee = false
       if (loin > 0.4) this.envoyer(lui, 'marche', x - lui.x, z - lui.z, Math.min(MARCHE, loin * 2))
       else this.poser(lui, 'traine')
     }
@@ -196,5 +205,6 @@ export class Bande {
   private passer(etat: Etat): void {
     this.etat = etat
     this.depuis = 0
+    this.installee = false
   }
 }
