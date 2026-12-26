@@ -51,10 +51,14 @@ def poids(groupe, p, commun, anciens):
         q = part_du_bras(p)
         buste_, bras_ = (poids(g, p, commun, anciens) for g in ("torse2", "manche2"))
         w = {o: buste_.get(o, 0) * (1 - q) + bras_.get(o, 0) * q for o in {*buste_, *bras_}}
+        dans_le_col, col = degre(ecart, 94, 82) * degre(y, 308, 299), poids("col2", p, commun, anciens)     # ce qui passe dans l'épaisseur du col bouge avec lui : rien ne ressort dans la doublure
+        w = {o: w.get(o, 0) * (1 - dans_le_col) + col.get(o, 0) * dans_le_col for o in {*w, *col}}
         libre, devant = w["torse"] * degre(y, 338, 437) * (1 - q), degre(d, 722, 806)
         return w | {"torse": w["torse"] - libre, "ourlet.devant": libre * devant, "ourlet.dos": libre * (1 - devant)}
-    if nom == "doublure":                               # elle suit la veste où qu'elle aille
-        return commun.poids_du_support(["Veste2"], p)
+    if nom == "doublure":                               # elle suit la veste, mais les bras qui se lèvent l'entraînent à peine : elle reste derrière le tissu
+        w = commun.poids_du_support(["Veste2"], p)
+        rendu = {o: v * .75 for o, v in w.items() if o.startswith(("epaule", "bras"))}
+        return {o: v - rendu.get(o, 0) + (sum(rendu.values()) if o == "torse" else 0) for o, v in w.items()}
     if nom in ("torse2", "col2"):                       # le tronc plie ; aux épaules, le tissu suit un peu le bras qui se lève
         w = anciens("torse", p) if nom == "torse2" else {"torse": un}
         if nom == "col2":

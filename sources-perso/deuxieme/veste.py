@@ -22,11 +22,23 @@ def trace(pts, l=2.6, bouts=(True, True), souple=True):
 
 
 # ------------------------------------------------------------------ le buste
+MAILLOT = [sym(60, 330, 816, 334, 704, 326), sym(67, 380, 825, 382, 700, 378), sym(68, 424, 831, 424, 707, 424), sym(68.6, 446, 832, 446, 712, 446), sym(66.4, 462, 831, 460, 714, 462),
+           sym(68, 478, 831, 476, 712, 478), sym(72, 494, 828, 492, 708, 492), sym(76, 512, 824, 510, 706, 508)]
+
+
 def maillot():
     """Le haut qu'il porte dessous, serré à la taille."""
-    cles = [sym(60, 330, 816, 334, 704, 326), sym(67, 380, 825, 382, 700, 378), sym(68, 424, 831, 424, 707, 424), sym(68.6, 446, 832, 446, 712, 446), sym(66.4, 462, 831, 460, 714, 462),
-            sym(68, 478, 831, 476, 712, 478), sym(72, 494, 828, 492, 708, 492), sym(76, 512, 824, 510, 706, 508)]
-    return tube([anneau(c, tour(48), 2.4) for c in lisse(cles, 26)])
+    return tube([anneau(c, tour(48), 2.4) for c in lisse(MAILLOT, 26)])
+
+
+def ombre_du_maillot():
+    """L'ombre de la veste sur sa taille : une bande qui en fait le tour d'un seul trait, plus courte au milieu du ventre."""
+    phi = tour(64)
+    rangs = np.array([anneau(c, phi, 2.4) for c in lisse(MAILLOT, 26)])
+    devant, cote = np.sin(phi) > 0, np.abs(np.cos(phi))
+    bas = np.where(devant, 435.5 + 14 * cote ** 1.6, 450 - .5 * cote)
+    dehors = np.stack([np.cos(phi), np.sin(phi), 0 * phi], -1) * 1.3
+    return tube([np.stack([[np.interp(416 + (b - 416) * t, r[:, 2], r[:, k]) for k in range(3)] for r, b in zip(rangs.transpose(1, 0, 2), bas)]) + dehors for t in np.linspace(0, 1, 8)])
 
 
 def col_du_maillot():
@@ -44,6 +56,8 @@ COUPE = PchipInterpolator(np.arange(len(VESTE)), np.array(VESTE, float), axis=0)
 HAUTEURS = np.linspace(0, len(VESTE) - 1, 400)
 AU_COTE = COUPE(HAUTEURS)[:, 1]                    # la hauteur de chaque rang, sur le côté
 CARRE = 1.35                                       # un degré autour d'elle, en pixels
+# la ligne de son épaule sur le dessin, en pixels au-dessus du plus court chemin : elle grimpe dans l'épaisseur du col, puis descend en pente douce jusqu'au brassard
+EPAULE = PchipInterpolator([0, .155, .28, .387, .5, .68, .84, 1], [0, 4, 15, 25, 20, 12, 7, 0])
 PART_DU_BRAS = []                                  # rempli par veste(), lu par part_du_bras()
 
 
@@ -53,22 +67,34 @@ def sur_la_veste(p):
     return np.array([anneau(COUPE(np.interp(y, AU_COTE, HAUTEURS)), np.array([math.radians(a)]), 2.6)[0] for a, y in p])
 
 
+def sous_le_bras(phi):
+    """0 sur l'épaule, 1 tout en bas de l'aisselle, sur le tour de sa manche. 0 : en haut, 90° : devant, comme sur ses anneaux."""
+    return degre(np.abs(np.angle(-np.exp(1j * phi))), math.radians(84), 0)
+
+
+def couture(phi):
+    """Où la manche est cousue au brassard : à son bord du haut, et jusqu'en bas du côté du corps. 0 : en haut, 1 : en bas."""
+    return .97 * sous_le_bras(phi)
+
+
 def emmanchure(phi):
-    """Le bord du trou où passe son bras, dans le patron. 0 : en haut, 90° : devant, comme sur les anneaux de sa manche."""
+    """Le bord du trou où passe son bras, dans le patron : un grand œuf penché vers l'arrière, qui descend sous le bras jusqu'au bas du brassard. La manche part du flanc, et elle est épaisse."""
+    phi = phi + .22 * np.sin(2 * phi) * degre(-np.cos(phi), 0, .5)      # plus serré sur les côtés : la manche y arrive bien en face du brassard
     c = np.cos(phi)
-    return np.stack([-5 + 51 * np.sin(phi), 316 - np.where(c > 0, 18, 15) * c], -1)
+    return np.stack([-5 + 50 * np.sin(phi) - 6.5 * (1 - c), 346 - 42 * c], -1)
 
 
 def suit_le_bras(p, trou):
-    """De combien le corps de la veste suit le bras, autour du trou. Sous l'aisselle, bien plus bas qu'ailleurs : quand le bras se lève, le tissu monte avec lui et se tend."""
+    """De combien le corps de la veste suit le bras, autour du trou : à peine sur l'épaule, de plus en plus sous l'aisselle. Quand le bras se lève, le flanc monte avec lui et se tend, en arc."""
     a, y = p.T
-    autour = .35 * degre([trou.distance(Point(q)) for q in p * (CARRE, 1)], 30, 0)
-    return np.maximum(autour, .5 * degre(y, 412, 334) * degre(np.abs(a + 8), 66, 20))
+    autour = .35 * degre([trou.distance(Point(q)) for q in p * (CARRE, 1)], 30, 0) * degre(y, 288, 312)
+    flanc = .92 * np.clip((441 - y) / 53, 0, 1) ** 2.2 * degre(np.abs(a + 14), 70, 22) * degre(y, 300, 350)
+    return np.maximum(autour, flanc)
 
 
 def veste():
     """Coupée court, elle s'ouvre vers le bas. Le corps, l'épaule et le haut de la manche sont d'un seul tissu : rien ne les sépare. Rend la moitié gauche."""
-    phi = tour(48)
+    phi = tour(64)
     trou = emmanchure(phi)
     metre = np.array([CARRE, 1])
     rangs = np.interp(np.linspace(0, len(VESTE) - 1, 36), HAUTEURS, AU_COTE)
@@ -81,22 +107,34 @@ def veste():
     corps_ = sur_la_veste(p), [tuple(map(int, q)) for q in t]
     PART_DU_BRAS[:] = [(corps_[0], suit_le_bras(p, dehors))]
 
-    # l'épaule part du bord du trou dans le sens du tissu, passe sous le col, et arrive au brassard dans le sens du bras
+    # la manche part du bord du trou dans le sens du tissu. En haut, sous le col, elle prend tout de suite le sens du bras, un peu bombée ;
+    # sous le bras, elle va droit du flanc au bas du brassard, où elle est cousue
+    bas, dessus = sous_le_bras(phi)[:, None], degre(np.cos(phi), .2, .95)[:, None]
     haut_, bas_ = anneau(HAUT_BRASSARD, phi, 2.2), anneau(BAS_BRASSARD, phi, 2.2)
-    depart = sur_la_veste(trou)
-    vers = np.array([-5, 316]) - trou
-    vers = vers * metre / np.linalg.norm(vers * metre, axis=1)[:, None] / metre
-    sens0 = sur_la_veste(trou + vers * .5) - depart
-    sens1 = bas_ - haut_
-    loin = np.linalg.norm(haut_ - depart, axis=1)[:, None]
-    sens0, sens1 = (q / np.linalg.norm(q, axis=1)[:, None] * loin * .9 for q in (sens0, sens1))
-    bosse = 21 * np.clip(np.cos(phi), 0, 1) ** 1.5
-    cap, au_bord = [], suit_le_bras(trou, dehors)
-    for u in np.linspace(0, 1, 12):
-        r = depart * (2 * u**3 - 3 * u**2 + 1) + sens0 * (u**3 - 2 * u**2 + u) + haut_ * (3 * u**2 - 2 * u**3) + sens1 * (u**3 - u**2)
-        r[:, 2] -= bosse * 6.75 * u * (1 - u) ** 2
-        cap.append(r)
-        PART_DU_BRAS.append((r, au_bord + (1 - au_bord) * degre(u, 0, 1)))
+    cousu = couture(phi)[:, None]
+    depart, arrivee = sur_la_veste(trou), haut_ + (bas_ - haut_) * cousu
+    d = (np.roll(trou, -1, 0) - np.roll(trou, 1, 0)) * metre
+    vers = np.stack([-d[:, 1], d[:, 0]], -1) / np.linalg.norm(d, axis=1)[:, None]
+    vers *= 1 if dehors.contains(Point(trou[0] * metre + vers[0])) else -1
+    unite = lambda q: q / np.linalg.norm(q, axis=1)[:, None]
+    droit = unite(arrivee - depart)
+    sens0 = unite(unite(sur_la_veste(trou + vers / metre * .5) - depart) * (1 - dessus) + droit * dessus)
+    tout_droit = degre(np.cos(phi), .85, .1)[:, None]
+    sens1 = unite(unite(bas_ - haut_) * (1 - tout_droit) + droit * tout_droit)
+    loin = np.linalg.norm(arrivee - depart, axis=1)[:, None] * .9
+    u = np.linspace(0, 1, 14)[:, None, None]
+    cap = depart * (2 * u**3 - 3 * u**2 + 1) + sens0 * loin * (u**3 - 2 * u**2 + u) + arrivee * (3 * u**2 - 2 * u**3) + sens1 * loin * (u**3 - u**2)
+    cap[..., 2] -= EPAULE(u)[..., 0] * dessus[:, 0]
+    # puis le tissu se repose : chaque point va vers le milieu de ses voisins, sauf sur l'épaule, qui garde son arrondi, et tout en bas, où il reste ample
+    for _ in range(40):
+        milieu = (cap[2:, :] + cap[:-2, :] + np.roll(cap, 1, 1)[1:-1] + np.roll(cap, -1, 1)[1:-1]) / 4
+        cap[1:-1] += (milieu - cap[1:-1]) * .6 * (1 - dessus) * (1 - .85 * bas)
+    # son bord rentre dans le brassard : aucun jour entre les deux
+    milieu = haut_.mean(0) + (bas_ - haut_).mean(0) * cousu
+    cap = np.concatenate([cap, [milieu + (arrivee - milieu) * .84]])
+    u = np.append(u[:, 0, 0], 1)
+    au_bord = suit_le_bras(trou, dehors)
+    PART_DU_BRAS.extend((r, au_bord + (1 - au_bord) * degre(k, 0, 1)) for k, r in zip(u, cap))
     return corps_, tube(cap)
 
 
@@ -152,15 +190,16 @@ def col():
 
 
 # ------------------------------------------------------------------ les manches
-def brassard():
-    a, b = np.array(HAUT_BRASSARD, float), np.array(BAS_BRASSARD, float)
-    dehors = [a * (1 - t) + b * t for t in np.linspace(0, 1, 9)]
-    return [anneau(c, tour(48), 2.2) for c in dehors]
+def brassard(phi, depuis=0):
+    """Du haut vers le bas, un tour par rang. `depuis` : à quelle hauteur il commence, tout autour."""
+    a, b = anneau(HAUT_BRASSARD, phi, 2.2), anneau(BAS_BRASSARD, phi, 2.2)
+    return [a + (b - a) * (depuis + (1 - depuis) * t)[:, None] for t in np.linspace(np.zeros(len(phi)), 1, 9)]
 
 
-def bords_brassard(dehors):
-    """Ses deux bords reviennent dessous."""
+def bords_brassard():
+    """Ses deux bords reviennent dessous. Il commence là où la manche est cousue : rien ne dépasse du tissu."""
     m = lambda r, k, h: r.mean(0) + (r - r.mean(0)) * k + np.array([0, 0, h])
+    dehors = brassard(tour(64), couture(tour(64)))
     haut_, bas_ = dehors[0], dehors[-1]
     return tube([m(haut_, .9, 3), m(haut_, .965, .4), *dehors, m(bas_, .965, 1.2), m(bas_, .88, -4)])
 
@@ -224,7 +263,7 @@ def boule(p, r, sens=(0, 1, 0), plat=.75):
 
 def tout(piece):
     v, m = double(fusion(*veste())), maillot()
-    bv, bm = bvh(v), bvh(m)
+    bv = bvh(v)
     piece("Maillot2", m, "Charbon", "torse2", angle=70)
     piece("Col_maillot2", col_du_maillot(), "Nuit", "cou", angle=70)
     piece("Veste2", v, "Charbon", "veste", angle=70, souder=True)
@@ -236,9 +275,7 @@ def tout(piece):
     piece("Dedans_col2", tube(creux), "OrangeOmbre", "col2", angle=70)
     piece("Bord_col2", bord, "Orange", "col2", angle=60)
 
-    # l'ombre de la veste sur sa taille
-    piece("Dessin2_maillot", fusion(poser([tuple(q) for q in face([(222, 420), (372, 420), (372, 450), (350, 443), (322, 439.6), (296.7, 438.6), (270, 439.6), (244, 443), (222, 450)])], "face", bm, 1.2, 6),
-                                    poser([(1229 + (x - 1193.3) * E, float(haut(y))) for x, y in [(1110, 424), (1277, 424), (1277, 456), (1250, 454), (1193, 452.6), (1136, 454), (1110, 456)]], "dos", bm, 1.2, 6)), "CharbonOmbre", "torse2", dessin=True)
+    piece("Dessin2_maillot", ombre_du_maillot(), "CharbonOmbre", "torse2", dessin=True)
 
     # les coutures, devant et derrière
     encre = [poser(trace(p, l), "face", bv) for p, l in (
@@ -293,11 +330,10 @@ def tout(piece):
     piece("Cordons2", fusion(*cordons), "Orange", "liens", angle=80)
 
     # les manches
-    b = brassard()
-    eb = Etoffe(b)
+    eb = Etoffe(brassard(tour(48)))
     ouverte, revers = cloche()
-    piece("Brassards2", double(bords_brassard(b)), "Orange", "manche2", angle=60)
-    piece("Dessin2_brassards", double(fusion(eb.ruban([(k / 48, .47) for k in range(49)], 4.8, 1.2), *[eb.motif(coeur(6.6), (k + .5) / 8, .74, 1.4, 2.4) for k in range(8)])), "Menthe", "bras2", dessin=True)
+    piece("Brassards2", double(bords_brassard()), "Orange", "manche2", angle=60)
+    piece("Dessin2_brassards", double(fusion(eb.ruban([(k / 48, .47) for k in np.linspace(30.7, 65.3, 37)], 4.8, 1.2), *[eb.motif(coeur(6.6), (k + .5) / 8, .74, 1.4, 2.4) for k in (0, 1, 2, 5, 6, 7)])), "Menthe", "bras2", dessin=True)
     piece("Cloches2", double(tube(ouverte + revers[:1])), "Charbon", "cloche2", angle=70)
     piece("Dedans_cloches2", double(tube(revers)), "CharbonOmbre", "cloche2", angle=70)
     piece("Sous_manches2", double(sous_manche()), "Nuit", "avantbras2", angle=70)
