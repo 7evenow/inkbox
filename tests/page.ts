@@ -9,12 +9,16 @@ import type { Qui } from '../src/persos/tous'
 /** Là où va tout ce qui se dessine : le test y regarde ce que chaque perso y pose, et ce qu'il y oublie. */
 export const SCENES = { image: new THREE.Scene(), encre: new THREE.Scene(), ombre: new THREE.Scene() }
 
+/** Les matériaux du décor, qui servent à tout le monde. */
+export const DECOR = { aplats: new THREE.ShaderMaterial(), encre: new THREE.ShaderMaterial() }
+
+/** Les matériaux rendus par ceux qui sont partis. */
+export const RENDUS = new Set<THREE.Material>()
+
 /** Le rendu, sans carte graphique : chacun y a sa loge, et rien ne se dessine. */
 export class RenduAveugle {
-  private readonly decor = { aplats: new THREE.ShaderMaterial(), encre: new THREE.ShaderMaterial() }
-
   ouvrir(): Loge {
-    return new Loge({ ...SCENES, lumiere: {}, decor: this.decor })
+    return new Loge({ ...SCENES, lumiere: {}, decor: DECOR, rendre: (materiau) => RENDUS.add(materiau) })
   }
 
   redimensionner(): void {}

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { reunir, type Touche } from '../src/commandes/touches'
 import { hasard } from '../src/commun/maths'
@@ -6,7 +7,7 @@ import type { FicheDePerso } from '../src/persos/contrat'
 import { PERSOS, QUI, type Qui } from '../src/persos/tous'
 import { valeursDeDepart } from '../src/reglages'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
-import { ouvrir, type Page, SCENES } from './page'
+import { DECOR, ouvrir, type Page, RENDUS, SCENES } from './page'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
 // Le perso d'essai entre dans le jeu comme n'importe quel nouveau : une ligne de plus au registre.
@@ -28,7 +29,7 @@ const trouver = (selecteur: string): HTMLElement => document.querySelector<HTMLE
 const textes = (selecteur: string): string[] => [...document.querySelectorAll(selecteur)].map(({ textContent }) => textContent!.replaceAll('\u00a0', ' '))
 const fiche = (qui: Qui): FicheDePerso => PERSOS[qui]
 const siennes = (qui: Qui): readonly Touche[] => fiche(qui).touches ?? []
-const objets = (): number => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)
+const objets = (): THREE.Mesh[] => Object.values(SCENES).flatMap(({ children }) => children as THREE.Mesh[])
 
 /** Tout ce que la page montre est au perso en jeu, et rien n'est à un autre. */
 function verifier(qui: Qui): void {
@@ -144,8 +145,20 @@ describe('en jeu', () => {
       await vi.waitUntil(() => page.partie.perso.pret.qui === suivant)
       qui = suivant
       verifier(qui)
-      expect(objets(), qui).toBe(poses.get(qui) ?? objets())
-      poses.set(qui, objets())
+      expect(objets().length, qui).toBe(poses.get(qui) ?? objets().length)
+      poses.set(qui, objets().length)
     }
   }, 60_000)
+
+  it.each(QUI)('« %s » parti, ses matériaux sont rendus, et seulement les siens', async (qui) => {
+    await page.choisir(`#panneau [data-qui="${qui}"]`, qui)
+    const avant = new Set(objets().map(({ material }) => material as THREE.Material))
+    RENDUS.clear()
+    const suivant = QUI[(QUI.indexOf(qui) + 1) % QUI.length]!
+    await page.choisir(`#panneau [data-qui="${suivant}"]`, suivant)
+    for (const { material } of objets()) avant.delete(material as THREE.Material)
+    for (const commun of Object.values(DECOR)) avant.delete(commun)
+    expect(RENDUS.size).toBeGreaterThan(0)
+    expect([...RENDUS].map(({ uuid }) => uuid).sort()).toEqual([...avant].map(({ uuid }) => uuid).sort())
+  })
 })
