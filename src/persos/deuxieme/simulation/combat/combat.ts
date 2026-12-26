@@ -23,12 +23,19 @@ const [AILLEURS, CONTRE_ELLE] = [1.2, 1.6]
 /** Sans rien pousser, elle garde celui qu'elle frappe. Quelqu'un à découvert passe d'abord. En mètres. */
 const [LE_MEME, A_DECOUVERT] = [2.5, 1.5]
 
+export type Place = Readonly<Record<'x' | 'y' | 'z', number>>
+
 /** Le coup qu'elle donne. */
 export interface Frappe {
   readonly coup: Coup
   /** Elle le donne de la gauche. */
   readonly aGauche: boolean
   cible: Mannequin | null
+  /** Où elle va le donner : sur lui, ou là, au sol. Et la vitesse qu'elle avait en partant, en m/s. */
+  readonly but: Place
+  readonly elan: Place
+  /** Lancée au sol, elle ne repart pas de zéro : à 1, elle garde sa vitesse jusqu'à lui ; au-dessus, elle ralentit ; en dessous, elle accélère. Null : une explosion, ou un pas, la jette sur lui. */
+  readonly lance: number | null
   /** Vers où, de longueur 1. */
   dx: number
   dz: number
@@ -106,6 +113,13 @@ export class Combat {
   recommencer(): void {
     if (this.rang > 0) this.numero++
     this.rang = 0
+  }
+
+  /** Son élan lui donne ce coup-là : il ne sera pas lourd, et l'enchaînement repart de zéro. */
+  elancer(): void {
+    this.tenu = null
+    this.haut = 0
+    this.recommencer()
   }
 
   avancer(dt: number): void {

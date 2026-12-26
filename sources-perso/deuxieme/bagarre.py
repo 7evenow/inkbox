@@ -48,15 +48,16 @@ def retourne(Q):
     return miroir(q), {envers[k]: None if v is None else (-v[0], *v[1:]) for k, v in lieux.items()}
 
 
-def pivote(Q, bascule=0, vire=0):
-    """La même pose, tout son corps tourné d'un bloc autour de ses hanches. `bascule` : cul par-dessus tête, positif vers l'avant. `vire` : sur elle-même, positif vers sa gauche. En degrés. Ses jambes doivent être libres."""
+def pivote(Q, bascule=0, vire=0, roule=0):
+    """La même pose, tout son corps tourné d'un bloc autour de ses hanches. `bascule` : cul par-dessus tête, positif vers l'avant. `vire` : sur elle-même, positif vers sa gauche.
+    `roule` : autour de sa route, comme un tonneau, positif vers sa gauche. En degrés. Ses jambes doivent être libres."""
     q, lieux = Q
     x, y, z = np.array(q["bassin"], float)
-    tourne = rz(z + vire) @ ry(y) @ rx(x + bascule) @ (rz(z) @ ry(y) @ rx(x)).T
+    tourne = rz(z + vire) @ ry(y + roule) @ rx(x + bascule) @ (rz(z) @ ry(y) @ rx(x)).T
     cote, devant, haut = q["depl"]
     autour, sens = np.array([cote, devant, HANCHES + haut], float), np.array([1, -1, 1])
     lieux = {k: None if v is None else tuple(float(n) for n in autour + sens * (tourne @ (sens * (np.array(v, float) - autour)))) for k, v in lieux.items()}
-    return pose(q, bassin=[x + bascule, y, z + vire]), lieux
+    return pose(q, bassin=[x + bascule, y + roule, z + vire]), lieux
 
 
 def courbe(suite, boucle=False):

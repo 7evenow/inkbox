@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { COUPS_ENCHAINES, LONGUEUR, LOURDS } from '../../src/persos/deuxieme/simulation/combat/coups'
+import { TOUS_LES_ELANCES } from '../../src/persos/deuxieme/simulation/combat/coups-elances'
 import { TOUS_EN_L_AIR } from '../../src/persos/deuxieme/simulation/combat/coups-en-l-air'
 import { salleEssai } from '../../src/ville/salle-essai'
 import { appuyer, face, faceALaBande, lui, marteler, type Touche } from './face-a-face'
@@ -195,5 +196,5 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       expect(jeu.mouvement === 'bond').toBe(jeu.pouvoirs.bond !== null)
     })
   }
-  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge', ...TOUS_EN_L_AIR.map((un) => un.nom)]) expect(vus).toContain(nom)
+  for (const nom of ['coup', 'bond', 'encaisser', 'glissade', 'saut', 'charge', ...[...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES].map((un) => un.nom)]) expect(vus).toContain(nom)
 }, 60_000)

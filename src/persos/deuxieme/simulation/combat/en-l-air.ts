@@ -4,6 +4,7 @@ import { MARCHE, RAYON_PIEDS } from '../../../../simulation/corps'
 import { seRecevoir } from '../../../../simulation/mouvements/en-lair'
 import { suivreLeSol } from '../../../../simulation/mouvements/au-sol'
 import type { Jeu } from '../jeu'
+import { exploser, renverser } from './choc'
 import type { Frappe } from './combat'
 
 /** Il est assez haut pour qu'elle aille le chercher, et ne file pas déjà vers le sol. En mètres et en m/s. */
@@ -12,8 +13,8 @@ const [ASSEZ_HAUT, VERS_LE_SOL] = [0.7, -12]
 const [COLLEE, VIVE] = [4.5, 8]
 /** Debout sur lui, elle le touche à cette hauteur quand il est par terre. Elle s'y enfonce sur les derniers mètres. En mètres. */
 const [SUR_LUI, S_ENFONCE] = [0.24, 2]
-/** Sans personne sous elle, elle tombe à pieds joints à cette vitesse, en m/s. */
-const TOMBE = 17
+/** Sans personne sous elle, elle tombe à cette vitesse, en m/s. Le sol qui saute sous elle arrête tout ce temps-là, en secondes. */
+const [TOMBE, ARRET_AU_SOL] = [17, 0.09]
 
 /** Celui-là se frappe en l'air. `assez` : à cette hauteur au moins, en mètres. */
 export function enHaut({ terrain }: Jeu, lui: Mannequin, assez = ASSEZ_HAUT): boolean {
@@ -47,10 +48,10 @@ export function rester(jeu: Jeu, frappe: Frappe, dt: number): string | null {
   return choc === null ? null : seRecevoir(jeu, choc)
 }
 
-/** Les deux pieds sur lui, elle tombe avec lui. Au sol, elle s'y pose. */
+/** Sur lui, elle tombe avec lui. Au sol, elle s'y pose, et il saute sous eux. */
 function descendre(jeu: Jeu, frappe: Frappe, dessus: number, dt: number): null {
-  const { corps, terrain } = jeu
-  const { cible, dx, dz, coup: { distance, enLAir } } = frappe
+  const { corps, terrain, pouvoirs: { reglages } } = jeu
+  const { cible, dx, dz, coup: { distance, enLAir, rayon } } = frappe
   const avec = cible?.etat === 'projeté'
   const [x, z] = cible ? [cible.x - dx * distance, cible.z - dz * distance] : [corps.x, corps.z]
   const sol = terrain.sol(x, z, RAYON_PIEDS, corps.y + MARCHE)
@@ -60,10 +61,16 @@ function descendre(jeu: Jeu, frappe: Frappe, dessus: number, dt: number): null {
   corps.sortirDesMurs(terrain)
   jeu.sommet = corps.y
   jeu.tempsEnLAir = 0
-  if (sol && (avec ? cible.y <= bas + 0.02 : corps.y <= bas + 0.02 || cible?.etat === 'écrasé')) {
+  if (sol && (avec ? cible.y : corps.y) <= bas + 0.02) {
     corps.prendrePied(sol)
     corps.filer(corps.direction, 0)
     frappe.place = Math.max(frappe.place, enLAir!.jusquAuSol!)
+    exploser(jeu, frappe)
+    if (rayon) {
+      jeu.rendreLesSauts()
+      renverser(jeu, frappe, rayon)
+      frappe.arret = (ARRET_AU_SOL * reglages.combat.arret) / 100
+    }
   }
   return null
 }

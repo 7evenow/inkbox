@@ -7,9 +7,10 @@ export type Membre = 'main' | 'coude' | 'tete' | 'pied' | 'genou'
 /**
  * Où explose un coup : `jet`, ses deux mains la jettent sur l'autre ; `dessous`, au-dessus de lui ; `côté`, une seule la fait tourner autour de lui ;
  * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings ; `talon`, sous son pied ; `encastre`, dans le mur, sous son poing.
- * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel.
+ * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel ;
+ * `soulève`, ses deux paumes sous lui ; `pousse`, une seule derrière elle.
  */
-export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge'
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse'
 
 /** Un coup qui en prépare un autre dans le même geste. */
 export interface Avant {
@@ -37,9 +38,22 @@ export interface EnLAir {
   readonly jusquAuSol?: number
 }
 
+/** Un coup que lui donne l'élan de ce qu'elle faisait. */
+export interface Elance {
+  /** Elle arrive sur lui à cette vitesse, en m/s. */
+  readonly vitesse: number
+  /** Elle passe à côté de lui, du côté opposé à son bras, de tant, en mètres. */
+  readonly ecart?: number
+  /**
+   * Il ne l'arrête pas. Elle `file` encore, et renverse ceux qui sont sur sa route ; elle lui est passée `dessous`, et se retourne vers lui ; ou elle `surfe`, debout sur lui.
+   * Sur tant de mètres, jusqu'à ce que son geste en soit à `a`.
+   */
+  readonly apres?: { readonly genre: 'file' | 'dessous' | 'surfe'; readonly loin: number; readonly a: number }
+}
+
 /** Un de ses coups. Tous existent des deux côtés, et tous finissent armés de l'autre : n'importe lequel suit n'importe lequel. */
 export interface Coup {
-  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py`, `coups_situations.py` et `coups_en_l_air.py`. */
+  /** Son animation : voir `sources-perso/deuxieme/coups_poings.py`, `coups_pieds.py`, `coups_situations.py`, `coups_en_l_air.py` et `coups_elances.py`. */
   readonly nom: string
   readonly membre: Membre
   /** La durée de son geste, en secondes, et les moments où il touche et où le suivant peut partir, de 0 à 1. */
@@ -72,11 +86,13 @@ export interface Coup {
   readonly renverse?: true
   /** Son premier coup l'envoie dans le mur : elle l'y suit, ou l'attend, et il en revient. */
   readonly auMur?: 'le suit' | 'l’attend'
-  /** Tous ceux qui sont à cette distance d'elle volent avec lui, en mètres. */
+  /** Tous ceux qui sont à cette distance d'elle volent avec lui, en mètres. Et ce qu'il fait à eux, si ce n'est pas pareil. */
   readonly rayon?: number
+  readonly auxAutres?: Effet
   /** S'il y en a un autre tout près, une explosion la jette sur lui, et elle lui donne ce coup-là. */
   readonly puis?: Coup
   readonly enLAir?: EnLAir
+  readonly elance?: Elance
 }
 
 /** Assez d'élan pour repartir de l'autre côté, sans jamais revenir en garde. */

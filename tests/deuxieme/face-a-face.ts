@@ -1,21 +1,25 @@
 import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
 import type { Mannequin } from '../../src/simulation/adversaires/mannequin'
 import { PAS } from '../../src/simulation/horloge'
-import type { Element } from '../../src/ville/elements'
+import type { Element, Ville } from '../../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
-/** Tournée vers +z, et des mannequins posés là, en mètres devant elle et à sa gauche. Ils ne se défendent pas. */
-export function face(places: readonly (readonly [devant: number, gauche?: number])[], ...elements: Element[]): Robot {
-  const robot = new Robot({ ...terrainVague(...elements), mannequins: places.map(([z, x = 0]) => ({ x, y: 0, z, cap: 180 })) })
-  robot.corps.placer(0, 0, 0, 0)
-  robot.jeu.regarder(0, 0)
-  Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
-  return robot
+/** En mètres, devant elle, à sa gauche, et au-dessus du sol. */
+type Places = readonly (readonly [devant: number, gauche?: number, haut?: number])[]
+
+/** Tournée vers +z, et des mannequins posés là. Ils ne se défendent pas. */
+export function face(places: Places, ...elements: Element[]): Robot {
+  return entourer(places.map(([z, x = 0, y = 0]) => ({ x, y, z, cap: 180 })), elements)
 }
 
-/** Face à quelqu'un de la bande, une batte à la main. Lui non plus ne se défend pas. */
-export function faceALaBande(): Robot {
-  const robot = new Robot({ ...terrainVague(), mannequins: [{ x: 0, y: 0, z: 1.4, cap: 180, arme: 'batte' }] })
+/** Face à des gens de la bande, une batte à la main. Eux non plus ne se défendent pas. */
+export function faceALaBande(places: Places = [[1.4]], ...elements: Element[]): Robot {
+  return entourer(places.map(([z, x = 0, y = 0]) => ({ x, y, z, cap: 180, arme: 'batte' })), elements)
+}
+
+function entourer(mannequins: Ville['mannequins'], elements: readonly Element[]): Robot {
+  const robot = new Robot({ ...terrainVague(...elements), mannequins })
+  robot.corps.placer(0, 0, 0, 0)
   robot.jeu.regarder(0, 0)
   Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
   return robot

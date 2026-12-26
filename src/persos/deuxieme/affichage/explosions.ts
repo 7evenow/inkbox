@@ -126,7 +126,7 @@ export class Explosions {
         break
       case 'poing':
         // Au creux de la main qui frappe.
-        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 0.9)
+        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 0.9 * explosion.force)
         break
       case 'fracas':
         this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
@@ -153,8 +153,9 @@ export class Explosions {
         this.sillage.lancer(TRAINE, 1)
         break
       case 'détone':
-        // À bout portant, la paume sur lui : tout part vers le sol, et lui avec.
-        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5)
+        // À bout portant, la paume sur lui : tout part vers le sol, et lui avec. Ou les deux paumes, et il décolle.
+        if (vue.coup?.geste.deux) for (const main of DES_DEUX) this.deSaMain(main, 0.85)
+        else this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5)
         break
       case 'rebond':
         this.sousLesMains(vue, DES_DEUX)

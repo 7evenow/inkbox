@@ -16,6 +16,8 @@ const SECOUE = { reaction: 'secousse', pousse: 0.6 } as const
 const [ARRET_AU_MUR, REVIENT, CHOC] = [0.05, 5.5, 9]
 /** Son poing lancé de côté : de combien vers l'avant, et en travers. Et à bout portant, sa paume explose de haut en bas. */
 const [EN_TRAVERS, VERS_LE_BAS] = [[0.6, 0.8], [0.6, 0.8]] as const
+/** Une main la pousse encore : son explosion n'a que cette part de sa force, et ne la cache pas. */
+const UN_PEU = 0.5
 /** Là-haut, elle le manque s'il est plus haut ou plus bas que prévu d'autant, en mètres. */
 const TROP_BAS = 1.3
 /** Il a le dos contre le mur quand son milieu en est à cette distance de plus que sa largeur. En mètres. */
@@ -40,8 +42,10 @@ export function exploser(jeu: Jeu, frappe: Frappe): void {
     accélère: { genre: 'poing', dx: dx * EN_TRAVERS[0] + dz * cote * EN_TRAVERS[1], dy: 0, dz: dz * EN_TRAVERS[0] - dx * cote * EN_TRAVERS[1] },
     détone: { genre: 'détone', dx: -dx * VERS_LE_BAS[0], dy: VERS_LE_BAS[1], dz: -dz * VERS_LE_BAS[0] },
     plonge: { genre: 'jet', dx: 0, dy: -1, dz: 0 },
-  }[souffle.genre] as { genre: GenreDExplosion; dx: number; dy: number; dz: number }
-  jeu.signaler({ nom: 'explosion', genre, ...vers, force: 1, tour: 0 })
+    soulève: { genre: 'détone', dx: 0, dy: -1, dz: 0 },
+    pousse: { genre: 'poing', dx, dy: 0, dz, force: UN_PEU },
+  }[souffle.genre] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number }
+  jeu.signaler({ nom: 'explosion', force: 1, ...vers, genre, tour: 0 })
 }
 
 /** Trop loin, ou déjà par terre : elle le manque. */
@@ -58,7 +62,7 @@ export function effleurer(jeu: Jeu, frappe: Frappe): void {
   frappe.avant++
   if (!cible || manque(jeu, cible, { ...geste, distance: un.distance ?? geste.distance })) return
   const aGauche = un.autre ? !frappe.aGauche : frappe.aGauche
-  const pare = cible.etat === 'couvert' && !geste.derriere
+  const pare = cible.etat === 'couvert' && !geste.derriere && !geste.elance
   frappe.arret = un.fait ? ARRET_AVANT : ARRET_LEGER
   const { reaction, pousse } = un.fait ?? SECOUE
   if (pare) cible.parer(dx, dz, frappe.arret, false)
@@ -83,7 +87,8 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   const { corps, terrain, adversaires, pouvoirs: { combat, reglages } } = jeu
   const { coup: geste, dx, dz, aGauche, cible } = frappe
   frappe.touche = true
-  if (geste.rayon) autour(jeu, frappe, geste.rayon)
+  // En tombant, c'est quand elle touche le sol qu'il saute.
+  if (geste.rayon && !geste.enLAir) renverser(jeu, frappe, geste.rayon)
   if (!cible) return
   const [arriere, haut] = geste.enLAir?.recul ?? [0, 0]
   corps.filer(Math.atan2(-dx, -dz), arriere)
@@ -101,7 +106,8 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   combat.depuisTouche = 0
   if (geste.enLAir) jeu.rendreLesSauts()
   adversaires.menace.reveiller(jeu)
-  const pare = cible.etat === 'couvert'
+  // Lancée, elle passe à travers une garde.
+  const pare = cible.etat === 'couvert' && !geste.elance
   if (pare) {
     cible.parer(dx, dz, frappe.arret, geste.ouvre === true)
     combat.recommencer()
@@ -111,6 +117,8 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
     // Pris dans le dos, il ne se retourne pas : il se cambre.
     if (geste.contourne && !cible.vaincu) cible.cap = cap
   }
+  // Passée sous lui, elle va se retourner.
+  if (geste.elance?.apres?.genre === 'dessous') Object.assign(frappe, { dx: -dx, dz: -dz })
   const { x, y, z } = cible
   jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: false, x, y: y + geste.hauteur, z, dx, dz })
   if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
@@ -121,15 +129,18 @@ function porter({ pouvoirs: { reglages } }: Jeu, geste: Coup, aGauche: boolean, 
   if (geste.renverse && lui.etat === 'projeté') lui.lance = lui.jete = true
 }
 
-/** Le sol saute sous elle : tous ceux qui sont autour volent aussi. */
-function autour(jeu: Jeu, { coup: geste, aGauche, cible }: Frappe, rayon: number): void {
+/** Tous ceux qui sont à cette distance d'elle y passent aussi. */
+export function renverser(jeu: Jeu, { coup, aGauche, cible }: Frappe, rayon: number): void {
   const { corps, adversaires, pouvoirs: { reglages } } = jeu
+  const geste = coup.auxAutres ? { ...coup, effet: coup.auxAutres } : coup
   const arret = (geste.arret * reglages.combat.arret) / 100
   for (const lui of adversaires.mannequins) {
     const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
     const loin = Math.hypot(ex, ez) || 1
     if (lui === cible || !lui.surSesPieds || loin > rayon || Math.abs(lui.y - corps.y) > 1) continue
-    porter(jeu, geste, aGauche, lui, ex / loin, ez / loin, arret)
+    const [dx, dz] = [ex / loin, ez / loin]
+    porter(jeu, geste, aGauche, lui, dx, dz, arret)
+    jeu.signaler({ nom: 'touché', coup, aGauche, pare: false, leger: true, x: lui.x, y: lui.y + geste.hauteur, z: lui.z, dx, dz })
     if (lui.vaincu) adversaires.achever(jeu, lui, arret)
   }
 }
