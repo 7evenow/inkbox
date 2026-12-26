@@ -49,5 +49,18 @@ void main() {
   float cerne = (1. - smoothstep(1.2, 2.6, abs(n - seuil) / pixel)) * smoothstep(.03, .12, vers.y);
   teinte = mix(teinte, nuage, corps);
   teinte = mix(teinte, vec3(.45, .5, .78), cerne * .55);
+  if (uNuit > 0.) {
+    // La nuit : un bleu profond, la lueur de la ville à l'horizon, des nuages éclairés par en dessous.
+    vec3 nuit = mix(vec3(.36, .24, .44), vec3(.1, .1, .25), smoothstep(-.02, .42, vers.y));
+    nuit = mix(nuit, nuit * .72, points * step(.1, haut));
+    vec2 voute = dome * 5.;
+    float etoile = step(.985, hacher(floor(voute))) * smoothstep(.32, .1, length(fract(voute) - .5)) * smoothstep(.2, .5, haut);
+    nuit += etoile * .5 * (1. - corps);
+    nuit = mix(nuit, mix(vec3(.3, .23, .43), vec3(.2, .17, .36), creux), corps);
+    nuit = mix(nuit, vec3(.46, .36, .6), cerne * .4);
+    // Dans l'image de nuit, la composition reprend cette teinte telle quelle.
+    vec3 lumiere = nuit * nuit;
+    teinte = mix(teinte, sqrt(-log(1. - lumiere) / EXPOSITION), uNuit);
+  }
   couleur = vec4(teinte, 1.);
 }

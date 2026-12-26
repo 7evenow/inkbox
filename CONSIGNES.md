@@ -39,7 +39,10 @@ Pour chaque relais (proposé) :
 - **La ville qui se recolore quand on la reprend : écartée.** Celui qui manipule l'encre ne sera « qu'un perso parmi d'autres », et le nom du jeu changera sans doute. Ne plus bâtir le jeu autour de l'encre. La phrase de la ligne directrice, plus haut, date d'avant.
 - **Le style graphique reste** : « top, qui me plaît beaucoup ». Mais la salle d'essai, blanche et orange, n'est pas assez poussée pour une ville : elle serait « visuellement ennuyeuse ».
 - Ce qui compte pour lui : une ville belle et dynamique, « beaucoup par sa lumière », ses ambiances, ses bâtiments, et de la vie : des PNJ qui ne sont pas que des méchants, des voitures, des interactions au hasard.
-- Proposé, **en attente de sa réponse** : un seul carrefour pour commencer, les bâtiments et le cycle jour et nuit, puis les passants et les voitures, puis un premier événement.
+- **Le carrefour, demandé à 6 h 46, en cours** : « un bloc de quelques bâtiments plus ou moins grands », avec de la verticalité, des toits, des escaliers de secours, des néons qui éclairent les rues, de la brume et de la pluie. Il est à côté de la salle d'essai, au bout d'un pont, et la nuit tombe quand on y entre. Il veut « presque un rendu, ce qu'on voit de très beau dans les rendus RTX avec la lumière […] c'est ça qui va faire le sel visuel du jeu ».
+  1. Les bâtiments et la lumière : faits, à juger par lui.
+  2. Les passants et les voitures.
+  3. Un premier événement au hasard.
 
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 

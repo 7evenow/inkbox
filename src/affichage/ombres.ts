@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 /** De l'espace de la caméra (-1 à 1) à celui d'une image (0 à 1). */
-const VERS_IMAGE = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+export const VERS_IMAGE = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
 
 /** Ce que voit le soleil : la distance du premier objet dans chaque direction. */
 export class CarteOmbre {

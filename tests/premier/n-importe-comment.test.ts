@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { MOUVEMENTS } from '../../src/persos/premier/simulation/mouvements'
 import { OUVERTURE } from '../../src/ville/avenue'
+import { PASSAGE } from '../../src/ville/carrefour'
 import { ARRIVEE, DEPART } from '../../src/ville/cheminee'
 import { ENTREE } from '../../src/ville/quartier'
 import { salleEssai } from '../../src/ville/salle-essai'
@@ -107,7 +108,7 @@ describe('tous ses pouvoirs à la fois, n’importe comment', () => {
         // Il ne quitte la terrasse que par les ouvertures, ou par-dessus le grillage, et n'en traverse jamais le sol.
         const sorti = Math.abs(x) > 34 || z < -24 || z > 62
         const aGauche = x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a)
-        const aDroite = x < -33 && [ARRIVEE, DEPART].some(({ de, a }) => z > de && z < a)
+        const aDroite = x < -33 && [ARRIVEE, DEPART, PASSAGE].some(({ de, a }) => z > de && z < a)
         const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
         const devant = z > 61 && x > ENTREE.de && x < ENTREE.a
         if (sorti && !dehors) expect(aGauche || aDroite || derriere || devant || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)

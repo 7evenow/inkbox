@@ -13,6 +13,13 @@
   - En changer en plein mouvement marche, mais Théo a prévu un endroit précis pour ça (5 h 33) : la touche P n'est là que pour essayer.
   - **Relu par l'autre Claude le 26 décembre vers 6 h 15**, à la demande de Théo : code, tests, 600 parties et 792 images comparées, 1 000 changements de perso au milieu de toutes les touches. Rien à redire, sauf un point corrigé : ses matériaux restaient en mémoire à chaque départ (1 Mo par aller-retour). `Loge.fermer()` les rend maintenant, sauf un par nuanceur, pour ne rien recompiler quand il revient (`Rendu.rendre`).
   - Corrigé à 6 h 30, vu par Théo : le premier arrivait sans ses bras, jusqu'à ce qu'il se serve d'une arme ou de son encre. Un perso reçoit maintenant « retour » en entrant en jeu (`Presence.entrer`), et un test vérifie que chacun arrive comme il réapparaît.
+- **Le carrefour de nuit** (26 décembre, demandé à 6 h 46, le détail de sa demande est dans `CONSIGNES.md`). À juger par lui, et la fluidité chez lui n'est pas connue.
+  - La ville : `ville/rue.ts` (de quoi bâtir une rue : immeuble, escalier de secours, vitrine, enseigne, lampadaire, câble) et `ville/carrefour.ts` (ce carrefour). Une enseigne donne ses boîtes, son mot et sa `Lampe`. Pas plus de 25 lampes en tout.
+  - L'heure : `affichage/ambiance.ts`, d'après la zone `nuit` de la ville. Réglages « Ambiance » dans le panneau : nuit partout, néons, brume, pluie, sol mouillé.
+  - La lumière : `affichage/nuit.ts` et `nuanceurs/nuit.frag.glsl`. L'image du jour est rallumée après coup, pixel par pixel : aucun matériau de perso n'a changé. Chaque lampe a son ombre du décor, faite une seule fois, et les trois qui éclairent le plus le perso ont aussi la sienne. De jour, rien de tout ça ne tourne.
+  - Ce qui brille le dit dans l'alpha de l'image (1 : rien). Un nouvel effet qui doit briller la nuit écrit un alpha plus bas, sans mélange.
+  - Les reflets, les flaques et la pluie : `nuanceurs/mouille.glsl`, glissé dans la composition la nuit seulement.
+  - Pour le regarder sans carte graphique : `outils-essai/nuit.cjs "nom:x,y,z,cap"`.
 - **Une grande ville, plus tard** : Théo y pense, rien n'est commencé. Ce qui a été mesuré et le plan pour que ça reste fluide sont dans `CONSIGNES.md`, « Garder une grande ville fluide ».
 - Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.

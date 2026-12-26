@@ -14,6 +14,9 @@ uniform mat4 uVersMonde;   // de l'écran à la direction de chaque pixel, dans 
 uniform vec2 uBrume;       // hauteurs où la brume commence, et où elle cache tout
 uniform float uHauteur;    // hauteur de la caméra
 uniform vec3 uAir;
+#ifdef NUIT
+uniform vec3 uAirNuit;
+#endif
 
 out vec4 couleur;
 
@@ -44,6 +47,8 @@ float distanceDe(float profondeur) {
   return uPlans.x * uPlans.y / (uPlans.y - profondeur * (uPlans.y - uPlans.x));
 }
 
+//MOUILLE
+
 /** La rue se perd dans la brume : de 0 à 1 selon la hauteur de ce qu'on voit à cette distance. */
 float brume(float distance) {
   vec4 loin = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
@@ -56,7 +61,17 @@ void main() {
 
   vec4 ici = textureLod(uEncre, vEcran, 0.);
   float d = textureLod(uProfondeur, vEcran, 0.).r;
-  teinte = mix(teinte, uAir, brume(distanceDe(d)));
+  vec3 air = uAir;
+#ifdef NUIT
+  float clair = textureLod(uCouleur, vEcran, 0.).a;
+  vec3 dessous = normale(ici.xy);
+  vec3 la = mondeDe(vEcran, d);
+  if (d < 1. && dessous.y > .9 && ici.w * 255. < 199.5) teinte = mix(teinte, mouiller(teinte, dessous, la, distanceDe(d)), clair);
+  teinte += (textureLod(uLueur, vEcran, 0.).rgb * .55 + textureLod(uLueurLarge, vEcran, 0.).rgb * .5) * uNuit;
+  teinte = developper(teinte);
+  air = mix(uAir, developper(uAirNuit), uNuit);
+#endif
+  teinte = mix(teinte, air, brume(distanceDe(d)));
   teinte *= 1. + (hacher(gl_FragCoord.xy) - .5) * .03 * uGrain;
   vec3 n = normale(ici.xy);
   float rayon = max(max(uTrait, uTraitPerso) + .5, 1.);
@@ -142,8 +157,16 @@ void main() {
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
     if (autour > .5) plume = mix(CONTOUR, plume, smoothstep(.16, .3, fond));
   }
+#ifdef NUIT
+  // La nuit, le trait lointain se fond dans la brume au lieu de s'éclaircir.
+  plume = mix(plume, perso > .5 ? plume : mix(ENCRE * .4, air * .6, lointain), uNuit);
+  trait *= mix(1., mix(.35, 1., clair), uNuit * (1. - perso));
+#endif
   float pose = trait * mix(1., .75, lointain) * (1. - brume(proche));
   teinte = mix(teinte, plume, pose);
   if (uEclair.z > 0.) teinte = mix(teinte, eclair(famille, ici.z * 255., proche, teinte, pose), uEclair.z);
+#ifdef NUIT
+  teinte += pluie(distanceDe(d)) * uPluie * uNuit * (vec3(.2, .24, .34) + teinte * .5);
+#endif
   couleur = vec4(teinte, 1.);
 }

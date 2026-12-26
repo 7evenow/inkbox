@@ -5,12 +5,6 @@ in vec2 vEcran;
 uniform vec2 uPixel;       // taille d'un pixel
 uniform vec4 uEclair;      // d'où partent les traits, sa force, et lequel de ses dessins
 
-float hacher(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * .1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
 /** Un trait de pinceau par part de cercle : de 0 à 1, loin du centre et vers le bord de l'image. */
 float rayons(vec2 p, float parts, float vide, float graine) {
   float angle = (atan(p.y, p.x) / 6.2831853 + .5) * parts, n = floor(angle);

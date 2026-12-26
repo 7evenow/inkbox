@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
 import type { Element, Ville } from '../ville/elements'
-import { numeroDeMatiere } from './palette'
+import { aDesFenetres, numeroDeMatiere } from './palette'
 
 /** Largeur visée pour une travée de fenêtres, en mètres. */
 const TRAVEE = 3.3
@@ -85,7 +85,7 @@ function dessinerBoite(ebauche: Ebauche, element: Extract<Element, { forme: 'boi
   const a = element.largeur / 2
   const b = element.profondeur / 2
   const h = element.hauteur
-  const travee = (largeur: number) => (element.matiere === 'immeuble' ? largeur / Math.max(1, Math.round(largeur / TRAVEE)) : 0)
+  const travee = (largeur: number) => (aDesFenetres(element.matiere) ? largeur / Math.max(1, Math.round(largeur / TRAVEE)) : 0)
   ebauche.face([-a, 0, b], [1, 0, 0], HAUT, 2 * a, h, travee(2 * a))
   ebauche.face([a, 0, -b], [-1, 0, 0], HAUT, 2 * a, h, travee(2 * a))
   ebauche.face([a, 0, b], [0, 0, -1], HAUT, 2 * b, h, travee(2 * b))
