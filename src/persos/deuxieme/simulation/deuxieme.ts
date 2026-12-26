@@ -14,6 +14,7 @@ import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
+import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
 import type { GenreDExplosion } from './evenements'
@@ -57,7 +58,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [encaisser, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -151,6 +152,10 @@ export class Deuxieme extends Pouvoirs {
       // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
       case 'contre':
         this.combat.demanderLaGarde(jeu)
+        return true
+      case 'finisher':
+        if (!this.combat.jauge.commencer(jeu)) return false
+        jeu.lancer(finisher.nom)
         return true
       // Au sol, seul la garder compte.
       case 'charge':
@@ -272,6 +277,14 @@ export class Deuxieme extends Pouvoirs {
 
   // Ce qui lui arrive.
 
+  override revenir(): void {
+    this.combat.jauge.revenir()
+  }
+
+  override aAcheve(jeu: Jeu): void {
+    this.combat.jauge.gagner(jeu, 'acheve')
+  }
+
   override poser(): void {
     this.boosts = this.reglages.propulsion.nombre
     this.elan = this.frappe = this.bordTouche = null
@@ -333,7 +346,11 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override get cible(): Mannequin | null {
-    return this.combat.frappe?.cible ?? this.bond?.cible ?? null
+    return this.combat.jauge.scene?.lui ?? this.combat.frappe?.cible ?? this.bond?.cible ?? null
+  }
+
+  override get enScene(): boolean {
+    return this.combat.jauge.enScene
   }
 
   override get parfaite(): number {

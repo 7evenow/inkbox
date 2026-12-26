@@ -43,13 +43,15 @@ const [SEUL, ENTOURE] = [2.6, 15]
 /** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
 const EPAISSEUR_DE_LA_BRUME = 32
 
-/** Un grand coup : l'image claque en noir et blanc. Sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. */
+/** Un grand coup : l'image claque en noir et blanc. Sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. `teinte` : la couleur d'un trait sur deux. Sans rien, violette. */
 export interface Eclair {
   force: number
   dessin: number
   x: number
   y: number
+  readonly teinte?: readonly [number, number, number]
 }
+const VIOLETTE = [0.65, 0.53, 0.98] as const
 export const sansEclair = (): Eclair => ({ force: 0, dessin: 0, x: 0.5, y: 0.5 })
 
 /** Celui que l'image suit. */
@@ -171,6 +173,7 @@ export class Rendu {
         uBrume: { value: new THREE.Vector2(ville.brume, ville.brume - EPAISSEUR_DE_LA_BRUME) },
         uHauteur: { value: 0 },
         uEclair: { value: new THREE.Vector4() },
+        uTeinteEclair: { value: new THREE.Vector3() },
         ...this.eclats.uniformes,
       },
       A_PLAT,
@@ -277,6 +280,7 @@ export class Rendu {
     this.ciel.uniforms.uTemps!.value = temps
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
     trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
+    trait.uTeinteEclair!.value.set(...(eclair.teinte ?? VIOLETTE))
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 

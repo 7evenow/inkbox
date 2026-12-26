@@ -9,9 +9,10 @@ export type Membre = 'main' | 'coude' | 'tete' | 'pied' | 'genou'
  * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings ; `talon`, sous son pied ; `encastre`, dans le mur, sous son poing.
  * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel ;
  * `soulève`, ses deux paumes sous lui ; `pousse`, une seule derrière elle.
+ * Dans ses coups de grâce : `canon`, à bout portant, et tout ce qu'elle a part devant elle ; `météore`, pareil, mais vers le sol ; `cratère`, là où l'autre s'écrase.
  * Et quand elle contre : `heurt`, entre son poing et celui de l'autre ; `redresse`, sous ses deux paumes, et elle se relève d'un bloc ; `face`, à bout portant, la paume grande ouverte sur lui ; `dans son dos`, pareil, mais derrière elle : plus petite, elle éclate juste devant l'image ; `claque`, entre ses deux paumes, et tout autour d'elle.
  */
-export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse' | 'heurt' | 'redresse' | 'face' | 'dans son dos' | 'claque'
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse' | 'heurt' | 'redresse' | 'face' | 'dans son dos' | 'claque' | 'canon' | 'météore' | 'cratère'
 
 /** Un coup qui en prépare un autre dans le même geste. */
 export interface Avant {

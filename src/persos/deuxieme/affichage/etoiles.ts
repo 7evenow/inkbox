@@ -25,7 +25,7 @@ export interface Allure {
   readonly creux: number
 }
 
-/** La matière de ses explosions : de la lumière, en étoiles à quatre branches, en éclats, en traits et en anneaux. */
+/** La matière de ses explosions : de la lumière, en étoiles à quatre branches, en éclats, en traits, en anneaux et en lances. */
 export class Etoiles {
   private readonly volee: Volee
   private readonly tirage = hasard(61)
@@ -52,6 +52,11 @@ export class Etoiles {
   /** Un anneau s'ouvre en travers du souffle. */
   cercler(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
     this.ecrire(ou, souffle, rayon, duree, [0, 1, 1, 1], suite)
+  }
+
+  /** Une lance de lumière part tout droit. `jet` : jusqu'où va sa pointe. `large` : la moitié de sa largeur, en mètres. */
+  percer(ou: THREE.Vector3, jet: THREE.Vector3, large: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, jet, large, duree, [0, 1, 1, 2], suite)
   }
 
   private ecrire(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, allure: readonly number[], { retard = 0, elan = NUL }: Suite = {}): void {

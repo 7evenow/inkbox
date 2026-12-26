@@ -30,6 +30,8 @@ export interface Gerbe {
   /** Leur rayon, compté en tailles de l'explosion. */
   readonly anneaux: readonly number[]
   readonly couches: readonly Couche[]
+  /** De longues lances de lumière. `branche` : la moitié de leur largeur, et `loin` : jusqu'où va leur pointe. */
+  readonly lances?: readonly Pick<Couche, 'nombre' | 'ouvre' | 'loin' | 'branche' | 'dure' | 'retard'>[]
 }
 
 /** Toutes droites ou presque, comme dessinées d'un coup : c'est ce qui les fait briller. */
@@ -90,6 +92,37 @@ export const DU_CHAPELET: Gerbe = {
   ],
 }
 
+/** Tout ce qu'elle a, à bout portant : une étoile immense, et ses lances filent droit devant, en un long cône. */
+export const A_BOUT_PORTANT: Gerbe = {
+  anneaux: [],
+  lances: [
+    { nombre: 1, ouvre: [0, 0], loin: [9.5, 9.5], branche: [0.95, 0.95], dure: [0.4, 0.4], retard: [0, 0] },
+    { nombre: 6, ouvre: [0.1, 0.24], loin: [4, 7.5], branche: [0.32, 0.5], dure: [0.26, 0.36], retard: [0, 0.03] },
+    { nombre: 9, ouvre: [0.28, 0.75], loin: [1.6, 4.2], branche: [0.12, 0.26], dure: [0.18, 0.3], retard: [0, 0.04] },
+  ],
+  couches: [
+    { ...COEUR, branche: [2.4, 2.7], dure: [0.2, 0.24] },
+    { ...JETEES, nombre: 5, ouvre: [0.05, 0.4], loin: [3, 8.5], branche: [0.4, 0.9], dure: [0.3, 0.5], retard: [0.04, 0.12] },
+    { ...LOSANGES, nombre: 12, ouvre: [0, 0.6], loin: [2, 7.5], dure: [0.24, 0.46] },
+    { ...POUSSIERE, nombre: 20, ouvre: [0, 0.7], loin: [2, 9], dure: [0.4, 0.95] },
+  ],
+}
+
+/** Le sol s'ouvre : tout monte autour du trou, et retombe loin. */
+export const DU_CRATERE: Gerbe = {
+  anneaux: [1.6, 2.8, 3.9],
+  lances: [
+    { nombre: 9, ouvre: [0.75, 1.2], loin: [3, 5], branche: [0.28, 0.5], dure: [0.26, 0.38], retard: [0, 0.03] },
+    { nombre: 7, ouvre: [0.15, 0.6], loin: [2.2, 4.4], branche: [0.18, 0.34], dure: [0.22, 0.34], retard: [0, 0.05] },
+  ],
+  couches: [
+    { ...COEUR, branche: [2.2, 2.4], dure: [0.22, 0.26] },
+    { ...JETEES, nombre: 7, ouvre: [0.55, 1.3], loin: [1.2, 3.4], branche: [0.45, 1] },
+    { ...LOSANGES, nombre: 16, ouvre: [0.4, 1.3], loin: [1.4, 3.6], dure: [0.24, 0.44] },
+    { ...POUSSIERE, nombre: 18, ouvre: [0.2, 1.4], loin: [1.4, 4] },
+  ],
+}
+
 /** Le souffle arrache des morceaux à ce qu'il touche, à cette vitesse, en m/s, et de ce côté, en mètres, pour une explosion d'un mètre. */
 const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 /** Il marque ce qu'il touche jusqu'à cette distance, comptée en tailles de l'explosion. La marque reste entre ces deux temps, en secondes. */
@@ -122,10 +155,17 @@ export class Gerbes {
   }
 
   /** `souffle` : là où tout part, de longueur 1. `taille` : en mètres. `elan` : tout l'accompagne à cette vitesse. */
-  jaillir({ anneaux, couches }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
+  jaillir({ anneaux, couches, lances = [] }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
     const suivi = elan ? { elan } : {}
     anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: i * 0.05, ...suivi }))
     this.orienter(souffle)
+    for (const { nombre, ouvre, loin, branche, dure, retard } of lances) {
+      const debut = this.tirage() * TOUR
+      for (let i = 0; i < nombre; i++) {
+        this.ecarter(souffle, this.entre(ouvre), debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
+        this.etoiles.percer(ou, VERS.multiplyScalar(this.entre(loin) * taille), this.entre(branche) * taille, this.entre(dure), { retard: this.entre(retard), ...suivi })
+      }
+    }
     for (const { nombre, ouvre, loin, branche, dure, retard, large, creux, penche } of couches) {
       const debut = this.tirage() * TOUR
       for (let i = 0; i < nombre; i++) {

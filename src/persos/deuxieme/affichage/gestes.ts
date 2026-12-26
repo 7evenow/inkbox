@@ -7,6 +7,7 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { TOUS_LES_COUPS } from '../simulation/combat/coups-de-situation'
 import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
+import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
@@ -18,7 +19,7 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
 const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse'].flatMap((nom) => [nom, cote(nom, true)])
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */

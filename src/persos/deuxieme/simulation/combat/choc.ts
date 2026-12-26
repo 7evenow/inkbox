@@ -4,7 +4,7 @@ import { MARCHE, RAYON, RAYON_PIEDS } from '../../../../simulation/corps'
 import type { GenreDExplosion } from '../evenements'
 import type { Jeu } from '../jeu'
 import type { Frappe } from './combat'
-import { type Coup, effetDe } from './coups'
+import { type Coup, effetDe, type Souffle } from './coups'
 
 /** Plus loin que ça de sa place, en mètres, elle le manque. */
 const MANQUE = 0.8
@@ -25,10 +25,14 @@ const TOUT_CONTRE = 0.06
 
 /** Ses explosions partent à leur moment. Pour une seule main, elle pousse du côté où elle tourne. */
 export function exploser(jeu: Jeu, frappe: Frappe): void {
-  const { coup: { souffles = [] }, dx, dz, aGauche, place } = frappe
-  const souffle = souffles[frappe.explosions]
-  if (!souffle || place < souffle.a - 1e-6) return
+  const souffle = frappe.coup.souffles?.[frappe.explosions]
+  if (!souffle || frappe.place < souffle.a - 1e-6) return
   frappe.explosions++
+  signalerUnSouffle(jeu, souffle.genre, frappe)
+}
+
+/** Une explosion part : `dx`, `dz`, là où elle frappe. `plus` : ce qui change de ce que ce genre-là fait d'habitude. */
+export function signalerUnSouffle(jeu: Jeu, souffle: Souffle, { dx, dz, aGauche }: Pick<Frappe, 'dx' | 'dz' | 'aGauche'>, plus: { mains?: readonly number[]; force?: number } = {}): void {
   const cote = aGauche ? -1 : 1
   const { genre, ...vers } = {
     jet: { genre: 'jet', dx, dy: 0, dz },
@@ -49,8 +53,11 @@ export function exploser(jeu: Jeu, frappe: Frappe): void {
     face: { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: 0.85 },
     'dans son dos': { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
     claque: { genre: 'claque', dx: 0, dy: -1, dz: 0 },
-  }[souffle.genre] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number }
-  jeu.signaler({ nom: 'explosion', force: 1, ...vers, genre, tour: 0 })
+    canon: { genre: 'canon', dx: -dx, dy: 0, dz: -dz },
+    météore: { genre: 'canon', dx: 0, dy: 1, dz: 0 },
+    cratère: { genre: 'cratère', dx: 0, dy: 1, dz: 0 },
+  }[souffle] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number }
+  jeu.signaler({ nom: 'explosion', force: 1, ...vers, ...plus, genre, tour: 0 })
 }
 
 /** Une fois touché, il est derrière elle : elle lui est passée dessous, ou c'est lui qui lui passe par-dessus. */
@@ -76,6 +83,7 @@ export function effleurer(jeu: Jeu, frappe: Frappe): void {
   if (pare) cible.parer(dx, dz, frappe.arret, false)
   else if (geste.enLAir) cible.recevoir({ ...(geste.effet as Effet & { genre: 'suspend' }), pousse, monte: 0 }, dx, dz, frappe.arret, jeu.pouvoirs.reglages.combat.suspension)
   else cible.bousculer(reaction, aGauche, pousse, dx, dz, frappe.arret)
+  if (!pare) jeu.pouvoirs.combat.jauge.gagner(jeu, 'leger')
   jeu.signaler({ nom: 'touché', coup: geste, aGauche, pare, leger: !un.fait, x: cible.x, y: cible.y + (un.hauteur ?? geste.hauteur), z: cible.z, dx, dz })
 }
 
@@ -121,6 +129,7 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
     combat.recommencer()
   } else {
     const { cap } = cible
+    combat.jauge.gagner(jeu, 'coup')
     porter(jeu, geste, aGauche, cible, dx, dz, frappe.arret)
     // Pris dans le dos, il ne se retourne pas : il se cambre.
     if (geste.contourne && !cible.vaincu) cible.cap = cap

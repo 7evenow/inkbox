@@ -7,6 +7,8 @@ import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
 import { mainsQuiPoussent } from './bras'
 import type { Filee } from './filee'
+import { Bouquet } from './bouquet'
+import { Cyclone } from './cyclone'
 import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
@@ -47,6 +49,8 @@ export class Explosions {
   private readonly gerbes: Gerbes
   private readonly paumes: Paumes
   private readonly sillage: Sillage
+  private readonly bouquet: Bouquet
+  private readonly cyclone: Cyclone
   private readonly attente: (Explosion | Laissee)[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
@@ -66,12 +70,15 @@ export class Explosions {
     this.gerbes = new Gerbes(loge, terrain)
     this.paumes = new Paumes(corps)
     this.sillage = new Sillage(loge, this.gerbes, this.paumes)
+    this.cyclone = new Cyclone(loge)
+    this.bouquet = new Bouquet(this.gerbes, this.paumes, (...lueur) => this.luire(...lueur))
   }
 
   reagir(evenement: Evenement, camera: Camera): void {
     if (evenement.nom === 'retour') {
       this.gerbes.vider()
       this.sillage.oublier()
+      this.cyclone.oublier()
       this.attente.length = this.lueurs.length = 0
       this.crepite = this.lueurDesMains = 0
       this.seconde = null
@@ -82,7 +89,8 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
+    if (['canon', 'cratère'].includes(evenement.genre)) camera.secouer(1.9)
+    else if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
     else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
@@ -109,12 +117,17 @@ export class Explosions {
     if (this.tenue && vue.frappe === null) this.sillage.jeter(vue)
     this.tenue = vue.frappe !== null
     this.sillage.avancer(vue, filee, dt)
+    this.bouquet.avancer(vue, dt)
+    this.cyclone.avancer(vue, dt)
     this.armer(vue, dt)
     this.eclairer(vue, dt)
   }
 
   private eclater(explosion: Explosion, vue: VueDuDeuxieme): void {
     SOUFFLE.set(-explosion.dx, -explosion.dy, -explosion.dz)
+    // D'habitude, elle part de ce qui frappe : la gauche, la droite, ou les deux.
+    const { aGauche, geste } = vue.coup ?? {}
+    const mains = explosion.mains ?? (geste?.deux ? DES_DEUX : [aGauche ? 1 : -1])
     switch (explosion.genre) {
       case 'propulsion':
       case 'relance':
@@ -134,7 +147,7 @@ export class Explosions {
         break
       case 'poing':
         // Au creux de la main qui frappe.
-        this.deSaMain(vue.coup?.aGauche ? 1 : -1, 0.9 * explosion.force)
+        for (const main of mains) this.deSaMain(main, 0.9 * explosion.force)
         break
       case 'fracas':
         this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
@@ -142,7 +155,7 @@ export class Explosions {
         break
       case 'talon':
         // Tout le sol saute en couronne autour d'elle.
-        this.paumes.duPied(vue.coup?.aGauche ? 1 : -1, OU)
+        this.paumes.duPied(aGauche ? 1 : -1, OU)
         this.dansLeSol(vue, 1.2)
         break
       case 'encastre':
@@ -156,14 +169,13 @@ export class Explosions {
         break
       case 'décolle':
         // Sa main libre est collée au sol, ou les deux : elle s'en arrache.
-        this.sousLesMains(vue, vue.coup?.geste.deux ? DES_DEUX : [vue.coup?.aGauche ? -1 : 1], explosion.force)
+        this.sousLesMains(vue, explosion.mains ?? (geste?.deux ? DES_DEUX : [aGauche ? -1 : 1]), explosion.force)
         this.gerbes.jaillir(AU_RAS, OU.setY(vue.y + 0.15), HAUT, 0.95 * explosion.force)
         this.sillage.lancer(TRAINE, explosion.force)
         break
       case 'détone':
         // À bout portant, la paume sur lui : tout part vers le sol, et lui avec. Ou les deux paumes, et il décolle.
-        if (vue.coup?.geste.deux) for (const main of DES_DEUX) this.deSaMain(main, 0.85)
-        else this.deSaMain(vue.coup?.aGauche ? 1 : -1, 1.5 * explosion.force)
+        for (const main of mains) this.deSaMain(main, (mains.length > 1 ? 0.85 : 1.5) * explosion.force)
         break
       case 'esquive':
         // La main du côté qu'elle quitte, ou les deux.
@@ -183,6 +195,13 @@ export class Explosions {
         this.gerbes.jaillir(GRANDE, OU, HAUT, 0.95)
         this.gerbes.frapper(OU, BAS, 1.8, 24)
         this.luire(OU, 13, 1.05, 0.45)
+        break
+      case 'canon':
+        for (const main of mains) this.bouquet.tirer(main, SOUFFLE)
+        this.sillage.lancer(TRAINE, 1)
+        break
+      case 'cratère':
+        if (vue.scene) this.bouquet.creuser(OU.copy(vue.scene.lui as THREE.Vector3), vue.scene.y)
         break
       case 'rebond':
         this.sousLesMains(vue, DES_DEUX)

@@ -6,10 +6,10 @@ in vec2 trait;   // de quel côté du ruban, -1 ou 1, et ce qu'il en reste, de 1
 
 out vec2 vTrait;
 
-const float LARGE = .062;
+uniform float uLarge;
 
 void main() {
   vTrait = trait;
   vec3 cote = normalize(cross(sens, cameraPosition - position_) + vec3(1e-5));
-  gl_Position = projectionMatrix * viewMatrix * vec4(position_ + cote * trait.x * LARGE * trait.y, 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(position_ + cote * trait.x * uLarge * trait.y, 1.);
 }

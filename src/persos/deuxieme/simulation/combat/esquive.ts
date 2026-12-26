@@ -102,6 +102,7 @@ export const esquive: Mouvement = {
       if (choisie.parfaite) {
         attaquant.trompe = true
         vie.gagner(BIEN_JOUE)
+        combat.jauge.gagner(jeu, 'parfaite')
         for (const autre of mannequins) autre.arret = Math.max(autre.arret, autre === attaquant ? PASSE - reste : SOUFFLE)
       }
     }

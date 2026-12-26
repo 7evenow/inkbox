@@ -4,7 +4,7 @@ import { hasard, palier } from '../../../commun/maths'
 import type { Filee } from './filee'
 import { DU_CHAPELET, type Gerbes, PETITE } from './gerbes'
 import type { Paumes } from './paumes'
-import { Trainee } from './trainee'
+import { FIN, type Ruban, Trainee } from './trainee'
 import type { VueDuDeuxieme } from './vue'
 
 /** Là où ses mains la portent sans arrêt, la taille de chacune de leurs explosions, en mètres. */
@@ -24,6 +24,8 @@ const [TRAITS, UN_TOUS_LES, TRES_VITE, DEVANT] = [16, 0.6, [17, 36], 9] as const
 
 /** Ses mains laissent un ruban de lumière entre ces deux vitesses, de rien à sa pleine largeur, en m/s. */
 const EN_RUBAN = [17, 32] as const
+/** Dans un coup de grâce, il est bien plus large, et reste deux fois plus longtemps : toute sa route se dessine d'un coup. */
+const LARGE: Ruban = { large: 0.17, reste: 0.52 }
 const EN_L_AIR = ['propulsion', 'vers un bord', 'arc', 'envol', 'chute', 'super saut', 'vol']
 
 /** Ce que ses mains laissent derrière elle : des explosions de chaque côté de sa route, et des traits qui filent autour. */
@@ -75,9 +77,9 @@ export class Sillage {
   }
 
   /** Lancée, chaque main laisse un ruban de lumière : ses vrilles et ses saltos se dessinent dans l'air. */
-  private filer({ auSol, frappe, mouvement }: VueDuDeuxieme, vite: number, dt: number): void {
-    const force = auSol || frappe !== null || !EN_L_AIR.includes(mouvement) ? 0 : palier(...EN_RUBAN, vite)
-    for (const { cote, trainee } of this.trainees) trainee.avancer(this.paumes.trouver(cote, OU), force, dt)
+  private filer({ auSol, frappe, mouvement, scene }: VueDuDeuxieme, vite: number, dt: number): void {
+    const force = scene ? +scene.rubans : auSol || frappe !== null || !EN_L_AIR.includes(mouvement) ? 0 : palier(...EN_RUBAN, vite)
+    for (const { cote, trainee } of this.trainees) trainee.avancer(this.paumes.trouver(cote, OU), force, dt, scene ? LARGE : FIN)
   }
 
   /** Ses deux mains explosent sans arrêt, chacune à son rythme. */

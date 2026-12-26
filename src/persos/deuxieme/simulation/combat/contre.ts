@@ -89,6 +89,7 @@ function arreterSonCoup(jeu: Jeu, frappe: Frappe, lui: Mannequin): void {
   combat.depuisTouche = 0
   adversaires.menace.reveiller(jeu)
   vie.gagner(BIEN_JOUE)
+  combat.jauge.gagner(jeu, 'contre')
   lui.parer(dx, dz, ARRET, true)
   exploser(jeu, frappe)
   jeu.signaler({ nom: 'contre', coup, aGauche, x: corps.x + dx * loin * ENTRE_EUX, y: corps.y + POITRINE, z: corps.z + dz * loin * ENTRE_EUX, dx, dz })

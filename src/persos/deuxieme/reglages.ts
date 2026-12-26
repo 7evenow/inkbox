@@ -33,6 +33,8 @@ export const FICHES_DU_DEUXIEME = {
       parfaite: fiche('Contre, esquive parfaite : appui en avance', 0.32, [0, 1, 0.02], 's', 'Juste avant le coup, quand les traits autour de sa tête sont jaunes. Plus haut : plus facile.'),
       esquive: fiche('Esquive : distance', 3.2, [1, 8, 0.2], 'm', 'Ctrl, ou rond, près d’un adversaire. Vue au dernier moment, elle va un peu plus loin.'),
       contre: fiche('Contre : temps entre deux', 0.45, [0, 1.5, 0.05], 's', 'Marteler la touche ne contre jamais. À 0 : aucun contre.'),
+      eclair: fiche('Coup de grâce : éclair', 100, [0, 100, 5], '%', 'L’image claque en noir et blanc quand elle l’achève. À 0 : jamais.'),
+      finisher: fiche('Coup de grâce : coups pour remplir la mèche', 24, [0, 100, 1], '', 'Les contres, les esquives au dernier moment et ceux qu’elle achève comptent aussi. À 0 : jamais.'),
     },
   },
   charge: {

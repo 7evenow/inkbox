@@ -1,11 +1,11 @@
-// Ce que ses explosions jettent : des étoiles à quatre branches, des éclats, et des anneaux. Le jeu n'en écrit que la naissance.
+// Ce que ses explosions jettent : des étoiles à quatre branches, des éclats, des anneaux, et des lances de lumière. Le jeu n'en écrit que la naissance.
 
 in vec2 coin;
 in vec3 depart;
-in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle
+in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle ; d'une lance, jusqu'où va sa pointe
 in vec3 elan;     // de combien elle l'accompagne, en m/s
-in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche, son hasard
-in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau
+in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche ou la demi-largeur d'une lance, son hasard
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance
 
 uniform float uTemps;
 
@@ -34,6 +34,14 @@ void main() {
   float loin = length(oeil), taille = vie.z;
   // Tout près de la caméra, elle s'efface : elle ne bouche jamais la vue.
   float pres = smoothstep(.8, 1. + 1.6 * min(taille, 2.), loin);
+  if (allure.w > 1.5) {
+    // Une branche d'étoile, démesurée : elle jaillit d'un trait le long du souffle, puis sa queue rattrape sa pointe.
+    vLa = vec2(coin.x * .5 + .5, coin.y * 1.35);
+    vec3 cote = normalize(cross(jet, oeil) + vec3(1e-5));
+    la += jet * mix(.85 * part * part, 1. - pow(reste, 5.), vLa.x) + cote * vLa.y * taille * pres;
+    gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
+    return;
+  }
   if (allure.w > .5) {
     vEpais = smoothstep(1., 7., loin);
     vLa = coin;

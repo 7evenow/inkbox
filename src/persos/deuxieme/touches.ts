@@ -9,6 +9,7 @@ const PIEDS = 'Pieds et genoux, à mélanger avec les poings comme tu veux. Sur 
 const LANCEE = 'En tombant, depuis un mur, en glissade ou en pleine charge, son élan lui donne à chaque fois un autre coup, que rien n’arrête'
 const GARDER = 'Gardé : elle rentre la tête, et avance encore sous les coups. Pressé pile quand les traits autour de la tête de l’adversaire sont jaunes : elle arrête son coup et l’envoie valser, même en plein enchaînement. S’ils sont rouges, rien ne l’arrête. Marteler ne marche pas'
 const ESQUIVER = 'Glisser, ou lâcher prise. En combat : une explosion la jette là où tu pousses, même en plein enchaînement, et vers l’adversaire elle passe dans son dos. Quand les traits autour de sa tête sont jaunes, il frappe dans l’explosion et en reste sonné'
+const FINIR = 'Quand la mèche est au bout : un coup de grâce, des poings ou des pieds selon ton dernier coup. Frapper, contrer et esquiver au dernier moment la font brûler'
 const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et le rattrape même au vol. Un coup demandé en route part en arrivant'
 
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
@@ -19,6 +20,7 @@ export const TOUCHES: readonly Touche[] = [
   { aide: { clavier: ['Un coup, lancée', LANCEE], manette: ['[X][□] ou [Y][△], lancée', LANCEE] } },
   { action: 'contre', clavier: ['KeyX'], souris: 1, manette: [4], aide: { clavier: ['[X] ou clic molette', GARDER], manette: ['[LB][L1]', GARDER] } },
   { action: 'glisse', aide: { clavier: ['[Ctrl] ou [C]', ESQUIVER], manette: ['[B][○]', ESQUIVER] } },
+  { action: 'finisher', clavier: ['KeyG'], ensemble: ['pieds', 'glisse'], aide: { clavier: ['[G]', FINIR], manette: ['[Y] + [B] ou [△] + [○]', FINIR] } },
   {
     action: 'propulsion',
     clavier: ['KeyE'],

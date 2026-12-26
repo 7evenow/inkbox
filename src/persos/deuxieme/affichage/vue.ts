@@ -4,10 +4,33 @@ import { SONNEE } from '../simulation/combat/encaisser'
 import type { Coup } from '../simulation/combat/coups'
 import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
+import { lesMains, sonMoment } from '../simulation/combat/partition'
+import type { Scene } from '../simulation/combat/scene'
 import type { Jeu } from '../simulation/jeu'
 
 /** Elle garde les poings levés ce temps-là après un coup, en secondes, et tant qu'on lui en veut. */
 const EN_GARDE = 2.2
+
+/** Ce que l'image montre d'un coup de grâce. */
+interface SceneAVoir {
+  /** Son horloge, en secondes, et le sol où il a commencé. */
+  readonly temps: number
+  readonly y: number
+  readonly lui: Readonly<Record<'x' | 'y' | 'z', number>>
+  /** Tout revient dans ces mains-là, 1 la gauche et -1 la droite : à quel point, de 0 à 1. */
+  readonly amasse: number
+  readonly mains: readonly number[]
+  /** Ses mains laissent un ruban de lumière. */
+  readonly rubans: boolean
+  /** Elle plonge en vrille : où elle en est, de 0 à 1. */
+  readonly vrille: number
+  readonly miroir: boolean
+}
+
+function aVoir({ temps, y, lui, miroir, partition: { amasse, rubans, vrille } }: Scene): SceneAVoir {
+  const entre = ([de, a]: readonly [number, number]): number => (temps >= de && temps < a ? (temps - de) / (a - de) : 0)
+  return { temps, y, lui, amasse: amasse ? entre([amasse.de, amasse.a]) : 0, mains: lesMains(amasse?.mains, miroir), rubans: rubans !== undefined && entre(rubans) > 0, vrille: vrille ? entre(vrille) : 0, miroir }
+}
 
 /** Ce que l'image montre d'elle, en plus de ce qu'elle montre de tous. */
 export class VueDuDeuxieme extends Vue {
@@ -40,6 +63,10 @@ export class VueDuDeuxieme extends Vue {
   boosts = 0
   /** Le coup qu'elle donne, de quel côté, où en est son geste, de 0 à 1, et où est celui qu'il vise. Null : aucun. */
   coup: { readonly geste: Coup; readonly aGauche: boolean; readonly place: number; readonly touche: boolean; readonly lui: Readonly<Record<'x' | 'z', number>> | null } | null = null
+  /** Son coup de grâce. Son geste est dans `coup`. Null : aucun. */
+  scene: SceneAVoir | null = null
+  /** Celui qu'elle finit, ou vient de finir : son rang parmi les mannequins. -1 : personne. */
+  victime = -1
   /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
   bond: { readonly place: number; readonly aGauche: boolean } | null = null
   sonnee: number | null = null
@@ -70,7 +97,11 @@ export class VueDuDeuxieme extends Vue {
     this.boosts = pouvoirs.boosts
     this.portee = pouvoirs.portee
     const { combat, bond } = pouvoirs
-    this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
+    const { jauge: { scene } } = combat
+    this.scene = scene && aVoir(scene)
+    if (scene) this.victime = jeu.adversaires.mannequins.indexOf(scene.lui)
+    if (scene) this.coup = { geste: scene.geste, aGauche: scene.miroir, place: sonMoment(scene.partition, scene.temps < 0 ? -scene.partition.arrive * (scene.temps / -scene.elan) : scene.temps), touche: scene.temps >= 0, lui: scene.lui }
+    else this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
     this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
     this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
     const { garde, esquive } = combat
