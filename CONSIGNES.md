@@ -33,6 +33,14 @@ Pour chaque relais (proposé) :
 - **Envisagé par Théo pour plus tard** (26 décembre, 6 h 30, pas encore décidé) : « une très grande ville, une histoire, des cinématiques, plusieurs personnages », étalés sur quelques semaines. Le poids le permet : tout le jeu fait 3,5 Mo compressé, dont 1,9 Mo pour le premier perso. Des cinématiques jouées par le jeu, comme les finishers, pas en vidéo. Avec beaucoup de persos, ne plus tous les charger dès l'accueil (dernière ligne de `principal.ts`). Pour que ça reste fluide : le plan plus bas.
 - **Pas de version mobile pour l'instant** (25 décembre, 12 h 47) : « on perd du temps à faire la version mobile à chaque fois ». Une fois le jeu terminé, il décidera si elle est utile. Les boutons tactiles restent comme ils sont : ne plus en ajouter, ni les placer, ni les vérifier. On pense manette, clavier et souris.
 
+## La ville qu'il veut (26 décembre, 6 h 43)
+
+- **Une seule très grande ville découpée en quartiers à récupérer**, « un peu comme dans les jeux Spider-Man, Infamous, Prototype ». La même heure partout : pas de moment de la journée propre à chaque quartier (refusé).
+- **La ville qui se recolore quand on la reprend : écartée.** Celui qui manipule l'encre ne sera « qu'un perso parmi d'autres », et le nom du jeu changera sans doute. Ne plus bâtir le jeu autour de l'encre. La phrase de la ligne directrice, plus haut, date d'avant.
+- **Le style graphique reste** : « top, qui me plaît beaucoup ». Mais la salle d'essai, blanche et orange, n'est pas assez poussée pour une ville : elle serait « visuellement ennuyeuse ».
+- Ce qui compte pour lui : une ville belle et dynamique, « beaucoup par sa lumière », ses ambiances, ses bâtiments, et de la vie : des PNJ qui ne sont pas que des méchants, des voitures, des interactions au hasard.
+- Proposé, **en attente de sa réponse** : un seul carrefour pour commencer, les bâtiments et le cycle jour et nuit, puis les passants et les voitures, puis un premier événement.
+
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 
 > « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »
