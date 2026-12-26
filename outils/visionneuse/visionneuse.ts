@@ -1,9 +1,9 @@
 import './visionneuse.css'
 import * as THREE from 'three'
-import { borner } from '../../src/commun/maths'
 import { Perso, type Qui } from '../../src/affichage/perso'
 import { Rendu } from '../../src/affichage/rendu'
-import { Souplesse } from '../../src/affichage/souplesse'
+import { borner } from '../../src/commun/maths'
+import { Souplesse } from '../../src/persos/deuxieme/affichage/souplesse'
 import { reglagesDeDepart } from '../../src/reglages'
 import type { Ville } from '../../src/ville/elements'
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { Rebond } from '../src/affichage/rebond'
+import { Rebond } from '../src/persos/premier/affichage/rebond'
 
 test('la masse d’encre rebondit sans à-coup, et touche à chaque tour', () => {
   const rebond = new Rebond()
