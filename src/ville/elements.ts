@@ -15,6 +15,20 @@ export type Matiere =
   | 'encre'
   | 'immeuble'
   | 'grillage'
+  | 'brique'
+  | 'briqueSombre'
+  | 'crepi'
+  | 'verre'
+  | 'vitrine'
+  | 'asphalte'
+  | 'trottoir'
+  | 'metal'
+  | 'neonRose'
+  | 'neonCyan'
+  | 'neonJaune'
+  | 'neonVert'
+  | 'neonRouge'
+  | 'neonBlanc'
 
 interface Commun {
   /** Centre de la base. */
@@ -108,16 +122,41 @@ export interface Reprise extends Place {
   fond?: number
 }
 
+/** Une lumière de la nuit : une enseigne, un lampadaire. */
+export interface Lampe {
+  x: number
+  y: number
+  z: number
+  /** Sa couleur est celle de cette matière. */
+  matiere: Matiere
+  /** 1 : une enseigne ordinaire. */
+  force: number
+  /** Jusqu'où elle éclaire, en mètres. */
+  portee: number
+  /** Vers où elle éclaire, et de combien elle est tournée vers le bas, en degrés. */
+  cap: number
+  penche: number
+}
+
+/** Un rectangle vu d'en haut. */
+export interface Zone {
+  x: readonly [de: number, a: number]
+  z: readonly [de: number, a: number]
+}
+
 export interface Ville {
   nom: string
   elements: Element[]
   peintures: Peinture[]
   depart: Place
   reprises?: Reprise[]
-  /** Le retour au départ le ramène ici s'il est au-delà de ce z. */
-  departs?: (Place & { audela: number })[]
+  /** Le retour au départ le ramène ici s'il est dans cette zone. */
+  departs?: (Place & { zone: Zone })[]
   /** Là où l'attendent des mannequins d'encre pour s'entraîner. */
   mannequins?: Mannequin[]
+  /** Quand il y entre, la nuit tombe et il pleut. */
+  nuit?: Zone
+  lampes?: Lampe[]
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
   /** La hauteur où la rue commence à se perdre dans la brume. */

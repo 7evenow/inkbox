@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
 import type { Matiere, Peinture } from '../ville/elements'
-import { numeroDeMatiere } from './palette'
+import { estUnNeon, numeroDeMatiere } from './palette'
 import { type Case, type CoucheDeFresque, Planche, TAILLE_FRESQUE } from './planche'
 
 /** Les couches de la fresque, du fond vers l'avant. Celles sans matière prennent celle de la peinture. */
@@ -16,6 +16,9 @@ const COUCHES_FRESQUE: readonly { couche: CoucheDeFresque; matiere?: Matiere }[]
 
 /** Hauteur de la peinture au-dessus de sa surface, pour ne pas s'y mélanger. */
 const EPAISSEUR = 0.006
+
+/** Un mot en néon se dessine à part : il doit continuer de briller la nuit. */
+export const enNeon = ({ matiere }: Peinture): boolean => estUnNeon(matiere)
 
 /** Tous les textes et dessins peints dans la ville, en un seul objet et une seule image. */
 export function construirePeintures(peintures: readonly Peinture[]): { forme: THREE.BufferGeometry; image: THREE.Texture } {

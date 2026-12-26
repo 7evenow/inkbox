@@ -10,6 +10,9 @@ const JAUNE: Couleur = [255, 204, 84]
 /** La teinte de l'air : l'horizon, et les immeubles qui s'y fondent. */
 export const AIR: Couleur = [214, 233, 244]
 
+/** Un néon brille pareil au soleil et à l'ombre. */
+const seul = (couleur: Couleur) => ({ clair: couleur, ombre: couleur })
+
 /** Chaque matière a deux tons nets : au soleil, et à l'ombre. */
 export const TONS: Record<Matiere, { clair: Couleur; ombre: Couleur }> = {
   sol: { clair: [222, 217, 230], ombre: [160, 150, 208] },
@@ -21,9 +24,27 @@ export const TONS: Record<Matiere, { clair: Couleur; ombre: Couleur }> = {
   encre: { clair: [52, 46, 68], ombre: [28, 24, 38] },
   immeuble: { clair: [246, 244, 243], ombre: [196, 189, 232] },
   grillage: { clair: [70, 62, 104], ombre: [70, 62, 104] },
+  brique: { clair: [226, 112, 84], ombre: [150, 62, 86] },
+  briqueSombre: { clair: [150, 92, 128], ombre: [92, 56, 104] },
+  crepi: { clair: [244, 208, 150], ombre: [190, 138, 148] },
+  verre: { clair: [112, 176, 200], ombre: [66, 100, 156] },
+  vitrine: { clair: [150, 196, 214], ombre: [96, 118, 170] },
+  asphalte: { clair: [112, 106, 130], ombre: [72, 66, 98] },
+  trottoir: { clair: [190, 184, 200], ombre: [134, 124, 170] },
+  metal: { clair: [74, 92, 108], ombre: [42, 48, 74] },
+  neonRose: seul([255, 62, 150]),
+  neonCyan: seul([60, 226, 255]),
+  neonJaune: seul([255, 196, 70]),
+  neonVert: seul([96, 255, 150]),
+  neonRouge: seul([255, 70, 60]),
+  neonBlanc: seul([255, 226, 180]),
 }
 
 export const MATIERES = Object.keys(TONS) as Matiere[]
+
+export const estUnNeon = (matiere: Matiere): boolean => matiere.startsWith('neon')
+/** Les murs percés de fenêtres. */
+export const aDesFenetres = (matiere: Matiere): boolean => ['immeuble', 'brique', 'briqueSombre', 'crepi', 'verre'].includes(matiere)
 
 export const numeroDeMatiere = (matiere: Matiere): number => MATIERES.indexOf(matiere)
 

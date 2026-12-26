@@ -237,7 +237,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Remet le perso au départ, ou à celui du terrain où il est. */
   revenir(): void {
-    this.reprise = this.ville.departs?.find(({ audela }) => this.corps.z > audela) ?? this.ville.depart
+    this.reprise = this.ville.departs?.find(({ zone: { x, z } }) => this.corps.x > x[0] && this.corps.x < x[1] && this.corps.z > z[0] && this.corps.z < z[1]) ?? this.ville.depart
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
     this.poser(this.reprise)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { MATIERES, numeroDeMatiere } from './palette'
+import { estUnNeon, MATIERES, numeroDeMatiere } from './palette'
 
 /** Une couleur écrite dans le code est exactement celle qu'on voit : aucune conversion. */
 THREE.ColorManagement.enabled = false
@@ -24,6 +24,15 @@ export function materiau(
       MATIERES: MATIERES.length,
       SOL: numeroDeMatiere('sol'),
       IMMEUBLE: numeroDeMatiere('immeuble'),
+      BRIQUE: numeroDeMatiere('brique'),
+      BRIQUE_SOMBRE: numeroDeMatiere('briqueSombre'),
+      CREPI: numeroDeMatiere('crepi'),
+      VERRE: numeroDeMatiere('verre'),
+      VITRINE: numeroDeMatiere('vitrine'),
+      ASPHALTE: numeroDeMatiere('asphalte'),
+      TROTTOIR: numeroDeMatiere('trottoir'),
+      // Les néons ferment la liste des matières.
+      NEONS: MATIERES.findIndex(estUnNeon),
     },
     ...options,
   })

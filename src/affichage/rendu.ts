@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Ville } from '../ville/elements'
+import { Ambiance } from './ambiance'
 import { construireDecor, construireGrillage } from './decor'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
@@ -13,14 +14,18 @@ import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
 import ECLAIR from './nuanceurs/eclair.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
+import HASARD from './nuanceurs/hasard.glsl?raw'
+import LAMPES from './nuanceurs/lampes.glsl?raw'
 import LISSAGE from './nuanceurs/lissage.frag.glsl?raw'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
+import MOUILLE from './nuanceurs/mouille.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
 import PEINTURE_SOMMETS from './nuanceurs/peinture.vert.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
+import { DEFINES_DE_NUIT, Nuit } from './nuit'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
-import { construirePeintures } from './peintures'
+import { construirePeintures, enNeon } from './peintures'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
 const HAUTEUR_DE_REFERENCE = 1080
@@ -53,6 +58,7 @@ export interface Sujet {
 /**
  * Dessine l'image en quatre temps : les données du trait (direction et numéro de chaque pièce),
  * les aplats de couleur, l'encre posée par-dessus, et un dernier lissage des bords.
+ * La nuit, les lampes éclairent les aplats avant que l'encre s'y pose.
  */
 export class Rendu {
   private readonly webgl: THREE.WebGLRenderer
@@ -79,6 +85,7 @@ export class Rendu {
   private readonly milieu = new THREE.Vector3()
   private readonly soleil = new THREE.Vector3()
   private readonly versMonde = new THREE.Matrix4()
+  private readonly versEcran = new THREE.Matrix4()
   /** Taille d'un pixel, en part de l'image. */
   private readonly pixel = new THREE.Vector2()
 
@@ -89,6 +96,12 @@ export class Rendu {
   private readonly trait: THREE.ShaderMaterial
   private readonly lissage: THREE.ShaderMaterial
   private readonly ciel: THREE.ShaderMaterial
+  private readonly ambiance: Ambiance
+  /** Sans lampe dans la ville, il fait toujours jour. */
+  private readonly nuit: Nuit | null
+  private readonly traitDeNuit: THREE.ShaderMaterial | null
+  private readonly feuilleDuTrait: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+  private tempsVu = 0
 
   constructor(
     toile: HTMLCanvasElement,
@@ -99,14 +112,19 @@ export class Rendu {
     this.webgl.autoClear = false
     this.webgl.setClearColor(0, 0)
     // Un téléphone peut vider la carte graphique : les ombres fixes sont alors à refaire.
-    toile.addEventListener('webglcontextrestored', () => this.soleil.set(0, 0, 0))
+    toile.addEventListener('webglcontextrestored', () => {
+      this.soleil.set(0, 0, 0)
+      this.nuit?.oublier()
+    })
     this.milieu.set(ville.depart.x, 0, ville.depart.z)
 
     const legere = precision === 'legere'
     this.ombreDecor = new CarteOmbre(legere ? 2048 : 4096, OMBRES_NETTES, 130)
     this.ombreLoin = new CarteOmbre(legere ? 1024 : 2048, 250, 400)
 
+    this.ambiance = new Ambiance(ville.nuit)
     this.lumiere = {
+      uNuit: { value: 0 },
       uSoleil: { value: this.soleil },
       uTrame: { value: 1 },
       uPoints: { value: 8 },
@@ -122,6 +140,7 @@ export class Rendu {
     this.ajouterLeDecor(ville, air)
 
     this.ciel = materiau(PLEIN_ECRAN, [LUMIERE, CIEL], { ...this.lumiere, ...air, uVersMonde: { value: this.versMonde }, uTemps: { value: 0 } }, { depthWrite: false })
+    Object.assign(this.ciel.defines, DEFINES_DE_NUIT)
     const ciel = new THREE.Mesh(pleinEcran(), this.ciel)
     ciel.frustumCulled = false
     ciel.renderOrder = ORDRE.ciel
@@ -130,7 +149,7 @@ export class Rendu {
     const pixel = { uPixel: { value: this.pixel } }
     this.trait = materiau(
       PLEIN_ECRAN,
-      [ECLAIR, COMPOSITION],
+      [HASARD, ECLAIR, COMPOSITION],
       {
         ...pixel,
         ...air,
@@ -149,12 +168,34 @@ export class Rendu {
       },
       A_PLAT,
     )
+    const { uEncre, uProfondeur, uPlans, uVersMonde } = this.trait.uniforms as Record<'uEncre' | 'uProfondeur' | 'uPlans' | 'uVersMonde', THREE.IUniform>
+    this.nuit = ville.lampes?.length ? new Nuit(ville.lampes, { uCouleur: { value: this.couleur.texture }, uEncre, uProfondeur, uPlans, uVersMonde }) : null
+    this.traitDeNuit = this.nuit && materiau(
+      PLEIN_ECRAN,
+      [HASARD, LAMPES, ECLAIR, COMPOSITION.replace('//MOUILLE', MOUILLE)],
+      {
+        ...this.trait.uniforms,
+        ...this.nuit.partages,
+        uCouleur: { value: this.nuit.eclairee.texture },
+        uLueur: { value: this.nuit.eclats[0] },
+        uLueurLarge: { value: this.nuit.eclats[1] },
+        uVersEcran: { value: this.versEcran },
+        uTemps: { value: 0 },
+        uReflets: { value: 1 },
+        uPluie: { value: 1 },
+      },
+      A_PLAT,
+    )
+    if (this.nuit && this.traitDeNuit) Object.assign(this.traitDeNuit.defines, this.nuit.defines)
     this.lissage = materiau(PLEIN_ECRAN, LISSAGE, { ...pixel, uImage: { value: this.dessin.texture } }, A_PLAT)
-    for (const [scene, matiere] of [[this.sceneTrait, this.trait], [this.sceneFinale, this.lissage]] as const) {
-      const feuille = new THREE.Mesh(pleinEcran(), matiere)
-      feuille.frustumCulled = false
-      scene.add(feuille)
+    const feuille = (scene: THREE.Scene, matiere: THREE.Material) => {
+      const objet = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(pleinEcran(), matiere)
+      objet.frustumCulled = false
+      scene.add(objet)
+      return objet
     }
+    this.feuilleDuTrait = feuille(this.sceneTrait, this.trait)
+    feuille(this.sceneFinale, this.lissage)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -163,6 +204,7 @@ export class Rendu {
     this.webgl.setSize(largeur, hauteur, false)
     const { x, y } = this.webgl.getDrawingBufferSize(new THREE.Vector2())
     for (const cible of [this.couleur, this.encre, this.dessin]) cible.setSize(x, y)
+    this.nuit?.redimensionner(x, y)
     this.pixel.set(1 / x, 1 / y)
   }
 
@@ -200,6 +242,11 @@ export class Rendu {
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 
+    this.ambiance.avancer(place, reglages, Math.max(0, temps - this.tempsVu))
+    this.tempsVu = temps
+    const nuit = this.nuit ? this.ambiance.nuit : 0
+    lumiere.uNuit!.value = nuit
+
     this.eclairer(dessin.soleil, dessin.hauteurSoleil, place)
     this.ombrePerso.couvrir(entoure ? ENTOURE : SEUL)
     this.ombrePerso.rendre(webgl, this.scenePerso, CENTRE_PERSO.copy(place).setY(place.y + 0.85), this.soleil)
@@ -212,11 +259,26 @@ export class Rendu {
     webgl.clear()
     webgl.render(this.scene, oeil)
 
+    this.feuilleDuTrait.material = this.trait
+    if (nuit > 0) this.tomber(nuit, oeil, place, reglages, temps)
+
     webgl.setRenderTarget(this.dessin)
     webgl.render(this.sceneTrait, this.sansCamera)
 
     webgl.setRenderTarget(null)
     webgl.render(this.sceneFinale, this.sansCamera)
+  }
+
+  /** La nuit : les lampes éclairent l'image, et la composition y ajoute la pluie et les reflets. */
+  private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number): void {
+    const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
+    lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
+    lampes.dessiner(this.webgl, { decor: this.sceneDecor, vivants: this.scenePerso }, place, reglages, nuit)
+    this.versEcran.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
+    trait.uniforms.uTemps!.value = temps
+    trait.uniforms.uReflets!.value = reglages.ambiance.reflets
+    trait.uniforms.uPluie!.value = reglages.ambiance.pluie
+    this.feuilleDuTrait.material = trait
   }
 
   /** Le décor ne bouge pas : son ombre n'est recalculée que si le soleil change de place, ou s'il s'en va plus loin. */
@@ -251,15 +313,21 @@ export class Rendu {
     poser(this.sceneEncre, this.decor.encre)
     poser(this.sceneDecor, materiau(DECOR_SOMMETS, RIEN, {}, OPTIONS_OMBRE))
 
-    const { forme: formePeintures, image } = construirePeintures(ville.peintures)
-    const peintures = new THREE.Mesh(
-      formePeintures,
-      materiau(PEINTURE_SOMMETS, [LUMIERE, PEINTURE], { ...this.lumiere, ...tons, uPlanche: { value: image } }, { ...TRANSPARENT, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }),
-    )
-    peintures.renderOrder = ORDRE.peinture
+    const peindre = (peintures: Ville['peintures'], options: THREE.ShaderMaterialParameters = {}): THREE.Mesh => {
+      const { forme: formePeintures, image } = construirePeintures(peintures)
+      return new THREE.Mesh(
+        formePeintures,
+        materiau(PEINTURE_SOMMETS, [LUMIERE, PEINTURE], { ...this.lumiere, ...tons, uPlanche: { value: image } }, { ...TRANSPARENT, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, ...options }),
+      )
+    }
+    const peintures = [peindre(ville.peintures.filter((peinture) => !enNeon(peinture)))]
+    const mots = ville.peintures.filter(enNeon)
+    // Un mot en néon garde l'alpha au plus bas : c'est ce qui le fait briller la nuit.
+    if (mots.length) peintures.push(peindre(mots, { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }))
+    for (const objet of peintures) objet.renderOrder = ORDRE.peinture
     const grillage = new THREE.Mesh(construireGrillage(ville), materiau(DECOR_SOMMETS, GRILLAGE, tons, { ...TRANSPARENT, side: THREE.DoubleSide }))
     grillage.renderOrder = ORDRE.grillage
-    for (const objet of [peintures, grillage]) {
+    for (const objet of [...peintures, grillage]) {
       objet.frustumCulled = false
       this.scene.add(objet)
     }

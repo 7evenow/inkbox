@@ -1,6 +1,7 @@
 // Soleil, ombres portées et trame de manga : partagé par tout ce qui est dessiné.
 
 uniform vec3 uSoleil;                 // direction du soleil
+uniform float uNuit;                  // de 0, le jour, à 1, la nuit
 uniform float uTrame;                 // force de la trame
 uniform float uPoints;                // écart entre deux points de trame, en pixels
 uniform mat4 uVersDecor;              // de la ville à chaque carte d'ombre
