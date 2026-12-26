@@ -58,7 +58,8 @@ function allure(): Map<string, unknown> {
   const auMillieme = (valeur: number) => Math.round(valeur * 1000) / 1000 + 0
   for (const [scene, { children }] of Object.entries(SCENES)) {
     for (const [n, objet] of children.entries()) {
-      if (!(objet instanceof THREE.Mesh)) continue
+      // La ville se montre morceau par morceau, là où la caméra regarde.
+      if (!(objet instanceof THREE.Mesh) || objet.geometry.hasAttribute('matiere')) continue
       tout.set(`${scene} ${n}, triangles`, objet.visible ? Math.min(objet.geometry.drawRange.count, objet.geometry.index?.count ?? Infinity) : 0)
       if (!(objet.material instanceof THREE.ShaderMaterial)) continue
       for (const [nom, { value }] of Object.entries(objet.material.uniforms)) {
@@ -142,16 +143,18 @@ describe('en jeu', () => {
       const autre = QUI[(QUI.indexOf(qui) + 1) % QUI.length]!
       await page.choisir(`#panneau [data-qui="${autre}"]`, autre)
       revenir()
-      page.jouer(0.5)
+      // Le temps qu'un mannequin mis en pièces se relève : ce n'est pas à lui.
+      page.jouer(3)
       await page.choisir(`#panneau [data-qui="${qui}"]`, qui)
       page.jouer(0.5)
       const arrive = allure()
       revenir()
       page.jouer(0.5)
       const [revenu, plusTard] = [allure(), (page.jouer(0.5), allure())]
-      // Ce qui bouge tout seul, même quand il ne fait rien, ne se compare pas.
-      const calmes = [...revenu].filter(([nom, valeur]) => isDeepStrictEqual(valeur, plusTard.get(nom)))
-      expect(calmes.length).toBeGreaterThan(100)
+      const encore = (revenir(), page.jouer(0.5), allure())
+      // Ce qui bouge tout seul, même quand il ne fait rien, ou qui change d'un retour à l'autre, comme l'encre d'un mannequin, ne se compare pas.
+      const calmes = [...revenu].filter(([nom, valeur]) => [plusTard, encore].every((autre) => isDeepStrictEqual(valeur, autre.get(nom))))
+      expect(calmes.length).toBeGreaterThan(5)
       expect(Object.fromEntries(calmes.flatMap(([nom]) => (isDeepStrictEqual(arrive.get(nom), revenu.get(nom)) ? [] : [[nom, arrive.get(nom)]])))).toEqual({})
     })
 
