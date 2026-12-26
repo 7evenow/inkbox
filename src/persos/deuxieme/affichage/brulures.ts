@@ -5,7 +5,7 @@ import { hasard } from '../../../commun/maths'
 import type { Impact, Terrain } from '../../../simulation/terrain'
 import COULEURS from './nuanceurs/brulure.frag.glsl?raw'
 import SOMMETS from './nuanceurs/brulure.vert.glsl?raw'
-import { Volee } from './volee'
+import { SANS_TRAIT, Volee } from './volee'
 
 /** Autant restent à la fois. */
 const PLACES = 48
@@ -13,8 +13,6 @@ const PLACES = 48
 const CHAMPS = { centre: 3, face: 3, droite: 3, bornes: 4, vie: 4 } as const
 /** Presque à plat, c'est un sol. En dessous de ça, c'est un mur. */
 const [A_PLAT, DROIT] = [0.7, 0.1]
-/** Une marque n'a pas de contour. */
-const RIEN = 'out vec4 couleur; void main() { couleur = vec4(0.); discard; }'
 
 /** Là où elle explose, la ville garde la marque : une étoile noire, des fissures qui rougeoient, puis plus rien. */
 export class Brulures {
@@ -26,7 +24,7 @@ export class Brulures {
     private readonly terrain: Terrain,
   ) {
     const carre = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setIndex([0, 1, 2, 0, 2, 3])
-    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [HASARD, COULEURS], encre: [RIEN] }, {}, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [HASARD, COULEURS], encre: [SANS_TRAIT] }, {}, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
   }
 
   vider(): void {

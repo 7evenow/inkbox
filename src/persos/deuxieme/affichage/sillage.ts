@@ -111,7 +111,7 @@ export class Sillage {
       const loin = this.entre(1.8, 4.6)
       OU.set(vue.x, vue.y + 1.1, vue.z).addScaledVector(COTE, Math.cos(angle) * loin).addScaledVector(TRAVERS, Math.sin(angle) * loin)
       OU.addScaledVector(route, devant + this.entre(0, 7))
-      this.gerbes.eclats.naitre('rayon', OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.022, 0.045))
+      this.gerbes.rayons.naitre(OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.022, 0.045))
     }
   }
 

@@ -7,7 +7,7 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
-import { Bras, PREVU } from './bras'
+import { Bras, mainsQuiPoussent, PREVU } from './bras'
 import { CorpsSouple } from './corps-souple'
 import { type Figure, FUSEE, jetee, LES_FIGURES, rebond, relance } from './figures'
 import { Filee } from './filee'
@@ -39,6 +39,8 @@ const [DEVANT_ELLE, DE_COTE] = [0.46, 0.2]
 const [CLAQUE, ENCHAINE] = [0.05, 0.13]
 /** En charge, elle passe d'une pose à l'autre en ce temps-là, en secondes. Et une explosion plus forte que les autres la secoue de tant, en m/s. */
 const [GLISSE, SECOUE] = [0.22, 7]
+/** Une main la fait rouler tout autour de sa route en ce temps-là, au plus. Elle a fini un peu avant le bord, et ne commence pas s'il lui en faut moins que ça. En secondes. */
+const [TOUT_LE_TOUR, AVANT_LE_BORD, ASSEZ_DE_TEMPS] = [0.6, 0.05, 0.3]
 /** Un peu avant le sol, elle laisse son geste pour tendre les jambes. S'il est plus proche que ce second temps-là, elle ne plane pas : elle se reçoit tout de suite. En secondes. */
 const [VA_TOUCHER, TOUT_PRES] = [0.12, 0.55]
 /** Sa figure finie, elle plane sur son élan, puis retombe dès qu'elle descend plus vite que ça, en m/s. */
@@ -149,7 +151,7 @@ export class GestesDuDeuxieme extends Gestes {
       else {
         const tourne = angleCourt(vue.cap - this.capAvant - this.pivot)
         this.droite = !this.droite
-        this.prendre(genre === 'relance' ? relance(tour, this.droite) : jetee(vue.relance === null ? (vue.duree ?? 1) : 1, tourne, this.droite))
+        this.prendre(genre === 'relance' ? relance(tour, this.droite) : jetee(vue.duree ?? 1, tourne, this.droite, vue.relance !== null))
         if (this.geste!.figure.nom.startsWith('Volte')) this.dosAuVol = -tourne
       }
     } else if (genre === 'rebond') {
@@ -158,9 +160,18 @@ export class GestesDuDeuxieme extends Gestes {
     } else if (genre === 'départ' || genre === 'appui') {
       this.filee.lancer()
       this.animations.couper(CLAQUE)
-    } else if (genre === 'main') this.bras.pousser({ x: dx, y: dy, z: dz }, vue.cap)
+    } else if (genre === 'main') this.pousserDUneMain(dx, dy, dz, vue)
     else if (genre === 'frein') this.animations.couper(CLAQUE)
     else this.souple.pousser(dx * force * SECOUE, dy * force * SECOUE, dz * force * SECOUE)
+  }
+
+  /** Une seule main la pousse : son corps part de l'autre côté. S'il en a le temps, il se laisse emporter et fait tout le tour. */
+  private pousserDUneMain(x: number, y: number, z: number, vue: VueDuDeuxieme): void {
+    this.bras.pousser({ x, y, z }, vue.cap)
+    const temps = vue.reste === null ? TOUT_LE_TOUR : Math.min(TOUT_LE_TOUR, vue.reste - AVANT_LE_BORD)
+    const [main, autre] = mainsQuiPoussent(x, z, vue.cap)
+    const deja = this.geste !== null && /^(Renversee|Relancee|Volte)/.test(this.geste.figure.nom)
+    if (autre === undefined && !deja && temps > ASSEZ_DE_TEMPS && vue.retombeDans > temps) this.assiette.emporter(main === -1 ? 1 : -1, temps)
   }
 
   private prendre(figure: Figure, place = 0, fondu = CLAQUE, prepare = false): void {
@@ -255,10 +266,7 @@ export class GestesDuDeuxieme extends Gestes {
   /** Une autre explosion l'attend au bout de son vol : elle se ramasse autour de la main qui la poussera. */
   private sePreparer({ mouvement, relance: tourne, reste }: VueDuDeuxieme): void {
     if (mouvement !== 'vers un bord' || tourne === null || reste === null || reste > SE_PREPARE || this.geste?.prepare) return
-    if (this.geste && this.geste.place >= FRAPPEE) {
-      this.droite = !this.droite
-      this.prendre(relance(tourne, this.droite), 0, ENCHAINE, true)
-    }
+    if (this.geste && this.geste.place >= FRAPPEE) this.prendre(relance(tourne, this.droite), 0, ENCHAINE, true)
   }
 
   /** Où elle en est de son geste. */

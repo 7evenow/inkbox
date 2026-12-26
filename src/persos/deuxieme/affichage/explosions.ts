@@ -40,7 +40,7 @@ interface Lueur {
   duree: number
 }
 
-/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Ça claque et c'est fini : ni flamme, ni fumée. */
+/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la lumière : ni flamme, ni fumée, ni nuage. */
 export class Explosions {
   private readonly gerbes: Gerbes
   private readonly paumes: Paumes
@@ -209,14 +209,14 @@ export class Explosions {
     ELAN.set(vue.vx, vue.vy, vue.vz)
     for (const main of [1, -1]) {
       this.paumes.trouver(main, OU).addScaledVector(BAS, 0.04)
-      this.gerbes.eclats.naitre('éclat', OU, BAS, 0.08, (0.1 + 0.22 * vue.arme) * this.entre(0.75, 1.25), { elan: ELAN })
-      if (this.tirage() < vue.arme * 0.6) this.etinceler(OU, 4 + 3 * vue.arme, 0.3, ELAN)
+      this.gerbes.etoiles.naitre(OU, SUR_PLACE, (0.2 + 0.4 * vue.arme) * this.entre(0.75, 1.25), 0.1, { penche: this.entre(-0.3, 0.3), large: 0.8, creux: 0.45 }, { elan: ELAN })
+      if (this.tirage() < vue.arme * 0.6) this.etinceler(OU, 0.5 + 0.5 * vue.arme, 0.35, ELAN)
     }
   }
 
-  private etinceler(ou: THREE.Vector3, vitesse: number, duree: number, elan: THREE.Vector3): void {
-    LA.set(this.entre(-1, 1), this.entre(-0.4, 1), this.entre(-1, 1)).normalize().add(BAS).multiplyScalar(vitesse * this.entre(0.4, 0.85))
-    this.gerbes.eclats.naitre('étincelle', ou, LA, duree * this.entre(0.6, 1.2), this.entre(0.018, 0.034), { elan })
+  private etinceler(ou: THREE.Vector3, loin: number, duree: number, elan: THREE.Vector3): void {
+    LA.set(this.entre(-1, 1), this.entre(-0.4, 1), this.entre(-1, 1)).normalize().multiplyScalar(loin * this.entre(0.4, 1))
+    this.gerbes.etoiles.naitre(ou, LA, this.entre(0.06, 0.16), duree * this.entre(0.6, 1.2), { penche: 0, large: 0.8, creux: 0.45 }, { elan })
   }
 
   private luire(ou: THREE.Vector3, portee: number, force: number, duree: number): void {
@@ -247,4 +247,5 @@ export class Explosions {
 
 const vecteur = () => new THREE.Vector3()
 const [SOUFFLE, OU, LA, ELAN, MILIEU] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
+const SUR_PLACE = new THREE.Vector3()
 const HAUT = new THREE.Vector3(0, 1, 0)

@@ -1,0 +1,60 @@
+// Ce que ses explosions jettent : des étoiles à quatre branches, des éclats, et des anneaux. Le jeu n'en écrit que la naissance.
+
+in vec2 coin;
+in vec3 depart;
+in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle
+in vec3 elan;     // de combien elle l'accompagne, en m/s
+in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche, son hasard
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau
+
+uniform float uTemps;
+
+out vec2 vLa;             // où l'on est, compté en branches
+flat out vec4 vAllure;
+flat out vec2 vAge;       // de 0 à 1, et son hasard
+flat out float vEpais;    // d'un anneau, de combien il s'épaissit
+
+/** Sa lueur déborde d'elle de tant. */
+const float LUEUR = 1.6;
+
+void main() {
+  float age = uTemps - vie.x;
+  float part = age / vie.y;
+  vLa = vec2(0.);
+  vAllure = allure;
+  vAge = vec2(part, vie.w);
+  vEpais = 0.;
+  if (part < 0. || part >= 1.) {
+    gl_Position = vec4(2., 2., 2., 1.);
+    return;
+  }
+  float reste = 1. - part;
+  vec3 la = depart + elan * age;
+  vec3 oeil = cameraPosition - la;
+  float loin = length(oeil), taille = vie.z;
+  // Tout près de la caméra, elle s'efface : elle ne bouche jamais la vue.
+  float pres = smoothstep(.8, 1. + 1.6 * min(taille, 2.), loin);
+  if (allure.w > .5) {
+    vEpais = smoothstep(1., 7., loin);
+    vLa = coin;
+    vec3 a = normalize(abs(jet.y) > .9 ? cross(jet, vec3(1, 0, 0)) : cross(jet, vec3(0, 1, 0)));
+    la += (a * coin.x + cross(jet, a) * coin.y) * taille * (1. - reste * reste * reste) * pres + jet * part * .5;
+    gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
+    return;
+  }
+  la += jet * (1. - reste * reste * reste);
+  // Elle jaillit d'un coup, un peu trop grande, puis se referme. Les petites scintillent.
+  float ouverte = min(1., .35 + part * 6.) + .18 * sin(min(1., part * 4.) * 3.14159);
+  ouverte *= 1. - .45 * part * part;
+  if (taille < .35) ouverte *= .62 + .38 * sin(age * 55. + vie.w * 40.);
+  vec3 droite = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 haut = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vLa = coin * vec2(max(allure.y, .3), 1.) * LUEUR;
+  float c = cos(allure.x), s = sin(allure.x);
+  vec2 q = mat2(c, s, -s, c) * vLa * taille * ouverte * pres;
+  la += droite * q.x + haut * q.y;
+  gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
+  // Un peu devant là où elle est : ni le sol ni le mur ne la coupe en deux.
+  vec4 devant = projectionMatrix * viewMatrix * vec4(la + oeil / loin * min(taille * .85, loin * .5), 1.);
+  gl_Position.z = devant.z / devant.w * gl_Position.w;
+}
