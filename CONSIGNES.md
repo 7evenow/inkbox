@@ -30,8 +30,45 @@ Pour chaque relais (proposé) :
 - Le déplacement a tout ce qu'il lui faut : ne pas ajouter de pouvoir. Le rail reste à 28 m (« ça va »).
 - Le combat doit être grandiose, à la Devil May Cry, avec de gros finishes.
 - Un deuxième perso est là, d'autres viendront. Plus tard : jouer à deux dans la même ville contre des vagues d'ennemis.
-- **Envisagé par Théo pour plus tard** (26 décembre, 6 h 30, pas encore décidé) : « une très grande ville, une histoire, des cinématiques, plusieurs personnages ». Le poids le permet : tout le jeu fait 3,5 Mo compressé, dont 1,9 Mo pour le premier perso. À faire **avant** de commencer une grande ville : tout le décor est aujourd'hui un seul objet, dessiné en entier à chaque image (`rendu.ts`). Il faudra le découper en quartiers et ne dessiner que ce qui est proche et visible. Les collisions sont déjà rangées par cases (`terrain.ts`). Des cinématiques jouées par le jeu, comme les finishers, pas en vidéo. Avec beaucoup de persos, ne plus tous les charger dès l'accueil (dernière ligne de `principal.ts`).
+- **Envisagé par Théo pour plus tard** (26 décembre, 6 h 30, pas encore décidé) : « une très grande ville, une histoire, des cinématiques, plusieurs personnages », étalés sur quelques semaines. Le poids le permet : tout le jeu fait 3,5 Mo compressé, dont 1,9 Mo pour le premier perso. Des cinématiques jouées par le jeu, comme les finishers, pas en vidéo. Avec beaucoup de persos, ne plus tous les charger dès l'accueil (dernière ligne de `principal.ts`). Pour que ça reste fluide : le plan plus bas.
 - **Pas de version mobile pour l'instant** (25 décembre, 12 h 47) : « on perd du temps à faire la version mobile à chaque fois ». Une fois le jeu terminé, il décidera si elle est utile. Les boutons tactiles restent comme ils sont : ne plus en ajouter, ni les placer, ni les vérifier. On pense manette, clavier et souris.
+
+## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
+
+> « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »
+
+Théo veut qu'on y pense dès maintenant, « peut-être pas tout de suite dans la seconde ». **Rien n'est commencé.** À faire avec son accord, juste avant le premier vrai quartier. La ville est une liste d'éléments, et le découpage se fait à partir d'elle : rien de ce qui existe ne sera à refaire.
+
+**Mesuré** avec 64 salles d'essai collées : 3,6 km sur 3,4, 58 368 éléments, 1 920 ennemis. Sans carte graphique : on sait combien on dessine, pas combien d'images par seconde ça donne.
+
+| | La salle | La grande ville |
+| --- | --- | --- |
+| Les règles du jeu, par image (16,7 ms disponibles) | 0,04 ms | 1,1 ms |
+| Chercher un bord pour le fouet, par image | 0,06 ms | 0,6 ms |
+| Le décor d'un seul bloc, comme aujourd'hui | 18 000 triangles, 5 Mo | 1 165 000 triangles, 315 Mo |
+| Seulement les quartiers de 64 m devant la caméra | | 71 000 triangles, 91 000 au pire, 170 objets |
+| La même chose, en silhouettes au-delà de 160 m | | 6 000 triangles, 15 000 au pire |
+
+Les personnages pèsent bien plus que la ville : 125 000 triangles au départ de la salle (lui et 3 ennemis), 398 000 au milieu d'un pack (lui et 23 ennemis). Chacun est dessiné jusqu'à trois fois : l'ombre, l'encre, les couleurs.
+
+**Dans l'ordre :**
+
+1. **Découper le décor en quartiers**, un objet chacun, et laisser Three.js sauter ceux qui sont hors de l'écran (`construireDecor`, `rendu.ts`). Pareil pour les peintures et les grillages. Préparer un quartier prend 0,1 ms.
+2. **Dessiner le lointain en silhouettes** : les grosses masses seulement, sans les détails.
+3. **Charger les quartiers en avançant**, et libérer ceux qu'il quitte.
+4. **Alléger les ennemis** qui ne sont pas tout près. Déjà en place : plus simples après 16 m, cachés après 70 m (`mannequins.ts`), et un groupe loin de lui ne calcule rien.
+5. **Un test qui échoue** quand une image dessine trop ou qu'un pas dure trop longtemps.
+
+**À reprendre en même temps**, car prévu pour une petite ville :
+
+- Le trait d'encre reconnaît les pièces du décor à leur numéro, et il n'y a de la place que pour 50 944 (`decor-encre.frag.glsl`, avant les numéros des corps). Recommencer les numéros à chaque quartier, différents de ceux d'à côté.
+- Les prises et les bords sont des listes parcourues en entier (`prises.ts`) : les ranger par cases, comme les collisions (`terrain.ts`), qui coûtent déjà le même prix quelle que soit la taille de la ville.
+- L'ombre lointaine couvre 250 m autour du départ, et ne suit pas le perso (`ombreLoin`, `rendu.ts`).
+- Les mots peints partagent une image presque pleine (`planche.ts`), et la brume n'a qu'une hauteur pour toute la ville.
+
+**Ce que Three.js ne fait pas :** sauter ce qui est caché derrière un immeuble. Avec les points 1 à 4, on ne devrait pas en avoir besoin. Son moteur plus récent (`WebGPURenderer`) n'est pas pour maintenant : il ne lit pas nos nuanceurs, qu'il faudrait tous récrire, et au printemps 2026 il était encore deux fois plus lent quand il y a beaucoup d'objets.
+
+Les trois essais sont dans `combat/outils-essai/` : `ville-regles.cjs`, `ville-dessin.cjs`, `ville-persos.cjs`.
 
 ## Les persos (décidé le 26 décembre, 3 h 20 et 3 h 52)
 
