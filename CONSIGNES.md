@@ -56,7 +56,7 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 - **Les ruelles entre les grands bâtiments**, « où il se passe des trucs un peu bizarres » : ce qu'il préfère du carrefour. À exploiter.
 - **De vrais ennemis** (« ils peuvent pas rester comme ça »), avec une vraie conduite : attaquer à vue, s'en prendre aux passants, et quand presque tout leur groupe est tombé, s'enfuir dans les ruelles.
 - **Des passants légers et tous différents** : un stock de pièces (cheveux, visages, habits, parapluies, accessoires), assemblées au hasard. Pas d'outil : une image d'une rangée de passants suffit pour qu'il juge. Le même stock servira aux ennemis.
-- **Des voitures qu'on reconnaît** (911, Skyline R34, Kangoo…), dans notre style. Proposé : la silhouette, sans logo ni vrai nom, 6 à 8 modèles, les belles plus rares. **Ne rien commencer sans son oui.**
+- **Des voitures qu'on reconnaît à leur silhouette** (accordé à 7 h 28) : d'après des photos des vraies, sans logo ni marque ni vrai nom, les belles plus rares. **Deux lui tiennent à cœur et doivent être parfaites : la Nissan Skyline R34 et la Toyota Supra MK4.** Puis une sportive (911, peut-être une Ferrari), le Kangoo, une citadine façon Twingo, une vieille berline, un van, le taxi.
 
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 

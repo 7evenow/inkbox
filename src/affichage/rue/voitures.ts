@@ -81,6 +81,8 @@ type Coin = readonly [number, number, number]
 interface Atelier {
   bloc(matiere: Matiere, centre: Coin, taille: Coin): void
   profil(matiere: Matiere, points: Profil, large: number, enHaut?: number): void
+  /** Une boule, étirée comme on veut. `meme` : elle ne fait qu'une avec la pièce d'avant, sans trait entre elles. */
+  boule(matiere: Matiere, centre: Coin, rayons: Coin, meme?: boolean): void
   roue(x: number, z: number): void
   /** Huit pans de toile tendus, vus des deux côtés : leur sommet à cette hauteur, leur creux et leur rayon. */
   toile(matiere: Matiere, sommet: number, creux: number, rayon: number): void
@@ -143,6 +145,27 @@ export function carrosser(dessiner: (atelier: Atelier) => void, premier: number)
         for (let i = 1; i < n - 1; i++) {
           if (cote > 0) ebauche.triangle(s[0]!, s[i]!, s[i + 1]!)
           else ebauche.triangle(s[0]!, s[i + 1]!, s[i]!)
+        }
+      }
+    },
+    boule(matiere, [x, y, z], [rx, ry, rz], meme = false) {
+      if (meme) numero--
+      commencer(matiere)
+      const [TOURS, ETAGES] = [12, 8]
+      const grille = Array.from({ length: ETAGES + 1 }, (_, j) => {
+        const haut = (j / ETAGES) * Math.PI
+        return Array.from({ length: TOURS + 1 }, (_, i) => {
+          const angle = (i / TOURS) * 2 * Math.PI
+          const [a, b, c] = [Math.sin(haut) * Math.sin(angle), Math.cos(haut), Math.sin(haut) * Math.cos(angle)]
+          const long = Math.hypot(a / rx, b / ry, c / rz)
+          return ebauche.sommet([x + a * rx, y + b * ry, z + c * rz], [a / rx / long, b / ry / long, c / rz / long], a * rx, b * ry)
+        })
+      })
+      for (let j = 0; j < ETAGES; j++) {
+        for (let i = 0; i < TOURS; i++) {
+          const [a, b, c, d] = [grille[j]![i]!, grille[j + 1]![i]!, grille[j + 1]![i + 1]!, grille[j]![i + 1]!]
+          if (j > 0) ebauche.triangle(a, c, d)
+          if (j < ETAGES - 1) ebauche.triangle(a, b, c)
         }
       }
     },

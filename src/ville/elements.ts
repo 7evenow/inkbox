@@ -165,6 +165,8 @@ export interface Croisement {
   bout: number
   voitures: number
   passants: number
+  /** Là où un chat peut rester coincé : sur le bord d'un toit. */
+  perches: readonly { x: number; y: number; z: number }[]
   /** Ses feux, tournés vers les voitures de la rue qu'ils commandent, et la hauteur de leurs ampoules, du vert au rouge. */
   feux: readonly { x: number; z: number; cap: number; rue: 'x' | 'z' }[]
   ampoules: readonly [vert: number, orange: number, rouge: number]
