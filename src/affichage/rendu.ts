@@ -3,6 +3,7 @@ import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Ville } from '../ville/elements'
 import { construireDecor, construireGrillage } from './decor'
+import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
 import CIEL from './nuanceurs/ciel.frag.glsl?raw'
 import COMPOSITION from './nuanceurs/composition.frag.glsl?raw'
@@ -11,21 +12,15 @@ import DECOR from './nuanceurs/decor.frag.glsl?raw'
 import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
 import ECLAIR from './nuanceurs/eclair.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
-import FONDU from './nuanceurs/fondu.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
-import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import LISSAGE from './nuanceurs/lissage.frag.glsl?raw'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
 import PEINTURE_SOMMETS from './nuanceurs/peinture.vert.glsl?raw'
-import PERSO_ENCRE from './nuanceurs/perso-encre.frag.glsl?raw'
-import PERSO from './nuanceurs/perso.frag.glsl?raw'
-import PERSO_SOMMETS from './nuanceurs/perso.vert.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures } from './peintures'
-import { NOMBRE_TEINTES, type Perso, TEINTE_DES_YEUX, uniformesPerso } from './perso'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
 const HAUTEUR_DE_REFERENCE = 1080
@@ -37,13 +32,22 @@ const [OMBRES_NETTES, RECENTRER] = [72, 20]
 const [SEUL, ENTOURE] = [2.6, 15]
 /** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
 const EPAISSEUR_DE_LA_BRUME = 32
-/** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. */
-const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4 }
 
-/** Un objet se dessine deux fois : ses aplats de couleur, et les données de son trait. */
-export interface DeuxPasses {
-  aplats: THREE.Material
-  encre: THREE.Material
+/** Un grand coup : l'image claque en noir et blanc. Sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. */
+export interface Eclair {
+  force: number
+  dessin: number
+  x: number
+  y: number
+}
+export const sansEclair = (): Eclair => ({ force: 0, dessin: 0, x: 0.5, y: 0.5 })
+
+/** Celui que l'image suit. */
+export interface Sujet {
+  readonly place: THREE.Vector3
+  /** Quelqu'un d'autre est tout près de lui : son ombre se dessine aussi. */
+  readonly entoure: boolean
+  readonly eclair: Eclair
 }
 
 /**
@@ -67,10 +71,6 @@ export class Rendu {
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   })
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
-  /** Quelqu'un d'autre est tout près de lui : son ombre se dessine aussi. */
-  entoure = false
-  /** L'image d'un coup de grâce : sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. */
-  readonly eclair = { force: 0, dessin: 0, x: 0.5, y: 0.5 }
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
   private readonly ombrePerso = new CarteOmbre(2048, SEUL, 20)
@@ -93,7 +93,6 @@ export class Rendu {
   constructor(
     toile: HTMLCanvasElement,
     ville: Ville,
-    private readonly perso: Perso,
     precision: 'haute' | 'legere' = 'haute',
   ) {
     this.webgl = new THREE.WebGLRenderer({ canvas: toile, antialias: false, stencil: false, powerPreference: 'high-performance' })
@@ -121,7 +120,6 @@ export class Rendu {
     const air = { uAir: { value: new THREE.Vector3(...enUnites(AIR)) } }
 
     this.ajouterLeDecor(ville, air)
-    this.habiter(perso)
 
     this.ciel = materiau(PLEIN_ECRAN, [LUMIERE, CIEL], { ...this.lumiere, ...air, uVersMonde: { value: this.versMonde }, uTemps: { value: 0 } }, { depthWrite: false })
     const ciel = new THREE.Mesh(pleinEcran(), this.ciel)
@@ -168,7 +166,12 @@ export class Rendu {
     this.pixel.set(1 / x, 1 / y)
   }
 
-  dessiner(oeil: THREE.PerspectiveCamera, reglages: Reglages, temps: number): void {
+  /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
+  ouvrir(): Loge {
+    return new Loge({ image: this.scene, encre: this.sceneEncre, ombre: this.scenePerso, lumiere: this.lumiere, decor: this.decor })
+  }
+
+  dessiner(oeil: THREE.PerspectiveCamera, { place, entoure, eclair }: Sujet, reglages: Reglages, temps: number): void {
     const { webgl, lumiere } = this
     const trait = this.trait.uniforms
     const echelle = this.encre.height / HAUTEUR_DE_REFERENCE
@@ -182,15 +185,13 @@ export class Rendu {
     trait.uMaille!.value = (2 * Math.tan(enRadians(oeil.fov / 2))) / this.encre.height
     this.ciel.uniforms.uTemps!.value = temps
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
-    const { force, dessin: lequel, x, y } = this.eclair
-    trait.uEclair!.value.set(x, y, force, lequel)
+    trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 
-    this.eclairer(dessin.soleil, dessin.hauteurSoleil)
-    const { place } = this.perso
-    this.ombrePerso.couvrir(this.entoure ? ENTOURE : SEUL)
-    this.ombrePerso.rendre(webgl, this.scenePerso, CENTRE_PERSO.copy(place.position).setY(place.position.y + 0.85), this.soleil)
+    this.eclairer(dessin.soleil, dessin.hauteurSoleil, place)
+    this.ombrePerso.couvrir(entoure ? ENTOURE : SEUL)
+    this.ombrePerso.rendre(webgl, this.scenePerso, CENTRE_PERSO.copy(place).setY(place.y + 0.85), this.soleil)
 
     webgl.setRenderTarget(this.encre)
     webgl.clear()
@@ -207,36 +208,13 @@ export class Rendu {
     webgl.render(this.sceneFinale, this.sansCamera)
   }
 
-  /** Ajoute un objet, dessiné comme le décor si rien n'est précisé, avec une `ombre` s'il le demande. Renvoie de quoi changer sa forme, ou le cacher avec `null`. */
-  ajouter({ aplats, encre, ombre = false }: DeuxPasses & { ombre?: boolean } = this.decor): (forme: THREE.BufferGeometry | null) => void {
-    const objets = [
-      { scene: this.scene, matiere: aplats },
-      { scene: this.sceneEncre, matiere: encre },
-      ...(ombre ? [{ scene: this.scenePerso, matiere: materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE) }] : []),
-    ].map(({ scene, matiere }) => {
-      const objet = new THREE.Mesh(new THREE.BufferGeometry(), matiere)
-      objet.frustumCulled = false
-      objet.visible = false
-      scene.add(objet)
-      return objet
-    })
-    return (forme) => {
-      objets[0]!.geometry.dispose()
-      for (const objet of objets) {
-        objet.visible = forme !== null
-        if (forme) objet.geometry = forme
-      }
-    }
-  }
-
   /** Le décor ne bouge pas : son ombre n'est recalculée que si le soleil change de place, ou s'il s'en va plus loin. */
-  private eclairer(direction: number, hauteur: number): void {
+  private eclairer(direction: number, hauteur: number, { x, z }: THREE.Vector3): void {
     const a = enRadians(direction)
     const h = enRadians(hauteur)
     const avant = SOLEIL_AVANT.copy(this.soleil)
     this.soleil.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
     const change = avant.distanceToSquared(this.soleil) > 1e-10
-    const { x, z } = this.perso.place.position
     if (!change && Math.max(Math.abs(x - this.centre.x), Math.abs(z - this.centre.z)) < RECENTRER) return
     this.centre.set(Math.round(x), 0, Math.round(z))
     this.ombreDecor.rendre(this.webgl, this.sceneDecor, this.centre, this.soleil)
@@ -275,53 +253,10 @@ export class Rendu {
       this.scene.add(objet)
     }
   }
-
-  /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, ou l'alléger quand il est loin. */
-  habiter(perso: Perso): (visible: boolean, leger?: boolean) => void {
-    const { fondu } = perso
-    const defines = { MATIERES: NOMBRE_TEINTES, ...(perso.mannequin && { MANNEQUIN: TEINTE_DES_YEUX }) }
-    const uniformes = { ...this.lumiere, ...uniformesPerso, ...fondu }
-    const aplats = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], uniformes, { defines, side: THREE.DoubleSide })
-    // Un motif est posé sur une pièce : tiré vers la caméra pour ne pas s'y enfoncer.
-    const uDecolle = { value: 0 }
-    const aplatsMotifs = materiau(PERSO_SOMMETS, [LUMIERE, FONDU, LIQUIDE, PERSO], { ...uniformes, uDecolle }, {
-      defines,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -3000,
-    })
-    const traits = materiau(PERSO_SOMMETS, [ENCRE, FONDU, PERSO_ENCRE], fondu, { defines, side: THREE.DoubleSide })
-    const ombre = materiau(PERSO_SOMMETS, [FONDU, OMBRE_PERSO], fondu, { ...OPTIONS_OMBRE, defines, side: THREE.DoubleSide })
-
-    const pleins = perso.objet(perso.pleins, aplats)
-    const motifs = perso.objet(perso.motifs, aplatsMotifs)
-    motifs.renderOrder = ORDRE.motif
-    // Le deuxième porte plusieurs couches : tirés trop loin, ses motifs passeraient à travers celle du dessus.
-    motifs.onBeforeRender = () => {
-      const couches = perso.tenue.qui === 'deuxieme'
-      aplatsMotifs.polygonOffset = !couches
-      uDecolle.value = couches ? 0.006 : 0
-    }
-    const [trace, projete] = [perso.objet(perso.pleins, traits), perso.objet(perso.pleins, ombre)]
-    this.scene.add(pleins, motifs)
-    this.sceneEncre.add(trace)
-    this.scenePerso.add(projete)
-    return (visible, leger = false) => {
-      for (const objet of [pleins, motifs, trace, projete]) objet.visible = visible
-      for (const objet of [pleins, trace, projete]) objet.geometry = leger ? perso.legers : perso.pleins
-    }
-  }
 }
 
 const CENTRE_PERSO = new THREE.Vector3()
 const SOLEIL_AVANT = new THREE.Vector3()
 
-/** Pour les ombres, seule la distance compte : rien à colorier. */
-const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
-const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }'
-const OMBRE_PERSO = 'in vec3 vPosition; out vec4 couleur; void main() { fondre(vPosition); couleur = vec4(1.); }'
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
 const TRANSPARENT: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false }
-const OPTIONS_OMBRE: THREE.ShaderMaterialParameters = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }

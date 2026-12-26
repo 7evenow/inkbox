@@ -1,4 +1,4 @@
-import { MONTEE_EN_ENCRE, suivreLeTrajet } from '../trajet'
+import { suivreLeTrajet } from '../trajet'
 import type { Mouvement } from './contrat'
 import { tracerLePlongeon } from './obstacles'
 
@@ -23,7 +23,7 @@ export const sautDeChat: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, trajet } = jeu
-    if (!suivreLeTrajet(corps, trajet, dt, jeu.liquide ? MONTEE_EN_ENCRE : undefined)) return null
+    if (!suivreLeTrajet(corps, trajet, dt, jeu.pouvoirs.monteeMax)) return null
     corps.vy = DETENTE
     return 'envol'
   },

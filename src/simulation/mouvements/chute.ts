@@ -4,6 +4,7 @@ import { dirigerEnLair, seRecevoir } from './en-lair'
 /** Tomber, après un saut ou en quittant un bord. */
 export const chute: Mouvement = {
   nom: 'chute',
+  vol: true,
 
   peutCommencer: (jeu) => !jeu.corps.auSol,
 

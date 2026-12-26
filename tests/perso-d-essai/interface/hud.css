@@ -1,0 +1,10 @@
+/* Tout est rangé sous son nom : rien ici ne peut toucher à un autre perso, ni au reste de la page. */
+.perso-essai {
+  .bonds {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    font-size: 28px;
+    transform: translateX(-50%);
+  }
+}

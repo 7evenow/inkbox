@@ -1,16 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { garder, reprendre } from '../src/interface/memoire'
-import { enTexte, estChange, FICHES, lister, reglagesDeDepart } from '../src/reglages'
-import { Robot } from './robots'
+import { garder, garderLePerso, reprendre, reprendreLePerso } from '../src/interface/memoire'
+import { Troupe } from '../src/persos/troupe'
+import { enTexte, estChange, FICHES, lister, reglagesDeDepart, type Tiroir } from '../src/reglages'
+import { Pouvoirs } from '../src/simulation/pouvoirs'
+import { RobotDe } from './robots'
+
+/** Des tiroirs neufs : celui de la base, puis celui de chaque perso. */
+const tiroirs = (): Tiroir[] => [{ de: '', groupes: FICHES, valeurs: reglagesDeDepart() }, ...Object.values(new Troupe().tiroirs)]
+/** Toutes leurs valeurs, par clé. */
+const valeurs = (tous: readonly Tiroir[]) => Object.fromEntries(tous.flatMap(lister).map(({ cle, valeur }) => [cle, valeur]))
+const changer = (tous: readonly Tiroir[], cle: string, valeur: number) => {
+  tous.flatMap(lister).find((reglage) => reglage.cle === cle)!.valeur = valeur
+}
 
 describe('les réglages', () => {
   it('ont tous une valeur de départ entre leurs limites', () => {
-    for (const { fiches } of Object.values(FICHES)) {
-      for (const fiche of Object.values(fiches)) {
-        expect(fiche.depart, fiche.nom).toBeGreaterThanOrEqual(fiche.min)
-        expect(fiche.depart, fiche.nom).toBeLessThanOrEqual(fiche.max)
-      }
+    for (const { fiche, cle } of tiroirs().flatMap(lister)) {
+      expect(fiche.depart, cle).toBeGreaterThanOrEqual(fiche.min)
+      expect(fiche.depart, cle).toBeLessThanOrEqual(fiche.max)
     }
+  })
+
+  it('ont chacun leur clé : ceux d’un perso commencent par le nom de son dossier', () => {
+    const tous = tiroirs()
+    const cles = tous.flatMap(lister).map(({ cle }) => cle)
+    expect(new Set(cles).size).toBe(cles.length)
+    for (const tiroir of tous) for (const { cle } of lister(tiroir)) expect(cle.split('.')).toHaveLength(tiroir.de === '' ? 2 : 3)
+    expect(cles).toContain('premier.combat.portee')
   })
 
   it('sont indépendants d’une partie à l’autre', () => {
@@ -20,7 +36,7 @@ describe('les réglages', () => {
   })
 
   it('agissent tout de suite sur la course, sans relancer', () => {
-    const robot = new Robot()
+    const robot = new RobotDe(new Pouvoirs())
     robot.jeu.diriger(0, 1)
     robot.jouer(3)
     expect(robot.corps.vitesse).toBeCloseTo(12.2)
@@ -32,9 +48,9 @@ describe('les réglages', () => {
   })
 
   it('agissent tout de suite au milieu d’un saut', () => {
-    const [normal, lune] = [new Robot(), new Robot()]
+    const [normal, lune] = [new RobotDe(new Pouvoirs()), new RobotDe(new Pouvoirs())]
     for (const robot of [normal, lune]) {
-      robot.jeu.demanderSaut()
+      robot.jeu.presser('saut')
       robot.jouer(0.1)
     }
     lune.reglages.saut.montee = 5
@@ -45,7 +61,7 @@ describe('les réglages', () => {
 })
 
 describe('le panneau', () => {
-  const reglage = (reglages = reglagesDeDepart(), cle = 'course.croisiere') => lister(reglages).find((un) => un.cle === cle)!
+  const reglage = (reglages = reglagesDeDepart(), cle = 'course.croisiere') => lister({ de: '', groupes: FICHES, valeurs: reglages }).find((un) => un.cle === cle)!
 
   it('écrit directement dans les valeurs du jeu', () => {
     const reglages = reglagesDeDepart()
@@ -54,7 +70,7 @@ describe('le panneau', () => {
   })
 
   it('retrouve exactement chaque valeur de départ', () => {
-    for (const un of lister(reglagesDeDepart())) {
+    for (const un of tiroirs().flatMap(lister)) {
       un.valeur = un.fiche.max
       un.valeur = un.fiche.depart
       expect(estChange(un), un.cle).toBe(false)
@@ -91,23 +107,31 @@ describe('la mémoire des réglages', () => {
 
   it('rend les valeurs changées à la visite suivante, et seulement elles', () => {
     const places = navigateur()
-    const avant = reglagesDeDepart()
-    avant.saut.impulsion = 12
-    avant.temps.vitesse = 20
+    const avant = tiroirs()
+    changer(avant, 'saut.impulsion', 12)
+    changer(avant, 'temps.vitesse', 20)
+    changer(avant, 'premier.combat.portee', 5)
     garder(avant)
-    expect(JSON.parse(places.get('inkbox.reglages')!)).toEqual({ 'saut.impulsion': 12 })
+    expect(JSON.parse(places.get('inkbox.reglages')!)).toEqual({ 'saut.impulsion': 12, 'premier.combat.portee': 5 })
 
-    const apres = reglagesDeDepart()
+    const apres = tiroirs()
     reprendre(apres)
-    expect(apres).toEqual({ ...reglagesDeDepart(), saut: { ...reglagesDeDepart().saut, impulsion: 12 } })
+    expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12, 'premier.combat.portee': 5 })
+  })
+
+  it('retrouve ce qui a été gardé quand il n’y avait qu’un perso', () => {
+    navigateur({ 'inkbox.reglages': '{"saut.impulsion":12,"combat.portee":5,"combat.attaque":2,"dessin.mots":0.5}' })
+    const apres = tiroirs()
+    reprendre(apres)
+    expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12, 'premier.combat.portee': 5, 'adversaires.attaque': 2, 'premier.effets.mots': 0.5 })
   })
 
   it('ignore ce qu’elle ne comprend pas', () => {
     for (const texte of ['', 'nimporte quoi', 'null', '[]', '{"saut.impulsion":"haut","inconnu.cle":3}']) {
       navigateur({ 'inkbox.reglages': texte })
-      const reglages = reglagesDeDepart()
-      reprendre(reglages)
-      expect(reglages, texte).toEqual(reglagesDeDepart())
+      const tous = tiroirs()
+      reprendre(tous)
+      expect(valeurs(tous), texte).toEqual(valeurs(tiroirs()))
     }
   })
 
@@ -116,9 +140,19 @@ describe('la mémoire des réglages', () => {
       throw new Error('refusé')
     }
     vi.stubGlobal('localStorage', { getItem: refus, setItem: refus, removeItem: refus })
-    const reglages = reglagesDeDepart()
-    reprendre(reglages)
-    reglages.course.croisiere = 10
-    expect(() => garder(reglages)).not.toThrow()
+    const tous = tiroirs()
+    reprendre(tous)
+    changer(tous, 'course.croisiere', 10)
+    expect(() => garder(tous)).not.toThrow()
+    expect(() => garderLePerso('premier')).not.toThrow()
+    expect(reprendreLePerso(['premier', 'deuxieme'])).toBe('premier')
+  })
+
+  it('retient le perso choisi, tant qu’il existe', () => {
+    navigateur()
+    expect(reprendreLePerso(['premier', 'deuxieme'])).toBe('premier')
+    garderLePerso('deuxieme')
+    expect(reprendreLePerso(['premier', 'deuxieme'])).toBe('deuxieme')
+    expect(reprendreLePerso(['premier', 'troisieme'])).toBe('premier')
   })
 })

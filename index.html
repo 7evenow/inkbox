@@ -12,19 +12,9 @@
 
 <main id="jeu">
   <canvas id="toile" aria-label="Le jeu : une salle d'essai sur un toit"></canvas>
-  <div id="reserve" aria-hidden="true"></div>
-  <div id="finisher" aria-hidden="true"><b><i></i></b><span class="touche">G</span><span class="boutons">△ + ○</span></div>
-  <div class="visee" aria-hidden="true"><i></i><b></b></div>
+  <div id="hud"></div>
   <div id="manche" aria-hidden="true"><i></i></div>
   <button id="glisser" type="button">Glisse</button>
-  <button id="dasher" type="button">Dash</button>
-  <button id="fouetter" type="button">Fouet</button>
-  <button id="encrer" type="button">Encre</button>
-  <button id="railler" type="button">Rail</button>
-  <button id="frapper" type="button">Frappe</button>
-  <button id="armer" type="button">Arme</button>
-  <button id="changer" type="button">Change</button>
-  <button id="contrer" type="button">Contre</button>
   <button id="sauter" type="button">Saut</button>
   <button id="ouvrir" type="button" aria-controls="panneau" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h10M19 7h2M3 17h2M11 17h10"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
@@ -44,7 +34,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
     </button>
   </header>
-  <div role="tablist" aria-label="Groupes de réglages"></div>
+  <div id="communs" role="tablist" aria-label="Groupes de réglages"></div>
+  <section id="siens" hidden><div role="tablist"></div></section>
   <div class="defile">
     <div class="liste"></div>
     <footer>
@@ -63,69 +54,17 @@
   <div class="planche">
     <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
     <p class="lieu">Salle d’essai</p>
-    <p class="resume">Fonce sur les obstacles&nbsp;: il franchit, grimpe et s’accroche tout seul. Tout près à gauche, trois mannequins d’encre à frapper, et qui se défendent&nbsp;; plus loin, les toits&nbsp;; à droite, le fouet&nbsp;; derrière toi, l’avenue&nbsp;; tout au fond à gauche, le quartier des combats.</p>
-    <div class="persos" role="group" aria-label="Ton perso" hidden>
-      <button type="button" data-qui="premier" aria-pressed="true">Le premier</button>
-      <button type="button" data-qui="deuxieme" aria-pressed="false">Le nouveau</button>
-    </div>
+    <p class="resume">Fonce sur les obstacles&nbsp;: ton perso franchit, grimpe et s’accroche tout seul. Tout près à gauche, trois mannequins d’encre&nbsp;; plus loin, les toits&nbsp;; à droite, le coin du fouet&nbsp;; derrière toi, l’avenue&nbsp;; tout au fond à gauche, le quartier des combats.</p>
+    <div class="choix"></div>
     <div class="depart">
       <div class="chargement" role="progressbar" aria-label="Chargement"></div>
       <button id="jouer" type="button" hidden>Jouer</button>
       <p class="panne" role="alert" hidden><span></span> <button type="button">Réessayer</button></p>
     </div>
     <p class="manette" role="status"></p>
-    <dl class="commandes au-clavier">
-      <div><dt><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Courir</dd></div>
-      <div><dt>Souris</dt><dd>Regarder</dd></div>
-      <div><dt><kbd>Espace</kbd></dt><dd>Sauter, puis encore une fois en l’air. Gardé en l’air&nbsp;: planer. Gardé à l’arrêt&nbsp;: super saut</dd></div>
-      <div><dt><kbd>Maj</kbd></dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
-      <div><dt><kbd>Ctrl</kbd> ou <kbd>C</kbd></dt><dd>Glisser, ou lâcher prise. En combat&nbsp;: esquiver là où tu pousses. Quand les traits autour de sa tête sont jaunes, l’adversaire en reste sonné</dd></div>
-      <div><dt><kbd>F</kbd></dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
-      <div><dt><kbd>E</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Sur un adversaire&nbsp;: il le ramène devant toi. Espace en arrivant te propulse</dd></div>
-      <div><dt>Clic gauche</dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
-      <div><dt>Clic droit</dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt><kbd>X</kbd> ou clic molette</dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
-      <div><dt><kbd>X</kbd> gardé + clic</dt><dd>Clic gauche&nbsp;: il ouvre son territoire, une grande flaque où tout le monde s’englue, contre deux gouttes d’encre. Dedans, clic droit&nbsp;: sa lame ou ses tentacules sortent sous celui que tu vises. <kbd>Ctrl</kbd> ou <kbd>C</kbd>&nbsp;: il plonge et surgit derrière lui</dd></div>
-      <div><dt><kbd>G</kbd></dt><dd>Quand la barre est pleine&nbsp;: un finisher. Frapper, contrer et esquiver au dernier moment la remplissent</dd></div>
-      <div><dt><kbd>A</kbd> ou molette</dt><dd>Changer d’arme, lame ou tentacules, même en plein enchaînement</dd></div>
-      <div><dt><kbd>V</kbd></dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes. Espace pour en sauter</dd></div>
-      <div><dt><kbd>Tab</kbd></dt><dd>Réglages</dd></div>
-      <div><dt><kbd>R</kbd></dt><dd>Revenir au départ</dd></div>
-      <div><dt><kbd>P</kbd></dt><dd>Changer de perso</dd></div>
-      <div><dt><kbd>H</kbd> <kbd>M</kbd></dt><dd>Capuche, son</dd></div>
-    </dl>
-    <dl class="commandes a-la-manette">
-      <div><dt>Manches</dt><dd>Courir à gauche, regarder à droite</dd></div>
-      <div><dt><kbd>A</kbd><kbd>✕</kbd></dt><dd>Sauter, puis encore une fois en l’air. Gardé en l’air&nbsp;: planer. Gardé à l’arrêt&nbsp;: super saut</dd></div>
-      <div><dt><kbd>X</kbd><kbd>□</kbd></dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
-      <div><dt><kbd>Y</kbd><kbd>△</kbd></dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt><kbd>LB</kbd><kbd>L1</kbd></dt><dd>Gardé&nbsp;: se protéger. Pressé pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
-      <div><dt><kbd>LB</kbd><kbd>L1</kbd> + coup</dt><dd><kbd>X</kbd><kbd>□</kbd>&nbsp;: il ouvre son territoire, une grande flaque où tout le monde s’englue, contre deux gouttes d’encre. Dedans, <kbd>Y</kbd><kbd>△</kbd>&nbsp;: sa lame ou ses tentacules sortent sous celui que tu vises. <kbd>B</kbd><kbd>○</kbd>&nbsp;: il plonge et surgit derrière lui</dd></div>
-      <div><dt><kbd>Y</kbd> + <kbd>B</kbd> ou <kbd>△</kbd> + <kbd>○</kbd></dt><dd>Quand la barre est pleine&nbsp;: un finisher. Frapper, contrer et esquiver au dernier moment la remplissent</dd></div>
-      <div><dt>Croix, haut</dt><dd>Changer d’arme, lame ou tentacules, même en plein enchaînement</dd></div>
-      <div><dt><kbd>RT</kbd><kbd>R2</kbd></dt><dd>Gardée&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
-      <div><dt><kbd>RB</kbd><kbd>R1</kbd></dt><dd>Fouet vers le bord marqué, gardé au sol pour partir plus fort. Sur un adversaire&nbsp;: il le ramène devant toi. Saut en arrivant te propulse</dd></div>
-      <div><dt><kbd>LT</kbd><kbd>L2</kbd></dt><dd>Dash là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
-      <div><dt>Croix, bas ou droite</dt><dd>Gardée&nbsp;: rail d’encre, là où tu regardes. Saut pour le quitter</dd></div>
-      <div><dt>Croix, gauche</dt><dd>Capuche</dd></div>
-      <div><dt><kbd>B</kbd><kbd>○</kbd></dt><dd>Glisser, ou lâcher prise. En combat&nbsp;: esquiver là où tu pousses. Quand les traits autour de sa tête sont jaunes, l’adversaire en reste sonné</dd></div>
-      <div><dt><kbd>Start</kbd></dt><dd>Réglages</dd></div>
-      <div><dt><kbd>Select</kbd></dt><dd>Revenir au départ</dd></div>
-    </dl>
-    <dl class="commandes aux-doigts">
-      <div><dt>Pouce gauche</dt><dd>Courir</dd></div>
-      <div><dt>Pouce droit</dt><dd>Regarder</dd></div>
-      <div><dt>Bouton Saut</dt><dd>Une deuxième fois en l’air aussi. Gardé en l’air&nbsp;: planer. Gardé à l’arrêt&nbsp;: super saut</dd></div>
-      <div><dt>Bouton Frappe</dt><dd>Coups rapides sur l’adversaire le plus proche&nbsp;: trois, puis un quatrième qui le finit. Gardé&nbsp;: l’envoyer en l’air, ou ouvrir sa garde s’il se couvre</dd></div>
-      <div><dt>Bouton Arme</dt><dd>Attaque de l’arme, à mélanger avec les coups rapides. Gardé&nbsp;: un coup lourd, qui se charge et part quand tu lâches</dd></div>
-      <div><dt>Bouton Contre</dt><dd>Pile quand les traits autour de sa tête sont jaunes&nbsp;: il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas</dd></div>
-      <div><dt>Bouton Change</dt><dd>Lame ou tentacules</dd></div>
-      <div><dt>Bouton Encre</dt><dd>Gardé&nbsp;: course d’encre, bien plus vite, même droit vers le haut d’un mur</dd></div>
-      <div><dt>Bouton Rail</dt><dd>Gardé&nbsp;: un rail d’encre se dessine sous tes pieds, là où tu regardes</dd></div>
-      <div><dt>Bouton Glisse</dt><dd>Glisser, ou lâcher prise. En combat&nbsp;: esquiver là où tu pousses. Quand les traits autour de sa tête sont jaunes, l’adversaire en reste sonné</dd></div>
-      <div><dt>Bouton Dash</dt><dd>Là où tu regardes, même en hauteur ou à travers un mur mince</dd></div>
-      <div><dt>Bouton Fouet</dt><dd>Vers le bord marqué, gardé au sol pour partir plus fort. Saut en arrivant te propulse</dd></div>
-    </dl>
+    <dl class="commandes" data-appareil="clavier"></dl>
+    <dl class="commandes" data-appareil="manette"></dl>
+    <dl class="commandes" data-appareil="doigts"></dl>
   </div>
 </section>
 

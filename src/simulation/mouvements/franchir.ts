@@ -1,4 +1,4 @@
-import { MONTEE_EN_ENCRE, suivreLeTrajet } from '../trajet'
+import { suivreLeTrajet } from '../trajet'
 import type { Mouvement } from './contrat'
 import { dirigerEnLair, seRecevoir } from './en-lair'
 import { peutEncorePlonger, tracerLaMontee, tracerLeFranchissement } from './obstacles'
@@ -25,7 +25,7 @@ export const franchir: Mouvement = {
     if (trajet.fait < trajet.longueur) {
       if (peutEncorePlonger(jeu)) return 'saut de chat'
       jeu.garderLeSaut()
-      if (suivreLeTrajet(corps, trajet, dt, jeu.liquide ? MONTEE_EN_ENCRE : undefined)) corps.vy = 0
+      if (suivreLeTrajet(corps, trajet, dt, jeu.pouvoirs.monteeMax)) corps.vy = 0
       return null
     }
     // Derrière, il retombe. Un autre obstacle peut déjà arriver.

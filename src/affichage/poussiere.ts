@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
 import type { Reglages } from '../reglages'
-import type { Evenement, GenreDePrise } from '../simulation/jeu'
+import { deLaBase, type GenreDePrise, type Signal } from '../simulation/evenements'
 import { FormeVive } from './forme-vive'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 import type { Vue } from './vue'
 
 /** Nuages visibles en même temps. */
@@ -37,7 +37,10 @@ interface Nuage {
 
 type Ici = Pick<Vue, 'x' | 'y' | 'z'> & Partial<Pick<Vue, 'vx' | 'vz'>>
 
-/** De petits nuages blancs, cernés d'encre comme le reste : ils montrent les appuis, les glissades et les chocs. */
+/**
+ * De petits nuages blancs, cernés d'encre comme le reste : ils montrent les appuis, les glissades et les chocs.
+ * Un perso qui en soulève à sa façon l'étend dans son dossier.
+ */
 export class Poussiere {
   private readonly nuages: Nuage[] = Array.from({ length: PLACES }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, taille: 0, age: 0, duree: 0 }))
   private readonly tirage = hasard(23)
@@ -48,7 +51,7 @@ export class Poussiere {
   private suivant = 0
   private attente = 0
 
-  constructor(rendu: Rendu) {
+  constructor(loge: Loge) {
     const boule = new THREE.SphereGeometry(1, 12, 8)
     const [place, index] = [boule.attributes.position!, boule.index!]
     const total = PLACES * BOULES
@@ -65,7 +68,7 @@ export class Poussiere {
       for (const sommet of index.array) triangles.push(n * place.count + sommet)
     }
     this.triangles = (index.count * BOULES) / 3
-    this.forme = new FormeVive(rendu, total * place.count, triangles, (sommet) => {
+    this.forme = new FormeVive(loge, total * place.count, triangles, (sommet) => {
       const i = sommet % place.count
       return { matiere: 'mur', numero: PREMIER_NUMERO + Math.floor(sommet / place.count / BOULES), surface: [place.getX(i) * 0.3, place.getY(i) * 0.3] }
     })
@@ -74,9 +77,8 @@ export class Poussiere {
     boule.dispose()
   }
 
-  reagir(evenement: Evenement, vue: Vue): void {
-    // En encre, il éclabousse à la place.
-    if (vue.liquide && ['saut', 'second saut', 'reception'].includes(evenement.nom)) return
+  reagir(evenement: Signal, vue: Vue): void {
+    if (!deLaBase(evenement)) return
     switch (evenement.nom) {
       case 'saut': {
         const bonds = Math.min(4, evenement.bonds)
@@ -85,15 +87,12 @@ export class Poussiere {
         break
       }
       case 'reception': {
-        // Ses jambes éclatent : la place est à l'encre.
-        if (evenement.casse) break
+        // Il retombe à sa façon : c'est à lui de le montrer.
+        if (evenement.aSaFacon) break
         const force = palier(4, 18, evenement.choc)
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break
       }
-      case 'catapulte':
-        if (evenement.duSol) this.couronne(vue, 5 + Math.round(5 * evenement.force), 1.8 + 1.8 * evenement.force, 0.15 + 0.1 * evenement.force, 0.4)
-        break
       case 'second saut':
         this.couronne(vue, 6, 2.6, 0.13, 0.3)
         break
@@ -114,11 +113,6 @@ export class Poussiere {
       case 'mannequin écrasé':
         if (evenement.sonne && !evenement.mur) this.couronne(evenement, 7, 2.2, 0.15, 0.4)
         break
-      case 'attiré':
-        // Ses talons raclent en partant, et il retombe de tout son poids.
-        if (evenement.auSol) this.couronne(evenement, evenement.genre === 'arraché' ? 6 : 8, evenement.genre === 'arraché' ? 1.8 : 2.4, 0.15, 0.4)
-        if (evenement.genre === 'arraché' && vue.auSol) this.couronne(vue, 5, 1.4, 0.12, 0.34)
-        break
       case 'retour':
         for (const nuage of this.nuages) nuage.duree = 0
     }
@@ -126,8 +120,6 @@ export class Poussiere {
 
   /** Un pied vient de se poser. */
   poserUnPied(vue: Vue): void {
-    // En encre, ses pas éclaboussent au lieu de soulever de la poussière.
-    if (vue.liquide) return
     if (vue.surUnMur) this.surLeMur(vue, 1, 0.5, 0.085, 0.22)
     else if (vue.vitesse > PAS_RAPIDE) this.trainee(vue, 1, 0.085, 0.2)
   }
@@ -135,10 +127,7 @@ export class Poussiere {
   avancer(vue: Vue, reglages: Reglages, dt: number): void {
     this.attente = Math.max(0, this.attente - dt)
     if (this.attente === 0) {
-      if (vue.mouvement === 'glissade' && vue.vitesse > 2) this.trainee(vue, 1, 0.14, 0.34)
-      else if (vue.mouvement === 'demi-tour') this.freinage(vue)
-      else if (vue.mouvement === 'fouet' && vue.auSol && vue.vitesse > 0.8) this.trainee(vue, 1, 0.09, 0.26)
-      else if (vue.mouvement === 'contre le mur') this.racler(vue)
+      this.frotter(vue)
       this.attente = RYTHME
     }
 
@@ -156,8 +145,15 @@ export class Poussiere {
     this.dessiner(reglages.dessin.poussiere)
   }
 
+  /** Ce que ses pieds soulèvent tant que dure un mouvement. Appelé à un rythme régulier. */
+  protected frotter(vue: Vue): void {
+    if (vue.mouvement === 'glissade' && vue.vitesse > 2) this.trainee(vue, 1, 0.14, 0.34)
+    else if (vue.mouvement === 'demi-tour') this.freinage(vue)
+    else if (vue.mouvement === 'contre le mur') this.racler(vue)
+  }
+
   /** Un anneau qui s'écarte de ses pieds. */
-  private couronne(vue: Ici, nombre: number, vitesse: number, taille: number, duree: number): void {
+  protected couronne(vue: Ici, nombre: number, vitesse: number, taille: number, duree: number): void {
     const depart = this.tirage() * Math.PI
     for (let i = 0; i < nombre; i++) {
       const angle = depart + ((i + this.entre(-0.2, 0.2)) / nombre) * Math.PI * 2
@@ -198,7 +194,7 @@ export class Poussiere {
   }
 
   /** Des nuages laissés derrière lui. */
-  private trainee(vue: Vue, nombre: number, taille: number, duree: number): void {
+  protected trainee(vue: Vue, nombre: number, taille: number, duree: number): void {
     const [s, c] = [Math.sin(vue.cap), Math.cos(vue.cap)]
     for (let i = 0; i < nombre; i++) {
       const cote = this.entre(-0.2, 0.2)

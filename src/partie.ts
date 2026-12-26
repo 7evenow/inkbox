@@ -1,103 +1,71 @@
 import { Camera } from './affichage/camera'
-import { CordeDEncre } from './affichage/corde'
-import { EffetDesCoups } from './affichage/coups'
-import { EffetDeLaCourse } from './affichage/course-encre'
-import { EffetDuDash } from './affichage/dash'
-import { Metamorphose } from './affichage/formes/metamorphose'
-import { Possession } from './affichage/possession'
-import { EncreAuSol } from './affichage/flaque'
-import { EffetDeLEsquive } from './affichage/esquive'
-import { Gestes } from './affichage/gestes'
-import { Gouttes } from './affichage/gouttes'
-import { CoupDeGrace } from './affichage/grace'
-import { JambesDEncre } from './affichage/jambes'
-import { JetsDEncre } from './affichage/jets'
-import { Manches } from './affichage/manches'
 import { Mannequins } from './affichage/mannequins'
-import type { Perso } from './affichage/perso'
-import { Poussiere } from './affichage/poussiere'
-import { EffetDeLaPropulsion } from './affichage/propulsion'
-import { RailDEncre } from './affichage/rail'
-import { Rendu } from './affichage/rendu'
-import { MiseEnScene } from './affichage/scenes'
-import { Signe } from './affichage/signe'
-import { Souplesse } from './affichage/souplesse'
-import { Vue } from './affichage/vue'
+import type { Moule } from './affichage/moule'
+import { Rendu, sansEclair } from './affichage/rendu'
+import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
-import { palier } from './commun/maths'
+import { Incarnation } from './incarnation'
+import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
 import { Horloge } from './simulation/horloge'
-import { type Evenement, Jeu } from './simulation/jeu'
+import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
+import { Pouvoirs } from './simulation/pouvoirs'
 import { Son } from './son/son'
 import type { Ville } from './ville/elements'
+
+/** Le joueur préfère une image calme : elle ne claque jamais. */
+const JAMAIS = sansEclair()
 
 /**
  * Relie le jeu à ce qui le commande et à ce qui le montre.
  * Tout va dans un seul sens : la demande du joueur, puis le jeu, puis l'image.
+ * La ville, les mannequins et la caméra restent. Ce qui n'est qu'à un perso est dans `perso`, et change avec lui.
  */
 export class Partie {
   readonly jeu: Jeu
   readonly mesures = new Mesures()
-  readonly vue = new Vue()
   readonly camera: Camera
-  readonly gestes: Gestes
   readonly rendu: Rendu
-  readonly poussiere: Poussiere
-  readonly gouttes: Gouttes
-  readonly dash: EffetDuDash
-  readonly corde: CordeDEncre
-  readonly propulsion: EffetDeLaPropulsion
-  readonly course: EffetDeLaCourse
-  readonly rail: RailDEncre
-  readonly jambes: JambesDEncre
-  readonly jets: JetsDEncre
-  readonly coups: EffetDesCoups
-  readonly esquive: EffetDeLEsquive
-  readonly signe: Signe
-  readonly encreAuSol: EncreAuSol
-  readonly possession: Possession
-  private readonly souplesse: Souplesse
   readonly mannequins: Mannequins
-  readonly metamorphose: Metamorphose
-  readonly grace = new CoupDeGrace()
-  readonly scene: MiseEnScene
-  private readonly manches = new Manches()
   readonly son = new Son()
-  /** Prévient la page de ce qui arrive dans le jeu. */
-  quandArrive: (evenement: Evenement) => void = () => {}
+  private enJeu: Incarnation
+  readonly page: HTMLElement
+  private readonly calme: boolean
   private readonly horloge = new Horloge()
   private temps = 0
 
+  /** `page` : là où chaque perso écrit son HUD. */
   constructor(
-    toile: HTMLCanvasElement,
+    { toile, page }: { toile: HTMLCanvasElement; page: HTMLElement },
     ville: Ville,
-    readonly perso: Perso,
     readonly reglages: Reglages,
-    options: { legere: boolean },
+    { perso, mannequin }: { perso: Pret; mannequin: Moule },
+    options: { legere: boolean; calme: boolean },
   ) {
-    this.jeu = new Jeu(ville, reglages)
+    this.page = page
+    this.calme = options.calme
+    this.jeu = new Jeu(ville, reglages, new Pouvoirs())
     this.camera = new Camera(this.jeu.terrain)
-    this.scene = new MiseEnScene(this.jeu.terrain)
-    this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
-    this.mannequins = new Mannequins(this.rendu, perso, this.jeu.combat.mannequins.length)
-    this.gestes = new Gestes(perso)
-    this.poussiere = new Poussiere(this.rendu)
-    this.gouttes = new Gouttes(this.rendu)
-    this.dash = new EffetDuDash(this.rendu, perso, this.jeu.terrain, this.gouttes)
-    this.corde = new CordeDEncre(this.rendu, perso, this.gouttes)
-    this.propulsion = new EffetDeLaPropulsion(this.rendu, this.gouttes)
-    this.course = new EffetDeLaCourse(this.rendu, perso, this.gouttes)
-    this.rail = new RailDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
-    this.jambes = new JambesDEncre(this.rendu, perso, this.gouttes)
-    this.jets = new JetsDEncre(this.rendu, perso, this.gouttes, this.manches, this.jeu.terrain)
-    this.metamorphose = new Metamorphose(this.rendu, perso, this.mannequins, this.gouttes, this.manches, this.jeu.terrain)
-    this.coups = new EffetDesCoups(this.rendu, perso, this.gouttes, this.manches, this.jambes, this.metamorphose)
-    this.esquive = new EffetDeLEsquive(this.rendu, perso, this.gouttes)
-    this.signe = new Signe(this.rendu, perso)
-    this.encreAuSol = new EncreAuSol(this.rendu, this.gouttes, this.jeu.terrain)
-    this.possession = new Possession(perso, this.gouttes)
-    this.souplesse = new Souplesse(perso)
+    this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
+    this.mannequins = new Mannequins(this.rendu.ouvrir(), mannequin, this.jeu.adversaires.mannequins.length)
+    this.enJeu = new Incarnation(perso, this)
+  }
+
+  /** Le perso en jeu, avec tout ce qui est à lui. */
+  get perso(): Incarnation {
+    return this.enJeu
+  }
+
+  get vue(): Vue {
+    return this.enJeu.presence.parties.vue
+  }
+
+  /** Un autre perso prend sa place, là où il est. Tout ce qu'avait le précédent disparaît avec lui. */
+  incarner(perso: Pret): void {
+    this.enJeu.fermer()
+    this.mesures.oublier()
+    this.enJeu = new Incarnation(perso, this)
   }
 
   /** `nettete` : pixels calculés par pixel de la page. */
@@ -108,28 +76,20 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, souplesse, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
-    grace.avancer(reglages, camera, dt)
-    const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
+    const { jeu, camera, mannequins, reglages, mesures, vue, enJeu: { presence, touches, hud } } = this
+    const dtJeu = (dt * presence.rythme(dt) * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
     const devantX = Math.sin(camera.lacet)
     const devantZ = Math.cos(camera.lacet)
     jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
     jeu.regarder(camera.lacet, camera.hausse)
-    jeu.ordres.sautGarde = demande.sautGarde
-    jeu.ordres.glisseGarde = demande.glisseGarde
-    jeu.ordres.fouetGarde = demande.fouetGarde
-    jeu.ordres.encreGardee = demande.encreGardee
-    jeu.ordres.railGarde = demande.railGarde
-    jeu.ordres.frappeGardee = demande.frappeGardee
-    jeu.ordres.armeGardee = demande.armeGardee
-    jeu.ordres.contreGarde = demande.contreGarde
+    for (const { action } of touches) if (action !== undefined) jeu.garder(action, demande.gardees.has(action))
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
       jeu.pas()
-      this.mesures.suivre(jeu)
+      mesures.suivre(jeu)
     })
     vue.placer(jeu, part)
 
@@ -138,70 +98,26 @@ export class Partie {
         vue.retenir(jeu)
         vue.placer(jeu, 1)
         camera.poser(vue, reglages)
-        this.mesures.oublier()
-        manches.effacer()
-        esquive.effacer()
-        possession.effacer()
+        mesures.oublier()
+        mannequins.effacer()
       }
-      gestes.reagir(evenement, vue)
-      poussiere.reagir(evenement, vue)
-      gouttes.reagir(evenement, vue)
-      dash.reagir(evenement, vue, camera)
-      corde.reagir(evenement, vue)
-      propulsion.reagir(evenement, vue, camera)
-      course.reagir(evenement, vue)
-      rail.reagir(evenement, vue)
-      jambes.reagir(evenement, vue)
-      jets.reagir(evenement)
-      metamorphose.reagir(evenement)
-      coups.reagir(evenement, vue, camera)
-      encreAuSol.reagir(evenement, camera)
-      mannequins.reagir(evenement)
-      grace.reagir(evenement)
-      scene.reagir(evenement, vue)
-      son.reagir(evenement)
-      this.quandArrive(evenement)
+      presence.reagir(evenement)
+      hud?.reagir(evenement)
     }
 
-    perso.place.position.set(vue.x, vue.y, vue.z)
-    perso.place.rotation.y = vue.cap
-    dash.avancer(vue, reglages, dtJeu)
-    jambes.avancer(vue, reglages, dtJeu)
-    encreAuSol.avaler(vue)
-    gestes.enfoncer(Math.max(jambes.enfonce, encreAuSol.enfonce), jambes.manque)
-    gestes.avancer(vue, reglages, dtJeu)
-    mannequins.avancer(vue, scene, dtJeu)
-    corde.avancer(vue, dtJeu)
-    propulsion.avancer(vue, dtJeu)
-    course.avancer(vue, dtJeu)
-    jambes.couler(dtJeu)
-    rail.avancer(vue, gestes.mainDevant, dtJeu)
-    jets.avancer(vue, camera.oeil.position, dtJeu)
-    metamorphose.avancer(vue, gestes, camera, dtJeu)
-    coups.avancer(vue, camera.oeil, dtJeu, grace.dessine ? dt : dtJeu)
-    esquive.avancer(vue, dtJeu)
-    signe.avancer(vue, camera.oeil, dtJeu)
-    encreAuSol.avancer(vue, dtJeu)
-    possession.avancer(vue, dtJeu)
-    if (perso.tenue.qui === 'deuxieme') souplesse.avancer(dtJeu)
-    else souplesse.oublier()
-    manches.avancer(dtJeu)
-    if (course.rebondit) son.eclabousser(palier(3, 20, Math.hypot(vue.vitesse, vue.vy)))
-    if (gestes.piedPose) {
-      poussiere.poserUnPied(vue)
-      son.poserUnPied(vue.surUnMur ? Math.hypot(vue.vitesse, vue.vy) : vue.vitesse)
-    }
-    poussiere.avancer(vue, reglages, dtJeu)
-    gouttes.avancer(dtJeu, camera.oeil.position)
-    son.suivre(vue, reglages)
+    presence.bouger(dtJeu)
+    mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
+    presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
-    camera.avancer(vue, reglages, dtJeu)
-    scene.filmer(camera.oeil, vue, jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
-    grace.eclairer(reglages, camera, this.rendu)
+    camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
+    presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
+    hud?.montrer(dt)
     this.temps += dtJeu
   }
 
   dessiner(): void {
-    this.rendu.dessiner(this.camera.oeil, this.reglages, this.temps)
+    const { presence } = this.enJeu
+    const sujet = { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    this.rendu.dessiner(this.camera.oeil, sujet, this.reglages, this.temps)
   }
 }

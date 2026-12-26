@@ -1,12 +1,24 @@
 import './visionneuse.css'
 import * as THREE from 'three'
+import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
+import { Perso } from '../../src/affichage/perso'
+import { Rendu, sansEclair } from '../../src/affichage/rendu'
 import { borner } from '../../src/commun/maths'
-import { Perso, type Qui } from '../../src/affichage/perso'
-import { Rendu } from '../../src/affichage/rendu'
-import { Souplesse } from '../../src/affichage/souplesse'
+import { creer } from '../../src/interface/elements'
+import { Souplesse } from '../../src/persos/deuxieme/affichage/souplesse'
+import { CorpsDuPremier } from '../../src/persos/premier/affichage/corps'
+import { PERSOS, QUI, type Qui } from '../../src/persos/tous'
 import { reglagesDeDepart } from '../../src/reglages'
 import type { Ville } from '../../src/ville/elements'
 
+/** Le corps de chaque perso, et ce qui ballotte sur lui quand il bouge. Un nouveau perso a sa ligne ici. */
+const CORPS: Readonly<Record<Qui, (moule: Moule) => { corps: Perso; souple?: Souplesse }>> = {
+  premier: (moule) => ({ corps: new CorpsDuPremier(moule) }),
+  deuxieme(moule) {
+    const corps = new Perso(moule)
+    return { corps, souple: new Souplesse(corps) }
+  },
+}
 /** Le socle rond où ils se tiennent, et rien autour. */
 const SOCLE: Ville = {
   nom: 'Socle',
@@ -27,65 +39,47 @@ const CADRES: Record<string, { haut: number; large: number }> = {
   jambes: { haut: 0.5, large: 1.15 },
   pieds: { haut: 0.14, large: 0.5 },
 }
-/** Les animations de base, communes à tous. Sans animation, ils tiennent la pose du dessin. */
-const GESTES: readonly [string, string][] = [
-  ['', 'Immobile, comme sur le dessin'],
-  ['Repos', 'Au repos'],
-  ['Marche', 'Marche'],
-  ['Course', 'Course'],
-  ['Sprint', 'Sprint'],
-  ['Saut', 'Saut'],
-  ['Salto', 'Salto'],
-  ['Atterrissage', 'Réception'],
-  ['Roulade', 'Roulade'],
-  ['Glissade', 'Glissade'],
-  ['Mur', 'Course au mur'],
-  ['Grimpe', 'Grimpe'],
-  ['Dash', 'Dash'],
-  ['Garde', 'En garde'],
-  ['Direct', 'Direct'],
-  ['Crochet', 'Crochet'],
-  ['Pied', 'Coup de pied'],
-  ['Uppercut', 'Uppercut'],
-  ['Victoire', 'Victoire'],
-  ['Danse', 'Danse'],
-  ['Assis', 'Assis'],
-]
 const RALENTI = 0.2
 
 /** D'où on les regarde : le même angle et le même cadre pour tous. */
 const regard = { tour: ANGLES['trois-quarts']!, hausse: 0.06, haut: CADRES.entier!.haut, cote: 0, large: CADRES.entier!.large }
 const reglages = reglagesDeDepart()
+const AUCUN = sansEclair()
 
-class Loge {
+/** Un perso sur son socle, dans son cadre à lui. */
+class Modele {
   private readonly oeil = new THREE.PerspectiveCamera(OUVERTURE, 1, 0.1, 300)
   private readonly mixeur: THREE.AnimationMixer
+  private readonly corps: Perso
+  private readonly souple: Souplesse | undefined
   private action: THREE.AnimationAction | null = null
-  /** Ce qui ballotte quand il bouge. */
-  private readonly souple: Souplesse | null
 
   constructor(
+    readonly qui: Qui,
     readonly cadre: HTMLElement,
-    private readonly toile: HTMLCanvasElement,
-    private readonly perso: Perso,
+    readonly toile: HTMLCanvasElement,
+    readonly moule: Moule,
     private readonly rendu: Rendu,
   ) {
-    this.mixeur = new THREE.AnimationMixer(perso.modele)
-    this.souple = perso.tenue.qui === 'deuxieme' ? new Souplesse(perso) : null
+    const { corps, souple } = CORPS[qui](moule)
+    this.corps = corps
+    this.souple = souple
+    this.mixeur = new THREE.AnimationMixer(corps.modele)
+    rendu.ouvrir().habiter(corps)
   }
 
-  static async ouvrir(cadre: HTMLElement): Promise<Loge> {
-    const toile = cadre.querySelector('canvas')!
-    const perso = await Perso.charger()
-    perso.habiller({ qui: cadre.dataset.qui as Qui, noir: false, capuche: false })
-    return new Loge(cadre, toile, perso, new Rendu(toile, SOCLE, perso))
+  static async ouvrir(qui: Qui): Promise<Modele> {
+    const { nom, apparence } = PERSOS[qui]
+    const moule = await Moule.lire(apparence, await mouvementsDeBase())
+    const toile = creer('canvas', { 'aria-label': nom })
+    return new Modele(qui, creer('figure', {}, toile, creer('figcaption', {}, nom)), toile, moule, new Rendu(toile, SOCLE, 'haute'))
   }
 
+  /** Un mouvement qu'il n'a pas le laisse dans la pose de son dessin. */
   jouer(nom: string): void {
     this.mixeur.stopAllAction()
-    this.action = null
-    const geste = this.perso.animations.find(({ name }) => name === nom)
-    if (geste) this.action = this.mixeur.clipAction(geste).play()
+    const geste = this.moule.animations.get(nom)
+    this.action = geste ? this.mixeur.clipAction(geste).play() : null
   }
 
   ajuster(): void {
@@ -99,7 +93,7 @@ class Loge {
     if (this.cadre.hidden) return
     if (this.action) this.mixeur.update(dt)
     if (!this.action) this.souple?.oublier()
-    this.perso.place.updateMatrixWorld(true)
+    this.corps.place.updateMatrixWorld(true)
     if (this.action) this.souple?.avancer(dt)
     const { oeil } = this
     const { tour, hausse, haut, cote } = regard
@@ -114,22 +108,29 @@ class Loge {
     oeil.position.set(x + s * Math.cos(hausse) * distance, haut + Math.sin(hausse) * distance, z + c * Math.cos(hausse) * distance)
     oeil.lookAt(x, haut, z)
     oeil.updateMatrixWorld(true)
-    this.rendu.dessiner(oeil, reglages, temps)
+    this.rendu.dessiner(oeil, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, temps)
   }
 }
 
-const cadres = [...document.querySelectorAll<HTMLElement>('figure')]
 const barre = document.querySelector<HTMLElement>('#barre')!
 const liste = document.querySelector<HTMLSelectElement>('#geste')!
 const pause = document.querySelector<HTMLButtonElement>('#pause')!
 const ralenti = document.querySelector<HTMLButtonElement>('#ralenti')!
-liste.append(...GESTES.map(([valeur, texte]) => new Option(texte, valeur)))
 const allume = (bouton: HTMLElement) => bouton.getAttribute('aria-pressed') === 'true'
 const allumer = (bouton: HTMLElement, oui: boolean) => bouton.setAttribute('aria-pressed', String(oui))
 
 async function commencer(): Promise<void> {
-  const loges = await Promise.all(cadres.map((cadre) => Loge.ouvrir(cadre)))
-  document.querySelector('#attente')!.remove()
+  const modeles = await Promise.all(QUI.map((qui) => Modele.ouvrir(qui)))
+  document.querySelector('#attente')!.replaceWith(...modeles.map(({ cadre }) => cadre))
+  barre.querySelector('[data-choix="qui"]')!.append(...QUI.map((qui) => creer('button', { type: 'button', 'data-valeur': qui }, PERSOS[qui].nom)))
+  // Les mouvements de base, puis ceux que chacun est seul à avoir. Sans mouvement, ils tiennent la pose de leur dessin.
+  const deBase = [...(await mouvementsDeBase()).animations.keys()]
+  const groupe = (nom: string, gestes: readonly string[]) => creer('optgroup', { label: nom }, ...gestes.map((geste) => new Option(geste, geste)))
+  liste.append(new Option('Immobile, comme sur le dessin', ''), groupe('Pour tous', deBase))
+  for (const { qui, moule } of modeles) {
+    const siens = [...moule.animations.keys()].filter((nom) => !deBase.includes(nom))
+    if (siens.length > 0) liste.append(groupe(PERSOS[qui].nom, siens))
+  }
   let aRefaire = true
 
   const choisir = (groupe: string, valeur: string | null) => {
@@ -138,8 +139,8 @@ async function commencer(): Promise<void> {
   const montrer = (groupe: string, valeur: string) => {
     choisir(groupe, valeur)
     if (groupe === 'qui') {
-      for (const { cadre } of loges) cadre.hidden = valeur !== 'tous' && cadre.dataset.qui !== valeur
-      for (const loge of loges) loge.ajuster()
+      for (const { cadre, qui } of modeles) cadre.hidden = valeur !== 'tous' && qui !== valeur
+      for (const modele of modeles) modele.ajuster()
     }
     if (groupe === 'angle') Object.assign(regard, { tour: ANGLES[valeur]!, hausse: valeur === 'trois-quarts' ? 0.06 : 0, cote: 0 })
     if (groupe === 'cadre') Object.assign(regard, CADRES[valeur]!, { cote: 0 })
@@ -156,7 +157,7 @@ async function commencer(): Promise<void> {
   montrer('cadre', 'entier')
 
   liste.addEventListener('change', () => {
-    for (const loge of loges) loge.jouer(liste.value)
+    for (const modele of modeles) modele.jouer(liste.value)
     allumer(pause, false)
     aRefaire = true
   })
@@ -185,8 +186,7 @@ async function commencer(): Promise<void> {
     aRefaire = true
   }
 
-  for (const { cadre } of loges) {
-    const toile = cadre.querySelector('canvas')!
+  for (const { toile } of modeles) {
     const doigts = new Map<number, { x: number; y: number }>()
     const depuisLeMilieu = (x: number, y: number): [number, number] => {
       const { left, top, width, height } = toile.getBoundingClientRect()
@@ -223,7 +223,7 @@ async function commencer(): Promise<void> {
   }
 
   new ResizeObserver(() => {
-    for (const loge of loges) loge.ajuster()
+    for (const modele of modeles) modele.ajuster()
     aRefaire = true
   }).observe(document.querySelector('#scene')!)
 
@@ -237,7 +237,7 @@ async function commencer(): Promise<void> {
     aRefaire = false
     // Le soleil suit le regard : quel que soit l'angle, ils sont éclairés pareil.
     reglages.dessin.soleil = (regard.tour * 180) / Math.PI + 38
-    for (const loge of loges) loge.dessiner(bouge ? dt * (allume(ralenti) ? RALENTI : 1) : 0, 0)
+    for (const modele of modeles) modele.dessiner(bouge ? dt * (allume(ralenti) ? RALENTI : 1) : 0, 0)
   }
   requestAnimationFrame(image)
 }

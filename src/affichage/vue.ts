@@ -1,21 +1,9 @@
 import { angleCourt, melanger } from '../commun/maths'
+import type { Reaction, Vol } from '../simulation/adversaires/effets'
+import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/adversaires/mannequin'
 import { PAS } from '../simulation/horloge'
-import { chercherQuelquUn } from '../simulation/combat/attraper'
-import { DEJA_ARME, type NomDeCharge, type NomDeCoup, type Reaction, type Vol } from '../simulation/combat/coups'
-import { type Contre, sansContre } from '../simulation/combat/contre'
-import { type Garde, sansGarde } from '../simulation/combat/garde'
-import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
-import type { Forme } from '../simulation/combat/formes'
-import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
-import type { Flaque, Jet } from '../simulation/combat/flaque'
-import type { Onde } from '../simulation/combat/ondes'
 import type { Jeu } from '../simulation/jeu'
-import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
-import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
-import { chercherUnBord } from '../simulation/pouvoirs/bord'
-import { type Fouet, sansFouet } from '../simulation/pouvoirs/fouet'
-import { type Rail, sansRail } from '../simulation/pouvoirs/rail'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -59,7 +47,7 @@ export interface VueDeMannequin {
   auSol: boolean
   contreUnMur: boolean
   depuisPare: number
-  /** Tenu par un tentacule, ou dans une scène, il se couche de ces angles : en avant, et à sa gauche. */
+  /** Tenu en l'air, ou dans une scène, il se couche de ces angles : en avant, et à sa gauche. */
   penche: number
   roulis: number
   /** Son geste dans une scène, et où il en est, de 0 à 1. */
@@ -76,34 +64,18 @@ export interface VueDeMannequin {
 /** Un mannequin au pas d'avant. */
 type Avant = Pick<Mannequin, 'x' | 'y' | 'z' | 'cap' | 'penche' | 'roulis' | 'etire' | 'jambes' | 'placeDuGeste' | 'depuis'>
 
-/** Le coup qu'il donne : où en est son geste, de 0 à 1, sa cible parmi les mannequins (-1 : aucune), et ce qu'il lui reste à parcourir jusqu'à elle. */
-export interface VueDeCoup {
-  nom: NomDeCoup
-  place: number
-  touche: boolean
-  cible: number
-  loin: number
-  /** Ce qu'il fait tant qu'il retient un coup lourd, et combien il l'a chargé, touche gardée : à 1, à fond. */
-  retenu: NomDeCharge | null
-  charge: number
-  /** Les moments du geste où il touche : plusieurs pour une rafale. */
-  contacts: readonly number[]
-}
-
-/** Celui qui se prépare à le frapper, et s'il est temps d'esquiver. */
+/** Celui qui se prépare à le frapper, et dans combien de temps son coup touche, en secondes. */
 export interface VueDeMenace {
   x: number
   y: number
   z: number
-  maintenant: boolean
+  reste: number
 }
 
-/** La poitrine d'un mannequin, que vise son fouet. */
-const POITRINE = 1
-
 /**
- * Ce que l'image montre du jeu. Le jeu avance par pas réguliers ;
+ * Ce que l'image montre du jeu, quel que soit le perso. Le jeu avance par pas réguliers ;
  * l'image tombe entre deux pas, et se place exactement à cet endroit.
+ * Un perso qui a des pouvoirs à montrer l'étend dans son dossier.
  */
 export class Vue {
   x = 0
@@ -138,47 +110,13 @@ export class Vue {
   /** Le chemin qu'il suit au-dessus d'un obstacle, et ce qu'il en a déjà parcouru. */
   trajet: Readonly<Trajet> = sansTrajet()
   fait = 0
-  /** Le chemin de son dash, ou du dernier, et ce qu'il en a déjà parcouru. */
-  trait: Readonly<Trait> = sansTrait()
-  faitDuTrait = 0
-  /** Son fouet, tant qu'il l'emmène quelque part, et ce qu'il attraperait d'ici : un mannequin, sinon un bord. */
-  fouet: Readonly<Fouet> = sansFouet()
-  vise: { x: number; y: number; z: number } | null = null
-  /** De 0 à 1 : son fouet se reforme, il ne l'attrapera qu'à 1. Un mannequin n'attend jamais. */
-  reforme = 1
-  /** Les mannequins, celui que tient son fouet, et son coup. */
+  /** Les mannequins, et celui qui le menace. */
   mannequins: readonly VueDeMannequin[] = []
-  prise: VueDeMannequin | null = null
-  frappe: VueDeCoup = { nom: 'Direct', place: 1, touche: false, cible: -1, loin: 0, retenu: null, charge: 0, contacts: [] }
-  /** Ce que ses coups lourds ont envoyé devant lui, et ce que chacun a parcouru, en mètres. */
-  ondes: readonly { onde: Readonly<Onde>; fait: number }[] = []
-  /** Son encre au sol, ce qui en sort et sous qui, ceux qu'elle retient par les pieds, ceux qui sont debout dedans, et celui qu'il y prendrait. */
-  flaque: Flaque | null = null
-  jets: readonly { jet: Jet; lui: VueDeMannequin }[] = []
-  retenus: readonly VueDeMannequin[] = []
-  englues: readonly VueDeMannequin[] = []
-  aPortee: VueDeMannequin | null = null
-  /** L'arme sortie, ou lui-même. */
-  forme: Forme = 'normale'
-  /** Son esquive, ou la dernière, où en est son geste, et qui le menace. */
-  esquive: Readonly<Esquive> = sansEsquive()
-  placeDEsquive = 1
-  /** Son contre, et où en est son geste. */
-  contre: Readonly<Contre> = sansContre()
-  placeDuContre = 1
-  /** Ce avec quoi il se couvre, et le temps depuis le dernier coup arrêté. */
-  garde: Readonly<Garde> = sansGarde()
   menace: VueDeMenace | null = null
-  /** Le rail d'encre qu'il trace, tant qu'il glisse dessus. */
-  rail: Readonly<Rail> = sansRail()
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
-  /** Le finisher qu'il joue : son horloge, en secondes, et le sol où il a commencé. De combien le perso y penche, en avant et à sa gauche, en radians. */
-  scene: { temps: number; y: number; penche: number; roulis: number } | null = null
   /** Il court sur un mur, le long ou vers le haut. */
   surUnMur = false
-  /** Il court en encre, ou vole sur cet élan. */
-  liquide = false
   /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
   murProche: FaceDeMur | null = null
 
@@ -190,19 +128,10 @@ export class Vue {
   private avantVz = 0
   private avantTrajet: Readonly<Trajet> = this.trajet
   private avantFait = 0
-  private avantTrait: Readonly<Trait> = this.trait
-  private avantFaitDuTrait = 0
   private avantMannequins: Avant[] = []
-  private avantScene = 0
-  private avantPlace = 0
-  private avantEsquive: Readonly<Esquive> = this.esquive
-  private avantPlaceDEsquive = 1
-  private avantContre: Readonly<Contre> = this.contre
-  private avantPlaceDuContre = 1
-  private avantFrappe: Jeu['combat']['frappe'] | null = null
 
   /** À appeler avant chaque pas de calcul. */
-  retenir({ corps, trajet, trait, combat }: Jeu): void {
+  retenir({ corps, trajet, adversaires }: Jeu): void {
     this.avantX = corps.x
     this.avantY = corps.y + corps.retard
     this.avantZ = corps.z
@@ -211,16 +140,7 @@ export class Vue {
     this.avantVz = corps.vz
     this.avantTrajet = trajet
     this.avantFait = trajet.fait
-    this.avantTrait = trait
-    this.avantFaitDuTrait = trait.fait
-    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }))
-    this.avantScene = combat.finisher.duo?.temps ?? 0
-    this.avantEsquive = combat.esquive
-    this.avantPlaceDEsquive = combat.esquive.place
-    this.avantContre = combat.contre
-    this.avantPlaceDuContre = combat.contre.place
-    this.avantFrappe = combat.frappe
-    this.avantPlace = combat.frappe.place
+    this.avantMannequins = adversaires.mannequins.map(({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }))
   }
 
   /** `part` : où tombe l'image entre les deux derniers pas, de 0 à 1. */
@@ -238,18 +158,12 @@ export class Vue {
     this.force = ordres.force
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
-    this.surUnMur = ['course murale', 'grimpe', 'mur d’encre'].includes(jeu.mouvement)
-    this.liquide = jeu.liquide
+    this.surUnMur = ['course murale', 'grimpe'].includes(jeu.mouvement)
     const manque = (1 - part) * PAS
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
-    this.trait = jeu.trait
-    this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
-    this.fouet = jeu.fouet
-    this.rail = jeu.rail
-    this.vise = ['fouet', 'catapulte', 'attraper', 'lasso', 'écrasement'].includes(jeu.mouvement) ? null : this.viser(jeu)
-    this.suivreLeCombat(jeu, part)
+    this.suivreLesMannequins(jeu, part)
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge
@@ -261,43 +175,10 @@ export class Vue {
     this.murProche = this.chercherUnMur(jeu)
   }
 
-  private viser(jeu: Jeu): { x: number; y: number; z: number } | null {
-    const quelquUn = chercherQuelquUn(jeu)
-    this.reforme = quelquUn ? 1 : jeu.fouetReforme
-    return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
-  }
-
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, flaque, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLesMannequins({ intouchable, adversaires: { mannequins, menace } }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
-    this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
-    this.esquive = esquive
-    this.placeDEsquive = melanger(esquive === this.avantEsquive ? this.avantPlaceDEsquive : 0, esquive.place, part)
-    this.contre = contre
-    this.placeDuContre = melanger(contre === this.avantContre ? this.avantPlaceDuContre : 0, contre.place, part)
-    this.garde = garde
     const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
-    this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, maintenant: menace.reste <= reglages.combat.parfaite }
-    this.forme = formes.actuelle
-    this.ondes = ondes.enRoute.map((onde) => ({ onde, fait: melanger(onde.avant, onde.fait, part) }))
-    this.flaque = flaque
-    this.jets = flaque.jets.map((jet) => ({ jet, lui: this.mannequins[mannequins.indexOf(jet.lui)]! }))
-    this.retenus = this.mannequins.filter((_, n) => mannequins[n]!.retenu)
-    this.englues = this.mannequins.filter((_, n) => mannequins[n]!.englue)
-    this.aPortee = flaque.aPortee && this.mannequins[mannequins.indexOf(flaque.aPortee)]!
-    const { coup, cible, touche, distance, retenu, charge, lie } = frappe
-    // Dans une scène, ses gestes commencent en chemin.
-    const place = melanger(frappe === this.avantFrappe ? this.avantPlace : duo ? frappe.place : 0, frappe.place, part)
-    this.scene = duo && { temps: melanger(this.avantScene, duo.temps, part), y: duo.y, penche: duo.penche, roulis: duo.roulis }
-    this.frappe = {
-      nom: coup.nom,
-      place: lie && place < coup.touche ? melanger(DEJA_ARME * coup.touche, coup.touche, place / coup.touche) : place,
-      touche,
-      cible: cible ? mannequins.indexOf(cible) : -1,
-      loin: cible ? Math.hypot(cible.x - corps.x, cible.y - corps.y, cible.z - corps.z) - distance : 0,
-      retenu: retenu ? coup.charge!.geste : null,
-      charge,
-      contacts: [coup.touche, ...(coup.encore ?? []).map(({ a }) => a)],
-    }
+    this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, reste: menace.reste }
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: Avant, part: number): VueDeMannequin {
@@ -313,7 +194,7 @@ export class Vue {
     }
   }
 
-  private chercherUnMur({ terrain }: Jeu): FaceDeMur | null {
+  protected chercherUnMur({ terrain }: Jeu): FaceDeMur | null {
     const { x, y, z } = this
     const mur = terrain.mur(x, z, PORTEE_DES_BRAS, y + HAUT_DES_BRAS, y + BAS_DES_BRAS, ({ element }) => !element.fin && element.role !== 'limite')
     if (!mur || mur.coin) return null
@@ -332,7 +213,7 @@ export class Vue {
     const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
     this.avantLeSol = (choc + this.vy) / gravite
     const hauteur = jeu.sommet - sol.hauteur
-    this.vaRouler = !vaCasser(jeu, hauteur) && vaRouler(jeu, hauteur, this.avantLeSol)
+    this.vaRouler = !jeu.pouvoirs.retombeASaFacon(jeu, hauteur) && vaRouler(jeu, hauteur, this.avantLeSol)
   }
 
   /** La barre la plus proche devant lui : ses mains la cherchent avant de l'attraper. */

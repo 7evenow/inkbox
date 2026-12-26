@@ -1,9 +1,8 @@
 import { PAS } from './horloge'
 import type { Jeu } from './jeu'
 
-/** Les mouvements qui comptent comme un saut, et ceux qui le prolongent jusqu'au sol. */
+/** Les mouvements qui comptent comme un saut. Ceux qui le prolongent jusqu'au sol ont `vol`, voir leur contrat. */
 const SAUTS = ['saut', 'saut chargé']
-const EN_VOL = [...SAUTS, 'second saut', 'planer', 'chute']
 /** Un point de la trace tous les 6 pas, soit 20 par seconde. */
 const ECART_TRACE = 6
 
@@ -34,7 +33,7 @@ export class Mesures {
     }
     if (auSol) this.appui = [x, y, z]
     // Il s'est servi d'un mur, d'une barre ou d'un obstacle : ce n'est plus un simple saut.
-    else if (!EN_VOL.includes(jeu.mouvement)) this.enCours = null
+    else if (!jeu.actuel.vol) this.enCours = null
     if (!this.enCours) return
 
     const saut = this.enCours

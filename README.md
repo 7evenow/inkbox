@@ -1,6 +1,8 @@
 # Inkbox
 
-Un bac à sable de parkour en solo, dans le navigateur. Un perso en hoodie violet court, glisse et vole dans une ville dessinée à l'encre, qui se colorie là où il passe.
+Un bac à sable de parkour en solo, dans le navigateur. On court, on glisse et on se bat dans une ville dessinée à l'encre, qui se colorie là où l'on passe.
+
+On choisit son perso à l'accueil. **Chacun a ses propres pouvoirs, ses animations, ses sons, son HUD, ses touches et ses réglages** ; ils ne partagent que la course, les sauts et les prises. Le premier, en hoodie violet, a l'encre, ses armes et tout le combat décrit plus bas. Le nouveau n'a pour l'instant que la base.
 
 Aujourd'hui : **le combat**, troisième étape : une quinzaine de coups, choisis selon la situation, des bras qui deviennent lame ou tentacules, et trois mannequins d'encre qui se couvrent et ripostent. Une salle d'essai sur un toit, avec une boucle d'obstacles à traverser d'une traite, trois toits voisins au-dessus du vide, et un panneau qui change les réglages pendant qu'on joue.
 
@@ -15,6 +17,8 @@ npm run dev
 
 Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 
+Tous les persos :
+
 | Commande | Clavier et souris | Téléphone | Manette |
 | --- | --- | --- | --- |
 | Courir | ZQSD ou flèches | Pouce gauche | Manche gauche |
@@ -22,9 +26,19 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Sauter, plus haut si on garde ; se lancer d'un mur, d'une barre ou d'un poteau | Espace | Bouton Saut | A |
 | Second saut | Espace en l'air | Bouton Saut en l'air | A en l'air |
 | Super saut | Garder Espace à l'arrêt, puis lâcher | Garder Saut à l'arrêt, puis lâcher | Garder A à l'arrêt, puis lâcher |
-| Glisser en courant, lâcher une prise ; en combat : esquiver | Ctrl ou C | Bouton Glisse | B |
+| Glisser en courant, lâcher une prise | Ctrl ou C | Bouton Glisse | B |
+| Réglages | Tab ou Échap | Bouton Réglages | Start |
+| Revenir au départ | R | | Select |
+| Changer de perso | P, ou à l'accueil | | |
+| Couper le son | M | | |
+
+Le premier perso, en plus :
+
+| Commande | Clavier et souris | Téléphone | Manette |
+| --- | --- | --- | --- |
 | Coups rapides ; gardé : envoyer en l'air | Clic gauche ou J | Bouton Frappe | X |
 | Attaque de l'arme ; gardé : coup lourd, qui part quand on lâche | Clic droit ou L | Bouton Arme | Y |
+| Esquiver, près d'un adversaire en colère | Ctrl ou C | Bouton Glisse | B |
 | Se protéger, tant qu'on garde ; juste avant un coup : contrer | X ou clic molette | Bouton Contre | LB |
 | Finisher, quand la barre est pleine | G | | Y et B ensemble |
 | Ouvrir son territoire ; dedans, faire sortir l'arme, ou plonger | X gardé + clic gauche ; clic droit, ou Ctrl | Bouton Contre gardé + Frappe ; Arme, ou Glisse | LB + X ; LB + Y, ou LB + B |
@@ -34,19 +48,15 @@ Puis ouvrir l'adresse affichée, en général http://localhost:5173.
 | Course d'encre, tant qu'on la garde | Maj | Bouton Encre | RT |
 | Rail d'encre, tant qu'on le garde ; Espace pour en sauter | V | Bouton Rail | Croix, bas ou droite |
 | Planer, tant qu'on le garde en l'air | Espace | Bouton Saut | A |
-| Réglages | Tab ou Échap | Bouton Réglages | Start |
-| Revenir au départ | R | | Select |
-| Changer de perso | P, ou à l'accueil | | |
 | Capuche | H | | Croix, gauche |
-| Couper le son | M | | |
 
-À pied :
+À pied, avec tous les persos :
 
 | Mouvement | Quand | Ce que ça donne |
 | --- | --- | --- |
 | Glissade | Ctrl en courant, ou gardé en retombant | 12 % plus vite, il passe sous les obstacles et accélère dans les descentes |
 | Roulade | Toute seule, tombé de 2,4 m ou après 1,2 s en l'air | La chute rend 10 % de vitesse |
-| Jambes brisées | Toutes seules, tombé de 9 m ou plus | Elles éclatent en encre, puis se refont en 0,9 s. Pendant ce temps, il avance à 4 m/s et un saut attend la fin. Un second saut ou un dash avant le sol l'évite, la course d'encre aussi ; un pouvoir l'en sort tout de suite |
+| Jambes brisées, le premier perso seulement | Toutes seules, tombé de 9 m ou plus | Elles éclatent en encre, puis se refont en 0,9 s. Pendant ce temps, il avance à 4 m/s et un saut attend la fin. Un second saut ou un dash avant le sol l'évite, la course d'encre aussi ; un pouvoir l'en sort tout de suite |
 | Second saut | Espace en l'air, une fois par vol | Un salto vers la direction demandée. Le sol et chaque prise le rendent |
 | Super saut | Espace gardé à l'arrêt, puis lâché | Environ 5 m de haut, vers la direction demandée |
 | Bonds enchaînés | Espace dès la réception | 5,5 % de plus à chaque bond, jusqu'à 14,5 m/s |
@@ -67,7 +77,7 @@ Le parkour part tout seul, en courant ou en sautant vers ce qu'on veut attraper 
 | Poteau | Sauter à côté | Il tourne autour ; Espace le lance dans la direction demandée |
 | Gouttière | Courir ou sauter vers elle | Il y grimpe |
 
-Le combat. Les mannequins sont à gauche du départ :
+Le combat du premier perso. Les mannequins sont à gauche du départ :
 
 | Coup | Quand | Ce que ça donne |
 | --- | --- | --- |
@@ -104,7 +114,7 @@ Le coup lourd : le premier coup part dès l'appui, le lourd vient ensuite si la 
 
 Dès que ses mains servent à grimper, à se balancer ou à un autre pouvoir, l'arme rentre dans sa manche, puis ressort.
 
-Les pouvoirs. Le dash et le rail coûtent de l'encre :
+Ses pouvoirs. Le dash et le rail coûtent de l'encre :
 
 | Pouvoir | Prix | Ce que ça donne |
 | --- | --- | --- |
@@ -120,7 +130,7 @@ La salle d'essai a quatre terrains à part autour de la terrasse : les toits à 
 
 ## Changer les réglages
 
-Toutes les valeurs du jeu sont dans [`src/reglages.ts`](src/reglages.ts), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ce fichier : ajouter une ligne ajoute un curseur.
+Les valeurs que tous les persos partagent sont dans [`src/reglages.ts`](src/reglages.ts), et celles d'un perso dans son dossier ([`src/persos/premier/reglages.ts`](src/persos/premier/reglages.ts)), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ces fichiers : ajouter une ligne ajoute un curseur. Les réglages d'un perso ont leurs propres onglets, et ne se montrent que quand il est joué.
 
 En jouant, une valeur changée agit tout de suite et reste enregistrée dans le navigateur. « Copier » donne la liste des valeurs changées, pour les reporter dans le fichier.
 
@@ -128,22 +138,31 @@ En jouant, une valeur changée agit tout de suite et reste enregistrée dans le 
 
 ```text
 src/
-  reglages.ts     toutes les valeurs, nommées
+  persos/         un dossier par perso, avec tout ce qui n'est qu'à lui : lire persos/LISEZMOI.md
+    tous.ts       la liste des persos
+    contrat.ts    ce que dit la fiche d'un perso
+    premier/      son modèle, ses pouvoirs, son combat, ses effets, ses sons, son HUD, ses touches, ses réglages
+    deuxieme/     son modèle, ses étoffes et ses mèches
+  incarnation.ts  le perso en jeu, monté d'après sa fiche
   partie.ts       relie les commandes, le jeu et l'image
-  commandes/      clavier, souris, doigts, manette
-  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement et par pouvoir, le combat
+  principal.ts    la page, et le choix du perso
+  reglages.ts     les valeurs que tous partagent, nommées
+  commandes/      clavier, souris, doigts, manette, et les touches de tous
+  simulation/     le jeu lui-même : corps, collisions, un fichier par mouvement commun, les adversaires
+  affichage/      caméra, décor, encre, poussière, mannequins, les gestes que tous partagent (mouvements.glb)
+  son/            les bruitages que tous partagent, calculés sans aucun fichier
+  interface/      accueil, panneau de réglages, choix du perso, mesures
   ville/          les lieux, décrits par une liste d'éléments
-  affichage/      perso (perso.glb, déjà allégé), animations, caméra, décor, encre, poussière, effet du dash, fouet, course d'encre, rail, jambes d'encre, jets, coups, mannequins, formes
-  son/            les bruitages, calculés sans aucun fichier
-  interface/      accueil, panneau de réglages, mesures, réserve d'encre, marque du fouet
-tests/            des robots qui jouent sans écran
-outils/           préparation du perso
+tests/            des robots qui jouent sans écran, et la vraie page avec chaque perso
+outils/           préparation des modèles, et une visionneuse pour les regarder
+sources-perso/    de quoi refaire les modèles et leurs animations
 ```
 
-Trois règles tiennent l'ensemble :
+Quatre règles tiennent l'ensemble :
 
+- **Un perso, un dossier.** La base ne va jamais rien chercher chez un perso, et un perso jamais chez un autre. Le mode d'emploi : [`src/persos/LISEZMOI.md`](src/persos/LISEZMOI.md).
 - **La simulation ne connaît ni l'écran ni le son.** Elle avance de 120 pas par seconde sur tous les ordinateurs. L'affichage la lit, sans jamais la modifier.
-- **Un mouvement, un fichier.** Il dit quand il commence, ce qu'il fait et quand il finit. [`table.ts`](src/simulation/mouvements/table.ts) décide qui passe avant qui.
+- **Un mouvement, un fichier.** Il dit quand il commence, ce qu'il fait et quand il finit. [`table.ts`](src/simulation/mouvements/table.ts) décide qui passe avant qui, et chaque perso y glisse les siens.
 - **La ville est une liste.** Les collisions et le dessin lisent la même.
 
 ## Vérifier et construire
@@ -153,7 +172,13 @@ npm run verifier   # types, tests et construction
 npm run build      # le jeu prêt à publier, dans dist/
 ```
 
-Pour changer le perso, exporter un nouveau `.glb` puis lancer `npm run alleger-perso -- chemin/vers/perso.glb`.
+Pour changer un modèle :
+
+```sh
+npm run alleger-perso -- chemin/vers/son-modele.glb src/persos/deuxieme/deuxieme.glb   # n'importe quel perso, sauf le premier
+npm run decouper-premier   # le premier : son fichier porte aussi les mouvements communs et les mannequins
+npx vite build -c outils/visionneuse/vite.config.ts   # les regarder tous en 3D
+```
 
 ## Les étapes
 

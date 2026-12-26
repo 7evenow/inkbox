@@ -1,0 +1,64 @@
+/** `super` : il s'est ramassé à l'arrêt, et saute bien plus haut. */
+export type GenreDeSaut = 'simple' | 'super'
+export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
+
+/** N'importe quel événement : un de la base, ou un que seul un perso connaît. */
+export interface Signal {
+  readonly nom: string
+}
+
+/**
+ * Ce qui vient de se passer, quel que soit le perso. Les effets et le son y réagissent, sans rien changer au jeu.
+ * Ce qui n'arrive qu'à un seul perso est dans son dossier : pour le premier, `persos/premier/simulation/evenements.ts`.
+ */
+export type Evenement =
+  /** `bonds` : combien de sauts il vient d'enchaîner sans attendre. */
+  | { nom: 'saut'; genre: GenreDeSaut; bonds: number }
+  /** `amortie` : il va rouler, le choc se sent moins. `aSaFacon` : ce perso retombe à sa façon, voir `Pouvoirs.retombeASaFacon`. */
+  | { nom: 'reception'; choc: number; amortie: boolean; aSaFacon: boolean }
+  | { nom: 'glissade' }
+  | { nom: 'roulade' }
+  | { nom: 'obstacle'; genre: 'franchi' | 'plongeon' | 'monte' }
+  | { nom: 'prise'; genre: GenreDePrise }
+  /** Il saute encore, en l'air. `tour` : de combien il change de direction, en radians, positif vers sa gauche. */
+  | { nom: 'second saut'; tour: number }
+  /** Il repousse un mur des pieds. */
+  | { nom: 'rebond' }
+  /** Une barre ou un poteau le lance. */
+  | { nom: 'lancer' }
+  /** Il réapparaît quelque part, à l'arrêt : tout ce qui flottait autour de lui s'efface. */
+  | { nom: 'retour' }
+  /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
+  | { nom: 'menace' }
+  | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
+  /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
+  | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
+  /** Il est emporté : par un grand geste, ou par celui qu'on a lancé sur lui. */
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** Un coup net l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean; /** Il était sur son chemin : c'est son corps qui l'a percuté. */ percute?: true }
+  /** Traversé d'un coup net, il s'ouvre enfin. */
+  | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
+  /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */
+  | { nom: 'coup de grâce'; x: number; y: number; z: number; arret: number; dernier: boolean }
+
+/** Leurs noms. Le type refuse d'en oublier un. */
+const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
+  saut: true,
+  reception: true,
+  glissade: true,
+  roulade: true,
+  obstacle: true,
+  prise: true,
+  'second saut': true,
+  rebond: true,
+  lancer: true,
+  retour: true,
+  menace: true,
+  attaque: true,
+  'mannequin écrasé': true,
+  'mannequin heurté': true,
+  'mannequin ouvert': true,
+  'coup de grâce': true,
+}
+
+/** Vrai si la base le connaît. Les autres sont à un perso : elle les laisse passer. */
+export const deLaBase = (signal: Signal): signal is Evenement => Object.hasOwn(DE_LA_BASE, signal.nom)

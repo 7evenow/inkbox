@@ -2,45 +2,29 @@ import { Clavier } from './clavier'
 import { Doigts } from './doigts'
 import { Manette } from './manette'
 import { Souris } from './souris'
+import type { Touche } from './touches'
 
-/** Les gestes ponctuels, quelle que soit la commande qui les déclenche. */
-export type Action = 'saut' | 'glisse' | 'dash' | 'fouet' | 'encre' | 'rail' | 'frappe' | 'arme' | 'contre' | 'finisher' | 'changer' | 'menu' | 'retour' | 'perso' | 'capuche' | 'son'
-
-/** Exécute une action. Renvoie faux si le jeu n'en fait rien : la touche garde alors son rôle dans la page. */
-export type Agir = (action: Action) => boolean
+/** Exécute une action, qu'elle soit à tous ou au perso en jeu. Renvoie faux si le jeu n'en fait rien : la touche garde alors son rôle dans la page. */
+export type Agir = (action: string) => boolean
 
 /** Ce que le joueur demande à cet instant. */
 export interface Demande {
   /** Direction sur l'écran : x vers la droite, y vers l'avant. */
   x: number
   y: number
-  sautGarde: boolean
-  glisseGarde: boolean
-  fouetGarde: boolean
-  encreGardee: boolean
-  railGarde: boolean
-  frappeGardee: boolean
-  armeGardee: boolean
-  contreGarde: boolean
   /** Regard depuis la dernière image, en radians : vers la gauche, vers le haut de la caméra. */
   lacet: number
   tangage: number
+  /** Les actions dont la touche est enfoncée. */
+  gardees: ReadonlySet<string>
 }
 
 export interface ElementsDeJeu {
   /** La toile du jeu : on y clique, on y pose les doigts. */
   scene: HTMLElement
-  /** Les boutons ronds du téléphone. */
+  /** Les boutons ronds du téléphone que tous les persos partagent. */
   boutonSaut: HTMLElement
   boutonGlisse: HTMLElement
-  boutonDash: HTMLElement
-  boutonFouet: HTMLElement
-  boutonEncre: HTMLElement
-  boutonRail: HTMLElement
-  boutonFrappe: HTMLElement
-  boutonArme: HTMLElement
-  boutonChanger: HTMLElement
-  boutonContre: HTMLElement
   manche: HTMLElement
 }
 
@@ -56,6 +40,18 @@ export class Commandes {
     this.souris = new Souris(elements.scene, agir)
     this.doigts = new Doigts(elements, agir)
     this.manette = new Manette(agir)
+  }
+
+  /**
+   * Un perso entre en jeu : ses touches remplacent celles du précédent, sur tous les appareils. Voir `reunir`.
+   * Une touche enfoncée à ce moment-là ne compte plus, sauf si elle est à tous : il faut la relâcher et la presser à nouveau.
+   * `racine` : là où vont ses boutons ronds, sur un téléphone.
+   */
+  donner(touches: readonly Touche[], racine: HTMLElement): void {
+    this.clavier.donner(touches)
+    this.souris.donner(touches)
+    this.manette.donner(touches)
+    this.doigts.donner(touches, racine)
   }
 
   /** Quand le panneau s'ouvre, la souris et la touche Tab lui reviennent. */
@@ -77,16 +73,9 @@ export class Commandes {
     return {
       x: sources.reduce((somme, source) => somme + source.x, 0),
       y: sources.reduce((somme, source) => somme + source.y, 0),
-      sautGarde: sources.some((source) => source.sautGarde),
-      glisseGarde: sources.some((source) => source.glisseGarde),
-      fouetGarde: sources.some((source) => source.fouetGarde),
-      encreGardee: sources.some((source) => source.encreGardee),
-      railGarde: sources.some((source) => source.railGarde),
-      frappeGardee: this.souris.frappeGardee || sources.some((source) => source.frappeGardee),
-      armeGardee: this.souris.armeGardee || sources.some((source) => source.armeGardee),
-      contreGarde: this.souris.contreGarde || sources.some((source) => source.contreGarde),
       lacet: regards.reduce((somme, regard) => somme + regard.lacet, 0) * sensibilite,
       tangage: regards.reduce((somme, regard) => somme + regard.tangage, 0) * sensibilite,
+      gardees: new Set([...sources, this.souris].flatMap(({ gardees }) => [...gardees])),
     }
   }
 }

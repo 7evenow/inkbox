@@ -6,17 +6,19 @@ THREE.ColorManagement.enabled = false
 
 export type Uniformes = Record<string, THREE.IUniform>
 
-/** Un matériau écrit à la main. `fragment` peut être découpé en morceaux partagés. */
+const reunir = (morceaux: string | readonly string[]): string => (typeof morceaux === 'string' ? morceaux : morceaux.join('\n'))
+
+/** Un matériau écrit à la main. Un nuanceur peut être découpé en morceaux partagés. */
 export function materiau(
-  vertex: string,
-  fragment: string | string[],
+  vertex: string | readonly string[],
+  fragment: string | readonly string[],
   uniforms: Uniformes = {},
   options: THREE.ShaderMaterialParameters = {},
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
-    vertexShader: vertex,
-    fragmentShader: Array.isArray(fragment) ? fragment.join('\n') : fragment,
+    vertexShader: reunir(vertex),
+    fragmentShader: reunir(fragment),
     uniforms,
     defines: {
       MATIERES: MATIERES.length,

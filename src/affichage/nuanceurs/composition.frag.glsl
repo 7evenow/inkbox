@@ -22,7 +22,7 @@ const vec3 ENCRE_LOIN = vec3(.44, .41, .66);
 const vec3 ENCRE_CHEVEUX = vec3(.27, .22, .2);
 const vec3 ENCRE_CLAIRE = vec3(.47, .42, .58);
 const vec3 ENCRE_CRINIERE = vec3(.17, .11, .31);
-const vec3 CONTOUR = vec3(.72, .62, 1.);  // autour de lui, dans son territoire
+const vec3 CONTOUR = vec3(.72, .62, 1.);  // autour d'un corps tout en encre
 
 vec3 normale(vec2 plat) {
   vec2 p = plat * 2. - 1.;
@@ -32,11 +32,12 @@ vec3 normale(vec2 plat) {
   return normalize(n);
 }
 
-/** Ses cheveux, au trait brun. */
+// Les familles de traits, de 200 à 255. Un perso demande les siennes : `trait` dans ses teintes, ou `tracer` dans ses nuanceurs.
+/** 201 : des cheveux, au trait brun. */
 vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(201.5)); }
-/** Lui, dans son territoire. */
+/** À partir de 205 : un corps tout en encre, cerné de clair pour se voir sur le noir. */
 vec2 possede(vec2 familles) { return step(vec2(205.), familles); }
-/** Où on en est le long d'une mèche de sa crinière, de 0 à 1. Ailleurs : 1. */
+/** De 211 à 235 : une crinière d'encre. Où on en est le long de la mèche, de 0 à 1. Ailleurs : 1. */
 vec2 avance(vec2 familles) { return mix(vec2(1.), (familles - 211.) / 24., step(vec2(210.5), familles)); }
 
 float distanceDe(float profondeur) {
@@ -134,9 +135,9 @@ void main() {
     plume = mix(ENCRE * .5, ENCRE_CHEVEUX, clamp(deCheveux / 2., 0., 1.));
     plume = mix(plume, ENCRE_CRINIERE, clamp(deCrin / 2., 0., 1.));
     // Sur une pièce déjà sombre, un trait noir ne se verrait pas : il devient clair.
-    // Le tissu du deuxième (famille 202) est anthracite : le trait noir s'y voit encore, sauf quand il est tout en encre.
-    float deuxieme = step(201.5, famille) * step(famille, 202.5);
-    vec2 noir = mix(vec2(.16, .24), vec2(.03, .06), deuxieme);
+    // 202 : un tissu anthracite. Le trait noir s'y voit encore, sauf sur ses parties les plus sombres.
+    float anthracite = step(201.5, famille) * step(famille, 202.5);
+    vec2 noir = mix(vec2(.16, .24), vec2(.03, .06), anthracite);
     float sombre = 1. - smoothstep(noir.x, noir.y, dot(teinte, vec3(.33)));
     plume = mix(plume, ENCRE_CLAIRE, sombre * step(199.5, famille) * clamp(dedans * .8, 0., 1.));
     if (autour > .5) plume = mix(CONTOUR, plume, smoothstep(.16, .3, fond));

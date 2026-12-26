@@ -1,71 +1,73 @@
-import { enTexte, estChange, FICHES, lister, type Reglage, type Reglages } from '../reglages'
+import { enTexte, estChange, lister, type Reglage, type Tiroir } from '../reglages'
 import { creer, icone, trouver } from './elements'
-import { garder } from './memoire'
+import type { Morceau } from './interrupteur'
 
 const REMETTRE = 'M5 12a7 7 0 1 0 2.4-5.3M5 4v4h4'
 /** Le temps du jeu reste sous la main, quel que soit le groupe affiché. */
 const TOUJOURS_LA = 'temps'
+/** Là où le perso en jeu ajoute ses choix. */
+const LE_PERSO = 'perso'
 
-/** Un choix oui ou non, dans un groupe du panneau. */
-export interface Interrupteur {
-  groupe: Reglage['groupe']
-  nom: string
-  touche?: string
-  lire: () => boolean
-  changer: (oui: boolean) => void
+interface Ligne extends Morceau {
+  readonly reglage: Reglage
 }
 
-interface Ligne {
-  reglage: Reglage
-  racine: HTMLElement
-  curseur: HTMLInputElement
-  montrer: () => void
+/** Ce que le panneau dit au jeu. */
+export interface Suites {
+  /** Un réglage vient de changer : à garder pour la prochaine visite. */
+  garder(): void
+  quandOuvert(ouvert: boolean): void
 }
 
-/** Le panneau de réglages. Il se construit à partir des fiches, et chaque curseur agit pendant qu'on joue. */
+/** Le panneau de réglages. Il se construit à partir des fiches, et chaque curseur agit pendant qu'on joue. Les réglages du perso en jeu ont leurs propres onglets. */
 export class Panneau {
   readonly racine = trouver('#panneau')
-  private readonly onglets = trouver('[role="tablist"]', this.racine)
+  private readonly onglets = trouver('#communs', this.racine)
+  private readonly siens = trouver('#siens', this.racine)
   private readonly liste = trouver('.liste', this.racine)
   private readonly bilan = trouver('.bilan', this.racine)
   private readonly boutonCopier = trouver<HTMLButtonElement>('#copier')
   private readonly boutonRemettre = trouver<HTMLButtonElement>('#remettre')
   private readonly copie = trouver<HTMLTextAreaElement>('#copie')
-  private readonly lignes: Ligne[]
-  private readonly interrupteurs: { racine: HTMLElement; montrer: () => void }[]
+  /** Tous les réglages affichés, puis ceux qui ne sont qu'au perso en jeu. */
+  private readonly communes: readonly Ligne[]
+  private siennes: readonly Ligne[] = []
+  private readonly ajouts: readonly Morceau[]
+  private sesChoix: readonly Morceau[] = []
+  private readonly placeDeSesChoix = creer('div')
   /** Les valeurs d'avant « Tout remettre », pour pouvoir revenir en arrière. */
   private avant: number[] | null = null
 
+  /** `ajouts` : ce qui s'ajoute en haut d'un groupe, avant ses curseurs. */
   constructor(
-    reglages: Reglages,
-    interrupteurs: readonly Interrupteur[],
-    private readonly quandChange: (ouvert: boolean) => void,
+    base: Tiroir,
+    ajouts: Readonly<Record<string, readonly Morceau[]>>,
+    private readonly suites: Suites,
   ) {
-    this.lignes = lister(reglages).map((reglage) => this.construireLigne(reglage, () => garder(reglages)))
-    this.interrupteurs = interrupteurs.map(construireInterrupteur)
-
-    for (const groupe of Object.keys(FICHES) as Reglage['groupe'][]) {
-      const lignes = this.lignes.filter(({ reglage }) => reglage.groupe === groupe).map(({ racine }) => racine)
-      if (groupe === TOUJOURS_LA) {
-        trouver('.temps', this.racine).append(...lignes)
-        continue
-      }
-      const choix = this.interrupteurs.filter((_, i) => interrupteurs[i]!.groupe === groupe).map(({ racine }) => racine)
-      const page = creer('div', { role: 'tabpanel', id: `page-${groupe}`, 'aria-labelledby': `onglet-${groupe}` }, ...choix, ...lignes)
-      const onglet = creer('button', { type: 'button', role: 'tab', id: `onglet-${groupe}`, 'aria-controls': page.id }, FICHES[groupe].titre)
-      onglet.addEventListener('click', () => {
-        this.choisir(groupe)
-        onglet.blur()
-      })
-      this.onglets.append(onglet)
-      this.liste.append(page)
-    }
-    this.choisir('course')
+    this.ajouts = Object.values(ajouts).flat()
+    this.communes = this.construire(base, this.onglets, (groupe) => [...(ajouts[groupe] ?? []).map(({ racine }) => racine), ...(groupe === LE_PERSO ? [this.placeDeSesChoix] : [])])
+    this.choisir(Object.keys(base.groupes)[0]!)
     this.compter()
 
     trouver('.fermer', this.racine).addEventListener('click', () => this.fermer())
-    this.boutonRemettre.addEventListener('click', () => this.remettreOuReprendre(reglages))
+    this.boutonRemettre.addEventListener('click', () => this.remettreOuReprendre())
     this.boutonCopier.addEventListener('click', () => void this.copier())
+  }
+
+  /** Un perso entre en jeu : ses réglages et ses choix remplacent ceux du précédent. */
+  donner(nom: string, tiroir: Tiroir, choix: readonly Morceau[]): void {
+    const regardait = [...trouver('[role="tablist"]', this.siens).children].some((onglet) => onglet.getAttribute('aria-selected') === 'true')
+    for (const { reglage } of this.siennes) document.getElementById(`page-${idDe(reglage.groupe)}`)?.remove()
+    const onglets = creer('div', { role: 'tablist', 'aria-label': `Réglages : ${nom}` })
+    this.siennes = this.construire(tiroir, onglets, () => [])
+    this.siens.replaceChildren(creer('h3', {}, nom), onglets)
+    this.siens.hidden = this.siennes.length === 0
+    this.sesChoix = choix
+    this.placeDeSesChoix.replaceChildren(...choix.map(({ racine }) => racine))
+    this.avant = null
+    if (regardait) this.choisir(LE_PERSO)
+    this.compter()
+    this.relire()
   }
 
   get ouvert(): boolean {
@@ -75,14 +77,14 @@ export class Panneau {
   ouvrir(): void {
     if (this.ouvert) return
     this.racine.inert = false
-    this.quandChange(true)
+    this.suites.quandOuvert(true)
   }
 
   fermer(): void {
     if (!this.ouvert) return
     this.racine.inert = true
     this.copie.hidden = true
-    this.quandChange(false)
+    this.suites.quandOuvert(false)
   }
 
   basculer(): void {
@@ -92,18 +94,50 @@ export class Panneau {
 
   /** À appeler quand une valeur a changé sans passer par le panneau. */
   relire(): void {
-    for (const { montrer } of [...this.lignes, ...this.interrupteurs]) montrer()
+    for (const morceau of [...this.lignes, ...this.ajouts, ...this.sesChoix]) morceau.montrer()
+  }
+
+  private get lignes(): readonly Ligne[] {
+    return [...this.communes, ...this.siennes]
+  }
+
+  /** Un onglet et une page par groupe de ce tiroir. `ajouts` : ce qui passe avant ses curseurs. */
+  private construire(tiroir: Tiroir, onglets: HTMLElement, ajouts: (groupe: string) => readonly HTMLElement[]): readonly Ligne[] {
+    const lignes = lister(tiroir).map((reglage) => this.construireLigne(reglage))
+    for (const groupe of new Set(lignes.map(({ reglage }) => reglage.groupe))) {
+      const siennes = lignes.filter(({ reglage }) => reglage.groupe === groupe)
+      const racines = siennes.map(({ racine }) => racine)
+      if (groupe === TOUJOURS_LA) {
+        trouver('.temps', this.racine).append(...racines)
+        continue
+      }
+      const id = idDe(groupe)
+      const page = creer('div', { role: 'tabpanel', id: `page-${id}`, 'aria-labelledby': `onglet-${id}` }, ...ajouts(groupe), ...racines)
+      const onglet = creer('button', { type: 'button', role: 'tab', id: `onglet-${id}`, 'aria-controls': page.id }, siennes[0]!.reglage.titre)
+      page.hidden = true
+      onglet.addEventListener('click', () => {
+        this.choisir(groupe)
+        onglet.blur()
+      })
+      onglets.append(onglet)
+      this.liste.append(page)
+    }
+    return lignes
+  }
+
+  private get tousLesOnglets(): readonly Element[] {
+    return [...this.racine.querySelectorAll('[role="tab"]')]
   }
 
   private choisir(groupe: string): void {
-    for (const onglet of this.onglets.children) onglet.setAttribute('aria-selected', String(onglet.id === `onglet-${groupe}`))
-    for (const page of this.liste.children as HTMLCollectionOf<HTMLElement>) page.hidden = page.id !== `page-${groupe}`
+    for (const onglet of this.tousLesOnglets) onglet.setAttribute('aria-selected', String(onglet.id === `onglet-${idDe(groupe)}`))
+    for (const page of this.liste.children as HTMLCollectionOf<HTMLElement>) page.hidden = page.id !== `page-${idDe(groupe)}`
     this.liste.scrollTop = this.liste.parentElement!.scrollTop = 0
   }
 
-  private construireLigne(reglage: Reglage, enregistrer: () => void): Ligne {
+  private construireLigne(reglage: Reglage): Ligne {
     const { fiche, cle } = reglage
-    const id = `reglage-${cle.replace('.', '-')}`
+    const id = `reglage-${idDe(cle)}`
     const { min, max, pas } = fiche
     const curseur = creer('input', { type: 'range', id, min: String(min), max: String(max), step: String(pas), 'aria-describedby': `${id}-aide` })
     const valeur = creer('output', { for: id })
@@ -132,14 +166,14 @@ export class Panneau {
       this.avant = null
       montrer()
       this.compter()
-      enregistrer()
+      this.suites.garder()
     }
     curseur.addEventListener('input', () => changer(curseur.valueAsNumber))
     // Après un réglage à la souris, les flèches et Espace doivent revenir au perso.
     curseur.addEventListener('pointerup', () => curseur.blur())
     remettre.addEventListener('click', () => changer(fiche.depart))
     montrer()
-    return { reglage, racine, curseur, montrer }
+    return { reglage, racine, montrer }
   }
 
   /** Le bilan en bas du panneau, et un point sur chaque groupe où une valeur a changé. */
@@ -152,12 +186,12 @@ export class Panneau {
     this.boutonRemettre.replaceChildren(...(this.avant ? ['Annuler'] : [icone(REMETTRE), 'Tout']))
     this.boutonRemettre.title = this.avant ? 'Reprendre mes réglages' : 'Remettre toutes les valeurs de départ'
     this.copie.hidden = true
-    for (const onglet of this.onglets.children) {
-      onglet.classList.toggle('change', changes.some(({ reglage }) => onglet.id === `onglet-${reglage.groupe}`))
+    for (const onglet of this.tousLesOnglets) {
+      onglet.classList.toggle('change', changes.some(({ reglage }) => onglet.id === `onglet-${idDe(reglage.groupe)}`))
     }
   }
 
-  private remettreOuReprendre(reglages: Reglages): void {
+  private remettreOuReprendre(): void {
     const reprises = this.avant
     this.avant = reprises ? null : this.lignes.map(({ reglage }) => reglage.valeur)
     this.lignes.forEach(({ reglage, montrer }, i) => {
@@ -166,14 +200,14 @@ export class Panneau {
     })
     this.boutonRemettre.blur()
     this.compter()
-    garder(reglages)
+    this.suites.garder()
   }
 
   /** Copie les valeurs changées. Si le navigateur refuse, elles s'affichent, prêtes à être copiées. */
   private async copier(): Promise<void> {
     const lignes = this.lignes
       .filter(({ reglage }) => estChange(reglage))
-      .map(({ reglage: { groupe, fiche, valeur } }) => `${FICHES[groupe].titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
+      .map(({ reglage: { titre, fiche, valeur } }) => `${titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
     const texte = ['Mes réglages Inkbox', ...lignes].join('\n')
     this.boutonCopier.blur()
     try {
@@ -189,15 +223,5 @@ export class Panneau {
   }
 }
 
-function construireInterrupteur({ nom, touche, lire, changer }: Interrupteur): { racine: HTMLElement; montrer: () => void } {
-  const bouton = creer('button', { type: 'button', role: 'switch', class: 'interrupteur' }, creer('span', {}, nom), creer('i', { 'aria-hidden': 'true' }))
-  if (touche) bouton.children[0]!.append(' ', creer('kbd', {}, touche))
-  const montrer = () => bouton.setAttribute('aria-checked', String(lire()))
-  bouton.addEventListener('click', () => {
-    changer(!lire())
-    montrer()
-    bouton.blur()
-  })
-  montrer()
-  return { racine: bouton, montrer }
-}
+/** Un point ne va pas dans le nom d'un élément de la page. */
+const idDe = (cle: string): string => cle.replaceAll('.', '-')

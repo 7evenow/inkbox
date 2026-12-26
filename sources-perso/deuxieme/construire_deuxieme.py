@@ -1,7 +1,7 @@
-"""Construit le deuxième perso : ses pièces, posées sur le squelette commun. Il n'a pas d'animations à lui : il joue celles du premier.
+"""Construit le deuxième perso : ses pièces, posées sur le squelette commun. Elle n'a pas encore d'animations à elle : elle joue celles que tous partagent.
 
 Usage : python construire_deuxieme.py DOSSIER_DE_SORTIE     (mêmes modules que construire_perso.py)
-Puis : npm run alleger-perso -- DOSSIER_DE_SORTIE/deuxieme.glb src/affichage/deuxieme.glb
+Puis : npm run alleger-perso -- DOSSIER_DE_SORTIE/deuxieme.glb src/persos/deuxieme/deuxieme.glb
 """
 import os
 import sys

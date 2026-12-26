@@ -4,7 +4,7 @@ import type { Jeu } from '../jeu'
 import { appuiMural } from './appui-mural'
 import { barreAPortee } from './barre'
 import type { Mouvement } from './contrat'
-import { appuiPourPlaner, monter } from './en-lair'
+import { monter } from './en-lair'
 
 /** Vers une direction, il repart au moins à cette vitesse, en m/s. */
 const ALLURE_MIN = 6
@@ -12,6 +12,7 @@ const ALLURE_MIN = 6
 /** Espace encore une fois, en l'air, d'un appui bref : il repart vers le haut, et là où il pousse, même dans l'autre sens. */
 export const secondSaut: Mouvement = {
   nom: 'second saut',
+  vol: true,
 
   peutCommencer: peutRepartir,
 
@@ -42,8 +43,7 @@ export const secondSaut: Mouvement = {
 function peutRepartir(jeu: Jeu): boolean {
   const { corps, reglages, terrain } = jeu
   if (jeu.sautDemande <= 0 || jeu.sautsEnLAir < 1 || corps.auSol || jeu.tempsDepuisLeBord <= reglages.saut.tolApres) return false
-  // Touche encore enfoncée : il attend de savoir s'il veut planer.
-  if (appuiPourPlaner(jeu)) return false
+  if (jeu.pouvoirs.retientLeSecondSaut(jeu)) return false
   // Contre un mur, Espace le repousse. Son second saut lui reste.
   return !appuiMural.peutCommencer(jeu) && !attendre(jeu) && corps.peutSeRelever(terrain)
 }

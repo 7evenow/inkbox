@@ -1,5 +1,6 @@
 import { Branchee } from './branchee'
-import type { Action, Agir } from './commandes'
+import type { Agir } from './commandes'
+import { estCommune, type Touche } from './touches'
 
 const ZONE_MORTE = 0.16
 /** Un manche un peu usé ne va plus tout à fait au bout : il compte déjà pour poussé à fond. */
@@ -12,34 +13,8 @@ const DOUCEUR = 1.6
 /** Une gâchette compte dès qu'elle est enfoncée de cette part. */
 const GACHETTE = 0.2
 
-/**
- * Les boutons d'une manette classique, par leur numéro. Tout ce qui se fait en regardant est sous les index :
- * le pouce droit reste sur la caméra. Les coups, eux, se donnent du pouce, comme dans tous les jeux de combat.
- */
-const BOUTONS = {
-  saut: [0],
-  glisse: [1],
-  /** X, ou carré : les coups rapides. Y, ou triangle : l'arme en main. */
-  frappe: [2],
-  arme: [3],
-  /** LB, ou L1. Gardé, il se couvre. Il servira aussi avec un autre bouton. */
-  contre: [4],
-  /** RB. */
-  fouet: [5],
-  /** RT, celle qui se garde longtemps, et LT. */
-  encre: [7],
-  dash: [6],
-  /** Croix : vers le haut, l'arme ; à gauche, la capuche ; le reste, le rail. */
-  changer: [12],
-  capuche: [14],
-  rail: [13, 15],
-  menu: [9],
-  retour: [8],
-} as const satisfies Partial<Record<Action, readonly number[]>>
-/** Triangle et rond ensemble : le finisher. Le second bouton arrive au plus ce temps après le premier, en secondes. */
-const [ENSEMBLE, PRESQUE] = [['arme', 'glisse'], 0.13] as const
-type Bouton = keyof typeof BOUTONS
-const NOMS = Object.keys(BOUTONS) as Bouton[]
+/** Deux boutons pressés ensemble : le second arrive au plus ce temps après le premier, en secondes. */
+const PRESQUE = 0.13
 
 /** Une manette, si elle est branchée. Elle ne prévient pas : on la lit à chaque image. */
 export class Manette {
@@ -47,42 +22,30 @@ export class Manette {
   y = 0
   regard = { lacet: 0, tangage: 0 }
   private readonly branchee = new Branchee()
-  private readonly appuyes = new Set<Bouton>()
-  /** Temps depuis que chacun des deux est enfoncé, en secondes. */
-  private readonly depuis = { arme: Infinity, glisse: Infinity }
+  /** Ce que fait chaque bouton, et ce que font deux boutons ensemble. */
+  private boutons: readonly { action: string; numeros: readonly number[] }[] = []
+  private ensembles: readonly { action: string; deux: readonly [string, string] }[] = []
+  /** Les actions en cours, et depuis combien de temps chacune a commencé, en secondes. */
+  private readonly appuyes = new Set<string>()
+  private readonly depuis = new Map<string, number>()
+  /** Enfoncés quand le perso a changé, ces boutons ne comptent qu'une fois relâchés. */
+  private readonly perimes = new Set<number>()
 
   constructor(private readonly agir: Agir) {}
 
-  get sautGarde(): boolean {
-    return this.appuyes.has('saut')
+  /** Les actions dont le bouton est enfoncé. */
+  get gardees(): Iterable<string> {
+    return this.appuyes
   }
 
-  get glisseGarde(): boolean {
-    return this.appuyes.has('glisse')
-  }
-
-  get fouetGarde(): boolean {
-    return this.appuyes.has('fouet')
-  }
-
-  get encreGardee(): boolean {
-    return this.appuyes.has('encre')
-  }
-
-  get railGarde(): boolean {
-    return this.appuyes.has('rail')
-  }
-
-  get frappeGardee(): boolean {
-    return this.appuyes.has('frappe')
-  }
-
-  get armeGardee(): boolean {
-    return this.appuyes.has('arme')
-  }
-
-  get contreGarde(): boolean {
-    return this.appuyes.has('contre')
+  /** Voir `Commandes.donner`. */
+  donner(touches: readonly Touche[]): void {
+    for (const { action, numeros } of this.boutons) {
+      if (estCommune(action) || !this.appuyes.delete(action)) continue
+      for (const numero of numeros) this.perimes.add(numero)
+    }
+    this.boutons = touches.flatMap(({ action, manette }) => (action !== undefined && manette ? [{ action, numeros: manette }] : []))
+    this.ensembles = touches.flatMap(({ action, ensemble }) => (action !== undefined && ensemble ? [{ action, deux: ensemble }] : []))
   }
 
   lire(dt: number): this {
@@ -93,23 +56,26 @@ export class Manette {
     this.y = -gy
     const vif = Math.hypot(dx, dy) ** (DOUCEUR - 1) * VITESSE_REGARD * dt
     this.regard = { lacet: -dx * vif, tangage: dy * vif * 0.7 }
-    for (const nom of ENSEMBLE) this.depuis[nom] += dt
-    for (const nom of NOMS) {
-      if (!BOUTONS[nom].some((numero) => estEnfonce(manette?.buttons[numero]))) this.appuyes.delete(nom)
-      else if (!this.appuyes.has(nom)) {
-        this.appuyes.add(nom)
-        if (!this.finit(nom)) this.agir(nom)
+    for (const numero of this.perimes) if (!estEnfonce(manette?.buttons[numero])) this.perimes.delete(numero)
+    for (const [action, temps] of this.depuis) this.depuis.set(action, temps + dt)
+    for (const { action, numeros } of this.boutons) {
+      if (!numeros.some((numero) => !this.perimes.has(numero) && estEnfonce(manette?.buttons[numero]))) this.appuyes.delete(action)
+      else if (!this.appuyes.has(action)) {
+        this.appuyes.add(action)
+        if (!this.completer(action)) this.agir(action)
       }
     }
     return this
   }
 
-  /** Le second des deux boutons, juste après le premier, fait un finisher. Le premier est déjà parti : seul, il n'attend jamais. S'il n'y a rien à finir, le second fait ce qu'il fait d'habitude. */
-  private finit(nom: Bouton): boolean {
-    if (nom !== 'arme' && nom !== 'glisse') return false
-    const autre = nom === 'arme' ? 'glisse' : 'arme'
-    this.depuis[nom] = 0
-    return this.appuyes.has(autre) && this.depuis[autre] <= PRESQUE && this.agir('finisher')
+  /** Le second de deux boutons, juste après le premier, fait ce que font les deux ensemble. Le premier est déjà parti : seul, il n'attend jamais. Si l'ensemble ne donne rien, le second fait ce qu'il fait d'habitude. */
+  private completer(second: string): boolean {
+    this.depuis.set(second, 0)
+    return this.ensembles.some(({ action, deux: [un, deux] }) => {
+      if (second !== un && second !== deux) return false
+      const premier = second === un ? deux : un
+      return this.appuyes.has(premier) && this.depuis.get(premier)! <= PRESQUE && this.agir(action)
+    })
   }
 }
 

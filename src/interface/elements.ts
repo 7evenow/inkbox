@@ -17,6 +17,15 @@ export function creer<K extends keyof HTMLElementTagNameMap>(
   return element
 }
 
+/** Un texte où les touches sont entre crochets, comme `[Maj]` : chacune devient une petite touche dessinée. */
+export function avecTouches(texte: string): (Node | string)[] {
+  // Devant un double signe, l'espace ne se coupe pas en fin de ligne.
+  return texte
+    .replaceAll(/ (?=[:;])/g, '\u00a0')
+    .split(/\[(.+?)\]/)
+    .map((morceau, i) => (i % 2 === 1 ? creer('kbd', {}, morceau) : morceau))
+}
+
 /** Un petit dessin au trait, pour un bouton. */
 export function icone(trace: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')

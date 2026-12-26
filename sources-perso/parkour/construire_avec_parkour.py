@@ -3,7 +3,7 @@
 Usage : python construire_avec_parkour.py DOSSIER_DE_SORTIE
 
 Les autres modules (construire_perso.py, animations.py, pieces.py…) sont dans le dossier du dessus.
-Le résultat (perso.glb) est ensuite allégé pour le jeu : node outils/alleger-perso.mjs perso.glb
+Pour le jeu, il faut aussi les animations du combat : voir combat/construire_avec_combat.py.
 """
 import sys
 from pathlib import Path

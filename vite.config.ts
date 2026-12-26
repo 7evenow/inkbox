@@ -11,5 +11,7 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // Un robot joue parfois des minutes entières : sur une machine occupée, 5 s ne lui suffisent pas.
+    testTimeout: 30_000,
   },
 })

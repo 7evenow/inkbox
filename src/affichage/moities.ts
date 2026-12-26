@@ -1,8 +1,9 @@
 import * as THREE from 'three'
-import type { Mannequin, Placement } from '../simulation/combat/mannequin'
+import type { Mannequin, Placement } from '../simulation/adversaires/mannequin'
 import { CENTRE } from '../simulation/mouvements/barre'
-import type { Perso } from './perso'
-import type { Rendu } from './rendu'
+import { CorpsDeMannequin } from './mannequin'
+import type { Moule } from './moule'
+import type { Loge } from './loge'
 
 /** Ses deux moitiés s'écartent vite, puis ralentissent, à cette vivacité. */
 const FREINE = 3.2
@@ -17,32 +18,32 @@ export function autourDuMilieu({ position, quaternion, scale }: THREE.Object3D):
   position.sub(PIVOT.set(0, CENTRE * scale.y, 0).applyQuaternion(quaternion))
 }
 
-/** Un mannequin en deux morceaux, coupé par la lame ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
+/** Un mannequin en deux morceaux, coupé net ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
 export class Moities {
-  private readonly double: Perso
+  private readonly double: CorpsDeMannequin
   readonly montrer: (visible: boolean) => void
   /** Le plan de la coupe à l'instant où elle est faite : par où elle passe, depuis ses pieds. */
   private readonly ou = new THREE.Vector3()
   private avant = Infinity
-  private autre: Perso | null = null
+  private autre: CorpsDeMannequin | null = null
 
-  constructor(rendu: Rendu, perso: Perso) {
-    this.double = perso.dedoubler()
+  constructor(loge: Loge, moule: Moule) {
+    this.double = new CorpsDeMannequin(moule)
     this.double.place.rotation.order = 'YXZ'
-    this.montrer = rendu.habiter(this.double)
+    this.montrer = loge.habiter(this.double)
     this.montrer(false)
   }
 
   effacer(): void {
     if (!this.autre) return
     this.montrer(false)
-    this.autre.fondu.uCoupe.value.set(0, 0, 0, 0)
+    this.autre.uniformes.uCoupe.value.set(0, 0, 0, 0)
     this.autre = null
     this.avant = Infinity
   }
 
   /** `perso` vient de prendre sa pose et sa place. `depuis` : temps depuis la coupe, en secondes. */
-  ouvrir(perso: Perso, { x, y, z, ecarte, vole }: NonNullable<Mannequin['coupe']>, depuis: number): void {
+  ouvrir(perso: CorpsDeMannequin, { x, y, z, ecarte, vole }: NonNullable<Mannequin['coupe']>, depuis: number): void {
     if (depuis < this.avant) {
       perso.place.updateMatrixWorld(true)
       this.ou.setFromMatrixPosition(perso.os('torse').matrixWorld).sub(perso.place.position)
@@ -58,7 +59,7 @@ export class Moities {
   }
 
   /** Déchiré à la taille : `perso` n'est plus que le haut de son corps, et ses jambes ont leur propre place. */
-  dechirer(perso: Perso, { x, y, z, cap, penche, roulis }: Placement): void {
+  dechirer(perso: CorpsDeMannequin, { x, y, z, cap, penche, roulis }: Placement): void {
     this.dedoubler(perso)
     const { place } = this.double
     place.position.set(x, y, z)
@@ -68,25 +69,25 @@ export class Moities {
       corps.place.updateMatrixWorld(true)
       PIVOT.setFromMatrixPosition(corps.os('dos').matrixWorld)
       SENS.setFromMatrixPosition(corps.os('torse').matrixWorld).sub(PIVOT).normalize().multiplyScalar(sens)
-      corps.fondu.uCoupe.value.set(SENS.x, SENS.y, SENS.z, SENS.dot(PIVOT))
+      corps.uniformes.uCoupe.value.set(SENS.x, SENS.y, SENS.z, SENS.dot(PIVOT))
     }
   }
 
   /** Ses jambes, tant qu'elles sont à part. */
-  get jambes(): Perso | null {
+  get jambes(): CorpsDeMannequin | null {
     return this.autre && this.double
   }
 
   /** Le double prend sa pose, et fond avec lui. */
-  private dedoubler(perso: Perso): void {
+  private dedoubler(perso: CorpsDeMannequin): void {
     this.autre = perso
     this.double.copier(perso)
-    const { uVide, uCoule } = this.double.fondu
-    uVide.value = perso.fondu.uVide.value
-    uCoule.value = perso.fondu.uCoule.value
+    const { uVide, uCoule } = this.double.uniformes
+    uVide.value = perso.uniformes.uVide.value
+    uCoule.value = perso.uniformes.uCoule.value
   }
 
-  private placer({ place, fondu }: Perso, sens: THREE.Vector3, loin: number, vole: boolean, depuis: number): void {
+  private placer({ place, uniformes }: CorpsDeMannequin, sens: THREE.Vector3, loin: number, vole: boolean, depuis: number): void {
     // Coupé à plat, le haut part dans son dos, et le bas tombe à genoux, devant lui.
     const aPlat = Math.abs(sens.y)
     COTE.set(0, 0, sens.y > 0 ? -1 : 0.45).applyQuaternion(place.quaternion).multiplyScalar(aPlat)
@@ -105,7 +106,7 @@ export class Moities {
     place.quaternion.premultiply(TOUR)
     sens.applyQuaternion(TOUR)
     PIVOT.copy(this.ou).applyQuaternion(TOUR).add(place.position)
-    fondu.uCoupe.value.set(sens.x, sens.y, sens.z, sens.dot(PIVOT))
+    uniformes.uCoupe.value.set(sens.x, sens.y, sens.z, sens.dot(PIVOT))
   }
 }
 

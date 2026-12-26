@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { palier } from '../commun/maths'
-import type { Rendu } from './rendu'
+import type { Loge } from './loge'
 import { Ruban } from './ruban'
 
 /** L'encre reste dans l'air ce temps-là derrière un coup, en secondes. */
@@ -20,8 +20,8 @@ export class Sillage {
   private places: { ou: THREE.Vector3; cote: THREE.Vector3; large: number; loin: number; age: number }[] = []
   private temps = 0
 
-  constructor(rendu: Rendu, private readonly duree = DUREE) {
-    this.ruban = new Ruban(rendu, PLACES * ENTRE, this.uniformes, false)
+  constructor(loge: Loge, private readonly duree = DUREE) {
+    this.ruban = new Ruban(loge, PLACES * ENTRE, this.uniformes, false)
   }
 
   effacer(): void {

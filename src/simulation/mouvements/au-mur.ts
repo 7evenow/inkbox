@@ -48,8 +48,7 @@ export function memeFace(jeu: Jeu, face: Face | null, mur: Orientation): boolean
 /** Le rebord sur lequel il veut monter, s'il est à portée de main. `depuis` : le mouvement où il est en l'attrapant. */
 export function rebordVoulu(jeu: Jeu, depuis = jeu.mouvement): Rebord | null {
   const { corps, terrain, ordres } = jeu
-  // En encre, son élan l'emporte au-dessus du bord.
-  if (ordres.force === 0 || (jeu.liquide && corps.vy > 0)) return null
+  if (ordres.force === 0 || jeu.pouvoirs.passeLesBords(jeu)) return null
   const { auSol, vitesse } = corps
   let min = MARCHE_EN_LAIR
   if (auSol) {

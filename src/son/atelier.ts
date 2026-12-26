@@ -23,6 +23,12 @@ interface Note extends Bref {
   onde?: OscillatorType
 }
 
+/** Un souffle qui dure. */
+export interface Boucle {
+  regler(force: number, hauteur: number): void
+  arreter(): void
+}
+
 /** Durée du bruit blanc d'où sortent tous les souffles, en secondes. */
 const BRUIT = 2
 /** Force de l'ensemble, le volume à fond. */
@@ -92,8 +98,8 @@ export class Atelier {
     source.stop(debut + duree + 0.05)
   }
 
-  /** Un souffle qui dure. Renvoie de quoi changer sa force et sa hauteur ; il commence en silence. */
-  boucle(finesse: number): (force: number, hauteur: number) => void {
+  /** Un souffle qui dure, jusqu'à ce qu'on l'arrête. Il commence en silence. */
+  boucle(finesse: number): Boucle {
     const source = this.source()
     source.loop = true
     const passe = this.passe('bandpass', finesse, 500)
@@ -101,10 +107,17 @@ export class Atelier {
     gain.gain.value = 0
     source.connect(passe).connect(gain).connect(this.sortie)
     source.start()
-    return (force, hauteur) => {
-      const { currentTime } = this.contexte
-      gain.gain.setTargetAtTime(force, currentTime, 0.05)
-      passe.frequency.setTargetAtTime(hauteur, currentTime, 0.08)
+    return {
+      regler: (force, hauteur) => {
+        const { currentTime } = this.contexte
+        gain.gain.setTargetAtTime(force, currentTime, 0.05)
+        passe.frequency.setTargetAtTime(hauteur, currentTime, 0.08)
+      },
+      arreter: () => {
+        const { currentTime } = this.contexte
+        gain.gain.setTargetAtTime(0, currentTime, 0.05)
+        source.stop(currentTime + 0.4)
+      },
     }
   }
 

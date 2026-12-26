@@ -6,7 +6,7 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 - Si Théo te dit autre chose directement, sa parole récente l'emporte.
 - Une étape à la fois. Rien n'est fusionné sans son accord.
 
-Dernière mise à jour : 26 décembre 2026, 0 h 20.
+Dernière mise à jour : 26 décembre 2026, 5 h 50.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
@@ -29,8 +29,20 @@ Pour chaque relais (proposé) :
 - D'abord deux fondations impeccables : le déplacement et le combat. Le reste vient après.
 - Le déplacement a tout ce qu'il lui faut : ne pas ajouter de pouvoir. Le rail reste à 28 m (« ça va »).
 - Le combat doit être grandiose, à la Devil May Cry, avec de gros finishes.
-- Plus tard : un deuxième perso, puis d'autres, et jouer à deux dans la même ville contre des vagues d'ennemis.
+- Un deuxième perso est là, d'autres viendront. Plus tard : jouer à deux dans la même ville contre des vagues d'ennemis.
 - **Pas de version mobile pour l'instant** (25 décembre, 12 h 47) : « on perd du temps à faire la version mobile à chaque fois ». Une fois le jeu terminé, il décidera si elle est utile. Les boutons tactiles restent comme ils sont : ne plus en ajouter, ni les placer, ni les vérifier. On pense manette, clavier et souris.
+
+## Les persos (décidé le 26 décembre, 3 h 20 et 3 h 52)
+
+> « Il faut simplement en fait que un perso soit lié à ses animations, ses sons, son HUD, et que ce soit rien qu'à lui, et que quand c'est ce personnage qui est joué, c'est ses animations, ses pouvoirs, ses machins qu'on vient chercher. En fait, c'est tout simple. »
+
+- **Chaque perso est entièrement séparé des autres** : apparence, animations, pouvoirs, armes, corps à corps, sons, HUD, touches, réglages. Ils ne partagent que la course, les sauts et la façon de s'agripper. Fait, avec un mode d'emploi : `src/persos/LISEZMOI.md`.
+- **Tout ce qui existait est au premier.** Dans le doute, une ressource est à lui.
+- Il veut un système « logique, simple et répétable », pour que les prochains persos s'ajoutent « sans accroc » : passer par la fiche, ne jamais contourner.
+- **Le premier est validé** (« pouvoir, arme, finisher, territoire, tout ça c'est bon ») : ne plus y toucher, et pas la peine de le tester à nouveau.
+- **Le deuxième n'a encore aucun pouvoir** : « ça va être nouveau avec des nouveaux pouvoirs ». C'est lui qui les décidera. Ne rien inventer en attendant, ni toucher à son modèle.
+- **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
+- Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
 
 ## À faire maintenant
 
@@ -64,7 +76,7 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 - **Caméra** : un léger décalage de côté, pour que le perso ne cache pas l'ennemi.
 - Montrer les animations en vidéo à Théo avant de les brancher.
 
-### 2. Les touches du combat
+### 2. Les touches du combat (le premier perso)
 
 **Décidé** : deux boutons d'attaque, X rapide et Y arme. Y ne change donc pas de forme.
 
