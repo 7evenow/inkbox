@@ -5,13 +5,15 @@ import { faireLaBoucle } from './boucle'
 import { pourChaquePerso, terrainVague } from './robots'
 import { IMAGE, Tournage } from './tournage'
 
+const VILLE = salleEssai()
+
 pourChaquePerso((Robot) => {
   describe('la caméra', () => {
     it('garde le perso en vue, même entre les blocs et les murs', () => {
       let images = 0
       let cachees = 0
       for (let numero = 1; numero <= 20; numero++) {
-        const robot = new Robot(salleEssai())
+        const robot = new Robot(VILLE)
         const film = new Tournage(robot)
         const { camera, vue } = film
         const { jeu } = robot
@@ -42,7 +44,7 @@ pourChaquePerso((Robot) => {
     }, 30_000)
 
     it('suit la boucle d’obstacles sans secousse', () => {
-      const robot = new Robot(salleEssai())
+      const robot = new Robot(VILLE)
       const film = new Tournage(robot)
       const { position } = film.camera.oeil
       const avant = position.clone()
@@ -142,7 +144,7 @@ pourChaquePerso((Robot) => {
 
     it('coincée près d’un mur, d’un objet ou sous un auvent, elle se pose : elle ne tremble jamais sur place', () => {
       // Le croisement s'arrête de vivre : une voiture qui passe derrière lui la ferait bouger pour de bon.
-      const { croisement: _, ...ville } = salleEssai()
+      const { rues: _, metro: __, ...ville } = salleEssai()
       const robot = new Robot({ ...ville, mannequins: [] })
       const tirage = hasard(5)
       let genees = 0

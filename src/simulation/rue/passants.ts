@@ -1,6 +1,9 @@
-import { angleCourt, borner, hasard } from '../../commun/maths'
-import type { Croisement } from '../../ville/elements'
+import { angleCourt, borner, hasard, retenir } from '../../commun/maths'
+import type { Rues } from '../../ville/elements'
+import { type Bras, carrefours, croiser, entre, lelong, type Plan } from '../../ville/reseau'
 import type { Corps } from '../corps'
+import type { Terrain } from '../terrain'
+import { cache } from './cachette'
 import type { Axe, Feux } from './feux'
 import type { Voitures } from './voitures'
 
@@ -14,6 +17,10 @@ const RECUL = 0.7
 const [FROLE, EN_TROMBE, SURPRIS] = [1.7, 6, 1.7]
 /** Il leur arrive quelque chose quand ils sont entre ces distances de lui, en mètres. */
 const [PRES, LOIN] = [11, 42]
+/** Ils vivent autour de lui : au-delà, ils s'en vont. Ils reviennent entre ces distances, là où il ne les voit pas. En mètres. */
+const [PARTI, REVIENT, HORS_DE_VUE] = [100, 28, 78]
+/** Où ils marchent, en part du trottoir depuis la chaussée. */
+const MILIEU = 0.6
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
 
@@ -23,6 +30,8 @@ export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble'
 export interface Noeud {
   x: number
   z: number
+  /** Le carrefour dont il attend les feux. */
+  feux: number
   liens: { vers: number; axe?: Axe }[]
 }
 
@@ -84,22 +93,46 @@ export class Passants {
   readonly noeuds: readonly Noeud[]
   private readonly tirage = hasard(53)
 
-  constructor(private readonly lieu: Croisement) {
-    this.noeuds = relier(lieu)
-    this.tous = Array.from({ length: lieu.passants }, (_, n) => {
-      const de = (n * 5) % this.noeuds.length
-      const vers = this.noeuds[de]!.liens.find(({ axe }) => !axe)!.vers
-      const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
+  constructor(
+    private readonly lieu: Rues,
+    readonly plan: Plan,
+    private readonly terrain: Terrain,
+  ) {
+    this.noeuds = noeudsDe(lieu)
+    this.tous = Array.from({ length: lieu.passants }, () => new Passant(0, 0, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35))
+    for (const passant of this.tous) this.poser(passant, 0, this.noeuds[0]!.liens[0]!.vers, 0)
+  }
+
+  /** Il est sur ce chemin, à cette part du trajet. */
+  private poser(passant: Passant, de: number, vers: number, part: number): void {
+    const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
+    const place = { x: un.x + (deux.x - un.x) * part, y: this.lieu.haut, z: un.z + (deux.z - un.z) * part, cap: Math.atan2(deux.x - un.x, deux.z - un.z) }
+    Object.assign(passant, place, { de, vers, avant: { ...place }, etat: 'marche', reste: 0, vitesse: MARCHE, cede: false })
+  }
+
+  /** Trop loin de lui, il disparaît, et quelqu'un d'autre arrive au coin d'une rue. */
+  private ramener(passant: Passant, corps: Corps): void {
+    for (let essai = 0; essai < 10; essai++) {
+      const de = Math.floor(this.tirage() * this.noeuds.length)
+      const un = this.noeuds[de]!
+      if (Math.hypot(un.x - corps.x, un.z - corps.z) > PARTI + 40) continue
+      const chemins = un.liens.filter(({ axe }) => !axe)
+      const vers = chemins[Math.floor(this.tirage() * chemins.length)]!.vers
+      const deux = this.noeuds[vers]!
       const part = this.tirage()
-      const passant = new Passant(de, vers, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35)
-      const place = { x: un.x + (deux.x - un.x) * part, y: lieu.haut, z: un.z + (deux.z - un.z) * part, cap: Math.atan2(deux.x - un.x, deux.z - un.z) }
-      return Object.assign(passant, place, { avant: { ...place } })
-    })
+      const la = { x: un.x + (deux.x - un.x) * part, z: un.z + (deux.z - un.z) * part }
+      const loin = Math.hypot(la.x - corps.x, la.z - corps.z)
+      // Les longues rues comptent plus que les coins : on y croise plus de monde.
+      if (Math.hypot(deux.x - un.x, deux.z - un.z) < this.tirage() * 30) continue
+      if (loin < REVIENT || loin > PARTI - 8 || (loin < HORS_DE_VUE && !cache(this.terrain, corps, la))) continue
+      return this.poser(passant, de, vers, part)
+    }
   }
 
   /** `dangers` : les endroits qu'ils fuient. */
-  avancer(corps: Corps, { feux, voitures }: { feux: Feux; voitures: Pick<Voitures, 'occupe'> }, dangers: readonly { x: number; z: number }[], dt: number): void {
+  avancer(corps: Corps, { feux, voitures }: { feux: readonly Feux[]; voitures: Pick<Voitures, 'occupe'> }, dangers: readonly { x: number; z: number }[], dt: number): void {
     for (const passant of this.tous) {
+      if (passant.tranquille && Math.hypot(passant.x - corps.x, passant.z - corps.z) > PARTI) this.ramener(passant, corps)
       const { x, y, z, cap } = passant
       passant.avant = { x, y, z, cap }
       passant.reste -= dt
@@ -113,7 +146,7 @@ export class Passants {
       } else if (etat === 'attend') {
         passant.vitesse = 0
         const lien = this.noeuds[passant.de]!.liens.find(({ vers }) => vers === passant.vers)
-        if (passant.reste <= 0 && (!lien?.axe || feux.laissePasser(TRAVERSEE))) passant.etat = 'marche'
+        if (passant.reste <= 0 && (!lien?.axe || feux[this.noeuds[passant.de]!.feux]!.laissePasser(TRAVERSEE))) passant.etat = 'marche'
       } else if (voitures.occupe(x + Math.sin(cap) * 0.8, z + Math.cos(cap) * 0.8)) {
         passant.vitesse = 0
         passant.cede = true
@@ -188,16 +221,16 @@ export class Passants {
     if (loin >= LARGEUR || loin < 0.001) return
     const [px, pz] = [passant.x + (dx / loin) * (LARGEUR - loin), passant.z + (dz / loin) * (LARGEUR - loin)]
     // Jamais dans un mur.
-    const [u, v] = [Math.abs(px - this.lieu.x), Math.abs(pz - this.lieu.z)]
-    if (Math.min(u, v) > this.lieu.trottoir + 0.95) return
+    const { bord, trottoir } = this.plan.ecart(px, pz)
+    if (bord > trottoir * MILIEU + 0.95) return
     passant.x = px
     passant.z = pz
   }
 
-  /** Loin des chaussées, et pas au bout de la rue. */
-  surUnTrottoir({ x, z }: Passant): boolean {
-    const [u, v] = [Math.abs(x - this.lieu.x), Math.abs(z - this.lieu.z)]
-    return Math.min(u, v) > this.lieu.chaussee + 1 && Math.max(u, v) < this.lieu.bout - 3
+  /** Loin des chaussées, le long d'une rue. */
+  surUnTrottoir({ x, z, de, vers }: Passant): boolean {
+    const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
+    return this.plan.ecart(x, z).bord > 1 && Math.hypot(deux.x - un.x, deux.z - un.z) > 12 && Math.min(un.liens.length, deux.liens.length) > 1
   }
 
   /** Quelqu'un à qui il peut arriver quelque chose : ni sous son nez, ni trop loin pour y aller. `sort` : de 0 à 1. */
@@ -210,23 +243,55 @@ export class Passants {
   }
 
   hauteur(x: number, z: number): number {
-    const dehors = Math.min(Math.abs(x - this.lieu.x), Math.abs(z - this.lieu.z)) - this.lieu.chaussee
-    return borner(dehors / 0.3 + 0.5, 0, 1) * this.lieu.haut
+    return borner(this.plan.ecart(x, z).bord / 0.3 + 0.5, 0, 1) * this.lieu.haut
   }
 }
 
-/** À chaque coin : l'angle, et le bout du trottoir le long de chaque rue. On traverse d'un angle à l'autre. */
-function relier({ x, z, trottoir, bout }: Croisement): Noeud[] {
-  const coins = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const
-  const noeuds: Noeud[] = coins.flatMap(([cu, cv], n) => {
-    const angle = n * 3
-    // Le coin d'à côté de l'autre côté de chaque rue.
-    const enFace = (u: number, v: number) => coins.findIndex(([a, b]) => a === u && b === v) * 3
-    return [
-      { x: x + cu * trottoir, z: z + cv * trottoir, liens: [{ vers: angle + 1 }, { vers: angle + 2 }, { vers: enFace(-cu, cv), axe: 'z' as const }, { vers: enFace(cu, -cv), axe: 'x' as const }] },
-      { x: x + cu * trottoir, z: z + cv * bout, liens: [{ vers: angle }] },
-      { x: x + cu * bout, z: z + cv * trottoir, liens: [{ vers: angle }] },
-    ]
+/** Les trottoirs : de chaque côté de chaque rue, d'un carrefour au suivant. Au carrefour, on tourne au coin, ou on traverse. */
+export function relier(lieu: Pick<Rues, 'noeuds' | 'troncons'>): Noeud[] {
+  const lieux = carrefours(lieu)
+  const noeuds: Noeud[] = []
+  const ajouter = ({ x, z }: { x: number; z: number }, feux: number): number => noeuds.push({ x, z, feux, liens: [] }) - 1
+  const lier = (un: number, autre: number, axe?: Axe) => {
+    if (un === autre) return
+    for (const [de, vers] of [[un, autre], [autre, un]] as const) noeuds[de]!.liens.push(axe ? { vers, axe } : { vers })
+  }
+  const cote = ({ troncon }: Bras) => troncon.chaussee + troncon.trottoir * MILIEU
+  /** Le bout du trottoir de chaque rue, à gauche et à droite en partant du carrefour. */
+  const bouts = lieux.map(({ bras }) => bras.map(() => ({ gauche: -1, droite: -1 })))
+  lieux.forEach((ici, n) => {
+    const { bras, feux, bout } = ici
+    bras.forEach((un, i) => {
+      const [j, autre] = [(i + 1) % bras.length, bras[(i + 1) % bras.length]!]
+      const angle = entre(un, autre)
+      const [avance] = croiser(angle, cote(un), cote(autre))
+      const [le, la] = [bouts[n]![i]!, bouts[n]![j]!]
+      if (bout) {
+        le.gauche = ajouter(lelong(ici, un, un.recul, cote(un)), n)
+        le.droite = ajouter(lelong(ici, un, un.recul, -cote(un)), n)
+      } else if (!feux) {
+        le.gauche = la.droite = ajouter(lelong(ici, un, avance, cote(un)), n)
+      } else {
+        le.gauche = ajouter(lelong(ici, un, un.recul, cote(un)), n)
+        la.droite = ajouter(lelong(ici, autre, autre.recul, -cote(autre)), n)
+        if (angle < Math.PI - 0.1) {
+          const coin = ajouter(lelong(ici, un, avance, cote(un)), n)
+          lier(le.gauche, coin)
+          lier(coin, la.droite)
+        } else lier(le.gauche, la.droite)
+      }
+    })
+    if (feux) bras.forEach(({ axe, troncon }, i) => lier(bouts[n]![i]!.gauche, bouts[n]![i]!.droite, troncon.pieton ? undefined : axe))
   })
+  lieux.forEach(({ bras }, n) =>
+    bras.forEach(({ vers }, i) => {
+      if (vers < n) return
+      const retour = lieux[vers]!.bras.findIndex((autre) => autre.vers === n)
+      lier(bouts[n]![i]!.gauche, bouts[vers]![retour]!.droite)
+      lier(bouts[n]![i]!.droite, bouts[vers]![retour]!.gauche)
+    }),
+  )
   return noeuds
 }
+
+const noeudsDe = retenir((lieu: Rues) => relier(lieu))

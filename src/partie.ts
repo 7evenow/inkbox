@@ -2,9 +2,11 @@ import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule } from './affichage/moule'
 import { Rendu, sansEclair, type Sujet } from './affichage/rendu'
+import { Rames } from './affichage/rames'
 import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
+import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
@@ -19,6 +21,10 @@ import type { Ville } from './ville/elements'
 
 /** Le joueur préfère une image calme : elle ne claque jamais. */
 const JAMAIS = sansEclair()
+/** Plus bas, il est dans le métro : le sol est sec. En mètres. */
+const SOUS_TERRE = -1
+/** Un plafond plus haut que ça au-dessus de l'œil n'arrête plus la pluie qu'il voit. En mètres. */
+const TOIT = 7
 
 /**
  * Relie le jeu à ce qui le commande et à ce qui le montre.
@@ -32,6 +38,7 @@ export class Partie {
   readonly rendu: Rendu
   readonly mannequins: Mannequins
   readonly rue: RueAnimee | null
+  readonly rames: Rames | null
   readonly son = new Son()
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private enJeu: Incarnation
@@ -55,6 +62,7 @@ export class Partie {
     this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
     this.mannequins = new Mannequins(this.rendu.ouvrir(), mannequin, this.jeu.adversaires.mannequins.length)
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), pnj, this.jeu.rue)
+    this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.enJeu = new Incarnation(perso, this)
   }
 
@@ -116,14 +124,18 @@ export class Partie {
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)
+    this.rames?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
-    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0
+    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+    if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
+    const { x, y, z } = camera.oeil.position
+    this.rendu.abri = lisser(this.rendu.abri, this.jeu.terrain.plafond(x, z, 0, y) < y + TOIT ? 1 : 0, 6, dt)
     this.temps += dtJeu
   }
 
@@ -138,7 +150,7 @@ export class Partie {
   }
 
   dessiner(): void {
-    if (this.rue) this.rendu.phares = this.rue.phares
+    this.rendu.phares = [...(this.rue?.phares ?? []), ...(this.rames?.phares ?? [])]
     this.rendu.dessiner(this.camera.oeil, this.sujet, this.reglages, this.temps)
   }
 }

@@ -1,5 +1,5 @@
 import { angleCourt, hasard } from '../../commun/maths'
-import type { Croisement } from '../../ville/elements'
+import type { Rues } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { ecart, type Incident, MERCI, type Point } from './incident'
 import type { Passant, Passants } from './passants'
@@ -23,7 +23,7 @@ export class ChatPerdu implements Incident {
   private miaulement = 0
   private readonly tirage = hasard(59)
 
-  constructor(private readonly lieu: Croisement) {}
+  constructor(private readonly lieu: Rues) {}
 
   get repere(): Point | null {
     if (!this.victime || this.avec === 'victime') return null
@@ -37,7 +37,7 @@ export class ChatPerdu implements Incident {
   }
 
   commencer(jeu: Jeu, passants: Passants): boolean {
-    const perches = this.lieu.perches.filter((perche) => ecart(perche, jeu.corps) > 8)
+    const perches = this.lieu.perches.filter((perche) => ecart(perche, jeu.corps) > 8 && ecart(perche, jeu.corps) < 60)
     const perche = perches[Math.floor(this.tirage() * perches.length)]
     if (!perche) return false
     const [victime] = passants.tous.filter((passant) => passant.tranquille && passants.surUnTrottoir(passant)).sort((un, autre) => ecart(un, perche) - ecart(autre, perche))

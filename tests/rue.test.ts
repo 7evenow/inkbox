@@ -3,13 +3,18 @@ import { PAS } from '../src/simulation/horloge'
 import { Rue } from '../src/simulation/rue/rue'
 import type { Incident } from '../src/simulation/rue/incident'
 import { GABARIT } from '../src/simulation/rue/modeles'
-import { CROISEMENT, DEPART } from '../src/ville/carrefour'
+import { DEPART } from '../src/ville/grand-quartier'
+import { CARREFOURS } from '../src/ville/grand-quartier/chaussees'
+import { enX, enZ, RESEAU } from '../src/ville/grand-quartier/plan'
+import { Plan } from '../src/ville/reseau'
 import { salleEssai } from '../src/ville/salle-essai'
 import { RobotDe } from './robots'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
 
 const ville = salleEssai()
-const { x: X, z: Z, chaussee } = CROISEMENT
+/** Un carrefour de la rue des restaurants. */
+const [X, Z] = [enX(-92), enZ(0)]
+const plan = new Plan(RESEAU)
 
 /** Un robot posé là, et la rue de sa ville. */
 function ici(x: number, y: number, z: number): { robot: RobotDe; rue: Rue } {
@@ -37,15 +42,15 @@ describe('la rue', () => {
     expect(robot.jeu.terrain.mobiles.length).toBeGreaterThan(0)
   })
 
-  it('pendant dix minutes, aucune voiture n’en touche une autre, ni un passant, ni ne reste coincée', () => {
-    const { robot, rue } = ici(X + 7, 0.2, Z + 20)
+  it.each([[-85, 20], [-255, 100], [-262, -100]])('pendant quatre minutes, en %s, %s, aucune voiture n’en touche une autre, ni un passant, ni ne reste coincée', (u, v) => {
+    const { robot, rue } = ici(enX(u), 0.2, enZ(v))
     const passees = new Set<unknown>()
     const immobiles = new Map<unknown, number>()
     let pire = 0
     let dedans = 0
     let renverses = 0
     let proches = Infinity
-    attendre(robot, 600, () => {
+    attendre(robot, 240, () => {
       const presentes = rue.voitures.toutes.filter(({ attente }) => attente <= 0)
       for (const voiture of presentes) {
         passees.add(voiture.trajet)
@@ -74,10 +79,9 @@ describe('la rue', () => {
     const allees = rue.passants.tous.map(({ x, z }) => ({ x, z, loin: 0 }))
     attendre(robot, 90, () => {
       rue.passants.tous.forEach(({ x, z }, n) => {
-        const [u, v] = [Math.abs(x - X), Math.abs(z - Z)]
-        const surLaRoute = u < chaussee || v < chaussee
-        if (surLaRoute) expect(Math.max(u, v)).toBeLessThan(9)
-        expect(Math.min(u, v)).toBeLessThan(8.4)
+        const { bord, trottoir } = plan.ecart(x, z)
+        if (bord < 0) expect(Math.min(...CARREFOURS.map((lieu) => Math.hypot(x - lieu.x, z - lieu.z)))).toBeLessThan(26)
+        expect(bord, `${(x - enX(0)).toFixed(1)}, ${(z - enZ(0)).toFixed(1)}`).toBeLessThan(trottoir + 2)
         allees[n]!.loin = Math.max(allees[n]!.loin, Math.hypot(x - allees[n]!.x, z - allees[n]!.z))
       })
     })
@@ -100,7 +104,7 @@ describe('la rue', () => {
 
   it('debout sur un toit, il avance avec la voiture', () => {
     const { robot, rue } = ici(X + 7, 0.2, Z + 20)
-    const roule = () => rue.voitures.toutes.find(({ attente, vitesse, place }) => attente <= 0 && vitesse > 6 && place > 13 && place < 17)
+    const roule = () => rue.voitures.toutes.find(({ attente, vitesse, place, trajet }) => attente <= 0 && vitesse > 6 && trajet.feux && trajet.arret - place > 24)
     while (!roule()) robot.pas()
     const voiture = roule()!
     robot.jeu.corps.placer(voiture.x, 1.55, voiture.z, voiture.cap)
@@ -163,7 +167,7 @@ describe('une agression', () => {
     const { robot, rue, eux } = eclater()
     const victime = rue.agression.victime!
     attendre(robot, 1)
-    robot.jeu.corps.placer(victime.x + (victime.x > X ? -4 : 4), 0.2, victime.z, 0)
+    robot.jeu.corps.placer(victime.x + Math.sin(victime.cap) * 4, 0.2, victime.z + Math.cos(victime.cap) * 4, 0)
     attendre(robot, 0.2)
     expect(rue.agression.engagee).toBe(true)
     expect(robot.jeu.adversaires.menace.enColere).toBe(true)
@@ -202,10 +206,10 @@ describe('un vol', () => {
     expect(Math.hypot(voleur.x - victime.x, voleur.z - victime.z)).toBeGreaterThan(8)
     let mur = 0
     attendre(robot, 60, () => {
-      if (rue.vol.present) mur = Math.max(mur, Math.min(Math.abs(voleur.x - X), Math.abs(voleur.z - Z)))
+      if (rue.vol.present) { const { bord, trottoir } = plan.ecart(voleur.x, voleur.z); mur = Math.max(mur, bord - trottoir) }
       if (rue.hasards.enCours !== rue.vol) robot.jeu.rue!.hasards.oublier()
     })
-    expect(mur).toBeLessThan(8.4)
+    expect(mur).toBeLessThan(1)
     expect(rue.vol.present).toBe(false)
     expect(victime.etat).not.toBe('appelle')
   })
@@ -252,7 +256,7 @@ describe('un chat perdu', () => {
 
   it('chaque perche est vraiment au bord d’un toit', () => {
     const { robot } = ici(0, 0, 0)
-    for (const { x, y, z } of CROISEMENT.perches) {
+    for (const { x, y, z } of ville.rues!.perches) {
       const toit = robot.jeu.terrain.sol(x, z, 0.2, y + 2)
       expect(toit).not.toBeNull()
       expect(Math.abs(toit!.hauteur - y)).toBeLessThan(1.2)

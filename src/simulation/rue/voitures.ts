@@ -1,8 +1,10 @@
-import { angleCourt, borner, hasard } from '../../commun/maths'
-import type { Croisement } from '../../ville/elements'
+import { angleCourt, borner, hasard, retenir } from '../../commun/maths'
+import type { Rues } from '../../ville/elements'
 import { boite } from '../../ville/formes'
+import { ARRET, type Bras, type Carrefour, carrefours, croiser, entre, lelong } from '../../ville/reseau'
 import type { Corps } from '../corps'
-import { preparer, type Solide } from '../terrain'
+import { preparer, type Solide, type Terrain } from '../terrain'
+import { cache } from './cachette'
 import type { Axe, Feux } from './feux'
 import { choisirUnModele, GABARIT, type Modele, MODELES, NOMS } from './modeles'
 
@@ -22,6 +24,14 @@ const PAS = 0.5
 const DEMANDE = 10
 /** Deux trajets se coupent si deux voitures s'y frôleraient de plus près que ça. */
 const CROISE = 2.7
+/** Dans une file, d'une voiture à la suivante. */
+const FILE = 6.8
+/** Elle n'entre pas si la rue d'après est bouchée sur cette longueur. */
+const PLACE = 8
+/** Elles roulent autour de lui : au-delà, elles s'en vont. Elles reviennent entre ces distances, là où il ne les voit pas. En mètres. */
+const [PARTIE, REVIENT, HORS_DE_VUE] = [165, 45, 145]
+/** Un trajet commence et finit à cette distance du passage piéton d'à côté. */
+const RELAIS = 2
 /** Arrêtée par lui aussi longtemps, elle klaxonne. */
 const PATIENCE = 1.3
 /** Il retombe dessus : elle s'enfonce, et rebondit. */
@@ -33,20 +43,28 @@ interface Point {
   cap: number
 }
 
-/** Une route d'un bout à l'autre, et où elle s'arrête au feu. */
-interface Trajet {
+/** Une route d'un carrefour au suivant : la rue, le croisement, puis le début de la rue d'après. */
+export interface Trajet {
   points: Point[]
   axe: Axe
+  /** Le carrefour qu'il traverse. */
+  noeud: number
+  /** Ce qu'il faut de feu vert pour passer : aucun dans un simple tournant. */
+  feux: boolean
   arret: number
   /** Le virage : entre ces deux distances, elle ralentit. */
   virage: readonly [de: number, a: number] | null
-  /** Par quel bout elle arrive, et par lequel elle s'en va. */
+  /** La voie par où elle arrive, et celle par où elle s'en va. */
   entree: string
   sortie: string
+  /** Elle vient du noir d'un porche. */
+  duNoir: boolean
   /** Passé cette distance, elle a libéré le croisement. */
   libre: number
   /** Les trajets qui coupent le sien dans le croisement. */
   coupe: Set<Trajet>
+  /** Ce qu'elle peut prendre ensuite. Rien : elle disparaît dans le noir. */
+  suites: Trajet[]
 }
 
 export interface Voiture {
@@ -56,6 +74,7 @@ export interface Voiture {
   avant: Point
   vitesse: number
   trajet: Trajet
+  suite: Trajet | null
   /** Le chemin parcouru, en mètres. */
   place: number
   /** Elle attend dans le noir avant d'entrer, en secondes. */
@@ -84,19 +103,19 @@ export interface Gene {
 
 type Mobile = { -readonly [N in keyof Solide]: Solide[N] }
 
-/** Celles qui passent au croisement. Elles roulent à droite, s'arrêtent au feu, et ne percutent jamais personne. */
+/** Celles du quartier, autour de lui. Elles roulent à droite, s'arrêtent au feu, et ne percutent jamais personne. */
 export class Voitures {
   readonly toutes: Voiture[]
   private readonly trajets: Trajet[]
   private readonly tirage = hasard(97)
 
-  constructor(lieu: Croisement) {
-    this.trajets = tracer(lieu)
+  constructor(lieu: Rues, private readonly terrain: Terrain) {
+    this.trajets = trajetsDe(lieu)
     this.toutes = Array.from({ length: lieu.voitures }, (_, n) => {
       const trajet = this.trajets[n % this.trajets.length]!
       const depart = trajet.points[0]!
       const modele = NOMS[n % NOMS.length]!
-      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, place: 0, attente: n * 2.6, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: mouler(modele) }
+      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, suite: null, place: 0, attente: 0.01 + n * 0.05, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: mouler(modele) }
     })
   }
 
@@ -106,17 +125,21 @@ export class Voitures {
   }
 
   /** `gens` : ceux qu'il ne faut pas renverser. Renvoie celles qui klaxonnent. */
-  avancer(corps: Corps, gens: readonly Gene[], feux: Feux, dt: number): Voiture[] {
+  avancer(corps: Corps, gens: readonly Gene[], feux: readonly Feux[], dt: number): Voiture[] {
     const klaxons: Voiture[] = []
     for (const voiture of this.toutes) {
       voiture.avant = { x: voiture.x, z: voiture.z, cap: voiture.cap }
       if (voiture.attente > 0) {
-        this.entrer(voiture, dt)
+        this.entrer(voiture, corps, dt)
         continue
       }
-      const devantLui = this.place(voiture, corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : [])
+      if (Math.hypot(voiture.x - corps.x, voiture.z - corps.z) > PARTIE) {
+        voiture.attente = 0.5 + this.tirage()
+        continue
+      }
+      const devantLui = this.place(voiture, corps.y > -1 && corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : [])
       const autres = this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0 && surSaVoie(voiture, autre)).flatMap(long)
-      const libre = Math.min(this.auCroisement(voiture, feux, dt), devantLui, this.place(voiture, gens), this.place(voiture, autres))
+      const libre = Math.min(this.auCroisement(voiture, feux[voiture.trajet.noeud]!, dt), jusquAuSuivant(voiture), devantLui, this.place(voiture, gens), this.place(voiture, autres))
       const { virage } = voiture.trajet
       const tourne = virage !== null && voiture.place > virage[0] - 3 && voiture.place < virage[1]
       const voulue = Math.min(tourne ? VIRAGE : CROISIERE, Math.sqrt(Math.max(0, 2 * FREIN * 0.55 * (libre - ECART))))
@@ -153,31 +176,51 @@ export class Voitures {
     voiture.enfonce += voiture.rebond * dt
   }
 
-  /** Dans le noir, elle attend que la voie soit libre, puis part par un trajet au hasard. */
-  private entrer(voiture: Voiture, dt: number): void {
+  /** Partie trop loin de lui, elle revient ailleurs, là où il ne la voit pas arriver : au coin d'une rue, ou sous un porche. */
+  private entrer(voiture: Voiture, corps: Corps, dt: number): void {
     voiture.attente -= dt
     if (voiture.attente > 0) return
-    const trajet = this.trajets[Math.floor(this.tirage() * this.trajets.length)]!
-    const occupe = this.toutes.some((autre) => autre !== voiture && autre.attente <= 0 && autre.trajet.entree === trajet.entree && autre.place < 13)
-    if (occupe) {
-      voiture.attente = 0.8
+    voiture.attente = 0.3
+    for (let essai = 0; essai < 8; essai++) {
+      const trajet = this.trajets[Math.floor(this.tirage() * this.trajets.length)]!
+      // Trop près d'un feu, elle ne pourrait plus s'arrêter.
+      if (trajet.feux && !trajet.duNoir && trajet.arret < 8) continue
+      const place = trajet.duNoir ? 0 : Math.floor((this.tirage() * Math.max(0, trajet.arret - 6)) / PAS) * PAS
+      const depart = trajet.points[place / PAS]!
+      const loin = Math.hypot(depart.x - corps.x, depart.z - corps.z)
+      if (loin < REVIENT || loin > PARTIE - 10) continue
+      if (loin < HORS_DE_VUE && !trajet.duNoir && !cache(this.terrain, corps, depart)) continue
+      if (this.toutes.some((autre) => autre !== voiture && autre.attente <= 0 && Math.hypot(autre.x - depart.x, autre.z - depart.z) < 13)) continue
+      const modele = choisirUnModele(this.tirage())
+      Object.assign(voiture, depart, { trajet, suite: this.choisir(trajet), place, attente: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
+      voiture.avant = { ...depart }
+      this.poser(voiture)
       return
     }
-    const modele = choisirUnModele(this.tirage())
-    Object.assign(voiture, trajet.points[0]!, { trajet, place: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
-    voiture.avant = { ...trajet.points[0]! }
-    this.poser(voiture)
+  }
+
+  /** Au prochain carrefour, elle prendra par là. */
+  private choisir({ suites }: Trajet): Trajet | null {
+    return suites[Math.floor(this.tirage() * suites.length)] ?? null
   }
 
   private suivre(voiture: Voiture, dt: number): void {
-    const { trajet: { points } } = voiture
     voiture.place += voiture.vitesse * dt
-    const rang = voiture.place / PAS
-    const [un, deux] = [points[Math.floor(rang)], points[Math.floor(rang) + 1]]
-    if (!un || !deux) {
-      voiture.attente = 1.5 + this.tirage() * 4
-      return
+    const fin = (voiture.trajet.points.length - 1) * PAS
+    if (voiture.place >= fin) {
+      if (!voiture.suite) {
+        voiture.attente = 1.5 + this.tirage() * 4
+        return
+      }
+      voiture.place -= fin
+      voiture.trajet = voiture.suite
+      voiture.suite = this.choisir(voiture.trajet)
+      voiture.engagee = false
+      voiture.patiente = 0
     }
+    const { trajet: { points } } = voiture
+    const rang = voiture.place / PAS
+    const [un, deux] = [points[Math.floor(rang)]!, points[Math.floor(rang) + 1]!]
     const part = rang - Math.floor(rang)
     voiture.x = un.x + (deux.x - un.x) * part
     voiture.z = un.z + (deux.z - un.z) * part
@@ -198,7 +241,8 @@ export class Voitures {
    * Une fois dedans, elle ne s'arrête plus pour une autre. Deux voitures ne peuvent donc jamais s'y attendre l'une l'autre.
    */
   private auCroisement(voiture: Voiture, feux: Feux, dt: number): number {
-    const { place, trajet: { arret, axe, libre, coupe } } = voiture
+    const { place, trajet: { arret, axe, libre, coupe, sortie } } = voiture
+    if (!voiture.trajet.feux) return Infinity
     if (voiture.engagee) {
       if (place > libre) voiture.engagee = false
       return Infinity
@@ -212,7 +256,13 @@ export class Voitures {
         // Celle qui attend depuis plus longtemps passe la première.
         return autre.engagee || (autre.patiente > voiture.patiente && autre.place <= autre.trajet.arret && feux.couleur(autre.trajet.axe) === 'vert')
       })
-      if (feux.couleur(axe) === 'vert' && !gene) {
+      // Chacune son tour : celle de devant d'abord. Et la rue d'après doit avoir de la place.
+      const bouche = !this.tientApres(voiture) || this.toutes.some((autre) => {
+        if (autre === voiture || autre.attente > 0) return false
+        if (autre.trajet.entree === sortie) return autre.vitesse < 4 && autre.place < PLACE
+        return autre.trajet.entree === voiture.trajet.entree && autre.place > place && ((!autre.engagee && autre.place <= autre.trajet.arret + 0.5) || (autre.trajet.sortie === sortie && autre.vitesse < 4))
+      })
+      if (feux.couleur(axe) === 'vert' && !gene && !bouche) {
         voiture.engagee = true
         voiture.patiente = 0
         return Infinity
@@ -221,14 +271,23 @@ export class Voitures {
     return Math.max(0, reste) + ECART
   }
 
+  /** Si toutes celles d'après s'arrêtaient au feu suivant, aurait-elle encore la place de sortir du croisement ? */
+  private tientApres({ trajet: { sortie }, suite }: Voiture): boolean {
+    if (!suite?.feux) return true
+    const devant = this.toutes.filter(({ attente, engagee, place, trajet }) => attente <= 0 && ((trajet.entree === sortie && place <= trajet.arret + 1) || (trajet.sortie === sortie && (engagee || place > trajet.libre))))
+    return devant.length * FILE <= suite.arret
+  }
+
   /** La place libre sur sa route, avant le premier d'entre eux. */
-  private place({ x, z, place, trajet: { points } }: Voiture, eux: readonly Gene[]): number {
+  private place({ x, z, place, trajet: { points }, suite }: Voiture, eux: readonly Gene[]): number {
     const presents = eux.filter((lui) => Math.hypot(lui.x - x, lui.z - z) < REGARD + 3)
     if (presents.length === 0) return Infinity
     const debut = Math.floor((place + GABARIT.long / 2) / PAS)
-    for (let i = debut; i < Math.min(points.length, debut + REGARD / PAS); i++) {
-      const { x: px, z: pz } = points[i]!
-      if (presents.some((lui) => Math.hypot(lui.x - px, lui.z - pz) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
+    for (let i = debut; i < debut + REGARD / PAS; i++) {
+      // Le dernier point d'un trajet est le premier du suivant.
+      const point = points[i] ?? suite?.points[i - points.length + 1]
+      if (!point) break
+      if (presents.some((lui) => Math.hypot(lui.x - point.x, lui.z - point.z) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
     }
     return Infinity
   }
@@ -246,9 +305,14 @@ function mouler(modele: Modele): [Solide, Solide] {
   return [solide(0, [large, capot, long]), solide(capot, [large - PLUS_ETROIT, toit - capot, cabine])]
 }
 
-/** L'autre est-elle sur la même voie qu'elle ? Au croisement, celles qui se coupent passent chacune leur tour : elles s'ignorent. */
+/** Quand deux carrefours se touchent presque, elle voit la ligne du suivant avant d'avoir fini celui-ci. */
+function jusquAuSuivant({ place, trajet: { points }, suite }: Voiture): number {
+  return suite?.feux ? (points.length - 1) * PAS - place + Math.max(0, suite.arret) + ECART : Infinity
+}
+
+/** L'autre est-elle sur la même voie qu'elle, ou sur celle d'après ? Au croisement, celles qui se coupent passent chacune leur tour : elles s'ignorent. */
 function surSaVoie({ trajet }: Voiture, { trajet: autre, place }: Voiture): boolean {
-  return autre.entree === trajet.entree || (autre.sortie === trajet.sortie && place > autre.arret)
+  return autre.entree === trajet.entree || autre.entree === trajet.sortie || (autre.sortie === trajet.sortie && place > autre.arret)
 }
 
 /** Le long d'une voiture, les trois points que les autres évitent. */
@@ -269,52 +333,72 @@ function emporter(corps: Corps, { x, z, cap, avant }: Voiture): void {
   corps.cap += tour
 }
 
-/** Les trajets entre les trois porches : tout droit, ou en tournant. On entre et on sort par le nord, le sud ou l'ouest. */
-function tracer({ x, z, chaussee, loin }: Croisement): Trajet[] {
-  const voie = chaussee / 2
-  const BOUTS = {
-    // D'où elle vient : sa voie, et vers où elle roule.
-    nord: { entre: [voie, loin], sort: [-voie, loin], vers: [0, -1] },
-    sud: { entre: [-voie, -loin], sort: [voie, -loin], vers: [0, 1] },
-    ouest: { entre: [-loin, voie], sort: [-loin, -voie], vers: [1, 0] },
-  } as const
-  const PAIRES = [['nord', 'sud'], ['sud', 'nord'], ['nord', 'ouest'], ['ouest', 'nord'], ['ouest', 'sud'], ['sud', 'ouest']] as const
-  const rayon = chaussee + 1.6
-  const trajets = PAIRES.map(([de, a]): Trajet => {
-    const { entre, vers } = BOUTS[de]
-    const { sort, vers: oppose } = BOUTS[a]
-    const droit = entre[0] === sort[0] || entre[1] === sort[1]
-    const [u1, v1] = [entre[0] + vers[0] * (loin - rayon), entre[1] + vers[1] * (loin - rayon)]
-    const [u2, v2] = [sort[0] + oppose[0] * (loin - rayon), sort[1] + oppose[1] * (loin - rayon)]
-    // Le coin du virage : là où les deux voies se croisent.
-    const [cu, cv] = vers[0] === 0 ? [entre[0], sort[1]] : [sort[0], entre[1]]
-    const brut: [number, number][] = []
-    const ligne = (p: readonly [number, number], q: readonly [number, number]) => {
-      const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.1))
-      for (let i = 0; i < n; i++) brut.push([p[0] + ((q[0] - p[0]) * i) / n, p[1] + ((q[1] - p[1]) * i) / n])
-    }
-    if (droit) ligne(entre, sort)
-    else {
-      ligne(entre, [u1, v1])
-      for (let i = 0; i < 160; i++) {
-        const t = i / 160
-        brut.push([(1 - t) ** 2 * u1 + 2 * t * (1 - t) * cu + t * t * u2, (1 - t) ** 2 * v1 + 2 * t * (1 - t) * cv + t * t * v2])
-      }
-      ligne([u2, v2], sort)
-    }
-    const points = espacer(brut).map(([u, v], i, tous) => {
-      const [p, q] = [tous[Math.max(0, i - 1)]!, tous[Math.min(tous.length - 1, i + 1)]!]
-      return { x: x + u, z: z + v, cap: Math.atan2(q[0] - p[0], q[1] - p[1]) }
-    })
-    const avantLeVirage = loin - rayon
-    const arret = loin - 9.8 - GABARIT.long / 2
-    const dernier = points.reduce((rang, point, i) => (Math.abs(point.x - x) < 9.8 && Math.abs(point.z - z) < 9.8 ? i : rang), 0)
-    return { points, axe: vers[0] === 0 ? 'z' : 'x', arret, libre: dernier * PAS + GABARIT.long / 2, coupe: new Set(), virage: droit ? null : [avantLeVirage, avantLeVirage + 11], entree: de, sortie: a }
+/** Tous les trajets du quartier : à chaque carrefour, d'une rue à chacune des autres. */
+export function tracer(lieux: readonly Carrefour[]): Trajet[] {
+  const nom = (de: number, a: number): string => `${de} ${a}`
+  /** Là où un trajet laisse la place au suivant : un peu après le carrefour, ou au fond du noir. */
+  const relais = (bras: Bras): number => {
+    const { bout, bras: autres } = lieux[bras.vers]!
+    return bout ? bras.long : bras.long - autres.find(({ vers }) => vers === bras.noeud)!.recul - RELAIS
+  }
+  const trajets = lieux.flatMap(({ x, z, bras, feux }, noeud): Trajet[] => {
+    const routes = bras.filter(({ troncon }) => !troncon.pieton)
+    return routes.flatMap((de) =>
+      routes.filter((a) => a !== de).map((a): Trajet => {
+        const ici = { x, z }
+        const [gauche, droite] = [de.troncon.voie, a.troncon.voie]
+        const [loin, fin] = [relais(de), a.recul + RELAIS]
+        const angle = entre(de, a)
+        const [c1, c2] = croiser(angle, gauche, droite)
+        const [u1, u2] = [Math.max(de.recul - 1.8, c1 + 2), Math.max(a.recul - 1.8, c2 + 2)]
+        const [p0, p1, p2, p3] = [lelong(ici, de, loin, gauche), lelong(ici, de, u1, gauche), lelong(ici, a, u2, -droite), lelong(ici, a, lieux[a.vers]!.bout ? a.long : fin, -droite)]
+        const brut: [number, number][] = []
+        const ligne = (p: { x: number; z: number }, q: { x: number; z: number }) => {
+          const n = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 0.1))
+          for (let i = 0; i < n; i++) brut.push([p.x + ((q.x - p.x) * i) / n, p.z + ((q.z - p.z) * i) / n])
+        }
+        ligne(p0, p1)
+        // Le tournant part dans le sens de l'une, et arrive dans le sens de l'autre.
+        const tire = Math.hypot(p2.x - p1.x, p2.z - p1.z) * 0.39
+        const [q1, q2] = [lelong(p1, de, -tire, 0), lelong(p2, a, -tire, 0)]
+        const debut = brut.length * 0.1
+        for (let i = 0; i < 200; i++) {
+          const t = i / 200
+          const [a0, a1, a2, a3] = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3]
+          brut.push([a0 * p1.x + a1 * q1.x + a2 * q2.x + a3 * p2.x, a0 * p1.z + a1 * q1.z + a2 * q2.z + a3 * p2.z])
+        }
+        ligne(p2, p3)
+        brut.push([p3.x, p3.z])
+        const points = espacer(brut).map(([px, pz], i, tous) => {
+          const [p, q] = [tous[Math.max(0, i - 1)]!, tous[Math.min(tous.length - 1, i + 1)]!]
+          return { x: px, z: pz, cap: Math.atan2(q[0] - p[0], q[1] - p[1]) }
+        })
+        const total = (points.length - 1) * PAS
+        const apres = Math.hypot(p3.x - p2.x, p3.z - p2.z)
+        const tourne = Math.abs(angle - Math.PI) > 0.45
+        return {
+          points,
+          axe: de.axe,
+          noeud,
+          feux,
+          arret: feux ? loin - de.recul - ARRET - GABARIT.long / 2 : 0,
+          libre: feux ? total - apres + (a.recul + 1.4 - u2) + GABARIT.long / 2 : 0,
+          coupe: new Set(),
+          virage: tourne ? [debut, total - apres] : null,
+          entree: nom(de.vers, noeud),
+          sortie: nom(noeud, a.vers),
+          duNoir: lieux[de.vers]!.bout,
+          suites: [],
+        }
+      }),
+    )
   })
-  const dedans = ({ points, arret, libre }: Trajet) => points.slice(Math.floor(arret / PAS), Math.ceil(libre / PAS))
+  const dedans = ({ points, arret, libre }: Trajet) => points.slice(Math.max(0, Math.floor(arret / PAS)), Math.ceil(libre / PAS))
   for (const un of trajets) {
+    un.suites = trajets.filter(({ entree }) => entree === un.sortie)
+    if (!un.feux) continue
     for (const autre of trajets) {
-      if (un.entree !== autre.entree && dedans(un).some((p) => dedans(autre).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < CROISE))) un.coupe.add(autre)
+      if (un.noeud === autre.noeud && un.entree !== autre.entree && dedans(un).some((p) => dedans(autre).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < CROISE))) un.coupe.add(autre)
     }
   }
   return trajets
@@ -332,3 +416,5 @@ function espacer(points: readonly [number, number][]): [number, number][] {
   }
   return sortie
 }
+
+const trajetsDe = retenir((lieu: Rues) => tracer(carrefours(lieu)))

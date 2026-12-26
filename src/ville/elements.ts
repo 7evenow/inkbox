@@ -154,28 +154,58 @@ export interface Zone {
   z: readonly [de: number, a: number]
 }
 
-/** Un croisement de deux rues, avec ce qui y circule. */
-export interface Croisement {
-  /** Rien n'y bouge quand il est ailleurs. */
-  zone: Zone
-  x: number
-  z: number
-  /** Du milieu au bord de la chaussée, au milieu du trottoir, et aux passages piétons. */
+/** Un bout de rue, d'un nœud à un autre, tout droit. */
+export interface Troncon {
+  de: number
+  a: number
+  /** Du milieu au bord de la chaussée, et la largeur de chaque trottoir. */
   chaussee: number
   trottoir: number
+  /** Du milieu de la chaussée au milieu de la voie où roulent les voitures. */
+  voie: number
+  /** Aucune voiture n'y passe. */
+  pieton?: true
+}
+
+/** Un feu, tourné vers les voitures qui arrivent : le carrefour dont il dépend, et la rue qu'il commande. */
+export interface Feu {
+  x: number
+  z: number
+  cap: number
+  noeud: number
+  axe: 'x' | 'z'
+}
+
+/** Les rues d'un quartier, avec ce qui y circule. */
+export interface Rues {
+  /** Rien n'y bouge quand il est ailleurs. */
+  zone: Zone
   /** La hauteur des trottoirs. */
   haut: number
-  /** Du milieu au noir, sous les porches : les voitures y entrent et en sortent. */
-  loin: number
-  /** Du milieu au bout des trottoirs. */
-  bout: number
+  /** Là où des rues se croisent, tournent, ou s'arrêtent dans le noir d'un porche. */
+  noeuds: readonly { x: number; z: number }[]
+  troncons: readonly Troncon[]
+  feux: readonly Feu[]
+  /** La hauteur de leurs ampoules. */
+  ampoules: readonly [vert: number, orange: number, rouge: number]
+  /** Combien il y en a autour de lui. */
   voitures: number
   passants: number
   /** Là où un chat peut rester coincé : sur le bord d'un toit. */
   perches: readonly { x: number; y: number; z: number }[]
-  /** Ses feux, tournés vers les voitures de la rue qu'ils commandent, et la hauteur de leurs ampoules, du vert au rouge. */
-  feux: readonly { x: number; z: number; cap: number; rue: 'x' | 'z' }[]
-  ampoules: readonly [vert: number, orange: number, rouge: number]
+}
+
+/** Un métro : des voies toutes droites, du sud au nord, et ses stations. */
+export interface Metro {
+  /** Là où les rames sortent du noir, et là où elles y retournent, en z. */
+  de: number
+  a: number
+  /** Une rame par voie : où est la voie, en x, et dans quel sens elle roule. */
+  voies: readonly { x: number; sens: 1 | -1 }[]
+  /** Le milieu de chaque station, en z. */
+  stations: readonly number[]
+  /** La hauteur des rails. */
+  bas: number
 }
 
 export interface Ville {
@@ -191,7 +221,8 @@ export interface Ville {
   /** Quand il y entre, la nuit tombe et il pleut. */
   nuit?: Zone
   lampes?: Lampe[]
-  croisement?: Croisement
+  rues?: Rues
+  metro?: Metro
   /** En dessous de cette hauteur, il est tombé dans le vide. */
   fond: number
   /** La hauteur où la rue commence à se perdre dans la brume. */

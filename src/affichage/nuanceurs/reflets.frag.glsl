@@ -99,6 +99,8 @@ void main() {
   float distance = distanceDe(profondeur);
   vec4 fond = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
   vec3 p = uOeil + fond.xyz / fond.w * (distance / uPlans.y);
+  // Sous terre, le sol est sec.
+  if (p.y < -.9) return;
   float flaque = flaques(p.xz);
   float grain = 1. - flaque;
   vec3 v = normalize(p - uOeil);

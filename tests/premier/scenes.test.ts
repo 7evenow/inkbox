@@ -20,7 +20,7 @@ function seVoient(terrain: Terrain, a: { x: number; y: number; z: number }, b: {
 
 describe('la caméra des finishers', () => {
   it('dans les ruelles et contre les murs, elle se place là où on les voit tous les deux', () => {
-    const { croisement: _, ...ville } = salleEssai()
+    const { rues: _, metro: __, ...ville } = salleEssai()
     const robot = new Robot({ ...ville, mannequins: [{ x: 0, y: 0, z: 0, cap: 0 }] })
     const { jeu, corps } = robot
     const { terrain } = jeu
