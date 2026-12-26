@@ -7,7 +7,7 @@ from scipy.interpolate import PchipInterpolator
 from shapely.geometry import Polygon, box
 
 from construire_corps import superellipse, sym
-from formes import Etoffe, anneau, bvh, contour, degre, lisse, tour, tube
+from formes import Etoffe, anneau, bvh, contour, courbe, degre, lisse, tour, tube
 from mesures import DOS, E, FACE, corps as buste, face, haut, pied as cheville
 from veste import boule
 
@@ -117,21 +117,42 @@ def orner_le_short(piece, s, jambe):
 
 
 # ------------------------------------------------------------------ les pans orange
+def par_dessus(G, marge=7.0):
+    """Écarte une étoffe de la jambe, juste assez pour qu'elle repose sur le pantalon."""
+    A, lieu = toile()
+    r = np.empty_like(G)
+    for i, j in np.ndindex(*G.shape[:2]):
+        x, d, y = G[i, j]
+        q = lieu(y, plis=0)[:, :2]
+        q = q[np.argsort(A)]
+        centre = (q.max(0) + q.min(0)) / 2
+        sens = np.unwrap(np.arctan2(*(q - centre).T[::-1]))                  # à quel endroit du tour de jambe elle se trouve
+        k = np.interp((math.atan2(d - centre[1], x - centre[0]) - sens[32] + math.pi) % (2 * math.pi) - math.pi + sens[32], sens, np.arange(len(q)))
+        lu = lambda t: np.array([np.interp(t, np.arange(len(q)), q[:, c]) for c in (0, 1)])
+        le_long = lu(min(k + 1.5, 63)) - lu(max(k - 1.5, 0))
+        dehors = np.array([le_long[1], -le_long[0]]) / np.linalg.norm(le_long)
+        ecart = (np.array([x, d]) - lu(k)) @ dehors
+        r[i, j] = (*(lu(k) + dehors * (marge + 3 * np.logaddexp(0, (ecart - marge) / 3))), y)
+    k = degre(G[..., 2:], 526, 572)
+    return G * (1 - k) + r * k
+
+
 def pan():
     """Une étoffe qui pend de la ceinture, sur le devant et le côté de la cuisse. Son bas est coupé en deux longues pointes."""
     # cinq fils, de l'avant vers l'arrière, lus de haut en bas : écart, profondeur, hauteur
     fils = [[(375, 821, 508), (386, 840, 546), (394, 839, 580), (401, 837.5, 610), (404.6, 838, 640), (405, 841, 668), (402, 846.6, 698)],
-            [(384, 811, 510), (402, 826, 549), (412, 825.5, 584), (420, 825, 616), (424, 825, 648), (423, 826.5, 680), (416, 829, 712)],
-            [(391, 799, 513), (414, 808, 552), (425, 807.6, 588), (433, 807, 620), (436, 806.6, 652), (430, 806, 684), (412, 805, 717)],
+            [(384, 811, 510), (402, 826, 549), (412, 825.5, 584), (420, 825, 616), (424, 825, 648), (424, 826.5, 680), (420, 828, 712)],
+            [(391, 799, 513), (414, 808, 552), (425, 807.6, 588), (433, 807, 620), (438, 806.6, 652), (437, 806, 684), (428, 806, 719)],
             [(396, 784, 515), (422, 786, 554), (434, 782, 590), (443, 777, 622), (447, 772.6, 654), (446, 768, 686), (440, 764, 716)],
             [(398, 770, 516), (426, 760, 556), (438, 751, 592), (446, 743, 624), (450, 736, 656), (450, 729, 688), (448, 722, 718)]]
     par_s = PchipInterpolator(np.linspace(0, 1, 5), np.array(fils, float), axis=0)
     s = np.r_[np.linspace(0, .49, 14), np.linspace(.51, 1, 14)]
-    fin = np.interp(s, [0, .23, .41, .49, .51, .645, .82, 1], [1, .77, .635, .56, 1, .8, .64, .5])     # la première pointe, l'entaille, la seconde
+    fin = np.interp(s, [0, .23, .41, .49, .51, .645, .82, 1], [1, .73, .62, .56, 1, .8, .64, .5])     # la première pointe, l'entaille, la seconde
     m, n = 21, len(s)
     lire = lambda b: np.r_[np.linspace(0, min(b, .56), 13), np.linspace(min(b, .56), b, 9)[1:]]          # jusqu'à l'entaille, les fils restent alignés
     G = np.array([PchipInterpolator(np.linspace(0, 1, 7), par_s(a), axis=0)(lire(b)) for a, b in zip(s, fin)])
-    plein = np.array([PchipInterpolator(np.linspace(0, 1, 7), par_s(a), axis=0)(np.linspace(0, 1, 41)) for a in np.linspace(0, 1, 41)])
+    G = par_dessus(G)
+    plein = par_dessus(np.array([PchipInterpolator(np.linspace(0, 1, 7), par_s(a), axis=0)(np.linspace(0, 1, 41)) for a in np.linspace(0, 1, 41)]))
     travers = np.cross(np.gradient(plein, axis=0), np.gradient(plein, axis=1))
     ou = lambda i, b: travers[int(round(s[i] * 40)), int(round(b * 40))]
     no = np.array([[ou(i, b) for b in lire(fin[i])] for i in range(n)])
@@ -139,9 +160,17 @@ def pan():
     if no[n // 2, 5, 0] < 0:
         no = -no
     dehors, dedans = G + no * 1.1, G - no * 1.1
-    # en suivant ses quatre bords, les deux faces forment un seul tube aplati
-    rangs = [np.vstack([dehors[:, j], dedans[::-1, j]]) for j in range(m)]
-    return G, no, tube(rangs, (True, True))
+    # ses deux faces, puis la tranche qui les relie ; au milieu, sous l'entaille, les deux pointes sont séparées
+    f = []
+    q = lambda i, j, cote: cote * n * m + i * m + j
+    fendu = lambda i, j: i == 13 and j >= 12
+    for i, j in np.ndindex(n - 1, m - 1):
+        if not fendu(i, j):
+            f += [(q(i, j, 0), q(i + 1, j, 0), q(i + 1, j + 1, 0), q(i, j + 1, 0)), (q(i, j, 1), q(i, j + 1, 1), q(i + 1, j + 1, 1), q(i + 1, j, 1))]
+    bords = [[(0, j) for j in range(m)], [(n - 1, j) for j in range(m)], [(i, m - 1) for i in range(14)], [(i, m - 1) for i in range(14, n)], [(13, j) for j in range(12, m)], [(14, j) for j in range(12, m)]]
+    for bord in bords:
+        f += [(q(*a, 0), q(*b, 0), q(*b, 1), q(*a, 1)) for a, b in zip(bord, bord[1:])]
+    return G, no, (np.vstack([dehors.reshape(-1, 3), dedans.reshape(-1, 3)]), f)
 
 
 def bande_du_pan(G, no, haut_avant, haut_arriere, large):
@@ -182,35 +211,35 @@ def lignes_du_pantalon():
             f([(516, 834), (580, 834), (640, 828), (690, 824)], devant, lambda d: float(buste(d))), f([(516, 700), (580, 697), (640, 688), (680, 678)], derriere, lambda d: float(buste(d))), axe)
 
 
-# La hauteur de son bord, tout autour de la jambe : 0 dehors, 90 devant, 180 dedans. Cousu à la ceinture sur la hanche, il plonge devant jusqu'au genou.
-BORD = PchipInterpolator(np.radians([-180, -150, -120, -95, -75, -58, -44, -30, 0, 28, 42, 55, 70, 88, 110, 135, 160, 180]), [727, 733, 722, 690, 640, 580, 534, 519, 517, 519, 534, 578, 640, 700, 742, 754, 743, 727])
-# Les plis qui drapent la toile : leur chemin autour de la jambe (angle, hauteur), puis leur relief et leur largeur.
-DRAPES = [([(6, 640), (30, 672), (60, 716), (95, 768), (130, 786), (165, 772)], 6.5, 17), ([(-4, 704), (25, 744), (60, 786), (100, 812), (150, 806)], 6, 15), ([(8, 780), (45, 818), (90, 838), (140, 826)], 5, 12),
-          ([(-10, 632), (-35, 668), (-70, 714), (-110, 762), (-155, 768)], 6.5, 17), ([(-6, 712), (-35, 752), (-75, 796), (-120, 812), (-165, 800)], 6, 15)]
+# La hauteur de son bord, tout autour de la jambe : 0 dehors, 90 devant, 180 dedans. Cousu à la ceinture sur la hanche, il descend d'un trait jusqu'au-dessus du genou, devant comme derrière.
+BORD = PchipInterpolator(np.radians([-180, -150, -120, -95, -75, -58, -44, -30, 0, 28, 42, 55, 70, 88, 108, 130, 155, 180]), [748, 742, 723, 690, 638, 580, 534, 519, 517, 519, 534, 576, 634, 688, 721, 740, 748, 748])
+BAS = float(haut(858))
+# La toile pend de la hanche et tombe en longs plis, de dehors vers dedans. Chacun : son chemin autour de la jambe (angle, hauteur), son relief, sa largeur.
+DRAPES = [([(16, 596), (38, 654), (66, 714), (98, 764), (132, 782)], 5.5, 20), ([(2, 690), (24, 738), (52, 786), (88, 816), (128, 812)], 6, 18),
+          ([(-14, 600), (-40, 666), (-74, 726), (-112, 764), (-150, 770)], 5.5, 20), ([(-4, 706), (-32, 756), (-72, 800), (-118, 816), (-160, 800)], 6, 18)]
 
 
 def drape(A, y):
-    """De combien la toile s'écarte à cet endroit : elle gonfle doucement, puis retombe d'un coup sous le pli."""
+    """De combien la toile gonfle à cet endroit : une bosse douce au-dessus de chaque pli, un creux juste dessous."""
     deg = np.degrees(A)
     r = np.zeros(np.broadcast(A, y).shape)
     for chemin, relief, large in DRAPES:
         a = np.array(chemin, float)
         a = a[np.argsort(a[:, 0])]
-        s = (y - PchipInterpolator(a[:, 0], a[:, 1], extrapolate=True)(np.clip(deg, a[0, 0], a[-1, 0]))) / large
-        bout = degre(deg, a[0, 0] - 16, a[0, 0] + 14) * degre(deg, a[-1, 0] + 16, a[-1, 0] - 14)
-        r += relief * bout * np.exp(-np.where(s < 0, s / 1.5, s / .55) ** 2)
+        s = (y - PchipInterpolator(a[:, 0], a[:, 1])(np.clip(deg, a[0, 0], a[-1, 0]))) / large
+        bout = degre(deg, a[0, 0] - 2, a[0, 0] + 44) * degre(deg, a[-1, 0] + 2, a[-1, 0] - 44)
+        r += relief * bout * (np.exp(-((s + .55) / .75) ** 2) - .35 * np.exp(-((s - .45) / .4) ** 2))
     return r
 
 
-def pantalon():
+def toile():
+    """La surface du pantalon : un tour de jambe, pour n'importe quelle hauteur."""
     ox, ix, fd, bd, axe = lignes_du_pantalon()
-    n, m = 64, 46
-    a = tour(n)
+    a = tour(64)
     A = (a + math.pi) % (2 * math.pi) - math.pi
-    fin = float(haut(858))
 
     def lieu(y, rentre=0.0, plis=1.0):
-        y = np.broadcast_to(np.asarray(y, float), (n,))
+        y = np.broadcast_to(np.asarray(y, float), (len(a),))
         c, s = superellipse(a, 2.15)
         gonfle = plis * drape(A, y) - rentre
         x0, x1, d0, d1 = ox(y) + gonfle, ix(y) - gonfle * .5, fd(y) + axe(haut_inverse(y)) + gonfle, bd(y) + axe(haut_inverse(y)) - gonfle
@@ -221,11 +250,23 @@ def pantalon():
         hanche = np.stack([310 + large * c, 766 + (large - 19) * s, y], -1)
         h = degre(y, 640, 548)[:, None]
         return jambe * (1 - h) + hanche * h
+    return A, lieu
+
+
+def pantalon():
+    A, lieu = toile()
     rim = BORD(A)
-    dehors = [lieu(rim + (fin - rim) * t) for t in np.linspace(0, 1, m) ** 1.05]
-    revers = [lieu(rim - 1.4, 2), lieu(rim + 1, 4.4), lieu(rim + 9, 6), lieu(rim + 22, 9), lieu(np.minimum(rim + 60, 800), 16, .4), lieu(np.minimum(rim + 130, 850), 28, 0)]
-    dessous = [lieu(np.full(n, fin + 2.4), 5), lieu(np.full(n, fin - 4), 12)]
+    dehors = [lieu(rim + (BAS - rim) * t) for t in np.linspace(0, 1, 46) ** 1.05]
+    revers = [lieu(rim - 1.4, 2), lieu(rim + 1, 4.4), lieu(rim + 9, 7), lieu(rim + 21, 13), lieu(np.minimum(rim + 40, 800), 19, .4), lieu(np.minimum(rim + 70, 812), 24, .2), lieu(np.minimum(rim + 130, 850), 30, 0)]
+    dessous = [lieu(np.full(len(A), BAS + 2.4), 5), lieu(np.full(len(A), BAS - 4), 12)]
     return dehors, dehors + dessous, revers
+
+
+def sur_la_toile(pts):
+    """Des points donnés par leur angle autour de la jambe et leur hauteur, dans le repère de l'étoffe."""
+    a, y = np.array(pts, float).T
+    bord = BORD(np.radians((a + 180) % 360 - 180))
+    return np.stack([a / 360, np.clip((y - bord) / (BAS - bord), 0, 1) ** (1 / 1.05)], -1)
 
 
 def haut_inverse(y):
@@ -235,28 +276,30 @@ def haut_inverse(y):
 def orner_le_pantalon(piece, e):
     t, o = [], []
     # la couture de son bord
-    u = np.linspace(0, 1, 97)
-    A = (2 * math.pi * u + math.pi) % (2 * math.pi) - math.pi
-    bord = BORD(A)
-    t.append(e.ruban(np.stack([u, (8.5 / (float(haut(858)) - bord)) ** (1 / 1.05)], -1), 1.7, 1.5, ferme="tour"))
+    tour_ = np.linspace(-180, 180, 97)
+    t.append(e.ruban(sur_la_toile([(a, BORD(math.radians(a)) + 8.5) for a in tour_]), 1.7, 1.5, ferme="tour"))
+    # les longs plis qui tombent de la hanche : le trait, puis l'ombre qui se glisse dessous
+    for haut_, bas_ in (([(20, 612), (36, 658), (57, 703), (78, 736), (97, 754)], [(76, 750), (55, 725), (36, 684)]), ([(-34, 612), (-48, 664), (-72, 712), (-100, 748), (-128, 766)], [(-98, 764), (-70, 734), (-46, 694)]),
+                        ([(-14, 536), (-12, 572), (-16, 606)], [(-9, 590), (-8, 560)]), ([(-28, 556), (-27, 590), (-33, 628), (-44, 664)], [(-27, 640), (-21, 604)]),
+                        ([(134, 794), (124, 806), (111, 815), (94, 820)], [(108, 808), (122, 798)]), ([(-138, 776), (-127, 796), (-114, 810), (-100, 818)], [(-110, 804), (-124, 787)])):
+        l = courbe(haut_, 8)
+        t.append(e.ruban(sur_la_toile(l), 3.0, 1.9, effile=(True, True)))
+        o.append(e.decoupe(sur_la_toile(np.vstack([l, courbe([haut_[-1], *bas_, haut_[0]], 8)[1:-1]])), 1.4, 5))
     f = lambda pts: gauche(pts, ECART)
     axe = lignes_du_pantalon()[4]
     g = lambda pts: [(float(buste(d)) + float(axe(y)), float(haut(y))) for d, y in pts]
     for vue, ligne, ombre in (
         ("face", f([(161, 721), (169, 738), (177, 757), (182.6, 776), (185.6, 795), (186.6, 811)]), f([(161, 721), (170, 740), (177.4, 757), (182.6, 776), (185.8, 797), (187, 814), (182, 807), (175, 788), (166, 769), (154.6, 754), (158, 742)])),
-        ("face", f([(272, 765), (263, 783), (252.6, 796.6), (238, 803.6)]), f([(272, 764), (264, 782), (253, 797), (237, 804), (247, 791), (258, 776)])),
         ("face", f([(153, 807), (160, 815), (167, 823), (181, 823), (196, 819), (209, 812.6), (219, 807.6), (226, 806.6), (234, 809.4), (244, 815), (256, 821), (266, 824.8), (277, 825)]),
          f([(158, 812), (167, 823), (181, 823), (196, 819), (209, 812.6), (219, 807.6), (226, 806.6), (234, 809.4), (244, 815), (256, 821), (268, 825.6), (252, 825.4), (240, 820.6), (226, 814.6), (212, 819), (198, 827), (182, 830.4), (168, 828)])),
         ("face", f([(194.6, 854), (198, 845.6), (204, 840), (216, 839), (235, 841), (252, 842.6), (257.6, 847), (260.6, 852.6)]), f([(194, 854), (198, 845), (204, 839.6), (216, 838.6), (235, 840.6), (252, 842), (258, 847), (252, 845.6), (234, 843.8), (216, 842), (206, 843), (201, 847)])),
-        ("profil", g([(727, 667), (723, 682), (714.6, 700), (700, 724), (685, 745), (668, 768), (656, 784), (645.6, 796)]), g([(727, 667), (723, 683), (700, 725), (668, 769), (645.6, 797), (640, 782), (633, 762.4), (648, 760), (664, 748), (690, 716), (712, 688)])),
-        ("profil", g([(803, 771), (790, 780), (776, 791.4), (763, 800.6), (751, 804.8), (738, 803.8), (724.6, 800.6)]), g([(803, 771), (790, 780.6), (776, 792), (763, 801), (751, 805), (738, 804), (723, 800), (740, 791), (757, 781), (772, 774), (787, 771.6)])),
-        ("profil", g([(821, 804), (808, 807), (795, 814), (781, 825.6), (769, 835.6), (758, 840)]), g([(822, 803), (808, 806.6), (795, 813.6), (781, 825), (769, 835), (758, 840), (776, 842), (800, 832), (820, 814)])),
+        ("profil", g([(727, 667), (723, 682), (714.6, 700), (700, 724), (685, 745), (668, 768), (656, 784), (645.6, 796)]), g([(727, 667), (723, 683), (700, 725), (668, 769), (645.6, 797), (649, 780), (660, 758), (675, 735), (692, 712), (712, 688)])),
+        ("profil", g([(790, 780), (776, 791.4), (763, 800.6), (751, 804.8), (738, 803.8), (724.6, 800.6)]), g([(790, 779.6), (776, 792), (763, 801), (751, 805), (738, 804), (723, 800), (740, 791), (757, 782), (772, 777), (782, 776)])),
         ("profil", g([(664, 839), (668, 830), (676, 822), (694, 818.8), (711, 817.8), (720, 822), (728, 830), (735.6, 839)]), g([(664, 840), (668, 830), (676, 821.6), (694, 818.4), (711, 817.4), (720, 821.6), (728, 829.6), (738, 842), (722, 838), (704, 832), (686, 831), (673, 834)])),
         ("dos", de_dos([(1058, 721), (1066, 738), (1074, 757), (1080, 776), (1083, 797)], ECART), de_dos([(1058, 721), (1067, 740), (1074.6, 757), (1080.4, 777), (1084, 800), (1074, 784), (1064, 768), (1052, 755)], ECART)),
         ("dos", de_dos([(1050, 808), (1060, 818), (1072, 823), (1090, 820), (1108, 812), (1124, 808), (1140, 814), (1158, 822), (1174, 824)], ECART), de_dos([(1056, 814), (1072, 823), (1090, 820), (1108, 812), (1124, 808), (1140, 814), (1162, 823.4), (1142, 821), (1124, 815), (1108, 820), (1092, 827.6), (1072, 829)], ECART)),
-        ("dos", de_dos([(1168, 766), (1158, 784), (1148, 796), (1135, 803)], ECART), de_dos([(1168, 765), (1159, 784), (1148, 797), (1134, 804), (1144, 791), (1155, 776)], ECART)),
-        ("interieur", g([(790, 772), (776, 786), (760, 794), (742, 794), (722, 786)]), g([(790, 771), (776, 786), (760, 794.6), (742, 794.6), (720, 785), (742, 783), (762, 780), (778, 774)])),
-        ("interieur", g([(806, 806), (786, 818), (764, 828), (740, 828), (712, 820), (690, 822), (668, 832)]), g([(806, 805), (786, 818), (764, 828), (740, 828), (712, 820), (690, 822), (668, 833), (690, 829), (712, 827), (740, 835), (766, 835), (790, 824)])),
+        ("interieur", g([(772, 786), (758, 793), (742, 794), (722, 786)]), g([(772, 785.4), (758, 793.6), (742, 794.6), (720, 785), (742, 784), (758, 783)])),
+        ("interieur", g([(780, 821), (762, 828), (740, 828), (712, 820), (690, 822), (668, 832)]), g([(780, 820.4), (762, 828), (740, 828), (712, 820), (690, 822), (668, 833), (690, 829), (712, 827), (740, 835), (764, 834)])),
     ):
         l, s = creux(vue, e, ligne, ombre)
         t.append(l)
@@ -266,13 +309,18 @@ def orner_le_pantalon(piece, e):
 
 
 def languette():
-    """Le petit bout menthe qui dépasse de sous le pan."""
-    pts = [(738, 640), (750, 640), (749, 686), (729, 689)]
-    forme = Polygon([(d, y) for d, y in pts]).buffer(1.6)
-    q = np.array(forme.exterior.coords)[:-1]
-    x = lambda d, y: 443 + (y - 640) * .27 - .004 * (d - 742) ** 2
-    dehors = np.array([(x(d, y) + 4.4, d, y) for d, y in q])
-    return tube([dehors + (0, 0, 0), dehors - (3.4, 0, 0)], (True, True))
+    """Le petit bout menthe qui dépasse de sous le pan, posé sur la toile."""
+    _, lieu = toile()
+    rangs = []
+    for y in np.linspace(638, 688, 9):
+        r = lieu(y)
+        r = r[r[:, 0] > 400]
+        r = r[np.argsort(r[:, 1])]
+        t = (y - 638) / 50
+        d = np.linspace(736.5 - 9 * t, 751.5 - 1.5 * t, 6)
+        dehors = np.stack([np.interp(d, r[:, 1], r[:, 0]), d, np.full(6, y) + np.linspace(3, 0, 6) * t], -1)
+        rangs.append(np.vstack([dehors + (5.6, 0, 0), dehors[::-1] + (2, 0, 0)]))
+    return tube(rangs, (True, True))
 
 
 # ------------------------------------------------------------------ les chaussettes et les chaussures
@@ -299,7 +347,7 @@ def tige():
     c, n = lisse(cles, 13), np.interp(np.linspace(0, 4, 13), np.arange(5), ex)
     dehors = [rabat(38.6, 807.6, 690.6, 0), rabat(38.4, 807.4, 691.4, 1.6), rabat(35.6, 805, 695, 10)] + [anneau(q, a, k) for q, k in zip(c, n)]
     dedans = [anneau(q, a, k) for q, k in (((436.6, 892.4, 355.4, 887, 802, 895, 677, 905.6), 1.65), ((424, 904, 378, 903, 790, 903, 704, 910), 2), ((422, 922, 380, 922, 786, 920, 708, 922), 2.1))]
-    return tube([rabat(28, 798, 700, 6), rabat(35.6, 805, 694, 2)] + dehors), tube([dehors[-1]] + dedans)
+    return tube([rabat(28, 798, 700, 6), rabat(35.6, 805, 694, 2)] + dehors), tube([dehors[-1]] + dedans, (False, True))
 
 
 LARGEUR = PchipInterpolator([692, 697, 712, 740, 775, 810, 840, 862, 873, 879], [16, 29, 37, 38, 41, 45.6, 46, 38, 26, 10])
