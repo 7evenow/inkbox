@@ -10,46 +10,80 @@ from outils import disque, double, fusion, poser, trait
 from formes import bvh, contour, degre, lisse, tube
 from mesures import face, haut, tete as profondeur
 
-# Du bas du cou au sommet du crâne : demi-largeur, hauteur des côtés, devant (profondeur, hauteur), derrière (profondeur, hauteur), et à quel point le devant est plat.
-FORME = [(27, 300, 795, 304, 740, 296, 2), (23.5, 284, 791, 288, 743, 280, 2), (22, 272, 789.6, 275, 745, 266, 2), (22, 262, 790, 264, 745, 254, 2), (22.4, 254, 792.4, 256.6, 743, 244, 2),
-         (24, 247.6, 797, 252, 739, 235, 1.95), (27.4, 242.5, 808, 251.6, 733, 226, 1.85), (33.6, 237.6, 820, 252.8, 727, 218.5, 1.78), (40.4, 233, 828.6, 253.8, 722, 212, 1.74),
-         (46, 227.5, 834, 249.6, 717, 205, 1.78), (50.6, 222, 836.5, 242.6, 712, 199, 1.86), (54.4, 216.5, 838, 236, 708, 193.5, 2), (57.4, 211.5, 839, 230, 704.5, 189, 2.18),
-         (59.2, 207, 839.6, 224, 701.5, 185.5, 2.35), (61.6, 203, 839.6, 218, 699.5, 182.5, 2.55), (63.4, 199, 839, 212, 698, 180, 2.7), (64.8, 195.5, 838, 206, 697, 178, 2.75),
-         (65.6, 192, 836.8, 200, 696.3, 176.5, 2.8), (66, 188, 835.6, 194, 695.8, 174.5, 2.8), (66.2, 182, 834.6, 186, 695.2, 171.5, 2.8), (66, 173.5, 834.4, 176, 694.6, 167, 2.75),
-         (65.4, 161, 835, 162, 694, 158, 2.6), (64, 142, 836, 142, 694.6, 141, 2.4), (62, 126, 835, 126, 696.5, 126, 2.3), (57.5, 112, 830.4, 112, 703, 112, 2.2), (50.5, 99, 823, 99, 713.5, 99, 2.2),
-         (41.5, 90, 813, 90, 725, 90, 2.2), (29, 83, 799, 83, 741, 83, 2.2), (14, 78.5, 784, 78.5, 757, 78.5, 2.2), (2, 77, 772, 77, 768, 77, 2.2)]
+# Sa tête, tranche par tranche, du sommet du crâne au menton. Pour chaque hauteur : sa demi-largeur (vue de face), sa profondeur devant, sans le nez ni les lèvres (vue de profil),
+# la profondeur où elle est la plus large, et jusqu'où elle va de trois quarts : c'est cette dernière mesure qui lui fait des joues rondes.
+TRANCHES = np.array([(77, 2, 772, 770, 2.7), (78.5, 14, 784, 770.5, 15.1), (83, 29, 799, 770, 29.8), (90, 41.5, 813, 769, 43.2), (99, 50.5, 823, 768, 53.6), (112, 57.5, 830.4, 766.7, 61.2), (126, 62, 835, 765.8, 66.6), (142, 64, 836, 765.3, 69),
+                     (161, 65.4, 835, 764.5, 71.2), (175, 66, 834.5, 764.5, 72.9), (188, 66, 835, 765.5, 74), (194, 65.2, 835.6, 765.5, 74.2), (200, 63.4, 836.8, 764.6, 74), (206, 60.3, 838, 760.6, 73.3), (212, 57, 839, 752.2, 72),
+                     (218, 53.5, 839.6, 750.6, 70), (222, 51, 839.6, 752.6, 68.2), (228, 47.3, 839.2, 757.8, 64.9), (234.4, 42.2, 838.3, 766, 60.8), (240.7, 35.9, 837.2, 778, 56.2), (243.8, 31.9, 836.4, 785.5, 53.7), (247, 27.2, 835.4, 795, 50.8),
+                     (249.8, 22.4, 834, 810, 48.2), (251.9, 17, 832.6, 821, 45.9), (253.8, 11, 831.2, 826.4, 42.6), (255, 5.6, 830.2, 828.8, 39), (255.8, .6, 829.8, 829.4, 35.8)])
+COIN, MENTON = 218, 255.8                           # au-dessous du lobe, le visage s'arrête sur l'arête de sa mâchoire : un seul trait, du lobe au menton
+# Derrière, pour chaque hauteur des côtés : la profondeur, et de combien la tranche descend vers la nuque.
+DERRIERE = np.array([(77, 768, 0), (78.5, 757, 0), (83, 741, 0), (90, 725, 0), (99, 713.5, 0), (112, 703, 0), (126, 696.5, 0), (142, 694.6, -1), (161, 694, -3), (175, 694.7, -7), (188, 695.8, -13.5), (199, 698, -19), (207, 701.5, -21.5), (218, 706, -18)])
+# Du bas du cou à la mâchoire : demi-largeur, hauteur des côtés, devant (profondeur, hauteur), derrière (profondeur, hauteur).
+COU = [(27, 300, 795, 304, 740, 296), (23.5, 284, 791, 288, 743, 280), (22, 272, 789.6, 275, 745, 266), (22, 262, 790, 264, 745, 254), (22.4, 250, 792, 256, 743, 238), (24, 234.5, 796, 246.3, 739, 214)]
 # La ligne de son profil, relevée sur le dessin : hauteur, profondeur, et sur quelle largeur le relief s'étale. Le nez, la lèvre, la bouche, le menton.
 PROFIL = np.array([(182, 835, 5), (190, 838.4, 5), (195, 842, 5), (200, 846, 5.4), (205, 850.4, 6), (208.4, 853, 6.6), (210.6, 853, 7), (214, 851.4, 7.4), (218.6, 849, 8), (222.4, 847.4, 9.4), (225.4, 847.4, 11),
-                   (228, 846.6, 12), (230.6, 844.6, 12.6), (232.6, 842.7, 13), (235, 842, 13), (237.6, 841.4, 13), (240.6, 840, 13), (244, 838.8, 13), (248, 836.6, 12), (251.6, 833.4, 11), (253.4, 830, 11)])
+                   (228, 846.6, 12), (230.6, 844.6, 12.6), (232.6, 842.7, 13), (235, 842, 13), (237.6, 841.4, 13), (240.6, 840, 13), (244, 838.8, 13), (248, 836.6, 12), (250.6, 834.8, 11), (253.2, 832.4, 10), (255.8, 829.8, 10)])
 
 
 MONTE = 2.4                                         # ses yeux sont plus hauts sur son profil que sur sa vue de face : entre les deux
 
 
-def crane():
-    n_front, n_dos = 46, 24
-    u = np.linspace(-1, 1, n_front, endpoint=False)
-    angles = np.r_[math.pi / 2 - np.sign(u) * np.abs(u) ** 1.5 * math.pi / 2, np.linspace(0, -math.pi, n_dos, endpoint=False)]        # serré devant, là où est le nez
-    cles = np.array(FORME, float)
-    rangs = []
-    for w, ys, fd, fy, bd, by, n in lisse(cles, 88):
-        c, s = np.cos(angles), np.sin(angles)
-        k = np.where(s > 0, n, 2.2)
-        x, d = w * np.sign(c) * np.abs(c) ** (2 / k), (fd + bd) / 2 + (fd - bd) / 2 * np.sign(s) * np.abs(s) ** (2 / k)
-        rangs.append(np.stack([310 + x, d, c * c * ys + s * s * np.where(s > 0, fy, by)], -1))
-    v, f = tube(rangs, (False, True))
-    x, d, y = v[:, 0] - 310, v[:, 1].copy(), v[:, 2]
-    # le relief du milieu : ce qui manque à la face, lisse, pour rejoindre la ligne du dessin
-    lisse_ = PchipInterpolator(cles[8:22, 3][::-1], cles[8:22, 2][::-1])
-    haut_, bas_ = PROFIL[0, 0], PROFIL[-1, 0]
-    yy = np.clip(y, haut_, bas_)
-    relief = PchipInterpolator(PROFIL[:, 0], PROFIL[:, 1])(yy) - lisse_(yy)
-    large = PchipInterpolator(PROFIL[:, 0], PROFIL[:, 2])(yy)
-    relief = relief * np.exp(-(np.abs(x) / large) ** 1.9) * degre(y, haut_ - 8, haut_) * degre(y, bas_ + 2.5, bas_)
-    for s in (-1, 1):                                                       # le creux de l'œil, la pommette
-        relief += -2 * np.exp(-((x - 32 * s) / 17) ** 2 - ((y - 191) / 13) ** 2) + 1.2 * np.exp(-((x - 34 * s) / 15) ** 2 - ((y - 215) / 9) ** 2)
-    v[:, 1] += relief * degre(d, 790, 822)
-    return v, f, len(angles) * 21                                           # les premières faces : son cou, jusque sous la mâchoire
+def rondeur(large, long, milieu, vise, vue=math.radians(35)):
+    """À quel point une tranche est ronde ou carrée, pour qu'elle aille juste jusque-là de trois quarts."""
+    a, b = np.full(len(large), 1.05), np.full(len(large), 14.0)
+    for _ in range(40):
+        n = (a + b) / 2
+        q = n / (n - 1)
+        va = (milieu - 768) * math.sin(vue) + ((large * math.cos(vue)) ** q + (long * math.sin(vue)) ** q) ** (1 / q)
+        a, b = np.where(va < vise, n, a), np.where(va < vise, b, n)
+    return (a + b) / 2
+
+
+def visage():
+    """Rend sa forme, le creux derrière ses oreilles, la ligne de sa mâchoire (d'un lobe à l'autre, par le menton) et le bas de sa nuque."""
+    y = np.r_[np.linspace(77, 90, 6)[:-1], np.linspace(90, 182, 15)[:-1], np.linspace(182, COIN, 22)[:-1], COIN + (MENTON - COIN) * (1 - (1 - np.linspace(0, 1, 23)) ** 1.6)]
+    coin = int(np.argmin(np.abs(y - COIN)))
+    large, devant, milieu, trois_quarts = PchipInterpolator(TRANCHES[:, 0], TRANCHES[:, 1:])(y).T
+    n = rondeur(large, devant - milieu, milieu, trois_quarts)[:, None]
+    u = np.linspace(-1, 1, 47)
+    a = np.sign(u) * np.abs(u) ** 1.35 * math.pi / 2                        # serré au milieu, là où est le nez
+    s, c = np.abs(np.sin(a)), np.abs(np.cos(a))
+    r = (s ** n + c ** n) ** (-1 / n)
+    x, d = large[:, None] * np.sign(a) * r * s, milieu[:, None] + (devant - milieu)[:, None] * r * c
+    yy = np.repeat(y[:, None], len(u), 1)
+    # le relief du milieu : ce qui manque à ces tranches lisses pour rejoindre la ligne du dessin
+    vers = np.clip(y, PROFIL[0, 0], MENTON)
+    relief = (PchipInterpolator(PROFIL[:, 0], PROFIL[:, 1])(vers) - devant)[:, None] * np.exp(-(np.abs(x) / PchipInterpolator(PROFIL[:, 0], PROFIL[:, 2])(vers)[:, None]) ** 1.9) * degre(yy, 174, 182)
+    for cote in (-1, 1):                                                    # le creux de l'œil
+        relief += -2 * np.exp(-((x - 32 * cote) / 17) ** 2 - ((yy - 191) / 13) ** 2)
+    d = d + relief * degre(d, 790, 822)
+    # derrière, jusqu'à la nuque
+    b = np.linspace(0, math.pi, 22)[1:-1]
+    s, c = np.sin(b), np.cos(b)
+    r = (np.abs(s) ** 2.2 + np.abs(c) ** 2.2) ** (-1 / 2.2)
+    fond, chute = PchipInterpolator(DERRIERE[:, 0], DERRIERE[:, 1:])(y[:coin + 1]).T
+    h = slice(0, coin + 1)
+    dos = np.stack([large[h, None] * r * c, milieu[h, None] - (milieu[h] - fond)[:, None] * r * s, y[h, None] + chute[:, None] * s * s], -1)
+    vers_le_cou = .6 * degre(y[h], 190, COIN)[:, None] * s ** .6             # sous ses cheveux, la nuque rentre vers le cou
+    for axe, but in ((0, 24 * c), (1, 767 - 28 * s)):
+        dos[..., axe] += (but - dos[..., axe]) * vers_le_cou
+    face_ = np.stack([x, d, yy], -1)
+    m, k = len(u), len(b)
+    v, f, creux = [], [], []
+    debut = []
+    for i in range(len(y)):
+        debut.append(len(v))
+        v += [*face_[i], *(dos[i] if i <= coin else [])]
+    for i in range(len(y) - 1):
+        tour_ = m + k if i < coin else m
+        for j in range(tour_ if i < coin else m - 1):
+            p, q = j, (j + 1) % tour_
+            coins = (debut[i] + p, debut[i] + q, debut[i + 1] + q, debut[i + 1] + p)
+            (creux if i < coin and y[i] > 182 and j >= m - 1 + (y[i] < 210) and j < m + k - (y[i] < 210) else f).append(coins)
+    v = np.array(v) + (310, 0, 0)
+    ligne = np.vstack([face_[coin:, -1], face_[coin:-1, 0][::-1]]) + (310, 0, 0)
+    return garder(v, f), garder(v, creux), ligne, dos[coin] + (310, 0, 0)
 
 
 def garder(v, f):
@@ -59,6 +93,20 @@ def garder(v, f):
     return v[utiles], [tuple(rang[i] for i in q) for q in f]
 
 
+def cou(ligne, nuque):
+    """Il monte se coudre à l'arête de sa mâchoire et à sa nuque : le dessous de son menton est plat."""
+    n = len(nuque) + 1
+    a = np.r_[np.linspace(0, math.pi, 27)[:-1], np.linspace(math.pi, 2 * math.pi, n + 1)[:-1]]
+    c, s = np.cos(a), np.sin(a)
+    rangs = [np.stack([310 + w * c, (fd + bd) / 2 + (fd - bd) / 2 * s, c * c * ys + s * s * np.where(s > 0, fy, by)], -1) for w, ys, fd, fy, bd, by in lisse(COU, 15)]
+    pas = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ligne, axis=0), axis=1))]
+    bord = np.stack([np.interp(np.linspace(0, 1, 27), pas / pas[-1], ligne[:, i]) for i in range(3)], -1)
+    bord[1:-1] += (np.array([310, 772, 238]) - bord[1:-1]) * .02            # à peine en retrait : c'est l'arête du visage qui se voit
+    bord = np.vstack([bord, nuque[::-1]])
+    haut_ = rangs[-1]
+    return tube(rangs + [haut_ + (bord - haut_) * t - np.outer(1.4 * np.clip(s, 0, 1) + 9 * np.clip(-s, 0, 1) ** .5, (0, 0, math.sin(math.pi * t))) for t in (.25, .5, .75, 1)])
+
+
 def oreille():
     """Lue sur son profil. Elle dépasse un peu : ses cheveux passent devant et derrière."""
     p = [(715.5, 200), (717.5, 191.5), (722.5, 186.6), (729, 187), (734.5, 191.5), (737.5, 200), (737.5, 212), (737.5, 224), (735.5, 232), (731.5, 233.6), (726, 229), (720.5, 220.5), (716.6, 210)]
@@ -66,13 +114,13 @@ def oreille():
 
 
 def tout(piece):
-    v, f, cou = crane()
-    b = bvh((v, f))
-    piece("Tete2", garder(v, f[cou:]), "PeauBrune", "tete2", angle=80)
-    piece("Cou2", garder(v, f[:cou]), "PeauBruneCou", "tete2", angle=80)       # à l'ombre de sa tête ; le trait entre les deux dessine sa mâchoire sous tous les angles
-    racine = lambda d, y: (310 + float(np.interp(y, [150, 180, 200, 212, 224], [62.4, 62.6, 58, 51.4, 43])), d, y)     # son lobe rejoint la mâchoire
+    forme, creux, ligne, nuque = visage()
+    b = bvh(forme)
+    piece("Tete2", forme, "PeauBrune", "tete2", angle=80)
+    piece("Cou2", fusion(cou(ligne, nuque), creux), "PeauBruneCou", "tete2", angle=80, souder=True)        # à l'ombre de sa tête ; le trait entre les deux dessine sa mâchoire sous tous les angles
+    racine = lambda d, y: (310 + float(np.interp(y, [150, 180, 200, 212, 224], [62.4, 62.6, 59, 55, 47])), d, y)     # son lobe rejoint la mâchoire
     o = poser(oreille(), "profil", b, 2, 3, bombe=12, rayon=10, fond=racine)
-    piece("Oreilles2", double(o), "PeauBrune", "tete", angle=80)
+    piece("Oreilles2", double(o), "PeauBrune", "tete", angle=80, meme="Tete2")
     bo = bvh(o)
     plis = [[(720.6, 202), (722.4, 197.6), (727, 196.6), (731.4, 200.6)], [(734.6, 203.4), (729.4, 208), (728.6, 214.6), (731.6, 219.4), (735, 221.4)]]
     piece("Dessin2_oreilles", double(fusion(*[poser(trait([(float(profondeur(d)), float(haut(y))) for d, y in p], 2.2), "profil", bo, 1, 3) for p in plis])), "TraitBrun", "tete", dessin=True)

@@ -129,6 +129,8 @@ def cotes():
               corne([p(56, 718, 190), p(64, 712, 208), p(67, 706, y2 - 18), p(74, 697, y2 - 6), p(90, 683, y2)], 13, 8, (s, -.5, 0), ventre=.3, pointe=1.25),
               # derrière son oreille, sans la couvrir, la pointe tournée vers sa joue
               corne([p(44, 708, 200), p(49, 712, 218), p(51, 721, 233), p(50, 738, 242), p(46, 764, 246)], 11, 7, (s, 0, 0), ventre=.36, pointe=1.3),
+              # contre son cou, pour qu'on ne voie pas le jour entre les autres
+              corne([p(32, 716, 196), p(31, 725, 216), p(27, 731, 236), p(20, 734, 254), p(11, 735, 272)], 15, 7, (s, -.3, 0), ventre=.4, pointe=1.6),
               # celle-là passe par-dessus le col
               corne([p(50, 704, 200), p(60, 696, 221), p(71, 690, 236), p(79, 684, 244), p(85, 676, y3 - 10), p(96, 666, y3)], 10, 6.5, (.6 * s, -.6, -.6), ventre=.4, pointe=1.5)]
     return fusion(*r)

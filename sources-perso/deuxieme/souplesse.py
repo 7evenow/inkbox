@@ -16,7 +16,7 @@ for cote, s, macaron in (("G", 1, face((375, 134))), ("D", -1, face((222.5, 126.
            f"lien.{cote}": ("torse", (X(s, 353), 828, 313), (X(s, 353), 832, 349))}
 
 # Un dessin reprend les poids de la pièce sur laquelle il est posé.
-SUPPORTS = {"cheveux2": ["Cheveux2", "Frange2"], "veste2": ["Veste2"], "col3": ["Col2"], "bras2": ["Brassards2"], "short3": ["Short2"], "jambieres3": ["Jambieres2"]}
+SUPPORTS = {"veste2": ["Veste2"], "col3": ["Col2"], "bras2": ["Brassards2"], "short3": ["Short2"], "pantalon3": ["Pantalon2"]}
 
 
 def poids(groupe, p, commun, anciens):
@@ -59,11 +59,11 @@ def poids(groupe, p, commun, anciens):
         return commun.deux_cotes(p, jambe, 22 * degre(y, 612, 586))
     if nom == "cuisse2":
         return commun.deux_cotes(p, lambda c: commun.chaine(p, ["bassin", f"cuisse.{c}", f"mollet.{c}"], [30, 40]), 0 * un)
-    if nom == "jambieres2":                             # la toile a ses propres os : on peut l'amincir quand la jambe se plie
+    if nom == "pantalon2":                              # cousu à la ceinture, il suit le short ; plus bas, la toile a ses propres os : on peut l'amincir quand la jambe se plie
         def jambe(c):
-            w = commun.chaine(p, ["bassin", f"cuisse.{c}", f"mollet.{c}"], [20, 44])
-            q = w[f"mollet.{c}"] * degre(y, 850, 920) * .9
-            return {f"toile1.{c}": w["bassin"] + w[f"cuisse.{c}"], f"toile2.{c}": w[f"mollet.{c}"] - q, f"bas.{c}": q}
+            w = commun.chaine(p, ["bassin", f"cuisse.{c}", f"mollet.{c}"], [36, 44])
+            q, libre = w[f"mollet.{c}"] * degre(y, 850, 920) * .9, degre(y, 610, 700)
+            return {"bassin": w["bassin"], f"cuisse.{c}": w[f"cuisse.{c}"] * (1 - libre), f"toile1.{c}": w[f"cuisse.{c}"] * libre, f"toile2.{c}": w[f"mollet.{c}"] - q, f"bas.{c}": q}
         return commun.deux_cotes(p, jambe, 0 * un)
     if nom == "pans":                                   # cousu à la ceinture, il tombe le long de la cuisse
         def pan(c):

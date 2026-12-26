@@ -1,4 +1,4 @@
-"""Le bas de sa tenue : la ceinture, le short, les deux pans orange, les cuisses nues, les jambières bouffantes et les chaussures."""
+"""Le bas de sa tenue : la ceinture, le short, les deux pans orange, les cuisses nues, le pantalon ouvert et les chaussures."""
 import math
 
 import numpy as np
@@ -167,39 +167,63 @@ def bande_du_pan(G, no, haut_avant, haut_arriere, large):
     return fusion(*r)
 
 
-# ------------------------------------------------------------------ les jambières
-def lignes_de_jambiere():
-    """Sa silhouette, relevée de face (dehors, dedans) et de profil (devant, derrière), selon la hauteur."""
-    dehors = [(612, 183), (632, 179), (650, 174), (668, 166), (688, 158), (703, 155), (712, 157), (722, 161.6), (740, 158), (756, 152), (772, 143), (783, 137.4), (793, 141), (801, 146.6), (806, 142.4), (815, 142), (829, 149), (840, 163), (850, 184), (856, 192), (858, 196)]
-    dedans = [(612, 281), (650, 275), (690, 269), (713, 279), (735, 289), (756, 294.6), (769, 290), (782, 294), (794, 291), (805, 294), (818, 290), (824, 285.6), (835, 291), (843, 289), (849, 278), (853, 266), (858, 252)]
-    devant = [(612, 800), (660, 803), (700, 808), (720, 813), (735, 820), (750, 825), (766, 815.4), (780, 829), (790, 829), (815, 823), (830, 810), (842, 790), (850, 770), (855, 746), (858, 738)]
-    derriere = [(612, 690), (645, 676), (665, 668), (685, 669), (697, 664), (728, 645), (745, 635), (758, 631), (772, 635), (795, 645), (810, 631), (820, 627), (830, 628), (843, 640), (853, 660), (858, 668)]
-    f = lambda pts, sens: PchipInterpolator([float(haut(y)) for y, _ in pts], [sens(v) for _, v in pts])
+# ------------------------------------------------------------------ le pantalon ouvert
+def lignes_du_pantalon():
+    """Sa silhouette, de face (dehors, dedans) et de profil (devant, derrière), selon la hauteur. Sous le genou, elle est relevée sur le dessin."""
+    dehors = [(703, 155), (712, 157), (722, 161.6), (740, 158), (756, 152), (772, 143), (783, 137.4), (793, 141), (801, 146.6), (806, 142.4), (815, 142), (829, 149), (840, 163), (850, 184), (856, 192), (858, 196)]
+    dedans = [(713, 279), (735, 289), (756, 294.6), (769, 290), (782, 294), (794, 291), (805, 294), (818, 290), (824, 285.6), (835, 291), (843, 289), (849, 278), (853, 266), (858, 252)]
+    devant = [(700, 808), (720, 813), (735, 820), (750, 825), (766, 815.4), (780, 829), (790, 829), (815, 823), (830, 810), (842, 790), (850, 770), (855, 746), (858, 738)]
+    derriere = [(697, 664), (728, 645), (745, 635), (758, 631), (772, 635), (795, 645), (810, 631), (820, 627), (830, 628), (843, 640), (853, 660), (858, 668)]
+    f = lambda haut_, pts, sens: PchipInterpolator([y for y, _ in haut_] + [float(haut(y)) for y, _ in pts], [v for _, v in haut_] + [sens(v) for _, v in pts])
     # de profil, l'axe de sa jambe dessinée glisse vers l'arrière plus vite que celui du squelette
     axe = lambda y: np.interp(y, [650, 780, 855], [768 - buste(755), 757 - buste(733), 742 - buste(700)])
-    return (f(dehors, lambda x: 310 + (FACE - x) * E + ECART), f(dedans, lambda x: 310 + (FACE - x) * E + ECART), f(devant, lambda d: float(buste(d))), f(derriere, lambda d: float(buste(d))), axe)
+    de_face = lambda x: 310 + (FACE - x) * E + ECART
+    return (f([(516, 405), (550, 411), (585, 421), (620, 435), (655, 450), (690, 463)], dehors, de_face), f([(516, 330), (600, 324), (660, 326), (700, 334)], dedans, de_face),
+            f([(516, 834), (580, 834), (640, 828), (690, 824)], devant, lambda d: float(buste(d))), f([(516, 700), (580, 697), (640, 688), (680, 678)], derriere, lambda d: float(buste(d))), axe)
 
 
-BORD = PchipInterpolator(np.radians([-180, -140, -90, -50, -18, 0, 18, 50, 90, 140, 180]), [float(haut(y)) for y in (692, 716, 742, 700, 636, 624, 630, 690, 760, 742, 692)])       # la hauteur de son bord : 0 dehors, 90 devant
+# La hauteur de son bord, tout autour de la jambe : 0 dehors, 90 devant, 180 dedans. Cousu à la ceinture sur la hanche, il plonge devant jusqu'au genou.
+BORD = PchipInterpolator(np.radians([-180, -150, -120, -95, -75, -58, -44, -30, 0, 28, 42, 55, 70, 88, 110, 135, 160, 180]), [727, 733, 722, 690, 640, 580, 534, 519, 517, 519, 534, 578, 640, 700, 742, 754, 743, 727])
+# Les plis qui drapent la toile : leur chemin autour de la jambe (angle, hauteur), puis leur relief et leur largeur.
+DRAPES = [([(6, 640), (30, 672), (60, 716), (95, 768), (130, 786), (165, 772)], 6.5, 17), ([(-4, 704), (25, 744), (60, 786), (100, 812), (150, 806)], 6, 15), ([(8, 780), (45, 818), (90, 838), (140, 826)], 5, 12),
+          ([(-10, 632), (-35, 668), (-70, 714), (-110, 762), (-155, 768)], 6.5, 17), ([(-6, 712), (-35, 752), (-75, 796), (-120, 812), (-165, 800)], 6, 15)]
 
 
-def jambiere():
-    ox, ix, fd, bd, axe = lignes_de_jambiere()
-    n, m = 52, 36
+def drape(A, y):
+    """De combien la toile s'écarte à cet endroit : elle gonfle doucement, puis retombe d'un coup sous le pli."""
+    deg = np.degrees(A)
+    r = np.zeros(np.broadcast(A, y).shape)
+    for chemin, relief, large in DRAPES:
+        a = np.array(chemin, float)
+        a = a[np.argsort(a[:, 0])]
+        s = (y - PchipInterpolator(a[:, 0], a[:, 1], extrapolate=True)(np.clip(deg, a[0, 0], a[-1, 0]))) / large
+        bout = degre(deg, a[0, 0] - 16, a[0, 0] + 14) * degre(deg, a[-1, 0] + 16, a[-1, 0] - 14)
+        r += relief * bout * np.exp(-np.where(s < 0, s / 1.5, s / .55) ** 2)
+    return r
+
+
+def pantalon():
+    ox, ix, fd, bd, axe = lignes_du_pantalon()
+    n, m = 64, 46
     a = tour(n)
     A = (a + math.pi) % (2 * math.pi) - math.pi
     fin = float(haut(858))
 
-    def lieu(y, rentre=0.0):
+    def lieu(y, rentre=0.0, plis=1.0):
         y = np.broadcast_to(np.asarray(y, float), (n,))
         c, s = superellipse(a, 2.15)
-        x0, x1, d0, d1 = ox(y) - rentre, ix(y) + rentre, fd(y) + axe(haut_inverse(y)) - rentre, bd(y) + axe(haut_inverse(y)) + rentre
-        x = (x0 + x1) / 2 + (x0 - x1) / 2 * c
-        d = (d0 + d1) / 2 + (d0 - d1) / 2 * s
-        return np.stack([x, d, y], -1)
+        gonfle = plis * drape(A, y) - rentre
+        x0, x1, d0, d1 = ox(y) + gonfle, ix(y) - gonfle * .5, fd(y) + axe(haut_inverse(y)) + gonfle, bd(y) + axe(haut_inverse(y)) - gonfle
+        jambe = np.stack([(x0 + x1) / 2 + (x0 - x1) / 2 * c, (d0 + d1) / 2 + (d0 - d1) / 2 * s, y], -1)
+        # sur la hanche, elle épouse le short avant de s'en écarter
+        c, s = superellipse(np.clip(A, -1.4, 1.4) * .82, 2.5)
+        large = np.interp(y, [510, 526, 552, 585, 640], [88, 91.6, 94, 97, 100]) - rentre
+        hanche = np.stack([310 + large * c, 766 + (large - 19) * s, y], -1)
+        h = degre(y, 640, 548)[:, None]
+        return jambe * (1 - h) + hanche * h
     rim = BORD(A)
-    dehors = [lieu(rim + (fin - rim) * t) for t in np.linspace(0, 1, m)]
-    revers = [lieu(rim - 1.2, 3), lieu(rim + 3, 7), lieu(rim + 10, 13), lieu(rim + 22, 19), lieu(rim + 40, 20), lieu(np.minimum(rim + 90, 850), 30)]
+    dehors = [lieu(rim + (fin - rim) * t) for t in np.linspace(0, 1, m) ** 1.05]
+    revers = [lieu(rim - 1.4, 2), lieu(rim + 1, 4.4), lieu(rim + 9, 6), lieu(rim + 22, 9), lieu(np.minimum(rim + 60, 800), 16, .4), lieu(np.minimum(rim + 130, 850), 28, 0)]
     dessous = [lieu(np.full(n, fin + 2.4), 5), lieu(np.full(n, fin - 4), 12)]
     return dehors, dehors + dessous, revers
 
@@ -208,10 +232,15 @@ def haut_inverse(y):
     return 981 - (1003 - np.asarray(y, float)) / E
 
 
-def orner_la_jambiere(piece, e):
+def orner_le_pantalon(piece, e):
     t, o = [], []
+    # la couture de son bord
+    u = np.linspace(0, 1, 97)
+    A = (2 * math.pi * u + math.pi) % (2 * math.pi) - math.pi
+    bord = BORD(A)
+    t.append(e.ruban(np.stack([u, (8.5 / (float(haut(858)) - bord)) ** (1 / 1.05)], -1), 1.7, 1.5, ferme="tour"))
     f = lambda pts: gauche(pts, ECART)
-    axe = lignes_de_jambiere()[4]
+    axe = lignes_du_pantalon()[4]
     g = lambda pts: [(float(buste(d)) + float(axe(y)), float(haut(y))) for d, y in pts]
     for vue, ligne, ombre in (
         ("face", f([(161, 721), (169, 738), (177, 757), (182.6, 776), (185.6, 795), (186.6, 811)]), f([(161, 721), (170, 740), (177.4, 757), (182.6, 776), (185.8, 797), (187, 814), (182, 807), (175, 788), (166, 769), (154.6, 754), (158, 742)])),
@@ -232,8 +261,8 @@ def orner_la_jambiere(piece, e):
         l, s = creux(vue, e, ligne, ombre)
         t.append(l)
         o.append(s)
-    piece("Dessin2_jambieres_plis", double(fusion(*o)), "CharbonOmbre", "jambieres3", dessin=True)
-    piece("Dessin2_jambieres", double(fusion(*t)), "Trait", "jambieres3", dessin=True)
+    piece("Dessin2_pantalon_plis", double(fusion(*o)), "CharbonOmbre", "pantalon3", dessin=True)
+    piece("Dessin2_pantalon", double(fusion(*t)), "Trait", "pantalon3", dessin=True)
 
 
 def languette():
@@ -344,12 +373,12 @@ def tout(piece):
     piece("Pans2", double(p), "Orange", "pans", angle=50)
     piece("Dessin2_pans_bord", double(fusion(bande_du_pan(G, no, 570, 550, 10.6), bande_du_pan(G, no, 631, 602, 10.6))), "Trait", "pans", dessin=True)
     piece("Dessin2_pans", double(fusion(bande_du_pan(G, no, 570, 550, 6.8), bande_du_pan(G, no, 631, 602, 6.8))), "Menthe", "pans", dessin=True)
-    e, dehors, revers = jambiere()
+    e, dehors, revers = pantalon()
     j = tube(dehors)
-    piece("Jambieres2", double(j), "Charbon", "jambieres2", angle=70)
-    piece("Dedans_jambieres2", double(tube([dehors[0]] + revers)), "CharbonOmbre", "jambieres2", angle=70)
-    orner_la_jambiere(piece, Etoffe(e))
-    piece("Languettes2", double(languette()), "Menthe", "jambieres2", angle=50)
+    piece("Pantalon2", double(j), "Charbon", "pantalon2", angle=70)
+    piece("Dedans_pantalon2", double(tube([dehors[0]] + revers)), "CharbonOmbre", "pantalon2", angle=70)
+    orner_le_pantalon(piece, Etoffe(e))
+    piece("Languettes2", double(languette()), "Menthe", "pantalon2", angle=50)
     a, b = chaussette()
     piece("Chevilles2", double(a), "Orange", "bas2", angle=60)
     piece("Chaussettes2", double(b), "Nuit", "bas2", angle=60)
