@@ -63,6 +63,8 @@ const RACCORD = 0.02
 /** Répond aux questions sur le décor : où est le sol, où sont les murs, que touche ce rayon ? */
 export class Terrain {
   readonly solides: readonly Solide[]
+  /** Ceux qui se déplacent, comme les voitures. Leur place change à chaque pas. */
+  mobiles: readonly Solide[] = []
   private readonly cases = new Map<number, Solide[]>()
 
   // Les réponses sont réutilisées d'un appel à l'autre, pour ne rien créer à chaque pas.
@@ -84,7 +86,9 @@ export class Terrain {
 
   /** Les solides assez proches de ce point pour gêner un corps. */
   voisins(x: number, z: number): readonly Solide[] {
-    return this.cases.get(cleDeCase(Math.floor(x / CASE), Math.floor(z / CASE))) ?? AUCUN
+    const fixes = this.cases.get(cleDeCase(Math.floor(x / CASE), Math.floor(z / CASE))) ?? AUCUN
+    const proche = (solide: Solide) => Math.hypot(solide.x - x, solide.z - z) < solide.portee + MARGE
+    return this.mobiles.some(proche) ? [...fixes, ...this.mobiles.filter(proche)] : fixes
   }
 
   /**
@@ -161,17 +165,19 @@ export class Terrain {
     garder: (solide: Solide) => boolean = () => true,
   ): Impact | null {
     let proche: Impact | null = null
-    for (const solide of this.solides) {
+    const sonder = (solide: Solide): void => {
       // Trop loin du rayon : inutile de calculer plus.
       const cx = solide.x - ox
       const cy = (solide.bas + solide.haut) / 2 - oy
       const cz = solide.z - oz
       const avance = Math.min(Math.max(cx * dx + cy * dy + cz * dz, 0), longueur)
       const ecart2 = (cx - dx * avance) ** 2 + (cy - dy * avance) ** 2 + (cz - dz * avance) ** 2
-      if (ecart2 > solide.portee ** 2 || !garder(solide)) continue
+      if (ecart2 > solide.portee ** 2 || !garder(solide)) return
       const impact = percer(solide, ox, oy, oz, dx, dy, dz, proche?.distance ?? longueur)
       if (impact) proche = impact
     }
+    for (const solide of this.solides) sonder(solide)
+    for (const solide of this.mobiles) sonder(solide)
     return proche
   }
 
@@ -253,7 +259,7 @@ function estMassif(element: Element): element is Massif {
   return element.forme !== 'cylindre' || element.prise !== 'gouttiere'
 }
 
-function preparer(element: Massif): Solide {
+export function preparer(element: Massif): Solide {
   const cap = enRadians(element.cap ?? 0)
   const rond = element.forme === 'cylindre'
   const demiL = rond ? element.rayon : element.largeur / 2

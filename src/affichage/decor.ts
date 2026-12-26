@@ -8,8 +8,8 @@ const TRAVEE = 3.3
 
 type Point = readonly [number, number, number]
 
-/** Accumule des faces, puis en fait un seul objet : tout le décor se dessine d'un coup. */
-class Ebauche {
+/** Accumule des faces, puis en fait un seul objet : tout le décor se dessine d'un coup, et une voiture aussi. */
+export class Ebauche {
   private readonly positions: number[] = []
   private readonly normales: number[] = []
   private readonly surfaces: number[] = []
@@ -21,7 +21,7 @@ class Ebauche {
   private cos = 1
   private sin = 0
 
-  commencer(element: Element, numero: number): void {
+  commencer(element: Pick<Element, 'x' | 'y' | 'z' | 'cap' | 'matiere'>, numero: number): void {
     const cap = enRadians(element.cap ?? 0)
     this.matiere = numeroDeMatiere(element.matiere)
     this.numero = numero

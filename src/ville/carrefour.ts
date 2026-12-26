@@ -1,5 +1,5 @@
 import { hasard } from '../commun/maths'
-import type { Element, Lampe, Peinture, Reprise, Zone } from './elements'
+import type { Croisement, Element, Lampe, Peinture, Reprise, Zone } from './elements'
 import { boite, climatiseur, cloture, cylindre, gouttiere, type Partie, poteau, reservoir } from './formes'
 import {
   antenne, applique, assembler, batir, benne, borne, boutique, cable, type Cote, devant, drapeau, enseigne, escalierDeSecours, type Facade, facade, feu, type Immeuble, lampadaire, type Morceau, morceau, porte,
@@ -83,7 +83,7 @@ function marquages(): Peinture[] {
       const place = -4.2 + i * 1.4
       traits.push(trait(place, sens * 7.2, 2.6, 0.7, 0), trait(sens * 7.2, place, 2.6, 0.7, 90))
     }
-    traits.push(trait(sens * -2.5, sens * 9.4, 0.4, 4.6, 0), trait(sens * 9.4, sens * 2.5, 0.4, 4.6, 90))
+    traits.push(trait(sens * 2.5, sens * 9.4, 0.4, 4.6, 0), trait(sens * 9.4, sens * -2.5, 0.4, 4.6, 90))
     for (let d = 11.5; d < DEMI; d += 4) traits.push(trait(0, sens * d, 2, 0.16, 0, 'jaune'), trait(sens * d, 0, 2, 0.16, 90, 'jaune'))
   }
   return traits
@@ -245,9 +245,16 @@ const cables = (): Element[] => [
   ...cable(X - 32, 7.6, Z, 2 * F, 90, ['neonVert', 'neonJaune', 'neonVert']),
 ]
 
+const FEUX = [
+  { x: X + 5.6, z: Z + 8.9, cap: 0, rue: 'z' },
+  { x: X - 5.6, z: Z - 8.9, cap: 180, rue: 'z' },
+  { x: X + 8.9, z: Z - 5.6, cap: 90, rue: 'x' },
+  { x: X - 8.9, z: Z + 5.6, cap: 270, rue: 'x' },
+] as const
+
 /** Sur les trottoirs et dans les ruelles. */
 const mobilier = (): Element[] => [
-  ...feu(X + 5.6, Z + 8.9, 0, TROTTOIR), ...feu(X - 5.6, Z - 8.9, 180, TROTTOIR), ...feu(X + 8.9, Z - 5.6, 90, TROTTOIR), ...feu(X - 8.9, Z + 5.6, 270, TROTTOIR),
+  ...FEUX.flatMap(({ x, z, cap }) => feu(x, z, cap, TROTTOIR)),
   ...borne(X + 6, Z + 15, TROTTOIR), ...borne(X - 16, Z - 6, TROTTOIR),
   ...benne(X + 22.6, Z + 15, 90, TROTTOIR), ...benne(X - 24.6, Z + 14, 90, TROTTOIR), ...benne(X + 22.6, Z - 14.6, 90, TROTTOIR), ...benne(X + 15, Z - 20.4, 0, TROTTOIR),
   ...poteau(X - 24.6, Z + 19.4, 5),
@@ -282,6 +289,8 @@ function alentours(): Element[] {
 }
 
 const reprise = (u: number, v: number, y: number, rayon: number): Reprise => ({ x: X + u, y, z: Z + v, cap: 0, rayon })
+
+export const CROISEMENT: Croisement = { zone: NUIT, x: X, z: Z, chaussee: CHAUSSEE, trottoir: 7.1, haut: TROTTOIR, loin: DEMI + 9, bout: DEMI - 3, voitures: 5, passants: 9, feux: FEUX, ampoules: [TROTTOIR + 3.32, TROTTOIR + 3.7, TROTTOIR + 4.08] }
 
 /** Là où R le ramène quand il est au carrefour. */
 export const DEPART = { x: X + DEMI - 5, y: 0, z: Z, cap: -90 }

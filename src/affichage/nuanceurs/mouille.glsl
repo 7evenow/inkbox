@@ -63,6 +63,7 @@ vec4 suivre(vec3 p, vec3 r, float hasard) {
 vec3 neonsVus(vec3 p, vec3 r) {
   vec3 somme = vec3(0.);
   for (int i = 0; i < LAMPES; i++) {
+    if (uLampes[i].w <= 0.) continue;
     vec3 l = uLampes[i].xyz - p;
     float b = dot(l, r);
     if (b <= 0. || b > 45.) continue;

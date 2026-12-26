@@ -19,7 +19,8 @@
   - La lumière : `affichage/nuit.ts` et `nuanceurs/nuit.frag.glsl`. L'image du jour est rallumée après coup, pixel par pixel : aucun matériau de perso n'a changé. Chaque lampe a son ombre du décor, faite une seule fois, et les trois qui éclairent le plus le perso ont aussi la sienne. De jour, rien de tout ça ne tourne.
   - Ce qui brille le dit dans l'alpha de l'image (1 : rien). Un nouvel effet qui doit briller la nuit écrit un alpha plus bas, sans mélange.
   - Les reflets, les flaques et la pluie : `nuanceurs/mouille.glsl`, glissé dans la composition la nuit seulement.
-  - Pour le regarder sans carte graphique : `outils-essai/nuit.cjs "nom:x,y,z,cap"`.
+  - **Ce qui y vit** : `simulation/rue/` (feux, voitures, passants ; tout s'arrête quand il est à plus de 35 m du quartier) et `affichage/rue/`, `son/rue.ts`. Une voiture est un solide mobile (`terrain.mobiles`) : on peut sauter dessus et rouler avec elle. Elle freine pour le feu, pour lui, pour un passant ou une autre voiture, et klaxonne s'il la bloque. Leurs phares sont cinq lampes de plus, sans ombre du décor. Un passant est un corps de mannequin habillé (`passants.ts`), jamais un adversaire.
+  - Pour le regarder sans carte graphique : `outils-essai/nuit.cjs "nom:x,y,z,cap"`, ou `rue.cjs "nom:x,y,z,cap,secondes"` pour laisser vivre la rue avant la photo.
 - **Une grande ville, plus tard** : Théo y pense, rien n'est commencé. Ce qui a été mesuré et le plan pour que ça reste fluide sont dans `CONSIGNES.md`, « Garder une grande ville fluide ».
 - Partir de `main`, et travailler sur `claude/project-thread-v05nbm`, la branche commune. Ne fusionner la suite que si Théo le dit.
 - Deux Claude en relais, un seul à la fois. Lire `CONSIGNES.md` : les décisions de Théo et l'ordre des étapes.

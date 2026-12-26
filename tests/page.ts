@@ -21,6 +21,9 @@ export class RenduAveugle {
     return new Loge({ ...SCENES, lumiere: {}, decor: DECOR, rendre: (materiau) => RENDUS.add(materiau) })
   }
 
+  readonly nuitTombee = 0
+  phares: unknown = []
+
   redimensionner(): void {}
   dessiner(): void {}
 }

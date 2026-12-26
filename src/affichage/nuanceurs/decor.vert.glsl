@@ -18,12 +18,13 @@ float brumeDeLoin() {
 }
 
 void main() {
-  vPosition = position;
-  vNormale = normal;
+  // La ville ne bouge pas. Une voiture ou un parapluie, si.
+  vPosition = (modelMatrix * vec4(position, 1.)).xyz;
+  vNormale = mat3(modelMatrix) * normal;
   vSurface = surface;
   vMatiere = int(matiere);
   vNumero = numero;
   vFenetres = fenetres;
   vLoin = brumeDeLoin();
-  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPosition, 1.);
 }
