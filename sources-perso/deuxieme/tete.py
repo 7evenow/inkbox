@@ -1,28 +1,14 @@
-"""Sa tête : le visage, les oreilles, les yeux rouges à moitié fermés, un grain de beauté sous chacun."""
+"""Sa tête : la même que celle du premier perso, avec ses oreilles, ses yeux rouges à moitié fermés, et un grain de beauté sous chacun."""
 import numpy as np
 from shapely.affinity import scale
 from shapely.geometry import box
 
 import construire_corps as corps
-from construire_corps import sym
 from outils import disque, double, fusion, poser, trait
+from pieces import tete_humaine
 
-from formes import bvh, contour, degre, volume
+from formes import bvh, contour
 from mesures import face, haut, tete as profondeur
-
-
-def crane():
-    v, f = volume([sym(6, 258, 831, 257.6, 808, 254), sym(20, 250, 836, 250.5, 786, 243), sym(32, 242.5, 839, 244, 768, 233), sym(44, 231.5, 841, 234, 752, 219),
-                   sym(52.5, 219, 842, 219, 735, 205), sym(58, 206, 842, 206, 717, 195), sym(61.5, 190, 842, 190, 703, 181), sym(64, 162, 841, 162, 694, 156),
-                   sym(62.5, 126, 837, 126, 696, 126), sym(50, 99, 822, 99, 714, 99), sym(28, 83, 798, 83, 742, 83), sym(8, 77, 776, 77, 762, 77)], 46, 72, 2.2, (True, True))
-    x, d, y = v[:, 0] - 310, v[:, 1].copy(), v[:, 2]
-    devant = degre(d, 796, 830)
-    bosse = lambda h, x0, sx, y0, s1, s2: h * np.exp(-((x - x0) / sx) ** 2) * np.exp(-((y - y0) / np.where(y < y0, s1, s2)) ** 2)
-    relief = bosse(11.5, 0, 7, 209.5, 13, 5) + bosse(3.2, 0, 13, 232.5, 5, 4) - bosse(1.4, 0, 12, 238.6, 2.6, 2.6) + bosse(2.4, 0, 13, 247, 6, 6)
-    for s in (-1, 1):
-        relief += bosse(-3.6, 33 * s, 16, 190, 13, 12) + bosse(1.6, 33 * s, 14, 217, 10, 10)
-    v[:, 1] += relief * devant
-    return v, f
 
 
 def oreille():
@@ -32,7 +18,7 @@ def oreille():
 
 
 def tout(piece):
-    t = crane()
+    t = tete_humaine()
     b = bvh(t)
     piece("Tete2", t, "PeauBrune", "tete", angle=80)
     piece("Cou2", corps.cou(), "PeauBrune", "cou", angle=80)

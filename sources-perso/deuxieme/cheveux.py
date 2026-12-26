@@ -117,14 +117,14 @@ def nuque():
 def cotes():
     """Derrière ses oreilles : des pointes qui rebiquent vers l'extérieur."""
     r = []
-    for s, y1, y2, y3 in ((1, 221, 240, 264), (-1, 215, 238, 268)):
+    for s, y1, y2, y3 in ((1, 221, 240, 267), (-1, 215, 238, 271)):
         p = cote_de(s)
         r += [corne([p(60, 716, 160), p(68, 712, 180), p(72, 708, y1 - 21), p(79, 703, y1 - 8), p(97, 695, y1)], 14, 9, (s, -.4, 0), ventre=.3, pointe=1.25),
               corne([p(56, 718, 190), p(64, 712, 208), p(67, 706, y2 - 18), p(74, 697, y2 - 6), p(90, 683, y2)], 13, 8, (s, -.5, 0), ventre=.3, pointe=1.25),
-              corne([p(52, 722, 196), p(59, 723, 214), p(61, 729, 230), p(58, 741, 242), p(50, 765, 250)], 11, 7, (s, 0, 0), ventre=.4, pointe=1.4),
-              corne([p(58, 712, 188), p(66, 712, 208), p(68, 714, 226), p(65, 722, 239), p(58, 740, 249)], 13, 8, (s, 0, 0), ventre=.35, pointe=1.4),
+              # sous son oreille, sans la couvrir, la pointe tournée vers sa joue
+              corne([p(49, 727, 190), p(54, 731, 207), p(56, 737, 223), p(56, 748, 236), p(50, 765, 247)], 12, 7, (s, 0, 0), ventre=.4, pointe=1.4),
               # celle-là passe par-dessus le col
-              corne([p(56, 702, 204), p(70, 690, 222), p(82, 680, 235), p(90, 672, 246), p(95, 666, y3 - 8), p(104, 660, y3)], 9, 6, (.6 * s, -.6, -.6), ventre=.4, pointe=1.6)]
+              corne([p(50, 704, 200), p(60, 696, 221), p(71, 690, 236), p(79, 684, 244), p(85, 676, y3 - 10), p(96, 666, y3)], 10, 6.5, (.6 * s, -.6, -.6), ventre=.4, pointe=1.5)]
     return fusion(*r)
 
 
