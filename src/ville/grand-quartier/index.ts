@@ -6,6 +6,7 @@ import { assembler, enseigne, type Facade, lampadaire, type Morceau, morceau } f
 import { RUE as VIDE } from '../toits'
 import { AMPOULES, chaussees, FEUX } from './chaussees'
 import { BORDS_DE_TOIT, COMMERCES, immeubles } from './facades'
+import { CHANTIER, IMMEUBLES, PARC, PARKING } from './immeubles'
 import { alentours, lieux } from './lieux'
 import { LIGNE, metro } from './metro'
 import { BORDS, BOUCHES, DECROCHE, enX, enZ, METRO, NUIT, ORIGINE, RESEAU, TROTTOIR } from './plan'
@@ -105,6 +106,21 @@ const reprises = (): Reprise[] => [
 /** Assez de monde autour de lui pour que ça vive, assez peu pour que l'image reste fluide. */
 const [VOITURES, PASSANTS] = [11, 20]
 
+/** Les endroits que la carte nomme. */
+function surLaCarte(): Rues['lieux'] {
+  const milieu = ({ u, v }: { u: readonly [number, number]; v: readonly [number, number] }) => ({ x: enX((u[0] + u[1]) / 2), z: enZ((v[0] + v[1]) / 2) })
+  const pied = IMMEUBLES.find(({ nom }) => nom === 'tour')!
+  return [
+    { x: enX(-3), z: enZ(0), nom: 'Le pont' },
+    { x: enX(-160), z: enZ(-31), nom: 'Le marché' },
+    { x: (pied.x[0] + pied.x[1]) / 2, z: (pied.z[0] + pied.z[1]) / 2, nom: 'La tour' },
+    { ...milieu(PARC), nom: 'Le parc' },
+    { ...milieu(PARKING), nom: 'Le parking' },
+    { ...milieu(CHANTIER), nom: 'Le chantier' },
+    ...BOUCHES.map(({ haut }) => ({ x: enX(METRO.u), z: enZ(haut), nom: 'Métro', metro: true as const })),
+  ]
+}
+
 export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]; rues: Rues; mannequins: Mannequin[] } {
   const ville = assembler(morceau({ elements: [...sol(), ...contour(), ...alentours()] }), ...chaussees(), ...immeubles(), lieux(), ...metro(), pont())
   const tirage = hasard(17)
@@ -112,6 +128,6 @@ export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]
     ...ville,
     reprises: reprises(),
     mannequins: [...bandes(), ...AGRESSEURS, ...BRAQUEURS, ...equipesDesCoins()],
-    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8), commerces: COMMERCES, coins: coins() },
+    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8), commerces: COMMERCES, coins: coins(), lieux: surLaCarte() },
   }
 }

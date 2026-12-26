@@ -3,6 +3,7 @@ import { Atelier } from './atelier'
 /** La sortie du son, la même pour tous les persos. Ce qui s'y joue est dans `bruits.ts` pour la base, et dans le dossier de chacun pour le reste. */
 export class Son {
   muet = false
+  private contexte: BaseAudioContext | null = null
   private ouvert: Atelier | null = null
 
   /** Null avant le premier clic : tout reste silencieux. */
@@ -12,7 +13,15 @@ export class Son {
 
   /** À appeler pendant un clic : avant, un navigateur interdit tout son. */
   demarrer(contexte: BaseAudioContext | null = ouvrir()): void {
-    if (contexte) this.ouvert ??= new Atelier(contexte)
+    if (!contexte) return
+    this.contexte ??= contexte
+    this.ouvert ??= new Atelier(contexte)
+  }
+
+  /** Le jeu attend : ce qui jouait s'arrête net, et reprendra où il en était. */
+  mettreEnPause(oui: boolean): void {
+    const { contexte } = this
+    if (contexte && 'suspend' in contexte) void (oui ? (contexte as AudioContext).suspend() : (contexte as AudioContext).resume())
   }
 }
 

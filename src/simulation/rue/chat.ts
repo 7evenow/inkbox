@@ -13,6 +13,7 @@ const [PATIENCE, ABANDON] = [110, 80]
 
 /** Un chat est coincé sur un toit, et quelqu'un l'appelle d'en bas. On grimpe le chercher, et on le lui ramène. */
 export class ChatPerdu implements Incident {
+  readonly nom = 'Chat perdu'
   victime: Passant | null = null
   readonly danger = false
   /** Où il est, tant que personne ne le porte. */

@@ -217,6 +217,8 @@ export interface Rues {
   commerces: readonly Commerce[]
   /** Ceux qu'il faut libérer. */
   coins: readonly CoinTenu[]
+  /** Ce que la carte nomme. `metro` : une bouche de métro. */
+  lieux: readonly { x: number; z: number; nom: string; metro?: true }[]
 }
 
 /** Un métro : des voies toutes droites, du sud au nord, et ses stations. */

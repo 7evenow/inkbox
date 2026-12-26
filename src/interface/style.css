@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce, #repere) {
   visibility: hidden;
 }
 
@@ -163,6 +163,144 @@ kbd {
 
 #annonce > b {
   font: 400 1.25rem/1.2 var(--titre);
+}
+
+/* Où est ce qui se passe : un point rouge, et à combien. Au bord de l'image s'il faut se tourner. */
+#repere {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+#repere.visible {
+  opacity: 1;
+}
+
+#repere > * {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+#repere > b {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--papier);
+  border-radius: 50%;
+  background: #ec2f3c;
+  box-shadow: 0 0 0 2.5px var(--encre);
+  animation: battre 1.1s ease-in-out infinite;
+}
+
+/* La pointe qui dit de quel côté se tourner. */
+#repere > i {
+  /* Elle tourne autour du point, pas de son propre coin. */
+  transform-origin: 0 0;
+  width: 72px;
+  height: 72px;
+  background: #ec2f3c;
+  clip-path: polygon(50% 2%, 65% 22%, 35% 22%);
+  opacity: 0;
+}
+
+#repere.au-bord > i {
+  opacity: 1;
+}
+
+#repere > span {
+  translate: 0 31px;
+  color: var(--papier);
+  font-weight: 700;
+  font-size: 1.05rem;
+  white-space: nowrap;
+  text-shadow: 0 0 3px var(--encre), 0 0 3px var(--encre), 0 0 5px var(--encre);
+}
+
+@keyframes battre {
+  50% {
+    scale: 1.22;
+  }
+}
+
+/* Le plan du quartier. La partie attend derrière. */
+#carte {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(23 20 31 / 0.72);
+}
+
+#carte > .plan {
+  display: flex;
+  max-width: calc(100vw - 24px);
+  border: 4px solid var(--encre);
+  background: var(--papier);
+  box-shadow: 0 0 0 4px var(--papier);
+}
+
+#carte canvas {
+  width: min(88vh, 100vw - 320px);
+  height: min(88vh, 100vw - 320px);
+}
+
+#carte aside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 250px;
+  padding: 20px 18px;
+  border-left: 4px solid var(--encre);
+}
+
+#carte h2 {
+  font: 400 1.5rem/1.1 var(--titre);
+}
+
+#carte ul {
+  display: grid;
+  gap: 9px;
+  padding: 0;
+  list-style: none;
+}
+
+#carte li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#carte li > i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--encre);
+}
+
+#carte .toi > i {
+  border: 0;
+  background: var(--violet);
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+#carte .evenement > i {
+  border-radius: 50%;
+  background: #ec2f3c;
+}
+
+#carte .tenu > i {
+  background: radial-gradient(circle, var(--corail) 3px, var(--encre) 3.5px);
+}
+
+#carte .metro > i {
+  border-radius: 50%;
+  background: #2f6fe0;
+}
+
+#carte .fermer-la-carte {
+  margin-top: auto;
 }
 
 /* Sa vie, la même barre pour tous les persos. */

@@ -11,6 +11,8 @@ export interface Lue {
 const TENUE = 0.5
 /** Les manettes de PlayStation, sous leurs différents noms. */
 const PLAYSTATION = /054c|dualsense|dualshock|wireless controller/i
+/** Le bouton PS, puis le pavé tactile, dans leur ordre à elles. */
+const AU_MILIEU = [12, 13] as const
 /** Dans leur ordre à elles, où sont croix, rond, carré, triangle, L1, R1, L2, R2, Create, Options, L3 et R3. */
 const RANGS = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const
 const [CROIX, HUITIEME] = [9, 2 / 7] as const
@@ -51,5 +53,6 @@ function ranger({ mapping, id, axes, buttons }: Gamepad): Lue | null {
   if (!PLAYSTATION.test(id) || buttons.length < 10 || axes.length < 6) return null
   const cran = Math.round(((axes[CROIX] ?? Infinity) + 1) / HUITIEME)
   const croix = CRANS.map((crans) => crans.some((un) => un === cran)).map((pressed) => ({ pressed, value: Number(pressed) }))
-  return { axes: [axes[0]!, axes[1]!, axes[2]!, axes[5]!], buttons: [...RANGS.map((rang) => buttons[rang] ?? { pressed: false, value: 0 }), ...croix] }
+  const ceux = (rangs: readonly number[]) => rangs.map((rang) => buttons[rang] ?? { pressed: false, value: 0 })
+  return { axes: [axes[0]!, axes[1]!, axes[2]!, axes[5]!], buttons: [...ceux(RANGS), ...croix, ...ceux(AU_MILIEU)] }
 }

@@ -34,6 +34,8 @@ const MEME_APPUI = 300
 const tactile = matchMedia('(pointer: coarse)').matches
 const calme = matchMedia('(prefers-reduced-motion: reduce)').matches
 const accueil = new Accueil()
+/** Ce qui referme la carte : sa touche, celle du menu, ou celle qui lâche prise. */
+const FERMENT_LA_CARTE = ['carte', 'menu', 'glisse']
 
 lancer().catch((erreur: unknown) => {
   console.error(erreur)
@@ -62,7 +64,7 @@ async function lancer(): Promise<void> {
   const toile = trouver<HTMLCanvasElement>('#toile')
   const reglages = base.valeurs
   const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin, ennemi, pnj, chat }, { legere: tactile, calme })
-  const { camera, jeu, mesures, son } = partie
+  const { camera, jeu, mesures, son, carte } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
@@ -123,12 +125,31 @@ async function lancer(): Promise<void> {
     garderLePerso(pret.qui)
   }
 
+  /** Pendant qu'on la regarde, la partie s'arrête et la souris est libre. */
+  function montrerLaCarte(oui: boolean): void {
+    carte!.montrer(oui)
+    commandes.libres = oui
+    son.mettreEnPause(oui)
+    installer()
+  }
+
   function agir(action: string): boolean {
     if (action === 'perso') {
       void choisir(QUI[(QUI.indexOf(voulu) + 1) % QUI.length]!)
       return true
     }
     if (!enJeu) return false
+    if (carte?.ouverte) {
+      // La partie attend : rien d'autre ne lui parvient.
+      if (!FERMENT_LA_CARTE.includes(action)) return false
+      montrerLaCarte(false)
+      return true
+    }
+    if (action === 'carte') {
+      if (!carte || panneau.ouvert) return false
+      montrerLaCarte(true)
+      return true
+    }
     const choix = partie.perso.presence.choix.find((choix) => choix.action === action)
     if (choix) choix.changer(!choix.lire())
     else if (action === 'son') son.muet = !son.muet
@@ -149,7 +170,7 @@ async function lancer(): Promise<void> {
     const x = enBas ? 0 : largeur / 2 / innerWidth
     const y = enBas ? hauteur / 2 / innerHeight : 0
     classList.toggle('a-l-accueil', !enJeu)
-    classList.toggle('en-jeu', enJeu && !panneau.ouvert)
+    classList.toggle('en-jeu', enJeu && !panneau.ouvert && !carte?.ouverte)
     classList.toggle('regle', enJeu && panneau.ouvert)
     style.setProperty('--pris-droite', panneau.ouvert && !enBas ? `${largeur}px` : '0px')
     style.setProperty('--pris-bas', panneau.ouvert && enBas ? `${hauteur}px` : '0px')
@@ -172,6 +193,7 @@ async function lancer(): Promise<void> {
     avant = maintenant
 
     const demande = commandes.lire(dt, reglages.camera.souris)
+    if (carte?.ouverte) return carte.dessiner(partie.vue, dt)
     if (!enJeu) {
       Object.assign(demande, { x: 0, y: 0, gardees: new Set() } satisfies Partial<Demande>)
       if (!calme) camera.regarder(dt * 0.12, 0)

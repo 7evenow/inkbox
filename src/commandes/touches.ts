@@ -44,6 +44,7 @@ const BOUGER: readonly Touche[] = [
 /** La page : pareil pour tous, aussi. */
 const PAGE: readonly Touche[] = [
   { action: 'menu', clavier: ['Tab', 'Escape'], manette: [9], aide: { clavier: ['[Tab]', 'Réglages'], manette: ['[Start]', 'Réglages'] } },
+  { action: 'carte', clavier: ['n'], manette: [17], aide: { clavier: ['[N]', 'La carte du quartier'], manette: ['Pavé tactile', 'La carte du quartier'] } },
   { action: 'retour', clavier: ['r'], manette: [8], aide: { clavier: ['[R]', 'Revenir au départ'], manette: ['[Select]', 'Revenir au départ'] } },
   { action: 'perso', clavier: ['p'], aide: { clavier: ['[P]', 'Changer de perso'] } },
   { action: 'son', clavier: ['m'], aide: { clavier: ['[M]', 'Son'] } },
