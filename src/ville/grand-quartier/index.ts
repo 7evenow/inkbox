@@ -5,7 +5,7 @@ import { boite, cloture, type Partie } from '../formes'
 import { assembler, enseigne, type Facade, lampadaire, type Morceau, morceau } from '../rue'
 import { RUE as VIDE } from '../toits'
 import { AMPOULES, chaussees, FEUX } from './chaussees'
-import { BORDS_DE_TOIT, immeubles } from './facades'
+import { BORDS_DE_TOIT, COMMERCES, immeubles } from './facades'
 import { alentours, lieux } from './lieux'
 import { LIGNE, metro } from './metro'
 import { BORDS, BOUCHES, DECROCHE, enX, enZ, METRO, NUIT, ORIGINE, RESEAU, TROTTOIR } from './plan'
@@ -87,7 +87,9 @@ function pont(): Morceau {
 }
 
 /** Ceux qui s'en prennent parfois à un passant : le premier l'attrape. Leur groupe n'est à personne d'autre. */
-const AGRESSEURS: Mannequin[] = (['couteau', 'batte', 'poing américain'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 100, surgit: true, arme }))
+const AGRESSEURS: Mannequin[] = (['couteau', 'batte', 'poing américain'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 100, surgit: 'agression', arme }))
+/** Ceux qui vident une vitrine : les deux premiers y plongent le bras, les autres font le guet. On ne voit que leurs yeux. */
+const BRAQUEURS: Mannequin[] = (['couteau', 'poing américain', 'batte', 'tuyau'] as const).map((arme) => ({ x: ORIGINE.x - 20, y: 0, z: ORIGINE.z, cap: 0, groupe: 101, surgit: 'braquage', arme }))
 
 /** Là où R le ramène quand il est dans le quartier. */
 export const DEPART = { x: ORIGINE.x - 5, y: TROTTOIR, z: ORIGINE.z, cap: -90 }
@@ -110,7 +112,7 @@ export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]
   return {
     ...ville,
     reprises: reprises(),
-    mannequins: [...bandes(), ...AGRESSEURS],
-    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8) },
+    mannequins: [...bandes(), ...AGRESSEURS, ...BRAQUEURS],
+    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8), commerces: COMMERCES },
   }
 }

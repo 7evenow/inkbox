@@ -3,6 +3,7 @@ import { Plan } from '../../ville/reseau'
 import type { Jeu } from '../jeu'
 import type { Terrain } from '../terrain'
 import { Agression } from './agression'
+import { Braquage } from './braquage'
 import { ChatPerdu } from './chat'
 import { Feux } from './feux'
 import { Hasards } from './hasards'
@@ -21,6 +22,7 @@ export class Rue {
   readonly voitures: Voitures
   readonly passants: Passants
   readonly agression: Agression
+  readonly braquage: Braquage
   readonly vol: Vol
   readonly chat: ChatPerdu
   /** Ce qui arrive au hasard, un incident à la fois. */
@@ -37,9 +39,10 @@ export class Rue {
     this.voitures = new Voitures(lieu, terrain)
     this.passants = new Passants(lieu, this.plan, terrain)
     this.agression = new Agression(this.plan)
+    this.braquage = new Braquage(lieu.commerces)
     this.vol = new Vol(this.plan)
     this.chat = new ChatPerdu(lieu)
-    this.hasards = new Hasards([this.agression, this.vol, this.chat])
+    this.hasards = new Hasards([this.braquage, this.agression, this.vol, this.chat])
   }
 
   avancer(jeu: Jeu, dt: number): void {
@@ -53,6 +56,7 @@ export class Rue {
     }
     for (const feux of this.feux) feux.avancer(dt)
     this.hasards.avancer(jeu, this.passants, dt)
+    this.braquage.suivre(jeu, dt)
     const { enCours } = this.hasards
     this.passants.avancer(corps, this, enCours?.danger && enCours.victime ? [enCours.victime] : [], dt)
     if (jeu.vientDeSeRecevoir) this.voitures.enfoncer(corps, jeu.choc)

@@ -210,3 +210,6 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - Fait, à juger par lui : l'aura sur la tête de celui qui frappe ; un coup sur deux à la batte et un sur quatre à mains nues est imparable, toujours le même geste (ni garde ni contre, il faut l'esquiver) ; ceux que le joueur voit attaquent en premier. Une petite barre de vie en haut à gauche, qui se cache quand elle est pleine.
    - Proposé, **attendre son oui** : des armes à feu à petite dose, un seul tireur dans les plus grosses bandes, avec une ligne de visée qui prévient et une esquive au bon moment.
    - Pas encore fait : des vagues, des ennemis qui grimpent. Les coder pour viser plusieurs joueurs. Pas de troisième arme pour le héros avant son avis.
+8. **Des événements dans la ville** (choisis par Théo le 26 décembre à 19 h 39 : « Braquages, courses-poursuites, bandes qui tiennent un coin de rue : tu te balades et il se passe toujours quelque chose »). Partie par partie :
+   - Le braquage d'une boutique : fait, à juger par lui.
+   - La course-poursuite en voiture, puis les bandes qui tiennent un coin de rue : à faire.
