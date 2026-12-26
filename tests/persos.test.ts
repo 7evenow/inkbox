@@ -12,6 +12,8 @@ import { neufs } from './robots'
 /** Ouvre un modèle comme il est dans le jeu, et range ses os par leur nom. */
 async function osDe(fichier: Fichier): Promise<Map<string, Node>> {
   const { default: adresse } = await fichier()
+  // Il se prépare en arrière-plan : le lire trop tôt échoue.
+  await MeshoptDecoder.ready
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
   const modele = await io.readBinary(Buffer.from(adresse.slice(adresse.indexOf(',') + 1), 'base64'))
   const os = modele.getRoot().listNodes().filter((noeud) => !noeud.getMesh())
