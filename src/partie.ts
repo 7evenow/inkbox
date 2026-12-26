@@ -115,6 +115,8 @@ export class Partie {
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)
+    const { poussiere, bruits } = presence.parties
+    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)

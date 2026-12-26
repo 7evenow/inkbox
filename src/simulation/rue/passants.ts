@@ -6,8 +6,10 @@ import type { Voitures } from './voitures'
 
 /** Leur allure en marchant et quand ils s'enfuient, en m/s, et à quelle vitesse ils se tournent, en radians par seconde. */
 const [MARCHE, FUITE, PIVOT] = [1.35, 4.6, 7]
-/** Temps pour traverser, avec de la marge. */
-const TRAVERSEE = 9.5
+/** Temps pour traverser, avec de la marge. Ils y pressent un peu le pas, de cette part. */
+const [TRAVERSEE, PRESSE] = [8, 1.35]
+/** Une voiture lui coupe la route : il recule à cette vitesse, en m/s. */
+const RECUL = 0.7
 /** Il passe en trombe à cette distance : ils sursautent, s'écartent, et le regardent. */
 const [FROLE, EN_TROMBE, SURPRIS] = [1.7, 6, 1.7]
 /** Ils ne se laissent pas traverser. */
@@ -31,6 +33,8 @@ export class Passant {
   avant = { x: 0, y: 0, z: 0, cap: 0 }
   vitesse = 0
   etat: EtatDePassant = 'marche'
+  /** Une voiture lui barre le passage : il la laisse partir. */
+  cede = false
   /** Le temps qu'il reste dans cet état, en secondes. */
   reste = 0
 
@@ -87,6 +91,7 @@ export class Passants {
       passant.reste -= dt
       this.reagir(passant, corps, dangers)
       const { etat } = passant
+      passant.cede = false
       if (etat === 'tremble') passant.vitesse = 0
       else if (etat === 'regarde' || etat === 'remercie') {
         this.tourner(passant, corps.x - x, corps.z - z, dt)
@@ -94,9 +99,13 @@ export class Passants {
       } else if (etat === 'attend') {
         passant.vitesse = 0
         const lien = this.noeuds[passant.de]!.liens.find(({ vers }) => vers === passant.vers)
-        if (passant.reste <= 0 && (!lien?.axe || feux.laissePasser(lien.axe, TRAVERSEE))) passant.etat = 'marche'
-      } else if (voitures.occupe(x + Math.sin(cap) * 0.8, z + Math.cos(cap) * 0.8)) passant.vitesse = 0
-      else this.marcher(passant, dt)
+        if (passant.reste <= 0 && (!lien?.axe || feux.laissePasser(TRAVERSEE))) passant.etat = 'marche'
+      } else if (voitures.occupe(x + Math.sin(cap) * 0.8, z + Math.cos(cap) * 0.8)) {
+        passant.vitesse = 0
+        passant.cede = true
+        passant.x -= Math.sin(cap) * RECUL * dt
+        passant.z -= Math.cos(cap) * RECUL * dt
+      } else this.marcher(passant, dt)
       this.separer(passant, corps)
       passant.y = this.hauteur(passant.x, passant.z)
     }
@@ -134,7 +143,7 @@ export class Passants {
     const cible = Math.min(long, fait + 1.6)
     const [cx, cz] = [un.x + ux * cible - uz * passant.ecart, un.z + uz * cible + ux * passant.ecart]
     this.tourner(passant, cx - passant.x, cz - passant.z, dt)
-    const voulue = fuit ? FUITE : MARCHE * passant.allure
+    const voulue = fuit ? FUITE : MARCHE * passant.allure * (this.noeuds[passant.de]!.liens.some(({ vers, axe }) => axe && vers === passant.vers) ? PRESSE : 1)
     passant.vitesse += borner(voulue - passant.vitesse, -12 * dt, (fuit ? 14 : 4) * dt)
     passant.x += Math.sin(passant.cap) * passant.vitesse * dt
     passant.z += Math.cos(passant.cap) * passant.vitesse * dt

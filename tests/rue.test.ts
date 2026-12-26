@@ -36,27 +36,36 @@ describe('la rue', () => {
     expect(robot.jeu.terrain.mobiles.length).toBeGreaterThan(0)
   })
 
-  it('pendant trois minutes, aucune voiture n’en touche une autre, ni un passant, ni ne reste coincée', () => {
+  it('pendant dix minutes, aucune voiture n’en touche une autre, ni un passant, ni ne reste coincée', () => {
     const { robot, rue } = ici(X + 7, 0.2, Z + 20)
     const passees = new Set<unknown>()
     const immobiles = new Map<unknown, number>()
     let pire = 0
-    attendre(robot, 180, () => {
+    let dedans = 0
+    let renverses = 0
+    let proches = Infinity
+    attendre(robot, 600, () => {
       const presentes = rue.voitures.toutes.filter(({ attente }) => attente <= 0)
       for (const voiture of presentes) {
         passees.add(voiture.trajet)
         immobiles.set(voiture, voiture.vitesse < 0.1 ? (immobiles.get(voiture) ?? 0) + PAS : 0)
         pire = Math.max(pire, immobiles.get(voiture)!)
-        for (const autre of presentes) if (autre !== voiture) expect(Math.hypot(autre.x - voiture.x, autre.z - voiture.z)).toBeGreaterThan(CAISSE.large)
+        // Une fois entrée dans le croisement, elle en ressort : c'est là que tout se bloquait.
+        const { arret, libre } = voiture.trajet
+        if (voiture.place > arret + 1 && voiture.place < libre) dedans = Math.max(dedans, immobiles.get(voiture)!)
+        for (const autre of presentes) if (autre !== voiture) proches = Math.min(proches, Math.hypot(autre.x - voiture.x, autre.z - voiture.z))
         const [sin, cos] = [Math.sin(voiture.cap), Math.cos(voiture.cap)]
         for (const { x, z } of rue.passants.tous) {
           const [dx, dz] = [x - voiture.x, z - voiture.z]
-          expect(Math.abs(dx * sin + dz * cos) < CAISSE.long / 2 && Math.abs(dx * cos - dz * sin) < CAISSE.large / 2).toBe(false)
+          if (Math.abs(dx * sin + dz * cos) < CAISSE.long / 2 && Math.abs(dx * cos - dz * sin) < CAISSE.large / 2) renverses++
         }
       }
     })
     expect(passees.size).toBeGreaterThan(3)
-    expect(pire).toBeLessThan(45)
+    expect(pire).toBeLessThan(80)
+    expect(renverses).toBe(0)
+    expect(proches).toBeGreaterThan(CAISSE.large)
+    expect(dedans).toBeLessThan(4)
   })
 
   it('les passants restent sur les trottoirs, sauf aux passages piétons', () => {

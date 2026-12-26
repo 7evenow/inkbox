@@ -48,6 +48,16 @@ Pour chaque relais (proposé) :
   2. Les passants et les voitures. Fait le 26 décembre.
   3. Un premier événement au hasard. Fait le 26 décembre : une agression à arrêter.
 
+## Ses idées pour la suite (26 décembre, 7 h 23, après avoir joué au carrefour)
+
+Il est « assez impressionné » : la ville « très belle », les lumières, les reflets, l'eau. À garder pour plus tard, sauf les passants, en cours :
+
+- **Un jeu de justiciers** : « un groupe de jeunes héros, mais pas vraiment des héros officiels, ils font un peu ce qu'ils veulent, un peu comme My Hero Academia Vigilantes ». Une envie forte, pas encore une décision.
+- **Les ruelles entre les grands bâtiments**, « où il se passe des trucs un peu bizarres » : ce qu'il préfère du carrefour. À exploiter.
+- **De vrais ennemis** (« ils peuvent pas rester comme ça »), avec une vraie conduite : attaquer à vue, s'en prendre aux passants, et quand presque tout leur groupe est tombé, s'enfuir dans les ruelles.
+- **Des passants légers et tous différents** : un stock de pièces (cheveux, visages, habits, parapluies, accessoires), assemblées au hasard. Pas d'outil : une image d'une rangée de passants suffit pour qu'il juge. Le même stock servira aux ennemis.
+- **Des voitures qu'on reconnaît** (911, Skyline R34, Kangoo…), dans notre style. Proposé : la silhouette, sans logo ni vrai nom, 6 à 8 modèles, les belles plus rares. **Ne rien commencer sans son oui.**
+
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 
 > « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »

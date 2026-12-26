@@ -18,6 +18,10 @@ const COTE = 1.55
 const REGARD = 16
 /** Entre deux points d'un trajet. */
 const PAS = 0.5
+/** Elle demande à passer le croisement à cette distance de sa ligne : assez tôt pour ne pas ralentir. */
+const DEMANDE = 10
+/** Deux trajets se coupent si deux voitures s'y frôleraient de plus près que ça. */
+const CROISE = 2.7
 /** Arrêtée par lui aussi longtemps, elle klaxonne. */
 const PATIENCE = 1.3
 /** Il retombe dessus : elle s'enfonce, et rebondit. */
@@ -36,8 +40,13 @@ interface Trajet {
   arret: number
   /** Le virage : entre ces deux distances, elle ralentit. */
   virage: readonly [de: number, a: number] | null
-  /** Par quel bout elle arrive. */
+  /** Par quel bout elle arrive, et par lequel elle s'en va. */
   entree: string
+  sortie: string
+  /** Passé cette distance, elle a libéré le croisement. */
+  libre: number
+  /** Les trajets qui coupent le sien dans le croisement. */
+  coupe: Set<Trajet>
 }
 
 export interface Voiture {
@@ -51,6 +60,10 @@ export interface Voiture {
   place: number
   /** Elle attend dans le noir avant d'entrer, en secondes. */
   attente: number
+  /** Le croisement est à elle, jusqu'à ce qu'elle en sorte. */
+  engagee: boolean
+  /** Depuis combien de temps elle attend son tour devant, en secondes. */
+  patiente: number
   modele: number
   couleur: number
   freine: boolean
@@ -59,6 +72,13 @@ export interface Voiture {
   rebond: number
   bloquee: number
   solides: [Solide, Solide]
+}
+
+/** Quelqu'un sur sa route. `ecart` : elle passe plus près que d'habitude de celui qui la laisse passer. */
+export interface Gene {
+  x: number
+  z: number
+  ecart?: number
 }
 
 type Mobile = { -readonly [N in keyof Solide]: Solide[N] }
@@ -75,7 +95,7 @@ export class Voitures {
       const trajet = this.trajets[n % this.trajets.length]!
       const depart = trajet.points[0]!
       const solide = ({ long, haut, large }: typeof CAISSE, bas: number) => preparer(boite([depart.x, bas, depart.z], [large, haut - bas, long], 'metal', { fin: true })) as Mobile
-      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, place: 0, attente: n * 2.6, modele: n % 3, couleur: n, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: [solide(CAISSE, 0), solide(HABITACLE, CAISSE.haut)] }
+      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, place: 0, attente: n * 2.6, engagee: false, patiente: 0, modele: n % 3, couleur: n, freine: false, enfonce: 0, rebond: 0, bloquee: 0, solides: [solide(CAISSE, 0), solide(HABITACLE, CAISSE.haut)] }
     })
   }
 
@@ -85,7 +105,7 @@ export class Voitures {
   }
 
   /** `gens` : ceux qu'il ne faut pas renverser. Renvoie celles qui klaxonnent. */
-  avancer(corps: Corps, gens: readonly { x: number; z: number }[], feux: Feux, dt: number): Voiture[] {
+  avancer(corps: Corps, gens: readonly Gene[], feux: Feux, dt: number): Voiture[] {
     const klaxons: Voiture[] = []
     for (const voiture of this.toutes) {
       voiture.avant = { x: voiture.x, z: voiture.z, cap: voiture.cap }
@@ -94,8 +114,8 @@ export class Voitures {
         continue
       }
       const devantLui = this.place(voiture, corps.y < CAISSE.haut - 0.1 ? [corps] : [])
-      const autres = this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0).flatMap(long)
-      const libre = Math.min(this.auFeu(voiture, feux), devantLui, this.place(voiture, gens), this.place(voiture, autres))
+      const autres = this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0 && surSaVoie(voiture, autre)).flatMap(long)
+      const libre = Math.min(this.auCroisement(voiture, feux, dt), devantLui, this.place(voiture, gens), this.place(voiture, autres))
       const { virage } = voiture.trajet
       const tourne = virage !== null && voiture.place > virage[0] - 3 && voiture.place < virage[1]
       const voulue = Math.min(tourne ? VIRAGE : CROISIERE, Math.sqrt(Math.max(0, 2 * FREIN * 0.55 * (libre - ECART))))
@@ -142,7 +162,7 @@ export class Voitures {
       voiture.attente = 0.8
       return
     }
-    Object.assign(voiture, trajet.points[0]!, { trajet, place: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: Math.floor(this.tirage() * 6), modele: Math.floor(this.tirage() * 3) })
+    Object.assign(voiture, trajet.points[0]!, { trajet, place: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, couleur: Math.floor(this.tirage() * 6), modele: Math.floor(this.tirage() * 3) })
     voiture.avant = { ...trajet.points[0]! }
     this.poser(voiture)
   }
@@ -171,23 +191,42 @@ export class Voitures {
     })
   }
 
-  private auFeu({ place, trajet: { arret, axe }, vitesse }: Voiture, feux: Feux): number {
+  /**
+   * Personne n'entre dans le croisement sans être sûr d'en sortir : au vert, et si aucune voiture qui s'y trouve ne coupe sa route.
+   * Une fois dedans, elle ne s'arrête plus pour une autre. Deux voitures ne peuvent donc jamais s'y attendre l'une l'autre.
+   */
+  private auCroisement(voiture: Voiture, feux: Feux, dt: number): number {
+    const { place, trajet: { arret, axe, libre, coupe } } = voiture
+    if (voiture.engagee) {
+      if (place > libre) voiture.engagee = false
+      return Infinity
+    }
     const reste = arret - place
-    if (reste < -0.3) return Infinity
-    const couleur = feux.couleur(axe)
-    // À l'orange, elle ne s'arrête que si elle en a le temps.
-    if (couleur === 'vert' || (couleur === 'orange' && reste < (vitesse * vitesse) / FREIN)) return Infinity
-    return reste + ECART
+    if (place > libre) return Infinity
+    if (reste < DEMANDE) {
+      voiture.patiente += dt
+      const gene = this.toutes.some((autre) => {
+        if (autre.attente > 0 || !coupe.has(autre.trajet)) return false
+        // Celle qui attend depuis plus longtemps passe la première.
+        return autre.engagee || (autre.patiente > voiture.patiente && autre.place <= autre.trajet.arret && feux.couleur(autre.trajet.axe) === 'vert')
+      })
+      if (feux.couleur(axe) === 'vert' && !gene) {
+        voiture.engagee = true
+        voiture.patiente = 0
+        return Infinity
+      }
+    }
+    return Math.max(0, reste) + ECART
   }
 
   /** La place libre sur sa route, avant le premier d'entre eux. */
-  private place({ x, z, place, trajet: { points } }: Voiture, eux: readonly { x: number; z: number }[]): number {
+  private place({ x, z, place, trajet: { points } }: Voiture, eux: readonly Gene[]): number {
     const presents = eux.filter((lui) => Math.hypot(lui.x - x, lui.z - z) < REGARD + 3)
     if (presents.length === 0) return Infinity
     const debut = Math.floor((place + CAISSE.long / 2) / PAS)
     for (let i = debut; i < Math.min(points.length, debut + REGARD / PAS); i++) {
       const { x: px, z: pz } = points[i]!
-      if (presents.some((lui) => Math.hypot(lui.x - px, lui.z - pz) < COTE)) return Math.max(0, (i - debut) * PAS)
+      if (presents.some((lui) => Math.hypot(lui.x - px, lui.z - pz) < (lui.ecart ?? COTE))) return Math.max(0, (i - debut) * PAS)
     }
     return Infinity
   }
@@ -196,6 +235,11 @@ export class Voitures {
   occupe(x: number, z: number): boolean {
     return this.toutes.some(({ attente, solides: [caisse] }) => attente <= 0 && dedans(caisse, x, z, 0.35))
   }
+}
+
+/** L'autre est-elle sur la même voie qu'elle ? Au croisement, celles qui se coupent passent chacune leur tour : elles s'ignorent. */
+function surSaVoie({ trajet }: Voiture, { trajet: autre, place }: Voiture): boolean {
+  return autre.entree === trajet.entree || (autre.sortie === trajet.sortie && place > autre.arret)
 }
 
 /** Le long d'une voiture, les trois points que les autres évitent. */
@@ -227,7 +271,7 @@ function tracer({ x, z, chaussee, loin }: Croisement): Trajet[] {
   } as const
   const PAIRES = [['nord', 'sud'], ['sud', 'nord'], ['nord', 'ouest'], ['ouest', 'nord'], ['ouest', 'sud'], ['sud', 'ouest']] as const
   const rayon = chaussee + 1.6
-  return PAIRES.map(([de, a]) => {
+  const trajets = PAIRES.map(([de, a]): Trajet => {
     const { entre, vers } = BOUTS[de]
     const { sort, vers: oppose } = BOUTS[a]
     const droit = entre[0] === sort[0] || entre[1] === sort[1]
@@ -254,8 +298,17 @@ function tracer({ x, z, chaussee, loin }: Croisement): Trajet[] {
       return { x: x + u, z: z + v, cap: Math.atan2(q[0] - p[0], q[1] - p[1]) }
     })
     const avantLeVirage = loin - rayon
-    return { points, axe: vers[0] === 0 ? 'z' : 'x', arret: loin - 9.8 - CAISSE.long / 2, virage: droit ? null : [avantLeVirage, avantLeVirage + 11], entree: de }
+    const arret = loin - 9.8 - CAISSE.long / 2
+    const dernier = points.reduce((rang, point, i) => (Math.abs(point.x - x) < 9.8 && Math.abs(point.z - z) < 9.8 ? i : rang), 0)
+    return { points, axe: vers[0] === 0 ? 'z' : 'x', arret, libre: dernier * PAS + CAISSE.long / 2, coupe: new Set(), virage: droit ? null : [avantLeVirage, avantLeVirage + 11], entree: de, sortie: a }
   })
+  const dedans = ({ points, arret, libre }: Trajet) => points.slice(Math.floor(arret / PAS), Math.ceil(libre / PAS))
+  for (const un of trajets) {
+    for (const autre of trajets) {
+      if (un.entree !== autre.entree && dedans(un).some((p) => dedans(autre).some((q) => Math.hypot(p.x - q.x, p.z - q.z) < CROISE))) un.coupe.add(autre)
+    }
+  }
+  return trajets
 }
 
 /** Les mêmes points, tous à la même distance l'un de l'autre. */
