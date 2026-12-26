@@ -47,7 +47,7 @@ export interface VueDeMannequin {
   auSol: boolean
   contreUnMur: boolean
   depuisPare: number
-  /** Tenu par un tentacule, ou dans une scène, il se couche de ces angles : en avant, et à sa gauche. */
+  /** Tenu en l'air, ou dans une scène, il se couche de ces angles : en avant, et à sa gauche. */
   penche: number
   roulis: number
   /** Son geste dans une scène, et où il en est, de 0 à 1. */

@@ -9,7 +9,7 @@ import { TOUCHES } from './touches'
 
 /**
  * Le plus petit perso qui ait un peu de tout : un pouvoir, une touche, un réglage, un effet, un bruit, un HUD.
- * Il n'existe que pour les tests, et comme modèle : `src/persos/LISEZMOI.md` dit comment en partir. Dans le jeu, un perso a son modèle à lui.
+ * Il n'existe que pour les tests, et comme modèle à copier : voir `src/persos/LISEZMOI.md`. Dans le jeu, un perso a son propre corps ; lui en emprunte un.
  */
 export const essai: FicheDePerso<Jeu, PresenceDEssai, typeof FICHES_D_ESSAI> = {
   nom: 'L’essai',

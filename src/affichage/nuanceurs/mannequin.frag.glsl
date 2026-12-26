@@ -1,4 +1,4 @@
-// Un mannequin : tout en encre, de la même que celle du premier perso quand il court, et deux yeux blancs.
+// Un mannequin : tout en encre, et deux yeux blancs.
 
 in vec3 vRepos;
 

@@ -12,9 +12,9 @@ export type EtatDeMannequin =
   | 'couvert'
   | 'ouvert'
   | 'sonné'
-  /** La lame l'a traversé : il tient encore debout. */
+  /** Un coup net l'a traversé : il tient encore debout. */
   | 'tranché'
-  /** Un finisher le tient : c'est la scène qui le place, et choisit son geste. */
+  /** Une scène le tient : c'est elle qui le place, et choisit son geste. */
   | 'scène'
   /** Coupé en deux : ses moitiés tombent chacune de son côté. */
   | 'fendu'
@@ -149,7 +149,7 @@ export class Mannequin {
   ouvre = false
   /** Défait contre un mur : il se défait dans cette pose. */
   contreUnMur = false
-  /** Lancé au bout du fouet : ceux qu'il heurte partent avec lui. */
+  /** Lancé à bout de bras : ceux qu'il heurte partent avec lui. */
   lance = false
   /** C'est le perso qui vient de le jeter : il n'a encore heurté personne. */
   jete = false
@@ -165,7 +165,7 @@ export class Mannequin {
   retenu = false
   /** Un coup part vers lui : il lui fait face. */
   vise = false
-  /** Tenu au bout d'un tentacule, il se couche en arrière de cet angle, en radians. */
+  /** Tenu en l'air, il se couche en arrière de cet angle, en radians. */
   penche = 0
   /** Dans une scène, il penche aussi à sa gauche. Son geste, et où il en est, de 0 à 1. */
   roulis = 0
@@ -259,7 +259,7 @@ export class Mannequin {
     else if (!this.sansDefense) this.saisir()
   }
 
-  /** Un finisher commence sur lui : il ne se défend plus, et la scène l'emmène où elle veut. */
+  /** Une scène commence sur lui : il ne se défend plus, et elle l'emmène où elle veut. */
   offrir(): void {
     this.trompe = this.perdu = this.seReleve = false
     this.vx = this.vy = this.vz = this.arret = 0
@@ -332,7 +332,7 @@ export class Mannequin {
     this.suspendre(this.y + effet.monte, suspension)
   }
 
-  /** La lame le coupe en deux, dans le plan de celui qui le regarde : 0 de haut en bas, 90 à plat. */
+  /** Il est coupé en deux, dans le plan de celui qui le regarde : 0 de haut en bas, 90 à plat. */
   private seFendre({ angle, monte, ecarte }: Effet & { genre: 'fend' }, dx: number, dz: number): void {
     const [sin, cos] = [Math.sin(enRadians(angle)), Math.cos(enRadians(angle))]
     this.vy = monte
@@ -340,7 +340,7 @@ export class Mannequin {
     this.coupe = { x: dz * cos, y: sin, z: -dx * cos, ecarte, vole: monte > 0 }
   }
 
-  /** Le fouet le lâche à toute vitesse. */
+  /** Celui qui le tirait le lâche à toute vitesse. */
   lancer(vx: number, vy: number, vz: number): void {
     Object.assign(this, { vx, vy, vz, plie: true, vol: 'vrille', lance: true, jete: true })
     this.passer('projeté')
@@ -353,7 +353,7 @@ export class Mannequin {
     this.passer('suspendu')
   }
 
-  /** Le fouet le tire jusque-là. `arrache` : où en est son geste quand le perso l'attire, de 0 à 1. */
+  /** On le tire jusque-là. `arrache` : où en est son geste quand le perso l'attire, de 0 à 1. */
   porter(x: number, y: number, z: number, dt: number, arrache: number | null = null): void {
     this.vx = (x - this.x) / dt
     this.vz = (z - this.z) / dt
@@ -429,7 +429,7 @@ export class Mannequin {
         this.glisser(terrain, dt)
         if (this.reste <= 0) this.passer('projeté')
         return false
-      // Le fouet le porte, ou la scène.
+      // Quelqu'un le porte, ou une scène.
       case 'tenu':
       case 'scène':
         return false

@@ -34,7 +34,7 @@ export type Evenement =
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
   | { nom: 'mannequin écrasé'; x: number; y: number; z: number; cap: number; mur: boolean; choc: number; sonne?: boolean }
   /** Il est emporté : par un grand geste, ou par celui qu'on a lancé sur lui. */
-  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** La lame l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean; /** Il était sur son chemin : c'est son corps qui l'a percuté. */ percute?: true }
+  | { nom: 'mannequin heurté'; x: number; y: number; z: number; dx: number; dz: number; /** Un coup net l'a traversé : il ne s'ouvrira qu'après. */ net?: boolean; /** Il était sur son chemin : c'est son corps qui l'a percuté. */ percute?: true }
   /** Traversé d'un coup net, il s'ouvre enfin. */
   | { nom: 'mannequin ouvert'; x: number; y: number; z: number }
   /** Le coup qui l'achève, là où il touche. Tout s'arrête pendant `arret`, en secondes. `dernier` : plus personne ne tient debout. */

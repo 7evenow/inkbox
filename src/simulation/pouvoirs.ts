@@ -12,7 +12,7 @@ const REVIENT_A_LA_SIENNE = 14
  *
  * Un perso qui a des pouvoirs l'étend dans son dossier (`persos/premier/simulation/premier.ts`, par exemple), y range tout son état,
  * et ne récrit que les réponses qui changent pour lui. La base pose ses questions sans jamais savoir à qui elle parle :
- * elle n'importe rien de `persos/`, et ne nomme aucun pouvoir.
+ * elle n'importe rien de `persos/`, et ne nomme aucun pouvoir. S'il lui manque une question, on l'ajoute ici, avec la réponse de tout le monde.
  */
 export class Pouvoirs {
   /** Tous ses mouvements, du plus fort au plus faible. Pour en ajouter : `composer`, dans `mouvements/table.ts`. */

@@ -18,7 +18,7 @@ export function autourDuMilieu({ position, quaternion, scale }: THREE.Object3D):
   position.sub(PIVOT.set(0, CENTRE * scale.y, 0).applyQuaternion(quaternion))
 }
 
-/** Un mannequin en deux morceaux, coupé par la lame ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
+/** Un mannequin en deux morceaux, coupé net ou déchiré à la taille : lui, et son double. Chacun ne montre que sa moitié. */
 export class Moities {
   private readonly double: CorpsDeMannequin
   readonly montrer: (visible: boolean) => void

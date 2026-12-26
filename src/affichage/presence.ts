@@ -35,7 +35,7 @@ export interface Parties {
   readonly consignes: Consignes
 }
 
-/** Celles de la base, telles quelles : de quoi courir, sauter et s'agripper. Un perso en remplace celles qu'il change. */
+/** Celles de la base, telles quelles : de quoi courir, sauter et s'agripper. Un perso qui a les siennes recopie cette liste dans son dossier, et les y met à leur place. */
 export function deBase({ moule, loge, son }: Outils): Parties {
   const corps = new Perso(moule)
   return { corps, vue: new Vue(), gestes: new Gestes(corps), poussiere: new Poussiere(loge), bruits: new Bruits(son), consignes: new Consignes() }
