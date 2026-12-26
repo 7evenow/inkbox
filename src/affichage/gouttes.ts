@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Matiere } from '../ville/elements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'

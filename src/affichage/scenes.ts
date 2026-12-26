@@ -1,9 +1,9 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser } from '../commun/maths'
-import { SCENES } from '../simulation/combat/finisher'
-import type { Forme } from '../simulation/combat/formes'
-import { lire, type Partition } from '../simulation/combat/partition'
-import type { Evenement } from '../simulation/jeu'
+import { SCENES } from '../persos/premier/simulation/combat/finisher'
+import type { Forme } from '../persos/premier/simulation/combat/formes'
+import { lire, type Partition } from '../persos/premier/simulation/combat/partition'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Impact, Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
 

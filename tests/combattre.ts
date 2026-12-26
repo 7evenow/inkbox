@@ -1,9 +1,9 @@
-import type { Attaque } from '../src/simulation/combat/combat'
-import type { Coup } from '../src/simulation/combat/coups'
-import type { Arme } from '../src/simulation/combat/formes'
-import type { Mannequin } from '../src/simulation/combat/mannequin'
+import type { Attaque } from '../src/persos/premier/simulation/combat/combat'
+import type { Coup } from '../src/persos/premier/simulation/combat/coups'
+import type { Arme } from '../src/persos/premier/simulation/combat/formes'
+import type { Evenement } from '../src/persos/premier/simulation/evenements'
+import type { Mannequin } from '../src/simulation/adversaires/mannequin'
 import { PAS } from '../src/simulation/horloge'
-import type { Evenement } from '../src/simulation/jeu'
 import type { Element } from '../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
@@ -18,7 +18,7 @@ export function face(places: readonly (readonly [devant: number, gauche?: number
 /** Les mêmes, qui ne se défendent jamais. */
 export function calme(places: Parameters<typeof face>[0], ...elements: Element[]): Robot {
   const robot = face(places, ...elements)
-  Object.assign(robot.reglages.combat, { attaque: 0, parade: 0 })
+  Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
   return robot
 }
 
@@ -27,15 +27,15 @@ export function taper(robot: Robot, fois: number, attaque: Attaque = 'rapide'): 
   const { jeu } = robot
   const vus: Evenement[] = []
   for (let i = 0; i < fois; i++) {
-    jeu.demanderFrappe(attaque)
+    jeu.presser(attaque === 'arme' ? 'arme' : 'frappe')
     const avant = vus.length
     robot.jusqua(() => {
-      vus.push(...jeu.relever())
+      vus.push(...robot.relever())
       return vus.slice(avant).some(({ nom }) => nom === 'coup')
     }, 1.5)
     robot.jusqua(() => {
-      vus.push(...jeu.relever())
-      return jeu.combat.frappe.touche && jeu.combat.frappe.arret <= 0
+      vus.push(...robot.relever())
+      return jeu.pouvoirs.combat.frappe.touche && jeu.pouvoirs.combat.frappe.arret <= 0
     }, 1.5)
   }
   return {
@@ -54,7 +54,7 @@ export function rythme(robot: Robot, coups: readonly Coup[]): number[] {
       temps.push(depuis)
       depuis = 0
     }
-    robot.jeu.demanderFrappe()
+    robot.jeu.presser('frappe')
     depuis += PAS
     return temps.length === fois
   }, 6)
@@ -63,34 +63,34 @@ export function rythme(robot: Robot, coups: readonly Coup[]): number[] {
 
 /** Garde la touche assez longtemps pour l'envoyer en l'air, et attend que le coup touche. */
 export function soulever(robot: Robot): void {
-  const { jeu, jeu: { combat: { frappe: avant } } } = robot
-  jeu.demanderFrappe()
-  jeu.ordres.frappeGardee = true
-  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.coup.envole !== undefined && jeu.combat.frappe.touche, 1.5)
-  jeu.ordres.frappeGardee = false
-  jeu.relever()
+  const { jeu, jeu: { pouvoirs: { combat: { frappe: avant } } } } = robot
+  jeu.presser('frappe')
+  jeu.pouvoirs.gardes.frappe = true
+  robot.jusqua(() => jeu.pouvoirs.combat.frappe !== avant && jeu.pouvoirs.combat.frappe.coup.envole !== undefined && jeu.pouvoirs.combat.frappe.touche, 1.5)
+  jeu.pouvoirs.gardes.frappe = false
+  robot.relever()
 }
 
 /** Le premier mannequin. */
-export const seul = ({ jeu }: Robot): Mannequin => jeu.combat.mannequins[0]!
+export const seul = ({ jeu }: Robot): Mannequin => jeu.adversaires.mannequins[0]!
 /** Ce qui est arrivé depuis la dernière fois. */
-export const noms = ({ jeu }: Robot): string[] => jeu.relever().map(({ nom }) => nom)
+export const noms = (robot: Robot): string[] => robot.relever().map(({ nom }) => nom)
 
 /** Il a cette arme, rentrée, et on oublie ce qui est arrivé avant. */
 export function armer(robot: Robot, arme: Arme): Robot {
-  robot.jeu.combat.formes.arme = arme
-  robot.jeu.relever()
+  robot.jeu.pouvoirs.combat.formes.arme = arme
+  robot.relever()
   return robot
 }
 
 /** Garde la touche de l'arme, jusqu'à ce que son coup lourd soit chargé de tant, puis la lâche. */
 export function charger(robot: Robot, charge: number): void {
-  const { jeu, jeu: { combat: { frappe: avant } } } = robot
-  jeu.demanderFrappe('arme')
-  jeu.ordres.armeGardee = true
-  robot.jusqua(() => jeu.combat.frappe !== avant && jeu.combat.frappe.charge >= charge, 2.5)
-  jeu.ordres.armeGardee = false
+  const { jeu, jeu: { pouvoirs: { combat: { frappe: avant } } } } = robot
+  jeu.presser('arme')
+  jeu.pouvoirs.gardes.arme = true
+  robot.jusqua(() => jeu.pouvoirs.combat.frappe !== avant && jeu.pouvoirs.combat.frappe.charge >= charge, 2.5)
+  jeu.pouvoirs.gardes.arme = false
 }
 
 /** Ceux qui ne sont plus debout, par leur numéro. */
-export const aTerre = ({ jeu }: Robot): number[] => jeu.combat.mannequins.flatMap(({ surSesPieds }, n) => (surSesPieds ? [] : [n]))
+export const aTerre = ({ jeu }: Robot): number[] => jeu.adversaires.mannequins.flatMap(({ surSesPieds }, n) => (surSesPieds ? [] : [n]))

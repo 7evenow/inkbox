@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { approcher, melanger, palier } from '../commun/maths'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import { Chemin } from './chemin'
 import type { Gouttes } from './gouttes'
 import { Masse } from './masse'

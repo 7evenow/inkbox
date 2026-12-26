@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { palier } from '../../commun/maths'
-import type { Flaque } from '../../simulation/combat/flaque'
+import type { Flaque } from '../../persos/premier/simulation/combat/flaque'
 import { attributVif } from '../materiau'
 
 /** Les points de son tour, et de bas en haut. */

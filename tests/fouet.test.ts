@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/simulation/pouvoirs/bord'
+import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
 import { PAS } from '../src/simulation/horloge'
 import type { Boite, Element } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
@@ -22,7 +22,7 @@ function devant(vitesse: number, hausse: number, ...elements: Element[]): Robot 
 }
 
 function fouetter({ jeu }: Robot): void {
-  jeu.demanderFouet()
+  jeu.presser('fouet')
   jeu.pas()
   expect(jeu.mouvement).toBe('fouet')
 }
@@ -32,11 +32,11 @@ const partir = (robot: Robot): number => robot.jusqua(() => robot.jeu.mouvement 
 
 /** Garde E pendant ce temps, au sol, et rend sa vitesse en partant, et de combien il a reculé. */
 function tendre(robot: Robot, duree: number): { depart: number; recul: number } {
-  robot.jeu.ordres.fouetGarde = true
+  robot.jeu.pouvoirs.gardes.fouet = true
   fouetter(robot)
   robot.jouer(duree)
   expect(robot.corps.auSol).toBe(true)
-  robot.jeu.ordres.fouetGarde = false
+  robot.jeu.pouvoirs.gardes.fouet = false
   const recul = -robot.corps.z
   partir(robot)
   robot.pas()
@@ -45,8 +45,8 @@ function tendre(robot: Robot, duree: number): { depart: number; recul: number } 
 
 /** Presse Espace quand il lui reste ce temps à parcourir. */
 function presserA(robot: Robot, reste: number): void {
-  robot.jusqua(() => robot.jeu.fouet.reste < reste, 3)
-  robot.jeu.demanderSaut()
+  robot.jusqua(() => robot.jeu.pouvoirs.fouet.reste < reste, 3)
+  robot.jeu.presser('saut')
   robot.jeu.ordres.sautGarde = true
 }
 
@@ -63,7 +63,7 @@ describe('le fouet', () => {
       expect(corps.vitesse).toBeGreaterThan(7.5)
       robot.jouer(0.4)
       expect(jeu.mouvement).toBe('course')
-      expect(jeu.encre.gouttes).toBe(2)
+      expect(jeu.pouvoirs.encre.gouttes).toBe(2)
     }
   })
 
@@ -77,14 +77,14 @@ describe('le fouet', () => {
         partir(robot)
         robot.jusqua(() => jeu.mouvement !== 'catapulte')
         robot.jouer(0.15)
-        jeu.demanderSaut()
+        jeu.presser('saut')
       }
-      robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'propulsion'), 1)
+      robot.jusqua(() => robot.relever().some(({ nom }) => nom === 'propulsion'), 1)
       // Bien plus vers l'avant que vers le haut, sans filer à plat.
       expect(corps.vitesse).toBeGreaterThan(25)
       expect(corps.vy / corps.vitesse).toBeGreaterThan(0.3)
       expect(corps.vy / corps.vitesse).toBeLessThan(0.5)
-      expect([jeu.sautsEnLAir, jeu.jets]).toEqual([1, robot.reglages.planer.duree])
+      expect([jeu.sautsEnLAir, jeu.pouvoirs.jets]).toEqual([1, robot.jeu.pouvoirs.reglages.planer.duree])
       jeu.ordres.sautGarde = false
       const [y, z] = [corps.y, corps.z]
       let haut = 0
@@ -120,25 +120,25 @@ describe('le fouet', () => {
     robot.jusqua(() => {
       jeu.diriger(0, 1)
       jeu.regarder(0, 0.3)
-      jeu.demanderFouet()
-      if (jeu.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')) departs.push(temps)
+      jeu.presser('fouet')
+      if (robot.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')) departs.push(temps)
       temps += PAS
       return departs.length > 1 || corps.z > 80
     }, 8)
     // Le premier vol dure plus d'une demi-seconde. Il ne repart qu'après, une fois le fouet reformé.
-    expect(departs[1]! - departs[0]!).toBeGreaterThan(0.5 + robot.reglages.grappins.attente)
+    expect(departs[1]! - departs[0]!).toBeGreaterThan(0.5 + robot.jeu.pouvoirs.reglages.grappins.attente)
   })
 
   it('pressé un peu trop tôt, il part dès qu’il est prêt ; bien trop tôt, il le dit', () => {
-    const { attente } = new Robot().reglages.grappins
+    const { attente } = new Robot().jeu.pouvoirs.reglages.grappins
     for (const [avant, part] of [[0.25, true], [0.45, false]] as const) {
       const robot = devant(0, 0.4, immeuble(12, 6))
       const { jeu } = robot
-      jeu.depuisFouet = attente - avant
-      jeu.demanderFouet()
-      if (!part) expect(jeu.relever()).toContainEqual({ nom: 'fouet', genre: 'pas prête' })
+      jeu.pouvoirs.depuisFouet = attente - avant
+      jeu.presser('fouet')
+      if (!part) expect(robot.relever()).toContainEqual({ nom: 'fouet', genre: 'pas prête' })
       robot.jouer(0.65)
-      expect(jeu.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')).toBe(part)
+      expect(robot.relever().some((evenement) => evenement.nom === 'fouet' && evenement.genre === 'accrochée')).toBe(part)
     }
   })
 
@@ -147,13 +147,13 @@ describe('le fouet', () => {
       const robot = devant(8, 0.35, immeuble(24, 10))
       fouetter(robot)
       partir(robot)
-      expect(robot.jeu.relever()).toContainEqual({ nom: 'fouet', genre: 'lâchée' })
+      expect(robot.relever()).toContainEqual({ nom: 'fouet', genre: 'lâchée' })
       robot.jouer(0.3)
       expect(robot.jeu.mouvement).toBe('catapulte')
       return robot
     }
     const saute = envole()
-    saute.jeu.demanderSaut()
+    saute.jeu.presser('saut')
     saute.pas()
     expect(saute.jeu.mouvement).toBe('second saut')
     saute.jusqua(() => saute.corps.auSol, 4)
@@ -177,7 +177,7 @@ describe('le fouet', () => {
     let dessus = 0
     robot.jusqua(() => {
       dessus = Math.max(dessus, corps.y - (corps.z / 19.6) * 9.1)
-      return jeu.mouvement !== 'catapulte' || jeu.fouet.reste < 0.02
+      return jeu.mouvement !== 'catapulte' || jeu.pouvoirs.fouet.reste < 0.02
     }, 3)
     expect(Math.hypot(corps.vitesse, corps.vy)).toBeLessThan(depart * 0.65)
     expect(dessus).toBeGreaterThan(0.6)
@@ -207,10 +207,10 @@ describe('le fouet', () => {
     const vole = devant(0, 0.2, immeuble(20, 9))
     vole.corps.y = 8
     vole.corps.quitterLeSol()
-    vole.jeu.ordres.fouetGarde = true
+    vole.jeu.pouvoirs.gardes.fouet = true
     fouetter(vole)
     expect(partir(vole)).toBeLessThan(0.3)
-    expect(vole.jeu.fouet.charge).toBe(0)
+    expect(vole.jeu.pouvoirs.fouet.charge).toBe(0)
   })
 
   it('attrape une barre, et s’y balance', () => {
@@ -223,8 +223,8 @@ describe('le fouet', () => {
     const cache = devant(0, 0.3, immeuble(18, 6), { ...immeuble(6, 30), profondeur: 1, z: 6 })
     expect(chercherUnBord(cache.jeu)?.y ?? 30).not.toBe(6)
     const vide = devant(0, 0)
-    vide.jeu.demanderFouet()
-    expect(vide.jeu.relever().at(-1)).toEqual({ nom: 'fouet', genre: 'ratée' })
+    vide.jeu.presser('fouet')
+    expect(vide.relever().at(-1)).toEqual({ nom: 'fouet', genre: 'ratée' })
     vide.jouer(0.3)
     expect(vide.jeu.mouvement).toBe('course')
   })

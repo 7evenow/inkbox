@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../commun/maths'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Reglages } from '../reglages'
-import type { Evenement, GenreDePrise } from '../simulation/jeu'
+import type { GenreDePrise } from '../simulation/evenements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'
 import type { Vue } from './vue'
@@ -86,7 +87,7 @@ export class Poussiere {
       }
       case 'reception': {
         // Ses jambes éclatent : la place est à l'encre.
-        if (evenement.casse) break
+        if (evenement.aSaFacon) break
         const force = palier(4, 18, evenement.choc)
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break

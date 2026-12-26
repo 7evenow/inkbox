@@ -110,33 +110,33 @@ async function lancer(): Promise<void> {
     if (!enJeu) return false
     switch (action) {
       case 'saut':
-        jeu.demanderSaut()
+        jeu.presser('saut')
         break
       case 'glisse':
-        jeu.demanderGlisse()
+        jeu.presser('glisse')
         break
       case 'dash':
-        jeu.demanderDash()
+        jeu.presser('dash')
         break
       case 'fouet':
-        jeu.demanderFouet()
+        jeu.presser('fouet')
         break
       case 'frappe':
-        jeu.demanderFrappe()
+        jeu.presser('frappe')
         break
       case 'arme':
-        jeu.demanderFrappe('arme')
+        jeu.presser('arme')
         break
       case 'contre':
-        jeu.demanderContre()
+        jeu.presser('contre')
         break
       case 'finisher':
-        return jeu.demanderFinisher()
+        return jeu.presser('finisher')
       case 'changer':
-        jeu.changerDArme()
+        jeu.presser('changer')
         break
       case 'rail':
-        jeu.demanderRail()
+        jeu.presser('rail')
         break
       // Seul le garder compte : voir `Demande`.
       case 'encre':
@@ -199,14 +199,14 @@ async function lancer(): Promise<void> {
     // La réserve d'encre flotte à sa droite, à hauteur de poitrine.
     const { lacet } = camera
     const place = camera.situer(vue.x - Math.cos(lacet) * A_COTE, vue.y + POITRINE, vue.z + Math.sin(lacet) * A_COTE)
-    reserve.montrer(jeu.encre.gouttes, reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
-    barre.montrer(jeu.combat.finisher.barre, dt)
+    reserve.montrer(jeu.pouvoirs.encre.gouttes, jeu.pouvoirs.reglages.pouvoirs.gouttes, place && { x: place.x * innerWidth, y: place.y * innerHeight }, dt)
+    barre.montrer(jeu.pouvoirs.combat.finisher.barre, dt)
     // La marque sur le mannequin ou le bord qu'attraperait le fouet, ou sur celui où il l'emmène.
     const { fouet } = vue
     const tend = jeu.mouvement === 'fouet'
     const vole = jeu.mouvement === 'catapulte'
-    const { enAvance, enRetard } = reglages.grappins
-    const arrive = !tend && !vole && jeu.depuisRebord < enRetard
+    const { enAvance, enRetard } = jeu.pouvoirs.reglages.grappins
+    const arrive = !tend && !vole && jeu.pouvoirs.depuisRebord < enRetard
     const but = tend || vole || arrive ? fouet : vue.vise
     const ou = but && camera.situer(but.x, but.y, but.z)
     const reste = arrive ? 0 : vole ? fouet.reste : null

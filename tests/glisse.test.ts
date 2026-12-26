@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Evenement } from '../src/simulation/jeu'
+import type { Evenement } from '../src/persos/premier/simulation/evenements'
 import type { Element } from '../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
@@ -11,14 +11,14 @@ function lance(robot = new Robot(), duree = 2.2): Robot {
 
 /** Appuie sur Ctrl, et le garde ou non. */
 function glisser(robot: Robot, garde: boolean): Robot {
-  robot.jeu.demanderGlisse()
+  robot.jeu.presser('glisse')
   robot.jeu.ordres.glisseGarde = garde
   return robot
 }
 
-const noms = (robot: Robot) => robot.jeu.relever().map(({ nom }) => nom)
+const noms = (robot: Robot) => robot.relever().map(({ nom }) => nom)
 const dernier = <N extends Evenement['nom']>(robot: Robot, nom: N) =>
-  robot.jeu.relever().filter((evenement): evenement is Extract<Evenement, { nom: N }> => evenement.nom === nom).at(-1)
+  robot.relever().filter((evenement): evenement is Extract<Evenement, { nom: N }> => evenement.nom === nom).at(-1)
 
 /** Une poutre en travers du chemin, à cette hauteur du sol. */
 const poutre = (z: number, y: number, profondeur = 0.4): Element => ({ forme: 'boite', x: 0, y, z, largeur: 60, hauteur: 0.4, profondeur, matiere: 'mur' })
@@ -137,7 +137,7 @@ describe('glisser', () => {
     robot.jusqua(() => robot.corps.z > 25)
     glisser(robot, true)
     robot.jusqua(() => robot.corps.z > 28)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jusqua(() => !robot.corps.auSol, 1)
     expect(robot.corps.z).toBeGreaterThan(33)
     expect(robot.jeu.mouvement).toBe('saut')
@@ -186,7 +186,7 @@ describe('sauter pendant une glissade', () => {
     glisser(robot, true)
     robot.jusqua(() => !robot.corps.auSol)
     robot.jouer(0.08)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('saut')
   })
@@ -218,7 +218,7 @@ describe('rouler', () => {
   it('arrive aussi après un long vol, même sans tomber de haut', () => {
     const robot = new Robot()
     robot.reglages.glisse.hauteurRoulade = 12
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.8)
     robot.jeu.diriger(0, 1)
@@ -287,7 +287,7 @@ describe('rouler', () => {
 
   it('n’empêche pas de sauter', () => {
     const robot = tomber(3)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('saut')
   })
@@ -331,7 +331,7 @@ describe('enchaîner les bonds', () => {
 describe('le super saut', () => {
   /** À l'arrêt, garde Espace pendant cette durée. */
   function charger(duree: number, robot = new Robot()): Robot {
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     return robot.jouer(duree)
   }
@@ -381,7 +381,7 @@ describe('le super saut', () => {
   it('se prépare dès la réception si Espace a été pressé juste avant', () => {
     const robot = new Robot()
     robot.sauter(0)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jusqua(() => robot.corps.vy < 0 && robot.corps.y < 0.5)
     charger(0, robot)
     robot.jusqua(() => robot.corps.auSol)

@@ -12,11 +12,11 @@ const VIRAGE = 200
 /** S'il ne veut plus avancer, il s'arrête au bout de sa roulade. Son freinage le plus fort, en m/s². */
 const FREIN = 35
 
-/** Roulera-t-il en touchant le sol dans `delai` secondes, tombé de cette hauteur ? Avec Ctrl, il glisse à la place. En encre, il continue de courir. */
+/** Roulera-t-il en touchant le sol dans `delai` secondes, tombé de cette hauteur ? Avec Ctrl, il glisse à la place. */
 export function vaRouler(jeu: Jeu, hauteur: number, delai = 0): boolean {
   const { hauteurRoulade, airRoulade } = jeu.reglages.glisse
   const glisse = jeu.ordres.glisseGarde || jeu.glisseDemandee > delai
-  if (glisse || jeu.ordres.encreGardee || jeu.corps.vitesse < VITESSE_MIN || veutRebrousser(jeu)) return false
+  if (glisse || jeu.pouvoirs.resteDebout(jeu) || jeu.corps.vitesse < VITESSE_MIN || veutRebrousser(jeu)) return false
   return hauteur >= hauteurRoulade || jeu.tempsEnLAir + delai >= airRoulade
 }
 

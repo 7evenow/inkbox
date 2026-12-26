@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/simulation/pouvoirs/bord'
+import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
 import { CHEMINEE, DERNIER, PREMIER } from '../src/ville/cheminee'
 import { salleEssai } from '../src/ville/salle-essai'
 import { Robot } from './robots'
@@ -23,8 +23,8 @@ function rejoindre(robot: Robot, [x, y, z]: Point, rebond: boolean): number {
     if (!parti) {
       jeu.diriger(ex / loin, ez / loin)
       jeu.regarder(Math.atan2(ex, ez), Math.atan2(y - corps.y - 1.4, loin))
-      if (jeu.fouetPret && Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) < 0.1) {
-        jeu.demanderFouet()
+      if (jeu.pouvoirs.fouetPret && Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) < 0.1) {
+        jeu.presser('fouet')
         robot.pas()
         parti = jeu.mouvement === 'fouet'
       }
@@ -32,7 +32,7 @@ function rejoindre(robot: Robot, [x, y, z]: Point, rebond: boolean): number {
     }
     if (jeu.mouvement === 'fouet') return false
     if (jeu.mouvement === 'catapulte') {
-      if (rebond && jeu.fouet.reste < 0.08) jeu.demanderSaut()
+      if (rebond && jeu.pouvoirs.fouet.reste < 0.08) jeu.presser('saut')
       return false
     }
     return rebond ? jeu.mouvement === 'fusée' : corps.auSol

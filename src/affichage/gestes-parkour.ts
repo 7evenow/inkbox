@@ -1,6 +1,6 @@
 import { angleCourt, borner, lisser, melanger, palier } from '../commun/maths'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Reglages } from '../reglages'
-import type { Evenement } from '../simulation/jeu'
 import { PULSATION } from '../simulation/mouvements/barre'
 import { type Animations, cote } from './animations'
 import type { Cote, Mains } from './mains'

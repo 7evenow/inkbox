@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Mannequin } from '../src/simulation/combat/mannequin'
+import type { Mannequin } from '../src/simulation/adversaires/mannequin'
 import { BAS, DEPART, ENTREE, ENTREPOT, GARAGE, GROUPES, GUET, HAUT, PASSAGE, RAMPE } from '../src/ville/quartier'
 import { salleEssai } from '../src/ville/salle-essai'
 import { taper } from './combattre'
@@ -19,7 +19,7 @@ function robotEn(x: number, y: number, z: number, vers: readonly [number, number
   return robot
 }
 
-const groupe = ({ jeu }: Robot, numero: number): Mannequin[] => jeu.combat.mannequins.filter(({ depart }) => depart.groupe === numero)
+const groupe = ({ jeu }: Robot, numero: number): Mannequin[] => jeu.adversaires.mannequins.filter(({ depart }) => depart.groupe === numero)
 
 describe('le quartier des combats', () => {
   it('ses groupes vont de un à huit, et chacun tient debout à sa place, au sol ou sur son toit', () => {
@@ -60,7 +60,7 @@ describe('le quartier des combats', () => {
   it('le dernier coup de grâce est celui du groupe, même s’il en reste ailleurs', () => {
     const { x, y, z } = GROUPES[0]!
     const robot = robotEn(x, y, z - 2, [x, z], false)
-    robot.jeu.reglages.combat.parade = robot.jeu.reglages.combat.attaque = 0
+    robot.reglages.adversaires.parade = robot.reglages.adversaires.attaque = 0
     const vus: boolean[] = []
     const relever = robot.jeu.relever.bind(robot.jeu)
     robot.jeu.relever = () => {
@@ -70,7 +70,7 @@ describe('le quartier des combats', () => {
     }
     taper(robot, 5)
     robot.jouer(1)
-    robot.jeu.relever()
+    robot.relever()
     expect(vus).toEqual([true])
   })
 

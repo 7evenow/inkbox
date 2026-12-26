@@ -18,7 +18,7 @@ describe('planer', () => {
     const robot = enLAir(12)
     robot.jusqua(() => mouvement(robot) === 'planer', 0.5)
     robot.jouer(0.4)
-    const { descente, allure } = robot.reglages.planer
+    const { descente, allure } = robot.jeu.pouvoirs.reglages.planer
     expect(-robot.corps.vy).toBeCloseTo(descente, 1)
     expect(robot.corps.vitesse).toBeGreaterThanOrEqual(allure - 0.1)
     robot.jeu.ordres.sautGarde = false
@@ -39,12 +39,12 @@ describe('planer', () => {
   it('les jets s’épuisent, et le sol les rend', () => {
     const robot = enLAir(40)
     robot.jusqua(() => mouvement(robot) === 'planer', 0.5)
-    expect(robot.jusqua(() => mouvement(robot) !== 'planer', 3)).toBeCloseTo(robot.reglages.planer.duree, 1)
+    expect(robot.jusqua(() => mouvement(robot) !== 'planer', 3)).toBeCloseTo(robot.jeu.pouvoirs.reglages.planer.duree, 1)
     robot.jouer(0.2)
     expect(mouvement(robot)).toBe('chute')
     robot.jusqua(() => robot.corps.auSol)
     robot.jouer(0.1)
-    expect(robot.jeu.jets).toBe(robot.reglages.planer.duree)
+    expect(robot.jeu.pouvoirs.jets).toBe(robot.jeu.pouvoirs.reglages.planer.duree)
   })
 
   it('le pose en douceur : ses jambes ne cassent pas, il ne roule pas', () => {
@@ -54,7 +54,7 @@ describe('planer', () => {
     // Il relâche, puis reprend : les jets repartent.
     robot.jouer(0.1)
     robot.jeu.ordres.sautGarde = true
-    robot.jeu.jets = 9
+    robot.jeu.pouvoirs.jets = 9
     robot.jusqua(() => robot.corps.auSol)
     robot.jouer(0.02)
     expect(mouvement(robot)).toBe('course')
@@ -65,7 +65,7 @@ describe('planer', () => {
     const robot = new Robot()
     robot.jeu.diriger(0, 1)
     robot.jouer(1.5)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.pas()
     return robot
@@ -98,7 +98,7 @@ describe('planer', () => {
     const robot = saute().jouer(0.08)
     robot.jeu.ordres.sautGarde = false
     robot.jouer(attente)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     return robot
   }
@@ -132,8 +132,10 @@ describe('planer', () => {
   })
 
   it('le sol, le fouet et le rail rendent les jets et le second saut ensemble', () => {
-    const vide = (robot: Robot) => Object.assign(robot.jeu, { jets: 0, sautsEnLAir: 0 })
-    const plein = ({ jeu, reglages }: Robot) => expect([jeu.jets, jeu.sautsEnLAir]).toEqual([reglages.planer.duree, 1])
+    const vide = (robot: Robot) => {
+      robot.jeu.pouvoirs.jets = robot.jeu.sautsEnLAir = 0
+    }
+    const plein = ({ jeu }: Robot) => expect([jeu.pouvoirs.jets, jeu.sautsEnLAir]).toEqual([jeu.pouvoirs.reglages.planer.duree, 1])
 
     const sol = enLAir(3)
     vide(sol)
@@ -151,8 +153,8 @@ describe('planer', () => {
 
     const rail = enLAir(6, false)
     vide(rail)
-    rail.jeu.ordres.railGarde = true
-    rail.jeu.demanderRail()
+    rail.jeu.pouvoirs.gardes.rail = true
+    rail.jeu.presser('rail')
     rail.pas()
     expect(mouvement(rail)).toBe('rail')
     plein(rail)

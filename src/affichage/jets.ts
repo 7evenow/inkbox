@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { palier } from '../commun/maths'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Terrain } from '../simulation/terrain'
 import { Bras } from './bras'
 import { enrober, enTravers, trianglesDeFils } from './fils'

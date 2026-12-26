@@ -34,7 +34,7 @@ describe('les réglages', () => {
   it('agissent tout de suite au milieu d’un saut', () => {
     const [normal, lune] = [new Robot(), new Robot()]
     for (const robot of [normal, lune]) {
-      robot.jeu.demanderSaut()
+      robot.jeu.presser('saut')
       robot.jouer(0.1)
     }
     lune.reglages.saut.montee = 5
@@ -45,7 +45,7 @@ describe('les réglages', () => {
 })
 
 describe('le panneau', () => {
-  const reglage = (reglages = reglagesDeDepart(), cle = 'course.croisiere') => lister(reglages).find((un) => un.cle === cle)!
+  const reglage = (reglages = reglagesDeDepart(), cle = 'course.croisiere') => lister({ de: '', groupes: FICHES, valeurs: reglages }).find((un) => un.cle === cle)!
 
   it('écrit directement dans les valeurs du jeu', () => {
     const reglages = reglagesDeDepart()
@@ -54,7 +54,7 @@ describe('le panneau', () => {
   })
 
   it('retrouve exactement chaque valeur de départ', () => {
-    for (const un of lister(reglagesDeDepart())) {
+    for (const un of lister({ de: '', groupes: FICHES, valeurs: reglagesDeDepart() })) {
       un.valeur = un.fiche.max
       un.valeur = un.fiche.depart
       expect(estChange(un), un.cle).toBe(false)

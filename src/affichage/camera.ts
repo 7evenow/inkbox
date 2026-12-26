@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { angleCourt, borner, lisser, melanger, palier, Ressort } from '../commun/maths'
+import type { NomDeCoup } from '../persos/premier/simulation/combat/coups'
 import type { Reglages } from '../reglages'
-import type { NomDeCoup } from '../simulation/combat/coups'
 import type { Impact, Solide, Terrain } from '../simulation/terrain'
 import type { Vue } from './vue'
 
@@ -194,6 +194,9 @@ export class Camera {
     this.pres = part
   }
 
+  /** Force des secousses, en %. */
+  tremblement = 100
+
   /** Se place d'un coup derrière lui, après un retour au départ. */
   poser(vue: Vue, reglages: Reglages): void {
     this.lacet = vue.cap
@@ -294,7 +297,7 @@ export class Camera {
     position.set(this.cible.x + dx * distance, this.cible.y + dy * distance, this.cible.z + dz * distance)
     this.temps += dt
     this.secousse *= Math.exp(-SE_CALME * dt)
-    const tremble = (this.secousse * TREMBLE * reglages.combat.secousse) / 100
+    const tremble = (this.secousse * TREMBLE * this.tremblement) / 100
     position.x += Math.cos(lacet) * Math.sin(this.temps * 91) * tremble
     position.y += Math.sin(this.temps * 113) * tremble
     position.z -= Math.sin(lacet) * Math.sin(this.temps * 91) * tremble

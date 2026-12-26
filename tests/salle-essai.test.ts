@@ -62,7 +62,7 @@ describe('la salle d’essai', () => {
     robot.jeu.elan = 1
     robot.corps.vz = -12.2
     robot.jusqua(() => robot.corps.z < 21.5)
-    robot.jeu.demanderGlisse()
+    robot.jeu.presser('glisse')
     robot.jeu.ordres.glisseGarde = true
     robot.jusqua(() => robot.corps.z < 11)
     expect(robot.corps.vitesse).toBeGreaterThan(15)
@@ -78,7 +78,7 @@ describe('la salle d’essai', () => {
 
     const robot = robotEn(-15, 0, -8, [0, 1])
     robot.jusqua(() => robot.corps.z > -1.5)
-    robot.jeu.demanderGlisse()
+    robot.jeu.presser('glisse')
     robot.jeu.ordres.glisseGarde = true
     while (robot.corps.z < 7.5) {
       robot.pas()
@@ -105,17 +105,17 @@ describe('la salle d’essai', () => {
           const force = tirage() < 0.15 ? 0 : 1
           robot.jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
-        if (tirage() < 0.02) robot.jeu.demanderSaut()
-        if (tirage() < 0.02) robot.jeu.demanderGlisse()
-        if (tirage() < 0.02) robot.jeu.demanderDash()
+        if (tirage() < 0.02) robot.jeu.presser('saut')
+        if (tirage() < 0.02) robot.jeu.presser('glisse')
+        if (tirage() < 0.02) robot.jeu.presser('dash')
         robot.jeu.regarder(angle, Math.sin(temps) * 0.6)
-        if (tirage() < 0.01) robot.jeu.demanderFouet()
-        if (tirage() < 0.01) robot.jeu.demanderRail()
-        robot.jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
-        robot.jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
+        if (tirage() < 0.01) robot.jeu.presser('fouet')
+        if (tirage() < 0.01) robot.jeu.presser('rail')
+        robot.jeu.pouvoirs.gardes.rail = Math.sin(temps * 1.7 + numero * 5) > -0.3
+        robot.jeu.pouvoirs.gardes.fouet = Math.sin(temps * 1.3 + numero) > 0.5
         robot.jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > 0
         robot.jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.3
-        robot.jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
+        robot.jeu.pouvoirs.gardes.encre = Math.sin(temps * 0.9 + numero * 3) > 0.3
 
         expect([x, y, z, vx, vy, vz, retard].every(Number.isFinite)).toBe(true)
         // Il ne quitte la terrasse que par les ouvertures, ou par-dessus le grillage, et n'en traverse jamais le sol.

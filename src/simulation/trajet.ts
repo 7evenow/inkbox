@@ -2,9 +2,7 @@ import { approcher } from '../commun/maths'
 import type { Corps } from './corps'
 
 /** Vitesse de montée à ne pas dépasser, en m/s. Trop près d'un obstacle, il avance un peu moins vite. */
-const MONTEE_MAX = 9
-/** En encre, il n'a presque plus de poids. */
-export const MONTEE_EN_ENCRE = 20
+export const MONTEE_MAX = 9
 /** Avec quelle force il retrouve sa vitesse une fois monté, en m/s². */
 const REPRISE = 45
 const QUART_DE_TOUR = Math.PI / 2
@@ -49,7 +47,7 @@ export const sansTrajet = (): Trajet => ({
 })
 
 /** Avance sur le chemin. Renvoie vrai au bout. */
-export function suivreLeTrajet(corps: Corps, trajet: Trajet, dt: number, monteeMax = MONTEE_MAX): boolean {
+export function suivreLeTrajet(corps: Corps, trajet: Trajet, dt: number, monteeMax: number): boolean {
   const { x, y, z, dx, dz, longueur, montee, sommet, allure } = trajet
   const hauteur = sommet - y
   const vitesseMax = trajet.fait < montee && hauteur > 0 ? (monteeMax * montee) / (hauteur * QUART_DE_TOUR) : Infinity

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOUVEMENTS } from '../src/simulation/mouvements/table'
+import { MOUVEMENTS } from '../src/persos/premier/simulation/mouvements'
 import type { Barre, Boite, Element } from '../src/ville/elements'
 import { Robot, terrainVague } from './robots'
 
@@ -22,7 +22,7 @@ function lance(vitesse: number, y: number, ...elements: Element[]): Robot {
 
 /** Dashe, et joue jusqu'à la sortie. Renvoie la durée. */
 function dasher(robot: Robot): number {
-  robot.jeu.demanderDash()
+  robot.jeu.presser('dash')
   robot.pas()
   expect(robot.jeu.mouvement).toBe('dash')
   return robot.jusqua(() => robot.jeu.mouvement !== 'dash') + 1 / 120
@@ -37,14 +37,14 @@ describe('le dash', () => {
       expect(Math.hypot(robot.corps.x - x, robot.corps.z - z)).toBeCloseTo(5, 1)
       expect(duree).toBeCloseTo(0.17, 1)
       expect(robot.corps.vitesse).toBeCloseTo(sortie, 1)
-      expect(robot.jeu.encre.gouttes).toBe(1)
+      expect(robot.jeu.pouvoirs.encre.gouttes).toBe(1)
       expect(robot.jeu.mouvement).toBe('course')
     }
   })
 
   it('regard droit, il reste à plat, et rend l’élan qu’il avait vers le haut', () => {
     const robot = lance(10, 0)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.15)
     const { y, vy } = robot.corps
@@ -96,9 +96,9 @@ describe('le dash', () => {
     expect(limite.corps.z).toBeLessThan(3)
 
     const colle = lance(0, 0, mur(0.4, 8, 6))
-    colle.jeu.demanderDash()
+    colle.jeu.presser('dash')
     colle.jouer(0.4)
-    expect(colle.jeu.encre.gouttes).toBe(2)
+    expect(colle.jeu.pouvoirs.encre.gouttes).toBe(2)
     expect(colle.corps.z).toBeLessThan(0.2)
   })
 
@@ -115,7 +115,7 @@ describe('le dash', () => {
     dasher(bord)
     expect(bord.corps.y).toBeCloseTo(6, 1)
     // Parti du sol, il peut encore sauter en ressortant au-dessus du vide.
-    bord.jeu.demanderSaut()
+    bord.jeu.presser('saut')
     bord.jouer(0.05)
     expect(bord.jeu.mouvement).toBe('saut')
   })
@@ -123,7 +123,7 @@ describe('le dash', () => {
   it('en course murale, il suit le mur, puis s’y remet à courir', () => {
     const cote: Element = { forme: 'boite', x: 1.2, y: 0, z: 20, largeur: 1, hauteur: 12, profondeur: 60, matiere: 'mur' }
     const robot = lance(11, 0, cote)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jeu.diriger(0.4, 1)
     robot.jusqua(() => robot.jeu.mouvement === 'course murale')
@@ -139,7 +139,7 @@ describe('le dash', () => {
     for (let z = 1.8; z < 6.5; z += 0.4) {
       for (const hauteur of [-0.6, 0, 0.6]) {
         const robot = lance(10, 10, barreEn(z, 10 + 1.7 + hauteur))
-        robot.jeu.demanderDash()
+        robot.jeu.presser('dash')
         const suite: string[] = []
         robot.jouer(0.8, () => suite.push(robot.jeu.mouvement))
         expect(suite, `barre à ${z.toFixed(1)} m, ${hauteur} m plus haut que ses mains`).toContain('barre')
@@ -244,7 +244,7 @@ describe('le dash suit le regard', () => {
             robot.corps.vz = 10
             robot.jeu.diriger(0, 1)
             robot.jeu.regarder(0, hausse)
-            robot.jeu.demanderDash()
+            robot.jeu.presser('dash')
             robot.pas()
             if (robot.jeu.mouvement === 'dash') robot.jusqua(() => robot.jeu.mouvement !== 'dash')
             expect(dansUnSolide(robot), `regard ${hausse}, bloc à ${z.toFixed(1)} m, épais de ${epaisseur} m, de ${bas} m à ${bas + hauteur} m`).toBe(false)
@@ -261,61 +261,61 @@ describe('l’encre', () => {
     dasher(robot)
     robot.jouer(0.1)
     dasher(robot)
-    robot.jeu.relever()
-    robot.jeu.demanderDash()
+    robot.relever()
+    robot.jeu.presser('dash')
     robot.jouer(0.3)
     expect(robot.jeu.mouvement).toBe('course')
-    expect(robot.jeu.relever().map(({ nom }) => nom)).toContain('à sec')
+    expect(robot.relever().map(({ nom }) => nom)).toContain('à sec')
     robot.jouer(0.8)
-    expect(robot.jeu.encre.gouttes).toBe(1)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(1)
     robot.jouer(1)
-    expect(robot.jeu.encre.gouttes).toBe(2)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(2)
   })
 
   it('attend qu’il se pose pour revenir, puis revient d’un coup s’il est resté longtemps en l’air', () => {
     const robot = lance(0, 30)
-    robot.jeu.encre.depenser(2)
+    robot.jeu.pouvoirs.encre.depenser(2)
     robot.jouer(1.2)
     expect(robot.corps.auSol).toBe(false)
-    expect(robot.jeu.encre.gouttes).toBe(0)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(0)
     robot.jusqua(() => robot.corps.auSol)
     robot.jouer(0.05)
-    expect(robot.jeu.encre.gouttes).toBeGreaterThanOrEqual(1)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBeGreaterThanOrEqual(1)
   })
 
   it('un appui pendant un dash attend la fin : les deux s’enchaînent', () => {
     const robot = lance(8, 0)
-    robot.jeu.demanderDash()
+    robot.jeu.presser('dash')
     robot.jouer(0.12)
-    robot.jeu.demanderDash()
+    robot.jeu.presser('dash')
     robot.jouer(0.4)
-    expect(robot.jeu.encre.gouttes).toBe(0)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(0)
     expect(robot.corps.z).toBeGreaterThan(10)
   })
 
   it('revient à chaque obstacle franchi, une goutte à la fois', () => {
     const robot = lance(10, 0, mur(8, 0.4, 0.9), mur(18, 0.4, 0.9), mur(28, 0.4, 0.9))
-    robot.reglages.pouvoirs.retour = 5
-    robot.jeu.encre.depenser(2)
+    robot.jeu.pouvoirs.reglages.pouvoirs.retour = 5
+    robot.jeu.pouvoirs.encre.depenser(2)
     robot.jusqua(() => robot.corps.z > 12)
-    expect(robot.jeu.encre.gouttes).toBe(1)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(1)
     robot.jusqua(() => robot.corps.z > 40)
     // La réserve ne déborde pas.
-    expect(robot.jeu.encre.gouttes).toBe(2)
+    expect(robot.jeu.pouvoirs.encre.gouttes).toBe(2)
   })
 
   it('ne se gagne pas en rebondissant sans fin au même endroit', () => {
     const robot = lance(5, 12.7, barreEn(1.2, 14.4), barreEn(3, 14.4))
     const { jeu, corps } = robot
-    jeu.encre.depenser(2)
+    jeu.pouvoirs.encre.depenser(2)
     robot.jouer(3, () => {
       if (jeu.mouvement !== 'barre') return
       jeu.diriger(0, corps.z < 2.1 ? 1 : -1)
-      if (jeu.sautDemande <= 0) jeu.demanderSaut()
+      if (jeu.sautDemande <= 0) jeu.presser('saut')
     })
-    expect(jeu.relever().filter(({ nom }) => nom === 'prise').length).toBeGreaterThan(3)
+    expect(robot.relever().filter(({ nom }) => nom === 'prise').length).toBeGreaterThan(3)
     expect(corps.y).toBeGreaterThan(10)
-    expect(jeu.encre.gouttes).toBe(1)
+    expect(jeu.pouvoirs.encre.gouttes).toBe(1)
   })
 
   it('tout ce qui est du parkour en rend, et rien d’autre', () => {

@@ -53,7 +53,7 @@ describe('les murs', () => {
 
   it('arrêtent sa tête s’il saute sous un plafond', () => {
     const robot = new Robot(terrainVague(mur({ y: 2.2, z: 0, profondeur: 10 })))
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     let haut = 0
     robot.jouer(1, () => (haut = Math.max(haut, robot.corps.y)))
     expect(haut).toBeCloseTo(0.5, 2)
@@ -123,7 +123,7 @@ describe('les marches et les pentes', () => {
       corps.placer(0, 0, 7.5 - elan, 0)
       corps.vz = 11
       jeu.diriger(0, 1)
-      jeu.demanderSaut()
+      jeu.presser('saut')
       jeu.ordres.sautGarde = true
       robot.jouer(0.5, () => {
         const sol = jeu.terrain.sol(corps.x, corps.z, 0.02, 30)!.hauteur

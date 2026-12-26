@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { hasard, palier } from '../../commun/maths'
-import type { Onde } from '../../simulation/combat/ondes'
+import type { Onde } from '../../persos/premier/simulation/combat/ondes'
 import type { Rendu } from '../rendu'
 import { Fibres } from './fibres'
 import { Tranchants } from './tranchants'

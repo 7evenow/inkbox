@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { Forme } from '../src/simulation/combat/formes'
+import type { Forme } from '../src/persos/premier/simulation/combat/formes'
 import { armer, aTerre, calme, noms, seul, soulever, taper } from './combattre'
 import type { Robot } from './robots'
 
-const forme = ({ jeu }: Robot): Forme => jeu.combat.formes.actuelle
+const forme = ({ jeu }: Robot): Forme => jeu.pouvoirs.combat.formes.actuelle
 describe('son arme', () => {
   it('sort pour frapper sans rien coûter, puis rentre quand il ne s’en sert plus', () => {
     const robot = calme([[2]])
-    const pleines = robot.jeu.encre.gouttes
+    const pleines = robot.jeu.pouvoirs.encre.gouttes
     taper(robot, 1, 'arme')
-    expect([forme(robot), robot.jeu.encre.gouttes]).toEqual(['lame', pleines])
-    expect(robot.jusqua(() => forme(robot) === 'normale', 10)).toBeCloseTo(robot.reglages.formes.duree, 0)
+    expect([forme(robot), robot.jeu.pouvoirs.encre.gouttes]).toEqual(['lame', pleines])
+    expect(robot.jusqua(() => forme(robot) === 'normale', 10)).toBeCloseTo(robot.jeu.pouvoirs.reglages.formes.duree, 0)
   })
 
   it('un coup rapide la fait rentrer aussitôt', () => {
@@ -22,12 +22,12 @@ describe('son arme', () => {
 
   it('en changer la montre tout de suite, ou à la fin du coup en cours', () => {
     const robot = calme([[2]])
-    robot.jeu.changerDArme()
+    robot.jeu.presser('changer')
     robot.jouer(0.05)
     expect(forme(robot)).toBe('tentacules')
-    robot.jeu.demanderFrappe('arme')
+    robot.jeu.presser('arme')
     robot.jusqua(() => robot.jeu.mouvement === 'coup', 0.2)
-    robot.jeu.changerDArme()
+    robot.jeu.presser('changer')
     robot.jouer(0.1)
     expect([robot.jeu.mouvement, forme(robot)]).toEqual(['coup', 'tentacules'])
     robot.jusqua(() => robot.jeu.mouvement !== 'coup', 2)
@@ -57,7 +57,7 @@ describe('mélanger les deux touches', () => {
   it('changer d’arme en plein enchaînement ne le casse pas', () => {
     const robot = calme([[2]])
     taper(robot, 3, 'arme')
-    robot.jeu.changerDArme()
+    robot.jeu.presser('changer')
     expect(taper(robot, 1, 'arme').coups).toEqual(['Pieux'])
   })
 })
@@ -73,10 +73,10 @@ describe('la lame', () => {
 
   it('fauche tous ceux qui sont devant lui, pas celui de derrière', () => {
     const robot = calme([[2], [2.2, 1], [-2.5]])
-    const places = robot.jeu.combat.mannequins.map(({ z }) => z)
+    const places = robot.jeu.adversaires.mannequins.map(({ z }) => z)
     taper(robot, 1, 'arme')
     robot.jouer(0.2)
-    expect(robot.jeu.combat.mannequins.map(({ z }, n) => Math.abs(z - places[n]!) > 0.1)).toEqual([true, true, false])
+    expect(robot.jeu.adversaires.mannequins.map(({ z }, n) => Math.abs(z - places[n]!) > 0.1)).toEqual([true, true, false])
   })
 
   it('entouré, il fait un grand tour et les envoie tous au loin', () => {
@@ -90,7 +90,7 @@ describe('la lame', () => {
 describe('la lame change à chaque fois', () => {
   /** Joue l'enchaînement qui vient après tant d'autres. */
   const apres = (combien: number, robot = calme([[2.5]])): Robot => {
-    for (let i = 0; i < combien; i++) robot.jeu.combat.enchainement.recommencer()
+    for (let i = 0; i < combien; i++) robot.jeu.pouvoirs.combat.enchainement.recommencer()
     return robot
   }
 
@@ -109,7 +109,7 @@ describe('la lame change à chaque fois', () => {
     taper(robot, 3, 'arme')
     const rangs: number[] = []
     robot.jusqua(() => {
-      rangs.push(...robot.jeu.relever().flatMap((evenement) => (evenement.nom === 'touché' ? [evenement.rang] : [])))
+      rangs.push(...robot.relever().flatMap((evenement) => (evenement.nom === 'touché' ? [evenement.rang] : [])))
       return robot.jeu.mouvement !== 'coup'
     }, 2)
     expect(rangs).toEqual([1, 2, 3, 4])
@@ -134,7 +134,7 @@ describe('le trait qui traverse', () => {
     robot.jouer(1.6)
     seul(robot).revenir()
     robot.corps.placer(0, 0, 0, 0)
-    robot.jeu.relever()
+    robot.relever()
     return taper(robot, 4, 'arme').coups
   }
 
@@ -151,10 +151,10 @@ describe('le trait qui traverse', () => {
   it('il peut déjà frapper quelqu’un d’autre avant que l’autre s’ouvre', () => {
     const robot = calme([[2.5], [12]])
     traverser(robot)
-    const [traverse, suivant] = robot.jeu.combat.mannequins
+    const [traverse, suivant] = robot.jeu.adversaires.mannequins
     suivant!.z = robot.corps.z + 3
-    robot.jeu.demanderFrappe('arme')
-    robot.jusqua(() => robot.jeu.combat.frappe.cible === suivant, 0.4)
+    robot.jeu.presser('arme')
+    robot.jusqua(() => robot.jeu.pouvoirs.combat.frappe.cible === suivant, 0.4)
     expect(traverse!.etat).toBe('tranché')
     robot.jusqua(() => traverse!.etat === 'projeté', 1)
   })
@@ -189,13 +189,13 @@ describe('les tentacules', () => {
 
   it('le premier coup claque presque aussi vite qu’un coup de poing', () => {
     const robot = armer(calme([[3]]), 'tentacules')
-    robot.jeu.demanderFrappe('arme')
-    expect(robot.jusqua(() => robot.jeu.combat.frappe.touche, 1)).toBeLessThan(0.2)
+    robot.jeu.presser('arme')
+    expect(robot.jusqua(() => robot.jeu.pouvoirs.combat.frappe.touche, 1)).toBeLessThan(0.2)
   })
 
   it('la rafale touche cinq fois, sans qu’il se remette, et le dernier coup l’envoie', () => {
     const robot = armer(calme([[3]]), 'tentacules')
-    robot.jeu.combat.enchainement.recommencer()
+    robot.jeu.pouvoirs.combat.enchainement.recommencer()
     expect(taper(robot, 3, 'arme').touches.at(-1)).toBe('Mitraille')
     const etats = new Set<string>()
     const encore: string[] = []
@@ -225,20 +225,20 @@ describe('les tentacules', () => {
     expect(taper(robot, 1, 'arme').touches).toEqual(['Fouette'])
     expect(noms(robot)).not.toContain('mannequin écrasé')
     robot.jouer(0.2)
-    expect(robot.jeu.combat.mannequins.every(({ z }) => z > 3.1)).toBe(true)
+    expect(robot.jeu.adversaires.mannequins.every(({ z }) => z > 3.1)).toBe(true)
   })
 
   it('entouré, un enchaînement sur deux, des pieux sortent tout autour de lui et les envoient tous en l’air', () => {
     const robot = finir(1, armer(calme([[2.5], [2.5, 1.5], [-2.5]]), 'tentacules'))
     expect(taper(robot, 4, 'arme').coups.at(-1)).toBe('Couronne')
     robot.jouer(0.3)
-    expect(robot.jeu.combat.mannequins.every(({ y }) => y > 1.5)).toBe(true)
+    expect(robot.jeu.adversaires.mannequins.every(({ y }) => y > 1.5)).toBe(true)
   })
 })
 
 /** Celle de ses fins qui vient après tant d'autres. */
 function finir(combien: number, robot = armer(calme([[3]]), 'tentacules')): Robot {
-  Object.assign(robot.jeu.combat.enchainement, { fin: combien })
+  Object.assign(robot.jeu.pouvoirs.combat.enchainement, { fin: combien })
   return robot
 }
 
@@ -254,13 +254,13 @@ describe('les tentacules finissent chaque fois autrement', () => {
     for (const n of [0, 1, 2]) {
       const robot = finir(n)
       taper(robot, 3, 'arme')
-      robot.jeu.demanderFrappe('arme')
-      const debut = robot.jeu.combat.frappe
-      const touche = () => robot.jeu.combat.frappe !== debut && robot.jeu.combat.frappe.touche
+      robot.jeu.presser('arme')
+      const debut = robot.jeu.pouvoirs.combat.frappe
+      const touche = () => robot.jeu.pouvoirs.combat.frappe !== debut && robot.jeu.pouvoirs.combat.frappe.touche
       expect(robot.jusqua(touche, 2)).toBeLessThan(0.8)
-      robot.jeu.demanderFrappe('arme')
-      const fin = robot.jeu.combat.frappe
-      expect(robot.jusqua(() => robot.jeu.combat.frappe !== fin, 2)).toBeLessThan(0.5)
+      robot.jeu.presser('arme')
+      const fin = robot.jeu.pouvoirs.combat.frappe
+      expect(robot.jusqua(() => robot.jeu.pouvoirs.combat.frappe !== fin, 2)).toBeLessThan(0.5)
     }
   })
 
@@ -275,10 +275,10 @@ describe('les tentacules finissent chaque fois autrement', () => {
   it('le harpon l’amène à lui sans qu’il avance, et sa ruade l’envoie au loin', () => {
     const robot = finir(1)
     taper(robot, 3, 'arme')
-    robot.jeu.demanderFrappe('arme')
-    robot.jusqua(() => robot.jeu.combat.frappe.coup.nom === 'Harpon', 1)
+    robot.jeu.presser('arme')
+    robot.jusqua(() => robot.jeu.pouvoirs.combat.frappe.coup.nom === 'Harpon', 1)
     const [ici, la] = [robot.corps.z, seul(robot).z]
-    robot.jusqua(() => robot.jeu.combat.frappe.touche, 1)
+    robot.jusqua(() => robot.jeu.pouvoirs.combat.frappe.touche, 1)
     expect(robot.corps.z).toBeCloseTo(ici, 1)
     expect(seul(robot).z).toBeLessThan(la - 1)
     robot.jouer(0.6)
@@ -288,10 +288,10 @@ describe('les tentacules finissent chaque fois autrement', () => {
   it('une esquive en plein harpon le lâche', () => {
     const robot = finir(1, armer(calme([[3], [3, 4.5]]), 'tentacules'))
     taper(robot, 3, 'arme')
-    robot.jeu.demanderFrappe('arme')
+    robot.jeu.presser('arme')
     robot.jusqua(() => seul(robot).etat === 'tenu', 1)
     expect(seul(robot).etat).toBe('tenu')
-    robot.jeu.demanderGlisse()
+    robot.jeu.presser('glisse')
     robot.jouer(0.1)
     expect([robot.jeu.mouvement, seul(robot).etat === 'tenu', seul(robot).vise]).toEqual(['esquive', false, false])
   })
@@ -321,7 +321,7 @@ describe('l’arme, la garde et l’air', () => {
     const robot = armer(calme([[2]]), arme)
     taper(robot, 1)
     robot.jouer(1)
-    robot.reglages.combat.parade = 100
+    robot.reglages.adversaires.parade = 100
     expect(taper(robot, 2, 'arme').touches).toEqual([])
     expect(seul(robot).etat).toBe('couvert')
   })

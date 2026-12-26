@@ -9,7 +9,7 @@ function tomber(hauteur: number, avantLeSol: (robot: Robot) => void = () => {}):
   robot.corps.y = hauteur
   robot.corps.quitterLeSol()
   robot.pas()
-  robot.jeu.relever()
+  robot.relever()
   robot.jusqua(() => {
     avantLeSol(robot)
     return robot.corps.auSol
@@ -22,9 +22,9 @@ describe('tomber de trop haut', () => {
   it('casse ses jambes, et le ralentit le temps qu’elles se refassent', () => {
     const robot = tomber(12)
     expect(mouvement(robot)).toBe('jambes brisées')
-    expect(robot.jeu.relever().map(({ nom }) => nom)).toContain('jambes brisées')
+    expect(robot.relever().map(({ nom }) => nom)).toContain('jambes brisées')
     robot.jouer(0.4)
-    expect(robot.corps.vitesse).toBeCloseTo(robot.reglages.chute.allure, 1)
+    expect(robot.corps.vitesse).toBeCloseTo(robot.jeu.pouvoirs.reglages.chute.allure, 1)
     robot.jouer(0.55)
     expect(mouvement(robot)).toBe('course')
     robot.jouer(1)
@@ -37,7 +37,7 @@ describe('tomber de trop haut', () => {
 
   it('un saut demandé pendant ce temps attend la fin', () => {
     const robot = tomber(12)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jouer(0.5)
     expect(mouvement(robot)).toBe('jambes brisées')
     robot.jusqua(() => mouvement(robot) === 'saut', 0.6)
@@ -49,7 +49,7 @@ describe('tomber de trop haut', () => {
       if (fait || corps.y > 5) return
       fait = true
       jeu.ordres.sautGarde = false
-      jeu.demanderSaut()
+      jeu.presser('saut')
     })
     expect(fait).toBe(true)
     expect(mouvement(robot)).not.toBe('jambes brisées')
@@ -57,13 +57,13 @@ describe('tomber de trop haut', () => {
 
   it('un dash l’en sort tout de suite', () => {
     const robot = tomber(12)
-    robot.jeu.demanderDash()
+    robot.jeu.presser('dash')
     robot.jouer(0.02)
     expect(mouvement(robot)).toBe('dash')
   })
 
   it('en encre, il ne risque rien', () => {
-    const robot = tomber(12, ({ jeu }) => (jeu.ordres.encreGardee = true))
+    const robot = tomber(12, ({ jeu }) => (jeu.pouvoirs.gardes.encre = true))
     expect(mouvement(robot)).not.toBe('jambes brisées')
   })
 

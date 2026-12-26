@@ -1,5 +1,5 @@
 import type { Qui } from '../affichage/perso'
-import { estChange, lister, type Reglages } from '../reglages'
+import { estChange, FICHES, lister, type Reglages } from '../reglages'
 
 const PLACE = 'inkbox.reglages'
 const PLACE_DU_PERSO = 'inkbox.perso'
@@ -10,7 +10,7 @@ const PLACE_DU_PERSO = 'inkbox.perso'
  */
 export function garder(reglages: Reglages): void {
   // Seules les valeurs changées sont gardées : les autres suivront si leur valeur de départ évolue.
-  const changes = lister(reglages).filter((reglage) => estChange(reglage) && reglage.groupe !== 'temps')
+  const changes = lister({ de: '', groupes: FICHES, valeurs: reglages }).filter((reglage) => estChange(reglage) && reglage.groupe !== 'temps')
   try {
     if (changes.length === 0) localStorage.removeItem(PLACE)
     else localStorage.setItem(PLACE, JSON.stringify(Object.fromEntries(changes.map(({ cle, valeur }) => [cle, valeur]))))
@@ -27,7 +27,7 @@ export function reprendre(reglages: Reglages): void {
   } catch {
     return
   }
-  for (const reglage of lister(reglages)) {
+  for (const reglage of lister({ de: '', groupes: FICHES, valeurs: reglages })) {
     const valeur = gardes[reglage.cle]
     if (typeof valeur === 'number' && Number.isFinite(valeur)) reglage.valeur = valeur
   }

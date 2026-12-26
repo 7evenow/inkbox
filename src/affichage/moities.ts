@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Mannequin, Placement } from '../simulation/combat/mannequin'
+import type { Mannequin, Placement } from '../simulation/adversaires/mannequin'
 import { CENTRE } from '../simulation/mouvements/barre'
 import type { Perso } from './perso'
 import type { Rendu } from './rendu'

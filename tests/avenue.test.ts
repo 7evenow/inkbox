@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/simulation/pouvoirs/bord'
+import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
 import { DEMI_LARGEUR, enZ, PREMIERE, TOUR } from '../src/ville/avenue'
 import { salleEssai } from '../src/ville/salle-essai'
 import { Robot } from './robots'
@@ -25,13 +25,13 @@ describe('l’avenue', () => {
         if (!parti) {
           jeu.diriger(ex / loin, ez / loin)
           jeu.regarder(Math.atan2(ex, ez), Math.atan2(y - corps.y - 1.4, loin))
-          if (!jeu.fouetPret || Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) > 0.1) return false
-          jeu.demanderFouet()
+          if (!jeu.pouvoirs.fouetPret || Math.abs((chercherUnBord(jeu)?.y ?? 99) - y) > 0.1) return false
+          jeu.presser('fouet')
           robot.pas()
           parti = jeu.mouvement === 'fouet'
           return false
         }
-        if (jeu.mouvement === 'catapulte' && rebond && jeu.fouet.reste < 0.08) jeu.demanderSaut()
+        if (jeu.mouvement === 'catapulte' && rebond && jeu.pouvoirs.fouet.reste < 0.08) jeu.presser('saut')
         if (jeu.mouvement === 'fouet' || jeu.mouvement === 'catapulte') return false
         return rebond ? jeu.mouvement === 'fusée' : corps.auSol
       }, 8)

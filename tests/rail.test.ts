@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chercherUnBord } from '../src/simulation/pouvoirs/bord'
+import { chercherUnBord } from '../src/persos/premier/simulation/pouvoirs/bord'
 import { bloc } from '../src/ville/formes'
 import { Robot, terrainVague } from './robots'
 
@@ -12,8 +12,8 @@ function lance(robot = new Robot(), hausse = 0): Robot {
 }
 
 function tracer({ jeu }: Robot): void {
-  jeu.ordres.railGarde = true
-  jeu.demanderRail()
+  jeu.pouvoirs.gardes.rail = true
+  jeu.presser('rail')
   jeu.pas()
   expect(jeu.mouvement).toBe('rail')
 }
@@ -21,10 +21,10 @@ function tracer({ jeu }: Robot): void {
 describe('le rail d’encre', () => {
   it('coûte une goutte, l’emmène tout droit au-dessus du sol, et finit au bout de sa longueur', () => {
     const robot = lance()
-    const { corps, jeu, reglages } = robot
+    const { corps, jeu, jeu: { pouvoirs: { reglages } } } = robot
     const { z } = corps
     tracer(robot)
-    expect(jeu.encre.gouttes).toBe(reglages.pouvoirs.gouttes - 1)
+    expect(jeu.pouvoirs.encre.gouttes).toBe(reglages.pouvoirs.gouttes - 1)
     robot.jouer(0.5)
     expect(corps.y).toBeGreaterThan(0.3)
     expect(corps.y).toBeLessThan(0.6)
@@ -41,11 +41,11 @@ describe('le rail d’encre', () => {
     tracer(robot)
     robot.jouer(1)
     expect(corps.y).toBeGreaterThan(5)
-    const montee = jeu.rail.allure
+    const montee = jeu.pouvoirs.rail.allure
     expect(montee).toBeLessThan(12.5)
     jeu.regarder(0, -0.8)
     robot.jouer(0.6)
-    expect(jeu.rail.allure).toBeGreaterThan(montee + 5)
+    expect(jeu.pouvoirs.rail.allure).toBeGreaterThan(montee + 5)
   })
 
   it('se courbe vers là où il pousse, sans à-coup', () => {
@@ -75,10 +75,10 @@ describe('le rail d’encre', () => {
     robot.jouer(0.5)
     expect(corps.y).toBeGreaterThan(0.2)
     expect(corps.vitesse).toBeGreaterThan(19)
-    jeu.ordres.railGarde = false
-    jeu.relever()
+    jeu.pouvoirs.gardes.rail = false
+    robot.relever()
     robot.jusqua(() => corps.auSol, 3)
-    expect(jeu.relever().some(({ nom }) => nom === 'roulade')).toBe(false)
+    expect(robot.relever().some(({ nom }) => nom === 'roulade')).toBe(false)
   })
 
   it('s’arrête dès que la touche est lâchée, sans rien perdre de son élan', () => {
@@ -87,7 +87,7 @@ describe('le rail d’encre', () => {
     tracer(robot)
     robot.jouer(0.7)
     const avant = Math.hypot(corps.vitesse, corps.vy)
-    jeu.ordres.railGarde = false
+    jeu.pouvoirs.gardes.rail = false
     robot.pas()
     robot.pas()
     expect(jeu.mouvement).toBe('envol')
@@ -99,18 +99,18 @@ describe('le rail d’encre', () => {
     const { corps, jeu } = robot
     tracer(robot)
     robot.jouer(0.5)
-    jeu.demanderSaut()
+    jeu.presser('saut')
     robot.pas()
     expect(jeu.mouvement).toBe('envol')
     expect(corps.vy).toBeGreaterThan(8)
     // La touche encore gardée ne relance pas un rail toute seule.
     robot.jouer(0.4)
     expect(jeu.mouvement).toBe('envol')
-    jeu.demanderSaut()
+    jeu.presser('saut')
     robot.pas()
     expect(jeu.mouvement).toBe('second saut')
     robot.jouer(0.2)
-    jeu.demanderDash()
+    jeu.presser('dash')
     robot.pas()
     expect(jeu.mouvement).toBe('dash')
   })
@@ -119,14 +119,14 @@ describe('le rail d’encre', () => {
     const dashe = lance()
     tracer(dashe)
     dashe.jouer(0.3)
-    dashe.jeu.demanderDash()
+    dashe.jeu.presser('dash')
     dashe.pas()
     expect(dashe.jeu.mouvement).toBe('dash')
 
     const fouette = lance(new Robot(terrainVague(...bloc(0, 60, 20, 8, 10))), 0.2)
     tracer(fouette)
     fouette.jusqua(() => chercherUnBord(fouette.jeu) !== null, 2)
-    fouette.jeu.demanderFouet()
+    fouette.jeu.presser('fouet')
     fouette.pas()
     expect(fouette.jeu.mouvement).toBe('fouet')
   })
@@ -161,13 +161,14 @@ describe('le rail d’encre', () => {
   })
 
   it('ne part pas sans encre, et le dit', () => {
-    const { jeu } = lance()
-    jeu.encre.gouttes = 0
-    jeu.relever()
-    jeu.ordres.railGarde = true
-    jeu.demanderRail()
+    const robot = lance()
+    const { jeu } = robot
+    jeu.pouvoirs.encre.gouttes = 0
+    robot.relever()
+    jeu.pouvoirs.gardes.rail = true
+    jeu.presser('rail')
     jeu.pas()
     expect(jeu.mouvement).toBe('course')
-    expect(jeu.relever().some(({ nom }) => nom === 'à sec')).toBe(true)
+    expect(robot.relever().some(({ nom }) => nom === 'à sec')).toBe(true)
   })
 })

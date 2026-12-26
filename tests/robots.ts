@@ -1,4 +1,7 @@
-import { reglagesDeDepart, type Reglages } from '../src/reglages'
+import { FICHES_DU_PREMIER } from '../src/persos/premier/reglages'
+import type { Evenement, EvenementDuPremier } from '../src/persos/premier/simulation/evenements'
+import { Premier } from '../src/persos/premier/simulation/premier'
+import { type Reglages, reglagesDeDepart, valeursDeDepart } from '../src/reglages'
 import { Horloge, PAS } from '../src/simulation/horloge'
 import { Jeu } from '../src/simulation/jeu'
 import { Mesures } from '../src/simulation/mesures'
@@ -22,11 +25,16 @@ export function terrainVague(...elements: Element[]): Ville {
 /** Un robot joue sans écran : il donne ses ordres à chaque pas, et on regarde le résultat. */
 export class Robot {
   readonly reglages: Reglages = reglagesDeDepart()
-  readonly jeu: Jeu
+  readonly jeu: Jeu<Premier, EvenementDuPremier>
   readonly mesures = new Mesures()
 
   constructor(ville: Ville = terrainVague()) {
-    this.jeu = new Jeu(ville, this.reglages)
+    this.jeu = new Jeu(ville, this.reglages, new Premier(valeursDeDepart(FICHES_DU_PREMIER)))
+  }
+
+  /** Ce qui est arrivé depuis la dernière fois, avec ce qui n'arrive qu'à ce perso. */
+  relever(): readonly Evenement[] {
+    return this.jeu.relever() as readonly Evenement[]
   }
 
   get corps() {
@@ -40,7 +48,7 @@ export class Robot {
 
   /** Un appui bref sur Espace. Gardé en l'air, il planerait. */
   presser(): void {
-    this.jeu.demanderSaut()
+    this.jeu.presser('saut')
     this.jeu.ordres.sautGarde = false
   }
 
@@ -67,7 +75,7 @@ export class Robot {
 
   /** Saute en gardant Espace pendant `appui` secondes, au plus jusqu'au sommet pour ne pas planer, et attend de retomber. */
   sauter(appui: number) {
-    this.jeu.demanderSaut()
+    this.jeu.presser('saut')
     this.jeu.ordres.sautGarde = true
     const precedent = this.mesures.dernier
     let temps = 0

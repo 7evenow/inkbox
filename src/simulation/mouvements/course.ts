@@ -1,5 +1,4 @@
 import { angleCourt, approcher, borner, enRadians, melanger } from '../../commun/maths'
-import { enGlissant } from '../combat/flaque'
 import type { Jeu } from '../jeu'
 import { freiner, perdreElan, PETITE_VITESSE, pivoter, routeVoulue, suivreLeSol } from './au-sol'
 import type { Mouvement } from './contrat'
@@ -8,8 +7,8 @@ import type { Mouvement } from './contrat'
 const POUSSEE_ELAN = 9
 /** Perte de vitesse quand le manche n'est plus poussé à fond, en m/s². */
 const RETENUE = 7
-/** Bien plus vite que sa course normale, il freine plus fort d'autant pour s'arrêter. */
-const FREINE_L_ENCRE = 2.2
+/** Au-delà de la vitesse maximale, il freine plus fort d'autant pour s'arrêter. */
+const FREINE_PLUS = 2.2
 
 /** Courir, tourner, s'arrêter. */
 export const course: Mouvement = {
@@ -30,7 +29,7 @@ function courir(jeu: Jeu, dt: number): void {
   const { corps } = jeu
   const regles = jeu.reglages.course
   const { voulu, force } = routeVoulue(jeu)
-  const glisse = enGlissant(jeu)
+  const allure = jeu.pouvoirs.allure(jeu)
   let vitesse = corps.vitesse
   let direction = vitesse > PETITE_VITESSE ? corps.direction : voulu
 
@@ -48,14 +47,14 @@ function courir(jeu: Jeu, dt: number): void {
     jeu.elan = approcher(Math.max(jeu.elan, borner(gagne, 0, 1)), 1, dt / regles.dureeElan)
   } else perdreElan(jeu, dt)
 
-  const but = melanger(regles.croisiere, regles.lancee, jeu.elan) * force * glisse
+  const but = melanger(regles.croisiere, regles.lancee, jeu.elan) * force * allure
   if (vitesse < but) {
-    const poussee = vitesse < 5 ? regles.depart : vitesse < regles.croisiere ? regles.relance : POUSSEE_ELAN * glisse ** 3
+    const poussee = vitesse < 5 ? regles.depart : vitesse < regles.croisiere ? regles.relance : POUSSEE_ELAN * allure ** 3
     vitesse = Math.min(but, vitesse + poussee * dt)
   } else {
     // Au-dessus de sa vitesse lancée, il ralentit à peine. S'il en demande moins, il se range plus vite.
-    // Sorti de sa course d'encre, il revient plus vite à la sienne.
-    const usure = vitesse > regles.record ? jeu.reglages.pouvoirs.encreFrein : regles.usure
+    // Un pouvoir l'a lancé au-delà du maximum : il en revient plus vite.
+    const usure = vitesse > regles.record ? jeu.pouvoirs.freinAuDela : regles.usure
     vitesse = Math.max(but, vitesse - (aFond ? usure : Math.max(usure, RETENUE)) * dt)
   }
 
@@ -67,5 +66,5 @@ function ralentir(jeu: Jeu, dt: number): void {
   // Les derniers mètres se freinent un peu plus fort : l'arrêt est net.
   const { freinage, record } = jeu.reglages.course
   const { vitesse } = jeu.corps
-  freiner(jeu, freinage * (vitesse > record ? FREINE_L_ENCRE : vitesse > 3 ? 1 : 1.25), dt)
+  freiner(jeu, freinage * (vitesse > record ? FREINE_PLUS : vitesse > 3 ? 1 : 1.25), dt)
 }

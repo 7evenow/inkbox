@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { borner, hasard, melanger, palier } from '../../commun/maths'
-import type { Jet } from '../../simulation/combat/flaque'
+import type { Jet } from '../../persos/premier/simulation/combat/flaque'
 import type { Rendu } from '../rendu'
 import { Fibres } from './fibres'
 import { Tranchants } from './tranchants'

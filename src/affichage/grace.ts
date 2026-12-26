@@ -1,8 +1,8 @@
 import { lisser, melanger, palier } from '../commun/maths'
-import type { Reglages } from '../reglages'
-import { TRAVERSE } from '../simulation/combat/esquive'
-import type { Ralenti } from '../simulation/combat/partition'
-import type { Evenement } from '../simulation/jeu'
+import { TRAVERSE } from '../persos/premier/simulation/combat/esquive'
+import type { Ralenti } from '../persos/premier/simulation/combat/partition'
+import type { Evenement } from '../persos/premier/simulation/evenements'
+import type { ReglagesDuPremier } from '../persos/premier/reglages'
 import type { Camera } from './camera'
 import type { Rendu } from './rendu'
 
@@ -82,7 +82,7 @@ export class CoupDeGrace {
   }
 
   /** `dt` : le temps du joueur. À appeler avant de faire avancer le jeu. */
-  avancer({ combat }: Reglages, camera: Camera, dt: number): void {
+  avancer({ combat }: ReglagesDuPremier, camera: Camera, dt: number): void {
     const { lent, tient, revient } = this.genre === 'scene' ? this.scene : RALENTIS[this.genre]
     this.age += dt
     // L'arrêt du choc passe à sa vitesse : le ralenti ne commence qu'ensuite.
@@ -102,7 +102,7 @@ export class CoupDeGrace {
   }
 
   /** À appeler une fois la caméra placée. */
-  eclairer({ combat }: Reglages, camera: Camera, { eclair }: Rendu): void {
+  eclairer({ combat }: ReglagesDuPremier, camera: Camera, { eclair }: Rendu): void {
     const dessin = Math.floor(this.age / UN_DESSIN)
     eclair.force = this.calme || !(this.dessine || dessin < DESSINS[this.genre]) ? 0 : combat.eclair / 100
     if (eclair.force === 0) return

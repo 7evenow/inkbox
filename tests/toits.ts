@@ -30,7 +30,7 @@ export class Joueur extends Robot {
   }
 
   espace(): void {
-    this.jeu.demanderSaut()
+    this.jeu.presser('saut')
     this.jeu.ordres.sautGarde = true
   }
 
@@ -66,7 +66,7 @@ export const PASSAGES: readonly ((joueur: Joueur) => void)[] = [
     joueur.tenir(devant, () => corps.x > bord)
     joueur.espace()
     joueur.attendre(joueur.entre(0.2, 0.75), devant)
-    jeu.demanderDash()
+    jeu.presser('dash')
     joueur.tenir(devant, joueur.sur(PREMIER.haut))
   },
   // D'une barre à l'autre, un dash avant chacune.
@@ -82,7 +82,7 @@ export const PASSAGES: readonly ((joueur: Joueur) => void)[] = [
       const quand = jeu.temps + joueur.entre(0.15, 0.6)
       const avantLeDash = () => jeu.temps < quand
       joueur.tenir(devant, () => jeu.mouvement === 'barre' || !avantLeDash())
-      if (jeu.mouvement !== 'barre') jeu.demanderDash()
+      if (jeu.mouvement !== 'barre') jeu.presser('dash')
       joueur.tenir(devant, () => jeu.mouvement === 'barre' || arrive())
       joueur.attendre(joueur.entre(0.02, 0.6), devant)
     }
@@ -97,7 +97,7 @@ export const PASSAGES: readonly ((joueur: Joueur) => void)[] = [
     joueur.tenir(() => joueur.vers(x, z), () => corps.z > bord)
     joueur.espace()
     joueur.attendre(joueur.entre(0.25, 0.7), () => joueur.vers(x, z))
-    jeu.demanderDash()
+    jeu.presser('dash')
     joueur.tenir(() => (corps.z < z - 2 ? joueur.vers(x, z) : jeu.diriger(0.3, 1)), () => jeu.mouvement === 'course murale')
     const bout = PANNEAU.a + 0.5 - joueur.entre(0.2, 3)
     joueur.tenir(() => jeu.diriger(0.3, 1), () => corps.z > bout || jeu.mouvement !== 'course murale')
@@ -113,7 +113,7 @@ export const PASSAGES: readonly ((joueur: Joueur) => void)[] = [
     joueur.espace()
     const ici = MUR.x + 0.3 + joueur.entre(1, 5)
     joueur.tenir(devant, () => corps.x < ici)
-    jeu.demanderDash()
+    jeu.presser('dash')
     joueur.tenir(devant, () => corps.auSol && corps.x < TERRASSE)
   },
 ]

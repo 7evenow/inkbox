@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Arme } from '../src/simulation/combat/formes'
+import type { Arme } from '../src/persos/premier/simulation/combat/formes'
 import type { Element } from '../src/ville/elements'
 import { armer, aTerre, calme, noms, seul, soulever } from './combattre'
 import type { Robot } from './robots'
@@ -12,14 +12,14 @@ function enLAir(robot: Robot, hauteur: number): Robot {
   robot.corps.quitterLeSol()
   robot.jouer(0.03)
   expect(robot.corps.auSol).toBe(false)
-  robot.jeu.relever()
+  robot.relever()
   return robot
 }
 
 /** Presse la touche une fois, et attend que ce coup-là touche. Rend son nom et le temps passé. */
 function frapper(robot: Robot, attaque: 'rapide' | 'arme' = 'rapide'): { coup: string; temps: number } {
-  const { combat, combat: { frappe: avant } } = robot.jeu
-  robot.jeu.demanderFrappe(attaque)
+  const { combat, combat: { frappe: avant } } = robot.jeu.pouvoirs
+  robot.jeu.presser(attaque === 'arme' ? 'arme' : 'frappe')
   const temps = robot.jusqua(() => combat.frappe !== avant && combat.frappe.touche, 3)
   return { coup: combat.frappe.coup.nom, temps }
 }
@@ -88,7 +88,7 @@ describe('depuis un mur', () => {
     robot.corps.placer(0, 0, 0, 0)
     robot.corps.filer(0, 11)
     robot.jeu.diriger(0.4, 1)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => robot.jeu.mouvement === 'course murale', 3)
     robot.jusqua(() => robot.corps.z > 12, 2)
@@ -109,13 +109,13 @@ describe('en glissade', () => {
     robot.jeu.diriger(0, 1)
     robot.jouer(0.3)
     robot.jeu.ordres.glisseGarde = true
-    robot.jeu.demanderGlisse()
+    robot.jeu.presser('glisse')
     robot.jusqua(() => robot.jeu.mouvement === 'glissade', 1)
     robot.jusqua(() => robot.corps.z > 8.5, 2)
     expect(frapper(robot).coup).toBe('Glisse fauche')
     robot.jeu.ordres.glisseGarde = false
     robot.jouer(0.15)
-    expect(robot.jeu.combat.mannequins.map(({ enLAir }) => enLAir)).toEqual([true, true])
+    expect(robot.jeu.adversaires.mannequins.map(({ enLAir }) => enLAir)).toEqual([true, true])
     expect(frapper(robot).coup).toMatch(/^Air/)
   })
 })
@@ -124,13 +124,13 @@ describe('en course d’encre', () => {
   it('il percute le groupe, qui vole puis se relève', () => {
     const robot = calme([[24], [24.5, 1.3], [24.5, -1.3]])
     robot.jeu.diriger(0, 1)
-    robot.jeu.ordres.encreGardee = true
+    robot.jeu.pouvoirs.gardes.encre = true
     robot.jusqua(() => robot.corps.z > 14, 3)
     expect(robot.jeu.mouvement).toBe('course d’encre')
     const { coup, temps } = frapper(robot)
     expect(coup).toBe('Encre belier')
     expect(temps).toBeLessThan(0.6)
-    robot.jeu.ordres.encreGardee = false
+    robot.jeu.pouvoirs.gardes.encre = false
     robot.jeu.diriger(0, 0)
     robot.jouer(0.4)
     expect(aTerre(robot)).toEqual([0, 1, 2])

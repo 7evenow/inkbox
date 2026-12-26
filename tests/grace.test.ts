@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Camera } from '../src/affichage/camera'
 import { CoupDeGrace } from '../src/affichage/grace'
 import type { Rendu } from '../src/affichage/rendu'
-import { reglagesDeDepart } from '../src/reglages'
-import type { Arme } from '../src/simulation/combat/formes'
-import type { Evenement } from '../src/simulation/jeu'
+import type { Arme } from '../src/persos/premier/simulation/combat/formes'
+import type { Evenement } from '../src/persos/premier/simulation/evenements'
+import { FICHES_DU_PREMIER } from '../src/persos/premier/reglages'
+import { valeursDeDepart } from '../src/reglages'
 import { armer, calme, charger, soulever, taper } from './combattre'
 import type { Robot } from './robots'
 
@@ -17,11 +18,11 @@ function achever(robot: Robot, attaque: 'rapide' | 'arme' = 'rapide', attend = 1
   const relever = () => vus.push(...jeu.relever().filter((vu): vu is Grace => vu.nom === 'coup de grâce'))
   relever()
   robot.jusqua(() => {
-    jeu.demanderFrappe(attaque)
+    jeu.presser(attaque === 'arme' ? 'arme' : 'frappe')
     relever()
     return vus.length > 0
   }, 8)
-  jeu.combat.demande = 0
+  jeu.pouvoirs.combat.demande = 0
   robot.jouer(attend)
   relever()
   return vus
@@ -31,7 +32,7 @@ describe('le coup de grâce', () => {
   it('ne vient qu’avec le coup qui achève, à mains nues', () => {
     const robot = calme([[2]])
     taper(robot, 4)
-    expect(robot.jeu.combat.mannequins[0]!.fini).toBe(false)
+    expect(robot.jeu.adversaires.mannequins[0]!.fini).toBe(false)
     const [grace, ...autres] = achever(robot)
     expect(grace).toMatchObject({ dernier: true })
     expect(grace!.arret).toBeGreaterThan(0.1)
@@ -45,7 +46,7 @@ describe('le coup de grâce', () => {
   it('en l’air, il vient avec celui qui écrase l’autre au sol, pas avant', () => {
     const robot = calme([[2]])
     soulever(robot)
-    expect(robot.jeu.relever().some(({ nom }) => nom === 'coup de grâce')).toBe(false)
+    expect(robot.relever().some(({ nom }) => nom === 'coup de grâce')).toBe(false)
     expect(achever(robot)).toHaveLength(1)
   })
 
@@ -55,20 +56,20 @@ describe('le coup de grâce', () => {
 
   it('traversé par la lame, l’autre ne le reçoit qu’en s’ouvrant', () => {
     const robot = armer(calme([[2.5]]), 'lame')
-    robot.jeu.combat.enchainement['fin'] = 1
+    robot.jeu.pouvoirs.combat.enchainement['fin'] = 1
     const { touches } = taper(robot, 4, 'arme')
     expect(touches.at(-1)).toBe('Lame eclair')
-    expect(robot.jeu.relever().some(({ nom }) => nom === 'coup de grâce')).toBe(false)
+    expect(robot.relever().some(({ nom }) => nom === 'coup de grâce')).toBe(false)
     robot.jouer(0.7)
-    expect(robot.jeu.relever().filter(({ nom }) => nom === 'coup de grâce')).toHaveLength(1)
+    expect(robot.relever().filter(({ nom }) => nom === 'coup de grâce')).toHaveLength(1)
   })
 
   it('un coup lourd à fond en vaut un, même s’il en emporte plusieurs', () => {
     const robot = armer(calme([[2.5], [2.6, 1.2]]), 'lame')
     charger(robot, 1.1)
-    robot.jeu.relever()
+    robot.relever()
     robot.jouer(1)
-    expect(robot.jeu.relever().filter(({ nom }) => nom === 'coup de grâce')).toHaveLength(1)
+    expect(robot.relever().filter(({ nom }) => nom === 'coup de grâce')).toHaveLength(1)
   })
 })
 
@@ -77,7 +78,7 @@ describe('le ralenti du coup de grâce', () => {
   const grace = (dernier: boolean): Evenement => ({ nom: 'coup de grâce', x: 0, y: 1, z: 2, arret: 0.15, dernier })
 
   /** Fait passer ce temps au joueur, et rend le temps perdu par le jeu, sa vitesse la plus basse, et ce qu'a duré l'éclair. En secondes. */
-  function regarder(effet: CoupDeGrace, temps: number, reglages = reglagesDeDepart(), pendant: (n: number) => void = () => {}) {
+  function regarder(effet: CoupDeGrace, temps: number, reglages = valeursDeDepart(FICHES_DU_PREMIER), pendant: (n: number) => void = () => {}) {
     const rendu = { eclair: { force: 0, dessin: 0, x: 0, y: 0 } } as unknown as Rendu
     const camera = { approcher: () => {}, situer: () => ({ x: 0.5, y: 0.5 }) } as unknown as Camera
     let [perdu, lent, eclair] = [0, 1, 0]
@@ -124,7 +125,7 @@ describe('le ralenti du coup de grâce', () => {
   })
 
   it('se coupe dans les réglages, et pour qui préfère une image calme', () => {
-    const reglages = reglagesDeDepart()
+    const reglages = valeursDeDepart(FICHES_DU_PREMIER)
     Object.assign(reglages.combat, { ralenti: 0, eclair: 0 })
     const effet = new CoupDeGrace()
     effet.reagir(grace(true))

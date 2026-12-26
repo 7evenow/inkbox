@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { borner, palier } from '../commun/maths'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import type { Terrain } from '../simulation/terrain'
 import { Bras, type Main } from './bras'
 import { FiletsDeLaMain } from './filets-main'

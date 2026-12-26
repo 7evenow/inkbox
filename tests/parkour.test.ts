@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasard } from '../src/commun/maths'
-import { MOUVEMENTS } from '../src/simulation/mouvements/table'
+import { MOUVEMENTS } from '../src/persos/premier/simulation/mouvements'
 import type { Barre, Boite, Cylindre, Element } from '../src/ville/elements'
 import { salleEssai } from '../src/ville/salle-essai'
 import { faireLaBoucle } from './boucle'
@@ -94,7 +94,7 @@ describe('un obstacle à mi-hauteur', () => {
     balayer([8.8, 12.2], (vitesse, _, nom) => {
       const robot = lance(vitesse, 5, bloc(20, 1.1, 3.5))
       robot.jusqua(() => 20 - robot.corps.z < 2)
-      robot.jeu.demanderSaut()
+      robot.jeu.presser('saut')
       robot.pas()
       const { suite, haut } = raconter(robot, 0.8)
       expect(suite.slice(0, 2), nom).toEqual(['saut de chat', 'envol'])
@@ -106,10 +106,10 @@ describe('un obstacle à mi-hauteur', () => {
   it('laisse sauter plus loin quand Espace est pressé avant', () => {
     const robot = lance(12.2, 12, bloc(20, 1.1, 0.4))
     robot.jusqua(() => 20 - robot.corps.z < 5)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
-    robot.jeu.reglages.planer.duree = 0
-    robot.jeu.jets = 0
+    robot.jeu.pouvoirs.reglages.planer.duree = 0
+    robot.jeu.pouvoirs.jets = 0
     robot.pas()
     const { suite } = raconter(robot, 0.65)
     expect(suite).toEqual(['saut', 'chute'])
@@ -156,7 +156,7 @@ describe('un rebord', () => {
 
   it('le rattrape s’il ne demande rien, puis il monte quand on pousse', () => {
     const robot = lance(8.8, 2.4, bloc(20, 3.4, 14))
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.1)
     robot.jeu.diriger(0, 0)
@@ -171,7 +171,7 @@ describe('un rebord', () => {
 
   it('se lâche avec Ctrl', () => {
     const robot = lance(8.8, 2.4, bloc(20, 3.4, 14))
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.1)
     robot.jeu.diriger(0, 0)
@@ -211,7 +211,7 @@ describe('un grand mur', () => {
       robot.corps.vx = s * 8.8
       robot.corps.vz = c * 8.8
       robot.jeu.diriger(s, c)
-      robot.jeu.demanderSaut()
+      robot.jeu.presser('saut')
       robot.jeu.ordres.sautGarde = true
       robot.jusqua(() => robot.jeu.mouvement === 'course murale', 1)
       const [z, y] = [robot.corps.z, robot.corps.y]
@@ -227,7 +227,7 @@ describe('un grand mur', () => {
     robot.corps.placer(-0.45, 0, 4, 0)
     robot.corps.vz = 8.8
     robot.jeu.diriger(0.3, 1)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     const { suite } = raconter(robot, 2.4)
     expect(suite.filter((nom) => nom === 'course murale')).toHaveLength(1)
   })
@@ -238,10 +238,10 @@ describe('un grand mur', () => {
     robot.corps.vz = 12
     robot.jeu.elan = 1
     robot.jeu.diriger(0, 1)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jusqua(() => robot.jeu.mouvement === 'course murale', 1)
     robot.jouer(0.4)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('appui mural')
     expect(robot.corps.vx).toBeLessThan(-5)
@@ -258,7 +258,7 @@ describe('un grand mur', () => {
         let haut = 0
         robot.jouer(4, () => {
           // Arrivé plus haut que le toit, il s'y pose.
-          if (++pas % rythme === 0 && !robot.corps.auSol && robot.corps.y < 9) robot.jeu.demanderSaut()
+          if (++pas % rythme === 0 && !robot.corps.auSol && robot.corps.y < 9) robot.jeu.presser('saut')
           haut = Math.max(haut, robot.corps.auSol ? robot.corps.y : 0)
         })
         expect(haut, `écart ${largeur} m, un appui tous les ${rythme} pas`).toBe(9)
@@ -271,7 +271,7 @@ describe('un grand mur', () => {
       const robot = lance(8.8, 8, bloc(20, 60, 2))
       let pas = 0
       const { haut } = raconter(robot, 15, () => {
-        if (++pas % rythme === 0) robot.jeu.demanderSaut()
+        if (++pas % rythme === 0) robot.jeu.presser('saut')
       })
       expect(haut, `un appui tous les ${rythme} pas`).toBeLessThan(9)
     }
@@ -285,13 +285,13 @@ describe('une barre', () => {
         for (const vitesse of [8.8, 12.2]) {
           const robot = lance(vitesse, 5, ...[0, 1, 2].map((i) => barreEn(20 + i * ecart, hauteur)))
           robot.jusqua(() => robot.corps.z > 16.6)
-          robot.jeu.demanderSaut()
+          robot.jeu.presser('saut')
           robot.jeu.ordres.sautGarde = true
           let prises = 0
           raconter(robot, 3, () => {
             if (robot.jeu.mouvement !== 'barre') return
             if (robot.jeu.depuisDebut < 0.009) prises++
-            if (robot.jeu.sautDemande <= 0) robot.jeu.demanderSaut()
+            if (robot.jeu.sautDemande <= 0) robot.jeu.presser('saut')
           })
           expect(prises, `${hauteur} m de haut, ${ecart} m d’écart, ${vitesse} m/s`).toBe(3)
         }
@@ -302,7 +302,7 @@ describe('une barre', () => {
   it('le garde suspendu tant qu’on ne demande rien', () => {
     const robot = lance(8.8, 5, barreEn(20, 3.2))
     robot.jusqua(() => robot.corps.z > 16.6)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => robot.jeu.mouvement === 'barre', 1)
     robot.jouer(3)
@@ -321,11 +321,11 @@ describe('un poteau', () => {
     for (const decalage of [0, 0.4, -0.4, 0.8]) {
       for (const cote of [1, -1]) {
         const robot = lance(8.8, 4, tube(decalage, 20, 6, 'poteau'))
-        robot.jeu.demanderSaut()
+        robot.jeu.presser('saut')
         robot.jeu.ordres.sautGarde = true
         robot.jusqua(() => robot.jeu.mouvement === 'poteau', 1)
         robot.jeu.diriger(cote, 0)
-        robot.jeu.demanderSaut()
+        robot.jeu.presser('saut')
         const nom = `décalé de ${decalage}, vers ${cote}`
         expect(robot.jusqua(() => robot.jeu.mouvement === 'envol', 1), nom).toBeLessThan(0.75)
         robot.jouer(0.3)
@@ -336,7 +336,7 @@ describe('un poteau', () => {
 
   it('le laisse descendre jusqu’au sol, puis courir', () => {
     const robot = lance(8.8, 4, tube(0.4, 20, 6, 'poteau'))
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => robot.jeu.mouvement === 'poteau', 1)
     robot.jusqua(() => robot.corps.auSol, 3)
@@ -348,7 +348,7 @@ describe('un poteau', () => {
       for (const attente of [0, 0.1, 0.25]) {
         const robot = lance(8.8, 6.4, ...[0, 1, 2, 3].map((i) => tube(decalage, 20 + i * 5, 4.2, 'poteau')))
         robot.jusqua(() => robot.corps.z > 17.4)
-        robot.jeu.demanderSaut()
+        robot.jeu.presser('saut')
         robot.jeu.ordres.sautGarde = true
         let prises = 0
         const { suite } = raconter(robot, 3, () => {
@@ -356,7 +356,7 @@ describe('un poteau', () => {
           robot.jeu.diriger((decalage - robot.corps.x) * 0.25, 1)
           if (robot.jeu.mouvement !== 'poteau') return
           if (robot.jeu.depuisDebut < 0.009) prises++
-          if (robot.jeu.depuisDebut > attente && robot.jeu.sautDemande <= 0) robot.jeu.demanderSaut()
+          if (robot.jeu.depuisDebut > attente && robot.jeu.sautDemande <= 0) robot.jeu.presser('saut')
         })
         const nom = `décalé de ${decalage}, attente de ${attente} s`
         expect(suite, nom).not.toContain('franchir')
@@ -385,7 +385,7 @@ describe('une gouttière', () => {
     const { y } = robot.corps
     robot.jouer(0.5)
     expect(robot.corps.y).toBeCloseTo(y, 3)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('appui mural')
     expect(robot.corps.vz).toBeLessThan(-6)
@@ -430,7 +430,7 @@ describe('la boucle', () => {
         // Le plus souvent, il suit la boucle.
         if (bagarreur) {
           if (Math.round(temps * 120) % 60 === 0) jeu.diriger(0, 0)
-          if (tirage() < 0.05) jeu.demanderFrappe()
+          if (tirage() < 0.05) jeu.presser('frappe')
         } else if (Math.round(temps * 120) % 60 === 0) {
           const [versX, versZ] = corps.x > 7 ? [15 - corps.x, -8] : [-corps.x, 8]
           const angle = tirage() < 0.6 ? Math.atan2(versX, versZ) : tirage() * 6.3
@@ -438,30 +438,30 @@ describe('la boucle', () => {
           jeu.diriger(Math.sin(angle) * force, Math.cos(angle) * force)
         }
         const part = bagarreur ? 0.05 : 1
-        if (tirage() < 0.025 * part) jeu.demanderSaut()
-        if (tirage() < 0.015 * part) jeu.demanderDash()
-        if (tirage() < 0.005 * part) jeu.demanderFouet()
-        if (tirage() < 0.008 * part) jeu.demanderRail()
-        if (tirage() < 0.01) jeu.demanderFrappe()
-        if (tirage() < 0.01) jeu.demanderFrappe('arme')
-        if (tirage() < 0.004) jeu.changerDArme()
-        if (bagarreur && tirage() < 0.02) jeu.demanderContre()
-        if (bagarreur && jeu.combat.finisher.pret) jeu.demanderFinisher()
-        if (tirage() < 0.008) jeu.demanderGlisse()
-        jeu.ordres.frappeGardee = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
-        jeu.ordres.armeGardee = Math.sin(temps * 0.8 + numero * 6) > 0.3
-        jeu.ordres.contreGarde = bagarreur && Math.sin(temps * 1.5 + numero) > 0.6
-        jeu.ordres.railGarde = Math.sin(temps * 1.7 + numero * 5) > -0.3
-        jeu.ordres.fouetGarde = Math.sin(temps * 1.3 + numero) > 0.5
+        if (tirage() < 0.025 * part) jeu.presser('saut')
+        if (tirage() < 0.015 * part) jeu.presser('dash')
+        if (tirage() < 0.005 * part) jeu.presser('fouet')
+        if (tirage() < 0.008 * part) jeu.presser('rail')
+        if (tirage() < 0.01) jeu.presser('frappe')
+        if (tirage() < 0.01) jeu.presser('arme')
+        if (tirage() < 0.004) jeu.presser('changer')
+        if (bagarreur && tirage() < 0.02) jeu.presser('contre')
+        if (bagarreur && jeu.pouvoirs.combat.finisher.pret) jeu.presser('finisher')
+        if (tirage() < 0.008) jeu.presser('glisse')
+        jeu.pouvoirs.gardes.frappe = Math.sin(temps * 1.1 + numero * 4) > (bagarreur ? 0.8 : 0.2)
+        jeu.pouvoirs.gardes.arme = Math.sin(temps * 0.8 + numero * 6) > 0.3
+        jeu.pouvoirs.gardes.contre = bagarreur && Math.sin(temps * 1.5 + numero) > 0.6
+        jeu.pouvoirs.gardes.rail = Math.sin(temps * 1.7 + numero * 5) > -0.3
+        jeu.pouvoirs.gardes.fouet = Math.sin(temps * 1.3 + numero) > 0.5
         jeu.ordres.sautGarde = Math.sin(temps * 5 + numero) > (numero % 2 ? 0.6 : -0.4)
         jeu.ordres.glisseGarde = Math.sin(temps * 2.3 + numero * 2) > 0.85
-        jeu.ordres.encreGardee = Math.sin(temps * 0.9 + numero * 3) > 0.3
+        jeu.pouvoirs.gardes.encre = Math.sin(temps * 0.9 + numero * 3) > 0.3
         vus.add(jeu.mouvement)
 
         const nom = `robot ${numero}, ${jeu.mouvement} en ${corps.x.toFixed(1)}, ${corps.y.toFixed(1)}, ${corps.z.toFixed(1)}`
         const vitesse = Math.hypot(corps.vitesse, corps.vy)
         // Seuls le dash, et lui quand il est sous son encre, passent à travers les murs. En rejoignant une barre par le bout, il peut frôler le montant qui la porte. Arrivé droit sur un poteau, il part de son milieu.
-        const auMur = jeu.mouvement !== 'dash' && !jeu.combat.flaque.dessous && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => !['barre', 'poteau'].includes(jeu.mouvement) || !element.fin)
+        const auMur = jeu.mouvement !== 'dash' && !jeu.pouvoirs.combat.flaque.dessous && jeu.terrain.mur(corps.x, corps.z, 0.12, corps.y + 0.55, corps.y + corps.hauteur - 0.1, ({ element }) => !['barre', 'poteau'].includes(jeu.mouvement) || !element.fin)
         // Contre un mur ou pendu à un rebord, c'est normal de ne plus bouger.
         immobile = vitesse < 0.3 && jeu.ordres.force > 0 && !corps.auSol && jeu.mouvement !== 'suspendu' ? immobile + 1 : 0
         // Il peut quitter la terrasse par les ouvertures, mais pas passer à travers son sol. Tombé dehors, un dash peut couper le coin de l'immeuble, pas y rester.

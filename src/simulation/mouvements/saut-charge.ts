@@ -11,6 +11,7 @@ const DEPART = 0.5
 /** À l'arrêt, il saute quand Espace est lâché. Plus Espace est resté appuyé, plus il monte. */
 export const sautCharge: Mouvement = {
   nom: 'saut chargé',
+  vol: true,
 
   peutCommencer: (jeu) =>
     !jeu.ordres.sautGarde && (jeu.mouvement === accroupi.nom || (surPlace(jeu) && peutSauter(jeu))),

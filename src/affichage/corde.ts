@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { lisser, melanger, palier } from '../commun/maths'
-import type { Evenement, GenreDeGrappin } from '../simulation/jeu'
+import type { Evenement, GenreDeGrappin } from '../persos/premier/simulation/evenements'
 import { FormeVive } from './forme-vive'
 import type { Gouttes } from './gouttes'
 import type { Perso } from './perso'

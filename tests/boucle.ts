@@ -26,7 +26,7 @@ export function faireLaBoucle(robot: Robot, nombre: number): Bilan {
   let lent = 0
 
   const sauter = () => {
-    jeu.demanderSaut()
+    jeu.presser('saut')
     jeu.ordres.sautGarde = true
   }
   const vers = (x: number, z: number) => jeu.diriger(x - corps.x, z - corps.z)

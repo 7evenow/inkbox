@@ -41,10 +41,10 @@ export class Panneau {
     interrupteurs: readonly Interrupteur[],
     private readonly quandChange: (ouvert: boolean) => void,
   ) {
-    this.lignes = lister(reglages).map((reglage) => this.construireLigne(reglage, () => garder(reglages)))
+    this.lignes = lister({ de: '', groupes: FICHES, valeurs: reglages }).map((reglage) => this.construireLigne(reglage, () => garder(reglages)))
     this.interrupteurs = interrupteurs.map(construireInterrupteur)
 
-    for (const groupe of Object.keys(FICHES) as Reglage['groupe'][]) {
+    for (const groupe of Object.keys(FICHES) as (keyof typeof FICHES)[]) {
       const lignes = this.lignes.filter(({ reglage }) => reglage.groupe === groupe).map(({ racine }) => racine)
       if (groupe === TOUJOURS_LA) {
         trouver('.temps', this.racine).append(...lignes)
@@ -173,7 +173,7 @@ export class Panneau {
   private async copier(): Promise<void> {
     const lignes = this.lignes
       .filter(({ reglage }) => estChange(reglage))
-      .map(({ reglage: { groupe, fiche, valeur } }) => `${FICHES[groupe].titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
+      .map(({ reglage: { titre, fiche, valeur } }) => `${titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
     const texte = ['Mes réglages Inkbox', ...lignes].join('\n')
     this.boutonCopier.blur()
     try {

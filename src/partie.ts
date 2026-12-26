@@ -3,10 +3,9 @@ import { CordeDEncre } from './affichage/corde'
 import { EffetDesCoups } from './affichage/coups'
 import { EffetDeLaCourse } from './affichage/course-encre'
 import { EffetDuDash } from './affichage/dash'
-import { Metamorphose } from './affichage/formes/metamorphose'
-import { Possession } from './affichage/possession'
-import { EncreAuSol } from './affichage/flaque'
 import { EffetDeLEsquive } from './affichage/esquive'
+import { EncreAuSol } from './affichage/flaque'
+import { Metamorphose } from './affichage/formes/metamorphose'
 import { Gestes } from './affichage/gestes'
 import { Gouttes } from './affichage/gouttes'
 import { CoupDeGrace } from './affichage/grace'
@@ -15,6 +14,7 @@ import { JetsDEncre } from './affichage/jets'
 import { Manches } from './affichage/manches'
 import { Mannequins } from './affichage/mannequins'
 import type { Perso } from './affichage/perso'
+import { Possession } from './affichage/possession'
 import { Poussiere } from './affichage/poussiere'
 import { EffetDeLaPropulsion } from './affichage/propulsion'
 import { RailDEncre } from './affichage/rail'
@@ -25,9 +25,12 @@ import { Souplesse } from './affichage/souplesse'
 import { Vue } from './affichage/vue'
 import type { Demande } from './commandes/commandes'
 import { palier } from './commun/maths'
-import type { Reglages } from './reglages'
+import { FICHES_DU_PREMIER } from './persos/premier/reglages'
+import type { Evenement, EvenementDuPremier } from './persos/premier/simulation/evenements'
+import { Premier } from './persos/premier/simulation/premier'
+import { type Reglages, valeursDeDepart } from './reglages'
 import { Horloge } from './simulation/horloge'
-import { type Evenement, Jeu } from './simulation/jeu'
+import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
 import { Son } from './son/son'
 import type { Ville } from './ville/elements'
@@ -37,7 +40,7 @@ import type { Ville } from './ville/elements'
  * Tout va dans un seul sens : la demande du joueur, puis le jeu, puis l'image.
  */
 export class Partie {
-  readonly jeu: Jeu
+  readonly jeu: Jeu<Premier, EvenementDuPremier>
   readonly mesures = new Mesures()
   readonly vue = new Vue()
   readonly camera: Camera
@@ -76,11 +79,11 @@ export class Partie {
     readonly reglages: Reglages,
     options: { legere: boolean },
   ) {
-    this.jeu = new Jeu(ville, reglages)
+    this.jeu = new Jeu(ville, reglages, new Premier(valeursDeDepart(FICHES_DU_PREMIER)))
     this.camera = new Camera(this.jeu.terrain)
     this.scene = new MiseEnScene(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, perso, options.legere ? 'legere' : 'haute')
-    this.mannequins = new Mannequins(this.rendu, perso, this.jeu.combat.mannequins.length)
+    this.mannequins = new Mannequins(this.rendu, perso, this.jeu.adversaires.mannequins.length)
     this.gestes = new Gestes(perso)
     this.poussiere = new Poussiere(this.rendu)
     this.gouttes = new Gouttes(this.rendu)
@@ -109,7 +112,9 @@ export class Partie {
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
     const { jeu, vue, camera, gestes, poussiere, gouttes, dash, corde, propulsion, course, rail, jambes, jets, coups, esquive, signe, encreAuSol, possession, souplesse, mannequins, metamorphose, grace, scene, manches, reglages, perso, son } = this
-    grace.avancer(reglages, camera, dt)
+    const siens = jeu.pouvoirs.reglages
+    grace.avancer(siens, camera, dt)
+    camera.tremblement = siens.combat.secousse
     const dtJeu = (dt * grace.rythme * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
@@ -119,12 +124,12 @@ export class Partie {
     jeu.regarder(camera.lacet, camera.hausse)
     jeu.ordres.sautGarde = demande.sautGarde
     jeu.ordres.glisseGarde = demande.glisseGarde
-    jeu.ordres.fouetGarde = demande.fouetGarde
-    jeu.ordres.encreGardee = demande.encreGardee
-    jeu.ordres.railGarde = demande.railGarde
-    jeu.ordres.frappeGardee = demande.frappeGardee
-    jeu.ordres.armeGardee = demande.armeGardee
-    jeu.ordres.contreGarde = demande.contreGarde
+    jeu.pouvoirs.gardes.fouet = demande.fouetGarde
+    jeu.pouvoirs.gardes.encre = demande.encreGardee
+    jeu.pouvoirs.gardes.rail = demande.railGarde
+    jeu.pouvoirs.gardes.frappe = demande.frappeGardee
+    jeu.pouvoirs.gardes.arme = demande.armeGardee
+    jeu.pouvoirs.gardes.contre = demande.contreGarde
 
     const part = this.horloge.avancer(dtJeu, () => {
       vue.retenir(jeu)
@@ -133,7 +138,7 @@ export class Partie {
     })
     vue.placer(jeu, part)
 
-    for (const evenement of jeu.relever()) {
+    for (const evenement of jeu.relever() as readonly Evenement[]) {
       if (evenement.nom === 'retour') {
         vue.retenir(jeu)
         vue.placer(jeu, 1)
@@ -165,8 +170,8 @@ export class Partie {
 
     perso.place.position.set(vue.x, vue.y, vue.z)
     perso.place.rotation.y = vue.cap
-    dash.avancer(vue, reglages, dtJeu)
-    jambes.avancer(vue, reglages, dtJeu)
+    dash.avancer(vue, siens, dtJeu)
+    jambes.avancer(vue, siens, dtJeu)
     encreAuSol.avaler(vue)
     gestes.enfoncer(Math.max(jambes.enfonce, encreAuSol.enfonce), jambes.manque)
     gestes.avancer(vue, reglages, dtJeu)
@@ -197,7 +202,7 @@ export class Partie {
     camera.cadrer(dt)
     camera.avancer(vue, reglages, dtJeu)
     scene.filmer(camera.oeil, vue, jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
-    grace.eclairer(reglages, camera, this.rendu)
+    grace.eclairer(siens, camera, this.rendu)
     this.temps += dtJeu
   }
 

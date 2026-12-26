@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import type { Arme, Forme } from '../src/simulation/combat/formes'
-import { AU_TAPIS, RELEVE } from '../src/simulation/combat/mannequin'
-import { RIPOSTES } from '../src/simulation/combat/ripostes'
+import type { Arme, Forme } from '../src/persos/premier/simulation/combat/formes'
+import { RIPOSTES } from '../src/persos/premier/simulation/combat/ripostes'
+import { AU_TAPIS, RELEVE } from '../src/simulation/adversaires/mannequin'
 import { armer, calme, face, noms, seul, taper } from './combattre'
 import type { Robot } from './robots'
 
 /** Il le provoque d'un coup, puis attend sans frapper que le sien soit à ce temps d'arriver. */
 function attendre(robot: Robot, reste: number): void {
   taper(robot, 1)
-  robot.jusqua(() => robot.jeu.combat.menace.reste <= reste, 8)
-  robot.jeu.relever()
+  robot.jusqua(() => robot.jeu.adversaires.menace.reste <= reste, 8)
+  robot.relever()
 }
 
 describe('le contre', () => {
   it.each([0.31, 0.2, 0.05])('pile dans le jaune, à %s s du coup : il le dévie, et le met au sol sans le tuer', (reste) => {
     const robot = face([[2]])
     attendre(robot, reste)
-    robot.jeu.demanderContre()
+    robot.jeu.presser('contre')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('contre')
     robot.jusqua(() => seul(robot).etat === 'ouvert', 0.4)
@@ -27,37 +27,37 @@ describe('le contre', () => {
     expect(seul(robot).fini).toBe(false)
     // Sonné sur le dos, puis il se relève, et se remet en garde.
     expect(robot.jusqua(() => seul(robot).etat === 'garde', 4)).toBeCloseTo(AU_TAPIS + RELEVE, 1)
-    expect(robot.jeu.combat.menace.attaquant).toBe(null)
+    expect(robot.jeu.adversaires.menace.attaquant).toBe(null)
   })
 
   it('le geste arrive en même temps que le coup', () => {
     const robot = face([[2]])
     attendre(robot, 0.3)
-    robot.jeu.demanderContre()
+    robot.jeu.presser('contre')
     expect(robot.jusqua(() => noms(robot).includes('contre'), 1)).toBeCloseTo(0.3, 1)
   })
 
   it.each(['lame', 'tentacules'] as Arme[])('avec son arme, %s : il riposte avec elle', (arme) => {
     const robot = face([[2]])
-    robot.jeu.combat.formes.arme = arme
+    robot.jeu.pouvoirs.combat.formes.arme = arme
     taper(robot, 1, 'arme')
-    robot.jusqua(() => robot.jeu.combat.menace.reste <= 0.2, 8)
-    robot.jeu.relever()
-    robot.jeu.demanderContre()
+    robot.jusqua(() => robot.jeu.adversaires.menace.reste <= 0.2, 8)
+    robot.relever()
+    robot.jeu.presser('contre')
     robot.pas()
-    expect(robot.jeu.combat.contre.forme).toBe(arme)
+    expect(robot.jeu.pouvoirs.combat.contre.forme).toBe(arme)
     robot.jusqua(() => robot.jeu.mouvement === 'coup', 1)
-    expect(robot.jeu.combat.style).toBe(arme)
+    expect(robot.jeu.pouvoirs.combat.style).toBe(arme)
     robot.jusqua(() => noms(robot).includes('touché'), 2)
   })
 
   /** Il contre celui qui l'attaque, et rend le nom de sa riposte une fois qu'elle a fini. */
   function riposter(robot: Robot, lui = seul(robot)): string {
-    const { jeu, jeu: { combat } } = robot
-    combat.menace.attaquant = lui
+    const { jeu, jeu: { adversaires, pouvoirs: { combat } } } = robot
+    adversaires.menace.attaquant = lui
     lui.attaquer(0.8)
     robot.jusqua(() => lui.avantLeCoup <= 0.25, 1)
-    jeu.demanderContre()
+    jeu.presser('contre')
     robot.jusqua(() => jeu.mouvement === 'coup', 1)
     const { nom } = combat.frappe.coup
     const vus: string[] = []
@@ -67,13 +67,13 @@ describe('le contre', () => {
     }, 3)
     expect(vus).toContain('touché')
     expect(vus).not.toContain('coup de grâce')
-    expect(jeu.combat.mannequins.every(({ fini }) => !fini)).toBe(true)
+    expect(jeu.adversaires.mannequins.every(({ fini }) => !fini)).toBe(true)
     return nom
   }
   const pret = (places: Parameters<typeof calme>[0], forme: Forme): Robot => {
     const robot = calme(places)
     if (forme === 'normale') return robot
-    robot.jeu.combat.attaque = 'arme'
+    robot.jeu.pouvoirs.combat.attaque = 'arme'
     return armer(robot, forme)
   }
 
@@ -84,7 +84,7 @@ describe('le contre', () => {
     const entoure = pret([[2], [-1, 1.7], [-1, -1.7]], forme)
     expect(riposter(entoure)).toBe(autour)
     // Celle-là les a tous eus.
-    expect(entoure.jeu.combat.mannequins.every(({ etat }) => etat !== 'garde')).toBe(true)
+    expect(entoure.jeu.adversaires.mannequins.every(({ etat }) => etat !== 'garde')).toBe(true)
   })
 
   it.each(['normale', 'lame', 'tentacules'] as Forme[])('%s : jamais deux fois la même de suite, et les trois y passent', (forme) => {
@@ -105,8 +105,8 @@ describe('le contre', () => {
     attendre(robot, 0.2)
     let contres = 0
     robot.jusqua(() => {
-      const { menace } = robot.jeu.combat
-      if (menace.reste <= 0.2 && robot.jeu.mouvement !== 'contre') robot.jeu.demanderContre()
+      const { menace } = robot.jeu.adversaires
+      if (menace.reste <= 0.2 && robot.jeu.mouvement !== 'contre') robot.jeu.presser('contre')
       const vus = noms(robot)
       expect(vus).not.toContain('coup de grâce')
       contres += vus.filter((nom) => nom === 'contre').length
@@ -118,8 +118,8 @@ describe('le contre', () => {
   it('trop tôt, le signe encore blanc : il se couvre, et le coup s’arrête sur sa garde', () => {
     const robot = face([[2]])
     attendre(robot, 0.6)
-    robot.jeu.ordres.contreGarde = true
-    robot.jeu.demanderContre()
+    robot.jeu.pouvoirs.gardes.contre = true
+    robot.jeu.presser('contre')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('garde')
     robot.jusqua(() => noms(robot).includes('bloqué'), 1)
@@ -130,15 +130,16 @@ describe('le contre', () => {
     const robot = face([[1.8], [-2.2]])
     let attaquant = null
     robot.jusqua(() => {
-      if (robot.jeu.mouvement !== 'coup') robot.jeu.demanderFrappe()
-      const { menace, frappe } = robot.jeu.combat
+      if (robot.jeu.mouvement !== 'coup') robot.jeu.presser('frappe')
+      const { menace } = robot.jeu.adversaires
+      const { frappe } = robot.jeu.pouvoirs.combat
       attaquant = menace.attaquant
       return attaquant !== null && menace.reste < 0.3 && robot.jeu.mouvement === 'coup' && frappe.cible !== attaquant
     }, 20)
-    robot.jeu.demanderContre()
+    robot.jeu.presser('contre')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('contre')
-    expect(robot.jeu.combat.contre.lui).toBe(attaquant)
+    expect(robot.jeu.pouvoirs.combat.contre.lui).toBe(attaquant)
   })
 
   it('de trop loin, il va au-devant du coup, et à peine en l’air, il redescend le dévier', () => {
@@ -148,7 +149,7 @@ describe('le contre', () => {
       const { x, z } = seul(robot)
       robot.corps.placer(x, haut, z - 2 - recul, 0)
       if (haut > 0) robot.corps.quitterLeSol()
-      robot.jeu.demanderContre()
+      robot.jeu.presser('contre')
       robot.jusqua(() => noms(robot).includes('contre'), 0.5)
       expect(Math.hypot(seul(robot).x - robot.corps.x, seul(robot).z - robot.corps.z)).toBeLessThan(3)
     }
@@ -157,7 +158,7 @@ describe('le contre', () => {
   it.each(['rapide', 'arme'] as const)('frapper dans le jaune, %s, ne contre jamais', (attaque) => {
     const robot = face([[2]])
     attendre(robot, 0.2)
-    robot.jeu.demanderFrappe(attaque)
+    robot.jeu.presser(attaque === 'arme' ? 'arme' : 'frappe')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('coup')
   })
@@ -169,8 +170,8 @@ describe('le contre', () => {
       depuis += 1 / 120
       if (depuis < rythme) return
       depuis = 0
-      robot.jeu.demanderContre()
-      if (robot.jeu.combat.menace.attaquant === null) robot.jeu.demanderFrappe()
+      robot.jeu.presser('contre')
+      if (robot.jeu.adversaires.menace.attaquant === null) robot.jeu.presser('frappe')
     })
     const vus = noms(robot)
     expect(vus).toContain('menace')
@@ -180,8 +181,8 @@ describe('le contre', () => {
   it('réglé à zéro, il n’y a pas de contre', () => {
     const robot = face([[2], [-2]])
     attendre(robot, 0.2)
-    robot.reglages.combat.contre = 0
-    robot.jeu.demanderContre()
+    robot.jeu.pouvoirs.reglages.combat.contre = 0
+    robot.jeu.presser('contre')
     robot.pas()
     expect(robot.jeu.mouvement).toBe('garde')
   })

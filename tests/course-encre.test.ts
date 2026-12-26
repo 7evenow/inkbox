@@ -5,7 +5,7 @@ import { Robot, terrainVague } from './robots'
 /** Il court vers +z, Maj gardé. */
 function enEncre(robot: Robot): Robot {
   robot.jeu.diriger(0, 1)
-  robot.jeu.ordres.encreGardee = true
+  robot.jeu.pouvoirs.gardes.encre = true
   return robot
 }
 
@@ -15,12 +15,12 @@ describe('la course d’encre', () => {
   it('file bien plus vite, tant que Maj est gardé, puis revient à la course normale', () => {
     const robot = enEncre(new Robot())
     robot.jouer(0.5)
-    expect(robot.jeu.liquide).toBe(true)
-    expect(robot.corps.vitesse).toBeCloseTo(robot.reglages.pouvoirs.encre, 1)
-    robot.jeu.ordres.encreGardee = false
+    expect(robot.jeu.pouvoirs.liquide).toBe(true)
+    expect(robot.corps.vitesse).toBeCloseTo(robot.jeu.pouvoirs.reglages.pouvoirs.encre, 1)
+    robot.jeu.pouvoirs.gardes.encre = false
     robot.pas()
     robot.pas()
-    expect(robot.jeu.liquide).toBe(false)
+    expect(robot.jeu.pouvoirs.liquide).toBe(false)
     expect(robot.jeu.mouvement).toBe('course')
     expect(robot.corps.vitesse).toBeGreaterThan(20)
     robot.jouer(1.5)
@@ -53,7 +53,7 @@ describe('la course d’encre', () => {
     let sommet = 0
     robot.jusqua(() => {
       sommet = Math.max(sommet, corps.y)
-      expect(jeu.liquide).toBe(true)
+      expect(jeu.pouvoirs.liquide).toBe(true)
       expect(jeu.mouvement).not.toBe('hisser')
       return corps.auSol
     }, 4)
@@ -79,12 +79,12 @@ describe('la course d’encre', () => {
     expect(corps.z - z).toBeGreaterThan(60)
     // À l'opposé du mur, il redescend, et continue au sol sans choc ni roulade.
     jeu.diriger(-1, 0)
-    jeu.relever()
+    robot.relever()
     robot.jusqua(() => corps.auSol, 3)
     robot.jouer(0.1)
     expect(jeu.mouvement).toBe('course d’encre')
     expect(corps.vx).toBeLessThan(-15)
-    expect(jeu.relever().some(({ nom }) => nom === 'reception' || nom === 'roulade')).toBe(false)
+    expect(robot.relever().some(({ nom }) => nom === 'reception' || nom === 'roulade')).toBe(false)
   })
 
   it('passe d’un mur à l’autre dans un angle rentrant', () => {
@@ -105,9 +105,9 @@ describe('la course d’encre', () => {
       const robot = enEncre(new Robot(terrainVague(...immeuble([0, 0, 30], [20, 40, 30]))))
       const { corps, jeu } = robot
       robot.jusqua(() => jeu.mouvement === 'mur d’encre' && corps.y > 8, 4)
-      if (fin === 'espace') jeu.demanderSaut()
+      if (fin === 'espace') jeu.presser('saut')
       if (fin === 'ctrl') jeu.ordres.glisseGarde = true
-      if (fin === 'maj') jeu.ordres.encreGardee = false
+      if (fin === 'maj') jeu.pouvoirs.gardes.encre = false
       robot.jouer(0.12)
       expect(jeu.mouvement).not.toBe('mur d’encre')
       if (fin === 'espace') expect(corps.vz).toBeLessThan(-5)
@@ -132,11 +132,11 @@ describe('la course d’encre', () => {
     const robot = enEncre(new Robot())
     robot.jouer(0.6)
     const { z } = robot.corps
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.pas()
     robot.jusqua(() => {
-      expect(robot.jeu.liquide).toBe(true)
+      expect(robot.jeu.pouvoirs.liquide).toBe(true)
       return robot.corps.auSol
     }, 3)
     expect(robot.corps.z - z).toBeGreaterThan(14)

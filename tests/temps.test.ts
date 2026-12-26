@@ -12,8 +12,8 @@ function parcours(robot: Robot) {
     robot.jeu.ordres.glisseGarde = numero % 3 === 1
     if (numero > dernierSaut) {
       dernierSaut = numero
-      if (numero % 3 === 1) robot.jeu.demanderGlisse()
-      else robot.jeu.demanderSaut()
+      if (numero % 3 === 1) robot.jeu.presser('glisse')
+      else robot.jeu.presser('saut')
     }
   }
 }

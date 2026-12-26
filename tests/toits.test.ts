@@ -34,18 +34,18 @@ describe('de toit en toit', () => {
         for (let second = premier + 0.27; second < 2.1; second += 0.15) {
           const robot = new Robot(ville)
           const { corps, jeu } = robot
-          jeu.reglages.planer.duree = 0
+          jeu.pouvoirs.reglages.planer.duree = 0
           corps.placer(X, depart.haut, depart.a - 9, 0)
           jeu.diriger(0, 1)
           robot.jusqua(() => corps.z > depart.a - 0.1)
-          jeu.demanderSaut()
+          jeu.presser('saut')
           jeu.ordres.sautGarde = true
           robot.jouer(premier)
-          jeu.demanderDash()
+          jeu.presser('dash')
           robot.jouer(second - premier)
-          jeu.demanderDash()
-          jeu.relever()
-          robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'retour') || (corps.auSol && corps.y > arrivee.haut - 0.5))
+          jeu.presser('dash')
+          robot.relever()
+          robot.jusqua(() => robot.relever().some(({ nom }) => nom === 'retour') || (corps.auSol && corps.y > arrivee.haut - 0.5))
           expect(corps.y, `dashs à ${premier.toFixed(2)} et ${second.toFixed(2)} s`).toBe(depart.haut)
         }
       }
@@ -56,15 +56,15 @@ describe('de toit en toit', () => {
     const essai = (avecDash: boolean): Robot => {
       const robot = new Robot(salleEssai())
       const { corps, jeu } = robot
-      jeu.reglages.planer.duree = 0
+      jeu.pouvoirs.reglages.planer.duree = 0
       corps.placer(12, 0, AXE_SORTIE, Math.PI / 2)
-      jeu.encre.depenser(9)
+      jeu.pouvoirs.encre.depenser(9)
       jeu.diriger(1, 0)
       robot.jusqua(() => corps.x > 34.4)
-      jeu.demanderSaut()
+      jeu.presser('saut')
       jeu.ordres.sautGarde = true
       robot.jouer(0.5)
-      if (avecDash) jeu.demanderDash()
+      if (avecDash) jeu.presser('dash')
       robot.jusqua(() => corps.auSol || corps.y < -5)
       return robot
     }
@@ -76,13 +76,13 @@ describe('de toit en toit', () => {
     const robot = new Robot(salleEssai())
     const { corps, jeu } = robot
     corps.placer(X, DEUXIEME.haut, DEUXIEME.de + 3, 0)
-    jeu.encre.depenser(2)
+    jeu.pouvoirs.encre.depenser(2)
     jeu.diriger(0, 1)
-    jeu.relever()
-    robot.jusqua(() => jeu.relever().some(({ nom }) => nom === 'retour'))
+    robot.relever()
+    robot.jusqua(() => robot.relever().some(({ nom }) => nom === 'retour'))
     expect([corps.x, corps.y]).toEqual([X, DEUXIEME.haut])
     expect(corps.z).toBeLessThan(DEUXIEME.a)
-    expect(jeu.encre.gouttes).toBe(2)
+    expect(jeu.pouvoirs.encre.gouttes).toBe(2)
     // R le ramène toujours au départ.
     jeu.revenir()
     expect([corps.x, corps.y, corps.z]).toEqual([0, 0, -14])

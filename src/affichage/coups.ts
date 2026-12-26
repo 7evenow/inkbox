@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { NomDeCoup } from '../simulation/combat/coups'
-import type { Evenement } from '../simulation/jeu'
+import type { NomDeCoup } from '../persos/premier/simulation/combat/coups'
+import type { Evenement } from '../persos/premier/simulation/evenements'
 import { Ampleur } from './ampleur'
 import { Balafres } from './balafres'
 import type { Main } from './bras'

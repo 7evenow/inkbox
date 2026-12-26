@@ -33,12 +33,12 @@ describe('sauter', () => {
 
   it('accepte un appui juste avant de toucher le sol', () => {
     const robot = lance()
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => robot.corps.vy < 0)
     robot.jeu.ordres.sautGarde = false
     robot.jusqua(() => robot.corps.y < 0.9)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jusqua(() => robot.corps.auSol, 0.2)
     robot.jouer(0.02)
     expect(robot.jeu.mouvement).toBe('saut')
@@ -55,7 +55,7 @@ describe('sauter', () => {
     robot.jeu.diriger(0, 1)
     robot.jusqua(() => !robot.corps.auSol)
     robot.jouer(0.08)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jouer(0.05)
     expect(robot.corps.vy).toBeGreaterThan(5)
   })
@@ -68,7 +68,7 @@ describe('sauter', () => {
 
   it('corrige sa trajectoire en l’air', () => {
     const robot = lance()
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.1)
     robot.jeu.diriger(1, 0)
@@ -81,13 +81,13 @@ describe('le second saut', () => {
   /** Un robot au milieu de son premier saut. */
   function enLAir(): Robot {
     const robot = lance()
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.35)
-    robot.jeu.relever()
+    robot.relever()
     return robot
   }
-  const sauts = (robot: Robot) => robot.jeu.relever().filter(({ nom }) => nom === 'second saut').length
+  const sauts = (robot: Robot) => robot.relever().filter(({ nom }) => nom === 'second saut').length
 
   it('repart vers le haut, une seule fois par vol', () => {
     const robot = enLAir()
@@ -109,7 +109,7 @@ describe('le second saut', () => {
   it('un appui bref le fait monter en entier', () => {
     const robot = enLAir()
     const { y } = robot.corps
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jouer(0.05)
     expect(robot.jeu.mouvement).not.toBe('second saut')
     robot.jeu.ordres.sautGarde = false
@@ -153,10 +153,10 @@ describe('le second saut', () => {
     robot.pas()
     robot.jusqua(() => robot.corps.auSol)
     robot.jouer(0.5)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jouer(0.35)
-    robot.jeu.relever()
+    robot.relever()
     robot.presser()
     robot.pas()
     expect(sauts(robot)).toBe(1)
@@ -167,7 +167,7 @@ describe('le second saut', () => {
     robot.jusqua(() => robot.corps.vy < 0)
     robot.jeu.ordres.sautGarde = false
     robot.jusqua(() => robot.corps.y < 0.6)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jusqua(() => robot.corps.auSol, 0.2)
     robot.jouer(0.02)
     expect(robot.jeu.mouvement).toBe('saut')
@@ -190,7 +190,7 @@ describe('le second saut', () => {
     robot.jeu.ordres.sautGarde = true
     let sommet = 0
     robot.jouer(12, (temps) => {
-      if (Math.round(temps * 120) % 25 === 0) robot.jeu.demanderSaut()
+      if (Math.round(temps * 120) % 25 === 0) robot.jeu.presser('saut')
       sommet = Math.max(sommet, robot.corps.y)
     })
     expect(sommet).toBeLessThan(14)
@@ -200,9 +200,9 @@ describe('le second saut', () => {
     const robot = new Robot()
     robot.reglages.saut.enLAir = 0
     robot.jeu.revenir()
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jouer(0.35)
-    robot.jeu.relever()
+    robot.relever()
     robot.presser()
     robot.pas()
     expect(sauts(robot)).toBe(0)

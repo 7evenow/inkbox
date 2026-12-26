@@ -63,8 +63,8 @@ describe('la caméra', () => {
         tourne += (voulu - tourne) * 0.12
         camera.regarder(tourne * IMAGE, 0)
         jeu.diriger(Math.sin(camera.lacet), Math.cos(camera.lacet))
-        if (tirage() < 0.03) jeu.demanderSaut()
-        if (tirage() < 0.02) jeu.demanderGlisse()
+        if (tirage() < 0.03) jeu.presser('saut')
+        if (tirage() < 0.02) jeu.presser('glisse')
         jeu.ordres.sautGarde = true
         jeu.ordres.glisseGarde = i % 100 < 40
         robot.image()
@@ -108,7 +108,7 @@ describe('la caméra', () => {
       robot.corps.placer(0.3, 0, 0, 0)
       robot.corps.vz = 11
       robot.jeu.diriger(0.2, 1)
-      robot.jeu.demanderSaut()
+      robot.jeu.presser('saut')
       robot.jeu.ordres.sautGarde = true
       robot.camera.lacet = (-degres / 180) * Math.PI
       for (let i = 0; i < 60; i++) robot.image()
@@ -130,7 +130,7 @@ describe('la caméra', () => {
     for (let i = 0; i < 400; i++) {
       camera.regarder(0, -1)
       // Un saut, puis un second en l'air : il retombe de plus de trois mètres.
-      if (i % 80 === 0 || i % 80 === 25) jeu.demanderSaut()
+      if (i % 80 === 0 || i % 80 === 25) jeu.presser('saut')
       robot.image()
       plusBas = Math.min(plusBas, camera.oeil.position.y)
     }
@@ -142,7 +142,7 @@ describe('la caméra', () => {
     robot.jeu.diriger(0, 1)
     robot.corps.vz = 9
     robot.jusqua(() => robot.corps.z > 2.6)
-    robot.jeu.demanderSaut()
+    robot.jeu.presser('saut')
     robot.jeu.ordres.sautGarde = true
     robot.jusqua(() => robot.jeu.mouvement === 'barre')
     for (let i = 0; i < 60 * 3; i++) robot.image()
@@ -160,7 +160,7 @@ describe('la caméra', () => {
     corps.vz = 8
     jeu.diriger(0, 1)
     jeu.regarder(0, 0.55)
-    jeu.demanderFouet()
+    jeu.presser('fouet')
     robot.jusqua(() => jeu.mouvement === 'catapulte', 2)
     const suivre = (jusque: () => boolean) => {
       const vues: { loin: number; champ: number }[] = []
@@ -170,8 +170,8 @@ describe('la caméra', () => {
       }
       return vues
     }
-    suivre(() => jeu.fouet.reste < 0.2)
-    jeu.demanderSaut()
+    suivre(() => jeu.pouvoirs.fouet.reste < 0.2)
+    jeu.presser('saut')
     const avant = suivre(() => jeu.mouvement === 'fusée').at(-1)!
     const pendant = suivre(() => jeu.mouvement !== 'fusée' || jeu.depuisDebut > 0.6)
     expect(Math.max(...pendant.map(({ loin }) => loin))).toBeGreaterThan(avant.loin + 0.5)
@@ -186,11 +186,11 @@ describe('la caméra', () => {
     const decales = [terrainVague(), terrainVague(mur)].map((ville) => {
       const robot = new RobotFilme({ ...ville, mannequins })
       const { camera, vue, jeu } = robot
-      Object.assign(robot.reglages.combat, { attaque: 0, parade: 0 })
+      Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
       let decale = 0
       for (let i = 0; i < 60 * 5; i++) {
-        jeu.ordres.frappeGardee = i < 24
-        if (i === 0 || (i < 100 && !robot.corps.auSol)) jeu.demanderFrappe()
+        jeu.pouvoirs.gardes.frappe = i < 24
+        if (i === 0 || (i < 100 && !robot.corps.auSol)) jeu.presser('frappe')
         robot.image()
         const { x, z } = camera.oeil.position
         decale = Math.max(decale, Math.abs(Math.atan2(x - vue.x, vue.z - z)))
@@ -212,8 +212,8 @@ describe('la caméra', () => {
     for (let i = 0; i < 60 * 8; i++) {
       const angle = Math.sin(i / 50) * 1.5
       robot.jeu.diriger(Math.sin(angle), Math.cos(angle))
-      if (i % 90 === 60) robot.jeu.demanderSaut()
-      if (i % 90 === 0) robot.jeu.demanderGlisse()
+      if (i % 90 === 60) robot.jeu.presser('saut')
+      if (i % 90 === 0) robot.jeu.presser('glisse')
       robot.image()
       const nouvelle = position.clone().sub(avant).divideScalar(IMAGE)
       expect(nouvelle.distanceTo(vitesse), `image ${i}`).toBeLessThan(2)

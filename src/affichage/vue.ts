@@ -1,21 +1,22 @@
 import { angleCourt, melanger } from '../commun/maths'
+import { chercherQuelquUn } from '../persos/premier/simulation/combat/attraper'
+import { type Contre, sansContre } from '../persos/premier/simulation/combat/contre'
+import { DEJA_ARME, type NomDeCharge, type NomDeCoup } from '../persos/premier/simulation/combat/coups'
+import { type Esquive, sansEsquive } from '../persos/premier/simulation/combat/esquive'
+import type { Flaque, Jet } from '../persos/premier/simulation/combat/flaque'
+import type { Forme } from '../persos/premier/simulation/combat/formes'
+import { type Garde, sansGarde } from '../persos/premier/simulation/combat/garde'
+import type { Onde } from '../persos/premier/simulation/combat/ondes'
+import type { Jeu } from '../persos/premier/simulation/jeu'
+import { chercherUnBord } from '../persos/premier/simulation/pouvoirs/bord'
+import { sansTrait, type Trait } from '../persos/premier/simulation/pouvoirs/dash'
+import { type Fouet, sansFouet } from '../persos/premier/simulation/pouvoirs/fouet'
+import { vaCasser } from '../persos/premier/simulation/pouvoirs/jambes'
+import { type Rail, sansRail } from '../persos/premier/simulation/pouvoirs/rail'
+import type { Reaction, Vol } from '../simulation/adversaires/effets'
+import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/adversaires/mannequin'
 import { PAS } from '../simulation/horloge'
-import { chercherQuelquUn } from '../simulation/combat/attraper'
-import { DEJA_ARME, type NomDeCharge, type NomDeCoup, type Reaction, type Vol } from '../simulation/combat/coups'
-import { type Contre, sansContre } from '../simulation/combat/contre'
-import { type Garde, sansGarde } from '../simulation/combat/garde'
-import { type Esquive, sansEsquive } from '../simulation/combat/esquive'
-import type { Forme } from '../simulation/combat/formes'
-import { type EtatDeMannequin, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/combat/mannequin'
-import type { Flaque, Jet } from '../simulation/combat/flaque'
-import type { Onde } from '../simulation/combat/ondes'
-import type { Jeu } from '../simulation/jeu'
-import { vaCasser } from '../simulation/mouvements/jambes'
 import { vaRouler } from '../simulation/mouvements/roulade'
-import { sansTrait, type Trait } from '../simulation/pouvoirs/dash'
-import { chercherUnBord } from '../simulation/pouvoirs/bord'
-import { type Fouet, sansFouet } from '../simulation/pouvoirs/fouet'
-import { type Rail, sansRail } from '../simulation/pouvoirs/rail'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -199,10 +200,10 @@ export class Vue {
   private avantPlaceDEsquive = 1
   private avantContre: Readonly<Contre> = this.contre
   private avantPlaceDuContre = 1
-  private avantFrappe: Jeu['combat']['frappe'] | null = null
+  private avantFrappe: Jeu['pouvoirs']['combat']['frappe'] | null = null
 
   /** À appeler avant chaque pas de calcul. */
-  retenir({ corps, trajet, trait, combat }: Jeu): void {
+  retenir({ corps, trajet, adversaires, pouvoirs: { trait, combat } }: Jeu): void {
     this.avantX = corps.x
     this.avantY = corps.y + corps.retard
     this.avantZ = corps.z
@@ -213,7 +214,7 @@ export class Vue {
     this.avantFait = trajet.fait
     this.avantTrait = trait
     this.avantFaitDuTrait = trait.fait
-    this.avantMannequins = combat.mannequins.map(({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }))
+    this.avantMannequins = adversaires.mannequins.map(({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }) => ({ x, y, z, cap, penche, roulis, etire, jambes, placeDuGeste, depuis }))
     this.avantScene = combat.finisher.duo?.temps ?? 0
     this.avantEsquive = combat.esquive
     this.avantPlaceDEsquive = combat.esquive.place
@@ -239,15 +240,15 @@ export class Vue {
     this.demande = Math.atan2(ordres.x, ordres.z)
     this.mouvement = jeu.mouvement
     this.surUnMur = ['course murale', 'grimpe', 'mur d’encre'].includes(jeu.mouvement)
-    this.liquide = jeu.liquide
+    this.liquide = jeu.pouvoirs.liquide
     const manque = (1 - part) * PAS
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
-    this.trait = jeu.trait
-    this.faitDuTrait = melanger(jeu.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.trait.fait, part)
-    this.fouet = jeu.fouet
-    this.rail = jeu.rail
+    this.trait = jeu.pouvoirs.trait
+    this.faitDuTrait = melanger(jeu.pouvoirs.trait === this.avantTrait ? this.avantFaitDuTrait : 0, jeu.pouvoirs.trait.fait, part)
+    this.fouet = jeu.pouvoirs.fouet
+    this.rail = jeu.pouvoirs.rail
     this.vise = ['fouet', 'catapulte', 'attraper', 'lasso', 'écrasement'].includes(jeu.mouvement) ? null : this.viser(jeu)
     this.suivreLeCombat(jeu, part)
     this.trajet = jeu.trajet
@@ -263,11 +264,11 @@ export class Vue {
 
   private viser(jeu: Jeu): { x: number; y: number; z: number } | null {
     const quelquUn = chercherQuelquUn(jeu)
-    this.reforme = quelquUn ? 1 : jeu.fouetReforme
+    this.reforme = quelquUn ? 1 : jeu.pouvoirs.fouetReforme
     return quelquUn ? { x: quelquUn.x, y: quelquUn.y + POITRINE, z: quelquUn.z } : chercherUnBord(jeu)
   }
 
-  private suivreLeCombat({ combat: { mannequins, frappe, prise, esquive, contre, garde, menace, formes, ondes, flaque, finisher: { duo } }, corps, reglages, intouchable }: Jeu, part: number): void {
+  private suivreLeCombat({ corps, intouchable, adversaires: { mannequins, menace }, pouvoirs: { combat: { frappe, prise, esquive, contre, garde, formes, ondes, flaque, finisher: { duo } }, reglages } }: Jeu, part: number): void {
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, part))
     this.prise = prise && this.mannequins[mannequins.indexOf(prise.cible)]!
     this.esquive = esquive

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { palier } from '../commun/maths'
-import { PARFAITE, TRAVERSE } from '../simulation/combat/esquive'
+import { PARFAITE, TRAVERSE } from '../persos/premier/simulation/combat/esquive'
 import type { Gouttes } from './gouttes'
 import { type Perso, uniformesFondu } from './perso'
 import type { Rendu } from './rendu'

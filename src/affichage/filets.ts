@@ -1,5 +1,5 @@
 import { hasard, melanger, palier } from '../commun/maths'
-import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
+import { avanceA, hauteurA, type Trait } from '../persos/premier/simulation/pouvoirs/dash'
 import type { Matiere } from '../ville/elements'
 import { FormeVive } from './forme-vive'
 import type { Rendu } from './rendu'

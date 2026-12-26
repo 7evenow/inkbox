@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { approcher, lisser, melanger, palier } from '../commun/maths'
-import type { Reglages } from '../reglages'
-import type { Evenement } from '../simulation/jeu'
+import type { Evenement } from '../persos/premier/simulation/evenements'
+import type { ReglagesDuPremier } from '../persos/premier/reglages'
 import { Eclat } from './eclat'
 import type { Gouttes } from './gouttes'
 import { peindreEnLiquide, uniformesLiquides } from './masse'
@@ -104,7 +104,7 @@ export class JambesDEncre {
   }
 
   /** À appeler avant de choisir sa pose. */
-  avancer(vue: Vue, { chute }: Reglages, dt: number): void {
+  avancer(vue: Vue, { chute }: ReglagesDuPremier, dt: number): void {
     const { uJambes, uSol } = uniformesFondu
     const brisees = vue.mouvement === 'jambes brisées'
     this.age += dt

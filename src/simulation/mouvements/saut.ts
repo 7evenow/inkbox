@@ -10,6 +10,7 @@ const ALLURE_MIN = 0.9
 /** Espace en courant : un saut, plus haut s'il reste appuyé. Dès la réception, un bond plus rapide. */
 export const saut: Mouvement = {
   nom: 'saut',
+  vol: true,
 
   // À l'arrêt, le saut chargé s'en occupe.
   peutCommencer: (jeu) => peutSauter(jeu) && !surPlace(jeu),

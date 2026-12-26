@@ -1,7 +1,7 @@
 import { approcher, melanger, palier } from '../commun/maths'
-import type { Reglages } from '../reglages'
-import type { Evenement } from '../simulation/jeu'
-import { avanceA, hauteurA, type Trait } from '../simulation/pouvoirs/dash'
+import type { Evenement } from '../persos/premier/simulation/evenements'
+import { avanceA, hauteurA, type Trait } from '../persos/premier/simulation/pouvoirs/dash'
+import type { ReglagesDuPremier } from '../persos/premier/reglages'
 import type { Solide, Terrain } from '../simulation/terrain'
 import { Filets } from './filets'
 import type { Gouttes } from './gouttes'
@@ -51,7 +51,7 @@ export class EffetDuDash {
   }
 
   /** À appeler après avoir placé le perso : pendant qu'il disparaît, il reste là où il était. */
-  avancer(vue: Vue, reglages: Reglages, dt: number): void {
+  avancer(vue: Vue, reglages: ReglagesDuPremier, dt: number): void {
     const { trait } = vue
     this.depuis += dt
     this.apres += dt
@@ -69,7 +69,7 @@ export class EffetDuDash {
     uniformesFondu.uNoirceur.value = this.enCours ? palier(0, FONDU / 2, this.depuis) : 1 - palier(ENCORE_NOIR, EN_COULEURS, this.apres)
 
     this.filets.avancer(this.enCours ? fait : trait.longueur, dt)
-    this.mots.avancer(reglages.dessin.mots, dt)
+    this.mots.avancer(reglages.effets.mots, dt)
   }
 
   private partir({ trait }: Vue, regard: Regard): void {
