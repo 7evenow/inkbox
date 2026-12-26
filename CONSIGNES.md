@@ -202,4 +202,4 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
 8. **Des événements dans la ville** (choisis par Théo le 26 décembre à 19 h 39 : « Braquages, courses-poursuites, bandes qui tiennent un coin de rue : tu te balades et il se passe toujours quelque chose »). Partie par partie :
    - Le braquage d'une boutique : fait, à juger par lui.
    - La course-poursuite en voiture : faite, à juger par lui.
-   - Les bandes qui tiennent un coin de rue : à faire.
+   - Les bandes qui tiennent un coin de rue : six coins à libérer, faits, à juger par lui. Le nombre libéré n'est pas gardé quand on recharge la page : à lui demander.

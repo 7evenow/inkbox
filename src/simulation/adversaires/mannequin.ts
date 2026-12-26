@@ -229,7 +229,7 @@ export class Mannequin {
   depuisHumeur = 0
   allure: { x: number; z: number } | null = null
 
-  constructor(readonly depart: SaPlace) {
+  constructor(public depart: SaPlace) {
     this.revenir()
   }
 
@@ -378,6 +378,12 @@ export class Mannequin {
     this.revenir()
     Object.assign(this, { x, y, z, cap })
     this.passer('garde')
+  }
+
+  /** Sa place est là, désormais. `cap` en radians. */
+  demenager(x: number, y: number, z: number, cap: number): void {
+    this.depart = { ...this.depart, x, y, z, cap: (cap * 180) / Math.PI }
+    this.arriver(x, y, z, cap)
   }
 
   /** Il se forme là, tourné vers `proie`. Pour ceux qui ne sont nulle part. */

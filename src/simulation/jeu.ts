@@ -273,7 +273,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.vie.revenir()
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
-    this.rue?.hasards.oublier()
+    this.rue?.oublier()
     this.poser(ou)
   }
 
@@ -291,7 +291,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     // Ce que l'autre vient de signaler ne veut rien dire pour lui.
     this.evenements = this.evenements.filter(deLaBase)
     this.adversaires.revenir()
-    this.rue?.hasards.oublier()
+    this.rue?.oublier()
     this.lesSiens = pouvoirs
     this.vie.revenir()
     pouvoirs.revenir(this)

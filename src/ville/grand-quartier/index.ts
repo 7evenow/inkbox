@@ -1,5 +1,5 @@
 import { hasard } from '../../commun/maths'
-import { bandes } from './bandes'
+import { bandes, coins, equipesDesCoins } from './bandes'
 import type { Element, Lampe, Mannequin, Reprise, Rues } from '../elements'
 import { boite, cloture, type Partie } from '../formes'
 import { assembler, enseigne, type Facade, lampadaire, type Morceau, morceau } from '../rue'
@@ -112,7 +112,7 @@ export function grandQuartier(): Partie & { lampes: Lampe[]; reprises: Reprise[]
   return {
     ...ville,
     reprises: reprises(),
-    mannequins: [...bandes(), ...AGRESSEURS, ...BRAQUEURS],
-    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8), commerces: COMMERCES },
+    mannequins: [...bandes(), ...AGRESSEURS, ...BRAQUEURS, ...equipesDesCoins()],
+    rues: { zone: NUIT, haut: TROTTOIR, ...RESEAU, feux: FEUX, ampoules: AMPOULES, voitures: VOITURES, passants: PASSANTS, perches: BORDS_DE_TOIT.filter(() => tirage() < 0.8), commerces: COMMERCES, coins: coins() },
   }
 }

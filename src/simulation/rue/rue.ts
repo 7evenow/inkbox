@@ -5,6 +5,7 @@ import type { Terrain } from '../terrain'
 import { Agression } from './agression'
 import { Braquage } from './braquage'
 import { ChatPerdu } from './chat'
+import { Coins } from './coins'
 import { Feux } from './feux'
 import { Hasards } from './hasards'
 import { Poursuite } from './poursuite'
@@ -27,6 +28,8 @@ export class Rue {
   readonly poursuite: Poursuite
   readonly vol: Vol
   readonly chat: ChatPerdu
+  /** Ceux que la bande tient. */
+  readonly coins: Coins
   /** Ce qui arrive au hasard, un incident à la fois. */
   readonly hasards: Hasards
   /** Il est là : tout s'anime. */
@@ -45,7 +48,14 @@ export class Rue {
     this.poursuite = new Poursuite(this.voitures)
     this.vol = new Vol(this.plan)
     this.chat = new ChatPerdu(lieu)
+    this.coins = new Coins(lieu.coins)
     this.hasards = new Hasards([this.braquage, this.poursuite, this.agression, this.vol, this.chat])
+  }
+
+  /** Tout le monde rentre chez soi. */
+  oublier(): void {
+    this.hasards.oublier()
+    this.coins.oublier()
   }
 
   avancer(jeu: Jeu, dt: number): void {
@@ -60,8 +70,9 @@ export class Rue {
     for (const feux of this.feux) feux.avancer(dt)
     this.hasards.avancer(jeu, this.passants, dt)
     this.braquage.suivre(jeu, dt)
+    this.coins.avancer(jeu, dt)
     const { enCours } = this.hasards
-    this.passants.avancer(corps, this, enCours?.danger && enCours.victime ? [enCours.victime] : [], dt)
+    this.passants.avancer(corps, this, [...(enCours?.danger && enCours.victime ? [enCours.victime] : []), ...this.coins.dangers], dt)
     if (jeu.vientDeSeRecevoir) this.voitures.enfoncer(corps, jeu.choc)
     for (const { x, z } of this.voitures.avancer(corps, [...(this.vol.present ? surSaRoute(this.vol.voleur) : []), ...this.passants.tous.flatMap(surSaRoute), ...jeu.adversaires.mannequins.filter(({ depart, etat }) => depart.surgit && etat !== 'défait')], this.feux, dt)) jeu.signaler({ nom: 'klaxon', x, z })
     this.terrain.mobiles = this.voitures.solides

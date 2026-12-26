@@ -132,8 +132,37 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce) {
   visibility: hidden;
+}
+
+/* Une bonne nouvelle, la même pour tous les persos. */
+#annonce {
+  position: absolute;
+  top: 15%;
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 10px 30px;
+  border: 3px solid var(--encre);
+  background: var(--papier);
+  color: var(--encre);
+  text-align: center;
+  transform: translateX(-50%) skewX(-10deg);
+  opacity: 0;
+  translate: 0 -14px;
+  transition: opacity 0.25s, translate 0.25s;
+  pointer-events: none;
+}
+
+#annonce.visible {
+  opacity: 1;
+  translate: 0;
+}
+
+#annonce > b {
+  font: 400 1.25rem/1.2 var(--titre);
 }
 
 /* Sa vie, la même barre pour tous les persos. */
