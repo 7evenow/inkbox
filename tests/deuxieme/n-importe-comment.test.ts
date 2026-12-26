@@ -28,7 +28,7 @@ it('résiste à des robots qui font tout exploser n’importe comment, et chacun
       vus.add(jeu.mouvement)
       const { x, y, z, vx, vy, vz, vitesse } = corps
       expect([x, y, z, vx, vy, vz].every(Number.isFinite)).toBe(true)
-      expect(Math.hypot(vitesse, vy)).toBeLessThan(60)
+      expect(Math.hypot(vitesse, vy)).toBeLessThan(75)
       bloque = vitesse < 0.3 && Math.abs(vy) < 0.3 && jeu.ordres.force > 0 && jeu.mouvement === 'course' ? bloque + 1 : 0
       expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
     })

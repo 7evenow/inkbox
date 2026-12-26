@@ -6,8 +6,10 @@ import { Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuDeuxieme } from '../reglages'
 import { chercherUnBord } from './bord'
 import { charge, chargeMurale } from './charge'
+import type { Bord } from './bord'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
+import type { GenreDExplosion } from './evenements'
 import type { Jeu } from './jeu'
 import { propulsion } from './propulsion'
 import { arc, rebond } from './rebond'
@@ -21,6 +23,18 @@ const PRESQUE_PRETE = 0.2
 
 /** Passer un obstacle en courant ne lui fait pas perdre la force de son saut : elle reprend de l'autre côté. */
 const OBSTACLES = ['franchir', 'saut de chat', 'monter']
+
+/** Tant qu'une explosion la frappe, elle ne bouge presque pas, en m/s. */
+const FRAPPEE = 1.5
+
+/** Une explosion la tient un instant avant de la jeter : le temps qui reste, sur combien, et la vitesse qui l'attend. */
+export interface Frappe {
+  reste: number
+  readonly duree: number
+  readonly angle: number
+  readonly vite: number
+  readonly haut: number
+}
 
 /** Tout ce qu'elle a de plus que la base : ses explosions, et ce qu'elles lui font faire. */
 export class Deuxieme extends Pouvoirs {
@@ -37,8 +51,11 @@ export class Deuxieme extends Pouvoirs {
   boosts = 0
   /** Son vol vers un bord. Null : rien ne l'y emmène. */
   elan: Elan | null = null
-  /** Temps depuis qu'une explosion l'a posée sur un bord. */
+  /** Temps depuis qu'une explosion l'a posée sur un bord, et lequel. */
   depuisLeBord = Infinity
+  bordTouche: Bord | null = null
+  /** Une explosion la frappe, et va la jeter. Null : aucune. */
+  frappe: Frappe | null = null
   /** Temps pendant lequel un appui sur la propulsion compte encore, et celui passé depuis la dernière. */
   propulsionDemandee = 0
   depuisPropulsion = Infinity
@@ -135,8 +152,8 @@ export class Deuxieme extends Pouvoirs {
     return !terrain.mur(corps.x, corps.z, RAYON * 0.8, corps.y + MARCHE_EN_LAIR, corps.y + corps.debout)
   }
 
-  /** Une grande explosion dans son dos la lance dans cette direction, à ces vitesses vers l'avant et vers le haut. */
-  exploser(jeu: Jeu, angle: number, vite: number, haut: number): void {
+  /** Une grande explosion la frappe. Elle l'encaisse, puis part dans cette direction, à ces vitesses vers l'avant et vers le haut : voir `subir`. */
+  exploser(jeu: Jeu, angle: number, vite: number, haut: number, genre: GenreDExplosion = 'propulsion'): void {
     const { corps } = jeu
     const tour = corps.vitesse > 2 ? angleCourt(angle - corps.direction) : 0
     this.propulsionDemandee = 0
@@ -147,17 +164,31 @@ export class Deuxieme extends Pouvoirs {
     jeu.verrou = 0
     corps.quitterLeSol()
     corps.cap = angle
-    corps.filer(angle, vite)
-    corps.vy = haut
+    const { frappe: duree } = this.reglages.propulsion
+    corps.filer(angle, FRAPPEE)
+    corps.vy = 0
+    this.frappe = { reste: duree, duree, angle, vite, haut }
     const force = Math.hypot(vite, haut)
-    jeu.signaler({ nom: 'explosion', genre: 'propulsion', dx: (Math.sin(angle) * vite) / force, dy: haut / force, dz: (Math.cos(angle) * vite) / force, main: 0, force: 1, tour })
+    jeu.signaler({ nom: 'explosion', genre, dx: (Math.sin(angle) * vite) / force, dy: haut / force, dz: (Math.cos(angle) * vite) / force, main: 0, force: 1, tour })
+  }
+
+  /** Vrai tant que l'explosion la tient. Puis elle la jette. */
+  subir({ corps }: Jeu, dt: number): boolean {
+    const { frappe } = this
+    if (!frappe) return false
+    frappe.reste -= dt
+    if (frappe.reste > 0) return true
+    this.frappe = null
+    corps.filer(frappe.angle, frappe.vite)
+    corps.vy = frappe.haut
+    return false
   }
 
   // Ce qui lui arrive.
 
   override poser(): void {
     this.boosts = this.reglages.propulsion.nombre
-    this.elan = null
+    this.elan = this.frappe = this.bordTouche = null
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
     this.depuisPropulsion = this.depuisLeBord = this.depuisBouffee = Infinity

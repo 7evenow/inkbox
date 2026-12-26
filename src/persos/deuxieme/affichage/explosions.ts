@@ -16,6 +16,8 @@ const COULEUR = [1, 0.56, 0.16] as const
 const VACILLE = 12
 /** Lancée, elle laisse derrière elle un chapelet de petites explosions ce temps-là, en secondes, une tous les tant, en mètres. */
 const [TRAINE, TRAINE_DE_FUSEE, ESPACE] = [0.22, 0.5, 1]
+/** Autant de traits filent autour d'elle quand elle est jetée, puis un tous les tant tant qu'elle dépasse cette vitesse, en mètres et en m/s. Ils naissent loin devant elle, en mètres. */
+const [TRAITS, UN_TOUS_LES, TRES_VITE, DEVANT] = [12, 0.9, 27, 9]
 /** Entre deux grands coups, ses paumes crépitent à cette cadence, en secondes. */
 const CREPITE = 0.06
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
@@ -37,6 +39,8 @@ export class Explosions {
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private traine = 0
+  private tenue = false
+  private avantUnTrait = 0
   private force = 1
   private prochaine = 0
   private main = 1
@@ -60,7 +64,8 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (evenement.genre === 'propulsion') camera.secouer(0.5)
+    if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
+    else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
     else if (evenement.genre === 'départ' || evenement.genre === 'appui') camera.secouer(0.35)
   }
@@ -72,6 +77,10 @@ export class Explosions {
     this.eclats.avancer(dt)
     for (const explosion of this.attente) this.eclater(explosion, vue)
     this.attente.length = 0
+    // L'explosion vient de la lâcher : c'est là qu'elle part.
+    if (this.tenue && vue.frappe === null) this.filer(vue, TRAITS, 0)
+    this.tenue = vue.frappe !== null
+    this.defiler(vue, dt)
     this.trainer(vue, dt)
     this.crepiter(vue, dt)
     this.eclairer(vue, dt)
@@ -81,8 +90,13 @@ export class Explosions {
     SOUFFLE.set(-explosion.dx, -explosion.dy, -explosion.dz)
     switch (explosion.genre) {
       case 'propulsion':
+      case 'relance':
         this.grande(vue, 1)
         this.lancerLaTraine(TRAINE, 1)
+        break
+      case 'rebond':
+        this.sousLesMains(vue)
+        this.lancerLaTraine(TRAINE * 1.4, 1.1)
         break
       case 'départ':
         this.grande(vue, 0.7)
@@ -113,20 +127,58 @@ export class Explosions {
     COTE.set(SOUFFLE.z, 0, -SOUFFLE.x)
     if (COTE.lengthSq() < 0.01) COTE.set(Math.cos(vue.cap), 0, -Math.sin(vue.cap))
     COTE.normalize()
-    eclats.naitre('éclat', OU, SOUFFLE, 0.26, 1.5 * taille)
-    eclats.naitre('cercle', OU, SOUFFLE, 0.24, 2 * taille)
+    eclats.naitre('éclat', OU, SOUFFLE, 0.3, 2.1 * taille)
+    eclats.naitre('cercle', OU, SOUFFLE, 0.26, 2.8 * taille)
     for (let i = 0; i < 6; i++) {
       this.autour((i / 6) * Math.PI * 2 + this.entre(-0.4, 0.4))
-      LA.copy(OU).addScaledVector(VERS, this.entre(0.55, 1.1) * taille).addScaledVector(SOUFFLE, this.entre(0, 1.1) * taille)
-      eclats.naitre('éclat', LA, SOUFFLE, this.entre(0.18, 0.26), this.entre(0.5, 0.85) * taille, { retard: 0.03 + i * 0.022 })
+      LA.copy(OU).addScaledVector(VERS, this.entre(0.8, 1.6) * taille).addScaledVector(SOUFFLE, this.entre(0, 1.4) * taille)
+      eclats.naitre('éclat', LA, SOUFFLE, this.entre(0.18, 0.28), this.entre(0.6, 1.1) * taille, { retard: 0.03 + i * 0.022 })
     }
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 18; i++) {
       this.autour(this.entre(0, Math.PI * 2))
-      VERS.multiplyScalar(this.entre(0.2, 1.1)).add(SOUFFLE).normalize().multiplyScalar(this.entre(1.8, 4.6) * taille)
+      VERS.multiplyScalar(this.entre(0.2, 1.1)).add(SOUFFLE).normalize().multiplyScalar(this.entre(2.2, 6) * taille)
       eclats.naitre('rayon', OU, VERS, this.entre(0.2, 0.36), this.entre(0.035, 0.08) * taille)
     }
     this.etinceler(OU, 9, 15 * taille, 0.45)
     this.luire(OU, 11 * taille, 1.15, 0.36)
+  }
+
+  /** Elle a les deux mains sur le bord : tout part de là, au ras du toit, et un peu derrière elle. */
+  private sousLesMains(vue: VueDuDeuxieme): void {
+    const { eclats } = this
+    this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+    HAUT.set(0, 1, 0)
+    eclats.naitre('éclat', LA.copy(OU).addScaledVector(SOUFFLE, 0.35), SOUFFLE, 0.3, 2)
+    eclats.naitre('cercle', OU, HAUT, 0.32, 3.4)
+    eclats.naitre('cercle', OU, HAUT, 0.26, 2, { retard: 0.06 })
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + this.entre(-0.3, 0.3)
+      const loin = this.entre(0.9, 1.6)
+      LA.set(OU.x + Math.sin(angle) * loin, OU.y + this.entre(0.05, 0.35), OU.z + Math.cos(angle) * loin)
+      eclats.naitre('éclat', LA, HAUT, this.entre(0.18, 0.28), this.entre(0.5, 0.9), { retard: 0.03 + this.entre(0, 0.06) })
+    }
+    for (let i = 0; i < 18; i++) {
+      const angle = this.entre(0, Math.PI * 2)
+      VERS.set(Math.sin(angle), this.entre(0.02, 0.5), Math.cos(angle)).addScaledVector(SOUFFLE, 0.7).normalize().multiplyScalar(this.entre(2.2, 5))
+      eclats.naitre('rayon', OU, VERS, this.entre(0.22, 0.38), this.entre(0.04, 0.085))
+    }
+    this.etinceler(OU, 12, 16, 0.55)
+    this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.3, 0.42)
+  }
+
+  /** Une main claque en plein vol, au milieu d'une figure. */
+  claquer(vue: VueDuDeuxieme, main: number): void {
+    const { eclats } = this
+    ELAN.set(vue.vx, vue.vy, vue.vz)
+    SOUFFLE.copy(ELAN).multiplyScalar(-1).normalize()
+    ELAN.multiplyScalar(0.55)
+    const suivi = { elan: ELAN }
+    this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, 0.2)
+    eclats.naitre('éclat', OU, SOUFFLE, 0.24, 1.05, suivi)
+    eclats.naitre('cercle', OU, SOUFFLE, 0.2, 1.1, suivi)
+    for (let i = 0; i < 7; i++) eclats.naitre('rayon', OU, this.lancer(this.entre(1.4, 3), 0.7), this.entre(0.16, 0.26), this.entre(0.03, 0.055), suivi)
+    this.etinceler(OU, 5, 12, 0.4)
+    this.luire(OU, 7, 0.9, 0.26)
   }
 
   /** Sous ses pieds : tout le sol claque en couronne, et des rayons partent de tous les côtés. */
@@ -180,6 +232,31 @@ export class Explosions {
     eclats.naitre('éclat', OU, SOUFFLE, 0.16, 0.42, suivi)
     for (let i = 0; i < 3; i++) eclats.naitre('rayon', OU, this.lancer(this.entre(0.9, 1.7), 0.3), this.entre(0.12, 0.18), this.entre(0.02, 0.035), suivi)
     this.etinceler(OU, 1, 9, 0.3)
+  }
+
+  /** Elle est jetée : des traits restent en l'air tout autour de sa route, et filent de chaque côté de l'image. */
+  private filer(vue: VueDuDeuxieme, nombre: number, devant: number): void {
+    ELAN.set(vue.vx, vue.vy, vue.vz)
+    const vite = ELAN.length()
+    if (vite < 1) return
+    SOUFFLE.copy(ELAN).divideScalar(-vite)
+    COTE.set(SOUFFLE.z, 0, -SOUFFLE.x).normalize()
+    for (let i = 0; i < nombre; i++) {
+      this.autour(nombre > 1 ? (i / nombre) * Math.PI * 2 + this.entre(-0.25, 0.25) : this.entre(0, Math.PI * 2))
+      OU.set(vue.x, vue.y + 1.1, vue.z).addScaledVector(VERS, this.entre(1.8, 4.6)).addScaledVector(SOUFFLE, -devant - this.entre(0, 7))
+      this.eclats.naitre('rayon', OU, LA.copy(SOUFFLE).multiplyScalar(this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.022, 0.045))
+    }
+  }
+
+  /** Tant qu'elle va très vite, d'autres traits viennent à sa rencontre. */
+  private defiler(vue: VueDuDeuxieme, dt: number): void {
+    const vite = Math.hypot(vue.vx, vue.vy, vue.vz)
+    if (vue.frappe !== null || vite < TRES_VITE) return
+    this.avantUnTrait -= vite * dt
+    while (this.avantUnTrait <= 0) {
+      this.avantUnTrait += UN_TOUS_LES
+      this.filer(vue, 1, DEVANT)
+    }
   }
 
   private lancerLaTraine(duree: number, force: number): void {

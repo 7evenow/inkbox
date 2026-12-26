@@ -13,6 +13,10 @@ export class BruitsDuDeuxieme extends Bruits {
     switch (genre) {
       case 'propulsion':
         return this.grande(1)
+      case 'relance':
+        return this.grande(0.85)
+      case 'rebond':
+        return this.grande(1.25)
       case 'départ':
       case 'appui':
       case 'bout':

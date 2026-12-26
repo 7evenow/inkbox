@@ -7,6 +7,7 @@ export const FICHES_DU_DEUXIEME = {
     fiches: {
       portee: fiche('Portée', 32, [6, 60, 1], 'm', 'Jusqu’au bord que tu regardes.'),
       allure: fiche('Vitesse vers un bord', 30, [8, 60, 1], 'm/s', 'En moyenne : elle part d’un coup, puis ralentit.'),
+      frappe: fiche('Temps d’arrêt sur l’explosion', 0.055, [0, 0.2, 0.005], 's', 'Elle l’encaisse, puis elle est jetée. Plus haut : plus lourd.'),
       attente: fiche('Temps entre deux', 0.5, [0, 6, 0.1], 's', 'Une fois arrivée. À 0 : aucun.'),
       enAvance: fiche('Rebond : appui en avance', 0.4, [0.05, 1, 0.01], 's', 'Retenu, elle repart en touchant le bord. Plus haut : plus facile.'),
       enRetard: fiche('Rebond : appui en retard', 0.2, [0, 0.6, 0.01], 's', 'Après avoir touché le bord.'),

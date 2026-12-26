@@ -3,14 +3,15 @@ import { dirigerEnLair, seRecevoir } from '../../../simulation/mouvements/en-lai
 import type { Mouvement } from './jeu'
 import { veutVoler } from './vol'
 
-/** Elle se ramasse d'abord sur le bord, ce temps-là, et n'y garde que cette part de sa vitesse : l'explosion n'en claque que plus. */
-const [SE_RAMASSE, RETENU] = [0.1, 0.3]
+/** Ses deux mains tiennent le bord ce temps-là, et elle n'y garde que cette part de sa vitesse : son corps passe par-dessus elles. */
+export const SUR_LES_MAINS = 0.13
+const RETENU = 0.3
 /** Dans son arc, l'air la ramène vers cette vitesse, en m/s, à cette vivacité. */
 const [FILE, FREIN] = [18, 2]
 /** En montant, elle pèse moitié moins qu'en tombant, en m/s². Elle se remet à tomber entre ces deux moments, en secondes. */
 const [PESE, PORTE, RETOMBE] = [15, 0.8, 1.25]
 
-/** Espace en touchant le bord, un peu avant ou juste après : elle se ramasse, et une explosion la relance de plus belle. */
+/** Espace en touchant le bord, un peu avant ou juste après : elle y pose les mains, la tête en bas, et une explosion la relance de plus belle. */
 export const rebond: Mouvement = {
   nom: 'rebond',
   tient: true,
@@ -35,10 +36,13 @@ export const rebond: Mouvement = {
   avancer(jeu, dt) {
     const { corps, terrain, pouvoirs } = jeu
     jeu.tournerVers(corps.vx, corps.vz, dt)
+    // Une barre ou un poteau est au-dessus d'elle : elle passe par-dessus en tirant sur ses bras.
+    const { bordTouche } = pouvoirs
+    corps.vy = bordTouche && bordTouche.genre !== 'bord' ? Math.max(0, bordTouche.y - corps.y) / Math.max(dt, SUR_LES_MAINS - jeu.depuisDebut) : 0
     if (corps.voler(terrain, 0, Infinity, dt) !== null) corps.quitterLeSol()
-    if (jeu.depuisDebut < SE_RAMASSE) return null
+    if (jeu.depuisDebut < SUR_LES_MAINS) return null
     const { rebondVite, rebondHaut } = pouvoirs.reglages.propulsion
-    pouvoirs.exploser(jeu, corps.direction, rebondVite, rebondHaut)
+    pouvoirs.exploser(jeu, corps.direction, rebondVite, rebondHaut, 'rebond')
     return 'arc'
   },
 }
@@ -51,6 +55,7 @@ export const arc: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, ordres, reglages: { saut }, terrain, depuisDebut } = jeu
+    if (jeu.pouvoirs.subir(jeu, dt)) return null
     if (veutVoler(jeu)) return 'vol'
     if (corps.vitesse > FILE) corps.filer(corps.direction, FILE + (corps.vitesse - FILE) * Math.exp(-FREIN * dt))
     // Sans rien demander, elle garde son élan.
@@ -59,5 +64,9 @@ export const arc: Mouvement = {
     const choc = corps.voler(terrain, melanger(PESE, saut.chute, palier(PORTE, RETOMBE, depuisDebut)), saut.chuteMax, dt)
     if (choc !== null) return seRecevoir(jeu, choc)
     return depuisDebut > RETOMBE ? 'chute' : null
+  },
+
+  finir({ pouvoirs }) {
+    pouvoirs.frappe = null
   },
 }

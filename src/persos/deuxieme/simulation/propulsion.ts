@@ -34,8 +34,13 @@ export const propulsion: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, terrain, pouvoirs, reglages } = jeu
+    if (pouvoirs.subir(jeu, dt)) {
+      jeu.garderLeSaut()
+      return null
+    }
     // Elle file tout droit un court instant, sans peser : c'est là qu'on sent la poussée.
-    const parti = jeu.depuisDebut >= pouvoirs.reglages.propulsion.duree
+    const { duree, frappe } = pouvoirs.reglages.propulsion
+    const parti = jeu.depuisDebut >= duree + frappe
     if (!parti) jeu.garderLeSaut()
     const choc = corps.voler(terrain, 0, reglages.saut.chuteMax, dt)
     if (choc !== null) return seRecevoir(jeu, choc)
@@ -43,6 +48,10 @@ export const propulsion: Mouvement = {
     if (prise) return prise.nom
     if (!parti) return null
     return corps.vy > 0 ? 'envol' : 'chute'
+  },
+
+  finir({ pouvoirs }) {
+    pouvoirs.frappe = null
   },
 }
 

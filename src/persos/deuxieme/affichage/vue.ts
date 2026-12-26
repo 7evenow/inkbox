@@ -12,9 +12,15 @@ export class VueDuDeuxieme extends Vue {
   appuyee: number | null = null
   /** Ce qui lui reste de vol, de 0 à 1. */
   vol = 0
-  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `reste` : le temps avant d'y arriver, null si elle n'est pas partie. */
+  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `duree` et `reste` : le temps de ce vol, et ce qu'il en reste. `relance` : ce qu'il en restera quand une autre explosion la relancera, ou 0. Null si elle n'est pas partie. */
   vise: Bord | null = null
+  duree: number | null = null
   reste: number | null = null
+  relance = 0
+  /** Le dernier bord qu'elle a touché. */
+  bordTouche: Bord | null = null
+  /** Une explosion la tient avant de la jeter : où elle en est, de 0 à 1. Null : aucune. */
+  frappe: number | null = null
   /** Espace est tombé au bon moment : elle en repartira. */
   retenu = false
   /** De 0 à 1 : sa propulsion est prête à 1. Et ce qu'il lui reste d'explosions sans cible. */
@@ -28,9 +34,13 @@ export class VueDuDeuxieme extends Vue {
     this.arme = pouvoirs.charge
     this.bouffee = Math.min(1, pouvoirs.depuisBouffee / charge.cadence)
     this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
-    const { elan } = pouvoirs
+    const { elan, frappe } = pouvoirs
     this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))
+    this.duree = elan && elan.duree
     this.reste = elan && elan.reste
+    this.relance = elan ? elan.relance : 0
+    this.bordTouche = pouvoirs.bordTouche
+    this.frappe = frappe && frappe.duree > 0 ? Math.min(1, 1 - frappe.reste / frappe.duree) : null
     this.retenu = elan?.pret === true
     this.recharge = elan ? 1 : pouvoirs.recharge
     this.boosts = pouvoirs.boosts

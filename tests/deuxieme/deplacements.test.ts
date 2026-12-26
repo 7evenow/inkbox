@@ -54,12 +54,45 @@ describe('la propulsion vers un bord', () => {
       robot.jusqua(() => (enRetard ? robot.jeu.pouvoirs.depuisLeBord < 1 : robot.jeu.pouvoirs.elan!.reste < 0.3), 2)
       robot.jeu.presser('saut')
       robot.jusqua(() => robot.jeu.mouvement === 'arc', 1)
-      expect(robot.explosions).toEqual(['propulsion', 'propulsion'])
+      expect(robot.explosions).toEqual(['propulsion', 'rebond'])
       const { z } = robot.corps
       robot.jouer(0.8)
       expect(robot.corps.z - z).toBeGreaterThan(14)
       expect(robot.corps.y).toBeGreaterThan(27)
     }
+  })
+
+  it('la tient un instant, puis la jette d’un coup, bien plus vite que son allure', () => {
+    const robot = face(18, 20).propulser()
+    const { z } = robot.corps
+    robot.jouer(0.04)
+    expect(robot.corps.z - z).toBeLessThan(0.2)
+    robot.jouer(0.04)
+    expect(robot.corps.vitesse).toBeGreaterThan(45)
+    robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
+    expect(robot.corps.vitesse).toBeLessThan(16)
+  })
+
+  it('quand le bord est loin, une autre explosion la relance en chemin', () => {
+    for (const [loin, explosions] of [[12, ['propulsion']], [27, ['propulsion', 'relance']]] as const) {
+      const robot = face(loin, 20).propulser()
+      robot.jusqua(() => robot.jeu.pouvoirs.elan === null, 2)
+      expect(robot.explosions).toEqual(explosions)
+      expect(robot.corps.z).toBeCloseTo(40 + loin, -0.5)
+    }
+  })
+
+  it('d’une barre, elle repart par-dessus', () => {
+    const robot = new Robot({ ...terrainVague({ forme: 'barre', x: 0, y: 24, z: 20, longueur: 6, rayon: 0.05, matiere: 'encre' }), depart: { x: 0, y: 22, z: 0, cap: 0 } })
+    robot.jeu.diriger(0, 1)
+    robot.jeu.regarder(0, 0.1)
+    robot.pas()
+    robot.propulser()
+    expect(robot.jeu.pouvoirs.elan?.bord.genre).toBe('barre')
+    robot.jusqua(() => robot.jeu.pouvoirs.elan!.reste < 0.3, 2)
+    robot.jeu.presser('saut')
+    robot.jusqua(() => robot.jeu.mouvement === 'arc', 1)
+    expect(robot.corps.y).toBeCloseTo(24, 0)
   })
 
   it('ne repart pas aussitôt arrivée', () => {
@@ -89,7 +122,7 @@ describe('la propulsion sans cible', () => {
     robot.jeu.diriger(0, 1)
     robot.jouer(0.5)
     robot.jeu.diriger(0, -1)
-    robot.propulser()
+    robot.propulser().jouer(0.08)
     expect(robot.corps.vz).toBeLessThan(-18)
     expect(robot.corps.vy).toBeGreaterThan(0)
   })
@@ -99,7 +132,7 @@ describe('la propulsion sans cible', () => {
       const robot = enLAir()
       robot.jouer(0.1)
       robot.jeu.regarder(0, hausse)
-      robot.propulser()
+      robot.propulser().jouer(0.08)
       expect(Math.sign(robot.corps.vy)).toBe(sens)
       expect(Math.abs(robot.corps.vy)).toBeGreaterThan(8)
     }
