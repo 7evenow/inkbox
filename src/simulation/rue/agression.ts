@@ -58,7 +58,7 @@ export class Agression implements Incident {
 
   commencer(jeu: Jeu, passants: Passants): boolean {
     // Celui qui ne sait pas se battre n'y pourrait rien : il ne se passe rien devant lui.
-    if (!jeu.pouvoirs.seBat) return false
+    if (!jeu.pouvoirs.seBat || agresseurs(jeu).length === 0) return false
     const victime = passants.choisirUneVictime(jeu.corps, this.tirage())
     const coin = victime && this.trouverUnCoin(jeu, victime)
     if (!coin) return false
