@@ -1,5 +1,6 @@
 import type { FicheDePerso } from '../contrat'
 import { PresenceDuDeuxieme } from './affichage/presence'
+import { HudDuDeuxieme } from './interface/hud'
 import { FICHES_DU_DEUXIEME } from './reglages'
 import { Deuxieme } from './simulation/deuxieme'
 import type { Jeu } from './simulation/jeu'
@@ -14,4 +15,5 @@ export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DE
   touches: TOUCHES,
   pouvoirs: (reglages) => new Deuxieme(reglages),
   presence: (outils) => new PresenceDuDeuxieme(outils),
+  hud: (presence, racine) => new HudDuDeuxieme(presence, racine),
 }

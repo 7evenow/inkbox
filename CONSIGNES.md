@@ -94,7 +94,8 @@ Les trois essais sont dans `combat/outils-essai/` : `ville-regles.cjs`, `ville-d
 - Il veut un système « logique, simple et répétable », pour que les prochains persos s'ajoutent « sans accroc » : passer par la fiche, ne jamais contourner.
 - **Le premier est validé** (« pouvoir, arme, finisher, territoire, tout ça c'est bon ») : ne plus y toucher, et pas la peine de le tester à nouveau.
 - **Ses pouvoirs se décident avec Théo depuis le 26 décembre à 6 h 48.** Trois pistes proposées, sa réponse attendue : les cœurs (marquer, se téléporter, faire sauter), le feu, la gravité. Pas d'encre : elle est au premier.
-- **Le deuxième n'a encore aucun pouvoir** : « ça va être nouveau avec des nouveaux pouvoirs ». C'est lui qui les décidera. Ne rien inventer en attendant, ni toucher à son modèle.
+- **Le pouvoir du deuxième est décidé : les explosions** (Théo, 26 décembre, 6 h 50). Ses déplacements sont codés à sa demande (7 h 09) : R1 / E la propulsion, R2 / Maj la charge, au sol et sur les murs, croix gardée en l'air le vol court, croix gardée au sol le super saut. Rien n'est prêté du premier, et elle n'a pas d'encre. **Son combat se discute encore avec lui : ne pas le coder**, ni toucher à son modèle.
+- Les lumières brèves (`src/affichage/eclats.ts`) sont un outil commun, sans rien d'un perso : n'importe quel effet éclaire ce qui l'entoure avec `loge.luire()`, à redemander à chaque image. Sans elles, rien ne se calcule.
 - **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
 - Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
 

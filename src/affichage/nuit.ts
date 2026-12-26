@@ -3,6 +3,8 @@ import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Lampe } from '../ville/elements'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
+import { DEFINES_DES_ECLATS } from './eclats'
+import ECLATS from './nuanceurs/eclats.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
 import LAMPES from './nuanceurs/lampes.glsl?raw'
 import LUEUR from './nuanceurs/lueur.frag.glsl?raw'
@@ -103,7 +105,7 @@ export class Nuit {
     }
     this.eclairage = materiau(
       PLEIN_ECRAN,
-      [HASARD, LAMPES, NUIT],
+      [HASARD, LAMPES, ECLATS, NUIT],
       {
         ...image,
         ...this.partages,
@@ -115,7 +117,7 @@ export class Nuit {
       },
       A_PLAT,
     )
-    Object.assign(this.eclairage.defines, this.defines)
+    Object.assign(this.eclairage.defines, this.defines, DEFINES_DES_ECLATS)
     this.lueur = materiau(PLEIN_ECRAN, LUEUR, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uSeuil: { value: 0 } }, A_PLAT)
     this.feuille = new THREE.Mesh(pleinEcran(), this.eclairage)
     this.feuille.frustumCulled = false

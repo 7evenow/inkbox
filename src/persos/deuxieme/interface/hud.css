@@ -1,0 +1,50 @@
+/* Tout est dans ce bloc : rien de son HUD ne peut toucher au reste de la page, ni à celui d'un autre perso. */
+.perso-deuxieme {
+  /* À côté d'elle : ses explosions en colonne, et son vol dans une barre fine. */
+  #explosions {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.18s;
+    pointer-events: none;
+  }
+
+  #explosions.visible {
+    opacity: 1;
+  }
+
+  .charges {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .charges i {
+    width: 17px;
+    height: 17px;
+    border: 3px solid var(--encre);
+    border-radius: 50%;
+    outline: 2.5px solid var(--papier);
+    background: rgb(20 17 26 / 0.55);
+  }
+
+  .charges .prete {
+    background: radial-gradient(circle at 45% 42%, #fff6d0 0 22%, #ffcf45 23% 50%, #ff7a14 51%);
+  }
+
+  .vol {
+    width: 7px;
+    border: 2.5px solid var(--encre);
+    border-radius: 6px;
+    outline: 2.5px solid var(--papier);
+    background: linear-gradient(to top, #ff7a14 calc(var(--reste) * 100%), rgb(20 17 26 / 0.55) 0);
+    visibility: hidden;
+  }
+
+  .vol.entame {
+    visibility: visible;
+  }
+}

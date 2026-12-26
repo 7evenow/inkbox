@@ -1,3 +1,4 @@
+import { Eclats } from '../src/affichage/eclats'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import * as THREE from 'three'
@@ -18,10 +19,11 @@ export const RENDUS = new Set<THREE.Material>()
 /** Le rendu, sans carte graphique : chacun y a sa loge, et rien ne se dessine. */
 export class RenduAveugle {
   ouvrir(): Loge {
-    return new Loge({ ...SCENES, lumiere: {}, decor: DECOR, rendre: (materiau) => RENDUS.add(materiau) })
+    return new Loge({ ...SCENES, lumiere: LUMIERE, decor: DECOR, eclats: ECLATS, rendre: (materiau) => RENDUS.add(materiau) })
   }
 
   readonly nuitTombee = 0
+  readonly eclats = ECLATS
   phares: unknown = []
 
   redimensionner(): void {}
@@ -29,6 +31,9 @@ export class RenduAveugle {
 }
 
 /** Un pinceau qui accepte tout, et ne peint rien. */
+/** Les lumières que demandent leurs effets. */
+const ECLATS = new Eclats()
+const LUMIERE = { uSoleil: { value: new THREE.Vector3(0, 1, 0) } }
 const pinceau = new Proxy({} as Record<string, unknown>, { get: (posees, nom: string) => posees[nom] ?? (() => ({ width: 10 })) })
 
 export interface Page {

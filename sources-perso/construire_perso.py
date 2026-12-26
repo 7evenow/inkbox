@@ -309,12 +309,13 @@ def corps_anime(obs):
     return animations.Corps({k: (p, v(a), v(b)) for k, (p, a, b) in OS.items()}, np.concatenate(pts), {k: x for k, x in poids_.items() if x.any()})
 
 
-def animer(ob, corps):
+def animer(ob, corps, clips=None, sans=("crin_",)):
+    """`sans` : le début du nom des os que ces animations laissent tranquilles."""
     repos = {b.name: b.matrix_local.to_3x3() for b in ob.data.bones}
     ob.animation_data_create()
     infos = {}
     voulus = os.environ.get("CLIPS")                    # pour un essai rapide : CLIPS=Course,Saut
-    for nom, clip in animations.clips().items():
+    for nom, clip in (clips or animations.clips()).items():
         if voulus and nom not in voulus.split(","):
             continue
         images = animations.calculer(corps, clip)
@@ -323,7 +324,7 @@ def animer(ob, corps):
         act = bpy.data.actions.new(nom)
         ob.animation_data.action = act
         for b in ob.pose.bones:
-            if b.name.startswith("crin_"):
+            if b.name.startswith(sans):
                 continue
             b.rotation_mode = "QUATERNION"
             r, avant = repos[b.name], None

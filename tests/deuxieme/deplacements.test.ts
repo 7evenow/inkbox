@@ -183,6 +183,20 @@ describe('le super saut', () => {
     }
   })
 
+  it('un muret franchi en route ne lui fait rien perdre', () => {
+    const robot = new Robot(terrainVague({ forme: 'boite', x: 0, y: 0, z: 14, largeur: 20, hauteur: 0.9, profondeur: 0.6, matiere: 'mur' }))
+    robot.jeu.diriger(0, 1)
+    robot.jouer(0.6)
+    robot.jeu.presser('saut')
+    robot.jeu.garder('saut', true)
+    robot.jusqua(() => robot.jeu.mouvement === 'franchir')
+    robot.jusqua(() => robot.jeu.mouvement === 'course')
+    robot.jouer(0.1)
+    robot.jeu.garder('saut', false)
+    robot.pas()
+    expect(robot.jeu.mouvement).toBe('super saut')
+  })
+
   it('pressé juste avant de toucher le sol, il se charge en l’atteignant', () => {
     const robot = lance().garderLeSaut(0.05)
     robot.pas()

@@ -13,6 +13,9 @@ import { appuiPourVoler, veutVoler, vol } from './vol'
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
 const PATIENCE = 0.2
 
+/** Passer un obstacle en courant ne lui fait pas perdre la force de son saut : elle reprend de l'autre côté. */
+const OBSTACLES = ['franchir', 'saut de chat', 'monter']
+
 /** Tout ce qu'elle a de plus que la base : ses explosions, et ce qu'elles lui font faire. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
@@ -112,7 +115,7 @@ export class Deuxieme extends Pouvoirs {
     this.propulsionDemandee -= dt
     this.depuisPropulsion += dt
     this.depuisBouffee += dt
-    if (this.ramassee === null) return
+    if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
     else if (ordres.sautGarde) this.ramassee += dt
   }

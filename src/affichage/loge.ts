@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Eclat, Eclats } from './eclats'
 import { materiau, type Uniformes } from './materiau'
 import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
 import CORPS from './nuanceurs/corps.glsl?raw'
@@ -29,6 +30,7 @@ export interface Plateau {
   readonly ombre: THREE.Scene
   readonly lumiere: Uniformes
   readonly decor: DeuxPasses
+  readonly eclats: Eclats
   /** Rend un matériau qui ne sert plus. */
   readonly rendre: (materiau: THREE.Material) => void
 }
@@ -62,6 +64,16 @@ export class Loge {
         if (forme) objet.geometry = forme
       }
     }
+  }
+
+  /** Un de ses effets éclaire ce qui l'entoure, le temps de cette image : à redemander à la suivante. */
+  luire(eclat: Eclat): void {
+    this.plateau.eclats.allumer(eclat)
+  }
+
+  /** La direction du soleil, pour ce qui se colorie à sa façon. */
+  get soleil(): THREE.IUniform {
+    return this.plateau.lumiere.uSoleil!
   }
 
   /** Pose un objet qui se déplace, dessiné comme le décor, avec son ombre. Renvoie ses images, une par passe : elles bougent ensemble. */

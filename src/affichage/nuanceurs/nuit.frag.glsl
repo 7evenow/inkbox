@@ -105,6 +105,16 @@ void main() {
     lisere += uCouleurs[i] * force * devant * vu * smoothstep(-.5, .4, face);
   }
 
+  vec3 feu = vec3(0.);
+  if (uAllumes > 0) {
+    // Ce qui brille déjà n'en reçoit rien : le feu garde ses couleurs.
+    if (!ciel) feu = feuSur(rayon, n) * step(brille, .02);
+    lumiere += feu * feu * 3.4;
+    lisere += feu * .8;
+    vec3 lueurDuFeu = feuDansLAir(vers, visible);
+    halo += lueurDuFeu * lueurDuFeu * 16.;
+  }
+
   vec3 teinte = matiere * lumiere;
   // Un corps presque noir se détache par ses bords, qui prennent la couleur des néons.
   teinte += corps * bord * lisere * .55;
