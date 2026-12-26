@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Les persos d'Inkbox</title>
+<meta name="claude:search" content="Visionneuse 3D des persos d'Inkbox. Les deux persos du jeu, côte à côte, dans le vrai rendu à l'encre : on tourne autour, on s'approche d'un détail, on les compare sous le même angle, immobiles ou en mouvement.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<main id="scene">
+  <figure data-qui="premier"><canvas aria-label="Le premier perso"></canvas><figcaption>Le premier</figcaption></figure>
+  <figure data-qui="deuxieme"><canvas aria-label="Le nouveau perso"></canvas><figcaption>Le nouveau</figcaption></figure>
+  <p id="attente" role="status">Les persos arrivent…</p>
+</main>
+<nav id="barre">
+  <div role="group" aria-label="Qui montrer" data-choix="qui">
+    <button type="button" data-valeur="tous">Les deux</button>
+    <button type="button" data-valeur="premier">Le premier</button>
+    <button type="button" data-valeur="deuxieme">Le nouveau</button>
+  </div>
+  <div role="group" aria-label="Angle" data-choix="angle">
+    <button type="button" data-valeur="face">Face</button>
+    <button type="button" data-valeur="trois-quarts">Trois quarts</button>
+    <button type="button" data-valeur="profil">Profil</button>
+    <button type="button" data-valeur="dos">Dos</button>
+  </div>
+  <div role="group" aria-label="Cadrage" data-choix="cadre">
+    <button type="button" data-valeur="entier">Entier</button>
+    <button type="button" data-valeur="tete">Tête</button>
+    <button type="button" data-valeur="buste">Buste</button>
+    <button type="button" data-valeur="jambes">Jambes</button>
+    <button type="button" data-valeur="pieds">Pieds</button>
+  </div>
+  <div class="gestes">
+    <label for="geste">Mouvement</label>
+    <select id="geste"></select>
+    <button type="button" id="pause" aria-pressed="false">Pause</button>
+    <button type="button" id="ralenti" aria-pressed="false">Ralenti</button>
+  </div>
+  <p class="aide">Glisse pour tourner, molette pour t'approcher, clic droit pour déplacer. Les deux bougent ensemble.</p>
+</nav>
+<script type="module" src="./visionneuse.ts"></script>
+</body>
+</html>

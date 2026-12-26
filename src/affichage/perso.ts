@@ -30,7 +30,7 @@ const TEINTES: Record<string, { clair: Couleur; ombre: Couleur; debut?: number; 
   // Le deuxième perso.
   PeauBrune: { clair: [191, 124, 99], ombre: [160, 94, 74], debut: -0.12 },
   PeauBruneOmbre: { clair: [150, 84, 66], ombre: [150, 84, 66] },
-  PeauBruneRose: { clair: [183, 105, 85], ombre: [153, 82, 66], debut: -0.12 },
+  PeauBruneCou: { clair: [164, 97, 76], ombre: [148, 84, 66], debut: -0.12 },
   Sable: { clair: [229, 189, 153], ombre: [190, 143, 107], debut: -0.2 },
   TraitSable: { clair: [92, 62, 42], ombre: [92, 62, 42] },
   TraitBrun: { clair: [74, 36, 28], ombre: [74, 36, 28] },

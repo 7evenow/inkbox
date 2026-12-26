@@ -34,6 +34,9 @@ def poids(groupe, p, commun, anciens):
         ar = n * degre(az, 100, 145) * .8
         co = n * degre(az, 35, 70) * degre(az, 145, 100) * .6
         return {"tete": 1 - ar - co, "arriere": ar, "cote.G": co * (x > 310), "cote.D": co * (x <= 310)}
+    if nom == "tete2":                                  # le bas du cou reste dans le col
+        t = degre(y, 288, 256)
+        return {"tete": t, "torse": 1 - t}
     if nom == "frange":
         return part({"tete": un}, "frange", degre(y, 130, 215) * .55)
     if nom == "macaron":

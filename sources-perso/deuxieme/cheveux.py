@@ -75,7 +75,7 @@ def frange():
     ]
     r = []
     for a, b, avance in meches:
-        r.append(lame(face(a), face(b), nappe(lambda x, y, a=avance: profondeur_de(x, y, 1) + a - 5, 1), 8, 9, 20, 14, (9, .3), 2))
+        r.append(lame(face(a), face(b), nappe(lambda x, y, a=avance: profondeur_de(x, y, 1) + a * .6 - np.interp(y, [140, 156, 176, 200, 216], [5, 10, 15, 17, 10]), 1), 8, 9, 20, 14, (9, .3), 0))
     return fusion(*r)
 
 
@@ -110,8 +110,14 @@ def nuque():
               ([(1210, 160), (1216, 174), (1222, 186), (1228, 196), (1233, 207)], [(1246, 160), (1245, 174), (1242, 186), (1238.6, 197), (1233, 207)], 19)]
     r = []
     for a, b, avance in dessous + dessus:
-        r.append(lame(dos(a), dos(b), nappe(lambda x, y, a=avance: profondeur_de(x, y, -1) - a + 4, -1), 9, 9, 18, 12, (avance + 15, .42), 5))
+        r.append(lame(dos(a), dos(b), nappe(lambda x, y, a=avance: derriere(x, y) - a + 4, -1), 9, 9, 18, 12, (avance + 15, .42), 5))
     return fusion(*r)
+
+
+def derriere(x, y):
+    """La surface de sa nuque : sur les côtés, elle reste derrière ses oreilles au lieu de les couvrir."""
+    d, bord = profondeur_de(x, y, -1), 713 - 6 * degre(y, 200, 250)
+    return bord - 6 * np.logaddexp(0, (bord - d) / 6)
 
 
 def cotes():
@@ -121,8 +127,8 @@ def cotes():
         p = cote_de(s)
         r += [corne([p(60, 716, 160), p(68, 712, 180), p(72, 708, y1 - 21), p(79, 703, y1 - 8), p(97, 695, y1)], 14, 9, (s, -.4, 0), ventre=.3, pointe=1.25),
               corne([p(56, 718, 190), p(64, 712, 208), p(67, 706, y2 - 18), p(74, 697, y2 - 6), p(90, 683, y2)], 13, 8, (s, -.5, 0), ventre=.3, pointe=1.25),
-              # sous son oreille, sans la couvrir, la pointe tournée vers sa joue
-              corne([p(49, 727, 190), p(54, 731, 207), p(56, 737, 223), p(56, 748, 236), p(50, 765, 247)], 12, 7, (s, 0, 0), ventre=.4, pointe=1.4),
+              # derrière son oreille, sans la couvrir, la pointe tournée vers sa joue
+              corne([p(44, 708, 200), p(49, 712, 218), p(51, 721, 233), p(50, 738, 242), p(46, 764, 246)], 11, 7, (s, 0, 0), ventre=.36, pointe=1.3),
               # celle-là passe par-dessus le col
               corne([p(50, 704, 200), p(60, 696, 221), p(71, 690, 236), p(79, 684, 244), p(85, 676, y3 - 10), p(96, 666, y3)], 10, 6.5, (.6 * s, -.6, -.6), ventre=.4, pointe=1.5)]
     return fusion(*r)
@@ -130,7 +136,7 @@ def cotes():
 
 def crochet():
     """Au sommet de sa tête."""
-    return corne([(304, 788, 66), (301, 784, 55), (303, 787, 47.5), (309, 794, 43.6), (317, 803, 43)], 10, 7, (1, 0, 0), ventre=.3, pointe=1.2)
+    return corne([(304, 776, 66), (301, 772, 55), (303, 775, 47.5), (309, 782, 43.6), (317, 791, 43)], 10, 7, (1, 0, 0), ventre=.3, pointe=1.2)
 
 
 # ------------------------------------------------------------------ les macarons

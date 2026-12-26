@@ -14,7 +14,7 @@ import construire_perso as commun  # noqa: E402
 import souplesse  # noqa: E402
 
 COULEURS = {
-    "PeauBrune": (189, 121, 97), "PeauBruneOmbre": (140, 76, 60), "PeauBruneRose": (178, 100, 82), "Sable": (228, 188, 153), "TraitSable": (92, 62, 42), "TraitBrun": (74, 36, 28),
+    "PeauBrune": (189, 121, 97), "PeauBruneOmbre": (140, 76, 60), "PeauBruneCou": (166, 99, 78), "Sable": (228, 188, 153), "TraitSable": (92, 62, 42), "TraitBrun": (74, 36, 28),
     "IrisRouge": (206, 30, 14), "IrisRougeFonce": (140, 8, 4), "IrisRougeClair": (252, 92, 34), "Orange": (254, 110, 8), "OrangeOmbre": (178, 66, 4), "Menthe": (119, 249, 175), "MentheOmbre": (40, 150, 104),
     "Cuir": (78, 45, 16), "Charbon": (58, 55, 61), "CharbonOmbre": (25, 22, 29), "Nuit": (24, 21, 30), "Trait": (8, 7, 11), "Blanc": (255, 255, 255),
 }

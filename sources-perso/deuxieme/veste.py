@@ -28,7 +28,7 @@ def maillot():
 
 
 def col_du_maillot():
-    cles = [sym(35, 300, 803, 308, 724, 296), sym(28, 284, 799, 292, 735, 278), sym(26.4, 268, 797.6, 274, 739, 260), sym(26, 262.4, 797, 267.6, 740, 255), sym(23.6, 262.6, 794, 267.6, 743, 255.4), sym(22, 274, 792, 280, 745, 268)]
+    cles = [sym(35, 300, 803, 308, 724, 296), sym(28, 284, 799, 292, 735, 278), sym(26.4, 270, 797.6, 276, 739, 262), sym(26, 264.4, 797, 269, 740, 257), sym(23.8, 264.6, 794, 269, 743, 257.4), sym(22.4, 276, 791, 282, 745, 270)]
     return tube([anneau(c, tour(36), 2.1) for c in lisse(cles, 14)])
 
 
@@ -50,6 +50,18 @@ def doublure():
 # ------------------------------------------------------------------ le col
 FENTE = 20.6                                       # demi-ouverture du bord orange, devant
 AU_BORD = sym(98.4, 247, 838, 263.6, 667.6, 246)
+# Vu de profil, son bord descend vers l'avant : on voit sa mâchoire et son cou. Profondeur, puis hauteur du bord.
+PENTE = np.array([(660, 246), (711, 248), (752, 252), (772, 257.4), (789, 262.6), (815, 269), (845, 275.6)])
+
+
+def descendre(r):
+    """Amène le haut du col sur cette ligne, sans toucher à son pied."""
+    r = np.asarray(r, float)
+    d, y = r[..., 1], r[..., 2]
+    avant = np.clip((d - 752.8) / 85.2, 0, 1) ** 2.3
+    voulu = np.interp(d, PENTE[:, 0], PENTE[:, 1]) - (246.6 + 17 * avant)
+    r[..., 2] = y + voulu * np.clip((306 - y) / 42, 0, 1)
+    return r
 
 
 def col():
@@ -70,7 +82,7 @@ def col():
     bout = lambda i, j, part: r[i] * (1 - part) + r[j] * part
     rangs = [r[0], *r, r[-1]]
     del bout, n
-    return dehors, creux, tube(rangs, (True, True))
+    return [descendre(q) for q in dehors], [descendre(q) for q in creux], tube([descendre(q) for q in rangs], (True, True))
 
 
 # ------------------------------------------------------------------ les manches
