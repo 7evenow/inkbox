@@ -76,7 +76,7 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (evenement.genre === 'fracas') camera.secouer(1.1)
+    if (['fracas', 'talon', 'encastre'].includes(evenement.genre)) camera.secouer(1.1)
     else if (evenement.genre === 'propulsion' || evenement.genre === 'relance') camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
@@ -128,7 +128,16 @@ export class Explosions {
         this.deSaMain(vue.coup?.aGauche ? 1 : -1, 0.9)
         break
       case 'fracas':
-        this.dansLeSol(vue)
+        this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+        this.dansLeSol(vue, 1)
+        break
+      case 'talon':
+        // Tout le sol saute en couronne autour d'elle.
+        this.paumes.duPied(vue.coup?.aGauche ? 1 : -1, OU)
+        this.dansLeSol(vue, 1.2)
+        break
+      case 'encastre':
+        this.dansLeMur(vue)
         break
       case 'jet':
         // Ses deux mains, l'une juste après l'autre : c'est tout son corps qui part.
@@ -196,14 +205,22 @@ export class Explosions {
     this.luire(LA.set(OU.x, vue.y + 0.7, OU.z), 13, 1.05, 0.45)
   }
 
-  /** Ses deux poings s'enfoncent dans le sol : il saute tout autour. */
-  private dansLeSol(vue: VueDuDeuxieme): void {
-    this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+  /** Ses poings ou son talon s'enfoncent dans le sol, là : il saute tout autour. */
+  private dansLeSol(vue: VueDuDeuxieme, taille: number): void {
     OU.y = vue.y + 0.12
-    this.gerbes.jaillir(AU_RAS, OU, HAUT, 1.5)
-    this.gerbes.jaillir(GRANDE, OU, HAUT, 0.75)
+    this.gerbes.jaillir(AU_RAS, OU, HAUT, 1.5 * taille)
+    this.gerbes.jaillir(GRANDE, OU, HAUT, 0.75 / taille)
     this.gerbes.frapper(LA.copy(OU).setY(vue.y + 0.4), BAS, 1.9, 26)
-    this.luire(LA.set(OU.x, vue.y + 0.8, OU.z), 12, 1.05, 0.45)
+    this.luire(LA.set(OU.x, vue.y + 0.8, OU.z), 12 * taille, 1.05, 0.45)
+  }
+
+  /** Son poing l'enfonce dans le mur : le mur éclate derrière lui, et tout revient autour d'eux. */
+  private dansLeMur(vue: VueDuDeuxieme): void {
+    this.paumes.trouver(vue.coup?.aGauche ? 1 : -1, OU)
+    LA.copy(SOUFFLE)
+    this.gerbes.jaillir(GRANDE, OU, SOUFFLE, 0.6)
+    this.gerbes.frapper(OU, LA, 1.7, 22)
+    this.luire(LA.copy(OU).addScaledVector(SOUFFLE, -0.6), 12, 1.05, 0.45)
   }
 
   /** Sous ses pieds : tout le sol saute en couronne, en deux vagues. */

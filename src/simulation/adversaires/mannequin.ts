@@ -285,6 +285,14 @@ export class Mannequin {
     this.passer('attaque')
   }
 
+  /** Un coup qui en prépare un autre : il chancelle, ou part sur ses talons, mais ça ne l'achève pas. */
+  bousculer(reaction: Reaction, miroir: boolean, pousse: number, dx: number, dz: number, arret: number): void {
+    this.arret = this.solide ? Math.min(arret, 0.03) : arret
+    if (this.solide) return
+    Object.assign(this, { reaction, miroir, vx: dx * pousse, vz: dz * pousse, cap: Math.atan2(-dx, -dz), depuisTour: Infinity })
+    this.passer('encaisse')
+  }
+
   /** Un coup part vers lui : il lève sa garde. */
   seCouvrir(): void {
     this.depuisPare = Infinity

@@ -1,41 +1,10 @@
 import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
-import { LONGUEUR, LOURDS, TOUS_LES_COUPS } from '../../src/persos/deuxieme/simulation/combat/coups'
+import { COUPS_ENCHAINES, LONGUEUR, LOURDS } from '../../src/persos/deuxieme/simulation/combat/coups'
 import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
-import type { Mannequin } from '../../src/simulation/adversaires/mannequin'
-import { PAS } from '../../src/simulation/horloge'
-import type { Element } from '../../src/ville/elements'
 import { salleEssai } from '../../src/ville/salle-essai'
+import { face, lui, marteler, type Touche } from './face-a-face'
 import { Robot, terrainVague } from './robots'
-
-/** Tournée vers +z, et des mannequins posés là, en mètres devant elle et à sa gauche. Ils ne se défendent pas. */
-function face(places: readonly (readonly [devant: number, gauche?: number])[], ...elements: Element[]): Robot {
-  const robot = new Robot({ ...terrainVague(...elements), mannequins: places.map(([z, x = 0]) => ({ x, y: 0, z, cap: 180 })) })
-  robot.corps.placer(0, 0, 0, 0)
-  robot.jeu.regarder(0, 0)
-  Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
-  return robot
-}
-
-const lui = ({ jeu }: Robot, n = 0): Mannequin => jeu.adversaires.mannequins[n]!
-type Touche = Extract<Evenement, { nom: 'touché' }>
-
-/** Presse sans arrêt, tour à tour, jusqu'à ce que `combien` coups aient touché. Rend chacun, et le temps depuis le précédent. Les petits coups d'une rafale ne comptent pas. */
-function marteler(robot: Robot, touches: readonly ('poings' | 'pieds')[], combien: number): { coup: Touche; temps: number }[] {
-  const vus: { coup: Touche; temps: number }[] = []
-  let depuis = 0
-  robot.jusqua(() => {
-    robot.jeu.presser(touches[vus.length % touches.length]!)
-    depuis += PAS
-    for (const evenement of robot.relever()) {
-      if (evenement.nom !== 'touché' || evenement.leger) continue
-      vus.push({ coup: evenement, temps: depuis })
-      depuis = 0
-    }
-    return vus.length >= combien
-  }, 8)
-  return vus
-}
 
 it.each([[['poings']], [['pieds']], [['poings', 'pieds']], [['pieds', 'pieds', 'poings']]] as const)('enchaîne %j sans jamais ralentir, d’un côté puis de l’autre, et finit l’autre au dernier coup', (touches) => {
   const robot = face([[1.4]])
@@ -73,11 +42,12 @@ it('donne tous ses coups au fil des enchaînements', () => {
     const robot = face([[1.4]])
     for (let i = 0; i < 4; i++) {
       for (const { coup } of marteler(robot, [touche], LONGUEUR)) noms.add(coup.coup.nom)
+      robot.jouer(1)
       robot.jeu.adversaires.revenir()
       robot.corps.placer(0, 0, 0, 0)
     }
   }
-  expect([...noms].sort()).toEqual(TOUS_LES_COUPS.filter(({ lourd }) => !lourd).map(({ nom }) => nom).sort())
+  expect([...noms].sort()).toEqual(COUPS_ENCHAINES.filter(({ lourd }) => !lourd).map(({ nom }) => nom).sort())
 })
 
 it.each([['poings', 1], ['pieds', 8]] as const)('avec un appui un peu plus long sur %s, donne son coup lourd, qui l’envoie en l’air ou au loin', (touche, loin) => {
@@ -125,7 +95,7 @@ it.each([['poings', 1], ['pieds', 0]] as const)('au quatrième coup de %s, une e
 
 it('dans une rafale, le travaille des deux mains avant le vrai coup, sans jamais le lâcher', () => {
   const robot = face([[1.4]])
-  const rafale = TOUS_LES_COUPS.find(({ avant }) => avant)!
+  const rafale = COUPS_ENCHAINES.find(({ avant }) => avant)!
   const touches: Touche[] = []
   robot.jusqua(() => {
     robot.jeu.presser('poings')

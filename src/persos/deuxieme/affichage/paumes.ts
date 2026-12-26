@@ -8,7 +8,7 @@ const LONG = 0.09
 export class Paumes {
   private readonly mains: Record<'G' | 'D', { os: THREE.Object3D; coude: THREE.Object3D; creux: THREE.Vector3 }>
 
-  constructor(perso: Perso) {
+  constructor(private readonly perso: Perso) {
     perso.modele.updateMatrixWorld(true)
     const creuser = (cote: 'G' | 'D') => {
       const [os, coude] = [perso.os(`main${cote}`), perso.os(`avantbras${cote}`)]
@@ -23,6 +23,11 @@ export class Paumes {
   trouver(main: number, ou: THREE.Vector3): THREE.Vector3 {
     const { os, creux } = this.mains[main > 0 ? 'G' : 'D']
     return ou.copy(creux).applyMatrix4(os.matrixWorld)
+  }
+
+  /** Et là où est ce pied. */
+  duPied(pied: number, ou: THREE.Vector3): THREE.Vector3 {
+    return ou.setFromMatrixPosition(this.perso.os(pied > 0 ? 'piedG' : 'piedD').matrixWorld)
   }
 
   /** Le sens de son avant-bras, du coude vers la main, de longueur 1. */

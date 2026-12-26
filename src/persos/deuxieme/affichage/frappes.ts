@@ -23,8 +23,6 @@ const [AVANT, APRES] = [0.12, 0.16]
 const TRAIT = [0.2, 0.13] as const
 /** La largeur du trait, du coup le plus léger au plus lourd. */
 const LARGE = [0.7, 1.3] as const
-/** Ces coups-là frappent des deux côtés à la fois. */
-const DES_DEUX = ['Ecrase', 'Boulet']
 /** Un trait clair bordé de l'orange de ses poignets : son noir se perdrait sur ses manches. */
 const ORANGE = 3
 
@@ -48,10 +46,10 @@ export class Frappes {
     for (const { grossit } of Object.values(MEMBRES)) for (const [os] of grossit) for (const cote of COTES) this.os(os, cote).scale.setScalar(1)
     for (const cote of COTES) {
       const touches = coup ? lesTouches(coup.geste, cote === (coup.aGauche ? 'G' : 'D')) : []
-      if (coup) this.grossir(coup.geste.membre, cote, touches, coup.place)
-      const trace = coup !== null && touches.some((touche) => coup.place > touche - TRAIT[0] && coup.place < touche + TRAIT[1])
-      if (trace) this.prendre(coup.geste.membre, cote)
-      this.traits[cote].avancer(trace ? BOUT : null, LONG, trace ? LARGE[0] + (LARGE[1] - LARGE[0]) * coup.geste.poids : 0, dt, ORANGE)
+      for (const { membre, a } of touches) this.grossir(membre, cote, a, coup!.place)
+      const trace = touches.find(({ a }) => coup!.place > a - TRAIT[0] && coup!.place < a + TRAIT[1])
+      if (trace) this.prendre(trace.membre, cote)
+      this.traits[cote].avancer(trace ? BOUT : null, LONG, trace ? LARGE[0] + (LARGE[1] - LARGE[0]) * coup!.geste.poids : 0, dt, ORANGE)
     }
   }
 
@@ -59,8 +57,8 @@ export class Frappes {
     return this.corps.os(AU_MILIEU.includes(nom) ? nom : nom + cote)
   }
 
-  private grossir(membre: Membre, cote: 'G' | 'D', touches: readonly number[], place: number): void {
-    const gros = Math.max(0, ...touches.map((touche) => palier(touche - AVANT, touche, place) ** 3 * (1 - palier(touche, touche + APRES, place))))
+  private grossir(membre: Membre, cote: 'G' | 'D', touche: number, place: number): void {
+    const gros = palier(touche - AVANT, touche, place) ** 3 * (1 - palier(touche, touche + APRES, place))
     if (gros <= 0) return
     for (const [nom, plus] of MEMBRES[membre].grossit) {
       const os = this.os(nom, cote)
@@ -78,10 +76,10 @@ export class Frappes {
   }
 }
 
-/** Les moments où ce côté-là touche. `donne` : c'est lui qui donne le vrai coup. */
-function lesTouches({ nom, touche, avant = [] }: Coup, donne: boolean): number[] {
-  const legers = avant.filter(({ autre = false }) => autre !== donne).map(({ a }) => a)
-  return donne || DES_DEUX.includes(nom) ? [...legers, touche] : legers
+/** Quand ce côté-là touche, et avec quoi. `donne` : c'est lui qui donne le vrai coup. */
+function lesTouches({ membre, touche, avant = [], deux }: Coup, donne: boolean): { a: number; membre: Membre }[] {
+  const prepare = avant.filter(({ autre = false }) => autre !== donne).map((un) => ({ a: un.a, membre: un.membre ?? membre }))
+  return donne || deux ? [...prepare, { a: touche, membre }] : prepare
 }
 
 const [BOUT, LONG] = [new THREE.Vector3(), new THREE.Vector3()]

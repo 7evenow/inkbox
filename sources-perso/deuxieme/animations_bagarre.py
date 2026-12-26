@@ -5,12 +5,13 @@ Chaque coup part « chargée » à droite (CHARGEE) et finit chargée à gauche,
 from bagarre import Atelier
 from coups_pieds import coups_de_pied
 from coups_poings import poings
+from coups_situations import situations
 from entre_deux_coups import entre_deux
 
 
 def clips(corps, seulement=None):
     """`seulement` : pour un essai rapide, le nom de ceux qu'on veut."""
     atelier = Atelier(corps, seulement)
-    for ranger in (poings, coups_de_pied, entre_deux):
+    for ranger in (poings, coups_de_pied, situations, entre_deux):
         ranger(atelier)
     return atelier.faits

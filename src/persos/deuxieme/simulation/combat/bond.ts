@@ -3,7 +3,7 @@ import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON_PIEDS } from '../../../../simulation/corps'
 import type { Jeu, Mouvement } from '../jeu'
-import { versLui } from './coup'
+import { versLui } from './approche'
 
 /** Plus près, un coup y suffit. En mètres. */
 const TROP_PRES = 2.2

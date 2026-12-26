@@ -3,6 +3,7 @@ import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import type { Jeu } from '../jeu'
 import { type Attaque, type Coup, leCoup, LONGUEUR, LOURDS, SEMELLE } from './coups'
+import { pourFinir, selonSaPlace } from './situation'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
 const PATIENCE = 0.24
@@ -32,9 +33,11 @@ export interface Frappe {
   readonly debut: number
   approche: number
   touche: boolean
-  /** Combien de ses explosions sont parties, et combien de ses petits coups d'avant le vrai. */
+  /** Combien de ses explosions sont parties, et combien de ses coups d'avant le vrai. */
   explosions: number
-  legers: number
+  avant: number
+  /** Il a déjà touché le mur. */
+  auMur: boolean
   /** Quand elle lui tourne autour : d'où elle est partie, en radians autour de lui, et à quelle distance. */
   readonly tour: { readonly angle: number; readonly loin: number }
   /** Le temps que tout reste arrêté sur le choc, en secondes. */
@@ -114,16 +117,18 @@ export class Combat {
     return LOURDS[this.attaque]
   }
 
-  /** Le coup qui suit, selon la touche et celui d'en face. Contre une garde, un pied y passe. */
-  suivant(cible: Mannequin | null): Coup {
+  /** Le coup qui suit : le joueur choisit la touche, et la situation choisit le coup. Contre une garde, un pied y passe. */
+  suivant(jeu: Jeu, cible: Mannequin | null): Coup {
+    const { attaque } = this
     if (this.depuis > ENCHAINE) this.recommencer()
-    if (this.attaque === 'pieds' && cible?.etat === 'couvert') return SEMELLE
-    // Il ne tient plus debout : ce coup-ci le finit.
-    if (cible?.aBout) this.rang = LONGUEUR - 1
-    const coup = leCoup(this.numero, this.attaque, this.rang)
-    this.rang++
-    if (this.rang >= LONGUEUR) this.recommencer()
-    return coup
+    if (attaque === 'pieds' && cible?.etat === 'couvert') return SEMELLE
+    // Il ne tient plus debout, ou sa garde est ouverte : ce coup-ci le finit.
+    if (cible?.sansDefense) this.rang = LONGUEUR - 1
+    const { rang, numero } = this
+    const finit = ++this.rang >= LONGUEUR
+    if (finit) this.recommencer()
+    const place = cible && (finit ? pourFinir(jeu, cible, attaque) : selonSaPlace(jeu, cible, attaque, rang === 0))
+    return place ?? leCoup(numero, attaque, rang)
   }
 
   /** Celui qu'elle va frapper : le plus proche de là où il pousse. Sinon, de là où il regarde. */
