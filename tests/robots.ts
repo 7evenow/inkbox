@@ -103,10 +103,18 @@ export class RobotDe<P extends Pouvoirs = Pouvoirs, E extends Signal = never> {
   }
 }
 
+/** Ce qu'un perso fait autrement que tous, et qu'un réglage lui retire : la base se joue sans. Le reste se teste dans `tests/<nom>/`. */
+const COMME_TOUS: Partial<Record<Qui, Record<string, Record<string, number>>>> = {
+  // Elle saute en lâchant Espace, pas en le pressant, et vole en le gardant.
+  deuxieme: { superSaut: { temps: 0 }, vol: { duree: 0 } },
+}
+
 /** Des pouvoirs tout neufs pour ce perso, avec ses réglages de départ. Ceux de la base, s'il n'en a pas. */
 export function neufs(qui: Qui): Pouvoirs {
   const { pouvoirs, reglages = {} }: FicheDePerso = PERSOS[qui]
-  return pouvoirs?.(valeursDeDepart(reglages)) ?? new Pouvoirs()
+  const valeurs = valeursDeDepart(reglages) as Record<string, Record<string, number>>
+  for (const [groupe, siennes] of Object.entries(COMME_TOUS[qui] ?? {})) Object.assign(valeurs[groupe]!, siennes)
+  return pouvoirs?.(valeurs) ?? new Pouvoirs()
 }
 
 /** Rejoue ces tests avec chaque perso : ce qui est à tous doit marcher pour tous, et de la même façon. Un perso ajouté au registre y passe tout seul. */
