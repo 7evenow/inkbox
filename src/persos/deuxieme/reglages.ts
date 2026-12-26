@@ -32,7 +32,7 @@ export const FICHES_DU_DEUXIEME = {
   vol: {
     titre: 'Vol',
     fiches: {
-      duree: fiche('Réserve', 3.2, [0, 20, 0.1], 's', 'Avec Maj gardé en l’air, à plat. Monter la vide plus vite, plonger l’épargne. Le sol et chaque prise la rendent. À 0 : elle ne vole pas.'),
+      duree: fiche('Réserve', 4, [0, 20, 0.1], 's', 'Avec Maj gardé en l’air, à plat. Monter la vide plus vite, plonger l’épargne. Le sol et chaque prise la rendent. À 0 : elle ne vole pas.'),
       allure: fiche('Vitesse', 23, [10, 40, 0.5], 'm/s', 'Celle que tiennent ses mains. En plongeant, elle va bien plus vite.'),
       force: fiche('Poussée', 40, [5, 150, 1], 'm/s²', 'Plus haut : elle retrouve sa vitesse plus vite.'),
       virage: fiche('Virage', 170, [40, 600, 10], '°/s', 'Plus bas : de grandes courbes.'),
