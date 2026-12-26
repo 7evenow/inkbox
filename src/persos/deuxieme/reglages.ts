@@ -25,7 +25,7 @@ export const FICHES_DU_DEUXIEME = {
       vitesse: fiche('Vitesse', 21, [10, 40, 0.5], 'm/s', 'Avec Maj gardé, au sol comme sur les murs.'),
       depart: fiche('Départ', 75, [10, 200, 1], 'm/s²', 'Plus haut : elle part plus sec.'),
       virage: fiche('Virage', 330, [60, 1500, 10], '°/s', 'Plus bas : de grandes courbes.'),
-      cadence: fiche('Temps entre deux explosions', 0.36, [0.1, 1, 0.01], 's', 'Plus haut : elle avance par à-coups plus longs.'),
+      cadence: fiche('Temps entre deux explosions', 0.38, [0.1, 1, 0.01], 's', 'Plus haut : elle avance par à-coups plus longs.'),
       appui: fiche('Pied posé au mur', 0.17, [0, 0.5, 0.01], 's', 'Avant de repartir vers le haut. À 0 : elle monte sans s’y appuyer.'),
       acoup: fiche('Force des à-coups', 16, [0, 100, 1], '%', 'À 0 : sa vitesse reste la même entre deux explosions.'),
     },

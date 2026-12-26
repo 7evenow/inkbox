@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { Calque } from '../../../affichage/animations'
+import { Calque, cote } from '../../../affichage/animations'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
-import { angleCourt, borner, lisser, melanger, palier } from '../../../commun/maths'
+import { angleCourt, borner, hasard, lisser, melanger, palier } from '../../../commun/maths'
 import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { SUR_LES_MAINS } from '../simulation/rebond'
@@ -10,7 +10,9 @@ import { CorpsSouple } from './corps-souple'
 import { LES_FIGURES, Repertoire } from './figures'
 import type { VueDuDeuxieme } from './vue'
 
-const SIENNES = [...LES_FIGURES, 'Fusee', 'Propulsion haut', 'Charge', 'Pied au mur', 'Charge murale', 'Portee', 'Retombe', 'Vol']
+/** Sa charge, et le tour complet qu'elle y glisse de temps en temps, lancé d'une main ou de l'autre. */
+const CHARGES = ['Charge', 'Charge vrille', cote('Charge vrille', true)] as const
+const SIENNES = [...LES_FIGURES, ...CHARGES, 'Pied au mur', cote('Pied au mur', true), 'Charge murale', 'Portee', 'Retombe', 'Vol']
 /**
  * Les moments d'une figure, de 0 à 1. Jusqu'au premier, l'explosion la frappe et la tient. Elle est jetée jusqu'au deuxième, à partir du troisième elle cherche le bord.
  * Ces deux bouts-là durent toujours ce temps-là, en secondes : un vol plus long n'étire que le milieu.
@@ -28,18 +30,24 @@ const EN_RETARD = 0.08
 const [DEVANT_ELLE, DE_COTE] = [0.46, 0.2]
 /** Une explosion la prend d'un coup : le geste d'avant s'efface en ce temps-là, en secondes. Un geste qui en suit un autre met plus longtemps. */
 const [CLAQUE, ENCHAINE] = [0.05, 0.13]
-/** Un peu avant le sol, elle laisse son geste pour tendre les jambes. Elle finit toujours sa figure avant, au pire à cette vitesse, en figures par seconde. */
-const [VA_TOUCHER, AU_PIRE] = [0.12, 5]
+/** Un peu avant le sol, elle laisse son geste pour tendre les jambes. Elle finit sa figure avant, au pire à cette vitesse, en figures par seconde. Un toit qui surgit lui laisse moins que ça : elle y renonce. */
+const [VA_TOUCHER, AU_PIRE] = [0.12, 3]
 /** Sa figure finie, elle plane sur son élan, puis retombe dès qu'elle descend plus vite que ça, en m/s. */
 const DESCEND = 3
-/** S'il lui reste au moins ce temps-là en l'air, en secondes, elle enchaîne d'abord sur une autre figure. */
-const DU_CIEL = 0.75
+/** S'il lui reste au moins ce temps-là en l'air, en secondes, elle enchaîne sur une autre figure, un peu avant la fin de la sienne : elle ne se pose jamais dans le vide. */
+const [DU_CIEL, ENCHAINE_DES] = [0.75, 0.86]
 /** Entre deux gestes sans explosion, elle passe de l'un à l'autre en ce temps-là, en secondes. */
 const PLANE = 0.2
+/** La figure de son second saut est presque finie après ce temps, en secondes : son élan l'emporte dans la suite. */
+const FIGURE_FINIE = 0.36
 /** Les mouvements où son geste d'explosion continue. */
 const EN_L_AIR = ['propulsion', 'vers un bord', 'rebond', 'arc', 'super saut', 'envol', 'chute']
 /** Ceux où elle court, ou file, au bout de ses explosions. */
 const EN_CHARGE = ['charge', 'charge murale']
+/** Ceux où elle entre d'un geste vif, en gardant l'élan du précédent. */
+const FILE = [...EN_CHARGE, 'vol']
+/** Entre deux tours complets, au moins autant d'explosions, et au plus le double. */
+const AVANT_UN_TOUR = 6
 /** Face au mur, elle s'en écarte un peu : ses genoux ont besoin de place. Plus encore quand elle y pose le pied. Le long, elle penche vers le vide, en radians. */
 const [ECART, ECART_DU_PIED, PENCHE] = [0.42, 0.32, 0.55]
 /** En charge, elle se couche dans les virages : tant par radian par seconde, et au plus tant, en radians. */
@@ -59,8 +67,8 @@ interface Elan {
   place: number
   /** Une main claque encore en route : à quel moment, et laquelle. */
   claque: readonly [place: number, main: number] | null
-  /** Une figure sans explosion, qui en suit une autre. */
-  suite: boolean
+  /** Une figure sans explosion, sur son élan. */
+  readonly suite: boolean
 }
 
 /** Ses gestes : ceux de tout le monde, et ceux où ses explosions la jettent. */
@@ -77,9 +85,16 @@ export class GestesDuDeuxieme extends Gestes {
   private posee = MAINS_POSEES
   /** Là où ses mains se posent, et de quel côté elle passe par-dessus elles. */
   private readonly prise = { x: 0, y: 0, z: 0, dx: 0, dz: 1 }
+  /** En charge : la dernière main était la droite, combien d'explosions avant son prochain tour, combien il en reste à celui-ci, et de quel côté. */
+  private droite = false
+  private coups = AVANT_UN_TOUR
+  private vrille: number | null = null
+  private sens: 1 | 2 = 1
+  private readonly tirage = hasard(61)
   private arme = 0
   /** Une explosion l'a envoyée en l'air : tant qu'elle y est, ses jambes ne courent pas. */
   private lancee = false
+  private filait = false
   /** De combien elle s'écarte du mur, de combien elle monte ou descend à hauteur de ses mains, en mètres, et de combien elle se couche sur le côté, en radians. */
   private face = 0
   private hisse = 0
@@ -102,16 +117,15 @@ export class GestesDuDeuxieme extends Gestes {
     super.reagir(evenement, vue)
     if (evenement.nom === 'retour') {
       this.elan = this.plongeon = null
-      this.lancee = false
+      this.lancee = this.filait = false
       this.arme = this.face = this.hisse = this.pivot = this.roule = this.penche = this.vit = 0
       this.souple.oublier()
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.elan = null
     if (evenement.nom !== 'explosion') return
     const { genre, dy, tour } = evenement
-    if (genre === 'super saut') this.prendre('Fusee')
-    else if (genre === 'bout') this.prendre('Propulsion haut')
-    else if (genre === 'propulsion' || genre === 'relance') {
+    if (genre === 'super saut') this.prendre(this.repertoire.decoller())
+    else if (genre === 'propulsion' || genre === 'relance' || genre === 'bout') {
       const { nom, claque } = this.repertoire.prendre(dy, vue.duree ?? 1, tour)
       this.prendre(nom, claque)
       this.vitesseTasse += 1.6
@@ -121,35 +135,71 @@ export class GestesDuDeuxieme extends Gestes {
     } else if (genre === 'départ') this.vitesseTasse -= 0.7
   }
 
-  private prendre(nom: string, claque: Elan['claque'] = null, place = 0, fondu = CLAQUE): void {
-    this.elan = { nom, place, claque, suite: false }
+  private prendre(nom: string, claque: Elan['claque'] = null, place = 0, fondu = CLAQUE, suite = false): void {
+    this.elan = { nom, place, claque, suite }
     this.plongeon = null
     this.animations.couper(fondu)
+  }
+
+  /** Plus rien ne la pousse, mais il lui reste du ciel : elle tourne encore une fois, sur son élan. */
+  private enchainer(): void {
+    this.prendre(this.repertoire.suivre(), null, 0, PLANE, true)
   }
 
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
     this.claque = 0
-    this.lancee = !vue.auSol && (this.elan !== null || EN_CHARGE.includes(mouvement) || (this.lancee && EN_L_AIR.includes(mouvement)))
+    const file = FILE.includes(mouvement)
+    const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
+    this.lancee = !vue.auSol && (this.elan !== null || file || (this.lancee && enLAir))
     this.rebondir(vue)
+    if (file && !this.filait) this.animations.couper(ENCHAINE)
+    // Sa charge ou son vol s'arrête en plein ciel : elle en sort par une figure.
+    else if (this.filait && enLAir && !this.elan && vue.avantLeSol - VA_TOUCHER > DU_CIEL) this.enchainer()
+    this.filait = file
     if (this.elan) {
-      const arretee = this.enParkour || !EN_L_AIR.includes(mouvement) || vue.auSol || vue.avantLeSol < VA_TOUCHER
-      if (!arretee && this.elan.place >= 1 && !this.elan.suite && vue.reste === null && vue.avantLeSol - VA_TOUCHER > DU_CIEL) {
-        this.prendre(this.repertoire.suivre(), null, 0, PLANE)
-        this.elan.suite = true
-      }
+      const reste = vue.avantLeSol - VA_TOUCHER
+      const libre = vue.reste === null && vue.frappe === null && this.plongeon === null
+      const arretee = this.enParkour || !enLAir || reste < 0 || (libre && 1 - this.elan.place > AU_PIRE * reste)
+      if (!arretee && this.elan.place >= ENCHAINE_DES && !this.elan.suite && libre && reste > DU_CIEL) this.enchainer()
       if (!arretee && this.elan.place < 1) {
         this.continuer(this.elan, vue, dt)
         return
       }
+      // Coupée en pleine figure, elle en garde l'élan : elle ne s'arrête pas la tête en bas.
+      if (this.elan.place < 1) this.animations.couper(ENCHAINE)
       this.elan = this.plongeon = null
     }
-    if (vue.appuyee !== null) this.faire('Pied au mur', vue.appuyee)
-    else if (mouvement === 'charge') this.faire('Charge', vue.bouffee % 1)
-    else if (mouvement === 'charge murale') this.faire(faceAuMur(vue) ? 'Charge murale' : 'Charge', vue.bouffee % 1)
+    if (vue.appuyee !== null) this.faire(cote('Pied au mur', vue.main > 0), vue.appuyee)
+    else if (mouvement === 'charge') this.charger(vue)
+    else if (mouvement === 'charge murale') this.faire(faceAuMur(vue) ? 'Charge murale' : 'Charge', dUneMain(vue))
     else if (mouvement === 'vol') this.tenir('Vol', 0.6, dt)
-    else if (this.lancee && !this.enParkour && EN_L_AIR.includes(mouvement) && vue.avantLeSol > VA_TOUCHER) this.tenir(vue.vy > -DESCEND ? 'Portee' : 'Retombe', 0.6, dt)
-    else super.choisir(vue, reglages, dt)
+    else if (this.lancee && !this.enParkour && enLAir && vue.avantLeSol > VA_TOUCHER) this.tenir(vue.vy > -DESCEND ? 'Portee' : 'Retombe', 0.6, dt)
+    else {
+      if (this.depuisFigure > FIGURE_FINIE && this.depuisFigure < Infinity) {
+        this.depuisFigure = Infinity
+        this.animations.couper(ENCHAINE)
+      }
+      super.choisir(vue, reglages, dt)
+    }
+  }
+
+  /** Une explosion d'une main, puis de l'autre. Toutes les quelques-unes, elle fait un tour complet entre les deux. */
+  private charger(vue: VueDuDeuxieme): void {
+    const place = dUneMain(vue)
+    const droite = vue.main < 0
+    if (droite !== this.droite) {
+      this.droite = droite
+      this.coups--
+      if (this.vrille !== null && --this.vrille <= 0) this.vrille = null
+      if (this.vrille === null && this.coups <= 0) {
+        this.vrille = 2
+        this.sens = droite ? 1 : 2
+        this.coups = AVANT_UN_TOUR + Math.floor(this.tirage() * AVANT_UN_TOUR)
+      }
+    }
+    if (this.vrille === null) this.faire('Charge', place)
+    else this.faire(CHARGES[this.sens], this.sens === 1 ? place : (place + 0.5) % 1)
   }
 
   /** Espace est tombé au bon moment : elle quitte sa figure, et plonge vers le bord les mains devant. Un peu tard, elle s'y retrouve d'un coup. */
@@ -260,6 +310,9 @@ export class GestesDuDeuxieme extends Gestes {
     if (this.penche > 1e-3) tour.multiply(TOUR.setFromAxisAngle(COTE, this.penche))
   }
 }
+
+/** Où elle en est de sa charge : la main droite explose à 0, la gauche à la moitié. */
+const dUneMain = ({ main, bouffee }: VueDuDeuxieme): number => ((main < 0 ? 0 : 0.5) + bouffee / 2) % 1
 
 /** Où en est sa figure à ce moment d'un vol : elle part et finit toujours à la même vitesse, quel que soit le temps qu'il dure. `relance` : ce qu'il en restera quand une autre explosion la prendra. */
 function enVol(depuis: number, duree: number, relance: number): number {

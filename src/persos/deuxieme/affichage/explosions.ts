@@ -112,7 +112,8 @@ export class Explosions {
         break
       case 'charge':
       case 'mur':
-        for (const main of [1, -1]) this.coup(vue, main)
+        this.coup(vue, explosion.main, 1.35)
+        this.coup(vue, -explosion.main, 0.55)
         break
       case 'vol':
         this.pousser(vue, explosion.main)
@@ -210,18 +211,18 @@ export class Explosions {
     this.luire(LA.set(vue.x, vue.y + 1, vue.z), 15 * taille, 1.35, 0.5)
   }
 
-  /** Un coup de sa charge, dans une main. Il l'accompagne un peu, sinon il serait déjà loin derrière. */
-  private coup(vue: VueDuDeuxieme, main: number): void {
+  /** Un coup de sa charge, dans une main : le grand dans celle qui la pousse, un petit dans l'autre. Il l'accompagne un peu, sinon il serait déjà loin derrière. */
+  private coup(vue: VueDuDeuxieme, main: number, taille: number): void {
     const { eclats } = this
     ELAN.set(vue.vx, vue.vy, vue.vz).multiplyScalar(0.72)
     const suivi = { elan: ELAN }
     this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, 0.2)
-    eclats.naitre('éclat', OU, SOUFFLE, 0.22, 0.78, suivi)
+    eclats.naitre('éclat', OU, SOUFFLE, 0.22, 0.78 * taille, suivi)
     LA.copy(OU).addScaledVector(SOUFFLE, 0.5).add(this.lancer(0, 0.16))
-    eclats.naitre('éclat', LA, SOUFFLE, 0.18, 0.5, { retard: 0.05, ...suivi })
-    for (let i = 0; i < 4; i++) eclats.naitre('rayon', OU, this.lancer(this.entre(1.2, 2.4), 0.35), this.entre(0.14, 0.22), this.entre(0.022, 0.045), suivi)
+    eclats.naitre('éclat', LA, SOUFFLE, 0.18, 0.5 * taille, { retard: 0.05, ...suivi })
+    for (let i = 0; i < 6 * taille; i++) eclats.naitre('rayon', OU, this.lancer(this.entre(1.2, 2.4) * taille, 0.35), this.entre(0.14, 0.22), this.entre(0.022, 0.045), suivi)
     this.etinceler(OU, 2, 10, 0.3)
-    if (main > 0) this.luire(LA.set(vue.x, vue.y + 0.5, vue.z).addScaledVector(SOUFFLE, 0.8), 6.5, 0.85, 0.24)
+    if (taille > 1) this.luire(LA.set(vue.x, vue.y + 0.5, vue.z).addScaledVector(SOUFFLE, 0.8), 6.5, 0.85, 0.24)
   }
 
   private pousser(vue: VueDuDeuxieme, main: number): void {

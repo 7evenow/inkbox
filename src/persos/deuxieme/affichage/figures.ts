@@ -23,6 +23,7 @@ const FIGURES: readonly Figure[] = [
   { nom: 'Tonneau', deux: true, pentes: [-0.6, 0.7], temps: [0.55, 2], claque: [0.42, 1] },
   { nom: 'Soufflee', deux: true, pentes: [-0.5, 0.78], temps: [0.55, 2] },
   { nom: 'Montee', deux: true, pentes: [0.62, 1], temps: [0, 2] },
+  { nom: 'Chandelle', deux: false, pentes: [0.72, 1], temps: [0.55, 2] },
   { nom: 'Plongee', deux: false, pentes: [-1, -0.42], temps: [0.55, 2] },
 ]
 /** En changeant de route d'au moins cet angle, en radians, elle se retourne : ces deux-là le montrent le mieux. */
@@ -30,18 +31,19 @@ const [SE_RETOURNE, EN_SE_RETOURNANT] = [0.9, ['Soufflee', 'Une main']]
 /** Ses rebonds, les mains posées sur le bord. */
 const REBONDS: readonly string[] = ['Saut de mains', 'Roue', cote('Roue', true), 'Balle', cote('Balle', true)]
 
+/** Son super saut. */
+const FUSEES: readonly string[] = ['Fusee', cote('Fusee', true), 'Fusee cambree']
 /** Celles qu'elle enchaîne quand il lui reste du ciel, plus lentes : sans explosion, juste son élan. */
 const SUITES: readonly string[] = ['Renversee', 'Enroulee', cote('Enroulee', true)]
 
 /** Toutes ses figures, des deux côtés. */
-export const LES_FIGURES: readonly string[] = [...FIGURES.flatMap(({ nom, deux }) => (deux ? [nom, cote(nom, true)] : [nom])), ...REBONDS, ...SUITES]
+export const LES_FIGURES: readonly string[] = [...FIGURES.flatMap(({ nom, deux }) => (deux ? [nom, cote(nom, true)] : [nom])), ...REBONDS, ...FUSEES, ...SUITES]
 
 /** Choisit la prochaine : une qui va avec son vol, et jamais une des dernières qu'elle a faites. */
 export class Repertoire {
   private readonly tirage = hasard(29)
   private avant: string[] = []
-  private rebondAvant = ''
-  private suiteAvant = ''
+  private readonly derniers = new Map<readonly string[], string>()
 
   /** `pente` : de -1 à 1. `temps` : combien dure son vol. `tour` : de combien elle change de route, positif vers sa gauche. */
   prendre(pente: number, temps: number, tour: number): { nom: string; claque: Figure['claque'] } {
@@ -55,14 +57,15 @@ export class Repertoire {
     return { nom: cote(nom, miroir), claque: claque && miroir ? [claque[0], -claque[1]] : claque }
   }
 
-  rebondir(): string {
-    this.rebondAvant = this.tirer(REBONDS.filter((nom) => nom !== this.rebondAvant))
-    return this.rebondAvant
-  }
+  rebondir = (): string => this.uneAutre(REBONDS)
+  decoller = (): string => this.uneAutre(FUSEES)
+  suivre = (): string => this.uneAutre(SUITES)
 
-  suivre(): string {
-    this.suiteAvant = this.tirer(SUITES.filter((nom) => nom !== this.suiteAvant))
-    return this.suiteAvant
+  /** Une de cette liste, mais pas la dernière qu'elle y a prise. */
+  private uneAutre(liste: readonly string[]): string {
+    const nom = this.tirer(liste.filter((autre) => autre !== this.derniers.get(liste)))
+    this.derniers.set(liste, nom)
+    return nom
   }
 
   private tirer<T>(liste: readonly T[]): T {
