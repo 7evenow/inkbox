@@ -24,7 +24,7 @@ export class PresenceDuDeuxieme extends Presence<ReturnType<typeof lesSiennes>, 
   constructor(outils: Outils<Jeu>) {
     super(outils, lesSiennes(outils))
     this.souplesse = new Souplesse(this.parties.corps)
-    this.explosions = new Explosions(outils.loge, this.parties.corps)
+    this.explosions = new Explosions(outils.loge, this.parties.corps, outils.jeu.terrain)
   }
 
   override reagir(evenement: Evenement): void {

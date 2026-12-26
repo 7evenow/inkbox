@@ -7,7 +7,7 @@ import type { VueDuDeuxieme } from './vue'
 const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.25, 0.35]
 const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
 /** La caméra la laisse partir, puis la rattrape d'un coup entre ces deux moments, en secondes : on la voit s'arracher. */
-const [LAISSEE, RATTRAPEE, RATTRAPE] = [8, 36, [0.04, 0.15]] as const
+const [LAISSEE, RATTRAPEE, RATTRAPE] = [8, 36, [0.05, 0.17]] as const
 /** Ensuite elle vient tout près, et y reste : c'est la ville qui défile, elle ne rapetisse pas. D'ordinaire, elle recule de tant par m/s, jusque-là, en mètres. */
 const [TOUT_PRES, D_ORDINAIRE, Y_VA, Y_VIENT] = [1.5, [0.085, 3], 11, 5] as const
 /** Le super saut ouvre plus encore, et la caméra ne vient que de cette part-là. Avant, l'image se resserre à mesure qu'elle arme. */

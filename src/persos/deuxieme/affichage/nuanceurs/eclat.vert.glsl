@@ -11,7 +11,7 @@ uniform float uTemps;
 
 out vec2 vCoin;
 flat out float vCerne;  // assez grand à l'écran pour un trait : sinon, il le noircirait
-flat out vec4 vEtat;    // son âge, de 0 à 1, son hasard, son genre, de combien le souffle l'étire
+flat out vec4 vEtat;    // son âge, de 0 à 1, son hasard, son genre ; d'un éclat, de combien le souffle l'étire ; du cercle, de combien il s'épaissit
 
 const float FREIN = 3.2;
 const float POIDS = 11.;
@@ -33,6 +33,7 @@ void main() {
   // Tout près de la caméra, il s'efface : il ne bouche jamais la vue.
   float pres = smoothstep(.8, 2.8, loin);
   if (genre < .5) {
+    pres = smoothstep(.8, 1. + 1.6 * vie.z, loin);
     vCerne = step(.22, vie.z / loin);
     vec2 sens = vec2(dot(lancee, droite), dot(lancee, haut));
     float long_ = length(sens);
@@ -42,6 +43,8 @@ void main() {
     la += droite * (q.x * e.x - q.y * e.y) + haut * (q.x * e.y + q.y * e.x);
   } else if (genre < 1.5) {
     vCerne = 1.;
+    // Le cercle s'affine à mesure que la caméra le traverse.
+    vEtat.w = smoothstep(1., 7., loin);
     vec3 a = normalize(abs(lancee.y) > .9 ? cross(lancee, vec3(1, 0, 0)) : cross(lancee, vec3(0, 1, 0)));
     la += (a * coin.x + cross(lancee, a) * coin.y) * vie.z * (1. - pow(1. - part, 3.)) * pres + lancee * part * .5;
   } else {
@@ -52,8 +55,9 @@ void main() {
     vec3 vitesse = rayon ? lancee : lancee * f - vec3(0., POIDS * age, 0.);
     vec3 queue = rayon ? lancee * (.12 + .88 * part * part) : tete - normalize(vitesse) * min(.5, length(vitesse) * .025);
     vec3 cote = normalize(cross(vitesse, cameraPosition - la) + vec3(1e-5));
-    vCerne = rayon ? step(.011, vie.z / loin) : 0.;
-    la += mix(queue, tete, coin.x * .5 + .5) + cote * coin.y * vie.z * (1. - part * part) * pres;
+    float large = vie.z * (1. - part * part) * pres;
+    vCerne = rayon ? step(.011, large / loin) : 0.;
+    la += mix(queue, tete, coin.x * .5 + .5) + cote * coin.y * large;
   }
   gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
 }

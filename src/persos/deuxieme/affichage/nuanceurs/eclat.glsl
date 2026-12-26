@@ -39,9 +39,9 @@ int dessiner() {
   if (vEtat.z < 1.5) {
     float angle = atan(vCoin.y, vCoin.x);
     // Plus épais par endroits, coupé à d'autres, comme d'un coup de pinceau.
-    float fin = .13 * (1. - part) * (.5 + .4 * sin(angle * 2. + graine) + .35 * sin(angle * 5. - graine * 2.));
+    float fin = .085 * vEtat.w * (1. - part) * (.5 + .4 * sin(angle * 2. + graine) + .35 * sin(angle * 5. - graine * 2.));
     float d = abs(length(vCoin) - .86);
-    if (d > fin || fin < .012) return 0;
+    if (d > fin || fin < .009) return 0;
     return d < fin * .5 ? 4 : 3;
   }
   // Effilé aux deux bouts, plus large vers la tête.
