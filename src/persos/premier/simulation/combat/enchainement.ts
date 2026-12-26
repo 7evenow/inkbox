@@ -117,6 +117,11 @@ export class Enchainement {
     if (haut) {
       const suites = DANS_LES_AIRS[forme]
       const suite = suites[this.envol % suites.length]!
+      // À bout, il ne remonte plus : le dernier coup de la suite le renvoie au sol.
+      if (cible?.aBout) {
+        this.recommencer()
+        return suite.at(-1)!
+      }
       return suite[this.rang++ % suite.length]!
     }
     if (cible && this.finit(cible, forme)) {

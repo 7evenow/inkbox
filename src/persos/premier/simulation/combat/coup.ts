@@ -19,8 +19,6 @@ const [ALLURE, LEGER] = [3.5, 0.25]
 const [DANS_LA_FOULEE, SUIT] = [2.4, 1.2]
 /** Il pousse ailleurs : il repart en courant à cette part de sa vitesse de croisière. */
 const RELANCE = 0.8
-/** Celui que ces effets-là emportent ne se relève pas, sauf si c'est écrit. */
-const acheve = (effet: Effet): boolean => (effet.genre === 'projette' || effet.genre === 'fauche') && !effet.releve
 /** Il n'a pas la place de descendre plus que ça pour frapper au sol. */
 const DESCEND = 6
 /** Il se tourne vers sa cible à cette vitesse, en radians par seconde. */
@@ -331,7 +329,7 @@ function toucher(jeu: Jeu): void {
   else {
     jeu.signaler({ nom: 'touché', coup: geste.nom, fort: geste.fort, rang: 0, dx, dz })
     combat.finisher.gagner(jeu, 'coup')
-    if (acheve(geste.effet)) adversaires.achever(jeu, cible, frappe.arret)
+    if (cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
   }
 }
 
@@ -350,7 +348,7 @@ function retoucher(jeu: Jeu): void {
   if (geste.zone) balayer(jeu, cible, geste.zone, suivant.effet)
   jeu.signaler({ nom: 'touché', coup: geste.nom, fort: suivant.arret > FORT, rang: frappe.encore, dx, dz })
   combat.finisher.gagner(jeu, 'encore')
-  if (acheve(suivant.effet)) adversaires.achever(jeu, cible, frappe.arret)
+  if (cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 
 /** Sa garde arrête tout, sauf une jambe au ras du sol et un coup chargé à fond. Un coup gardé l'ouvre. */

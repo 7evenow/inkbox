@@ -74,7 +74,7 @@ export class Bande {
     this.passer('combat')
     this.horsDAtteinte = 0
     for (const { lui } of this.membres) lui.proie = null
-    jeu.adversaires.menace.reveiller(jeu)
+    jeu.adversaires.menace.reveiller(jeu, 0.1)
   }
 
   /** Chacun pour soi. */
@@ -183,7 +183,7 @@ export class Bande {
       // Acculé, il se retourne et se bat.
       if (!sens) {
         this.poser(lui, 'combat')
-        jeu.adversaires.menace.reveiller(jeu)
+        jeu.adversaires.menace.reveiller(jeu, 0.1)
       } else if (fuite.loin(jeu, lui)) lui.disparaitre()
       else this.envoyer(lui, 'fuit', sens.x, sens.z, fuite.vitesse)
     }

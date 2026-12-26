@@ -1,6 +1,7 @@
 import type { Mannequin as Place } from '../../ville/elements'
 import { Bandes } from '../ennemis/bandes'
 import type { Jeu } from '../jeu'
+import { ACHEVE } from '../vie'
 import type { Effet } from './effets'
 import { Mannequin } from './mannequin'
 import { Menace } from './menace'
@@ -15,6 +16,8 @@ const EMPORTE: Effet = { genre: 'projette', plie: true, pousse: 8.5, monte: 3.6 
 const ARRET = 0.08
 /** Ceux d'un groupe ne se reforment, ou ne reviennent à leur place, que quand le perso est à cette distance d'elle : un groupe battu le reste tant qu'il est là. En mètres. */
 const PARTI = 26
+/** Plus loin que ça de toute la bande, il est à l'abri, en mètres. */
+const TRANQUILLE = 14
 /** Celui qui surgit puis s'en va a fini de se défaire après ce temps, en secondes. */
 const DISPARU = 2
 
@@ -76,8 +79,18 @@ export class Adversaires {
     this.menace.avancer(jeu, dt)
   }
 
+  /** Personne ne lui en veut, et aucune bande n'est assez près pour le voir. */
+  tranquille({ corps: { x, z } }: Jeu): boolean {
+    if (this.menace.enColere) return false
+    const pres = (lui: { x: number; z: number }): boolean => Math.hypot(lui.x - x, lui.z - z) < TRANQUILLE
+    return !this.mannequins.some((lui) => lui.humain && !lui.absent && (pres(lui) || pres(lui.depart)))
+  }
+
   /** Le perso vient d'en achever un. `dernier` : c'était le dernier debout de son groupe. */
   achever(jeu: Jeu, lui: Mannequin, arret: number): void {
+    // Il lui restait de quoi se relever.
+    if (lui.humain && !lui.vaincu) return
+    jeu.vie.gagner(ACHEVE)
     const { x, y, z, depart: { groupe } } = lui
     jeu.pouvoirs.aAcheve(jeu)
     jeu.signaler({ nom: 'coup de grâce', x, y: y + TORSE, z, arret, dernier: this.mannequins.every((autre) => autre.fini || autre.depart.groupe !== groupe) })

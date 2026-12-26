@@ -6,8 +6,10 @@ import { ENNEMI } from '../src/ennemis/apparence'
 import { habiller, NOMS, recruter } from '../src/ennemis/garde-robe'
 import { gestesDe, TENU } from '../src/ennemis/gestes'
 import type { Mannequin } from '../src/simulation/adversaires/mannequin'
+import type { Effet } from '../src/simulation/adversaires/effets'
 import { PAS } from '../src/simulation/horloge'
 import { Pouvoirs } from '../src/simulation/pouvoirs'
+import { A_TERRE, PLEINE } from '../src/simulation/vie'
 import type { Arme } from '../src/ville/elements'
 import { RECOINS } from '../src/ville/grand-quartier/bandes'
 import { enX, enZ, RESEAU } from '../src/ville/grand-quartier/plan'
@@ -60,6 +62,8 @@ class Costaud extends Pouvoirs {
 }
 const VILLE = salleEssai()
 const PLACE = GROUPES[5]!
+const FIN: Effet = { genre: 'projette', plie: true, pousse: 2, monte: 2 }
+const COUP: Effet = { genre: 'encaisse', reaction: 'visage', miroir: false, pousse: 0 }
 
 describe('une bande', () => {
   const bande = ({ jeu }: RobotDe, numero: number): Mannequin[] => jeu.adversaires.mannequins.filter(({ depart }) => depart.groupe === numero)
@@ -75,7 +79,10 @@ describe('une bande', () => {
     }
   }
   const battre = (eux: readonly Mannequin[]): void => {
-    for (const lui of eux) lui.recevoir({ genre: 'projette', plie: true, pousse: 2, monte: 2 }, 0, 1, 0, 0)
+    for (const lui of eux) {
+      lui.condamner()
+      lui.recevoir(FIN, 0, 1, 0, 0)
+    }
   }
 
   it('dans la ville, chacune se tient au sol, à l’écart des rues, et personne n’est dans un mur', () => {
@@ -108,6 +115,7 @@ describe('une bande', () => {
 
   it('le repère, l’un d’eux le nargue, puis ils l’encerclent et le frappent', () => {
     const robot = face(PLACE.x, 0, PLACE.z - 10)
+    robot.reglages.adversaires.degats = 0
     attendre(robot, 0.5)
     const eux = bande(robot, 5)
     expect(eux.filter(({ humeur }) => humeur === 'nargue')).toHaveLength(1)
@@ -152,5 +160,85 @@ describe('une bande', () => {
     attendre(robot, 2)
     robot.jeu.corps.placer(x, 0, GUET.z[0] - 3, 0)
     attendre(robot, 12, () => expect(Math.min(...eux.map((lui) => lui.y))).toBeGreaterThan(y - 0.1))
+  })
+  describe('leur vie cachée', () => {
+    const un = (robot: RobotDe, arme: Arme): Mannequin => robot.jeu.adversaires.mannequins.find(({ depart }) => depart.arme === arme && depart.groupe === 5) ?? robot.jeu.adversaires.mannequins.find(({ depart }) => depart.arme === arme && !depart.surgit)!
+    /** Le perso est loin : rien ne se passe que ce qu'on lui fait. */
+    const loin = (): RobotDe => face(0, 0, 20, new Pouvoirs())
+
+    it('une fin d’enchaînement ne l’achève que s’il a pris assez de coups avant', () => {
+      const robot = loin()
+      const lui = un(robot, 'tuyau')
+      lui.recevoir(FIN, 0, 1, 0, 0)
+      expect(lui.vaincu).toBe(false)
+      attendre(robot, 5)
+      expect(lui.etat).toBe('garde')
+      for (let n = 0; n < 3; n++) lui.recevoir(COUP, 0, 1, 0, 0)
+      expect(lui.sansDefense).toBe(true)
+      lui.recevoir(FIN, 0, 1, 0, 0)
+      expect(lui.vaincu).toBe(true)
+    })
+
+    it('achevé, plus rien ne le relance ; renversé seulement, si', () => {
+      const robot = loin()
+      const lui = un(robot, 'batte')
+      lui.recevoir(FIN, 0, 1, 0, 0)
+      expect(lui.debout).toBe(true)
+      attendre(robot, 5)
+      battre([lui])
+      expect(lui.enLAir).toBe(true)
+      expect(lui.debout).toBe(false)
+      attendre(robot, 3)
+      expect(lui.fini).toBe(true)
+    })
+
+    it('à bout, on ne peut pas le garder debout sans fin à petits coups', () => {
+      const robot = loin()
+      const lui = un(robot, 'poings')
+      let coups = 0
+      while (!lui.vaincu && coups < 40) {
+        lui.recevoir({ ...COUP, reaction: 'secousse' } as Effet, 0, 1, 0, 0)
+        coups++
+        attendre(robot, 0.2)
+      }
+      expect(coups).toBeGreaterThan(10)
+      expect(coups).toBeLessThan(35)
+    })
+
+    it('à mains nues, un coup ordinaire n’arrête pas son attaque', () => {
+      const robot = loin()
+      const [solide, autre] = [un(robot, 'poings'), un(robot, 'couteau')]
+      for (const lui of [solide, autre]) {
+        lui.attaquer(0.8)
+        lui.recevoir(COUP, 0, 1, 0, 0)
+      }
+      expect(solide.etat).toBe('attaque')
+      expect(autre.etat).toBe('encaisse')
+    })
+  })
+
+  it('ne fait que se laisser frapper : il finit à terre, puis repart plus loin avec toute sa vie, et ils sont rentrés', () => {
+    const robot = face(PLACE.x, 0, PLACE.z - 5)
+    const { jeu } = robot
+    let duree = 0
+    while (jeu.vie.aTerre === null && duree < 40) {
+      robot.pas()
+      duree += PAS
+    }
+    expect(duree).toBeGreaterThan(5)
+    expect(duree).toBeLessThan(25)
+    attendre(robot, A_TERRE + 0.1)
+    expect(jeu.vie.aTerre).toBeNull()
+    expect(jeu.vie.points).toBe(PLEINE)
+    expect(bande(robot, 5).every(({ humeur }) => humeur === 'traine')).toBe(true)
+  })
+
+  it('sa vie revient toute seule quand plus personne ne le touche', () => {
+    const robot = face(0, 0, 20, new Pouvoirs())
+    robot.jeu.vie.perdre(60)
+    attendre(robot, 2)
+    expect(robot.jeu.vie.points).toBe(40)
+    attendre(robot, 7)
+    expect(robot.jeu.vie.points).toBe(PLEINE)
   })
 })

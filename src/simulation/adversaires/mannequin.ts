@@ -3,6 +3,7 @@ import type { Mannequin as SaPlace } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Mur, Terrain } from '../terrain'
 import { PORTEE } from '../ennemis/armes'
+import { A_DECOUVERT, cout, estUneFin, VIE } from '../ennemis/vie'
 import type { Effet, Reaction, Vol } from './effets'
 
 export type EtatDeMannequin =
@@ -103,6 +104,10 @@ export interface Vis {
 export type Humeur = 'traine' | 'marche' | 'court' | 'nargue' | 'combat' | 'empoigne' | 'fuit'
 /** Il change d'allure avec cette vivacité. Il se tourne vers où il va à cette vitesse, en radians par seconde. */
 const [ELANCE, TOURNE] = [8, 9]
+/** À bout, un coup ordinaire l'achève aussi, passé ce temps, en secondes : personne ne le garde debout sans fin. */
+const ASSEZ = 0.35
+/** Tombé de plus haut que ça, il ne se relève pas, en mètres. */
+const TROP_HAUT = 9
 /** Disparu sans se défaire : il n'est plus là depuis longtemps, en secondes. */
 const LONGTEMPS = 1e6
 
@@ -193,6 +198,14 @@ export class Mannequin {
   private elanX = 0
   private elanZ = 0
 
+  /** De la bande : ce qui lui reste, et depuis combien de temps il n'a plus rien. Un mannequin d'encre n'en a pas : la fin d'un enchaînement l'achève toujours. */
+  vie = Infinity
+  private depuisABout = 0
+  /** D'où il a commencé à tomber. */
+  private sommet = 0
+  /** Le coup qui l'achève l'a touché : plus rien ne le relance. */
+  vaincu = false
+
   /** Il en veut à quelqu'un d'autre que le perso : c'est lui qu'il regarde. */
   proie: Vis | null = null
 
@@ -207,7 +220,7 @@ export class Mannequin {
 
   /** Il peut être touché. */
   get debout(): boolean {
-    return this.surSesPieds || this.enLAir
+    return this.surSesPieds || (this.enLAir && !this.vaincu)
   }
 
   get surSesPieds(): boolean {
@@ -226,7 +239,17 @@ export class Mannequin {
 
   /** Le prochain coup peut le finir. */
   get sansDefense(): boolean {
-    return this.etat === 'sonné' || this.etat === 'ouvert'
+    return this.etat === 'sonné' || this.etat === 'ouvert' || (this.aBout && this.surSesPieds)
+  }
+
+  /** Il ne tient plus que par miracle. */
+  get aBout(): boolean {
+    return this.vie <= 0
+  }
+
+  /** À mains nues, ils sont si solides qu'un coup ordinaire ne les arrête pas quand ils frappent. */
+  private get solide(): boolean {
+    return this.depart.arme === 'poings' && this.etat === 'attaque' && !this.aBout
   }
 
   get enLAir(): boolean {
@@ -306,7 +329,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, vaincu: false, vie: this.depart.arme ? VIE[this.depart.arme] : Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
     this.passer('garde')
     this.allure = null
     this.prendre(this.depart.arme ? 'traine' : 'combat')
@@ -360,12 +383,17 @@ export class Mannequin {
   }
 
   /** Un coup le touche. `dx`, `dz` : sa direction. `suspension` : combien de temps il peut rester en l'air. */
-  recevoir(effet: Effet, dx: number, dz: number, arret: number, suspension: number): void {
+  recevoir(coup: Effet, dx: number, dz: number, arret: number, suspension: number): void {
+    const effet = this.subir(coup)
     this.arret = arret
     if (effet.genre === 'eclate') {
       this.enPlace = true
       this.arret = 0
       return this.passer('défait')
+    }
+    if (effet.genre === 'encaisse' && effet.reaction !== 'fort' && this.solide) {
+      this.arret = Math.min(arret, 0.03)
+      return
     }
     // Déjà en l'air, l'encre le tient encore.
     this.retenu = this.englue || (this.retenu && this.enLAir)
@@ -398,6 +426,32 @@ export class Mannequin {
     this.suspendre(this.y + effet.monte, suspension)
   }
 
+  /** Sa vie cachée baisse. Ce que ce coup lui fait vraiment : une fin d'enchaînement ne l'achève que s'il n'a plus rien, et s'il n'a plus rien, tout l'achève. */
+  private subir(effet: Effet): Effet {
+    if (!this.humain) {
+      this.vaincu = estUneFin(effet)
+      return effet
+    }
+    const deja = this.aBout && this.depuisABout > ASSEZ
+    if (!this.aBout) this.depuisABout = 0
+    this.vie -= cout(effet) * (this.etat === 'sonné' || this.etat === 'ouvert' ? A_DECOUVERT : 1)
+    if (estUneFin(effet)) {
+      this.vaincu = this.aBout
+      return this.vaincu ? effet : ({ ...effet, releve: true } as Effet)
+    }
+    if (effet.genre === 'fend' || effet.genre === 'eclate') {
+      this.vaincu = true
+      return effet
+    }
+    this.vaincu = deja && (effet.genre === 'encaisse' || effet.genre === 'suspend')
+    return this.vaincu ? { genre: 'projette', plie: true, pousse: Math.max(3, effet.pousse), monte: 3.2 } : effet
+  }
+
+  /** Une scène l'achève, quoi qu'il lui reste. */
+  condamner(): void {
+    if (this.humain) this.vie = 0
+  }
+
   /** Il est coupé en deux, dans le plan de celui qui le regarde : 0 de haut en bas, 90 à plat. */
   private seFendre({ angle, monte, ecarte }: Effet & { genre: 'fend' }, dx: number, dz: number): void {
     const [sin, cos] = [Math.sin(enRadians(angle)), Math.cos(enRadians(angle))]
@@ -408,6 +462,8 @@ export class Mannequin {
 
   /** Celui qui le tirait le lâche à toute vitesse. */
   lancer(vx: number, vy: number, vz: number): void {
+    const effet = this.subir({ genre: 'projette', plie: true, pousse: 0, monte: 0 })
+    this.seReleve = 'releve' in effet
     Object.assign(this, { vx, vy, vz, plie: true, vol: 'vrille', lance: true, jete: true })
     this.passer('projeté')
   }
@@ -453,6 +509,7 @@ export class Mannequin {
     this.depuisPare += dt
     this.depuisReleve += dt
     this.depuisHumeur += dt
+    this.depuisABout += dt
     if (this.etat === 'garde' && this.humain) {
       this.vivre(terrain, perso, dt)
       return false
@@ -461,7 +518,7 @@ export class Mannequin {
       case 'garde':
       case 'encaisse':
         this.regarder(perso, dt)
-        if (this.etat === 'encaisse' && this.depuis >= ENCAISSE[this.reaction]) this.passer('garde')
+        if (this.etat === 'encaisse' && this.depuis >= ENCAISSE[this.reaction]) this.passer(this.aBout ? 'sonné' : 'garde')
         this.laisserPasser(perso)
         this.freiner(dt, this.etat === 'encaisse' && this.reaction === 'fort' ? GLISSADE : USURE)
         this.glisser(terrain, dt)
@@ -498,7 +555,7 @@ export class Mannequin {
         this.y += (this.hauteur - this.y) * (1 - Math.exp(-MONTEE * dt))
         this.freiner(dt)
         this.glisser(terrain, dt)
-        if (this.reste <= 0) this.passer('projeté')
+        if (this.reste <= 0) this.retomber()
         return false
       // Quelqu'un le porte, ou une scène.
       case 'tenu':
@@ -554,6 +611,15 @@ export class Mannequin {
         if (this.depuis >= REVIENT) this.passer('garde')
         return false
     }
+  }
+
+  /** Plus rien ne le tient en l'air. Quelqu'un de la bande se relève s'il lui reste de quoi. */
+  private retomber(): void {
+    if (this.humain) {
+      this.vaincu = this.aBout
+      this.seReleve = !this.vaincu
+    }
+    this.passer('projeté')
   }
 
   private passer(etat: EtatDeMannequin): void {
@@ -622,6 +688,7 @@ export class Mannequin {
   }
 
   private voler(terrain: Terrain, fond: number, dt: number): boolean {
+    if (this.depuis <= dt * 1.5 || this.y > this.sommet) this.sommet = this.y
     this.vy -= GRAVITE * (this.plie ? PLANE : 1) * dt
     const vite = Math.hypot(this.vx, this.vz)
     const mur = this.glisser(terrain, dt)
@@ -639,6 +706,7 @@ export class Mannequin {
     this.lance = this.jete = false
     this.choc = Math.hypot(vite, this.vy)
     this.roule = vite > ROULE_DES && this.vol !== null
+    if (this.humain && this.sommet - this.y > TROP_HAUT) this.seReleve = false
     this.vx *= 0.8
     this.vz *= 0.8
     if (pose) this.passer('écrasé')
@@ -684,7 +752,7 @@ export class Mannequin {
       this.plie = false
       this.vol = null
       this.vy = 0
-      this.passer('projeté')
+      this.retomber()
     }
   }
 }

@@ -287,6 +287,7 @@ function toucher(jeu: Jeu, scene: Duo, { coup, rang = 0, arret, fort, souffle, f
   const sens = Math.atan2(scene.dx, scene.dz) + enRadians(partition.fin.sens ?? 0)
   lui.vise = false
   if (partition.fin.effet.genre !== 'eclate') lui.y = Math.max(lui.y, jeu.terrain.sol(lui.x, lui.z, RAYON_PIEDS, scene.y + MARCHE)?.hauteur ?? lui.y)
+  lui.condamner()
   lui.recevoir(partition.fin.effet, Math.sin(sens), Math.cos(sens), pause, 0)
   jeu.rendreLesSauts()
   adversaires.achever(jeu, lui, pause)

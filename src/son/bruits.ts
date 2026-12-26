@@ -112,6 +112,11 @@ export class Bruits {
         atelier.note({ de: 150, vers: 42, duree: 0.2, force: 0.5 })
         atelier.souffle({ de: 1900, vers: 420, duree: 0.14, force: 0.9, finesse: 0.7 })
         break
+      case 'à terre':
+        // Tout s'éteint : une longue note qui descend.
+        atelier.note({ de: 160, vers: 30, duree: 0.7, force: 0.6 })
+        atelier.souffle({ de: 1400, vers: 120, duree: 0.7, force: 0.7, finesse: 0.6 })
+        break
       case 'mannequin écrasé':
         // Un corps d'encre qui s'aplatit : lourd, puis une longue éclaboussure.
         // S'il n'est que sonné, le choc sourd suffit.
