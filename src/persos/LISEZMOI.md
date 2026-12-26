@@ -136,7 +136,7 @@ function lesSiennes({ moule, loge, son }: Outils<Jeu>) {
 | `Bruits` | pas, sauts, prises | ajouter les siens dans `reagir`, avec `this.atelier` |
 | `Consignes` | ce qu'il demande à la caméra | reculer, ouvrir le champ, passer de côté |
 
-La partie appelle toujours sa présence dans cet ordre, à chaque image : `rythme` (son ralenti), `reagir` par événement, `bouger` (avec `preparer` juste avant la pose), `suivre` (les effets), `filmer`. Glisser le sien avant ou après `super`.
+Elle reçoit `entrer` une fois, à son arrivée. Puis la partie l'appelle toujours dans cet ordre, à chaque image : `rythme` (son ralenti), `reagir` par événement, `bouger` (avec `preparer` juste avant la pose), `suivre` (les effets), `filmer`. Glisser le sien avant ou après `super`.
 
 - **Un effet** : une classe qui reçoit la `loge` et y pose ses formes (`FormeVive`, `Ruban`, ou `loge.ajouter()`), avec `partir` et `avancer(dt)`. Jamais `scene.add` : ce qui n'est pas dans la loge resterait à l'image après lui.
 - **Une animation à lui** : dans son `.glb`. Donner son nom au constructeur de `Gestes` (`super(corps, ['Sa pose'])`), puis `this.faire('Sa pose', place)` dans `choisir`. Sans animation à lui, il peut se servir de toutes celles de la base.
@@ -179,6 +179,7 @@ Le premier est à part : son fichier source portait tout, pour tout le monde. `n
 ## Pièges
 
 - **Le constructeur de la base passe avant les champs du perso.** `Presence` et `Gestes` ne doivent jamais appeler, dans leur constructeur, une méthode qu'un perso récrit : ses champs n'existent pas encore.
+- **Arriver, c'est réapparaître.** En entrant en jeu, un perso reçoit d'abord « retour », comme après R ou une chute dans le vide. Un effet range donc tout ce qu'il montre quand il le reçoit : c'est ce qui le garantit propre à l'arrivée. Les bras du premier ont manqué une fois, tant qu'il ne se servait pas d'une arme, parce que ses tentacules attendaient ce « retour » pour lui rendre ses bras.
 - **`{ ...deBase(outils), gestes: … }` fabrique deux fois les gestes**, et les deux se disputent le corps. Écrire la liste des six parties, comme plus haut.
 - **`new Pouvoirs()` à chaque entrée en jeu** : les pouvoirs, la présence et le HUD sont refaits quand il revient. Ne rien garder dans une variable hors des classes. Seuls ses réglages et son modèle durent toute la visite.
 - **Un mouvement interrompu** reçoit `finir`, même quand on change de perso : y relâcher ce qu'il tenait (un adversaire, une scène).
@@ -191,7 +192,7 @@ Le premier est à part : son fichier source portait tout, pour tout le monde. `n
 | --- | --- |
 | `tests/frontieres.test.ts` | personne ne va chercher ses affaires chez un autre |
 | `tests/persos.test.ts` | chaque fiche tient debout : nom, touches, mouvements communs, squelette |
-| `tests/page.test.ts` | la vraie page, avec chaque perso et le perso d'essai : son HUD, son aide, ses onglets et ses pouvoirs sont les siens, chacune de ses touches répond, celles des autres ne font rien, et en changer ne laisse rien |
+| `tests/page.test.ts` | la vraie page, avec chaque perso et le perso d'essai : son HUD, son aide, ses onglets et ses pouvoirs sont les siens, chacune de ses touches répond, celles des autres ne font rien, il arrive comme il réapparaît, et en changer ne laisse rien |
 | `tests/course`, `saut`, `glisse`, `parkour`, `demi-tour`, `temps`, `salle-essai`, `quartier`, `camera` | la base, rejouée avec **chaque** perso (`pourChaquePerso`, dans `tests/robots.ts`) |
 | `tests/premier/` | tout ce qui n'est qu'au premier, avec son robot |
 

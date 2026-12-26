@@ -46,6 +46,7 @@ export class Incarnation {
     this.loge = rendu.ouvrir()
     const outils = { jeu, moule, loge: this.loge, camera, mannequins, son }
     this.presence = fiche.presence?.(outils) ?? new Presence(outils, deBase(outils))
+    this.presence.entrer()
 
     this.racine.className = `perso-${qui}`
     page.append(this.racine)

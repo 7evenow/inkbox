@@ -64,12 +64,19 @@ export class Presence<T extends Parties = Parties, J extends Jeu = Jeu> {
     readonly outils: Outils<J>,
     readonly parties: T,
   ) {
-    const { jeu, loge } = outils
-    const { corps, vue, gestes } = parties
-    loge.habiter(corps)
-    // Il entre en cours de route : l'image reprend là où en est la partie.
+    outils.loge.habiter(parties.corps)
+  }
+
+  /**
+   * Il entre en jeu, parfois en pleine course. Ses effets se rangent comme chaque fois qu'il réapparaît, puis l'image reprend là où en est la partie.
+   * Appelé une seule fois, quand tout ce qui est à lui existe.
+   */
+  entrer(): void {
+    const { jeu } = this.outils
+    const { vue, gestes } = this.parties
     vue.retenir(jeu)
     vue.placer(jeu, 1)
+    this.reagir({ nom: 'retour' })
     gestes.entrer(vue)
   }
 

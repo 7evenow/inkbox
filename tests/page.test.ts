@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import type * as THREE from 'three'
+import { isDeepStrictEqual } from 'node:util'
+import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { reunir, type Touche } from '../src/commandes/touches'
 import { hasard } from '../src/commun/maths'
@@ -49,6 +50,24 @@ function verifier(qui: Qui): void {
   const { jeu } = page.partie
   expect(jeu.pouvoirs.constructor).toBe((fiche(qui).pouvoirs?.(valeursDeDepart(reglages)) ?? new Pouvoirs()).constructor)
   expect(jeu.pouvoirs.mouvements).toContain(jeu.actuel)
+}
+
+/** Tout ce qui se voit à l'instant : combien de triangles de chaque objet, et ce que lisent ses nuanceurs, au millième près. */
+function allure(): Map<string, unknown> {
+  const tout = new Map<string, unknown>()
+  const auMillieme = (valeur: number) => Math.round(valeur * 1000) / 1000 + 0
+  for (const [scene, { children }] of Object.entries(SCENES)) {
+    for (const [n, objet] of children.entries()) {
+      if (!(objet instanceof THREE.Mesh)) continue
+      tout.set(`${scene} ${n}, triangles`, objet.visible ? Math.min(objet.geometry.drawRange.count, objet.geometry.index?.count ?? Infinity) : 0)
+      if (!(objet.material instanceof THREE.ShaderMaterial)) continue
+      for (const [nom, { value }] of Object.entries(objet.material.uniforms)) {
+        if (typeof value === 'number') tout.set(`${scene} ${n}, ${nom}`, auMillieme(value))
+        else if (typeof value?.toArray === 'function') tout.set(`${scene} ${n}, ${nom}`, (value.toArray() as number[]).map(auMillieme))
+      }
+    }
+  }
+  return tout
 }
 
 /** Un joueur qui presse toutes les touches qu'on lui donne, au hasard, au milieu des mannequins. Renvoie celles qui ont servi. */
@@ -117,6 +136,24 @@ describe('en jeu', () => {
       choix.forEach((un, i) => un.changer(avant[i]!))
       verifier(qui)
     }, 60_000)
+
+    it('il arrive comme il réapparaît : aucun effet n’est resté dehors', async () => {
+      const revenir = () => [true, false].forEach((bas) => page.touche('KeyR', bas))
+      const autre = QUI[(QUI.indexOf(qui) + 1) % QUI.length]!
+      await page.choisir(`#panneau [data-qui="${autre}"]`, autre)
+      revenir()
+      page.jouer(0.5)
+      await page.choisir(`#panneau [data-qui="${qui}"]`, qui)
+      page.jouer(0.5)
+      const arrive = allure()
+      revenir()
+      page.jouer(0.5)
+      const [revenu, plusTard] = [allure(), (page.jouer(0.5), allure())]
+      // Ce qui bouge tout seul, même quand il ne fait rien, ne se compare pas.
+      const calmes = [...revenu].filter(([nom, valeur]) => isDeepStrictEqual(valeur, plusTard.get(nom)))
+      expect(calmes.length).toBeGreaterThan(100)
+      expect(Object.fromEntries(calmes.flatMap(([nom]) => (isDeepStrictEqual(arrive.get(nom), revenu.get(nom)) ? [] : [[nom, arrive.get(nom)]])))).toEqual({})
+    })
 
     it('celles des autres ne lui font rien', () => {
       const { jeu, perso } = page.partie
