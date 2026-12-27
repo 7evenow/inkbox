@@ -20,6 +20,11 @@ def nombre(noeud):
         return None
 
 
+def nommee(noeud):
+    """Une place qui a un nom, comme "garde" : voir `PLACES`, dans tendre.py. Une retouche la remplace par un point."""
+    return isinstance(noeud, ast.Constant) and isinstance(noeud.value, str)
+
+
 def valeurs(appel):
     """Les nombres écrits dans un P(...) : nom -> l'endroit du fichier où chacun est."""
     v = dict(zip(EN_TETE, appel.args))

@@ -4,11 +4,14 @@ Repère : X vers la gauche du perso (côté G), -Y vers l'avant, Z vers le haut,
 Une pose est un dictionnaire de réglages (voir NEUTRE). Angles en degrés :
   membres = [tangage (négatif : vers l'avant), écart (positif : vers l'extérieur), tour (positif : vers l'extérieur)]
   tronc   = [penché en avant, penché de côté, tour sur soi]
+Ce que chaque articulation peut faire est dans articulations.py : une pose qui demande trop est ramenée à ce que peut un corps.
 """
 import math
 
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
+
+import articulations
 
 IPS = 60
 COTES = (("G", 1), ("D", -1))
@@ -432,17 +435,19 @@ class Corps:
         L = {}
         p, e, y = P["bras" + c]
         A, B = self.bras[c]
-        W = rz(s * y) @ rx(p) @ ry(-s * e)                       # bras voulu, par rapport au torse
+        W, vrille = articulations.bras(rz(s * y) @ rx(p) @ ry(-s * e), s)      # bras voulu, par rapport au torse
         haut = np.clip((math.degrees(math.acos(np.clip((W @ [0, 0, -1.])[2] * -1, -1, 1))) - 30) / 150, 0, 1)
         E = melange(np.eye(3), aligner(np.array([s * .55, 0, -.83]), unit(W @ [0, 0, -1.]) + np.array([s * .3, 0, 0])), .34 * haut)   # l'épaule accompagne le bras levé
         av, ha = P["epaule" + c]
-        E = rz(-s * av) @ ry(-s * ha) @ E
+        E = articulations.clavicule(rz(-s * av) @ ry(-s * ha) @ E, s)
         L["epaule." + c] = E
         L["bras." + c] = E.T @ W @ A
-        K = rx(-float(P["coude" + c][0]))
-        L["avantbras." + c] = A.T @ K @ B
+        L["deltoide." + c] = A.T @ articulations.rot(np.array([0, 0, s * vrille * (1 - articulations.PART_DU_DELTOIDE)])) @ A
+        K = rx(-articulations.charniere(P["coude" + c][0], articulations.COUDE))
         mx, my, mz = P["main" + c]
-        L["main." + c] = B.T @ rz(s * mz) @ rx(mx) @ ry(-s * my) @ B
+        tourne, plie = articulations.poignet(rz(s * mz) @ rx(mx) @ ry(-s * my), s)
+        L["avantbras." + c] = A.T @ K @ tourne @ B
+        L["main." + c] = B.T @ plie @ B
         f = float(np.clip(P["poing" + c][0], 0, 1))
         L["doigts." + c], L["bouts." + c], L["pouce." + c] = ry(s * 84 * f), ry(s * 88 * f), rx(38 * f) @ ry(-s * 8 * f)
         return L
@@ -452,19 +457,21 @@ class Corps:
         for n in ("bassin", "dos", "torse", "tete"):
             x, y, z = P[n]
             L[n] = rz(z) @ ry(y) @ rx(x)
+        L["cou"], L["tete"] = articulations.tete(L["tete"])
         base = np.array([P["depl"][0], -P["depl"][1], P["depl"][2]])
         for c, s in COTES:
             L |= self.un_bras(P, c, s)
             al, ar, bl, br = P["aile" + c]
             L["aile1." + c], L["aile2." + c] = rz(s * ar) @ ry(-s * al), rz(s * br) @ ry(-s * bl)
+        L["bassin"], L["dos"], L["torse"], tourne = self.bassin_suit(P, L, base)
         R, T = self.monde(L, base)
         for c, s in COTES:
             A, B = self.jambe[c]
             p, e, y = P["cuisse" + c]
-            W = rz(s * y) @ rx(p) @ ry(-s * e)
-            K = rx(float(P["genou" + c][0]))
+            W = articulations.cuisse(tourne.T @ rz(s * y) @ rx(p) @ ry(-s * e), s)
+            K = rx(articulations.charniere(P["genou" + c][0], articulations.GENOU))
             fx, fy, fz = P["pied" + c]
-            libre = W @ A, A.T @ K @ B, B.T @ rz(s * fy) @ rx(fx)
+            libre = W @ A, A.T @ K @ B, B.T @ articulations.pied(rz(s * fy) @ rx(fx) @ ry(-s * fz))
             k = float(np.clip(P["cale" + c][0], 0, 1))
             if k > 0:
                 calee = self.caler(P, c, s, R["bassin"], T["cuisse." + c])
@@ -482,34 +489,57 @@ class Corps:
                     L[n + c] = u + k * (np.eye(3) - u)
         return L, base
 
-    def caler(self, P, c, s, Rb, H):
-        """Jambe pliée pour que la cheville tombe exactement où on la veut."""
+    def bassin_suit(self, P, L, base):
+        """Une jambe levée plus haut que ne va la hanche fait basculer le bassin ; le dos s'arrondit d'autant, et les épaules restent où on les a mises."""
+        R, T = self.monde(L, base)
+        plus = []
+        for c, s in COTES:
+            k = float(np.clip(P["cale" + c][0], 0, 1))
+            p, e, y = P["cuisse" + c]
+            v = (1 - k) * articulations.de_trop((rz(s * y) @ rx(p) @ ry(-s * e))[:, 2] * -1, s) if k < 1 else 0
+            if k > 0:
+                d, _, ca, vers, _, _ = self.cheville(P, c, s, R["bassin"], T["cuisse." + c])
+                v = v + k * .6 * articulations.de_trop(articulations.vers_le_genou(d, ca, vers, s, False)[:, 2] * -1, s)
+            plus.append(v)
+        v = np.maximum(0, np.maximum(*plus)) + np.minimum(0, np.minimum(*plus))
+        n = np.linalg.norm(v)
+        if n < .01:
+            return L["bassin"], articulations.tronc("dos", L["dos"]), articulations.tronc("torse", L["torse"]), np.eye(3)
+        v = v * articulations.LE_BASSIN_SUIT * math.tanh(n / articulations.LE_BASSIN_SUIT) / n
+        tourne = articulations.rot(v)
+        dos = articulations.rot(-.6 * v) @ L["dos"]
+        return L["bassin"] @ tourne, articulations.tronc("dos", dos), articulations.tronc("torse", dos.T @ tourne.T @ L["dos"] @ L["torse"]), tourne
+
+    def cheville(self, P, c, s, Rb, H):
+        """Où est la cheville voulue, vue de la hanche : sa direction, sa distance, et de combien le genou s'en écarte."""
         x, a, h = P["pas" + c]
         rep = self.os["pied." + c][1]
         but = np.array([s * x, rep[1] - a, h])
         l1 = np.linalg.norm(self.os["mollet." + c][1] - self.os["cuisse." + c][1])
         l2 = np.linalg.norm(rep - self.os["mollet." + c][1])
-        pit, yaw, rol = P["plante" + c]
-        d = but - H
+        yaw = P["plante" + c][1]
+        d = Rb.T @ (but - H)                                          # tout se passe dans le bassin : il peut tourner comme il veut, le genou reste devant lui
+        # Une cheville demandée trop près de la hanche s'écarte vers le bas : elle ne passe jamais au travers.
+        court = math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * math.cos(math.radians(180 - articulations.GENOU[1] * .97)))
+        d = d + unit(np.array([0, -.25, -1])) * max(0, court - np.linalg.norm(d))
         n = min(np.linalg.norm(d), (l1 + l2) * .9985)
         d = unit(d)
-        vers = rz(s * (yaw * .8 + 4)) @ np.array([0, -1., 0]) @ np.eye(3)
-        vers = Rb @ np.array([0, -1., 0]) * .35 + vers * .65
-        v = unit(vers - d * (vers @ d))
+        vers = Rb.T @ rz(s * (yaw * .8 + 4)) @ np.array([0, -1., 0])
         ca = np.clip((l1 * l1 + n * n - l2 * l2) / (2 * l1 * n), -1, 1)
-        genou = d * ca + v * math.sqrt(1 - ca * ca)
-        d1, d2 = unit(genou), unit(d * n - genou * l1)
-        axe = unit(np.cross(v, d))                                    # charnière du genou
+        return d, n, ca, vers, l1, l2
 
-        def cadre(dd):
-            ax = unit(axe - dd * (axe @ dd))
-            return np.stack([ax, np.cross(-dd, ax), -dd], 1)
+    def caler(self, P, c, s, Rb, H):
+        """Jambe pliée pour que la cheville tombe exactement où on la veut."""
+        d, n, ca, vers, l1, l2 = self.cheville(P, c, s, Rb, H)
+        pit, yaw, rol = P["plante" + c]
+        W1 = articulations.cuisse(articulations.vers_le_genou(d, ca, vers, s), s)
+        # De là où la hanche a bien voulu mettre le genou, le tibia va vers la cheville, autant qu'une charnière le peut.
+        q = W1.T @ (d * n) - np.array([0, 0, -l1])
+        g = math.degrees(math.atan2(q[1], -q[2]))
+        K = rx(articulations.charniere(g + 360 if g < -100 else g, articulations.GENOU))
         A, B = self.jambe[c]
-        if axe[0] < 0:
-            axe = -axe
-        W1, W2 = cadre(d1) @ A, cadre(d2) @ B
-        F = rz(s * yaw) @ rx(pit) @ ry(-s * rol)
-        return Rb.T @ W1, W1.T @ W2, W2.T @ F
+        F = articulations.pied((W1 @ K).T @ Rb.T @ rz(s * yaw) @ rx(pit) @ ry(-s * rol))
+        return W1 @ A, A.T @ K @ B, B.T @ F
 
     def bas(self, R, T):
         """Hauteur du point le plus bas du corps."""

@@ -47,9 +47,10 @@ def lire():
         for (u, (q, lieux)), source in zip(suite, sources):
             c = complet(q)
             pose = dict(u=round(float(u), 4), tronc=[simple(c[k]) for k in ("bassin", "dos", "torse")], tete=simple(c["tete"]), cale=[float(c["caleG"][0]), float(c["caleD"][0])])
-            pose["lieux"] = {k: simple(v) for k, v in lieux.items() if v is not None}
+            pose["lieux"] = {k: simple(v) for k, v in lieux.items() if v is not None and not isinstance(v, str)}
+            pose["noms"] = {k: v for k, v in lieux.items() if isinstance(v, str)}
             if source is not None:
-                v = {k: ecriture.nombre(n) for k, n in ecriture.valeurs(source).items() if k in ecriture.RETOUCHABLES}
+                v = {k: ecriture.nombre(n) for k, n in ecriture.valeurs(source).items() if k in ecriture.RETOUCHABLES and not ecriture.nommee(n)}
                 # Ce qui n'est pas écrit vaut ce que dit P(...). Ce qui est calculé ne se retouche pas.
                 calcules = [k for k, x in v.items() if x is None]
                 pose |= dict(ligne=source.lineno, valeurs={k: x if isinstance(x, (int, float)) else list(x) for k, x in v.items() if x is not None}, calcules=calcules)
@@ -57,7 +58,7 @@ def lire():
             poses.append(pose)
         sortie[nom] = dict(duree=round(float(duree), 4), boucle=bool(boucle), fichier=ou["fichier"].name if ou else None, poses=poses,
                            passages={k: [round(float(u), 4) for u, _ in v] for k, v in mains.items()})
-    # Du poignet au poing, comme dans `Bagarre.poing` : une partie de la longueur de sa main.
+    # Du poignet au poing, comme `PAUME`, dans tendre.py : une partie de la longueur de sa main.
     os_ = squelette().os
     poing = {c: simple((os_["main." + c][2] - os_["main." + c][1]) * .75 * [1, -1, 1]) for c in "GD"}
     return dict(echelle=commun.ECH, avance=bagarre.AVANCE, poing=poing, gestes=sortie)

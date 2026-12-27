@@ -45,11 +45,11 @@ def retoucher(retouches, essai=False):
                 place = (fin.end_lineno, fin.end_col_offset, fin.end_lineno, fin.end_col_offset)
                 avant, texte = "", f", {nom}={texte}"
             else:
-                avant = ecriture.nombre(noeud)
+                avant = noeud.value if ecriture.nommee(noeud) else ecriture.nombre(noeud)
                 if avant is None:
                     raise SystemExit(f"« {r['geste']} », pose {r['pose']} : « {nom} » est calculé, à reprendre à la main")
                 place = (noeud.lineno, noeud.col_offset, noeud.end_lineno, noeud.end_col_offset)
-                avant = ecrit(avant)
+                avant = avant if isinstance(avant, str) else ecrit(avant)
             if texte != avant:
                 par_fichier.setdefault(ou["fichier"], []).append((place, texte))
                 print(f"{r['geste']}, pose {r['pose']} ({ou['fichier'].name}:{appel.lineno}) : {nom} {avant or '(rien)'} -> {texte.removeprefix(', ')}")

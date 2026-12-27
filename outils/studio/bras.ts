@@ -14,18 +14,18 @@ export interface But {
 
 const OS = ['torse', 'epaule', 'bras', 'avantbras', 'main'] as const
 type Os = (typeof OS)[number]
-/** Ce qu'un bras peut faire : les mêmes limites que `BORNES`, dans `bagarre.py`. */
+/** Ce qu'un bras peut faire : de quoi rester près de `sources-perso/articulations.py`, qui a les vraies limites. */
 const BORNES = [
   [-200, 90],
   [-60, 115],
   [-80, 110],
-  [2, 142],
+  [0, 148],
 ] as const
 const BAS = new THREE.Vector3(0, -1, 0)
 const DEGRE = 180 / Math.PI
 
 /**
- * Cherche comment tourner un bras pour que son poing et son coude soient là : le même calcul que `bras`, dans `bagarre.py`, et `un_bras`, dans `animations.py`.
+ * Cherche comment tourner un bras pour que son poing et son coude soient là : comme `tendre.py`, à partir du bras qu'on voit.
  * Le repère du dessin y est (côté, arrière, haut) ; ici, (côté, haut, devant).
  */
 export class Bras {
@@ -61,8 +61,8 @@ export class Bras {
 
   viser({ poing, coude, sur }: But): void {
     const depart = this.lire()
-    const { torse, base, epaule, poignet } = this.cadre(depart)
-    const ici = (r: Bras4) => this.calculer(r, torse, base, epaule, poignet)
+    const cadre = this.cadre(depart)
+    const ici = (r: Bras4) => this.calculer(r, cadre)
     const unite = 30 * POSES.echelle
     const ecart = (r: Bras4): number[] => {
       const la = ici(r)
@@ -91,9 +91,9 @@ export class Bras {
   private lire(): Bras4 {
     const { signe: s } = this
     const voulu = this.tour('torse').invert().multiply(this.tour('bras')).multiply(this.a.clone().invert())
-    const plie = this.tour('torse').multiply(voulu).invert().multiply(this.tour('avantbras')).multiply(this.b.clone().invert())
+    const coudePlie = this.tour('torse').multiply(voulu).invert().multiply(this.tour('avantbras')).multiply(this.b.clone().invert())
     const { x, y, z } = new THREE.Euler().setFromQuaternion(voulu, 'YXZ')
-    const coude = -2 * Math.atan2(plie.x, plie.w) * DEGRE
+    const coude = -2 * Math.atan2(coudePlie.x, coudePlie.w) * DEGRE
     const autour = (angle: number) => angle - 360 * Math.round(angle / 360)
     // La même rotation s'écrit de deux façons : la bonne est celle qu'un bras peut faire.
     const facons = [
@@ -120,26 +120,31 @@ export class Bras {
     return new THREE.Quaternion().slerp(tout, 0.34 * haut)
   }
 
-  /** Ce qui ne dépend pas de son bras : son torse, et ce que le geste ajoute à son épaule et à son poignet. */
+  /** Ce qui ne dépend pas de son bras : son torse, et ce que le geste ajoute à son épaule, à son avant-bras et à son poignet. */
   private cadre(r: Bras4) {
     const torse = this.tour('torse')
     const epaule = torse.clone().invert().multiply(this.tour('epaule')).multiply(this.suit(this.voulu(r)).invert())
     const poignet = this.tour('avantbras').invert().multiply(this.tour('main'))
-    return { torse, base: this.ou('epaule'), epaule, poignet }
+    const droit = torse.clone().multiply(this.voulu(r)).multiply(plie(r[3]))
+    const vrille = droit.invert().multiply(this.tour('avantbras')).multiply(this.b.clone().invert())
+    return { torse, base: this.ou('epaule'), epaule, poignet, vrille }
   }
 
-  private calculer(r: Bras4, torse: THREE.Quaternion, base: THREE.Vector3, epaule: THREE.Quaternion, poignet: THREE.Quaternion) {
+  private calculer(r: Bras4, { torse, base, epaule, poignet, vrille }: ReturnType<Bras['cadre']>) {
     const voulu = this.voulu(r)
     const epauleT = torse.clone().multiply(epaule).multiply(this.suit(voulu))
     const sens = torse.clone().multiply(voulu)
     const brasT = sens.clone().multiply(this.a)
-    const avantT = sens.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -enRadians(r[3]))).multiply(this.b)
+    const avantT = sens.multiply(plie(r[3])).multiply(vrille).multiply(this.b)
     const coude = this.long('epaule', 'bras').applyQuaternion(epauleT).add(base).add(this.long('bras', 'avantbras').applyQuaternion(brasT))
     const main = avantT.clone().multiply(poignet)
     const poing = this.long('avantbras', 'main').applyQuaternion(avantT).add(coude).add(this.bout.clone().applyQuaternion(main))
     return { epauleT, brasT, avantT, coude, poing }
   }
 }
+
+/** La charnière du coude. */
+const plie = (degres: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -enRadians(degres))
 
 const cout = (e: readonly number[]) => e.reduce((total, v) => total + v * v, 0)
 

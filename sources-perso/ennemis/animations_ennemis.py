@@ -11,7 +11,7 @@ from scipy.optimize import least_squares
 
 import animations
 import construire_perso as commun
-from animations import DEBOUT, TAU, complet, course, marche, pose, rx, ry, rz
+from animations import DEBOUT, TAU, complet, course, marche, pose
 from animations_pnj import par_dessus
 from armes import LONG, PAUME
 from outils import degre
@@ -49,45 +49,30 @@ def corps():
     return _corps
 
 
-OS_DU_BRAS = ("racine", "bassin", "dos", "torse", "epaule.", "bras.", "avantbras.", "main.")
-
-
 def ou(P, c="D"):
     """Le creux de cette main, et vers où pointe ce qu'elle tient."""
     return bras_de(P, c)(P)
 
 
 def bras_de(P, c):
-    """Le même calcul que `Corps.poser`, pour un seul bras : son tronc ne bouge pas, et tout le reste du corps est laissé de côté."""
+    """Où ce bras amène la main, limites comprises : c'est le vrai rig qui le dit. Le reste du corps ne bouge pas, il n'est calculé qu'une fois."""
     k, s = corps(), 1 if c == "G" else -1
-    A, B = k.bras[c]
-    place = {n: k.os[n + c if n.endswith(".") else n][1] for n in OS_DU_BRAS}
-    R, T = np.eye(3), place["racine"] + np.array([P["depl"][0], -P["depl"][1], P["depl"][2]])
-    for avant, n in zip(OS_DU_BRAS, OS_DU_BRAS[1:4]):
-        x, y, z = P[n]
-        T, R = T + R @ (place[n] - place[avant]), R @ rz(z) @ ry(y) @ rx(x)
-    T = T + R @ (place["epaule."] - place["torse"])
-    av, ha = P["epaule" + c]
-    monte = rz(-s * av) @ ry(-s * ha)
-    creux = PAUMES[c] - place["main."]
+    R0, T0 = k.monde(*k.poser(P))
+    chaine = [n + c for n in ("epaule.", "bras.", "avantbras.", "main.")]
+    pas = [k.os[n][1] - k.os[avant][1] for avant, n in zip(["torse"] + chaine, chaine)]
+    creux = PAUMES[c] - k.os["main." + c][1]
 
     def ou_est(Q):
-        p, e, y = Q["bras" + c]
-        W = rz(s * y) @ rx(p) @ ry(-s * e)
-        haut = min(1, max(0, (math.degrees(math.acos(min(1, max(-1, W[2, 2])))) - 30) / 150))
-        E = monte @ animations.melange(np.eye(3), animations.aligner(np.array([s * .55, 0, -.83]), animations.unit(-W[:, 2]) + np.array([s * .3, 0, 0])), .34 * haut)
-        t = T + R @ E @ (place["bras."] - place["epaule."])
-        r = R @ W @ A
-        t = t + r @ (place["avantbras."] - place["bras."])
-        r = r @ A.T @ rx(-float(Q["coude" + c][0])) @ B
-        t = t + r @ (place["main."] - place["avantbras."])
-        mx, my, mz = Q["main" + c]
-        r = r @ B.T @ rz(s * mz) @ rx(mx) @ ry(-s * my) @ B
-        return (t + r @ creux) * (1, -1, 1), (r @ SENS) * (1, -1, 1)
+        L, R, t = k.un_bras(Q, c, s), R0["torse"], T0["torse"]
+        for n, d in zip(chaine, pas):
+            t = t + R @ d
+            R = R @ L[n]
+        return (t + R @ creux) * (1, -1, 1), (R @ SENS) * (1, -1, 1)
     return ou_est
 
 
 ESSAIS = [(-60, 20, 0, 60), (-90, 60, 40, 30), (-40, -10, 60, 100), (-150, 20, 0, 60), (20, 40, 0, 80)]
+PLUS_D_ESSAIS = [(-90, 0, -50, 90), (-90, 90, 0, 60), (-120, 70, 80, 110), (30, 10, -50, 110), (-60, 60, -60, 120)]
 
 
 def resoudre(P, c, main, vers, pliure=1.0, serre=.6, partout=False):
@@ -114,8 +99,12 @@ def resoudre(P, c, main, vers, pliure=1.0, serre=.6, partout=False):
         return np.concatenate(r)
     bornes = np.array([(-230, 95), (-45, 120), (-110, 110), (0, 150), (-75, 75), (-50, 50), (-85, 85)], float).T
     departs = [depart] + ([np.array([*d, 0, 0, 0], float) for d in ESSAIS] if partout else [])
-    trouves = [least_squares(ecart, np.clip(d, bornes[0] + 1, bornes[1] - 1), bounds=bornes, ftol=1e-4, xtol=1e-4, max_nfev=30) for d in departs]
-    choix = min(trouves, key=lambda t: t.cost)
+
+    def cherche(departs, tours):
+        return min((least_squares(ecart, np.clip(d, bornes[0] + 1, bornes[1] - 1), bounds=bornes, ftol=1e-4, xtol=1e-4, max_nfev=tours) for d in departs), key=lambda t: t.cost)
+    choix = cherche(departs, 30)
+    if partout and vers is not None and ou_est(avec(choix.x))[1] @ vers < .95:    # l'arme part de travers : il cherche mieux, poignet tourné d'avance
+        choix = min(choix, cherche([np.array([*d, 0, 0, tour], float) for d in ESSAIS + PLUS_D_ESSAIS for tour in (-70, 0, 70)], 60), key=lambda t: t.cost)
     if partout and __debug__:
         p, s = ou_est(avec(choix.x))
         if np.linalg.norm(p - main) > 25 or (vers is not None and s @ vers < .9):

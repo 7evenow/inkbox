@@ -27,6 +27,8 @@ const GROUPES: Readonly<Record<string, string>> = {
   ...{ garde_et_contres: 'Garde et contres', esquives: 'Esquives', entre_deux_coups: 'Entre deux coups', speciaux: 'Éclipse' },
 }
 const COMMUN = 'Mouvements de tous'
+/** Ce que Théo doit regarder en premier. À vider quand il a répondu. */
+const A_VALIDER = { titre: 'À valider', gestes: ['Grand swing', 'Contre poing', 'Plus vite que lui'] } as const
 const IMAGE = 1 / 60
 const TOUS_LES_NOMS: Readonly<Partial<Record<Poignee['nom'], string>>> = { ...POINTS, buste: 'Buste', tete: 'Tête' }
 
@@ -87,7 +89,7 @@ async function dresserLaListe(): Promise<void> {
       const fichier = qui === 'deuxieme' ? POSES.gestes[nom]?.fichier?.replace('.py', '') : undefined
       const prise = prises.get(nom)
       prises.delete(nom)
-      const groupe = fichier ? GROUPES[fichier]! : deBase.has(nom) ? COMMUN : qui === 'deuxieme' ? 'Déplacements' : 'Combat et pouvoirs'
+      const groupe = fichier && (A_VALIDER.gestes as readonly string[]).includes(nom) ? A_VALIDER.titre : fichier ? GROUPES[fichier]! : deBase.has(nom) ? COMMUN : qui === 'deuxieme' ? 'Déplacements' : 'Combat et pouvoirs'
       return { cle: `${qui}/${nom}`, qui, nom, groupe, seul: true, ...(prise && { prise }) }
     })
     const enPlus = [...prises.values()].map((prise): Entree => ({ cle: `${qui}/${prise.nom}`, qui, nom: prise.nom, groupe: prise.groupe, seul: false, prise }))
@@ -98,7 +100,7 @@ async function dresserLaListe(): Promise<void> {
 function montrerLaListe(): void {
   const cherche = $<HTMLInputElement>('chercher').value.trim().toLowerCase()
   const simple = (nom: string) => nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const groupes = new Map<string, Entree[]>(entree?.qui === 'deuxieme' ? Object.values(GROUPES).map((nom) => [nom, []]) : [])
+  const groupes = new Map<string, Entree[]>(entree?.qui === 'deuxieme' ? [A_VALIDER.titre, ...Object.values(GROUPES)].map((nom) => [nom, []]) : [])
   for (const une of entrees) {
     if (une.qui !== entree?.qui || !simple(une.nom).includes(simple(cherche))) continue
     groupes.set(une.groupe, [...(groupes.get(une.groupe) ?? []), une])

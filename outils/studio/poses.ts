@@ -16,6 +16,8 @@ export interface Pose {
   /** À quel point chaque pied est posé où on l'a dit : le gauche, le droit. */
   readonly cale: readonly number[]
   readonly lieux: Partial<Record<'g' | 'd' | 'cg' | 'cd', Triplet>>
+  /** Les poings posés à une place qui a un nom, comme « garde » : elle suit son buste. */
+  readonly noms?: Partial<Record<string, string>>
   /** Rien : elle est partagée avec d'autres gestes, ou calculée. Elle ne se retouche pas ici. */
   readonly ligne?: number
   readonly valeurs?: Valeurs

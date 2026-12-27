@@ -191,9 +191,11 @@ export class Acteur {
       const bras = this.retoucheur.bras[cote]
       for (const [nom, ou] of [[cote.toLowerCase() as Lieu, bras.poing()], [coudes[cote], bras.coude()]] as const) {
         // Ce qui n'est écrit nulle part reste libre.
-        if (!retouchable(pose, nom) || (!pose.lieux[nom] && !valeurs[nom])) continue
-        const [ici, dit] = [this.retoucheur.enDessin(ou), (valeurs[nom] ?? pose.lieux[nom]) as readonly number[]]
-        if (Math.hypot(...ici.map((v, i) => v - dit[i]!)) > 12) valeurs[nom] = arrondir(ici)
+        const nommee = pose.noms?.[nom] !== undefined
+        if (!retouchable(pose, nom) || (!pose.lieux[nom] && !valeurs[nom] && !nommee)) continue
+        const [ici, dit] = [this.retoucheur.enDessin(ou), (valeurs[nom] ?? pose.lieux[nom]) as readonly number[] | undefined]
+        // Une place qui a un nom devient un point : ce qu'on voit est ce qui sera écrit.
+        if (!dit || Math.hypot(...ici.map((v, i) => v - dit[i]!)) > 12) valeurs[nom] = arrondir(ici)
       }
     }
     return valeurs

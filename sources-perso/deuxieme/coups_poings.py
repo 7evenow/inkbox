@@ -9,16 +9,18 @@ def poings(a):
     # Le grand swing : elle se cambre, le poing loin derrière la tête, et se jette tout entière dessus. Le poing passe, elle manque de tomber avec, une jambe en l'air derrière elle.
     a.ajout("Grand swing", .5, [
         (0, CHARGEE),
-        (.14, P((-56, 60, -104), -18, -30, -108, menton=12, bosse=16, g=(80, 380, 800), d=(-190, -260, 850), cg=(140, 230, 690), cd=(-270, -130, 800), poingG=.25, mainD=[-46, 0, 0], mainG=[-20, 0, 0],
-                **pieds((112, 262, 190), (112, -170, 72), (-26, 6, 0), (6, 58, 0)))),
-        (.34, P((24, 236, -160), 34, 18, 66, menton=2, g=(250, -20, 660), d=(-10, 730, 780), cg=(260, -130, 600), cd=(-110, 560, 770), epauleD=[36, 14], poingG=.6, mainD=[8, 0, 0],
-                **pieds((104, 372, 68), (64, -210, 160), (0, 14, 0), (64, -4, 0)))),
-        (.43, P((54, 282, -236), 64, 36, 112, menton=-2, g=(230, -160, 720), d=(250, 610, 440), cg=(270, -170, 590), cd=(110, 560, 560), epauleD=[30, -6], poingG=.5, mainD=[34, 0, 0],
-                **pieds((106, 372, 68), (56, -130, 250), (6, 22, 0), (70, -10, 0)))),
-        (.56, P((44, 262, -176), 54, 40, 122, menton=0, g=(250, -170, 600), d=(330, 330, 350), cg=(280, -160, 600), cd=(230, 390, 510), mainD=[24, 0, 0],
-                **pieds((106, 300, 84), (40, 130, 210), (24, 34, 0), (36, -6, 0)))),
+        (.15, P((-46, 70, -120), -4, -16, -96, menton=10, bosse=10, g="vise", d="arme", poingG=.3, mainD=[-20, 0, 0],
+                **pieds((106, 262, 130), (108, -170, 72), (-22, 6, 0), (6, 52, 0)))),
+        (.25, P((-6, 176, -90), 10, -12, -20, menton=6, bosse=8, g="garde", d="traine", mainD=[-30, 0, 0],
+                **pieds((104, 372, 72), (86, -160, 104), (-6, 12, 0), (44, 26, 0)))),
+        (.34, P((26, 262, -44), 16, -10, 66, menton=6, bosse=4, g="hanche", d=(-10, 780, 730), cd=(-110, 480, 640), epauleD=[34, 4],
+                **pieds((104, 372, 68), (74, -130, 140), (0, 14, 0), (62, 0, 0)))),
+        (.43, P((44, 290, -96), 30, 6, 102, menton=2, g="loin", d="travers", epauleD=[30, 0],
+                **pieds((106, 372, 68), (66, -100, 180), (4, 20, 0), (66, -6, 0)))),
+        (.58, P((40, 266, -180), 44, 16, 104, menton=0, g="loin", d="travers bas",
+                **pieds((106, 300, 84), (56, 60, 190), (24, 32, 0), (40, -4, 0)))),
         (.8, finit(44, -20)),
-        (1, finit(20))], vent=9, mains=dict(d=[(.25, (-300, 170, 900))]))
+        (1, finit(20))], vent=9)
 
     # Le direct d'épaule : elle se ramasse, et enfonce la porte. Le pied claque devant, l'épaule passe, et le poing au bout. Le plus vif.
     a.ajout("Casse nez", .42, [
