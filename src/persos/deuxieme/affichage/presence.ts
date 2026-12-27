@@ -63,6 +63,10 @@ export class PresenceDuDeuxieme extends Presence<ReturnType<typeof lesSiennes>, 
     const { vue, gestes } = this.parties
     this.frappes.avancer(vue, dt)
     this.explosions.avancer(vue, gestes.filee, dt)
+    for (const claquement of gestes.claquements) {
+      this.explosions.amuser(claquement)
+      this.parties.bruits.amuser(claquement.taille)
+    }
     this.montrer(vue.eclipse?.phase !== 'file')
     this.pesee.assombrir(vue.eclipse?.phase === 'arme', dtReel)
     this.chocs.avancer(dt)

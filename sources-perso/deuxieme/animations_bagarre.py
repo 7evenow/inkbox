@@ -2,6 +2,7 @@
 
 Chaque coup part « chargée » à droite (CHARGEE) et finit chargée à gauche, la même pose en miroir : n'importe lequel en appelle donc n'importe quel autre, et le jeu alterne les côtés.
 """
+from attentes import attentes
 from bagarre import Atelier
 from coups_de_grace import coups_de_grace
 from coups_elances import elances
@@ -18,6 +19,6 @@ from speciaux import speciaux
 def clips(corps, seulement=None):
     """`seulement` : pour un essai rapide, le nom de ceux qu'on veut."""
     atelier = Atelier(corps, seulement)
-    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux):
+    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux, attentes):
         ranger(atelier)
     return atelier.faits
