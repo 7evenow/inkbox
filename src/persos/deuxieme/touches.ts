@@ -12,6 +12,9 @@ const ESQUIVER = 'Glisser, ou lâcher prise. En combat : une explosion la jette 
 const FINIR = 'Quand la mèche est au bout : un coup de grâce, des poings ou des pieds selon ton dernier coup. Frapper, contrer et esquiver au dernier moment la font brûler'
 const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et le rattrape même au vol. Un coup demandé en route part en arrivant'
 
+const BOULET = 'Boulet de canon : elle se tasse, et part tout droit là où tu regardes en renversant tout le monde. Un mur la renvoie : rappuie en route, et elle repart aussitôt ailleurs. Vide la réserve de vol'
+const TRAINEE = 'Gardé : elle file bien plus vite, et tout explose derrière elle. Au sol, aux murs et en l’air. Vide la réserve de vol'
+
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
 export const TOUCHES: readonly Touche[] = [
   { action: 'saut', aide: { clavier: ['[Espace]', SAUTER], manette: ['[A][✕]', SAUTER] } },
@@ -34,4 +37,6 @@ export const TOUCHES: readonly Touche[] = [
     manette: [7],
     aide: { clavier: ['[Maj]', CHARGER], manette: ['[RT][R2]', CHARGER] },
   },
+  { aide: { clavier: ['[X] + [E]', BOULET], manette: ['[LB] + [RB] ou [L1] + [R1]', BOULET] } },
+  { aide: { clavier: ['[X] + [Maj]', TRAINEE], manette: ['[LB] + [RT] ou [L1] + [R2]', TRAINEE] } },
 ]

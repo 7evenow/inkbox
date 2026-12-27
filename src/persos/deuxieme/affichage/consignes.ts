@@ -6,6 +6,8 @@ import type { VueDuDeuxieme } from './vue'
 /** Une grande explosion la frappe : l'image se resserre tant qu'elle la tient, puis s'ouvre d'un coup pendant ce temps-là. Il lui en reste cette part tant qu'elle file. */
 const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.5, 0.3]
 const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
+/** Tirée comme un boulet, tant de fois plus. */
+const A_FOND = 1.5
 /** La caméra la laisse partir, puis se met à son allure entre ces deux moments, en secondes : on la voit s'arracher. Son super saut, elle le rattrape d'un coup. */
 const [LAISSEE, SE_MET_A_SON_ALLURE, RATTRAPEE, RATTRAPE] = [8, 14, 36, [0.05, 0.17]] as const
 /** Jetée par sa propulsion, elle va trop vite pour la caméra, qui peine à la suivre : tout à fait à la deuxième de ces vitesses, pas du tout à la première, en m/s. Elle ne lui colle plus que de cette part, et ne prend que celle-ci de sa vitesse. */
@@ -28,7 +30,7 @@ const SE_BAT = 0.8
 /** Elle contre, l'évite au dernier moment, ou passe derrière lui : l'image va à côté de leur ligne, d'au moins cet angle, et on les voit tous les deux. Pour une autre esquive, de celui-ci. En radians. Elle y va à cette vivacité, et y reste encore ce temps-là, en secondes. */
 const [DE_BIAIS, UN_PEU, Y_PASSE, Y_RESTE] = [0.8, 0.5, 8, 0.4]
 
-const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc']
+const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc', 'boulet']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
 const EN_L_AIR = ['envol', 'chute']
 
@@ -55,13 +57,15 @@ export class ConsignesDuDeuxieme extends Consignes {
   }
 
   override donner(vue: VueDuDeuxieme, camera: Camera, dt: number): void {
-    const { mouvement, depuisDebut, arme, frappe } = vue
+    const { mouvement, depuisDebut, arme, boulet } = vue
+    // Une explosion la tient, ou elle se tasse avant la sienne, au sol comme contre un mur.
+    const tenue = vue.frappe !== null || (boulet !== null && boulet.phase !== 'file')
     const { lacet } = camera
     this.passerDeCote(vue, camera, dt)
     const jetee = JETEE.includes(mouvement)
     const part = jetee || mouvement === 'super saut'
     const auMur = mouvement === 'charge murale'
-    this.depuis = frappe !== null ? 0 : this.depuis + dt
+    this.depuis = tenue ? 0 : this.depuis + dt
     const depuis = mouvement === 'super saut' ? depuisDebut : this.depuis
     this.suit = part ? melanger(LAISSEE, jetee ? SE_MET_A_SON_ALLURE : RATTRAPEE, palier(...RATTRAPE, depuis)) : VIVACITES.suit
     const vole = mouvement === 'vol'
@@ -88,11 +92,11 @@ export class ConsignesDuDeuxieme extends Consignes {
       this.reculeVite = S_ECARTE
     }
     const claque = part && depuis < CLAQUE
-    if (frappe !== null) this.champ = RETIENT
-    else if (claque) this.champ = jetee ? S_OUVRE : DECOLLE
-    else if (part) this.champ = FILE
+    if (tenue) this.champ = RETIENT
+    else if (claque) this.champ = boulet ? S_OUVRE * A_FOND : jetee ? S_OUVRE : DECOLLE
+    else if (part) this.champ = boulet ? FILE * 3 : FILE
     else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : vole ? melanger(...EN_VOL, palier(...VITE, Math.hypot(vue.vitesse, vue.vy))) : -SE_RESSERRE * palier(0.15, 1, arme)
-    this.champVite = claque || frappe !== null ? CLAQUE_VITE : VIVACITES.champ
+    this.champVite = claque || tenue ? CLAQUE_VITE : VIVACITES.champ
   }
 
   /** Elle choisit son côté au début, et le garde. Le joueur peut toujours tourner autour. Une esquive de côté se voit déjà : l'image ne bouge pas. */

@@ -10,16 +10,21 @@ import type { Filee } from './filee'
 import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
-import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE } from './gerbes'
+import { A_BOUT_PORTANT, AU_RAS, D_UNE_MAIN, DU_CHAPELET, Gerbes, GRANDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
 
 type Explosion = Extract<Evenement, { nom: 'explosion' }>
 type Laissee = Extract<Evenement, { nom: 'laissée' }>
+type Semee = Extract<Evenement, { nom: 'étincelle' | 'éclate' | 'plantée' }>
 
 /** La lumière d'une explosion. */
 const COULEUR = [1, 0.56, 0.16] as const
+/** Avec L1, ses explosions prennent toutes les couleurs, et les gardent encore ce temps-là. En secondes. */
+const EN_COULEURS = 0.3
+/** Elles s'enchaînent si vite que chacune éclaire moins : la nuit, rien n'éblouit. */
+const EN_DOUCE = 0.4
 /** Ses lumières changent de force douze fois par seconde, comme dessinées à la main. */
 const VACILLE = 12
 /** Lancée, elle laisse derrière elle un chapelet serré ce temps-là, en secondes. */
@@ -37,12 +42,14 @@ const BAM_BAM = 0.045
 const BAS = new THREE.Vector3(0, -1, 0)
 const DES_DEUX = [1, -1] as const
 
+type Couleur = readonly [number, number, number]
 interface Lueur {
   ou: THREE.Vector3
   portee: number
   force: number
   age: number
   duree: number
+  couleur: Couleur
 }
 
 /** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la lumière : ni flamme, ni fumée, ni nuage. */
@@ -53,7 +60,7 @@ export class Explosions {
   private readonly bouquet: Bouquet
   private readonly cyclone: Cyclone
   private readonly fronde: Fronde
-  private readonly attente: (Explosion | Laissee)[] = []
+  private readonly attente: (Explosion | Laissee | Semee)[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private tenue = false
@@ -63,6 +70,7 @@ export class Explosions {
   private crepite = 0
   private lueurDesMains = 0
   private temps = 0
+  private enCouleurs = 0
 
   constructor(
     private readonly loge: Loge,
@@ -92,11 +100,15 @@ export class Explosions {
       this.attente.push(evenement)
       camera.secouer(0.9)
     }
+    if (evenement.nom === 'étincelle' || evenement.nom === 'éclate' || evenement.nom === 'plantée') this.attente.push(evenement)
+    if (evenement.nom === 'plantée') camera.secouer(1.2)
+    if (evenement.nom === 'éclate') camera.secouer(0.12)
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['canon', 'cratère', 'bouquet'].includes(evenement.genre)) camera.secouer(1.9)
+    if (evenement.genre === 'boulet') camera.secouer(1.3)
+    else if (['canon', 'cratère', 'bouquet'].includes(evenement.genre)) camera.secouer(1.9)
     else if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
-    else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
+    else if (['propulsion', 'relance', 'décolle', 'traînée'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
     else if (evenement.genre === 'main') camera.secouer(0.25)
     else if (evenement.genre === 'super saut') camera.secouer(0.55 + 0.45 * evenement.force)
@@ -108,8 +120,12 @@ export class Explosions {
     this.temps += dt
     // D'abord le temps, puis les naissances : chacun apparaît là où il naît.
     this.gerbes.avancer(dt)
+    const speciale = vue.boulet !== null || vue.seme || vue.sElance !== null || this.attente.some((une) => une.nom === 'éclate' || (une.nom === 'explosion' && (une.genre === 'boulet' || une.genre === 'traînée')))
+    this.enCouleurs = speciale ? EN_COULEURS : this.enCouleurs - dt
+    this.gerbes.etoiles.irisees = this.enCouleurs > 0
     for (const une of this.attente) {
       if (une.nom === 'laissée') this.laisser(une, vue)
+      else if (une.nom !== 'explosion') this.semer(une)
       else this.eclater(une, vue)
     }
     this.attente.length = 0
@@ -141,6 +157,17 @@ export class Explosions {
         this.main = -this.main
         this.deSaMain(this.main, 1.15)
         this.seconde = { main: -this.main, dans: BAM_BAM, taille: 1.15, souffle: SOUFFLE.clone() }
+        this.sillage.lancer(TRAINE, 1)
+        break
+      case 'boulet':
+        // De ses deux mains d'un seul coup, en long cône derrière elle. Ce qu'elle quitte éclate.
+        OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE)
+        this.gerbes.jaillir(A_BOUT_PORTANT, OU, SOUFFLE, 0.62)
+        this.grande(vue, 1.7)
+        this.sillage.lancer(0.8, 1.15)
+        break
+      case 'traînée':
+        this.sousLesMains(vue, DES_DEUX, 0.9)
         this.sillage.lancer(TRAINE, 1)
         break
       case 'main':
@@ -248,6 +275,21 @@ export class Explosions {
     this.luire(OU, 11, 1.05, 0.45)
   }
 
+  /** Une étincelle attend au sol, puis éclate. Et contre un mur, ses deux pieds : tout s'ouvre autour d'eux. */
+  private semer(une: Semee): void {
+    OU.set(une.x, une.y, une.z)
+    if (une.nom === 'étincelle') return this.gerbes.etoiles.naitre(OU, SUR_PLACE, 0.42, une.dans, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.45 })
+    if (une.nom === 'plantée') {
+      this.gerbes.frapper(OU, LA.set(-une.nx, 0, -une.nz), 1.9, 26)
+      return this.luire(OU, 10, 0.9, 0.35)
+    }
+    this.gerbes.jaillir(DU_CHAPELET, OU, HAUT, this.entre(0.95, 1.25))
+    this.gerbes.jaillir(AU_RAS, OU, HAUT, 0.9)
+    this.gerbes.frapper(LA.copy(OU).setY(une.y + 0.2), BAS, 0.8, 4)
+    // Il en éclate dix par seconde : chacune éclaire à peine.
+    this.luire(OU, 6, 0.38, 0.35)
+  }
+
   /** Dans son dos. */
   private grande(vue: VueDuDeuxieme, taille: number): void {
     this.claquer(OU.set(vue.x, vue.y + CENTRE, vue.z).addScaledVector(SOUFFLE, DERRIERE), taille)
@@ -344,24 +386,31 @@ export class Explosions {
   }
 
   private luire(ou: THREE.Vector3, portee: number, force: number, duree: number): void {
-    this.lueurs.push({ ou: ou.clone(), portee, force, age: 0, duree })
+    this.lueurs.push({ ou: ou.clone(), portee, force, age: 0, duree, couleur: this.teinte() })
   }
 
   private eclairer(vue: VueDuDeuxieme, dt: number): void {
     const vacille = 0.86 + 0.14 * Math.sin(Math.floor(this.temps * VACILLE) * 2.4)
     for (const lueur of this.lueurs) {
       const reste = 1 - lueur.age / lueur.duree
-      this.allumer(lueur.ou, lueur.portee * (0.6 + 0.4 * reste), lueur.force * reste ** 1.4 * vacille)
+      this.allumer(lueur.ou, lueur.portee * (0.6 + 0.4 * reste), lueur.force * reste ** 1.4 * vacille, lueur.couleur)
       lueur.age += dt
     }
     for (let i = this.lueurs.length - 1; i >= 0; i--) if (this.lueurs[i]!.age >= this.lueurs[i]!.duree) this.lueurs.splice(i, 1)
     const but = Math.max(vue.appuyee === null ? (ECLAIREE[vue.mouvement] ?? 0) : 0, vue.auSol ? 0.55 * palier(0.12, 1, vue.arme) : 0)
     this.lueurDesMains = lisser(this.lueurDesMains, but, 14, dt)
-    if (this.lueurDesMains > 0.03) this.allumer(OU.set(vue.x, vue.y + 0.75, vue.z), 5.5, this.lueurDesMains * vacille)
+    if (this.lueurDesMains > 0.03) this.allumer(OU.set(vue.x, vue.y + 0.75, vue.z), 5.5, this.lueurDesMains * vacille, this.teinte())
   }
 
-  private allumer({ x, y, z }: THREE.Vector3, portee: number, force: number): void {
-    this.loge.luire({ x, y, z, portee, couleur: COULEUR, force })
+  private allumer({ x, y, z }: THREE.Vector3, portee: number, force: number, couleur: Couleur = COULEUR): void {
+    this.loge.luire({ x, y, z, portee, couleur, force: couleur === COULEUR ? force : force * EN_DOUCE })
+  }
+
+  /** Celle du feu, ou une couleur douce qui glisse le long de l'arc-en-ciel. */
+  private teinte(): Couleur {
+    if (this.enCouleurs <= 0) return COULEUR
+    const [r, v, b] = [0, 2.1, 4.2].map((ecart) => 0.82 + 0.18 * Math.cos(this.temps * 5 + ecart))
+    return [r!, v!, b!]
   }
 
   private entre(a: number, b: number): number {

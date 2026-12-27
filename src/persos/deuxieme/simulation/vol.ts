@@ -32,7 +32,7 @@ const LACHEE = 20
 /** Maj gardé en l'air : elle vole, tant que ses mains ont de quoi. */
 export function veutVoler(jeu: Jeu): boolean {
   const { corps, pouvoirs } = jeu
-  if (!pouvoirs.gardes.charge || jeu.lache || corps.auSol || pouvoirs.resteDeVol < IL_FAUT) return false
+  if (!pouvoirs.fonce || jeu.lache || corps.auSol || pouvoirs.resteDeVol < IL_FAUT) return false
   return pouvoirs.volNeuf || corps.vy < FINIT_DE_MONTER
 }
 
@@ -68,8 +68,9 @@ export const vol: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, pouvoirs, terrain } = jeu
-    const { allure, force, virage } = pouvoirs.reglages.vol
-    if (!pouvoirs.gardes.charge || jeu.lache || pouvoirs.resteDeVol <= 0) return lacher(jeu)
+    const { speciaux: { allure: aFond }, vol: { allure: dOrdinaire, force, virage } } = pouvoirs.reglages
+    const allure = pouvoirs.speciaux.semis ? aFond : dOrdinaire
+    if (!pouvoirs.fonce || jeu.lache || pouvoirs.resteDeVol <= 0) return lacher(jeu)
     if (secondSaut.peutCommencer(jeu)) return 'second saut'
     if (chargeMurale.peutCommencer(jeu)) return chargeMurale.nom
 

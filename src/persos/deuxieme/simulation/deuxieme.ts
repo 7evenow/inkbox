@@ -20,8 +20,11 @@ import { type Elan, versUnBord } from './elan'
 import type { GenreDExplosion } from './evenements'
 import type { Jeu } from './jeu'
 import { propulsion } from './propulsion'
+import { boulet } from './boulet'
 import { arc, rebond } from './rebond'
+import { Speciaux } from './speciaux'
 import { sautLache, superSaut } from './super-saut'
+import { Etincelles, lancee, trainee } from './trainee'
 import { veutVoler, vol } from './vol'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -58,7 +61,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, boulet, trainee, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -67,6 +70,9 @@ export class Deuxieme extends Pouvoirs {
   /** Son corps à corps. Et son bond vers quelqu'un : null, elle n'y est pas. */
   readonly combat = new Combat()
   bond: Bond | null = null
+  /** Ce que L1 ajoute à R1 et à R2, et ce qu'elle a semé derrière elle. */
+  readonly speciaux = new Speciaux()
+  readonly etincelles = new Etincelles()
   /** Ses touches encore enfoncées. */
   readonly gardes = { charge: false, contre: false }
   /** Les explosions sans cible qu'il lui reste. Le sol et chaque prise les rendent. */
@@ -121,6 +127,11 @@ export class Deuxieme extends Pouvoirs {
     return this.ramassee === null ? 0 : palier(0, this.reglages.superSaut.temps, this.ramassee)
   }
 
+  /** Elle file, au sol, au mur ou en l'air. Sa traînée, une fois partie, va au moins un peu plus loin que l'appui. */
+  get fonce(): boolean {
+    return this.gardes.charge || lancee(this.speciaux)
+  }
+
   neRienCharger(): void {
     this.ramassee = null
   }
@@ -143,7 +154,7 @@ export class Deuxieme extends Pouvoirs {
   override presser(jeu: Jeu, action: string): boolean {
     switch (action) {
       case 'propulsion':
-        this.demander(jeu)
+        if (!this.speciaux.surR1(jeu)) this.demander(jeu)
         return true
       case 'poings':
       case 'pieds':
@@ -152,6 +163,7 @@ export class Deuxieme extends Pouvoirs {
       // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
       case 'contre':
         this.combat.demanderLaGarde(jeu)
+        if (this.combat.seCouvre && this.speciaux.surL1(jeu)) this.combat.seCouvre = false
         return true
       case 'finisher':
         if (!this.combat.jauge.commencer(jeu)) return false
@@ -160,6 +172,7 @@ export class Deuxieme extends Pouvoirs {
       // Au sol, seul la garder compte.
       case 'charge':
         this.volNeuf = true
+        this.speciaux.surR2(jeu)
         return true
       case 'saut':
         return this.seRamasser(jeu)
@@ -288,6 +301,8 @@ export class Deuxieme extends Pouvoirs {
   override poser(): void {
     this.boosts = this.reglages.propulsion.nombre
     this.elan = this.frappe = this.bordTouche = null
+    this.speciaux.oublier()
+    this.etincelles.oublier()
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
     this.depuisPropulsion = this.depuisLeBord = Infinity
@@ -306,6 +321,8 @@ export class Deuxieme extends Pouvoirs {
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
     this.combat.avancer(dt)
+    this.speciaux.avancer(dt)
+    this.etincelles.avancer(jeu, dt)
     this.devier(jeu, dt)
     if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
@@ -314,7 +331,7 @@ export class Deuxieme extends Pouvoirs {
 
   override toucherLeSol(jeu: Jeu): void {
     this.volNeuf = false
-    this.resteDeVol = this.reglages.vol.duree
+    this.speciaux.rendreAuSol(jeu)
     this.boosts = this.reglages.propulsion.nombre
     // Pressé juste avant de toucher le sol : elle se ramasse en l'atteignant.
     if (jeu.sautDemande > 0 && this.reglages.superSaut.temps > 0 && !jeu.tient) {
@@ -324,15 +341,15 @@ export class Deuxieme extends Pouvoirs {
   }
 
   /** Une prise lui rend ses explosions sans cible, et tout son vol. */
-  override rendreLesSauts({ corps }: Jeu): void {
-    if (corps.auSol) return
+  override rendreLesSauts(jeu: Jeu): void {
+    if (jeu.corps.auSol) return
     this.boosts = this.reglages.propulsion.nombre
-    this.resteDeVol = this.reglages.vol.duree
+    this.speciaux.rendre(jeu)
   }
 
   /** En charge, son élan l'emporte au-dessus des bords. */
   override passeLesBords(jeu: Jeu): boolean {
-    return this.gardes.charge && !jeu.lache
+    return this.fonce && !jeu.lache
   }
 
   override suiteDuSaut(jeu: Jeu): string | null {
@@ -357,9 +374,10 @@ export class Deuxieme extends Pouvoirs {
     return this.reglages.combat.parfaite
   }
 
-  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
+  /** Quand elle sème sa traînée, personne ne l'attrape. Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
   override intouchable(): boolean {
     const { frappe } = this.combat
+    if (this.speciaux.semis) return true
     return frappe?.coup.contre !== undefined && !frappe.touche
   }
 

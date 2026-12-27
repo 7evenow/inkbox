@@ -26,6 +26,10 @@ const [TRAITS, UN_TOUS_LES, TRES_VITE, DEVANT] = [16, 0.6, [17, 36], 9] as const
 const EN_RUBAN = [17, 32] as const
 /** Dans un coup de grâce, il est bien plus large, et reste deux fois plus longtemps : toute sa route se dessine d'un coup. */
 const LARGE: Ruban = { large: 0.17, reste: 0.52 }
+/** Avec L1, un arc-en-ciel derrière chaque main, large et long : on voit toute sa route. */
+const ARC: Ruban = { large: 0.15, reste: 0.5, irise: true }
+/** Et des anneaux qu'elle traverse, un tous les tant, de cette taille à peu près. En mètres. */
+const [ANNEAUX, TAILLE] = [4.6, 1.5]
 const EN_L_AIR = ['propulsion', 'vers un bord', 'arc', 'envol', 'chute', 'super saut', 'vol']
 
 /** Ce que ses mains laissent derrière elle : des explosions de chaque côté de sa route, et des traits qui filent autour. */
@@ -36,6 +40,9 @@ export class Sillage {
     { cote: -1, avant: 0 },
   ]
   private reste = 0
+  /** Son arc-en-ciel reste encore ce temps-là. Et la route avant le prochain anneau. */
+  private arc = 0
+  private avantUnAnneau = 0
   private force = 1
   private prochaine = 0
   private main = 1
@@ -73,13 +80,16 @@ export class Sillage {
     if (taille !== undefined) this.porter(taille, vite, filee, dt)
     if (vite <= 1) return
     this.trainer(vite, dt)
+    this.traverser(vue, vite, dt)
     if (vue.frappe === null) this.defiler(vue, vite, dt)
   }
 
   /** Lancée, chaque main laisse un ruban de lumière : ses vrilles et ses saltos se dessinent dans l'air. */
-  private filer({ auSol, frappe, mouvement, scene }: VueDuDeuxieme, vite: number, dt: number): void {
-    const force = scene ? +scene.rubans : auSol || frappe !== null || !EN_L_AIR.includes(mouvement) ? 0 : palier(...EN_RUBAN, vite)
-    for (const { cote, trainee } of this.trainees) trainee.avancer(this.paumes.trouver(cote, OU), force, dt, scene ? LARGE : FIN)
+  private filer({ auSol, boulet, seme, frappe, mouvement, scene }: VueDuDeuxieme, vite: number, dt: number): void {
+    const aFond = seme || boulet !== null
+    const force = aFond ? palier(8, 26, vite) : scene ? +scene.rubans : auSol || frappe !== null || !EN_L_AIR.includes(mouvement) ? 0 : palier(...EN_RUBAN, vite)
+    for (const { cote, trainee } of this.trainees) trainee.avancer(this.paumes.trouver(cote, OU), force, dt, scene ? LARGE : aFond || this.arc > 0 ? ARC : FIN)
+    this.arc = aFond ? ARC.reste : this.arc - dt
   }
 
   /** Ses deux mains explosent sans arrêt, chacune à son rythme. */
@@ -109,6 +119,15 @@ export class Sillage {
     this.gerbes.jaillir(PETITE, OU, SOUFFLE, this.force * (0.3 + 0.35 * palier(0, 0.25, this.reste)))
   }
 
+  /** À fond, l'air s'ouvre autour d'elle en anneaux. */
+  private traverser({ boulet, seme, x, y, z }: VueDuDeuxieme, vite: number, dt: number): void {
+    if (boulet?.phase !== 'file' && !seme) return
+    this.avantUnAnneau -= vite * dt
+    if (this.avantUnAnneau > 0) return
+    this.avantUnAnneau = ANNEAUX * this.entre(0.8, 1.2)
+    this.gerbes.etoiles.cercler(OU.set(x, y + 0.85, z), ROUTE, TAILLE * this.entre(0.8, 1.25) * (seme ? 0.75 : 1), 0.34)
+  }
+
   /** Une explosion la jette : des traits restent en l'air tout autour de sa route, et filent de chaque côté de l'image. */
   jeter(vue: VueDuDeuxieme): void {
     ROUTE.set(vue.vx, vue.vy, vue.vz)
@@ -132,7 +151,7 @@ export class Sillage {
       const loin = this.entre(1.8, 4.6)
       OU.set(vue.x, vue.y + 1.1, vue.z).addScaledVector(COTE, Math.cos(angle) * loin).addScaledVector(TRAVERS, Math.sin(angle) * loin)
       OU.addScaledVector(route, devant + this.entre(0, 7))
-      this.gerbes.rayons.naitre(OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.025, 0.06))
+      this.gerbes.rayons.naitre(OU, SOUFFLE.copy(route).multiplyScalar(-this.entre(3.5, 7)), this.entre(0.16, 0.26), this.entre(0.025, 0.06), this.gerbes.etoiles.irisees ? this.entre(0, 1) : -1)
     }
   }
 

@@ -56,6 +56,15 @@ export const FICHES_DU_DEUXIEME = {
       virage: fiche('Virage', 170, [40, 600, 10], '°/s', 'Plus bas : de grandes courbes.'),
     },
   },
+  speciaux: {
+    titre: 'Boulet et traînée',
+    fiches: {
+      vitesse: fiche('Boulet : vitesse', 54, [20, 90, 1], 'm/s', 'L1 et R1, ou X et E. Au départ.'),
+      portee: fiche('Boulet : distance', 40, [8, 80, 1], 'm', 'S’il ne rencontre aucun mur.'),
+      allure: fiche('Traînée : vitesse', 30, [12, 60, 1], 'm/s', 'L1 et R2, ou X et Maj. Au sol, aux murs et en l’air.'),
+      duree: fiche('Traînée : durée', 1.7, [0.4, 6, 0.1], 's', 'Elle vide la réserve de vol en ce temps-là.'),
+    },
+  },
   superSaut: {
     titre: 'Super saut',
     fiches: {
