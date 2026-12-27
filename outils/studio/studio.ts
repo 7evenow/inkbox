@@ -6,6 +6,8 @@ import { creer, trouver } from '../../src/interface/elements'
 import { PERSOS, QUI, type Qui } from '../../src/persos/tous'
 import { reglagesDeDepart } from '../../src/reglages'
 import { Acteur, type Poignee } from './acteur'
+import { ARRETS, RueDArret } from './arrets'
+import type { Maniere } from '../../src/persos/deuxieme/simulation/voiture'
 import { Carnet, claude, type Fiche, type Note } from './carnet'
 import { vole } from './emportee'
 import { ANGLES as VUES, ecouter, Oeil } from './oeil'
@@ -21,6 +23,8 @@ interface Entree {
   readonly groupe: string
   readonly seul: boolean
   readonly prise?: Prise
+  /** Un arrêt de voiture : elle, et la voiture avec. */
+  readonly arret?: Maniere
 }
 
 const GROUPES: Readonly<Record<string, string>> = {
@@ -31,10 +35,11 @@ const COMMUN = 'Mouvements de tous'
 /** Ce que Théo doit regarder en premier. À vider quand il a répondu. */
 const A_VALIDER = { titre: 'À valider', gestes: ['Son attente', 'Son poing dans la paume', 'Ses petards', 'Son baillement'] as readonly string[] }
 const IMAGE = 1 / 60
+const LES_ARRETS = 'Arrêts de voiture'
 const TOUS_LES_NOMS: Readonly<Partial<Record<Poignee['nom'], string>>> = { ...POINTS, buste: 'Buste', tete: 'Tête' }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => trouver<T>(`#${id}`)
-const toiles = { seul: $<HTMLCanvasElement>('toile-seul'), jeu: $<HTMLCanvasElement>('toile-jeu') }
+const toiles = { seul: $<HTMLCanvasElement>('toile-seul'), rue: $<HTMLCanvasElement>('toile-rue'), jeu: $<HTMLCanvasElement>('toile-jeu') }
 const [curseur, reperes, montre, mot, texte] = [$<HTMLInputElement>('curseur'), $('reperes'), $('montre'), $('mot'), $<HTMLTextAreaElement>('texte')]
 const reglages = reglagesDeDepart()
 const carnet = new Carnet()
@@ -44,6 +49,8 @@ const acteurs = new Map<Qui, Promise<Acteur>>()
 let acteur: Acteur | null = null
 let plateau: Promise<Plateau> | null = null
 let scene: Plateau | null = null
+let rue: Promise<RueDArret> | null = null
+let chantier: RueDArret | null = null
 
 let entrees: Entree[] = []
 let entree: Entree | null = null
@@ -64,7 +71,7 @@ let choix = 0
 
 const allumer = (bouton: Element, oui: boolean) => bouton.setAttribute('aria-pressed', String(oui))
 const secondes = (t: number) => `${t.toFixed(2).replace('.', ',')} s`
-const ecrit = () => (dansLeJeu ? undefined : acteur?.ecrit)
+const ecrit = () => (dansLeJeu || entree?.arret ? undefined : acteur?.ecrit)
 const pose = (): Pose | undefined => ecrit()?.poses[rang]
 const surUnePose = () => {
   const ici = pose()
@@ -82,6 +89,7 @@ function dire(quoi: string): void {
 // ------------------------------------------------------------------ la liste
 
 async function dresserLaListe(): Promise<void> {
+  entrees.push(...ARRETS.map(([arret, nom]): Entree => ({ cle: `deuxieme/arret-${arret}`, qui: 'deuxieme', nom, groupe: LES_ARRETS, seul: true, arret })))
   const deBase = new Set((await mouvementsDeBase()).animations.keys())
   for (const qui of QUI) {
     const { moule } = await appeler(qui)
@@ -101,7 +109,7 @@ async function dresserLaListe(): Promise<void> {
 function montrerLaListe(): void {
   const cherche = $<HTMLInputElement>('chercher').value.trim().toLowerCase()
   const simple = (nom: string) => nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const groupes = new Map<string, Entree[]>(entree?.qui === 'deuxieme' ? [A_VALIDER.titre, ...Object.values(GROUPES)].map((nom) => [nom, []]) : [[A_VALIDER.titre, []]])
+  const groupes = new Map<string, Entree[]>(entree?.qui === 'deuxieme' ? [LES_ARRETS, A_VALIDER.titre, ...Object.values(GROUPES)].map((nom) => [nom, []]) : [[A_VALIDER.titre, []]])
   for (const une of entrees) {
     if (une.qui !== entree?.qui || !simple(une.nom).includes(simple(cherche))) continue
     groupes.set(une.groupe, [...(groupes.get(une.groupe) ?? []), une])
@@ -161,12 +169,20 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
     await ouvert.choisir(voulue.prise!)
     scene = ouvert
   }
+  if (voulue.arret) {
+    if (!rue) attendre('La voiture arrive…')
+    rue ??= RueDArret.ouvrir(toiles.rue).then((ouverte) => {
+      ecouter(toiles.rue, () => oeil, quandLOeilBouge)
+      return ouverte
+    })
+    chantier = await rue
+  }
   if (mien !== choix) return
   acteur = prochain
   dansLeJeu = jeu
   attendre('')
-  for (const toile of $('toiles').querySelectorAll('canvas')) toile.hidden = toile !== (jeu ? toiles.jeu : prochain.toile)
-  duree = (jeu ? scene!.duree : prochain.choisir(voulue.nom)) || 1
+  for (const toile of $('toiles').querySelectorAll('canvas')) toile.hidden = toile !== (jeu ? toiles.jeu : voulue.arret ? toiles.rue : prochain.toile)
+  duree = (jeu ? scene!.duree : voulue.arret ? chantier!.choisir(voulue.arret) : prochain.choisir(voulue.nom)) || 1
   temps = borner(options.temps ?? 0, 0, duree)
   joue = options.joue ?? true
   if (autre) {
@@ -180,7 +196,17 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
     bouton.disabled = bouton.dataset.ou === 'jeu' ? !voulue.prise : !voulue.seul
   }
   // Dans le jeu, tout est plus grand : ils sont deux.
-  if (autre || jeu) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
+  if (autre && voulue.arret) {
+    // De profil, un peu de haut : on voit les deux, et ce que font ses jambes.
+    angle = 'profil'
+    ;[oeil.tour, oeil.hausse] = VUES.profil!
+    oeil.hausse = 0.12
+    // Pour le moteur, elle monte haut : on voit plus large.
+    const haut = voulue.arret === 'moteur'
+    oeil.vise.set(0, haut ? 1.7 : 0.9, 0)
+    oeil.large = haut ? 6.6 : 4.6
+  } else if (autre && !jeu) oeil.vise.set(0, 0.9, 0.2)
+  if (!voulue.arret && (autre || jeu)) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
   ajuster()
   montrerTout()
 }
@@ -192,6 +218,7 @@ function attendre(quoi: string): void {
 
 function ajuster(): void {
   if (dansLeJeu) scene?.redimensionner()
+  else if (entree?.arret) chantier?.redimensionner(oeil)
   else acteur?.redimensionner(oeil)
   aRefaire = true
 }
@@ -700,6 +727,11 @@ function dessiner(dt: number): void {
   if (dansLeJeu) {
     scene!.aller(temps)
     scene!.dessiner(regardDuJeu() ? null : oeil)
+  } else if (entree?.arret) {
+    chantier!.prendre(temps, oeil)
+    oeil.placer(oeil.camera, chantier!.centre)
+    reglages.dessin.soleil = (oeil.tour * 180) / Math.PI + 38
+    chantier!.dessiner(oeil, reglages)
   } else {
     const bouge = Math.abs(temps - montree)
     acteur.prendre(temps, bouge < 0.1 ? bouge : IMAGE, montreLOriginal ? undefined : retouches)
@@ -736,7 +768,7 @@ async function commencer(reprise: Reprise): Promise<void> {
   ouvrirLOnglet(false)
   await dresserLaListe()
   texte.value = reprise.texte ?? ''
-  const depart = entrees.find(({ cle }) => cle === reprise.cle) ?? entrees.find(({ cle }) => cle === 'deuxieme/Grand swing') ?? entrees[0]!
+  const depart = entrees.find(({ cle }) => cle === reprise.cle) ?? entrees.find(({ cle }) => cle === 'deuxieme/arret-face') ?? entrees[0]!
   await choisir(depart, { ...(reprise.temps !== undefined && { temps: reprise.temps, joue: false }), jeu: reprise.jeu ?? false })
   new ResizeObserver(ajuster).observe($('toiles'))
   requestAnimationFrame(image)

@@ -147,7 +147,7 @@ const AUTRES: Readonly<Partial<Record<Prise['comment'], Partial<Record<Prise['ph
 }
 const GESTES: Readonly<Record<Prise['comment'], string>> = { face: 'Arrete une voiture', moteur: 'Creve le moteur', arriere: 'Retient une voiture', flanc: 'Frappe le flanc' }
 
-function saPrise({ comment, phase, temps, duree, part: avant, vite, voiture }: Prise): NonNullable<VueDuDeuxieme['prise']> {
+export function saPrise({ comment, phase, temps, duree, part: avant, vite, voiture }: Prise): NonNullable<VueDuDeuxieme['prise']> {
   const [de, a] = AUTRES[comment]?.[phase] ?? MOMENTS[phase]
   // Elle s'enfonce à mesure que la voiture ralentit.
   const part = phase === 'pousse' ? 1 - voiture.vitesse / Math.max(1, vite) : phase === 'attend' ? avant : temps / duree
