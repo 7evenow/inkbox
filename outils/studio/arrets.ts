@@ -1,15 +1,19 @@
 import * as THREE from 'three'
+import { Camera } from '../../src/affichage/camera'
+import type { Mannequins } from '../../src/affichage/mannequins'
 import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
-import { Perso } from '../../src/affichage/perso'
 import { Rendu, sansEclair } from '../../src/affichage/rendu'
 import { Voitures } from '../../src/affichage/rue/voitures'
 import { FICHES_DU_DEUXIEME } from '../../src/persos/deuxieme/reglages'
-import { Souplesse } from '../../src/persos/deuxieme/affichage/souplesse'
-import { saPrise } from '../../src/persos/deuxieme/affichage/vue'
+import { PresenceDuDeuxieme } from '../../src/persos/deuxieme/affichage/presence'
+import { VueDuDeuxieme } from '../../src/persos/deuxieme/affichage/vue'
 import { Deuxieme } from '../../src/persos/deuxieme/simulation/deuxieme'
 import type { Maniere } from '../../src/persos/deuxieme/simulation/voiture'
 import { PERSOS } from '../../src/persos/tous'
 import { type Reglages, reglagesDeDepart, valeursDeDepart } from '../../src/reglages'
+import { Son } from '../../src/son/son'
+import type { Signal } from '../../src/simulation/evenements'
+import type { Evenement } from '../../src/persos/deuxieme/simulation/evenements'
 import { PAS } from '../../src/simulation/horloge'
 import { Jeu } from '../../src/simulation/jeu'
 import type { Rue } from '../../src/simulation/rue/rue'
@@ -30,21 +34,22 @@ const DEPARTS: Readonly<Record<Maniere, readonly [devant: number, cote: number, 
 /** On la voit attendre avant, et se relever après, ce temps-là, en secondes. Une image tous les tant de pas. */
 const [AVANT, APRES, PAR_IMAGE] = [0.4, 0.8, 2]
 
+/** Une image de l’arrêt : ce que l’écran sait d’elle, ce qui vient d’arriver, et la voiture. */
 interface Image {
-  readonly x: number
-  readonly y: number
-  readonly z: number
-  readonly cap: number
-  readonly geste: string
-  readonly place: number
+  readonly vue: VueDuDeuxieme
+  readonly evenements: readonly Signal[]
   readonly voiture: Voiture
 }
 
-/**
- * Joue l’arrêt dans la vraie simulation, sans rien dessiner, et garde chaque image.
- * Tout est ramené à la voiture au moment de l’appui : elle est à l’origine et roule vers +z.
- */
-function enregistrer(maniere: Maniere): Image[] {
+interface Enregistrement {
+  readonly jeu: Jeu<Deuxieme>
+  readonly images: readonly Image[]
+  /** Où roule la voiture au moment de l’appui, et dans quelle direction. */
+  readonly origine: { readonly x: number; readonly z: number; readonly cap: number }
+}
+
+/** Joue l’arrêt dans la vraie simulation, sans rien dessiner, et garde chaque image. */
+function enregistrer(maniere: Maniere): Enregistrement {
   const jeu = new Jeu(salleEssai(), reglagesDeDepart(), new Deuxieme(valeursDeDepart(FICHES_DU_DEUXIEME)))
   const { hasards, poursuite } = jeu.rue!
   jeu.corps.placer(enX(-85), 0.2, enZ(20), 0)
@@ -69,125 +74,133 @@ function enregistrer(maniere: Maniere): Image[] {
     if (haut > 0) jeu.corps.quitterLeSol()
     jeu.regarder(vers, 0)
   }
-  const brutes: Image[] = []
-  let dernier = { geste: ARRET_DEBOUT, place: 1 }
-  const garder = (): void => {
-    const { corps: { x, y, z, cap }, pouvoirs: { prise } } = jeu
-    if (prise) dernier = saPrise(prise)
-    brutes.push({ x, y, z, cap, geste: dernier.geste, place: dernier.place, voiture: { ...voiture, avant: { ...voiture.avant } } })
+  const vue = new VueDuDeuxieme()
+  const images: Image[] = []
+  const pas = (i: number): void => {
+    vue.retenir(jeu)
+    jeu.pas()
+    if (i % PAR_IMAGE !== 0) return
+    vue.placer(jeu, 1)
+    images.push({ vue: Object.assign(Object.create(VueDuDeuxieme.prototype) as VueDuDeuxieme, vue), evenements: [...jeu.relever()], voiture: { ...voiture, attente: 0, avant: { ...voiture } } })
   }
+  jeu.relever()
   for (let i = 0; i < AVANT / PAS; i++) {
     attendre()
-    jeu.pas()
-    if (i % PAR_IMAGE === 0) garder()
+    pas(i)
   }
   attendre()
   const origine = { x: voiture.x, z: voiture.z, cap: voiture.cap }
   jeu.presser('arreter')
   let [commence, reste] = [false, APRES]
   for (let i = 0; i < 8 / PAS && reste > 0; i++) {
-    jeu.pas()
-    jeu.relever()
+    pas(i)
     commence ||= jeu.pouvoirs.prise !== null
     if (commence && !jeu.pouvoirs.prise) reste -= PAS
-    if (i % PAR_IMAGE === 0) garder()
   }
   if (!commence) throw new Error(`L’arrêt « ${maniere} » n’a pas démarré`)
-  // Avant l’appui, elle se tient au début de son geste, debout.
-  const debout = brutes.find((_, i) => i > (AVANT / PAS) / PAR_IMAGE)!.geste
-  const [sin, cos] = [Math.sin(origine.cap), Math.cos(origine.cap)]
-  const ramener = <T extends { x: number; z: number; cap: number }>(lieu: T): T => {
-    const [dx, dz] = [lieu.x - origine.x, lieu.z - origine.z]
-    return { ...lieu, x: dx * cos - dz * sin, z: dx * sin + dz * cos, cap: lieu.cap - origine.cap }
+  return { jeu, images, origine }
+}
+
+/** Un sol clair, barré en travers de la route tous les quatre mètres : on voit tout avancer. */
+function sol({ x, z, cap }: Enregistrement['origine']): Ville {
+  const selonZ = Math.abs(Math.cos(cap)) > 0.7
+  return {
+    nom: 'Studio, la rue',
+    elements: [
+      { forme: 'boite', x, y: -1, z, largeur: 240, hauteur: 1, profondeur: 240, matiere: 'sol' },
+      ...Array.from({ length: 50 }, (_, i): Element => {
+        const loin = (i - 25) * 4
+        return { forme: 'boite', x: x + (selonZ ? 0 : loin), y: 0, z: z + (selonZ ? loin : 0), largeur: selonZ ? 7 : 0.12, hauteur: 0.006, profondeur: selonZ ? 0.12 : 7, matiere: 'beton' }
+      }),
+    ],
+    peintures: [],
+    depart: { x, y: 0, z, cap: 0 },
+    fond: -100,
+    brume: -200,
   }
-  return brutes.map((image) => ({
-    ...ramener(image),
-    geste: image.geste === ARRET_DEBOUT ? debout : image.geste,
-    voiture: { ...ramener(image.voiture), attente: 0, avant: ramener(image.voiture.avant) },
-  }))
-}
-const ARRET_DEBOUT = 'debout'
-
-/** Un sol clair, barré tous les quatre mètres : on voit tout avancer. */
-const SOL: Ville = {
-  nom: 'Studio, la rue',
-  elements: [
-    { forme: 'boite', x: 0, y: -1, z: 0, largeur: 120, hauteur: 1, profondeur: 240, matiere: 'sol' },
-    ...Array.from({ length: 50 }, (_, i): Element => ({ forme: 'boite', x: 0, y: 0, z: (i - 25) * 4, largeur: 7, hauteur: 0.006, profondeur: 0.12, matiere: 'beton' })),
-  ],
-  peintures: [],
-  depart: { x: 0, y: 0, z: 0, cap: 0 },
-  fond: -100,
-  brume: -200,
 }
 
-/** Elle et la voiture, sans les explosions : ce que fait son corps, à n’importe quel instant. */
+const IMAGE_S = PAS * PAR_IMAGE
+
+/** Elle et la voiture, avec la vraie présence du jeu : ses gestes et ses explosions, à n’importe quel instant. */
 export class RueDArret {
-  private readonly corps: Perso
-  private readonly souple: Souplesse
+  private readonly presence: PresenceDuDeuxieme
   private readonly voitures: Voitures
-  private readonly repos: { os: THREE.Object3D; place: THREE.Vector3; tour: THREE.Quaternion }[] = []
-  private readonly enregistres = new Map<Maniere, Image[]>()
-  private images: Image[] = []
+  private readonly enregistres = new Map<Maniere, Enregistrement>()
+  private images: readonly Image[] = []
   private avant = -1
+  private effets = true
+  /** La direction de la voiture : les angles se comptent à partir d’elle. */
+  cap = 0
   /** Sur elle, un peu vers la voiture : là où regarde la caméra. */
   readonly centre = new THREE.Vector3()
 
   private constructor(
     readonly toile: HTMLCanvasElement,
-    private readonly moule: Moule,
+    moule: Moule,
     private readonly rendu: Rendu,
+    premier: Enregistrement,
   ) {
-    this.corps = new Perso(moule)
-    this.souple = new Souplesse(this.corps)
-    this.corps.modele.traverse((os) => this.repos.push({ os, place: os.position.clone(), tour: os.quaternion.clone() }))
+    this.enregistres.set('face', premier)
     const loge = rendu.ouvrir()
-    loge.habiter(this.corps)
-    this.voitures = new Voitures(loge, 1)
+    const { jeu } = premier
+    this.presence = new PresenceDuDeuxieme({ jeu, moule, loge, camera: new Camera(jeu.terrain), mannequins: {} as Mannequins, son: new Son() })
+    this.voitures = new Voitures(rendu.ouvrir(), 1)
   }
 
   static async ouvrir(toile: HTMLCanvasElement): Promise<RueDArret> {
     const moule = await Moule.lire(PERSOS.deuxieme.apparence, await mouvementsDeBase())
-    return new RueDArret(toile, moule, new Rendu(toile, SOL, 'haute'))
+    const premier = enregistrer('face')
+    return new RueDArret(toile, moule, new Rendu(toile, sol(premier.origine), 'haute'), premier)
   }
 
   /** Renvoie la durée de cet arrêt, en secondes. */
   choisir(maniere: Maniere): number {
-    let images = this.enregistres.get(maniere)
-    if (!images) this.enregistres.set(maniere, (images = enregistrer(maniere)))
-    this.images = images
+    let ici = this.enregistres.get(maniere)
+    if (!ici) this.enregistres.set(maniere, (ici = enregistrer(maniere)))
+    this.images = ici.images
+    this.cap = ici.origine.cap
     this.avant = -1
-    this.souple.oublier()
-    return (images.length - 1) * PAS * PAR_IMAGE
+    return (this.images.length - 1) * IMAGE_S
+  }
+
+  montrerLesEffets(oui: boolean): void {
+    this.effets = oui
+    this.avant = -1
   }
 
   prendre(temps: number, oeil: Oeil): void {
-    const rang = Math.max(0, Math.min(this.images.length - 1, Math.round(temps / (PAS * PAR_IMAGE))))
-    const { x, y, z, cap, geste, place, voiture } = this.images[rang]!
-    for (const { os, place: ici, tour } of this.repos) {
-      os.position.copy(ici)
-      os.quaternion.copy(tour)
-    }
-    const animation = this.moule.animations.get(geste)!
-    for (const piste of animation.tracks) {
-      const [os = '', quoi] = piste.name.split('.')
-      const cible = this.corps.modele.getObjectByName(os)?.[quoi as 'quaternion' | 'position' | 'scale']
-      const lecture = (piste as unknown as { createInterpolant(): { evaluate(t: number): number[] } }).createInterpolant()
-      cible?.fromArray(lecture.evaluate(place * animation.duration))
-    }
-    this.corps.place.position.set(x, y, z)
-    this.corps.place.rotation.set(0, cap, 0)
-    this.corps.place.updateMatrixWorld(true)
-    const suit = rang >= this.avant && rang - this.avant < 6
-    this.souple.avancer(suit ? (rang - this.avant) * PAS * PAR_IMAGE : 1 / 60)
-    // Le capot se lève avec un ressort : après un saut dans le temps, on le laisse finir.
-    const rue = { voitures: { toutes: [voiture] } } as unknown as Rue
-    for (let i = suit ? 1 : 40; i > 0; i--) this.voitures.placer(rue, oeil.camera.position, 1, suit ? (rang - this.avant) * PAS * PAR_IMAGE : 1 / 60)
+    const rang = Math.max(0, Math.min(this.images.length - 1, Math.round(temps / IMAGE_S)))
+    // En arrière, tout est rejoué depuis le début : les explosions ne se remontent pas.
+    if (rang < this.avant) this.avant = -1
+    for (let i = this.avant + 1; i <= rang; i++) this.jouer(i, oeil)
     this.avant = rang
+    const { vue, voiture } = this.images[rang]!
     // Elle d’abord : la voiture n’écarte la caméra que d’un peu, même quand elle est loin.
-    const [dx, dz] = [voiture.x - x, voiture.z - z]
+    const [dx, dz] = [voiture.x - vue.x, voiture.z - vue.z]
     const part = Math.min(0.5, 1.7 / (Math.hypot(dx, dz) || 1))
-    this.centre.set(x + dx * part, y * 0.6, z + dz * part)
+    this.centre.set(vue.x + dx * part, 0, vue.z + dz * part)
+  }
+
+  private jouer(i: number, oeil: Oeil): void {
+    const { presence, effets } = this
+    const { vue: image, evenements, voiture } = this.images[i]!
+    const vue = Object.assign(presence.parties.vue, image)
+    const { gestes } = presence.parties
+    if (i === 0) {
+      presence.reagir({ nom: 'retour' })
+      gestes.entrer(vue)
+    }
+    this.rendu.eclats.eteindre()
+    for (const evenement of evenements) {
+      if (effets) presence.reagir(evenement as Evenement)
+      else gestes.reagir(evenement as Evenement, vue)
+    }
+    presence.bouger(IMAGE_S)
+    presence.suivre(IMAGE_S, IMAGE_S)
+    const rue = { voitures: { toutes: [voiture] } } as unknown as Rue
+    // Au début, le capot est refermé d’un coup.
+    for (let n = i === 0 ? 40 : 1; n > 0; n--) this.voitures.placer(rue, oeil.camera.position, 1, IMAGE_S)
   }
 
   redimensionner(oeil: Oeil): void {
@@ -197,8 +210,8 @@ export class RueDArret {
     oeil.camera.aspect = clientWidth / clientHeight
   }
 
-  dessiner(oeil: Oeil, reglages: Reglages): void {
-    this.rendu.dessiner(oeil.camera, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, 0)
+  dessiner(oeil: Oeil, reglages: Reglages, temps: number): void {
+    this.rendu.dessiner(oeil.camera, { place: this.presence.parties.corps.place.position, entoure: false, eclair: AUCUN }, reglages, temps)
   }
 }
 const AUCUN = sansEclair()

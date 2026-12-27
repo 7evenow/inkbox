@@ -200,6 +200,7 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
     // De profil, un peu de haut : on voit les deux, et ce que font ses jambes.
     angle = 'profil'
     ;[oeil.tour, oeil.hausse] = VUES.profil!
+    oeil.tour += chantier!.cap
     oeil.hausse = 0.12
     // Pour le moteur, elle monte haut : on voit plus large.
     const haut = voulue.arret === 'moteur'
@@ -207,6 +208,7 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
     oeil.large = haut ? 6.6 : 4.6
   } else if (autre && !jeu) oeil.vise.set(0, 0.9, 0.2)
   if (!voulue.arret && (autre || jeu)) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
+  $('effets').hidden = !voulue.arret
   ajuster()
   montrerTout()
 }
@@ -535,12 +537,19 @@ $('angles').addEventListener('click', ({ target }) => {
   if (!cameraDuJeu) {
     angle = voulu
     ;[oeil.tour, oeil.hausse] = VUES[voulu]!
-    oeil.vise.set(0, 0.9, dansLeJeu ? 0 : 0.2)
+    if (entree?.arret) oeil.tour += chantier!.cap
+    oeil.vise.set(0, 0.9, dansLeJeu || entree?.arret ? 0 : 0.2)
   }
   montrerLAngle()
   aRefaire = true
 })
 $('jouer').addEventListener('click', () => jouer(!joue))
+$('effets').addEventListener('click', ({ currentTarget }) => {
+  const oui = (currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'
+  allumer(currentTarget as HTMLElement, oui)
+  chantier?.montrerLesEffets(oui)
+  aRefaire = true
+})
 $('recule').addEventListener('click', () => aller(temps - IMAGE))
 $('avance').addEventListener('click', () => aller(temps + IMAGE))
 curseur.addEventListener('input', () => aller(Number(curseur.value)))
@@ -731,7 +740,7 @@ function dessiner(dt: number): void {
     chantier!.prendre(temps, oeil)
     oeil.placer(oeil.camera, chantier!.centre)
     reglages.dessin.soleil = (oeil.tour * 180) / Math.PI + 38
-    chantier!.dessiner(oeil, reglages)
+    chantier!.dessiner(oeil, reglages, temps)
   } else {
     const bouge = Math.abs(temps - montree)
     acteur.prendre(temps, bouge < 0.1 ? bouge : IMAGE, montreLOriginal ? undefined : retouches)

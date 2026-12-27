@@ -618,3 +618,5 @@ input[type='number'] {
 input[type='number']::-webkit-inner-spin-button {
   appearance: none;
 }
+
+#effets { pointer-events: auto; }

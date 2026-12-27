@@ -20,7 +20,7 @@ Sans `poses.json`, tout marche sauf les retouches.
 
 - `studio.ts` : la page. `carnet.ts` : ce qu'elle garde et ce qu'elle envoie. `question.ts` : ce que Claude sait quand on lui demande une retouche dans la page.
 - `acteur.ts` : un perso seul. **Un nouveau perso y a sa ligne**, `CORPS`. `plateau.ts` : les coups de grâce et les coups, dans une vraie partie sur un sol vide.
-- `arrets.ts` : les arrêts de voiture, joués dans la vraie simulation puis montrés sans leurs explosions, elle et la voiture seules.
+- `arrets.ts` : les arrêts de voiture, joués dans la vraie simulation puis rejoués avec la présence du jeu (gestes et explosions), elle et la voiture seules. « Effets » coupe les explosions.
 - `retouche.ts` et `bras.ts` : l'aperçu. Sur la pose retouchée, il est très proche de `bagarre.py` et `tendre.py` ; entre deux poses aussi. Une place qui a un nom (« garde ») devient un point dès qu'on touche à ce bras ou au buste.
 - `ecriture.py` : où chaque pose est écrite. `poses.py` la lit, `retoucher.py` la change.
 
