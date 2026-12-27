@@ -227,16 +227,13 @@ export class Gerbes {
     if (ESSAI.braises && boule) this.retomber(ou, souffle, boule * taille, amorce, suivi)
   }
 
-  /** La fin : la boule part en lambeaux, et des braises retombent. */
+  /** La fin : des escarbilles filent, traînent derrière elles, et retombent. Quelques grosses d'abord, les petites durent. */
   private retomber(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, amorce: number, suivi: { elan?: THREE.Vector3 }): void {
-    for (let i = 0; i < 6; i++) {
-      this.ecarter(souffle, this.entre([0.3, 1.8]), ((i + this.tirage()) / 6) * TOUR)
-      this.etoiles.dechirer(ou, VERS.multiplyScalar(this.entre([1, 1.8]) * rayon), rayon * this.entre([0.24, 0.42]), this.entre([0.24, 0.38]), { retard: amorce + 0.08, ...suivi })
-    }
-    for (let i = 0; i < 16; i++) {
-      this.ecarter(souffle, this.entre([0.2, 2]), ((i + this.tirage()) / 16) * TOUR)
-      VERS.multiplyScalar(this.entre([1.5, 4]) * (0.5 + 0.5 * rayon)).y += this.entre([1, 3])
-      this.etoiles.braise(ou, VERS, this.entre([0.045, 0.085]), this.entre([0.55, 1.1]), { retard: amorce + 0.04, ...suivi })
+    for (let i = 0; i < 18; i++) {
+      const grosse = i < 5
+      this.ecarter(souffle, this.entre([0.2, 2]), ((i + this.tirage()) / 18) * TOUR)
+      VERS.multiplyScalar(this.entre(grosse ? [4, 7] : [1.5, 4.5]) * (0.5 + 0.5 * rayon)).y += this.entre([1, 3])
+      this.etoiles.braise(ou, VERS, this.entre(grosse ? [0.09, 0.13] : [0.04, 0.07]), this.entre(grosse ? [0.3, 0.5] : [0.55, 1.1]), { retard: amorce + 0.04, ...suivi })
     }
   }
 

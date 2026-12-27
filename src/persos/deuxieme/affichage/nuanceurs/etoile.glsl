@@ -10,13 +10,13 @@ out vec4 couleur;
 /** 0 au coeur, 1 à son bord, plus au-delà. */
 float bord() {
   float part = vAge.x;
-  if (vAllure.w > 5.5) {
-    // Un éclat effilé et déchiré, chacun de travers à sa façon.
-    float a = vAge.y * 6.283;
-    vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * vLa;
-    return abs(p.x + .25 * p.y * p.y) * 2.6 + abs(p.y);
+  if (vAllure.w > 4.5) {
+    // Une tête ronde devant, une traîne qui s'effile en ondulant derrière.
+    float x = vLa.x, large = smoothstep(-1., .65, x);
+    float y = vLa.y + .3 * sin(x * 5. + vAge.y * 40. + part * 30.) * max(.6 - x, 0.);
+    if (x < -1.) return 9.;
+    return length(vec2(max(x - .6, 0.) / .4, y / max(large * large * .85 + large * .15, .02)));
   }
-  if (vAllure.w > 4.5) return (abs(vLa.x) + abs(vLa.y)) * 1.1;
   if (vAllure.w > 3.5) {
     // Ni point ni disque : une étoile fine se referme, puis l'éclair part en pointes.
     if (part < .6) {

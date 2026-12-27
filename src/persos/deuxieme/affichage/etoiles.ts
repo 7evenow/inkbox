@@ -64,11 +64,6 @@ export class Etoiles {
     this.ecrire(ou, NUL, rayon, duree, [vers?.x ?? 0, vers?.y ?? 0, vers?.z ?? 0, 3], suite)
   }
 
-  /** Un lambeau de la boule, qui s'en va de travers. */
-  dechirer(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, suite?: Suite): void {
-    this.ecrire(ou, jet, taille, duree, [0, 0, 0, 6], suite)
-  }
-
   /** Avant d'éclater : tout se ramasse en un point, puis un éclair blanc. */
   amorcer(ou: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
     this.ecrire(ou, NUL, rayon, duree, [0, 0, 0, 4], suite)
