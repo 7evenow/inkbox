@@ -88,6 +88,11 @@ export class BruitsDuDeuxieme extends Bruits {
     }
   }
 
+  /** Une petite dans sa main, pour passer le temps : mate et basse. */
+  amuser(taille: number): void {
+    this.petite(0.35 + 0.8 * taille)
+  }
+
   override suivre(vue: VueDuDeuxieme, reglages: Reglages): void {
     super.suivre(vue, reglages)
     const { atelier } = this

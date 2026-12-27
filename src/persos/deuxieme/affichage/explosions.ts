@@ -5,13 +5,14 @@ import type { Perso } from '../../../affichage/perso'
 import { hasard, lisser, palier } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
+import type { Claquement } from './attentes'
 import { mainsQuiPoussent } from './bras'
 import type { Filee } from './filee'
 import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { Disparition } from './disparition'
-import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE } from './gerbes'
+import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
@@ -250,6 +251,16 @@ export class Explosions {
         this.desDeuxMains(vue, 0.5 + 0.35 * explosion.force)
         break
     }
+  }
+
+  /** À l'arrêt, elle en fait claquer de petites dans ses mains pour passer le temps : quelques étoiles, un peu de lumière, ni recul ni secousse. */
+  amuser({ main, taille }: Claquement): void {
+    if (main) this.paumes.trouver(main, OU).addScaledVector(HAUT, 0.07)
+    else this.paumes.trouver(1, OU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+    this.gerbes.jaillir(PETITE, OU, HAUT, taille)
+    ELAN.set(0, 0, 0)
+    for (let i = 0; i < 4 + 6 * taille; i++) this.etinceler(OU, 0.3 + taille, 0.3, ELAN)
+    this.luire(OU, 2 + 5 * taille, 0.3 + 0.6 * taille, 0.25)
   }
 
   /** Elle n'est plus là : le poing de l'autre s'enfonce dans ce qu'elle y a laissé. */

@@ -25,11 +25,11 @@ interface Entree {
 
 const GROUPES: Readonly<Record<string, string>> = {
   ...{ coups_de_grace: 'Coups de grâce', coups_poings: 'Poings', coups_pieds: 'Pieds', coups_situations: 'Selon la situation', coups_en_l_air: 'En l’air', coups_elances: 'Élancés' },
-  ...{ garde_et_contres: 'Garde et contres', esquives: 'Esquives', entre_deux_coups: 'Entre deux coups', speciaux: 'Éclipse' },
+  ...{ garde_et_contres: 'Garde et contres', esquives: 'Esquives', entre_deux_coups: 'Entre deux coups', speciaux: 'Éclipse', attentes: 'Attentes' },
 }
 const COMMUN = 'Mouvements de tous'
 /** Ce que Théo doit regarder en premier. À vider quand il a répondu. */
-const A_VALIDER = { titre: 'À valider', gestes: [] as readonly string[] }
+const A_VALIDER = { titre: 'À valider', gestes: ['Son attente', 'Son poing dans la paume', 'Ses petards', 'Son baillement'] as readonly string[] }
 const IMAGE = 1 / 60
 const TOUS_LES_NOMS: Readonly<Partial<Record<Poignee['nom'], string>>> = { ...POINTS, buste: 'Buste', tete: 'Tête' }
 
