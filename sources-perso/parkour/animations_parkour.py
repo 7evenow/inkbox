@@ -154,13 +154,14 @@ def clips():
                  cuisseG=[-46, 4, 0], genouG=22, piedG=[-8], cuisseD=[6, 4, 0], genouD=92, piedD=[30]))], vent=6)
 
     # deux mains : 0 il pousse du pied, .22 il plonge, .42 les mains se posent, .6 les genoux passent entre les bras, 1 il ressort en l'air
+    # Relevé sur un vrai saut de chat (capture de parkour, Apache 2.0) : le bassin passe plus haut que les épaules, les jambes traînent puis se groupent d'un coup sous la poitrine, et le buste se redresse en dernier.
     ajout("Plongeon", .62, [
-        (0, pose(LIBRE, depl=[0, 0, -30], bassin=[28], dos=[10], torse=[8], tete=[-28], bras=[-34, 18, 0], coude=50, poing=.4, cuisseG=[22, 4, 0], genouG=12, piedG=[48], cuisseD=[-60, 4, 0], genouD=82, piedD=[14])),
-        (.22, pose(LIBRE, depl=[0, 20, 6], bassin=[60], dos=[4], torse=[2], tete=[-48], bras=[-134, 12, 0], coude=14, poing=.05, main=[-10, 0, 0], cuisseG=[20, 6, 0], genouG=22, cuisseD=[4, 6, 0], genouD=40, pied=[46])),
-        (.42, pose(LIBRE, depl=[0, 10, -34], bassin=[70], dos=[8], torse=[6], tete=[-54], bras=[-94, 12, 0], coude=6, poing=0, main=[-60, 0, 0], cuisseG=[-56, 12, 0], genouG=92, cuisseD=[-68, 12, 0], genouD=108, pied=[24])),
-        (.6, pose(LIBRE, depl=[0, 0, -8], bassin=[46], dos=[12], torse=[10], tete=[-42], bras=[-34, 18, 0], coude=6, poing=0, main=[-50, 0, 0], cuisseG=[-118, 10, 0], genouG=112, cuisseD=[-126, 10, 0], genouD=122, pied=[12])),
-        (.78, pose(LIBRE, depl=[0, 0, 0], bassin=[14], dos=[2], torse=[0], tete=[-20], brasG=[4, 62, 0], brasD=[10, 54, 0], coude=20, poing=.1, cuisseG=[-112, 10, 0], genouG=70, cuisseD=[-96, 10, 0], genouD=94, pied=[16])),
-        (1, pose(LIBRE, bassin=[2], dos=[-4], torse=[-8], tete=[-6], brasG=[-96, 70, 0], brasD=[-70, 82, 0], coude=22, poing=.1, cuisseG=[-88, 10, 0], genouG=26, piedG=[4], cuisseD=[-36, 8, 0], genouD=72, piedD=[26]))], vent=7)
+        (0, pose(LIBRE, depl=[0, 0, -30], bassin=[36], dos=[12], torse=[10], tete=[-34], bras=[-70, 14, 0], coude=44, poing=.3, cuisseG=[14, 4, 0], genouG=10, piedG=[50], cuisseD=[-66, 4, 0], genouD=70, piedD=[20])),
+        (.22, pose(LIBRE, depl=[0, 24, 16], bassin=[70], dos=[8], torse=[6], tete=[-52], bras=[-128, 12, 0], coude=16, poing=.05, main=[-14, 0, 0], cuisseG=[4, 6, 0], genouG=58, cuisseD=[-22, 8, 0], genouD=66, pied=[48])),
+        (.42, pose(LIBRE, depl=[0, 14, 6], bassin=[84], dos=[10], torse=[8], tete=[-58], bras=[-98, 12, 0], coude=8, poing=0, main=[-62, 0, 0], cuisseG=[-46, 12, 0], genouG=82, cuisseD=[-58, 12, 0], genouD=96, pied=[34])),
+        (.6, pose(LIBRE, depl=[0, 0, 10], bassin=[68], dos=[18], torse=[14], tete=[-52], bras=[-52, 16, 0], coude=6, poing=0, main=[-50, 0, 0], cuisseG=[-116, 12, 0], genouG=128, cuisseD=[-122, 12, 0], genouD=134, pied=[16])),
+        (.78, pose(LIBRE, depl=[0, 0, 0], bassin=[34], dos=[16], torse=[12], tete=[-36], brasG=[-4, 30, 0], brasD=[4, 28, 0], coude=40, poing=.2, cuisseG=[-116, 10, 0], genouG=96, cuisseD=[-104, 10, 0], genouD=112, pied=[14])),
+        (1, pose(LIBRE, bassin=[12], dos=[6], torse=[4], tete=[-14], brasG=[-44, 28, 0], brasD=[26, 30, 0], coude=62, poing=.4, cuisseG=[-88, 8, 0], genouG=46, piedG=[4], cuisseD=[-46, 8, 0], genouD=82, piedD=[26]))], vent=7)
 
     # bondir dessus : 0 il pousse du pied, .45 la main et le genou montent, .74 le pied est posé dessus, 1 il court
     ajout("Monter", .5, [

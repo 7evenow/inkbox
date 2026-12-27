@@ -198,35 +198,42 @@ def marche():
     return allure(f, lambda k: [3 + 27 * k, 12 + 2 * k, -4 + 4 * k], lambda k: 20 - 8 * k, corps, 0, .6)
 
 
+# Relevé sur de vraies courses, tous les douzièmes de cycle, depuis le moment où son pied gauche touche le sol. Le bras gauche : [tangage, écart, tour, coude]. Le droit fait la même chose un demi-cycle plus tard.
+COURSE_BRAS = [(30, 8, -2, 107), (9, 4, -9, 110), (-5, 4, -10, 115), (-7, 10, -12, 120), (-1, 18, -17, 122), (11, 20, -15, 118),
+               (22, 19, -7, 110), (33, 21, 5, 104), (38, 23, 7, 104), (43, 22, 7, 104), (45, 17, 6, 103), (41, 10, 2, 102)]
+# Le demi-cycle du pied gauche ; l'autre est son miroir : (hanches de côté, haut, hanches penchées de côté, tour des hanches, tour des épaules).
+COURSE_TRONC = [(6, -20, 2, 0, 17), (14, -44, -5, 6, 13), (15, -36, -7, 13, -1), (10, -8, -6, 14, -14), (3, 14, -7, 11, -20), (0, 4, -5, 5, -18)]
+
+
 def course(duree, tenue, long, elan=0.0):
-    """Courir : il tombe en avant et se rattrape. Le pied se pose sous lui, pousse loin derrière, et chaque foulée finit en bond.
-    Jambe G posée à u = 0, D à u = .5 ; chaque bras part avec la jambe d'en face. `elan` : 0 il court, 1 il sprinte."""
+    """Courir, relevé sur de vrais coureurs (jambes : captures de parkour, Apache 2.0 ; bras et buste : Carnegie Mellon), puis grossi. Il tombe en avant et se rattrape : le pied se pose sous lui, pousse loin derrière, le talon remonte vers la fesse et repasse bas sous lui.
+    Jambe G posée à u = 0, D à u = .5 ; chaque bras part avec la jambe d'en face, le coude plié. `elan` : 0 il court, 1 il sprinte."""
     def e(a, b):
         return np.array(a, float) * (1 - elan) + np.array(b, float) * elan
 
-    # la cheville en l'air : elle traîne derrière lui, remonte sous la fesse, passe sous le genou, puis se déplie devant
+    # la cheville en l'air, au plus haut derrière lui
     temps = np.array([.07, .19, .33, .45, .58, .70, .82, .92])
-    vol = e([(-230, 180, 88), (-196, 250, 106), (-84, 272, 96), (24, 256, 60), (118, 256, 22), (172, 226, 2), (190, 164, -12), (132, 102, -8)],
-            [(-248, 190, 96), (-230, 292, 122), (-132, 344, 126), (10, 290, 88), (132, 300, 28), (204, 284, 4), (232, 200, -14), (154, 108, -6)])
-    pas = foulee(float(e(62, 46)), long, tenue, [(0, float(e(4, 8))), (.3, 0), (.5, float(e(2, 4))), (.75, float(e(20, 26))), (1, float(e(52, 62)))],
-                 [(tenue + (1 - tenue) * t, *cheville) for t, cheville in zip(temps, vol)], e((34, 56), (30, 58)))
+    vol = e([(-236, 154, 84), (-262, 226, 104), (-216, 272, 104), (-122, 262, 78), (-4, 210, 34), (102, 158, 2), (168, 122, -16), (142, 92, -10)],
+            [(-268, 180, 96), (-286, 282, 122), (-216, 346, 124), (-92, 326, 92), (58, 262, 34), (168, 208, 2), (218, 160, -18), (164, 104, -8)])
+    pas = foulee(float(e(62, 46)), long, tenue, [(0, float(e(-6, 6))), (.3, 0), (.5, float(e(3, 4))), (.75, float(e(22, 26))), (1, float(e(52, 62)))],
+                 [(tenue + (1 - tenue) * t, *cheville) for t, cheville in zip(temps, vol)], e((40, 60), (32, 58)))
+    fort = float(e(1.2, 1.5))
 
-    def bras(k, coude):
-        """-1 : la main devant sa poitrine ; 1 : le coude haut derrière lui."""
-        return dict(bras=[float(e(-7, -14) + e(46, 60) * k), 24 + float(e(8, 12)) * k, 2 + 12 * k], coude=[coude], main=[14 * k, 0, 0], epaule=[-14 * k, 6 + 4 * k], poing=[.46 - .16 * k])
+    def bras(i):
+        p, ecart, tour, coude = COURSE_BRAS[i % 12]
+        avant = (18 - p) / 27                                                      # 1 : la main devant sa poitrine ; -1 : le coude derrière lui
+        return dict(bras=[18 + (p - 18) * fort, ecart + 4, tour], coude=[coude - 6 * elan], main=[-10 * avant, 0, 0], epaule=[10 * avant, 5 - 2 * avant], poing=[.6])
 
-    def buste(depl, bassin, dos, torse, k, coudes):
-        """Le haut du corps, pied gauche au sol ou juste après. Sa tête reste droite, tournée vers sa route."""
-        tronc = np.array([bassin, dos, torse], float) + np.outer(e((10, 7, 8), (17, 11, 12)), (1, 0, 0))
-        penche, cote, tour = tronc.sum(0)
-        G, D = bras(k, coudes[0]), bras(-k, coudes[1])
-        return pose(depl=depl, bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[7 - .95 * penche, -.7 * cote, -.9 * tour], serre=.6, aile=[18, 62, 8, 30],
-                    **{n + "G": v for n, v in G.items()}, **{n + "D": v for n, v in D.items()})
-    foulee_g = [(0, buste(e((8, -4, -16), (8, -4, -12)), (-1, 1, -4), (0, 0, 2), (0, 0, 0), .1, (84, 76))),
-                (tenue / 2, buste(e((20, 0, -50), (20, 2, -46)), (2, -8, 4), (3, 6, -3), (2, 8, -10), -.45, (90, 58))),
-                (tenue, buste(e((14, 6, -14), (14, 10, -8)), (1, -6, 14), (-1, 4, -8), (-1, 6, -24), -.85, (82, 44))),
-                (tenue + .4 * (.5 - tenue), buste(e((2, 4, 14), (2, 6, 26)), (-1, -1, 17), (-2, 1, -10), (-2, 2, -32), -1, (74, 40)))]
-    haut = cles(foulee_g + [(t + .5, miroir(P)) for t, P in foulee_g], True, duree)
+    def moment(i):
+        cote, haut, roulis, hanches, epaules = COURSE_TRONC[i % 6]
+        s = 1 if i < 6 else -1
+        reste = epaules * fort - hanches * fort
+        bassin, dos, torse = e((8, 5, 6), (15, 9, 9))
+        tour = s * epaules * fort
+        G, D = bras(i), bras(i + 6)
+        return pose(depl=[s * cote, 0, haut * float(e(1, 1.1))], bassin=[bassin, s * roulis, s * hanches * fort], dos=[dos, -s * roulis * .5, s * reste * .4], torse=[torse, -s * roulis * .5, s * reste * .6],
+                    tete=[6 - .95 * (bassin + dos + torse), 0, -.95 * tour], serre=.6, aile=[18, 62, 8, 30], **{n + "G": v for n, v in G.items()}, **{n + "D": v for n, v in D.items()})
+    haut = cles([(i / 12, moment(i)) for i in range(12)], True, duree)
 
     def fn(u):
         P = haut(u)

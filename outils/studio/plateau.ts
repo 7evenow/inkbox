@@ -26,12 +26,17 @@ export interface Prise {
   /** Un coup de grâce : avec quoi, et lequel. Ou un coup, donné à un adversaire. */
   readonly scene?: readonly [avec: string, laquelle: number]
   readonly coup?: Coup
+  /** Ou plusieurs coups, à la suite. */
+  readonly suite?: readonly Coup[]
 }
 
 const AVEC: Readonly<Record<string, string>> = { normale: 'aux poings', lame: 'à la lame', tentacules: 'aux tentacules', poings: 'aux poings', pieds: 'aux pieds' }
 const scenes = (qui: Qui, liste: Readonly<Record<string, readonly { nom: string }[]>>): Prise[] =>
   Object.entries(liste).flatMap(([avec, toutes]) => toutes.map(({ nom }, i): Prise => ({ qui, nom, groupe: `Coups de grâce ${AVEC[avec]}`, scene: [avec, i] })))
+const LES_COUPS = new Map(COUPS_ENCHAINES.map((coup) => [coup.nom, coup]))
 export const PRISES: readonly Prise[] = [
+  // Ce que Théo juge en ce moment : les gestes relevés sur de vrais corps, l'un après l'autre.
+  { qui: 'deuxieme', nom: 'Les cinq à la suite', groupe: 'À valider', suite: ['Casse nez', 'Tibia bas', 'Crochet lourd', 'Tibia haut', 'Torpille'].map((nom) => LES_COUPS.get(nom)!) },
   ...scenes('deuxieme', DU_DEUXIEME),
   ...COUPS_ENCHAINES.map((coup): Prise => ({ qui: 'deuxieme', nom: coup.nom, groupe: 'Coups sur un adversaire', coup })),
   ...scenes('premier', DU_PREMIER),
@@ -61,6 +66,9 @@ export class Plateau {
   temps = 0
   duree = 0
   private prise: Prise | null = null
+  /** Où en est la suite de coups, et le temps depuis qu'on a redemandé le prochain. */
+  private rang = 0
+  private depuis = 0
 
   private constructor(
     readonly toile: HTMLCanvasElement,
@@ -89,8 +97,7 @@ export class Plateau {
     // Une première fois sans rien dessiner, pour savoir combien de temps ça dure.
     let commence = false
     while (this.temps < AU_PLUS) {
-      this.partie.avancer(IMAGE, RIEN())
-      this.temps += IMAGE
+      this.avancer(IMAGE)
       const occupe = ['finisher', 'coup'].includes(this.partie.jeu.mouvement)
       commence ||= occupe
       if (commence && !occupe) break
@@ -112,7 +119,11 @@ export class Plateau {
       combat.oublier()
       combat.aGauche = false
       Reflect.deleteProperty(combat, 'suivant')
-      if (prise.coup) {
+      this.rang = this.depuis = 0
+      if (prise.suite) {
+        combat.suivant = () => prise.suite![this.rang++ % prise.suite!.length]!
+        jeu.presser('poings')
+      } else if (prise.coup) {
         combat.suivant = () => prise.coup!
         jeu.presser('poings')
       } else preparer(combat.jauge, 'part', prise.scene!)
@@ -126,6 +137,12 @@ export class Plateau {
   }
 
   avancer(dt: number): void {
+    const { suite } = this.prise ?? {}
+    this.depuis += dt
+    if (suite && this.rang < suite.length && this.depuis > 0.1) {
+      this.depuis = 0
+      this.partie.jeu.presser('poings')
+    }
     this.partie.avancer(dt, RIEN())
     this.temps += dt
   }
@@ -146,8 +163,9 @@ export class Plateau {
     if (oeil) {
       const { x, y, z } = partie.vue
       const lui = partie.jeu.adversaires.mannequins[0]!
-      const loin = Math.hypot(lui.x - x, lui.z - z) > 6
-      oeil.placer(partie.camera.oeil, loin ? new THREE.Vector3(x, y, z) : new THREE.Vector3((x + lui.x) / 2, y, (z + lui.z) / 2))
+      // Entre les deux quand ils se touchent, sur le perso seul quand il est parti loin ; entre-temps ça glisse, sans saut.
+      const part = THREE.MathUtils.clamp((6 - Math.hypot(lui.x - x, lui.z - z)) / 8, 0, 0.5)
+      oeil.placer(partie.camera.oeil, new THREE.Vector3(x + (lui.x - x) * part, y, z + (lui.z - z) * part))
     }
     partie.dessiner()
   }

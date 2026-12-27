@@ -35,16 +35,21 @@ def poings(a):
         (.7, finit(50, 30, pasD=[90, 250, 120], planteD=[20, 10, 0])),
         (1, finit(20))], vent=8, releve=True)
 
-    # Le crochet de chantier : tout son poids sur la hanche droite, et le bras part au large, à l'horizontale, comme une barre de fer. Le corps bascule derrière.
-    a.ajout("Crochet lourd", .5, [
+    # Le crochet de chantier. Relevé sur un vrai crochet (boxe, capture de l'université Carnegie Mellon), puis grossi : tout son poids part de la jambe arrière, les hanches puis les épaules tournent, le bras plié reste accroché au buste et le poing traverse. Le coude ne dépasse jamais l'épaule.
+    a.ajout("Crochet lourd", .54, [
         (0, CHARGEE),
-        (.17, P((-80, 90, -230), 24, -34, -104, menton=4, bosse=14, g="vise", d="arme+20 -10 -110", poingG=.4,
-                **pieds((116, 290, 68), (124, -120, 88), (0, 16, 0), (24, 48, 0)))),
-        (.34, P((10, 330, -66), 8, 12, 36, menton=6, bosse=8, frappe="d", g="hanche", d=(-30, 660, 720), cd=(-250, 560, 760), epauleD=[16, 14],
-                **pieds((110, 420, 70), (92, -90, 134), (4, 26, 0), (56, -4, 0)))),
-        (.72, P((56, 326, -190), 34, 24, 112, menton=2, g="loin", d="garde+20 60 -50",
-                **pieds((112, 400, 72), (64, 60, 180), (14, 40, 0), (44, -12, 0)))),
-        (1, finit(20))], vent=9)
+        (.12, P((-34, 226, -190), 22, -14, -90, hanches=-30, menton=4, bosse=12, g=(-10, 560, 640), cg=(80, 420, 570), d=(-290, 60, 500), cd=(-250, -60, 560),
+                **pieds((130, 390, 90), (124, 0, 116), (-12, 6, 0), (32, 46, 0)))),
+        (.22, P((-20, 276, -150), 20, -2, -46, hanches=20, menton=4, bosse=12, g=(90, 540, 650), cg=(170, 400, 570), d=(-350, 190, 560), cd=(-270, 60, 580),
+                **pieds((130, 410, 70), (126, 40, 104), (0, 8, 0), (26, 30, 0)))),
+        (.29, P((-4, 302, -120), 14, 8, 24, hanches=52, menton=4, g=(190, 400, 650), cg=(240, 260, 560), d=(-320, 450, 650), cd=(-250, 300, 620),
+                **pieds((130, 410, 68), (128, 62, 112), (0, 16, 0), (34, 14, 0)))),
+        (.36, P((10, 316, -100), 12, 14, 74, hanches=62, menton=4, g=(220, 270, 650), cg=(270, 130, 560), d=(-40, 660, 712), cd=(-150, 530, 660), epauleD=[18, 6],
+                **pieds((130, 410, 68), (130, 76, 120), (0, 22, 0), (42, 2, 0)))),
+        (.46, P((20, 326, -110), 16, 16, 104, hanches=74, menton=4, g=(230, 230, 640), cg=(280, 90, 550), d=(170, 610, 700), cd=(40, 580, 650), epauleD=[20, 6],
+                **pieds((130, 410, 68), (128, 90, 126), (0, 28, 0), (48, -8, 0)))),
+        (.7, finit(50, 20, pasD=[90, 250, 120], planteD=[20, 10, 0])),
+        (1, finit(20))], vent=9, releve=True)
 
     # Le coude retourné : l'élan continue. Elle tourne sur un pied, basse et large comme un compas, et le coude arrive avec tout le tour, l'autre main qui pousse derrière.
     a.ajout("Coude retourne", .54, [
@@ -56,19 +61,23 @@ def poings(a):
         (.78, finit(50, -10, vire=-360)),
         (1, finit(20, vire=-360))], vent=9)
 
-    # Du sol : une main par terre, le poing qui racle derrière, et tout remonte dans le ventre, en vrille, jusqu'au-dessus de sa tête. Ses jambes la décollent.
-    a.ajout("Du sol", .54, [
+    # Du sol. Relevé sur un vrai uppercut (boxe, Carnegie Mellon), puis grossi : elle se ramasse sur ses jambes, le poing bas derrière la cuisse, et ce sont ses jambes qui le montent, dans le ventre puis jusqu'au-dessus de sa tête.
+    a.ajout("Du sol", .56, [
         (0, CHARGEE),
-        (.17, P((76, 176, -360), 78, 26, -82, menton=-6, bosse=10, g=(210, 440, 34), d=(-340, -130, 220), cg=(240, 300, 220), cd=(-290, -130, 420), epauleG=[24, -10], poingG=.1, mainG=[-50, 0, 0], mainD=[-36, 0, 0],
-                **pieds((134, 300, 68), (124, -190, 118), (0, 28, 0), (50, 42, 0)))),
-        (.37, P((-8, 270, -168), 26, -22, 52, menton=2, g=(250, 60, 640), d=(-10, 650, 590), cg=(280, -70, 600), cd=(-130, 440, 460), epauleD=[28, 0], mainD=[-20, 0, 0], poingG=.6,
-                **pieds((110, 270, 100), (96, 0, 130), (36, 40, 0), (50, -10, 0)))),
-        (.48, P((-20, 290, 14), -24, -6, 104, menton=0, g=(250, -110, 600), d=(60, 400, 1100), cg=(280, -170, 640), cd=(40, 400, 910), epauleD=[6, 32], mainD=[20, 0, 0], poingG=.5,
-                **pieds((104, 200, 156), (70, 230, 260), (62, 46, 0), (30, -10, 0)))),
-        (.6, P((-16, 300, -20), -10, -4, 100, menton=2, g=(250, -140, 560), d=(150, 380, 1000), cg=(280, -170, 610), cd=(130, 390, 830), epauleD=[6, 24], mainD=[10, 0, 0],
-               **pieds((108, 60, 140), (92, 300, 130), (56, 40, 0), (-6, -4, 0)))),
+        (.13, P((-6, 214, -262), 40, -14, -74, hanches=-40, menton=-2, bosse=12, g=(40, 540, 560), cg=(120, 400, 480), d=(-250, 60, 300), cd=(-230, -40, 420),
+                **pieds((128, 340, 72), (124, -40, 116), (0, 10, 0), (36, 40, 0)))),
+        (.24, P((-6, 260, -230), 34, -4, -34, hanches=12, menton=0, bosse=12, g=(130, 500, 580), cg=(200, 360, 490), d=(-250, 210, 280), cd=(-230, 80, 390),
+                **pieds((128, 346, 68), (124, 20, 112), (0, 16, 0), (34, 26, 0)))),
+        (.31, P((-2, 286, -160), 20, 6, 20, hanches=44, menton=2, g=(200, 380, 620), cg=(250, 240, 530), d=(-170, 460, 400), cd=(-200, 300, 440),
+                **pieds((126, 346, 68), (122, 40, 120), (0, 22, 0), (42, 14, 0)))),
+        (.37, P((4, 300, -96), 8, 10, 56, hanches=58, menton=4, g=(230, 280, 650), cg=(270, 140, 560), d=(-50, 620, 580), cd=(-130, 480, 500),
+                **pieds((124, 346, 70), (120, 56, 130), (0, 26, 0), (50, 6, 0)))),
+        (.48, P((6, 312, 6), -14, 10, 86, hanches=70, menton=10, g=(240, 200, 700), cg=(280, 70, 600), d=(20, 480, 1000), cd=(-10, 520, 810), epauleD=[10, 26],
+                **pieds((120, 340, 104), (112, 90, 170), (32, 30, 0), (62, 0, 0)))),
+        (.6, P((6, 316, -20), -10, 8, 82, hanches=64, menton=8, g=(240, 200, 690), cg=(280, 70, 590), d=(50, 450, 980), cd=(20, 510, 800), epauleD=[10, 24],
+                **pieds((116, 300, 96), (106, 160, 150), (24, 26, 0), (48, 4, 0)))),
         (.82, finit(46, 0)),
-        (1, finit(20))], vent=8, mains=dict(d=[(.28, (-250, 350, 200))]))
+        (1, finit(20))], vent=8, releve=True)
 
     # Le coude qui tombe : elle grimpe sur lui, se cambre, et le coude lui descend sur la nuque avec tout son poids.
     a.ajout("Coude marteau", .56, [
@@ -144,15 +153,19 @@ def poings(a):
         (.84, finit(44, -10)),
         (1, finit(20))], vent=9)
 
-    # La torpille : l'explosion part dans son dos, et elle vole droit sur lui, tout le corps à plat derrière son poing.
+    # La torpille : l'explosion part dans son dos, et elle vole droit sur lui, tout le corps à plat derrière son poing. Le même ordre que le direct relevé (« Casse nez ») : elle se ramasse, la jambe arrière pousse, les hanches s'ouvrent, l'autre bras se retire, et le poing part le dernier.
     a.ajout("Torpille", .8, [
         (0, CHARGEE),
-        (.18, P((-34, 30, -290), 60, -18, -98, menton=0, bosse=16, g=(20, 340, 420), d=(-270, -240, 370), cg=(110, 200, 400), cd=(-280, -170, 480), poingG=.2, mainD=[-40, 0, 0], **pieds((110, 190, 68), (114, -200, 104), (0, 14, 0), (38, 46, 0)))),
-        (.3, P((-6, 130, -90), 62, -10, -50, menton=-10, bosse=14, g=(110, 330, 600), d=(-300, -80, 640), cg=(190, 190, 580), cd=(-280, -80, 660), caleG=0, caleD=0, cuisseG=[-64, 6, 0], genouG=96, piedG=[30], cuisseD=[32, 8, 0], genouD=24, piedD=[54])),
-        (.42, P((16, 210, 60), 76, 6, 66, menton=-20, g=(240, 0, 620), d=(-6, 870, 780), cg=(270, -40, 700), epauleD=[40, 10], poingG=.5, caleG=0, caleD=0, cuisseG=[26, 10, 0], genouG=76, piedG=[56], cuisseD=[10, 6, 0], genouD=6, piedD=[56])),
-        (.54, P((26, 270, 10), 78, 12, 100, menton=-20, g=(250, -40, 600), d=(60, 890, 660), cg=(280, -80, 690), epauleD=[38, 6], poingG=.4, caleG=0, caleD=0, cuisseG=[16, 10, 0], genouG=88, piedG=[54], cuisseD=[6, 6, 0], genouD=30, piedD=[54])),
-        (.7, P((26, 260, -260), 62, 12, 98, menton=0, g=(240, -60, 460), d=(170, 560, 330), cg=(280, -100, 560), cd=(90, 480, 420), **pieds((112, 60, 130), (100, 330, 68), (52, 34, 0), (0, -6, 0)))),
-        (1, finit(20))], vent=9)
+        (.18, P((-24, 70, -286), 50, -14, -92, hanches=-38, menton=0, bosse=14, g=(-10, 500, 440), cg=(80, 370, 410), d=(-240, -90, 430), cd=(-240, -160, 540), poingG=.6,
+                **pieds((116, 250, 68), (116, -170, 112), (0, 10, 0), (44, 46, 0)))),
+        (.26, P((-12, 140, -170), 52, -8, -72, hanches=0, menton=-6, bosse=12, g=(60, 560, 580), cg=(150, 430, 510), d=(-240, 10, 500), cd=(-250, -90, 580), poingG=.6,
+                caleG=0, cuisseG=[-70, 8, 0], genouG=88, piedG=[24], pasD=[112, -200, 150], planteD=[60, 34, 0])),
+        (.34, P((0, 190, -10), 60, 0, -20, hanches=36, menton=-14, g=(170, 440, 680), cg=(240, 320, 590), d=(-220, 330, 660), cd=(-260, 190, 610), caleG=0, caleD=0, cuisseG=[-56, 8, 0], genouG=104, piedG=[34], cuisseD=[30, 6, 0], genouD=10, piedD=[56])),
+        (.42, P((14, 220, 50), 70, 6, 62, hanches=50, menton=-20, g=(240, 150, 590), cg=(270, 20, 650), d=(-6, 880, 760), cd=(-50, 730, 736), epauleD=[36, 6], caleG=0, caleD=0, cuisseG=[-26, 10, 0], genouG=96, piedG=[50], cuisseD=[20, 6, 0], genouD=6, piedD=[56])),
+        (.54, P((22, 270, 6), 72, 10, 84, hanches=60, menton=-20, g=(250, 130, 560), cg=(280, 0, 620), d=(10, 900, 660), cd=(-30, 750, 650), epauleD=[36, 6], caleG=0, caleD=0, cuisseG=[-10, 10, 0], genouG=92, piedG=[50], cuisseD=[4, 6, 0], genouD=30, piedD=[50])),
+        (.7, P((24, 260, -250), 50, 10, 84, hanches=62, menton=0, g=(250, 60, 460), cg=(280, -50, 560), d=(150, 580, 380), cd=(70, 480, 420), **pieds((112, 60, 130), (100, 330, 68), (52, 34, 0), (0, -6, 0)))),
+        (.88, finit(40, -40)),
+        (1, finit(20))], vent=9, releve=True)
 
     # Elle l'écrase : une explosion sous elle la jette au-dessus de lui, cambrée comme un arc, et les deux poings tombent avec tout son corps.
     a.ajout("Ecrase", .84, [

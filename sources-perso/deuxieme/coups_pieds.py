@@ -4,7 +4,7 @@ from bagarre import CHARGEE, P, finit, pieds
 
 def coups_de_pied(a):
     # La semelle. Relevée sur un vrai coup de pied de face (karaté, capture libre de droits), puis grossie : le genou monte d'abord, plié contre elle, ses hanches avancent dessous, la jambe se déplie la dernière, et le buste part en arrière pour lui faire contrepoids. Le pied d'appui pivote.
-    a.ajout("Semelle", .56, [
+    a.ajout("Semelle", .5, [
         (0, CHARGEE),
         (.12, P((-10, 190, -130), 22, -8, -20, hanches=-24, menton=4, g=(110, 480, 690), cg=(190, 350, 590), d=(-190, 300, 640), cd=(-230, 150, 550),
                 **pieds((70, 268, 68), (60, 30, 150), (0, 16, 0), (54, 24, 0)))),
@@ -23,22 +23,42 @@ def coups_de_pied(a):
 
     # Le tibia : une batte dans la cuisse. La hanche s'ouvre, elle se couche de l'autre côté, et la jambe fauche en travers.
     hanche = dict(partage=(.86, .07, .07), caleD=0)
-    a.ajout("Tibia bas", .44, [
+    # Le tibia : une batte dans la cuisse. Relevé sur un vrai coup de pied circulaire bas (karaté) : le bras se jette devant, le genou monte plié sur le côté, les hanches s'ouvrent, puis la jambe fauche. Le pied d'appui tourne avec elles, et le bras droit part en arrière.
+    hanche = dict(partage=(.86, .07, .07), caleD=0)
+    a.ajout("Tibia bas", .48, [
         (0, CHARGEE),
-        (.17, P((30, 130, -150), 24, 16, -26, menton=2, g=(60, 370, 720), d=(-230, 110, 700), cg=(160, 240, 600), cd=(-280, -20, 600), caleD=0, cuisseD=[36, 40, 0], genouD=92, piedD=[30], pasG=[92, 220, 68], planteG=[0, 44, 0])),
-        (.35, P((74, 190, -96), 0, 50, 82, menton=4, regarde=-6, g=(330, 190, 600), d=(-150, -130, 520), cg=(330, 60, 560), cd=(-190, -130, 640), cuisseD=[-16, 34, 0], genouD=4, piedD=[24], pasG=[84, 160, 96], planteG=[34, 96, 0], **hanche)),
-        (.47, P((80, 204, -120), 10, 44, 124, menton=4, regarde=-6, g=(330, 100, 600), d=(20, -170, 540), cg=(330, -20, 570), cd=(-70, -220, 640), cuisseD=[-16, 24, 0], genouD=24, piedD=[20], pasG=[84, 150, 100], planteG=[36, 124, 0], **hanche)),
-        (.72, finit(40, 0, pasD=[110, 330, 110], planteD=[4, 10, 0])),
-        (1, finit(20))], vent=8)
+        (.11, P((16, 180, -140), 10, 6, -30, hanches=-34, menton=4, g=(190, 330, 640), cg=(230, 180, 560), d=(-90, 380, 720), cd=(-190, 260, 610),
+                **pieds((74, 262, 68), (120, 0, 150), (0, 20, 0), (56, 60, 0)))),
+        (.22, P((40, 222, -100), -8, 14, 34, hanches=26, menton=6, g=(300, 180, 600), cg=(290, 40, 530), d=(-110, 450, 660), cd=(-150, 290, 610),
+                **pieds((64, 262, 70), (170, 190, 330), (0, 44, 0), (30, 90, 0)))),
+        (.31, P((40, 248, -96), -18, 30, 62, hanches=78, partage=(.8, .1, .1), menton=6, regarde=-6, g=(290, 230, 600), cg=(320, 80, 530), d=(-190, 260, 520), cd=(-150, 160, 580),
+                pasG=[60, 262, 70], planteG=[2, 74, 0], caleD=0, cuisseD=[-31, 94, -21], genouD=85, piedD=[36])),
+        (.4, P((34, 262, -104), -18, 38, 66, hanches=104, partage=(.8, .1, .1), menton=6, regarde=-6, g=(240, 300, 620), cg=(310, 160, 540), d=(-230, 60, 460), cd=(-170, 20, 580),
+                pasG=[60, 262, 70], planteG=[2, 92, 0], caleD=0, cuisseD=[-38, 79, 10], genouD=8, piedD=[36])),
+        (.5, P((30, 266, -112), -12, 34, 70, hanches=116, partage=(.8, .1, .1), menton=6, regarde=-6, g=(230, 310, 620), cg=(310, 170, 540), d=(-230, 30, 450), cd=(-170, -10, 570),
+                pasG=[60, 262, 70], planteG=[2, 104, 0], caleD=0, cuisseD=[-36, 98, 2], genouD=34, piedD=[36])),
+        (.66, P((14, 254, -120), 6, 14, 40, hanches=54, menton=4, g=(220, 330, 640), cg=(280, 190, 550), d=(-200, 230, 560), cd=(-230, 90, 580),
+                **pieds((70, 240, 72), (60, 470, 240), (6, 60, 0), (20, 0, 0)))),
+        (.84, finit(40, 0)),
+        (1, finit(20))], vent=8, releve=True)
 
-    # Le tibia dans la tête : elle est couchée à l'horizontale, et la jambe arrive de tout là-haut.
+    # Le tibia dans la tête. Relevé sur un vrai coup de pied circulaire haut (karaté) : le genou monte plié jusqu'à sa poitrine, les hanches se retournent, le buste se couche de l'autre côté, et la jambe se déplie de tout là-haut. Le pied d'appui a fait un demi-tour.
     a.ajout("Tibia haut", .5, [
         (0, CHARGEE),
-        (.19, P((40, 130, -110), 16, 24, -16, menton=2, g=(90, 350, 740), d=(-220, 140, 700), cg=(190, 210, 620), cd=(-270, 10, 600), caleD=0, cuisseD=[-20, 66, 0], genouD=120, piedD=[30], pasG=[82, 210, 72], planteG=[6, 50, 0])),
-        (.38, P((60, 180, 26), -6, 66, 86, menton=2, regarde=-6, g=(340, 150, 520), d=(-110, -110, 560), cg=(340, 20, 520), cd=(-150, -130, 700), cuisseD=[-14, 78, 0], genouD=2, piedD=[26], pasG=[66, 160, 124], planteG=[54, 100, 0], **hanche)),
-        (.5, P((60, 196, 10), 0, 60, 126, menton=2, regarde=-6, g=(330, 60, 540), d=(60, -170, 560), cg=(330, -60, 540), cd=(-30, -230, 680), cuisseD=[-12, 70, 0], genouD=16, piedD=[24], pasG=[66, 150, 126], planteG=[56, 126, 0], **hanche)),
-        (.74, finit(50, 20, pasD=[110, 330, 200], planteD=[10, 16, 0])),
-        (1, finit(20))], vent=9)
+        (.11, P((16, 170, -120), 10, 4, -26, hanches=-28, menton=4, g=(180, 330, 680), cg=(230, 180, 590), d=(-90, 380, 780), cd=(-190, 260, 660),
+                **pieds((70, 262, 68), (110, 10, 160), (0, 24, 0), (56, 50, 0)))),
+        (.22, P((34, 216, -46), -16, 14, 38, hanches=34, menton=6, g=(290, 200, 680), cg=(290, 60, 590), d=(-130, 420, 760), cd=(-170, 260, 700),
+                **pieds((58, 262, 70), (170, 300, 420), (0, 60, 0), (20, 50, 0)))),
+        (.31, P((36, 244, -16), -34, 38, 56, hanches=96, partage=(.8, .1, .1), menton=6, regarde=-6, g=(330, 310, 660), cg=(370, 160, 560), d=(-200, 240, 600), cd=(-130, 170, 660),
+                pasG=[52, 262, 72], planteG=[2, 104, 0], caleD=0, cuisseD=[-31, 100, 0], genouD=92, piedD=[36])),
+        (.4, P((30, 256, -10), -38, 46, 60, hanches=122, partage=(.8, .1, .1), menton=6, regarde=-6, g=(350, 370, 640), cg=(400, 230, 540), d=(-210, 40, 520), cd=(-110, 20, 620),
+                pasG=[52, 262, 74], planteG=[4, 124, 0], caleD=0, cuisseD=[-28, 114, 8], genouD=4, piedD=[36])),
+        (.5, P((26, 258, -20), -34, 44, 62, hanches=130, partage=(.8, .1, .1), menton=6, regarde=-6, g=(350, 380, 630), cg=(400, 240, 530), d=(-210, 10, 510), cd=(-110, -10, 610),
+                pasG=[52, 262, 74], planteG=[4, 130, 0], caleD=0, cuisseD=[-26, 110, 10], genouD=10, piedD=[36])),
+        (.66, P((14, 248, -60), -8, 20, 38, hanches=62, menton=4, g=(230, 330, 640), cg=(280, 190, 560), d=(-200, 220, 620), cd=(-220, 90, 620),
+                **pieds((66, 240, 74), (70, 480, 360), (6, 70, 0), (20, 0, 0)))),
+        (.84, finit(50, 20)),
+        (1, finit(20))], vent=9, releve=True)
 
     # Le talon : la jambe monte plus haut que sa tête, et retombe comme une hache. Elle s'écrase avec.
     a.ajout("Talon lourd", .56, [
