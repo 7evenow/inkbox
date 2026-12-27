@@ -7,6 +7,7 @@ import { CorpsDuPremier } from '../../src/persos/premier/affichage/corps'
 import { PERSOS, type Qui } from '../../src/persos/tous'
 import type { Reglages } from '../../src/reglages'
 import type { Ville } from '../../src/ville/elements'
+import { emporter } from './emportee'
 import type { Oeil } from './oeil'
 import { arrondir, ecrite, type GesteEcrit, type NomDeValeur, type Pose, POSES, retouchable, type Valeurs } from './poses'
 import { changements, enDegres, type Lieu, Retoucheur, type Retouches } from './retouche'
@@ -45,6 +46,7 @@ export class Acteur {
   private readonly repos: { os: THREE.Object3D; place: THREE.Vector3; tour: THREE.Quaternion; taille: THREE.Vector3 }[] = []
   private pistes: { cible: THREE.Quaternion | THREE.Vector3; lecture: Lecture }[] = []
   private nom = ''
+  private duree = 1
   private readonly deja = new Map<string, readonly number[]>()
 
   constructor(
@@ -76,6 +78,7 @@ export class Acteur {
     const animation = this.moule.animations.get(nom)
     if (!animation) return 0
     this.nom = nom
+    this.duree = animation.duration || 1
     this.pistes = animation.tracks.flatMap((piste) => {
       const [os = '', quoi] = piste.name.split('.')
       const cible = this.corps.modele.getObjectByName(os)?.[quoi as 'quaternion' | 'position' | 'scale']
@@ -87,6 +90,7 @@ export class Acteur {
 
   /** Il prend la pose de cet instant. `dt` : le temps passé depuis l'image d'avant, pour ce qui ballotte. */
   prendre(temps: number, dt: number, retouches?: Retouches, libres?: readonly Lieu[]): void {
+    if (this.qui === 'deuxieme') emporter(this.corps.place, this.nom, temps / this.duree)
     this.poserSansRien(temps)
     const { ecrit } = this
     if (ecrit && retouches?.size) {

@@ -17,8 +17,8 @@ import { Filee } from './filee'
 import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
-const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
-const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
+const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
 const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
@@ -67,7 +67,7 @@ const PLANE = 0.24
 /** Vers un bord, elle suit la pente de sa route de cette part, puis se redresse entre ces deux moments de sa figure. En vol libre, de celle-ci seulement, et entre ces deux angles, en radians. */
 const [SUIT_SA_PENTE, SE_REDRESSE, EN_VOL_LIBRE, DRESSEE, PIQUE] = [0.6, [0.5, 0.85], 0.45, -0.3, 0.42] as const
 /** Le souffle l'emporte à reculons, puis elle se retourne entre ces deux moments. */
-const SE_RETOURNE = [0.14, 0.6] as const
+export const SE_RETOURNE = [0.14, 0.6] as const
 /** La figure de son second saut est presque finie après ce temps, en secondes : son élan l'emporte dans la suite. */
 const FIGURE_FINIE = 0.36
 /** Les mouvements où son geste d'explosion continue. */
@@ -120,6 +120,8 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly prise = { x: 0, y: 0, z: 0, dx: 0, dz: 1 }
   /** Comment elle file, en charge. */
   readonly filee = new Filee()
+  /** Elle dérape pour repartir dans l'autre sens : la vitesse qu'elle avait en commençant, en m/s. */
+  private derapait: number | null = null
   /** Un pied posé sur le mur : le gauche, puis le droit. */
   private piedGauche = false
   private appuyait = false
@@ -166,6 +168,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (evenement.nom === 'retour') {
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.filait = this.plane = false
+      this.derapait = null
       this.arme = this.face = this.hisse = this.pivot = 0
       for (const ou of PARTOUT) this.vie[ou] = 0
       this.souple.oublier()
@@ -372,14 +375,20 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   /** Elle file, stable, portée par ses deux mains. Seule sa route change sa pose. */
-  private filer({ derape, mouvement }: VueDuDeuxieme, dt: number): void {
+  private filer({ derape, mouvement, vitesse }: VueDuDeuxieme, dt: number): void {
     const { animations, filee: { fond, vire } } = this
     const vit = mouvement === 'vol' ? dt * PLUS_VIF : dt
     this.tenir('File', 0.6, vit)
     for (const nom of EN_ROUTE) this.piste(nom).boucler(vit)
     animations.remplacer('File a fond', fond)
     animations.remplacer(cote('File virage', vire < 0), Math.abs(vire))
-    if (derape) animations.remplacer('File derape', 1)
+    if (!derape) this.derapait = null
+    else {
+      // Elle s'écrase sur sa jambe, puis se ramasse, à mesure que sa glissade s'épuise.
+      this.derapait ??= Math.max(1, vitesse)
+      this.piste('File derape').place = 1 - Math.min(1, vitesse / this.derapait)
+      animations.remplacer('File derape', 1)
+    }
   }
 
   /** Sa route tourne : elle s'y couche. Une explosion la retourne d'un coup : son corps suit très vite, mais sans sauter. */
