@@ -46,6 +46,26 @@ void flamme(vec2 p, float part) {
 /** 0 au coeur, 1 à son bord, plus au-delà. */
 float bord() {
   float part = vAge.x;
+  if (vAllure.w > 6.5) {
+    // Des bouillons serrés ; leurs deux couches claires se posent en haut, du côté du jour.
+    for (int k = 0; k < 3; k++) couches[k] = 9.;
+    for (int i = 0; i < 6; i++) {
+      float n = float(i), a = n * 1.257 + tire(n) * .8;
+      vec2 c = i == 5 ? vec2(0.) : vec2(cos(a), sin(a) * .8) * (.5 + .2 * tire(n + 7.));
+      float r = i == 5 ? .66 : .3 + .24 * tire(n + 13.);
+      for (int k = 0; k < 3; k++) {
+        float f = float(k);
+        couches[k] = min(couches[k], length(vLa - c - vec2(-.04, .08) * f) / (r * (1. - .19 * f)));
+      }
+    }
+    // Puis le milieu se vide, de travers : il reste des croissants, qui s'amincissent.
+    float graine = vAge.y * 90.;
+    if (part > .35) {
+      if (length(vLa - .3 * vec2(cos(graine), -abs(sin(graine)))) < (part - .35) * 2.3) return 9.;
+      return couches[0] / (1. - .5 * (part - .35));
+    }
+    return couches[0];
+  }
   if (vAllure.w > 5.5) {
     // Un lambeau en croissant, le creux tourné vers d'où il vient.
     vec2 d = vAllure.xy, p = vec2(dot(vLa, d), dot(vLa, vec2(-d.y, d.x)));

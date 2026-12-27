@@ -14,7 +14,13 @@ void main() {
     vec3 vive = mix(vec3(1., .26, .16), vec3(1., .24, .5), step(.5, fract(vAge.y * 7.)));
     teinte = mix(vec3(1., .93, .88), vive, smoothstep(.5 - froid, .85 - froid, b));
   }
-  if (vAllure.w > 5.5) {
+  if (vAllure.w > 6.5) {
+    // Trois aplats, un violet chaud comme ses ombres. Juste née, la flamme la rougit par-dessous.
+    teinte = couches[2] < 1. ? vec3(.66, .57, .62) : couches[1] < 1. ? vec3(.47, .39, .47) : vec3(.29, .22, .31);
+    // Cernée d'un trait sombre, comme le reste du dessin.
+    if (b > .9) teinte = vec3(.16, .1, .18);
+    teinte = mix(teinte, ORANGE, .55 * clamp(1. - part / .3, 0., 1.) * clamp(.5 - vLa.y, 0., 1.));
+  } else if (vAllure.w > 5.5) {
     teinte = b < .45 ? ORANGE : ROUGE;
   } else if (vAllure.w > 4.5) {
     teinte = b < .35 && vLa.x > -.2 ? JAUNE : b < .7 ? ORANGE : SOMBRE;

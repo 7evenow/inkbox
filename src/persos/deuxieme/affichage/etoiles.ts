@@ -69,6 +69,11 @@ export class Etoiles {
     this.ecrire(ou, NUL, rayon, duree, [0, 0, 0, 4], suite)
   }
 
+  /** Une volute de fumée dessinée, qui dérive jusqu'au bout de `jet` en montant. */
+  volute(ou: THREE.Vector3, jet: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, jet, rayon, duree, [0, 0, 0, 7], suite)
+  }
+
   /** Un trait effilé file jusque là, au bout de `jet`. */
   trait(ou: THREE.Vector3, jet: THREE.Vector3, large: number, duree: number, suite?: Suite): void {
     this.ecrire(ou, jet, large, duree, [0, 0, 0, 5], suite)

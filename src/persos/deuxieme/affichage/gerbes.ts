@@ -153,7 +153,7 @@ const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
 
 /** À l'essai, pas dans le jeu tant que Théo n'a pas dit oui : un coeur de chaleur dessiné sous les étoiles. Le studio l'allume pour comparer. */
-export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, braises: false }
+export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, braises: false, fumee: false }
 /** Le temps que dure le ramassé puis l'éclair, avant que tout s'ouvre. En secondes. */
 const AMORCE = 0.08
 /** Seulement pour les gros coups, à partir de cette taille : sur des petits qui se suivent, on ne verrait que l'amorce clignoter. */
@@ -204,6 +204,8 @@ export class Gerbes {
     // Seules les explosions qui ont un coeur se ramassent, claquent, et tordent l'air.
     const amorce = ESSAI.rythme && boule && taille >= GROS ? AMORCE : 0
     if (amorce) this.etoiles.amorcer(ou, boule! * taille, AMORCE, suivi)
+    // La fumée naît dessous : la flamme et les étoiles passent devant elle.
+    if (ESSAI.fumee && boule) this.fumer(ou, souffle, Math.min(PAS_PLUS, boule * taille), amorce, suivi)
     // D'abord elle : les étoiles claquent par-dessus.
     if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, Math.min(PAS_PLUS, boule * taille), 0.24, { retard: amorce, ...suivi })
     if (ESSAI.air && boule && taille > 0.6) this.ondes.push({ ou: ou.clone(), rayon: boule * taille * 3.2, age: -amorce })
@@ -227,6 +229,16 @@ export class Gerbes {
       }
     }
     if (ESSAI.braises && boule) this.retomber(ou, souffle, boule * taille, amorce, suivi)
+  }
+
+  /** Ce qui reste : quelques volutes qui s'écartent, montent, et se déchirent. Une petite explosion n'en laisse qu'une. */
+  private fumer(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, amorce: number, suivi: { elan?: THREE.Vector3 }): void {
+    const nombre = Math.round(Math.min(4, Math.max(1, (rayon - 0.4) * 5)))
+    for (let i = 0; i < nombre; i++) {
+      this.ecarter(souffle, this.entre([0.4, 1.7]), ((i + this.tirage()) / nombre) * TOUR)
+      VERS.multiplyScalar(this.entre([0.6, 1.3]) * rayon).y += this.entre([0.3, 0.7]) * rayon
+      this.etoiles.volute(ou, VERS, rayon * this.entre([0.42, 0.62]), this.entre([0.55, 0.85]), { retard: amorce + this.entre([0.07, 0.13]), ...suivi })
+    }
   }
 
   /** La fin : des traits effilés filent tout autour, et la masse se défait en lambeaux courbes. */

@@ -5,7 +5,7 @@ in vec3 depart;
 in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle ; d'une lance, jusqu'où va sa pointe
 in vec3 elan;     // de combien elle l'accompagne, en m/s
 in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche ou la demi-largeur d'une lance, son hasard
-in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, 3 pour une boule, 4 pour une amorce, 5 pour un trait, 6 pour un lambeau, -1 pour une étoile rouge
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, 3 pour une boule, 4 pour une amorce, 5 pour un trait, 6 pour un lambeau, 7 pour une volute, -1 pour une étoile rouge
 
 uniform float uTemps;
 
@@ -38,7 +38,12 @@ void main() {
     vec3 droit = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 debout = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
     vec2 q;
-    if (allure.w > 4.5) {
+    if (allure.w > 6.5) {
+      // Elle part vite puis flotte, et grossit en montant.
+      la += jet * (1. - reste * reste) + vec3(0., .5 * age, 0.);
+      vLa = coin * 1.5;
+      q = vLa * taille * (.55 + .6 * (1. - reste * reste * reste)) * pres;
+    } else if (allure.w > 4.5) {
       // Traits et lambeaux filent droit et freinent, tournés vers là où ils vont.
       la = depart + elan * age + jet * (1. - reste * reste * reste);
       vec2 allant = vec2(dot(jet, droit), dot(jet, debout));
