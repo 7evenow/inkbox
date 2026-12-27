@@ -227,10 +227,11 @@ function aller(jeu: Jeu, x: number, z: number, dt: number): void {
   if (sol) corps.prendrePied(sol)
 }
 
-function eclater(jeu: Jeu, prise: Prise, genre: 'retient' | 'arrête', mains: readonly number[], force: number): void {
+/** `sens` : -1 quand le souffle doit partir vers l’avant de la voiture, pour la retenir par derrière. */
+function eclater(jeu: Jeu, prise: Prise, genre: 'retient' | 'arrête', mains: readonly number[], force: number, sens = 1): void {
   const { cap } = prise.voiture
   prise.avant = TOUS_LES * jeu.pouvoirs.varier(0.75, 1.3)
-  jeu.signaler({ nom: 'explosion', genre, dx: Math.sin(cap), dy: 0, dz: Math.cos(cap), force, tour: 0, mains })
+  jeu.signaler({ nom: 'explosion', genre, dx: Math.sin(cap) * sens, dy: 0, dz: Math.cos(cap) * sens, force, tour: 0, mains })
 }
 
 // ---------------------------------------------------------------- Le moteur
@@ -359,7 +360,7 @@ export const arretParDerriere: Mouvement = {
     commencer(jeu, voiture, 'arriere', 'vole', borner(loin / BOND, REJOINT[0], REJOINT[1]))
     pouvoirs.depuisPropulsion = 0
     corps.quitterLeSol()
-    jeu.signaler({ nom: 'explosion', genre: 'jet', dx: Math.sin(voiture.cap), dy: 0.2, dz: Math.cos(voiture.cap), force: 1, tour: 0 })
+    jeu.signaler({ nom: 'explosion', genre: 'main', dx: Math.sin(voiture.cap), dy: 0.2, dz: Math.cos(voiture.cap), force: 0, tour: 0 })
   },
 
   finir({ pouvoirs }) {
@@ -384,7 +385,7 @@ export const arretParDerriere: Mouvement = {
       voiture.bascule -= 1.6
       poursuite(jeu)!.arreter(jeu, voiture.vitesse / RETIENT_EN, 0)
       passer(prise, 'pousse', RETIENT_EN)
-      eclater(jeu, prise, 'retient', [1, -1], 0.6)
+      eclater(jeu, prise, 'retient', [1, -1], 0.6, -1)
       return null
     }
     if (prise.phase === 'pousse') {
@@ -394,7 +395,7 @@ export const arretParDerriere: Mouvement = {
       if (voiture.vitesse > D_UN_COUP) {
         if (prise.avant <= 0) {
           prise.main = -prise.main
-          eclater(jeu, prise, 'retient', [prise.main], 0.4)
+          eclater(jeu, prise, 'retient', [prise.main], 0.4, -1)
         }
         return null
       }
@@ -402,7 +403,7 @@ export const arretParDerriere: Mouvement = {
       voiture.bascule += 3
       voiture.rebond += 1.2
       passer(prise, 'arrête', SE_RELEVE)
-      eclater(jeu, prise, 'arrête', [1, -1], 1)
+      eclater(jeu, prise, 'retient', [1, -1], 0.55, -1)
       jeu.signaler({ nom: 'ralenti', ...RETIENT })
       return null
     }
@@ -439,7 +440,7 @@ export const arretParLeFlanc: Mouvement = {
     pouvoirs.prise!.main = Math.sign(cote) || 1
     pouvoirs.depuisPropulsion = 0
     corps.quitterLeSol()
-    jeu.signaler({ nom: 'explosion', genre: 'jet', dx: Math.sin(voiture.cap) * 0.4, dy: 0.2, dz: Math.cos(voiture.cap) * 0.4, force: 1, tour: 0 })
+    jeu.signaler({ nom: 'explosion', genre: 'main', dx: Math.sin(voiture.cap) * 0.4, dy: 0.2, dz: Math.cos(voiture.cap) * 0.4, force: 0, tour: 0 })
   },
 
   finir({ pouvoirs }) {
@@ -463,8 +464,8 @@ export const arretParLeFlanc: Mouvement = {
       voiture.bascule += 1.8
       voiture.rebond -= 2
       poursuite(jeu)!.arreter(jeu, PIVOTE_FREIN, cote * PIVOTE)
-      // La main qui frappe est celle du côté du capot.
-      jeu.signaler({ nom: 'explosion', genre: 'arrête', dx: -Math.cos(voiture.cap) * cote, dy: 0, dz: Math.sin(voiture.cap) * cote, force: 1, tour: 0, mains: [-1] })
+      // La main qui est contre la tôle.
+      jeu.signaler({ nom: 'explosion', genre: 'retient', dx: Math.cos(voiture.cap) * cote, dy: 0, dz: -Math.sin(voiture.cap) * cote, force: 0.8, tour: 0, mains: [1] })
       jeu.signaler({ nom: 'ralenti', ...RETIENT })
       passer(prise, 'arrête', APRES_LE_COUP)
       // Le souffle la repousse.
