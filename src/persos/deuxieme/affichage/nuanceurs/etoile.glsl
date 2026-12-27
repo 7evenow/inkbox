@@ -3,7 +3,6 @@
 in vec2 vLa;
 flat in vec4 vAllure;
 flat in vec2 vAge;
-flat in float vIrise;
 flat in float vEpais;
 
 out vec4 couleur;

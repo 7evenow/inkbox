@@ -18,8 +18,8 @@ import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true), 'File derape'] as const
-const SIENNES = [...LES_FIGURES, 'File', 'Seme', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Canon arme', 'Canon', 'Canon mur', 'Seme pose'].flatMap((nom) => [nom, cote(nom, true)])
+const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -89,8 +89,8 @@ const DU_BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)/
 const [SE_BALANCE, FRAPPE_JUSTE, PLUS_SEC] = [0.85, 0.35, 1.7]
 const PARTOUT: readonly Partout[] = ['tronc', 'brasG', 'brasD', 'jambeG', 'jambeD']
 
-/** Tirée comme un boulet, elle tourne autour de sa route : de tant de tours, en ce temps-là, en secondes. Et chaque moment s'efface dans le suivant en celui-ci. */
-const [FOREUSE, FORE, S_ENCHAINE] = [2, 0.72, 0.06]
+/** Elle passe de ce qu'elle faisait au geste qui l'éclipse, en ce temps-là. En secondes. */
+const S_ARMER = 0.035
 
 /** Elle monte ou descend, face au mur. Sinon, elle file le long. */
 const faceAuMur = ({ appui }: VueDuDeuxieme): boolean => Math.abs(Math.cos(appui.angle)) > 0.6
@@ -127,7 +127,6 @@ export class GestesDuDeuxieme extends Gestes {
   /** Une explosion l'a envoyée en l'air : tant qu'elle y est, ses jambes ne courent pas. */
   private lancee = false
   private filait = false
-  private semait = false
   /** Sans rien qui l'attende, elle passe le haut de sa courbe et retombe. Où elle en est, de 0 à 1, et si c'est le pied droit qui est devant. */
   private plane = false
   private passe = 0
@@ -150,8 +149,7 @@ export class GestesDuDeuxieme extends Gestes {
   private choc = 1
   /** Où en est son esquive. */
   private evite = 1
-  /** Où elle en est de son boulet, ou du départ de sa traînée. Null : ni l'un ni l'autre. */
-  private special: 'arme' | 'file' | 'mur' | 'pose' | null = null
+  private eclipsee = false
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
@@ -194,11 +192,6 @@ export class GestesDuDeuxieme extends Gestes {
       }
       const { salto = 0, vrille = 0 } = this.geste!.figure
       this.emporter(vue, salto, vrille)
-    } else if (genre === 'boulet') {
-      this.droite = !this.droite
-      this.pivot = 0
-      this.assiette.vrille.lancer(this.droite ? -FOREUSE : FOREUSE, FORE)
-      this.souple.pousser(dx * SECOUE * 2, dy * SECOUE * 2, dz * SECOUE * 2)
     } else if (genre === 'rebond') {
       if (this.geste) this.geste.place = Math.max(this.geste.place, BAM)
       this.vitesseTasse -= 2.4
@@ -240,7 +233,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
     this.suivreSaRoute(vue, dt)
-    if (this.seBattre(vue, dt) || this.seLancer(vue, dt)) return
+    if (this.seBattre(vue, dt) || this.sEclipser(vue)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.geste !== null || file || (this.lancee && enLAir))
@@ -282,19 +275,16 @@ export class GestesDuDeuxieme extends Gestes {
     }
   }
 
-  /** Son boulet de canon, ou ses deux paumes qui claquent avant sa traînée. Vrai si elle y est. */
-  private seLancer({ boulet, sElance }: VueDuDeuxieme, dt: number): boolean {
-    const avant = this.special
-    this.special = boulet?.phase ?? (sElance !== null ? 'pose' : null)
-    if (this.special === null) return false
-    if (this.special !== avant) this.animations.couper(S_ENCHAINE)
+  /** Ses mains s'allument, puis claquent en arrière. Ensuite, plus personne ne la voit. */
+  private sEclipser({ eclipse }: VueDuDeuxieme): boolean {
+    const avant = this.eclipsee
+    this.eclipsee = eclipse !== null
+    if (eclipse === null) return false
+    if (!avant) this.animations.couper(S_ARMER)
     this.geste = this.plongeon = this.dosAuVol = null
     this.plane = false
-    this.lancee = this.special === 'file'
-    const miroir = this.droite
-    if (boulet?.phase === 'file') this.tenir(cote('Canon', miroir), 0.6, dt)
-    else if (boulet) this.faire(cote(boulet.phase === 'arme' ? 'Canon arme' : 'Canon mur', miroir), boulet.place)
-    else this.faire(cote('Seme pose', miroir), sElance!)
+    this.lancee = eclipse.phase === 'file'
+    this.faire('Eclipse', eclipse.phase === 'arme' ? eclipse.place : 1)
     return true
   }
 
@@ -382,12 +372,9 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   /** Elle file, stable, portée par ses deux mains. Seule sa route change sa pose. */
-  private filer({ derape, mouvement, seme }: VueDuDeuxieme, dt: number): void {
+  private filer({ derape, mouvement }: VueDuDeuxieme, dt: number): void {
     const { animations, filee: { fond, vire } } = this
     const vit = mouvement === 'vol' ? dt * PLUS_VIF : dt
-    if (seme !== this.semait) this.animations.couper(CLAQUE)
-    this.semait = seme
-    if (seme) return this.tenir('Seme', 0.6, dt)
     this.tenir('File', 0.6, vit)
     for (const nom of EN_ROUTE) this.piste(nom).boucler(vit)
     animations.remplacer('File a fond', fond)
@@ -475,7 +462,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Lancée, c'est `Assiette` qui la penche. */
   protected override estTenu(vue: VueDuDeuxieme): boolean {
-    return super.estTenu(vue) || this.combat !== null || this.special !== null || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
+    return super.estTenu(vue) || this.combat !== null || this.eclipsee || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
   }
 
   /** Quand elle arme son saut, son corps reste ferme : la force se voit dans ses mains. */
@@ -522,9 +509,8 @@ export class GestesDuDeuxieme extends Gestes {
   }
 
   /** De combien la pente de sa route la penche en avant, en radians : elle monte dressée, et plonge la tête la première. Vers un bord, elle se redresse avant d'y poser le pied. */
-  private surSaPente({ mouvement, seme, frappe, vy, vitesse }: VueDuDeuxieme): number {
-    if (mouvement === 'boulet') return this.special === 'file' ? -Math.atan2(vy, vitesse) : 0
-    if (mouvement === 'vol') return (seme ? 0 : EN_AVANT) - Math.atan2(vy, vitesse) * (vy > 0 ? EN_MONTANT : EN_PLONGEANT)
+  private surSaPente({ mouvement, frappe, vy, vitesse }: VueDuDeuxieme): number {
+    if (mouvement === 'vol') return EN_AVANT - Math.atan2(vy, vitesse) * (vy > 0 ? EN_MONTANT : EN_PLONGEANT)
     if (!this.lancee || mouvement === 'rebond' || FILE.includes(mouvement) || this.geste?.figure === FUSEE) return 0
     const pente = frappe !== null ? this.pente : Math.atan2(vy, vitesse)
     if (mouvement === 'vers un bord') return -pente * SUIT_SA_PENTE * (1 - palier(...SE_REDRESSE, this.geste?.prepare ? 0 : (this.geste?.place ?? 1)))

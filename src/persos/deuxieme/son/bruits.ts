@@ -28,14 +28,12 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'ralenti') return this.suspendre(evenement.tient + evenement.revient)
     if (evenement.nom === 'finisher prêt') return this.gresiller()
     if (evenement.nom === 'finisher refusé') return this.refuser()
-    if (evenement.nom === 'plantée') {
-      this.cogner(1)
-      return this.gronder(0.6, 0.5)
-    }
-    if (evenement.nom === 'éclate') return this.grande(0.42)
     if (evenement.nom !== 'explosion') return
     const { genre, force } = evenement
     switch (genre) {
+      case 'éclipse':
+        this.grande(1.5)
+        return this.siffler()
       case 'propulsion':
         return this.grande(1)
       case 'relance':
@@ -73,12 +71,6 @@ export class BruitsDuDeuxieme extends Bruits {
         this.grande(1.4)
         this.gresiller()
         return this.tonner()
-      case 'boulet':
-        this.grande(1.6)
-        return this.siffler()
-      case 'traînée':
-        this.grande(1.2)
-        return this.gronder(1.4, 0.55)
       case 'rebond':
         return this.grande(1.25)
       case 'départ':
@@ -141,9 +133,9 @@ export class BruitsDuDeuxieme extends Bruits {
   private siffler(): void {
     const { atelier } = this
     if (!atelier) return
-    atelier.souffle({ de: 1300, vers: 170, duree: 0.85, force: 0.5, retard: 0.04, filtre: 'lowpass', finesse: 0.9 })
-    atelier.note({ de: 58, vers: 24, duree: 0.9, force: 0.42, retard: 0.02 })
-    atelier.souffle({ de: 230, vers: 60, duree: 1.1, force: 0.4, retard: 0.3, filtre: 'lowpass', finesse: 0.7, cote: atelier.entre(-0.5, 0.5) })
+    atelier.souffle({ de: 1300, vers: 170, duree: 0.6, force: 0.5, retard: 0.03, filtre: 'lowpass', finesse: 0.9 })
+    atelier.note({ de: 58, vers: 24, duree: 0.8, force: 0.42, retard: 0.02 })
+    atelier.souffle({ de: 230, vers: 60, duree: 1, force: 0.36, retard: 0.3, filtre: 'lowpass', finesse: 0.7, cote: atelier.entre(-0.5, 0.5) })
   }
 
   /** Les morceaux du sol retombent un par un, mats. */

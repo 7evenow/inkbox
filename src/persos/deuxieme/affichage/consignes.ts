@@ -1,13 +1,14 @@
 import { Consignes, VIVACITES } from '../../../affichage/consignes'
 import { lisser, melanger, palier } from '../../../commun/maths'
 import type { Camera } from '../../../affichage/camera'
+import { Rattrapage } from './rattrapage'
 import type { VueDuDeuxieme } from './vue'
 
 /** Une grande explosion la frappe : l'image se resserre tant qu'elle la tient, puis s'ouvre d'un coup pendant ce temps-là. Il lui en reste cette part tant qu'elle file. */
 const [RETIENT, S_OUVRE, FILE] = [-0.45, 1.5, 0.3]
 const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
-/** Tirée comme un boulet, tant de fois plus. */
-const A_FOND = 1.5
+/** Le temps se suspend : la caméra s'approche d'elle de tant, en mètres, à cette vivacité. */
+const [S_APPROCHE, Y_VA_VITE] = [1.5, 26]
 /** La caméra la laisse partir, puis se met à son allure entre ces deux moments, en secondes : on la voit s'arracher. Son super saut, elle le rattrape d'un coup. */
 const [LAISSEE, SE_MET_A_SON_ALLURE, RATTRAPEE, RATTRAPE] = [8, 14, 36, [0.05, 0.17]] as const
 /** Jetée par sa propulsion, elle va trop vite pour la caméra, qui peine à la suivre : tout à fait à la deuxième de ces vitesses, pas du tout à la première, en m/s. Elle ne lui colle plus que de cette part, et ne prend que celle-ci de sa vitesse. */
@@ -30,7 +31,10 @@ const SE_BAT = 0.8
 /** Elle contre, l'évite au dernier moment, ou passe derrière lui : l'image va à côté de leur ligne, d'au moins cet angle, et on les voit tous les deux. Pour une autre esquive, de celui-ci. En radians. Elle y va à cette vivacité, et y reste encore ce temps-là, en secondes. */
 const [DE_BIAIS, UN_PEU, Y_PASSE, Y_RESTE] = [0.8, 0.5, 8, 0.4]
 
-const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc', 'boulet']
+/** Elle refait la route d'une éclipse sans prendre aucun retard dessus : à cette vivacité. */
+const [SUR_SA_ROUTE, TOUT_CONTRE] = [200, 6]
+
+const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc', 'éclipse']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
 const EN_L_AIR = ['envol', 'chute']
 
@@ -48,8 +52,10 @@ export class ConsignesDuDeuxieme extends Consignes {
   /** De quel angle elle passe de côté, et le temps qu'elle y reste. */
   private biais = 0
   private aCote = 0
+  private readonly rattrapage = new Rattrapage()
 
   override oublier(): void {
+    this.rattrapage.oublier()
     this.depuis = Infinity
     this.lancee = this.propulsee = false
     this.place = this.peine = this.aCote = 0
@@ -57,9 +63,10 @@ export class ConsignesDuDeuxieme extends Consignes {
   }
 
   override donner(vue: VueDuDeuxieme, camera: Camera, dt: number): void {
-    const { mouvement, depuisDebut, arme, boulet } = vue
-    // Une explosion la tient, ou elle se tasse avant la sienne, au sol comme contre un mur.
-    const tenue = vue.frappe !== null || (boulet !== null && boulet.phase !== 'file')
+    const { mouvement, depuisDebut, arme, eclipse } = vue
+    const sArme = eclipse?.phase === 'arme'
+    // Une explosion la tient, ou le temps se suspend avant qu'elle s'éclipse.
+    const tenue = vue.frappe !== null || sArme
     const { lacet } = camera
     this.passerDeCote(vue, camera, dt)
     const jetee = JETEE.includes(mouvement)
@@ -91,12 +98,29 @@ export class ConsignesDuDeuxieme extends Consignes {
       this.recule = 0
       this.reculeVite = S_ECARTE
     }
+    if (sArme) {
+      this.recule = -S_APPROCHE
+      this.reculeVite = Y_VA_VITE
+    }
     const claque = part && depuis < CLAQUE
     if (tenue) this.champ = RETIENT
-    else if (claque) this.champ = boulet ? S_OUVRE * A_FOND : jetee ? S_OUVRE : DECOLLE
-    else if (part) this.champ = boulet ? FILE * 3 : FILE
+    else if (claque) this.champ = jetee ? S_OUVRE : DECOLLE
+    else if (part) this.champ = FILE
     else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : vole ? melanger(...EN_VOL, palier(...VITE, Math.hypot(vue.vitesse, vue.vy))) : -SE_RESSERRE * palier(0.15, 1, arme)
     this.champVite = claque || tenue ? CLAQUE_VITE : VIVACITES.champ
+  }
+
+  /** Elle s'est éclipsée : l'image reste un instant sur la place vide, puis refait sa route. */
+  override suivre(vue: VueDuDeuxieme, dt: number): VueDuDeuxieme {
+    const lui = this.rattrapage.suivre(vue, dt)
+    if (!this.rattrapage.enCours) return lui
+    this.suit = SUR_SA_ROUTE
+    this.colle = TOUT_CONTRE
+    this.accompagne = this.emporte = 1
+    this.peine = 0
+    this.propulsee = this.facade = this.monte = false
+    this.champ = S_OUVRE
+    return lui
   }
 
   /** Elle choisit son côté au début, et le garde. Le joueur peut toujours tourner autour. Une esquive de côté se voit déjà : l'image ne bouge pas. */

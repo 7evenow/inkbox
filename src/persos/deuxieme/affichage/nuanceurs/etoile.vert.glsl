@@ -5,14 +5,13 @@ in vec3 depart;
 in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle ; d'une lance, jusqu'où va sa pointe
 in vec3 elan;     // de combien elle l'accompagne, en m/s
 in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche ou la demi-largeur d'une lance, son hasard
-in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance ; 4 de plus, elle prend toutes les couleurs
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, -1 pour une étoile rouge
 
 uniform float uTemps;
 
 out vec2 vLa;             // où l'on est, compté en branches
 flat out vec4 vAllure;
 flat out vec2 vAge;       // de 0 à 1, et son hasard
-flat out float vIrise;    // 1 : de toutes les couleurs
 flat out float vEpais;    // d'un anneau, de combien il s'épaissit
 
 /** Sa lueur déborde d'elle de tant. */
@@ -22,9 +21,7 @@ void main() {
   float age = uTemps - vie.x;
   float part = age / vie.y;
   vLa = vec2(0.);
-  vIrise = step(3.5, allure.w);
-  float genre = allure.w - 4. * vIrise;
-  vAllure = vec4(allure.xyz, genre);
+  vAllure = allure;
   vAge = vec2(part, vie.w);
   vEpais = 0.;
   if (part < 0. || part >= 1.) {
@@ -37,7 +34,7 @@ void main() {
   float loin = length(oeil), taille = vie.z;
   // Tout près de la caméra, elle s'efface : elle ne bouche jamais la vue.
   float pres = smoothstep(.8, 1. + 1.6 * min(taille, 2.), loin);
-  if (genre > 1.5) {
+  if (allure.w > 1.5) {
     // Une branche d'étoile, démesurée : elle jaillit d'un trait le long du souffle, puis sa queue rattrape sa pointe.
     vLa = vec2(coin.x * .5 + .5, coin.y * 1.35);
     vec3 cote = normalize(cross(jet, oeil) + vec3(1e-5));
@@ -45,7 +42,7 @@ void main() {
     gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
     return;
   }
-  if (genre > .5) {
+  if (allure.w > .5) {
     vEpais = smoothstep(1., 7., loin);
     vLa = coin;
     vec3 a = normalize(abs(jet.y) > .9 ? cross(jet, vec3(1, 0, 0)) : cross(jet, vec3(0, 1, 0)));

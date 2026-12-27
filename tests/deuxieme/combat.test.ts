@@ -171,7 +171,7 @@ it('prend les coups : elle recule d’un pas, perd son enchaînement, et repart 
 it('résiste à des robots qui frappent et bondissent n’importe comment, au milieu de tout le monde', () => {
   const ville = salleEssai()
   const vus = new Set<string>()
-  for (let numero = 1; numero <= 24; numero++) {
+  for (let numero = 1; numero <= 30; numero++) {
     const robot = new Robot(ville)
     const { jeu, corps } = robot
     const [tirage, reflexe] = [hasard(numero * 31), hasard(numero * 53)]
