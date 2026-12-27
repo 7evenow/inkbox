@@ -124,7 +124,15 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **Pas de clé GitHub dans la page** : l'idée a été évoquée, Théo ne l'a pas acceptée. À la place, la page garde ses retouches et Claude les écrit dans le code (choix de Claude).
 - **Fait, à essayer par lui** : `outils/studio/`, mode d'emploi dans son `LISEZMOI.md`. Le jeu n'a pas changé.
 - **Pas encore** : les cinématiques, qui n'existent pas, et les retouches à la main du premier perso : le studio ne sait lire que l'écriture du deuxième.
-- **Remarque de Théo, 27 décembre, 4 h 16** : il ne comprend pas pourquoi il ne peut pas toucher au premier, et trouve que les animations « sont pas du tout gérées de la même manière entre les 2 ». C'est vrai : même squelette et même moteur, mais le premier s'écrit en angles de bras, souvent à partir d'une autre pose, et le deuxième en disant où vont ses poings et ses coudes. Une seule façon pour les deux est proposée, sa réponse est attendue.
+- **Remarque de Théo, 27 décembre, 4 h 16** : il ne comprend pas pourquoi il ne peut pas toucher au premier, et trouve que les animations « sont pas du tout gérées de la même manière entre les 2 ». C'est vrai : même squelette et même moteur, mais le premier s'écrit en angles de bras, souvent à partir d'une autre pose, et le deuxième en disant où vont ses poings et ses coudes.
+
+## Les animations de combat du deuxième perso sont à refaire (Théo, 27 décembre, 4 h 17 et 4 h 19)
+
+En les voyant de près dans le studio : « l'épaule se casse, elle passe à travers le corps », « les poings tournent dans tous les sens », « globalement assez dégueulasse », alors que le premier est « plus fluide et logique dans la manière dont bouge un corps ». Il voulait « reprendre le squelette et les faire marcher de la même manière ». **Cet avis remplace celui de 2 h 24 : ces gestes ne sont plus la référence de qualité, le premier perso l'est.**
+
+- **Vérifié, il a raison** : sur 71 gestes de combat, 22 font passer un bras dans le buste de plus de 3 cm (5 sur 215 chez le premier), et les bras y vrillent environ quatre fois plus vite. La cause : `bagarre.py` place les poings, puis cherche seul comment tourner l'épaule, sans savoir où est le corps.
+- **Proposé, rien à coder avant son accord** : réécrire ses bras comme ceux du premier, en angles d'épaule et de coude ; garder ses jambes, son rythme et ses effets ; un seul coup d'abord, à juger dans le studio à côté du premier.
+- Avant de montrer un geste : le regarder de près, de face et de dos, pas seulement de profil ou à la taille du jeu.
 
 ## À faire maintenant
 
