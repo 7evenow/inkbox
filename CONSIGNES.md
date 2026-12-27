@@ -119,7 +119,7 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 
 ## Les attentes du deuxième perso (Théo, 27 décembre, 16 h 33)
 
-« Sur le nouveau perso, tente des animations d'idle, en rapport un peu avec son caractère. » Un premier essai, **à juger par lui, pas encore sur `main`**.
+« Sur le nouveau perso, tente des animations d'idle, en rapport un peu avec son caractère. » Premier essai **validé** (16 h 56 : « Ça me va très bien ») et mis sur `main`.
 
 - Attente de base (`Son attente`) : déhanchée, le poing gauche sur la hanche. Après 4 s sans bouger, puis toutes les 5,5 s, un geste, chacun son tour : le poing dans la paume (deux claques), les petits pétards dans la main droite puis un regard par-dessus l'épaule, le bâillement les mains derrière la nuque.
 - Code : `sources-perso/deuxieme/attentes.py` (les gestes), `src/persos/deuxieme/affichage/attentes.ts` (quand, et ce qui claque). Les instants des claquements sont les mêmes dans les deux.
