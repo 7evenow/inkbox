@@ -154,7 +154,7 @@ export class Explosions {
         this.sillage.lancer(TRAINE, 1)
         break
       case 'éclipse':
-        this.disparition.partir(SOUFFLE.negate())
+        this.disparition.partir(SOUFFLE.negate(), explosion.force)
         break
       case 'main':
         for (const main of mainsQuiPoussent(explosion.dx, explosion.dz, vue.cap)) this.deSaMain(main, 0.65 + 0.3 * explosion.force)

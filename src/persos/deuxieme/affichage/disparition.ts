@@ -7,7 +7,7 @@ import type { Paumes } from './paumes'
 import { type Ruban, Trainee } from './trainee'
 import type { VueDuDeuxieme } from './vue'
 
-/** Tant que le temps est suspendu, des croix de lumière naissent autour d'elle, une tous les tant, et restent en l'air entre ces deux temps-là : elles y sont encore quand elle n'y est plus. En secondes de jeu. */
+/** Tant qu'elle charge, le temps suspendu, des croix de lumière naissent autour d'elle, une tous les tant, et restent en l'air entre ces deux temps-là : elles y sont encore quand elle n'y est plus. En secondes de jeu. */
 const [UNE_CROIX, RESTENT] = [0.0052, [0.55, 1.25]] as const
 /** Jusqu'où elles flottent, de côté et vers le haut, et la taille de leurs branches : beaucoup de petites, quelques grandes. En mètres. */
 const [AUTOUR, EN_HAUT, PETITES, GRANDES] = [[0.55, 2.1], [0, 2.3], [0.07, 0.3], [0.45, 0.95]] as const
@@ -65,7 +65,7 @@ export class Disparition {
   avancer(vue: VueDuDeuxieme, dt: number): void {
     const { eclipse } = vue
     ICI.set(vue.x, vue.y + 0.85, vue.z)
-    if (eclipse?.phase === 'arme') this.sAllumer(vue, eclipse.place, dt)
+    if (eclipse?.phase === 'arme') this.sAllumer(vue, eclipse.place, eclipse.charge, dt)
     else this.arcs = this.avantUneCroix = this.avantUnEclat = 0
     const file = eclipse?.phase === 'file'
     if (file) this.semer()
@@ -73,10 +73,10 @@ export class Disparition {
     for (const { cote, trait } of this.traits) trait.avancer(this.paumes.trouver(cote, OU), file ? 1 : 0, dt, TRAIT)
   }
 
-  /** Elle n'est plus là. `vers` : de longueur 1. */
-  partir(vers: THREE.Vector3): void {
+  /** Elle n'est plus là. `vers` : de longueur 1. `force` : ce qu'elle avait chargé, de 0 à 1. */
+  partir(vers: THREE.Vector3, force: number): void {
     OU.copy(this.avant)
-    this.gerbes.jaillir(ELLE_PART, OU, vers, 1)
+    this.gerbes.jaillir(ELLE_PART, OU, vers, 0.75 + 0.35 * force)
     this.route = EN_ROUTE * 2
   }
 
@@ -87,7 +87,7 @@ export class Disparition {
     this.gerbes.jaillir(DU_CHAPELET, ICI, HAUT, 0.5)
   }
 
-  private sAllumer({ x, y, z }: VueDuDeuxieme, place: number, dt: number): void {
+  private sAllumer({ x, y, z }: VueDuDeuxieme, place: number, charge: number, dt: number): void {
     PIED.set(x, y, z)
     for (this.avantUneCroix -= dt; this.avantUneCroix <= 0; this.avantUneCroix += UNE_CROIX) {
       const grande = this.tirage() < UNE_GRANDE
@@ -101,13 +101,13 @@ export class Disparition {
     this.dansSesMains -= dt
     if (place > 0.2 && this.dansSesMains <= 0) {
       this.dansSesMains = DANS_SES_MAINS
-      for (const { cote } of this.traits) this.gerbes.etoiles.naitre(this.paumes.trouver(cote, OU), SUR_PLACE, (0.12 + 0.24 * place) * this.entre(0.8, 1.2), 0.05, { penche: this.entre(-0.12, 0.12), large: 0.85, creux: 0.42 })
+      for (const { cote } of this.traits) this.gerbes.etoiles.naitre(this.paumes.trouver(cote, OU), SUR_PLACE, (0.12 + 0.24 * place + 0.16 * charge) * this.entre(0.8, 1.2), 0.05, { penche: this.entre(-0.12, 0.12), large: 0.85, creux: 0.42 })
     }
     if (place < 0.35) return
     for (this.avantUnEclat -= dt; this.avantUnEclat <= 0; this.avantUnEclat += SUR_ELLE) {
       this.membres[Math.floor(this.tirage() * this.membres.length)]!.getWorldPosition(OU)
       VERS.copy(OU).sub(ICI).normalize()
-      this.gerbes.jaillir(DU_CHAPELET, OU.addScaledVector(VERS, 0.1), VERS, TAILLE * this.entre(0.7, 1.4))
+      this.gerbes.jaillir(DU_CHAPELET, OU.addScaledVector(VERS, 0.1), VERS, TAILLE * (1 + charge) * this.entre(0.7, 1.4))
     }
   }
 

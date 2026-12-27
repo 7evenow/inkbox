@@ -1,3 +1,4 @@
+import { melanger } from '../../../commun/maths'
 import { Vue } from '../../../affichage/vue'
 import { type Bord, chercherUnBord } from '../simulation/bord'
 import { SONNEE } from '../simulation/combat/encaisser'
@@ -6,8 +7,16 @@ import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
 import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
 import type { Scene } from '../simulation/combat/scene'
-import { type Eclipse, S_ARME } from '../simulation/eclipse'
+import { type Eclipse, S_CLAQUE } from '../simulation/eclipse'
 import type { Jeu } from '../simulation/jeu'
+
+/** Tant qu'elle charge, son geste s'enroule jusque-là, de plus en plus lentement, en ce temps-là, en secondes de jeu : il ne s'arrête jamais. Lâché, il claque jusqu'au bout. */
+const [S_ENROULE, EN] = [0.68, 0.075]
+function placeDuGeste({ phase, temps, lachee }: Eclipse): number {
+  if (phase === 'file') return 1
+  const enroule = S_ENROULE * (1 - Math.exp(-(lachee ?? temps) / EN))
+  return lachee === null ? enroule : melanger(enroule, 1, Math.min(1, (temps - lachee) / S_CLAQUE))
+}
 
 /** Elle garde les poings levés ce temps-là après un coup, en secondes, et tant qu'on lui en veut. */
 const EN_GARDE = 2.2
@@ -45,8 +54,8 @@ export class VueDuDeuxieme extends Vue {
   derape = false
   /** Un pied posé sur le mur : où elle en est, de 0 à 1. Null : elle ne s'y appuie pas. */
   appuyee: number | null = null
-  /** Elle s'éclipse : elle s'arme, et où elle en est, de 0 à 1, ou elle file, et personne ne la voit. */
-  eclipse: { readonly phase: Eclipse['phase']; readonly place: number } | null = null
+  /** Elle s'éclipse : elle s'arme, où en est son geste et ce qu'elle a chargé, de 0 à 1, ou elle file, et personne ne la voit. */
+  eclipse: { readonly phase: Eclipse['phase']; readonly place: number; readonly charge: number } | null = null
   /** Ce qui lui reste de vol, de 0 à 1. Et si ses mains la poussent en ce moment. */
   vol = 0
   portee = false
@@ -104,7 +113,7 @@ export class VueDuDeuxieme extends Vue {
     this.boosts = pouvoirs.boosts
     this.portee = pouvoirs.portee
     const { eclipse } = pouvoirs.speciaux
-    this.eclipse = eclipse && { phase: eclipse.phase, place: Math.min(1, eclipse.temps / S_ARME) }
+    this.eclipse = eclipse && { phase: eclipse.phase, place: placeDuGeste(eclipse), charge: eclipse.charge }
     const { combat, bond } = pouvoirs
     const { jauge: { scene } } = combat
     this.scene = scene && aVoir(scene)

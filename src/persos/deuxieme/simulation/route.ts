@@ -1,108 +1,130 @@
-import { enRadians } from '../../../commun/maths'
 import { type Corps, RAYON, RAYON_PIEDS } from '../../../simulation/corps'
 import type { Terrain } from '../../../simulation/terrain'
 
-/** Jusqu'où elle regarde devant elle, et tous les combien, en mètres. Un mur plus bas que ça ne l'arrête pas, et elle est haute de tant. */
-const [VOIT, TOUS_LES, ENJAMBE, HAUTE] = [7, 0.4, 0.3, 1.7]
-/** Elle garde cette distance des murs, en plus de sa largeur. */
-const AU_LARGE = 0.1
-/** Plus bas que ça, elle passe par-dessus, à tant au-dessus. En mètres. */
-const [PAR_DESSUS, AU_DESSUS] = [3.5, 0.25]
-/** Un coin la gêne : elle le contourne, du plus petit angle qui suffit. Si elle ne peut pas monter non plus, elle s'écarte jusqu'à ceux-ci. */
-const [CONTOURNE, S_ECARTE] = [[12, 24, 36, 48].map(enRadians), [62, 78, 95, 115].map(enRadians)]
-/** Plus loin que ça d'une façade, elle s'en approche encore en montant, avec cette pente. Tout contre, elle monte droit. */
-const [TOUT_CONTRE, S_APPROCHE] = [1.2, 1.6]
-/** Sous un balcon, elle recule pour en faire le tour, au plus de tant, en mètres. */
-const SORT = 2.6
+/** Elle regarde sa route tous les tant, en mètres. Une marche de tant ne l'arrête pas, et elle est haute de tant. */
+const [TOUS_LES, ENJAMBE, HAUTE] = [0.6, 0.3, 1.7]
+/** Elle garde cette distance de tout, en plus de sa largeur, et passe à tant au-dessus. En mètres. */
+const [AU_LARGE, AU_DESSUS] = [0.1, 0.6]
+/** Ce qui est plus bas que ça s'enjambe, et elle retrouve le sol derrière. Plus haut, elle reste en l'air, au-dessus des toits, à tant au-dessus du dernier. Elle ne monte pas plus que ça. En mètres. */
+const [S_ENJAMBE, AU_DESSUS_DU_TOIT, MONTE_AU_PLUS] = [3.5, 2, 90]
 /** Partie du sol, elle le suit quand il descend, avec cette pente, tant qu'il est à moins de ça sous elle, en mètres. */
 const [REDESCEND, PAS_PLUS_BAS] = [0.35, 6]
+/** Quelque chose la couvre, un auvent ou un balcon : elle s'envole un peu plus loin, ou d'un peu plus en arrière. En mètres. */
+const S_ENVOLE = [0, 1.2, 2.4, 3.6, 4.8, 7.2, 9.6, 12, 16, 22, 30, -1.2, -2.4, -3.6, -4.8, -7.2, -9.6, -12]
+/** Ce qui la gêne encore se corrige au plus autant de fois. */
+const RETOUCHES = 24
 
-/** Là où elle va maintenant : à plat, de longueur 1, sauf si elle monte. `y` : ce qu'elle gagne en hauteur par mètre à plat. */
-export interface Pas {
-  x: number
-  y: number
-  z: number
-  /** Une façade : elle monte le long d'elle. */
-  grimpe: boolean
+/** Un point de sa route : à quelle distance du départ, à plat et tout droit, et à quelle hauteur. */
+export interface Etape {
+  readonly loin: number
+  readonly haut: number
 }
 
-/** La route qu'elle suit quand elle va trop vite pour qu'on la dirige. Elle regarde devant elle et choisit seule : par-dessus, autour, ou le long de la façade jusqu'au toit. */
-export class Route {
-  private limite = false
-  /** Le côté par où elle contourne : elle n'en change pas pour rien. */
-  private cote = 1
+/** `enLAir` : elle est passée par-dessus un bâtiment, et finit au-dessus des toits. */
+export interface Route {
+  readonly etapes: readonly Etape[]
+  readonly enLAir: boolean
+}
 
-  /** `cap` : là où il veut aller. `pente` : ce qu'elle monte ou descend par mètre. */
-  constructor(
-    private readonly terrain: Terrain,
-    readonly cap: number,
-    public pente: number,
-    public auRas: boolean,
-  ) {}
+/** Où elle va : toujours tout droit vers `cap`, jamais à gauche ni à droite. `pente` : ce qu'elle monte ou descend par mètre. `auRas` : elle suit le sol. */
+export interface Visee {
+  readonly cap: number
+  readonly pente: number
+  readonly auRas: boolean
+  readonly portee: number
+}
 
-  /** Le prochain pas, ou null si vraiment rien ne passe. */
-  choisir(corps: Corps): Pas | null {
-    const { cap, terrain } = this
-    const pente = this.auRas ? this.suivreLeSol(corps) : this.pente
-    const devant = this.libre(corps, cap, corps.y, pente)
-    if (devant >= VOIT) return vers(cap, pente)
-    const limite = this.limite
-    if (!limite) {
-      const haut = this.franchir(corps, cap)
-      if (haut !== null) return vers(cap, haut / Math.max(devant - RAYON, TOUS_LES))
-    }
-    const autour = this.contourner(corps, CONTOURNE)
-    if (autour !== null) return vers(autour, 0)
-    if (!limite && terrain.plafond(corps.x, corps.z, RAYON, corps.y + HAUTE - 0.1) > corps.y + HAUTE + 1) return { ...(devant > TOUT_CONTRE ? vers(cap, S_APPROCHE) : { x: 0, y: 1, z: 0 }), grimpe: true }
-    if (!limite) {
-      for (let recul = TOUS_LES * 2; recul <= SORT; recul += TOUS_LES) {
-        const [x, z] = [corps.x - Math.sin(cap) * recul, corps.z - Math.cos(cap) * recul]
-        if (terrain.plafond(x, z, RAYON, corps.y + HAUTE - 0.1) > corps.y + HAUTE + 4) return { ...vers(cap + Math.PI, 0), grimpe: true }
-      }
-    }
-    const ailleurs = this.contourner(corps, S_ECARTE)
-    return ailleurs === null ? null : vers(ailleurs, 0)
-  }
-
-  /** Jusqu'où rien ne la gêne de ce côté, en mètres. */
-  private libre({ x, z }: Corps, cap: number, y: number, pente = 0, jusque = VOIT): number {
-    const [dx, dz] = [Math.sin(cap), Math.cos(cap)]
-    for (let loin = TOUS_LES; loin <= jusque; loin += TOUS_LES) {
-      const bas = y + Math.max(pente, 0) * loin
-      const mur = this.terrain.mur(x + dx * loin, z + dz * loin, RAYON + AU_LARGE, bas + ENJAMBE, bas + HAUTE)
-      if (!mur) continue
-      this.limite = mur.solide.element.role === 'limite'
-      return loin - TOUS_LES
-    }
-    return jusque
-  }
-
-  /** De combien monter pour passer par-dessus ce qui la gêne, en mètres. Null : c'est trop haut. */
-  private franchir(corps: Corps, cap: number): number | null {
-    const plafond = this.terrain.plafond(corps.x, corps.z, RAYON, corps.y + HAUTE - 0.1)
-    for (let haut = 0.5; haut <= PAR_DESSUS; haut += 0.5) {
-      if (corps.y + haut + HAUTE > plafond) return null
-      if (this.libre(corps, cap, corps.y + haut - ENJAMBE) >= VOIT) return haut + AU_DESSUS
-    }
+/** Sa route, choisie d'un coup avant de partir. Si un bâtiment la gêne, elle monte en ligne droite, dès le départ, jusqu'au-dessus de lui. */
+export function tracer(terrain: Terrain, corps: Corps, visee: Visee): Route {
+  const { portee } = visee
+  const [dx, dz] = [Math.sin(visee.cap), Math.cos(visee.cap)]
+  const libre = (loin: number, haut: number): boolean => terrain.mur(corps.x + dx * loin, corps.z + dz * loin, RAYON + AU_LARGE, haut + ENJAMBE, haut + HAUTE) === null
+  /** La première hauteur où rien ne la gêne, à partir de celle-ci. Null au bord de la ville : ses murs-là montent trop haut. */
+  const auDessus = (loin: number, haut: number): number | null => {
+    for (let y = haut; y < corps.y + MONTE_AU_PLUS; y += 0.5) if (libre(loin, y)) return y
     return null
   }
 
-  private contourner(corps: Corps, angles: readonly number[]): number | null {
-    for (const angle of angles) {
-      for (const cote of [this.cote, -this.cote]) {
-        if (this.libre(corps, this.cap + angle * cote, corps.y) < VOIT) continue
-        this.cote = cote
-        return this.cap + angle * cote
-      }
-    }
-    return null
+  // Ce qu'elle suivrait si rien ne la gênait, et ce qui la gêne.
+  const base: number[] = [corps.y]
+  const genes: Etape[] = []
+  let enLAir = false
+  for (let loin = TOUS_LES; loin <= portee; loin += TOUS_LES) {
+    const haut = suivante(terrain, visee, base.at(-1)!, corps.x + dx * loin, corps.z + dz * loin)
+    const passe = auDessus(loin, haut)
+    if (passe === null) break
+    // Un trottoir, un muret : sa route continue dessus. Un bâtiment : elle continuerait en bas, derrière lui.
+    base.push(passe - haut <= S_ENJAMBE ? passe : haut)
+    if (passe > haut) genes.push({ loin, haut: passe + AU_DESSUS })
+    if (passe - haut > S_ENJAMBE) enLAir = true
   }
+  const fin = (base.length - 1) * TOUS_LES
+  const deBase = (loin: number): number => base[Math.min(base.length - 1, Math.max(0, Math.round(loin / TOUS_LES)))]!
+  if (genes.length === 0) return { etapes: base.map((haut, n) => ({ loin: n * TOUS_LES, haut })), enLAir: false }
 
-  private suivreLeSol({ x, y, z }: Corps): number {
-    const sol = this.terrain.sol(x, z, RAYON_PIEDS, y + ENJAMBE)
-    const dessous = sol ? y - sol.hauteur : Infinity
-    return dessous > 0.05 && dessous < PAS_PLUS_BAS ? -REDESCEND : 0
+  const voulue = enLAir ? Math.max(deBase(fin), genes.at(-1)!.haut + AU_DESSUS_DU_TOIT) : deBase(fin)
+  const arrivee = auDessus(fin, voulue) ?? voulue
+  /** Jusque-là, elle peut y aller sans décoller. */
+  const aPlat = (jusque: number): boolean => {
+    for (let loin = 0; loin < Math.abs(jusque); loin += TOUS_LES) {
+      const ici = Math.sign(jusque) * (loin + TOUS_LES)
+      if (!libre(ici, deBase(ici))) return false
+    }
+    return true
   }
+  for (const envol of S_ENVOLE) {
+    if (envol >= fin || !aPlat(envol)) continue
+    const debut = { loin: envol, haut: deBase(envol) }
+    // Autour de ce qui la gêne aussi, il faut déjà être en haut.
+    const points = genes.flatMap(({ loin, haut }) => [-TOUS_LES, 0, TOUS_LES].map((a) => ({ loin: loin + a, haut }))).filter(({ loin }) => loin > envol && loin < fin)
+    let etapes: Etape[] | null = null
+    for (let essai = 0; essai < RETOUCHES; essai++) {
+      const essayees: Etape[] = tendre(debut, points, { loin: fin, haut: arrivee })
+      const gene = premiereGene(essayees, libre)
+      if (!gene) {
+        etapes = essayees
+        break
+      }
+      const haut = auDessus(gene.loin, gene.haut)
+      // Trop près du départ, ce serait passer à travers ce qui la couvre.
+      if (haut === null || gene.loin <= envol + 0.05) break
+      points.push({ loin: gene.loin, haut: haut + AU_DESSUS })
+    }
+    if (etapes) return { etapes: envol === 0 ? etapes : [{ loin: 0, haut: corps.y }, ...etapes], enLAir }
+  }
+  // Rien ne passe : elle va tout droit jusqu'à ce qui la gêne.
+  const jusque = Math.max(0, Math.floor(genes[0]!.loin / TOUS_LES) - 1)
+  return { etapes: base.slice(0, jusque + 1).map((haut, n) => ({ loin: n * TOUS_LES, haut })), enLAir: false }
 }
 
-const vers = (cap: number, pente: number): Pas => ({ x: Math.sin(cap), y: pente, z: Math.cos(cap), grimpe: false })
+/** Sa hauteur au point suivant, sans rien pour la gêner. Elle ne passe jamais sous le sol. */
+function suivante(terrain: Terrain, { pente, auRas }: Visee, avant: number, x: number, z: number): number {
+  const sol = terrain.sol(x, z, RAYON_PIEDS, avant + ENJAMBE)
+  const voulue = avant + (auRas ? (sol && avant - sol.hauteur < PAS_PLUS_BAS ? -REDESCEND * TOUS_LES : 0) : pente * TOUS_LES)
+  return Math.max(voulue, sol?.hauteur ?? -Infinity)
+}
+
+/** Un fil tendu d'un bout à l'autre, par-dessus tous ces points. */
+function tendre(debut: Etape, points: readonly Etape[], fin: Etape): Etape[] {
+  const fil: Etape[] = []
+  for (const point of [debut, ...[...points].sort((a, b) => a.loin - b.loin || a.haut - b.haut), fin]) {
+    while (fil.length > 1 && dessous(fil.at(-2)!, fil.at(-1)!, point)) fil.pop()
+    fil.push(point)
+  }
+  return fil
+}
+
+/** `b` est sous la ligne qui va de `a` à `c`. */
+const dessous = (a: Etape, b: Etape, c: Etape): boolean => (b.haut - a.haut) * (c.loin - a.loin) <= (c.haut - a.haut) * (b.loin - a.loin)
+
+function premiereGene(etapes: readonly Etape[], libre: (loin: number, haut: number) => boolean): Etape | null {
+  for (let n = 1; n < etapes.length; n++) {
+    const [a, b] = [etapes[n - 1]!, etapes[n]!]
+    const pas = Math.ceil(Math.hypot(b.loin - a.loin, b.haut - a.haut) / TOUS_LES)
+    for (let i = 1; i <= pas; i++) {
+      const point = { loin: a.loin + ((b.loin - a.loin) * i) / pas, haut: a.haut + ((b.haut - a.haut) * i) / pas }
+      if (!libre(point.loin, point.haut)) return point
+    }
+  }
+  return null
+}

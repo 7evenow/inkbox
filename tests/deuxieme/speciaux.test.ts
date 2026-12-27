@@ -8,20 +8,17 @@ import { Robot, terrainVague } from './robots'
 
 const mur = (forme: Partial<Boite>): Boite => ({ forme: 'boite', x: 0, y: 0, z: 40, largeur: 60, hauteur: 18, profondeur: 30, matiere: 'mur', ...forme })
 
-/** Un appui bref sur R2. */
-function appuyer(robot: Robot): Robot {
-  robot.jeu.presser('charge')
-  robot.jeu.garder('charge', true)
-  robot.jouer(0.02)
-  robot.jeu.garder('charge', false)
-  return robot
-}
-
-/** L1 gardé, puis un appui sur R2. */
-function eclipser(robot: Robot): Robot {
-  robot.jeu.presser('contre')
-  robot.jeu.garder('contre', true)
-  appuyer(robot.jouer(0.05)).jeu.garder('contre', false)
+/** L1 gardé, puis R2 : à peine, ou jusqu'à ce qu'elle parte toute seule. */
+function eclipser(robot: Robot, aFond = true): Robot {
+  const { jeu } = robot
+  jeu.presser('contre')
+  jeu.garder('contre', true)
+  robot.jouer(0.05)
+  jeu.presser('charge')
+  jeu.garder('charge', true)
+  robot.jouer(aFond ? 0.4 : 0.02)
+  jeu.garder('charge', false)
+  jeu.garder('contre', false)
   return robot
 }
 
@@ -35,17 +32,35 @@ const plein = ({ jeu: { pouvoirs } }: Robot) => pouvoirs.reglages.vol.duree
 const reste = ({ jeu: { pouvoirs } }: Robot) => pouvoirs.resteDeVol
 
 describe('L1 et R2 : elle s’éclipse', () => {
-  it('le temps ralentit, puis elle est à l’autre bout de la rue, et sa barre est vide', () => {
-    const robot = eclipser(new Robot(terrainVague()).jouer(0.2))
+  it('le temps ralentit, puis elle est 80 m plus loin, et sa barre est vide', () => {
+    const robot = new Robot(terrainVague()).jouer(0.2)
+    const { corps } = robot.jeu
+    const { z } = corps
+    eclipser(robot)
     expect(robot.jeu.mouvement).toBe('éclipse')
-    expect(robot.relever().some(({ nom }) => nom === 'ralenti')).toBe(true)
-    expect(reste(robot)).toBeLessThan(plein(robot) * 0.05)
-    const { z } = robot.jeu.corps
+    expect(reste(robot)).toBe(0)
     reparue(robot)
-    expect(robot.jeu.corps.z - z).toBeGreaterThan(75)
-    expect(robot.jeu.corps.z - z).toBeLessThan(90)
-    expect(robot.jeu.corps.auSol).toBe(true)
-    expect(robot.relever().some(({ nom }) => nom === 'revoilà')).toBe(true)
+    expect(corps.z - z).toBeGreaterThan(75)
+    expect(corps.z - z).toBeLessThan(90)
+    expect(corps.auSol).toBe(true)
+    const noms = robot.relever().map(({ nom }) => nom)
+    expect(noms).toContain('ralenti')
+    expect(noms).toContain('revoilà')
+  })
+
+  it('plus il garde R2, plus elle va loin', () => {
+    const loin = [0.02, 0.2, 0.4].map((garde) => {
+      const robot = new Robot(terrainVague()).jouer(0.2)
+      robot.jeu.garder('contre', true)
+      robot.jeu.presser('charge')
+      robot.jeu.garder('charge', true)
+      robot.jouer(garde).jeu.garder('charge', false)
+      return reparue(robot).jeu.corps.z
+    })
+    expect(loin[0]).toBeGreaterThan(18)
+    expect(loin[0]).toBeLessThan(35)
+    expect(loin[1]! - loin[0]!).toBeGreaterThan(10)
+    expect(loin[2]! - loin[1]!).toBeGreaterThan(10)
   })
 
   it('part aussi si R2 est pressé juste avant L1', () => {
@@ -68,17 +83,39 @@ describe('L1 et R2 : elle s’éclipse', () => {
     expect(robot.jeu.corps.y).toBeGreaterThan(20)
   })
 
-  it('devant un immeuble, elle s’envole toute seule et passe par-dessus', () => {
+  it('un immeuble la gêne : elle passe au-dessus, reste en l’air, et a de quoi voler', () => {
     const robot = reparue(eclipser(new Robot(terrainVague(mur({}))).jouer(0.2)))
-    expect(robot.jeu.corps.y).toBeGreaterThan(17)
-    expect(robot.jeu.corps.z).toBeGreaterThan(25)
+    const { corps } = robot.jeu
+    expect(corps.y).toBeGreaterThan(18)
+    expect(corps.y).toBeLessThan(26)
+    expect(corps.z).toBeGreaterThan(75)
+    expect(robot.jeu.mouvement).toBe('envol')
+    expect(reste(robot)).toBeGreaterThan(0)
+    expect(reste(robot)).toBeLessThan(plein(robot) * 0.35)
   })
 
-  it('elle contourne le coin d’un immeuble', () => {
-    const robot = eclipser(new Robot(terrainVague(mur({ x: 9, largeur: 20, hauteur: 60, profondeur: 14 }))).jouer(0.2))
-    reparue(robot)
-    expect(robot.jeu.corps.z).toBeGreaterThan(50)
-    expect(robot.jeu.corps.y).toBeLessThan(5)
+  it('va toujours tout droit, même au coin d’un immeuble', () => {
+    const robot = new Robot(terrainVague(mur({ x: 9, largeur: 20, hauteur: 60, profondeur: 14 }))).jouer(0.2)
+    const { corps } = robot.jeu
+    eclipser(robot)
+    let ecart = 0
+    robot.jusqua(() => ((ecart = Math.max(ecart, Math.abs(corps.x))), robot.jeu.mouvement !== 'éclipse'), 2)
+    expect(ecart).toBeLessThan(0.05)
+    expect(corps.z).toBeGreaterThan(75)
+    expect(corps.y).toBeGreaterThan(58)
+  })
+
+  it('un muret : elle l’enjambe, et retrouve le sol', () => {
+    const robot = reparue(eclipser(new Robot(terrainVague(mur({ hauteur: 1.2, profondeur: 1 }))).jouer(0.2)))
+    expect(robot.jeu.corps.auSol).toBe(true)
+    expect(robot.jeu.corps.z).toBeGreaterThan(75)
+  })
+
+  it('sous un toit, face au mur, elle s’arrête devant, et garde sa barre', () => {
+    const toit = mur({ y: 4, z: 0, largeur: 100, hauteur: 1, profondeur: 100 })
+    const robot = reparue(eclipser(new Robot(terrainVague(mur({ z: 8, hauteur: 4, profondeur: 2, largeur: 100 }), toit)).jouer(0.2)))
+    expect(robot.jeu.corps.z).toBeLessThan(7)
+    expect(reste(robot.jouer(0.05))).toBe(plein(robot))
   })
 
   it('d’où qu’elle parte en ville, elle ne finit jamais dans un mur, et peut toujours repartir', () => {
