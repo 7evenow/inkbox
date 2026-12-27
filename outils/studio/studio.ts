@@ -7,6 +7,7 @@ import { PERSOS, QUI, type Qui } from '../../src/persos/tous'
 import { reglagesDeDepart } from '../../src/reglages'
 import { Acteur, type Poignee } from './acteur'
 import { Carnet, claude, type Fiche, type Note } from './carnet'
+import { vole } from './emportee'
 import { ANGLES as VUES, ecouter, Oeil } from './oeil'
 import { Plateau, PRISES, type Prise } from './plateau'
 import { ANGLES, arrondir, lireValeurs, type NomDeValeur, pareilles, POINTS, type Pose, POSES, retouchable, TOUTES, type Valeur, type Valeurs } from './poses'
@@ -179,7 +180,7 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
     bouton.disabled = bouton.dataset.ou === 'jeu' ? !voulue.prise : !voulue.seul
   }
   // Dans le jeu, tout est plus grand : ils sont deux.
-  if (autre || jeu) oeil.large = jeu ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
+  if (autre || jeu) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
   ajuster()
   montrerTout()
 }
