@@ -18,7 +18,7 @@ void main() {
   } else if (vAllure.w > 4.5) {
     teinte = part < .25 ? JAUNE : part < .6 ? ORANGE : ROUGE;
   } else if (vAllure.w > 3.5) {
-    teinte = b < (part < .6 ? .5 : .82) ? BLANC : part < .6 ? ORANGE : JAUNE;
+    teinte = part < .6 ? (b < .45 ? BLANC : b < .82 ? JAUNE : ORANGE) : (b < .82 ? BLANC : JAUNE);
   } else if (vAllure.w > 2.5) {
     // Des aplats francs : blanc au coeur, puis jaune, orange, et un rouge au bord.
     teinte = b < .42 - .3 * part ? BLANC : b < .68 - .25 * part ? JAUNE : b < .9 - .1 * part ? ORANGE : ROUGE;

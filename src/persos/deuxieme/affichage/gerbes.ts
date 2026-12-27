@@ -156,6 +156,8 @@ const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
 export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, braises: false }
 /** Le temps que dure le ramassé puis l'éclair, avant que tout s'ouvre. En secondes. */
 const AMORCE = 0.08
+/** Seulement pour les gros coups, à partir de cette taille : sur des petits qui se suivent, on ne verrait que l'amorce clignoter. */
+const GROS = 1.05
 
 /** Un anneau d'air tordu qui s'ouvre. `age` : négatif tant qu'il n'est pas parti. */
 export interface Souffle {
@@ -198,7 +200,7 @@ export class Gerbes {
   jaillir({ anneaux, couches, lances = [], boule }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
     const suivi = elan ? { elan } : {}
     // Seules les explosions qui ont un coeur se ramassent, claquent, et tordent l'air.
-    const amorce = ESSAI.rythme && boule ? AMORCE : 0
+    const amorce = ESSAI.rythme && boule && taille >= GROS ? AMORCE : 0
     if (amorce) this.etoiles.amorcer(ou, boule! * taille, AMORCE, suivi)
     // D'abord elle : les étoiles claquent par-dessus.
     if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, boule * taille, 0.17, { retard: amorce, ...suivi })

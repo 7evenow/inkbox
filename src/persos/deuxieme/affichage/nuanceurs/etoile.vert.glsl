@@ -51,7 +51,7 @@ void main() {
     } else if (allure.w > 3.5) {
       vLa = coin * 1.3;
       // Elle se ramasse, puis l'éclair s'ouvre d'un coup.
-      q = vLa * taille * (part < .6 ? mix(.75, .16, part / .6) : 1.25) * pres;
+      q = vLa * taille * (part < .6 ? mix(1.5, .35, part / .6) : 1.25) * pres;
     } else {
       // La boule gonfle d'un coup, puis à peine. Orientée, elle s'étire et se décale du côté du souffle.
       vec2 vers = vec2(dot(allure.xyz, droit), dot(allure.xyz, debout));

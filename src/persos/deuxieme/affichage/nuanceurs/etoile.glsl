@@ -18,8 +18,11 @@ float bord() {
   }
   if (vAllure.w > 4.5) return (abs(vLa.x) + abs(vLa.y)) * 1.1;
   if (vAllure.w > 3.5) {
-    // Le point est rond ; l'éclair part en pointes, jamais en disque.
-    if (part < .6) return length(vLa);
+    // Ni point ni disque : une étoile fine se referme, puis l'éclair part en pointes.
+    if (part < .6) {
+      vec2 p = pow(abs(vLa) + 1e-4, vec2(.45));
+      return p.x + p.y;
+    }
     return length(vLa) / (.45 + .85 * pow(1. - abs(sin(atan(vLa.y, vLa.x) * 4. + vAge.y * 90.)), 3.));
   }
   if (vAllure.w > 2.5) {
