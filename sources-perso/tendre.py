@@ -15,6 +15,8 @@ from scipy.interpolate import PchipInterpolator, PPoly
 TOURS = np.radians(np.arange(0, 360, 6))            # les places qu'on essaie pour le coude, tout autour de la ligne de l'épaule au poing
 PAUME = .75                                         # le poing est là, le long de l'os de la main
 LE_LONG = np.linspace(.45, 1, 4)                    # où on regarde si le bras entre dans le corps ; près de l'épaule, il le touche forcément
+COUDE_HAUT = 12                                     # un coude ne dépasse son épaule que de tant, en pixels : mesuré sur 249 vrais coups de poing (MOUVEMENT.md)
+AU_DESSUS = 110                                     # sauf si le poing lui-même est levé plus haut que ça : une massue, un marteau
 LANCE = 1.5                                         # à quel point un bras qui frappe arrive encore lancé sur ce qu'il touche : 1, à sa vitesse moyenne
 AUTOUR = {s: (np.array([s * math.cos(math.pi / 4), math.sin(math.pi / 4), 0]), np.array([0, 0, 1.])) for s in (1, -1)}      # depuis MILIEU : vers dehors et l'arrière, vers le haut
 
@@ -52,7 +54,7 @@ PLACES = {
     "garde": ((-50, 125, 70), (40, 60, -110)),              # devant la joue, le coude qui couvre les côtes
     "joue": ((0, 105, 62), (62, 10, -112)),                # contre la joue, prêt à partir droit devant
     "hanche": ((40, 0, -190), (60, -100, -90)),             # au creux de la hanche, le coude derrière
-    "arme": ((95, -70, 70), (125, -70, -20)),               # derrière l'oreille, le coude haut et ouvert : tout l'élan d'un swing
+    "arme": ((125, -75, 20), (110, -85, -55)),              # derrière l'épaule, le coude ouvert mais dessous : tout l'élan d'un swing
     "traine": ((150, -110, -20), (120, -50, 10)),           # le buste est déjà parti, le bras le suit encore
     "loin": ((120, -150, -130), (90, -90, -50)),            # loin derrière et bas, à demi plié
     "large": ((235, 30, -40), (128, -15, -20)),             # au large, à l'horizontale
@@ -96,7 +98,7 @@ class Bras:
         lieux.append(lieux[-1] + R @ L["main." + c] @ (o["main." + c][2] - o["main." + c][1]) * PAUME)
         return np.array(lieux)
 
-    def essais(self, P, poing, coude, sur):
+    def essais(self, P, poing, coude, sur, haut=None):
         """Tous les bras qui mettent le poing là, et ce que coûte chacun. `coude` : où on aimerait le coude, et `sur`, à quel point."""
         s = self.s
         mx, my, mz = P["main" + self.c]
@@ -120,14 +122,14 @@ class Bras:
             y = sort * ca - v * math.sqrt(1 - ca * ca)                           # l'arrière du coude, juste même quand le poing est tout près de l'épaule
             W = np.stack([np.cross(y, -d), y, -d], 2)
             if un is None:                                                       # d'abord avec un coude au hasard, puis avec le plus naturel
-                un = int(np.argmin(self.gene(d, W, epaule, poing, coude, sur)[0]))
+                un = int(np.argmin(self.gene(d, W, epaule, poing, coude, sur, haut)[0]))
             Q = P | {"bras" + self.c: _angles(W[un], s), "coude" + self.c: [pli]}
             E = self.corps.un_bras(Q, self.c, s)["epaule." + self.c]
             epaule = self.attache + E @ (self.tete - self.attache)
-        cout, vrille = self.gene(d, W, epaule, poing, coude, sur)
+        cout, vrille = self.gene(d, W, epaule, poing, coude, sur, haut)
         return np.stack([*np.array([_nombres(x, s) for x in d]).T, vrille, np.full(len(d), pli)], 1), cout
 
-    def gene(self, d, W, epaule, poing, coude, sur):
+    def gene(self, d, W, epaule, poing, coude, sur, haut=None):
         """Ce que coûte chaque bras : hors de ses limites, dans le corps, ou un coude qui n'est pas là où on le voit."""
         s = self.s
         vrille = np.array([s * art.vrille(art.epaule_libre(x, s).T @ w, BAS) for x, w in zip(d, W)])
@@ -137,6 +139,8 @@ class Bras:
         cout = cout + (np.maximum(0, tordu - 2) / 6) ** 2
         k = epaule + d * self.l1
         cout = cout + .35 * np.maximum(0, d[:, 2] - .15)                         # un coude ne monte que si on le demande
+        if haut is not None and (poing - epaule) @ haut < AU_DESSUS:
+            cout = cout + 2.2 * (np.maximum(0, (k - epaule) @ haut - COUDE_HAUT) / 40) ** 2
         if sur > 0:
             cout = cout + sur * 1.4 * ((k - coude) ** 2).sum(1) / 90 ** 2
         points = np.concatenate([epaule + (k - epaule)[:, None] * LE_LONG[:, None], k[:, None] + (poing - k)[:, None] * LE_LONG[:-1, None]], 1)
@@ -161,8 +165,8 @@ class Bras:
         return cout
 
     def suite(self, cles):
-        """La meilleure suite de bras pour ces poses : [(P, poing, coude ou None, à quel point)], tout étant vu depuis le torse."""
-        tout = [self.essais(P, hors(poing), coude if coude is not None else poing, sur if coude is not None else 0) for P, poing, coude, sur in cles]
+        """La meilleure suite de bras pour ces poses : [(P, poing, coude ou None, à quel point, la verticale)], tout étant vu depuis le torse."""
+        tout = [self.essais(P, hors(poing), coude if coude is not None else poing, sur if coude is not None else 0, haut) for P, poing, coude, sur, haut in cles]
         total, venu = tout[0][1], []
         for (qa, _), (qb, cb) in zip(tout, tout[1:]):
             c = total[:, None] + self.chemin(qa, qb)

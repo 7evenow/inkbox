@@ -12,8 +12,11 @@ from tendre import Bras, Jambe, courbe as courbe_du_rig, reglages
 
 G, D = "G", "D"
 # Un coup part des jambes : ses hanches tournent d'abord, son dos les suit, puis ses épaules, son coude, et son poing arrive le dernier, en claquant. L'avance de chacun sur son poing, en secondes.
-AVANCE = {"bassin": .036, "depl": .028, "dos": .022, "torse": .01, "tete": .02, "epauleG": .006, "epauleD": .006}
+# Chez de vraies personnes, ses hanches ont 120 ms d'avance et ses épaules 50 (MOUVEMENT.md). Ici un peu moins : ses coups sont deux fois plus courts.
+AVANCE = {"bassin": .075, "depl": .04, "dos": .045, "torse": .03, "tete": .03, "epauleG": .012, "epauleD": .012}
 AVANCE |= {k + c: a for k, a in (("pas", .022), ("plante", .022), ("cale", .022), ("cuisse", .012)) for c in (G, D)}
+# Quand elle tourne sur elle-même, ses pieds, eux, ne peuvent pas rester si loin derrière ses hanches : de tant de degrés au plus.
+RETARD_DES_PIEDS = 26
 # La hauteur de ses hanches, debout.
 HANCHES = 423
 # Ses mains, elles, traînent derrière ses poignets.
@@ -95,6 +98,10 @@ class Bagarre:
         R, T = self.corps.monde(*self.corps.poser(P))
         return [None if p is None else R["torse"].T @ (np.array([p[0], -p[1], p[2]], float) - T["torse"]) + self.corps.os["torse"][1] for p in places]
 
+    def haut(self, P):
+        """La verticale du monde, vue de son torse."""
+        return self.corps.monde(*self.corps.poser(P))[0]["torse"].T @ np.array([0, 0, 1.])
+
     def geste(self, duree, suite, boucle, mains=None, releve=False):
         """`mains` : par où ses poings ou ses coudes passent en plus, entre deux poses : {"d": [(moment, place), …]}.
         `releve` : ses poses viennent d'un vrai mouvement enregistré. Elles disent déjà ce qui part en premier : rien ne prend d'avance en plus."""
@@ -108,6 +115,11 @@ class Bagarre:
             if tient:
                 fn["epaule" + c] = courbe(sorted([(u, complet(q)["epaule" + c]) for u, (q, _) in suite] + tient, key=lambda x: x[0]))
 
+        lacet = np.array([complet(q)["bassin"][2] for _, (q, _) in suite], float)
+        moments = np.array([u for u, _ in suite], float) * duree
+        vite = max(abs(np.diff(lacet) / np.diff(moments)), default=0) if len(suite) > 1 else 0
+        avance = AVANCE | {"bassin": min(AVANCE["bassin"], max(.036, .022 + RETARD_DES_PIEDS / max(vite, 1)))}
+
         def tot(u):
             """Ce que gagne ici ce qui part en avance : rien au tout début ni à la fin, pour que les gestes se suivent."""
             return rampe(u, 0, .09) * (1 - rampe(u, .8, 1)) / duree
@@ -115,7 +127,7 @@ class Bagarre:
         def en(u):
             if boucle:
                 return {k: np.array(f((u - TRAINE.get(k, 0) / duree) % 1)) for k, f in fn.items()}
-            P = {k: np.array(f(min(1, max(0, u + (0 if releve else AVANCE.get(k, 0)) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
+            P = {k: np.array(f(min(1, max(0, u + (0 if releve else avance.get(k, 0)) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
             for c, k in ((G, "g"), (D, "d")) if touches else ():
                 r = raide(u, k)
                 P["main" + c], P["poing" + c] = P["main" + c] * (1 - r), P["poing" + c] * (1 - r) + r
@@ -132,13 +144,14 @@ class Bagarre:
             cles = []
             for u in sorted(dits):
                 P = en(u)
+                haut = self.haut(P)
                 if isinstance(dits[u], str):
                     nom, *plus = dits[u].split("+")
                     poing, coude = self.bras[c].place(nom, [float(x) for x in plus[0].split()] if plus else (0, 0, 0))
-                    cles.append((P, poing, coude, 1))
+                    cles.append((P, poing, coude, 1, haut))
                 else:
                     poing, coude = self.dans_le_torse(P, dits[u], coudes.get(u))
-                    cles.append((P, poing, coude, 3 if any(u == t for t, _ in siens) else .5))       # quand il frappe, le coude compte autant que le poing
+                    cles.append((P, poing, coude, 3 if any(u == t for t, _ in siens) else .5, haut))       # quand il frappe, le coude compte autant que le poing
             if cles:
                 moments, trouves = sorted(dits), self.bras[c].suite(cles)
                 for u, v in siens:
@@ -190,7 +203,7 @@ class Atelier:
 
 # Tout part d'ici et y revient. Chargée à droite : presque à genoux, jetée sur sa jambe avant, tout le corps tordu, le poing droit qui traîne loin derrière.
 # Un coup de la droite la laisse dans la même pose en miroir : n'importe lequel suit donc n'importe lequel, poing ou pied.
-CHARGEE = P((-24, 170, -206), 42, -12, -80, menton=2, g="garde", d="loin",
+CHARGEE = P((-24, 170, -196), 34, -12, -80, menton=2, g="garde", d=(-222, 10, 440), cd=(-226, -100, 520),
             **pieds((104, 270, 68), (98, -130, 108), (0, 14, 0), (38, 34, 0)))
 FIN = retourne(CHARGEE)
 
