@@ -12,7 +12,7 @@ Dernière mise à jour : 26 décembre 2026, 6 h 55.
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
 
-Tout est sur `main`, fusionné à la demande de Théo le 25 décembre à 22 h 43 (« push et merge tout ca »). La branche commune reste `claude/project-thread-v05nbm` : partir de `main`, y travailler, et attendre son accord avant la fusion suivante.
+Tout est sur `main`, fusionné à la demande de Théo le 27 décembre à 1 h 42 (« pushe et merge tout ce qui a etait fait ») : la ville et ses événements, et tout le deuxième perso. La branche commune reste `claude/project-thread-v05nbm` : partir de `main`, y travailler, et attendre son accord avant la fusion suivante.
 
 Pour chaque relais (proposé) :
 
