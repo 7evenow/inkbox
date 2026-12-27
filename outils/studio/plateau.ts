@@ -36,7 +36,7 @@ const scenes = (qui: Qui, liste: Readonly<Record<string, readonly { nom: string 
 const LES_COUPS = new Map(COUPS_ENCHAINES.map((coup) => [coup.nom, coup]))
 export const PRISES: readonly Prise[] = [
   // Ce que Théo juge en ce moment : les gestes relevés sur de vrais corps, l'un après l'autre.
-  { qui: 'deuxieme', nom: 'Les cinq à la suite', groupe: 'À valider', suite: ['Casse nez', 'Tibia bas', 'Crochet lourd', 'Tibia haut', 'Torpille'].map((nom) => LES_COUPS.get(nom)!) },
+  { qui: 'deuxieme', nom: 'Les cinq à la suite', groupe: 'Enchaînements', suite: ['Casse nez', 'Tibia bas', 'Crochet lourd', 'Tibia haut', 'Torpille'].map((nom) => LES_COUPS.get(nom)!) },
   ...scenes('deuxieme', DU_DEUXIEME),
   ...COUPS_ENCHAINES.map((coup): Prise => ({ qui: 'deuxieme', nom: coup.nom, groupe: 'Coups sur un adversaire', coup })),
   ...scenes('premier', DU_PREMIER),

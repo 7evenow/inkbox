@@ -28,10 +28,10 @@ def clips():
         (.4, pose(sol, depl=[0, -46, -104], bassin=[-16, 0, 20], dos=[4, 0, 8], torse=[6, 0, 26], tete=[-2, 0, -38],
                   brasG=[46, 24, 0], coudeG=106, poingG=.95, brasD=[-70, 26, 0], coudeD=26, poingD=.1)),
         (1, pose(sol, pasD=[88, 196, 82], planteD=[-20, 8, 0], depl=[0, -112, -196], bassin=[-32, 0, 26], dos=[14, 0, 6], torse=[16, 0, 20], tete=[6, 0, -34],
-                 brasG=[44, 26, 0], coudeG=116, poingG=.95, brasD=[-44, -16, -20], coudeD=84, poingD=.95))], False, 1), 1, False, 2
+                 brasG=[44, 26, 0], coudeG=116, poingG=.95, brasD=[-48, 4, -10], coudeD=84, poingD=.95))], False, 1), 1, False, 2
     # En l'air : 0 le bras jeté, 1 il a tiré, tout son corps ramassé derrière
     ajout("Tendre en l'air", .4, [
-        (0, pose(LIBRE, bassin=[12, 0, -8], dos=[-4], torse=[-6, 0, -18], tete=[-14, 0, 12], brasG=[-126, 4, 0], coudeG=4, poingG=.95, epauleG=[0, 14], brasD=[36, 52, 0], coudeD=34, poingD=.2,
+        (0, pose(LIBRE, bassin=[12, 0, -8], dos=[-4], torse=[-6, 0, -18], tete=[-14, 0, 12], brasG=[-126, 4, 0], coudeG=4, poingG=.95, epauleG=[0, 14], brasD=[32, 34, 0], coudeD=48, poingD=.2,
                  cuisseG=[14, 6, 0], genouG=52, cuisseD=[-34, 8, 0], genouD=74, pied=[36])),
         (1, pose(LIBRE, bassin=[-14, 0, 20], dos=[14, 0, 6], torse=[14, 0, 26], tete=[-2, 0, -36], brasG=[48, 26, 0], coudeG=108, poingG=.95, brasD=[-74, 34, 0], coudeD=24, poingD=.1,
                  cuisseG=[-66, 12, 0], genouG=104, cuisseD=[-104, 10, 0], genouD=92, pied=[18]))], vent=2)
@@ -56,7 +56,7 @@ def clips():
                    cuisseG=[30, 6, 0], genouG=10, cuisseD=[18, 6, 0], genouD=30, pied=[50])),
         (.16, pose(LIBRE, bassin=[14, -2, 2], dos=[-10], torse=[-16, -2, 0], tete=[-20, 2, 0], brasG=[-154, 30, 14], brasD=[-136, 40, 12], coude=10, poing=.2,
                    cuisseG=[22, 10, 0], genouG=12, cuisseD=[26, 10, 0], genouD=40, pied=[48])),
-        (.32, pose(LIBRE, bassin=[8, -8, 6], dos=[-8], torse=[-12, -6, 0], tete=[-10, 8, 0], brasG=[-104, 70, 0], brasD=[-74, 78, 0], coude=16, poing=.05,
+        (.32, pose(LIBRE, bassin=[8, -8, 6], dos=[-8], torse=[-12, -6, 0], tete=[-10, 8, 0], brasG=[-84, 40, 0], brasD=[-50, 42, 0], coude=40, poing=.05,
                    cuisseG=[-44, 24, 0], genouG=38, cuisseD=[28, 18, 0], genouD=56, pied=[42])),
         (.54, pose(LIBRE, bassin=[14, -4, 8], dos=[2], torse=[0, -2, 10], tete=[-16, 2, -8], brasG=[-22, 38, 0], coudeG=48, brasD=[-60, 34, -6], coudeD=52, poing=.3,
                    cuisseG=[-98, 12, 0], genouG=94, piedG=[18], cuisseD=[16, 10, 0], genouD=66, piedD=[46])),
@@ -81,10 +81,10 @@ def clips():
     # La main de devant est tendue, paume ouverte : l'encre en jaillit, et la fait trembler. L'autre bras garde l'équilibre derrière lui.
     rail = dict(pasG=[6, 150, 68], planteG=[0, -52, 0], pasD=[6, -165, 68], planteD=[0, 74, 0], serre=[0], bassin=[10, 0, -38], tete=[-4, 0, 40], coudeG=8, poingG=0, epauleG=[0, 10], poingD=.15)
     ajout("Rail", 1.1, [
-        (0, pose(rail, depl=[0, -8, -178], dos=[12, 0, -4], torse=[10, 2, -5], brasG=[-8, 88, 0], mainG=[0, 62, 0], brasD=[26, 72, 0], coudeD=40)),
-        (.27, pose(rail, depl=[0, 0, -166], dos=[11, 2, -3], torse=[9, 3, -3], brasG=[-11, 92, 0], mainG=[4, 56, 0], brasD=[20, 62, 0], coudeD=48)),
-        (.5, pose(rail, depl=[0, -4, -156], dos=[10, 0, -4], torse=[8, 0, -5], brasG=[-7, 90, 0], mainG=[-3, 64, 0], brasD=[24, 66, 0], coudeD=38)),
-        (.76, pose(rail, depl=[0, -10, -168], dos=[12, -2, -5], torse=[10, -1, -7], brasG=[-10, 86, 0], mainG=[2, 58, 0], brasD=[30, 80, 0], coudeD=34))], boucle=True, vent=12)
+        (0, pose(rail, depl=[0, -8, -178], dos=[12, 0, -4], torse=[10, 2, -5], brasG=[-30, 52, 0], coudeG=30, mainG=[0, 40, 0], brasD=[30, 44, 0], coudeD=50)),
+        (.27, pose(rail, depl=[0, 0, -166], dos=[11, 2, -3], torse=[9, 3, -3], brasG=[-34, 56, 0], coudeG=26, mainG=[4, 36, 0], brasD=[24, 40, 0], coudeD=56)),
+        (.5, pose(rail, depl=[0, -4, -156], dos=[10, 0, -4], torse=[8, 0, -5], brasG=[-28, 54, 0], coudeG=32, mainG=[-3, 42, 0], brasD=[28, 42, 0], coudeD=48)),
+        (.76, pose(rail, depl=[0, -10, -168], dos=[12, -2, -5], torse=[10, -1, -7], brasG=[-32, 50, 0], coudeG=28, mainG=[2, 38, 0], brasD=[34, 48, 0], coudeD=44))], boucle=True, vent=12)
 
     # ---------------------------------------------------------------- il plane : couché en avant, un genou ramené, les bras en arrière et ouverts, les paumes poussent l'encre vers le bas.
     plane = dict(LIBRE, bassin=[36, 0, 0], dos=[8], torse=[6], tete=[-44], poing=0, main=[18, 0, 0], cuisseG=[-108, 8, 0], genouG=104, piedG=[34], cuisseD=[-42, 8, 0], genouD=92, piedD=[46])

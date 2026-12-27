@@ -174,6 +174,7 @@ class Bagarre:
             P = en(u)
             for c, s in ((G, 1), (D, -1)):
                 if bras[c] is not None:
+                    P["place" + c] = np.ones(1)
                     P["bras" + c], P["coude" + c] = reglages(bras[c](u % 1 if boucle else u), s)
                 i_ = max(k for k, (v, _) in enumerate(poses) if v <= u + 1e-9)
                 if leve[c][i_] or leve[c][(i_ + 1) % len(poses)]:

@@ -161,6 +161,47 @@ def bras(W, s):
     return libre @ rot(BAS * s * juste), juste
 
 
+COUDE_SOUS_L_EPAULE = 6                            # en pixels : plus haut que ça, il retombe, sauf si la main est plus haute encore
+RETOMBE = 100                                      # autant qu'il peut retomber, en degrés
+EPAISSEUR = 14                                     # l'avant-bras entre un peu dans la manche et le sweat ; au-delà, il s'écarte
+
+
+def coude_lourd(W, coude, epaule, l1, l2, s):
+    """Un coude pend sous la ligne de l'épaule à la main, par son propre poids. La main reste où elle est ; puis l'avant-bras sort du corps s'il y entre.
+    `epaule` : où elle est, vue depuis le torse au repos. `l1`, `l2` : les longueurs du bras et de l'avant-bras."""
+    pli = math.radians(charniere(coude, COUDE))
+    avant = np.array([0, -math.sin(pli), -math.cos(pli)])          # l'avant-bras, vu depuis le bras
+    d, f = W @ BAS, W @ avant
+    main = l1 * d + l2 * f
+    n = np.linalg.norm(main)
+    axe = main / n
+    creux = l1 * d - axe * (l1 * d @ axe)
+    r = np.linalg.norm(creux)
+    if r > 1:
+        bas = BAS - axe * (BAS @ axe)                               # par où il pend
+        b = np.linalg.norm(bas)
+        if b > .05:
+            u = bas / b
+            angle = math.atan2(axe @ np.cross(u, creux), u @ creux)
+            permis = COUDE_SOUS_L_EPAULE + .6 * max(0, main[2])
+            cosinus = ((l1 * d @ axe) * axe[2] - permis) / (r * b)   # à quel point il doit pendre pour ne pas dépasser
+            juste = math.acos(min(1, max(-1, cosinus)))
+            trop = max(0, abs(angle) - juste) * min(1, (b - .05) / .25) * min(1, r / 40)
+            trop *= min(1, (math.pi - abs(angle)) / .5)             # juste au-dessus, il ne sait pas de quel côté tomber
+            trop = math.radians(RETOMBE) * math.tanh(trop / math.radians(RETOMBE))
+            W = rot(axe * -math.degrees(math.copysign(trop, angle))) @ W
+    for _ in range(2):
+        d, f = W @ BAS, W @ avant
+        points = epaule + l1 * d + f * l2 * np.array([[.35], [.7], [1.], [1.25]])
+        prof, sortie = dedans(points)
+        i = int(prof.argmax())
+        if prof[i] <= EPAISSEUR:
+            break
+        levier = points[i] - epaule
+        W = rot(np.degrees(np.cross(levier, sortie[i])) * .8 * (prof[i] - EPAISSEUR) / max(60 ** 2, levier @ levier)) @ W
+    return W
+
+
 def clavicule(E, s):
     x, y, z = vecteur(E)
     x, y, z = np.array([x, -s * y, -s * z]) * frein(part((x, -s * y, -s * z), CLAVICULE))

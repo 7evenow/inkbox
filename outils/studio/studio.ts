@@ -28,7 +28,7 @@ const GROUPES: Readonly<Record<string, string>> = {
 }
 const COMMUN = 'Mouvements de tous'
 /** Ce que Théo doit regarder en premier. À vider quand il a répondu. */
-const A_VALIDER = { titre: 'À valider', gestes: ['Casse nez', 'Semelle', 'Tibia bas', 'Tibia haut', 'Crochet lourd', 'Du sol', 'Torpille', 'Course', 'Sprint', 'Plongeon'] } as const
+const A_VALIDER = { titre: 'À valider', gestes: [] as readonly string[] }
 const IMAGE = 1 / 60
 const TOUS_LES_NOMS: Readonly<Partial<Record<Poignee['nom'], string>>> = { ...POINTS, buste: 'Buste', tete: 'Tête' }
 
@@ -89,7 +89,7 @@ async function dresserLaListe(): Promise<void> {
       const fichier = qui === 'deuxieme' ? POSES.gestes[nom]?.fichier?.replace('.py', '') : undefined
       const prise = prises.get(nom)
       prises.delete(nom)
-      const groupe = (fichier || qui === 'premier') && (A_VALIDER.gestes as readonly string[]).includes(nom) ? A_VALIDER.titre : fichier ? GROUPES[fichier]! : deBase.has(nom) ? COMMUN : qui === 'deuxieme' ? 'Déplacements' : 'Combat et pouvoirs'
+      const groupe = (fichier || qui === 'premier') && A_VALIDER.gestes.includes(nom) ? A_VALIDER.titre : fichier ? GROUPES[fichier]! : deBase.has(nom) ? COMMUN : qui === 'deuxieme' ? 'Déplacements' : 'Combat et pouvoirs'
       return { cle: `${qui}/${nom}`, qui, nom, groupe, seul: true, ...(prise && { prise }) }
     })
     const enPlus = [...prises.values()].map((prise): Entree => ({ cle: `${qui}/${prise.nom}`, qui, nom: prise.nom, groupe: prise.groupe, seul: false, prise }))

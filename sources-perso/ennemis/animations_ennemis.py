@@ -16,6 +16,8 @@ from animations_pnj import par_dessus
 from armes import LONG, PAUME
 from outils import degre
 
+animations.Corps.coudes = False                     # `resoudre` choisit déjà le coude, avec l’arme en main
+
 C = {}
 ECH = 1.70 / 948
 # Où chaque attaque touche, de 0 à 1 dans son geste. Le jeu s'en sert : à garder d'accord avec `TOUCHE`, dans mannequin.ts.

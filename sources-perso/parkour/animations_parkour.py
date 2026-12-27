@@ -144,11 +144,11 @@ def clips():
     ajout("Franchir", .62, [
         (0, pose(LIBRE, depl=[0, 0, -26], bassin=[20, 4, -8], dos=[8], torse=[8, 4, 14], tete=[-22, 0, -4], brasD=[-58, 14, 0], coudeD=26, brasG=[30, 26, 0], coudeG=64, poing=.35,
                  cuisseG=[24, 4, 0], genouG=12, piedG=[46], cuisseD=[-70, 6, 0], genouD=84, piedD=[14])),
-        (.3, pose(LIBRE, depl=[-14, 0, -12], bassin=[30, -18, -14], dos=[10, -6, 0], torse=[8, -8, 4], tete=[-32, 14, 4], brasD=[-54, 22, 0], coudeD=8, poingD=0, mainD=[-30, 0, 0], brasG=[-34, 66, 0], coudeG=44, poingG=.3,
+        (.3, pose(LIBRE, depl=[-14, 0, -12], bassin=[30, -18, -14], dos=[10, -6, 0], torse=[8, -8, 4], tete=[-32, 14, 4], brasD=[-54, 22, 0], coudeD=8, poingD=0, mainD=[-30, 0, 0], brasG=[-36, 36, 0], coudeG=62, poingG=.3,
                   cuisseG=[-98, 26, 0], genouG=98, cuisseD=[-112, 12, 0], genouD=112, pied=[24])),
-        (.5, pose(LIBRE, depl=[-20, 0, -30], bassin=[14, -34, -16], dos=[8, -8, 0], torse=[8, -10, -4], tete=[-22, 28, 8], brasD=[-6, 26, 0], coudeD=6, poingD=0, mainD=[-34, 0, 0], brasG=[-30, 92, 0], coudeG=36, poingG=.2,
+        (.5, pose(LIBRE, depl=[-20, 0, -30], bassin=[14, -34, -16], dos=[8, -8, 0], torse=[8, -10, -4], tete=[-22, 28, 8], brasD=[-6, 26, 0], coudeD=6, poingD=0, mainD=[-34, 0, 0], brasG=[-34, 46, 0], coudeG=54, poingG=.2,
                   cuisseG=[-104, 20, 0], genouG=28, cuisseD=[-96, 4, 0], genouD=60, pied=[26])),
-        (.72, pose(LIBRE, depl=[-8, 0, -14], bassin=[2, -14, -4], dos=[8, -2, 0], torse=[8, -2, 0], tete=[-6, 10, 2], brasD=[38, 26, 0], coudeD=20, poingD=.1, brasG=[-62, 48, 0], coudeG=48, poingG=.4,
+        (.72, pose(LIBRE, depl=[-8, 0, -14], bassin=[2, -14, -4], dos=[8, -2, 0], torse=[8, -2, 0], tete=[-6, 10, 2], brasD=[38, 26, 0], coudeD=20, poingD=.1, brasG=[-58, 32, 0], coudeG=60, poingG=.4,
                    cuisseG=[-84, 8, 0], genouG=26, piedG=[-2], cuisseD=[-48, 6, 0], genouD=78, piedD=[22])),
         (1, pose(LIBRE, depl=[0, 0, -30], bassin=[14, 0, 8], dos=[8], torse=[8, 0, -10], tete=[-18, 0, 4], brasG=[-26, 18, 0], brasD=[34, 18, 0], coude=70, poing=.8,
                  cuisseG=[-46, 4, 0], genouG=22, piedG=[-8], cuisseD=[6, 4, 0], genouD=92, piedD=[30]))], vent=6)
@@ -174,22 +174,22 @@ def clips():
     # ---------------------------------------------------------------- appui sur un mur : il est derrière lui
     ajout("Rebond", .5, [
         (0, pose(LIBRE, depl=[0, -20, -20], bassin=[34, 0, 6], dos=[12], torse=[8, 0, -8], tete=[-34], bras=[34, 26, 0], coude=52, poing=.5, cuisseD=[-22, 8, 0], genouD=96, piedD=[4], cuisseG=[-98, 12, 0], genouG=108, piedG=[10])),
-        (.24, pose(LIBRE, depl=[0, 0, 0], bassin=[24, 0, 4], dos=[0], torse=[-6, 0, -6], tete=[-22], brasG=[-138, 18, 0], coudeG=26, brasD=[-96, 34, 0], coudeD=40, poing=.4, cuisseD=[34, 5, 0], genouD=8, piedD=[48], cuisseG=[-106, 8, 0], genouG=96, piedG=[12])),
-        (.6, pose(LIBRE, bassin=[12, 0, 2], dos=[-2], torse=[-6, 0, -8], tete=[-14], brasG=[-112, 44, 0], coudeG=28, brasD=[-34, 74, 0], coudeD=34, poing=.25, cuisseD=[20, 6, 0], genouD=52, piedD=[42], cuisseG=[-84, 8, 0], genouG=74, piedG=[16])),
-        (1, pose(LIBRE, bassin=[6], dos=[4], torse=[2, 0, -4], tete=[-6], brasG=[-56, 74, 0], brasD=[-20, 86, 0], coude=30, poing=.2, cuisseG=[-62, 8, 0], genouG=52, piedG=[10], cuisseD=[-16, 8, 0], genouD=60, piedD=[28]))], vent=6)
+        (.24, pose(LIBRE, depl=[0, 0, 0], bassin=[24, 0, 4], dos=[0], torse=[-6, 0, -6], tete=[-22], brasG=[-108, 18, 0], coudeG=46, brasD=[-58, 28, 0], coudeD=66, poing=.4, cuisseD=[34, 5, 0], genouD=8, piedD=[48], cuisseG=[-106, 8, 0], genouG=96, piedG=[12])),
+        (.6, pose(LIBRE, bassin=[12, 0, 2], dos=[-2], torse=[-6, 0, -8], tete=[-14], brasG=[-84, 28, 0], coudeG=50, brasD=[-16, 34, 0], coudeD=62, poing=.25, cuisseD=[20, 6, 0], genouD=52, piedD=[42], cuisseG=[-84, 8, 0], genouG=74, piedG=[16])),
+        (1, pose(LIBRE, bassin=[6], dos=[4], torse=[2, 0, -4], tete=[-6], brasG=[-48, 32, 0], brasD=[-10, 34, 0], coude=54, poing=.2, cuisseG=[-62, 8, 0], genouG=52, piedG=[10], cuisseD=[-16, 8, 0], genouD=60, piedD=[28]))], vent=6)
 
     # ---------------------------------------------------------------- lancé en l'air : 0 il monte, .5 au sommet, 1 il retombe
     ajout("Envol", .9, [
-        (0, pose(LIBRE, bassin=[14], dos=[-8], torse=[-12], tete=[-14], brasG=[-146, 20, 0], brasD=[-128, 28, 0], coude=16, poing=.2, cuisseG=[26, 6, 0], genouG=34, cuisseD=[10, 6, 0], genouD=58, pied=[46])),
-        (.3, pose(LIBRE, bassin=[18], dos=[-4], torse=[-8], tete=[-18], brasG=[-108, 52, 0], brasD=[-92, 60, 0], coude=20, poing=.1, cuisseG=[-22, 8, 0], genouG=70, cuisseD=[8, 8, 0], genouD=66, pied=[40])),
-        (.55, pose(LIBRE, bassin=[14], dos=[6], torse=[2], tete=[-14], brasG=[-66, 78, 0], brasD=[-48, 84, 0], coude=24, poing=.1, cuisseG=[-92, 10, 0], genouG=88, piedG=[14], cuisseD=[-30, 8, 0], genouD=86, piedD=[32])),
-        (1, pose(LIBRE, bassin=[4], dos=[8], torse=[6], tete=[4], brasG=[-30, 104, 0], brasD=[-26, 98, 0], coude=26, poing=.05, cuisseG=[-52, 8, 0], genouG=34, piedG=[-4], cuisseD=[-20, 8, 0], genouD=34, piedD=[14]))], vent=5)
+        (0, pose(LIBRE, bassin=[14], dos=[-8], torse=[-12], tete=[-14], brasG=[-134, 20, 0], brasD=[-114, 26, 0], coude=28, poing=.2, cuisseG=[26, 6, 0], genouG=34, cuisseD=[10, 6, 0], genouD=58, pied=[46])),
+        (.3, pose(LIBRE, bassin=[18], dos=[-4], torse=[-8], tete=[-18], brasG=[-88, 30, 0], brasD=[-60, 34, 0], coude=48, poing=.1, cuisseG=[-22, 8, 0], genouG=70, cuisseD=[8, 8, 0], genouD=66, pied=[40])),
+        (.55, pose(LIBRE, bassin=[14], dos=[6], torse=[2], tete=[-14], brasG=[-54, 32, 0], brasD=[-20, 36, 0], coude=58, poing=.1, cuisseG=[-92, 10, 0], genouG=88, piedG=[14], cuisseD=[-30, 8, 0], genouD=86, piedD=[32])),
+        (1, pose(LIBRE, bassin=[4], dos=[8], torse=[6], tete=[4], brasG=[-36, 38, 0], brasD=[-14, 36, 0], coude=48, poing=.05, cuisseG=[-52, 8, 0], genouG=34, piedG=[-4], cuisseD=[-20, 8, 0], genouD=34, piedD=[14]))], vent=5)
     # ---------------------------------------------------------------- lâché d'une barre ou d'un poteau : 0 les jambes ont fouetté devant, .5 il se groupe, 1 il cherche la prise suivante
     ajout("Lache", .8, [
         (0, pose(LIBRE, bassin=[-6], dos=[-6], torse=[-14], tete=[-4], brasG=[-152, 26, 30], brasD=[-140, 32, 30], coude=18, poing=.15, cuisseG=[-46, 7, 0], genouG=22, cuisseD=[-30, 7, 0], genouD=44, pied=[38])),
-        (.35, pose(LIBRE, bassin=[10], dos=[4], torse=[-4], tete=[-12], brasG=[-128, 40, 20], brasD=[-112, 48, 20], coude=26, poing=.1, cuisseG=[-88, 9, 0], genouG=82, piedG=[20], cuisseD=[-58, 9, 0], genouD=96, piedD=[34])),
-        (.65, pose(LIBRE, bassin=[18], dos=[0], torse=[-6], tete=[-20], brasG=[-134, 24, 30], brasD=[-126, 28, 30], coude=20, poing=.05, cuisseG=[-40, 8, 0], genouG=74, cuisseD=[-6, 8, 0], genouD=78, pied=[38])),
-        (1, pose(LIBRE, bassin=[14], dos=[2], torse=[0], tete=[-16], brasG=[-118, 40, 10], brasD=[-104, 48, 10], coude=24, poing=.05, cuisseG=[-46, 8, 0], genouG=48, cuisseD=[-6, 8, 0], genouD=58, pied=[24]))], vent=6)
+        (.35, pose(LIBRE, bassin=[10], dos=[4], torse=[-4], tete=[-12], brasG=[-104, 24, 20], brasD=[-84, 28, 20], coude=48, poing=.1, cuisseG=[-88, 9, 0], genouG=82, piedG=[20], cuisseD=[-58, 9, 0], genouD=96, piedD=[34])),
+        (.65, pose(LIBRE, bassin=[18], dos=[0], torse=[-6], tete=[-20], brasG=[-112, 20, 28], brasD=[-96, 24, 28], coude=40, poing=.05, cuisseG=[-40, 8, 0], genouG=74, cuisseD=[-6, 8, 0], genouD=78, pied=[38])),
+        (1, pose(LIBRE, bassin=[14], dos=[2], torse=[0], tete=[-16], brasG=[-108, 24, 14], brasD=[-92, 28, 14], coude=38, poing=.05, cuisseG=[-46, 8, 0], genouG=48, cuisseD=[-6, 8, 0], genouD=58, pied=[24]))], vent=6)
     return C
 
 
