@@ -117,6 +117,15 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
 - Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
 
+## Les attentes du deuxième perso (Théo, 27 décembre, 16 h 33)
+
+« Sur le nouveau perso, tente des animations d'idle, en rapport un peu avec son caractère. » Premier essai **validé** (16 h 56 : « Ça me va très bien ») et mis sur `main`.
+
+- Attente de base (`Son attente`) : déhanchée, le poing gauche sur la hanche. Après 4 s sans bouger, puis toutes les 5,5 s, un geste, chacun son tour : le poing dans la paume (deux claques), les petits pétards dans la main droite puis un regard par-dessus l'épaule, le bâillement les mains derrière la nuque.
+- Code : `sources-perso/deuxieme/attentes.py` (les gestes), `src/persos/deuxieme/affichage/attentes.ts` (quand, et ce qui claque). Les instants des claquements sont les mêmes dans les deux.
+- Appuis et transferts de poids repris de personnes filmées qui attendent (Carnegie Mellon 137_28, 137_41, et 111_32 pour le bâillement).
+- Ses claquements à l'arrêt sont petits, sans secousse, avec un son mat (jamais écouté par Claude).
+
 ## Le menu de début (demandé le 27 décembre, 17 h 00, heure de Paris)
 
 « Refaire un tour sur le premier écran du jeu […] un truc propre avec la sélection du perso, que ça marche à la manette, et que ça ait l'air d'un menu de début un peu classique. Juste un truc un peu mieux que ça là pour l'instant. »

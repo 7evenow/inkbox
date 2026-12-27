@@ -10,6 +10,7 @@ import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
+import { ATTENTE, Attentes, type Claquement, SES_ATTENTES } from './attentes'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
 import { CorpsSouple, type Partout, type Vie } from './corps-souple'
 import { type Figure, FUSEE, jetee, LES_FIGURES, rebond, relance } from './figures'
@@ -18,7 +19,7 @@ import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
-const SIENNES = [...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const SIENNES = [...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
 const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
@@ -105,6 +106,11 @@ interface Geste {
 
 /** Ses gestes : ceux de tout le monde, et ceux où ses explosions la jettent. */
 export class GestesDuDeuxieme extends Gestes {
+  /** Ce qui claque dans ses mains à cette image, quand elle s'occupe. */
+  readonly claquements: Claquement[] = []
+  private readonly attentes = new Attentes()
+  /** Elle est restée tranquille à cette image. */
+  private tranquille = false
   private readonly armer: Calque
   private readonly souple: CorpsSouple
   private readonly assiette = new Assiette()
@@ -170,6 +176,7 @@ export class GestesDuDeuxieme extends Gestes {
       this.lancee = this.filait = this.plane = false
       this.derapait = null
       this.arme = this.face = this.hisse = this.pivot = 0
+      this.attentes.oublier()
       for (const ou of PARTOUT) this.vie[ou] = 0
       this.souple.oublier()
       this.filee.oublier()
@@ -235,6 +242,10 @@ export class GestesDuDeuxieme extends Gestes {
 
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     const { mouvement } = vue
+    this.claquements.length = 0
+    // Tout ce qui l'occupe ailleurs la sort de son attente.
+    if (!this.tranquille) this.attentes.oublier()
+    this.tranquille = false
     this.suivreSaRoute(vue, dt)
     if (this.seBattre(vue, dt) || this.sEclipser(vue)) return
     const file = FILE.includes(mouvement)
@@ -276,6 +287,20 @@ export class GestesDuDeuxieme extends Gestes {
       }
       super.choisir(vue, reglages, dt)
     }
+  }
+
+  /** À l'arrêt, elle a sa façon à elle d'attendre, puis elle s'occupe : voir `attentes.ts`. */
+  protected override attendre(vue: VueDuDeuxieme, dt: number): void {
+    if (!this.arrete(vue)) return
+    this.tranquille = true
+    const [repos, sienne] = [this.piste('Repos'), this.piste(ATTENTE)]
+    sienne.but += repos.but
+    repos.but = 0
+    sienne.boucler(dt)
+    const fait = this.attentes.avancer(dt, (nom) => this.piste(nom).duree, (claquement) => this.claquements.push(claquement))
+    if (!fait) return
+    this.piste(fait.nom).place = fait.place
+    this.animations.remplacer(fait.nom, 1)
   }
 
   /** Ses mains s'allument, puis claquent en arrière. Ensuite, plus personne ne la voit. */
