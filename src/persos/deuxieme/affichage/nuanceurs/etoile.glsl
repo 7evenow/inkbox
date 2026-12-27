@@ -10,6 +10,16 @@ out vec4 couleur;
 /** 0 au coeur, 1 à son bord, plus au-delà. */
 float bord() {
   float part = vAge.x;
+  if (vAllure.w > 2.5) {
+    // Des langues courtes et inégales tout autour, puis le milieu se vide : il n'en reste qu'une couronne déchirée.
+    float angle = atan(vLa.y, vLa.x), graine = vAge.y * 90., r = length(vLa);
+    // Pointues, jamais rondes : des bosses feraient un nuage.
+    float langues = pow(1. - abs(sin(angle * 3.5 + graine)), 2.), courtes = pow(1. - abs(sin(angle * 6.5 - graine * 2. + part * 3.)), 2.);
+    float bords = .76 + .5 * langues + .28 * courtes;
+    float trou = (part - .4) * 1.75;
+    if (part > .4 && length(vLa - .18 * vec2(cos(graine), sin(graine))) < trou) return 9.;
+    return r / bords;
+  }
   if (vAllure.w > 1.5) {
     // Elle s'ouvre tout de suite, puis s'effile jusqu'à sa pointe. En vieillissant, ce n'est plus qu'un trait.
     float large = smoothstep(0., .13, vLa.x) * pow(1. - vLa.x, 1.25) * (1. - .8 * part * part);

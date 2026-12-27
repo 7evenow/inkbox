@@ -5,7 +5,7 @@ in vec3 depart;
 in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle ; d'une lance, jusqu'où va sa pointe
 in vec3 elan;     // de combien elle l'accompagne, en m/s
 in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche ou la demi-largeur d'une lance, son hasard
-in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, -1 pour une étoile rouge
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, 3 pour une boule, -1 pour une étoile rouge
 
 uniform float uTemps;
 
@@ -34,6 +34,18 @@ void main() {
   float loin = length(oeil), taille = vie.z;
   // Tout près de la caméra, elle s'efface : elle ne bouche jamais la vue.
   float pres = smoothstep(.8, 1. + 1.6 * min(taille, 2.), loin);
+  if (allure.w > 2.5) {
+    // La boule gonfle d'un coup, puis à peine.
+    vLa = coin * 1.45;
+    vec3 droit = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 debout = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec2 q = vLa * taille * (.4 + .6 * (1. - reste * reste * reste)) * pres;
+    la += droit * q.x + debout * q.y;
+    gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
+    vec4 avant = projectionMatrix * viewMatrix * vec4(la + oeil / loin * min(taille * .8, loin * .5), 1.);
+    gl_Position.z = avant.z / avant.w * gl_Position.w;
+    return;
+  }
   if (allure.w > 1.5) {
     // Une branche d'étoile, démesurée : elle jaillit d'un trait le long du souffle, puis sa queue rattrape sa pointe.
     vLa = vec2(coin.x * .5 + .5, coin.y * 1.35);

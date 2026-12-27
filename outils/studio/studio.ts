@@ -14,6 +14,7 @@ import { ANGLES as VUES, ecouter, Oeil } from './oeil'
 import { Plateau, PRISES, type Prise } from './plateau'
 import { ANGLES, arrondir, lireValeurs, type NomDeValeur, pareilles, POINTS, type Pose, POSES, retouchable, TOUTES, type Valeur, type Valeurs } from './poses'
 import { question } from './question'
+import { ESSAI } from '../../src/persos/deuxieme/affichage/gerbes'
 
 /** Une ligne de la liste : une animation seule, une prise dans le jeu, ou les deux. */
 interface Entree {
@@ -209,6 +210,7 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
   } else if (autre && !jeu) oeil.vise.set(0, 0.9, 0.2)
   if (!voulue.arret && (autre || jeu)) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
   $('effets').hidden = !voulue.arret
+  $('chaleur').hidden = !voulue.arret
   ajuster()
   montrerTout()
 }
@@ -548,6 +550,14 @@ $('effets').addEventListener('click', ({ currentTarget }) => {
   const oui = (currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'
   allumer(currentTarget as HTMLElement, oui)
   chantier?.montrerLesEffets(oui)
+  aRefaire = true
+})
+$('chaleur').addEventListener('click', ({ currentTarget }) => {
+  const oui = (currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'
+  allumer(currentTarget as HTMLElement, oui)
+  ESSAI.chaleur = oui
+  // Tout est rejoué depuis le début, avec ou sans elle.
+  chantier?.montrerLesEffets($('effets').getAttribute('aria-pressed') === 'true')
   aRefaire = true
 })
 $('recule').addEventListener('click', () => aller(temps - IMAGE))

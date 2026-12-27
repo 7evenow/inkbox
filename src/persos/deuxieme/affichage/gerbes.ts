@@ -29,6 +29,8 @@ interface Couche {
 export interface Gerbe {
   /** Leur rayon, compté en tailles de l'explosion. */
   readonly anneaux: readonly number[]
+  /** À l'essai : le rayon de sa boule de chaleur, en tailles de l'explosion. */
+  readonly boule?: number
   readonly couches: readonly Couche[]
   /** De longues lances de lumière. `branche` : la moitié de leur largeur, et `loin` : jusqu'où va leur pointe. */
   readonly lances?: readonly Pick<Couche, 'nombre' | 'ouvre' | 'loin' | 'branche' | 'dure' | 'retard'>[]
@@ -49,7 +51,7 @@ const LOSANGES: Couche = { nombre: 7, ouvre: [0.3, 1.5], loin: [1.2, 2.6], branc
 const TRAITS: Couche = { nombre: 5, ouvre: [0.2, 1.6], loin: [0.5, 1.8], branche: [0.9, 1.9], dure: [0.16, 0.3], retard: [0.02, 0.1], large: [0.03, 0.05], creux: [0.6, 0.7], penche: [-0.1, 0.1] }
 
 /** Celle qui la jette. */
-export const GRANDE: Gerbe = { anneaux: [2.2, 1.3], couches: [COEUR, DE_TRAVERS, JETEES, POUSSIERE, LOSANGES, TRAITS] }
+export const GRANDE: Gerbe = { boule: 0.95, anneaux: [2.2, 1.3], couches: [COEUR, DE_TRAVERS, JETEES, POUSSIERE, LOSANGES, TRAITS] }
 
 /** Au ras d'un sol ou d'un mur : tout file le long de lui, de tous les côtés. */
 export const AU_RAS: Gerbe = {
@@ -63,6 +65,7 @@ export const AU_RAS: Gerbe = {
 
 /** D'une main qui la porte : une étoile au creux de la paume, et des éclats derrière. */
 export const D_UNE_MAIN: Gerbe = {
+  boule: 0.6,
   anneaux: [],
   couches: [
     { ...COEUR, branche: [1.9, 2.3], dure: [0.16, 0.2] },
@@ -74,6 +77,7 @@ export const D_UNE_MAIN: Gerbe = {
 
 /** Un petit coup sec, qui marque sa route. */
 export const PETITE: Gerbe = {
+  boule: 0.6,
   anneaux: [],
   couches: [
     { ...COEUR, branche: [1.5, 2.1], dure: [0.18, 0.28], creux: [0.42, 0.5] },
@@ -94,6 +98,7 @@ export const DU_CHAPELET: Gerbe = {
 
 /** Tout ce qu'elle a, à bout portant : une étoile immense, et ses lances filent droit devant, en un long cône. */
 export const A_BOUT_PORTANT: Gerbe = {
+  boule: 1.2,
   anneaux: [],
   lances: [
     { nombre: 1, ouvre: [0, 0], loin: [9.5, 9.5], branche: [0.95, 0.95], dure: [0.4, 0.4], retard: [0, 0] },
@@ -110,6 +115,7 @@ export const A_BOUT_PORTANT: Gerbe = {
 
 /** Le sol s'ouvre : tout monte autour du trou, et retombe loin. */
 export const DU_CRATERE: Gerbe = {
+  boule: 1.1,
   anneaux: [1.6, 2.8, 3.9],
   lances: [
     { nombre: 9, ouvre: [0.75, 1.2], loin: [3, 5], branche: [0.28, 0.5], dure: [0.26, 0.38], retard: [0, 0.03] },
@@ -125,6 +131,7 @@ export const DU_CRATERE: Gerbe = {
 
 /** Dans le ciel : tout s'ouvre en boule, et retombe en scintillant. */
 export const DU_CIEL: Gerbe = {
+  boule: 1.4,
   anneaux: [1.5, 2.6, 3.6],
   lances: [
     { nombre: 7, ouvre: [0.15, 0.7], loin: [2.4, 3.8], branche: [0.18, 0.34], dure: [0.36, 0.5], retard: [0, 0.04] },
@@ -144,6 +151,9 @@ export const DU_CIEL: Gerbe = {
 const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 /** Il marque ce qu'il touche jusqu'à cette distance, comptée en tailles de l'explosion. La marque reste entre ces deux temps, en secondes. */
 const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
+
+/** À l'essai, pas dans le jeu tant que Théo n'a pas dit oui : un coeur de chaleur dessiné sous les étoiles. Le studio l'allume pour comparer. */
+export const ESSAI = { chaleur: false }
 
 /** Compose ses explosions : tout ce qui jaillit d'un coup, et ce que la ville en garde. */
 export class Gerbes {
@@ -172,8 +182,10 @@ export class Gerbes {
   }
 
   /** `souffle` : là où tout part, de longueur 1. `taille` : en mètres. `elan` : tout l'accompagne à cette vitesse. */
-  jaillir({ anneaux, couches, lances = [] }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
+  jaillir({ anneaux, couches, lances = [], boule }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
     const suivi = elan ? { elan } : {}
+    // D'abord elle : les étoiles claquent par-dessus.
+    if (ESSAI.chaleur && boule) this.etoiles.bouler(ou, boule * taille, 0.17, suivi)
     anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: i * 0.05, ...suivi }))
     this.orienter(souffle)
     for (const { nombre, ouvre, loin, branche, dure, retard } of lances) {

@@ -59,6 +59,11 @@ export class Etoiles {
     this.ecrire(ou, jet, large, duree, [0, 1, 1, 2], suite)
   }
 
+  /** La chaleur d'une explosion : une boule aux bords déchiquetés, qui gonfle d'un coup et se creuse. */
+  bouler(ou: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, NUL, rayon, duree, [0, 1, 1, 3], suite)
+  }
+
   private ecrire(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, allure: readonly number[], { retard = 0, elan = NUL }: Suite = {}): void {
     const debut = this.volee.temps + retard
     this.volee.naitre(debut + duree, ou.toArray(), jet.toArray(), elan.toArray(), [debut, duree, taille, this.tirage()], allure)

@@ -13,10 +13,15 @@ void main() {
     vec3 vive = mix(vec3(1., .26, .16), vec3(1., .24, .5), step(.5, fract(vAge.y * 7.)));
     teinte = mix(vec3(1., .93, .88), vive, smoothstep(.5 - froid, .85 - froid, b));
   }
+  if (vAllure.w > 2.5) {
+    // Des aplats francs : blanc au coeur, puis jaune, orange, et un rouge au bord.
+    teinte = b < .42 - .3 * part ? BLANC : b < .68 - .25 * part ? JAUNE : b < .9 - .1 * part ? ORANGE : ROUGE;
+  }
   float halo = clamp(1. - (b - 1.) / .34, 0., 1.);
   float opaque = b < 1. ? 1. : .8 * halo * halo;
   // Autour de son coeur, l'air s'embrase.
   float r = length(vLa / vec2(max(vAllure.y, .3), 1.));
+  if (vAllure.w > 2.5) opaque = b < 1. ? 1. : 0.;
   if (vAllure.w < .5) opaque = max(opaque, .6 * exp(-7. * r * r) * (1. - part));
   if (opaque < .01) discard;
   couleur = vec4(teinte, opaque);
