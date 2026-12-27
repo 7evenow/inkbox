@@ -57,6 +57,8 @@ export interface Choix {
 export class Presence<T extends Parties = Parties, J extends Jeu = Jeu> {
   /** Ses choix, dans le panneau de réglages. */
   readonly choix: readonly Choix[] = []
+  /** Le cache, ou le remontre. */
+  protected readonly montrer: (visible: boolean) => void
   /** L'image claque en noir et blanc : jamais, si le perso n'y écrit rien. */
   readonly eclair: Eclair = sansEclair()
 
@@ -64,7 +66,7 @@ export class Presence<T extends Parties = Parties, J extends Jeu = Jeu> {
     readonly outils: Outils<J>,
     readonly parties: T,
   ) {
-    outils.loge.habiter(parties.corps)
+    this.montrer = outils.loge.habiter(parties.corps)
   }
 
   /**

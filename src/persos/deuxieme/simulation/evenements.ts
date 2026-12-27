@@ -2,8 +2,8 @@ import type { Evenement as EvenementDeLaBase } from '../../../simulation/eveneme
 import type { Attaque, Coup } from './combat/coups'
 import type { Ralenti } from './combat/partition'
 
-/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, la jeter sur quelqu'un, ou donner toute leur force à ses coups : en l'air au bout du poing, dans son dos, dans le sol sous ses poings ou son talon, ou dans un mur. Et l'arracher du sol, une paume collée dessus, partir à bout portant, ou entre ses deux paumes. La jeter hors d'un coup, ou éclater sous sa main posée sur un crâne. Et dans ses coups de grâce, tout lâcher d'un seul coup à bout portant, ouvrir le sol sous l'autre, ou éclater avec lui dans le ciel. Et avec L1 : la tirer comme un boulet, ou l'envoyer semer sa traînée. */
-export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond' | 'poing' | 'jet' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'détone' | 'claque' | 'esquive' | 'crâne' | 'canon' | 'cratère' | 'bouquet' | 'boulet' | 'traînée'
+/** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, la jeter sur quelqu'un, ou donner toute leur force à ses coups : en l'air au bout du poing, dans son dos, dans le sol sous ses poings ou son talon, ou dans un mur. Et l'arracher du sol, une paume collée dessus, partir à bout portant, ou entre ses deux paumes. La jeter hors d'un coup, ou éclater sous sa main posée sur un crâne. Et dans ses coups de grâce, tout lâcher d'un seul coup à bout portant, ouvrir le sol sous l'autre, ou éclater avec lui dans le ciel. Et avec L1, l'envoyer si vite qu'on ne la voit plus. */
+export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond' | 'poing' | 'jet' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'détone' | 'claque' | 'esquive' | 'crâne' | 'canon' | 'cratère' | 'bouquet' | 'éclipse'
 
 /** Une explosion la pousse. */
 interface Explosion {
@@ -29,11 +29,8 @@ interface Explosion {
 export type EvenementDuDeuxieme =
   | Explosion
   | { nom: 'rien à exploser' }
-  /** Son boulet finit dans un mur : ses deux pieds s'y plantent, là. `nx`, `nz` : vers où il est tourné. */
-  | { nom: 'plantée'; x: number; y: number; z: number; nx: number; nz: number }
-  /** Elle sème une étincelle, qui éclatera dans tant de secondes. Puis elle éclate. */
-  | { nom: 'étincelle'; x: number; y: number; z: number; dans: number }
-  | { nom: 'éclate'; x: number; y: number; z: number }
+  /** Elle s'était éclipsée : la revoilà, bien plus loin. */
+  | { nom: 'revoilà' }
   /** Un de ses coups part, puis il touche là, dans cette direction. `pare` : sur une garde. `leger` : un des petits coups d'avant le vrai. */
   | { nom: 'coup'; coup: Coup; aGauche: boolean }
   | { nom: 'touché'; coup: Coup; aGauche: boolean; pare: boolean; leger: boolean; x: number; y: number; z: number; dx: number; dz: number }

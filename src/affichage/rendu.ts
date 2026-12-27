@@ -50,6 +50,8 @@ export interface Eclair {
   x: number
   y: number
   readonly teinte?: readonly [number, number, number]
+  /** De 0 à 1 : la ville plonge dans un bleu de nuit. Le perso et ce qui brille gardent leurs couleurs. */
+  ombre?: number
 }
 const VIOLETTE = [0.65, 0.53, 0.98] as const
 export const sansEclair = (): Eclair => ({ force: 0, dessin: 0, x: 0.5, y: 0.5 })
@@ -174,6 +176,7 @@ export class Rendu {
         uHauteur: { value: 0 },
         uEclair: { value: new THREE.Vector4() },
         uTeinteEclair: { value: new THREE.Vector3() },
+        uOmbre: { value: 0 },
         ...this.eclats.uniformes,
       },
       A_PLAT,
@@ -281,6 +284,7 @@ export class Rendu {
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
     trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
     trait.uTeinteEclair!.value.set(...(eclair.teinte ?? VIOLETTE))
+    trait.uOmbre!.value = eclair.ombre ?? 0
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 

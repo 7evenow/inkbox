@@ -132,7 +132,7 @@ describe('en jeu', () => {
       const avant = choix.map((un) => un.lire())
       const attendues = reunir(siennes(qui)).flatMap(({ action, clavier }) => (action !== undefined && clavier && !['menu', 'son', 'perso', 'retour', 'carte'].includes(action) ? [action] : []))
       const ont = new Set<string>()
-      for (let graine = 1; graine <= 6 && attendues.some((action) => !ont.has(action)); graine++) for (const action of pianoter(reunir(siennes(qui)), 20, graine)) ont.add(action)
+      for (let graine = 1; graine <= 14 && attendues.some((action) => !ont.has(action)); graine++) for (const action of pianoter(reunir(siennes(qui)), 20, graine)) ont.add(action)
       expect(attendues.filter((action) => !ont.has(action))).toEqual([])
       choix.forEach((un, i) => un.changer(avant[i]!))
       verifier(qui)

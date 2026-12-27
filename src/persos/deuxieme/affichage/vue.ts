@@ -6,9 +6,8 @@ import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
 import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
 import type { Scene } from '../simulation/combat/scene'
-import type { Vol } from '../simulation/boulet'
+import { type Eclipse, S_ARME } from '../simulation/eclipse'
 import type { Jeu } from '../simulation/jeu'
-import { S_ELANCE } from '../simulation/trainee'
 
 /** Elle garde les poings levés ce temps-là après un coup, en secondes, et tant qu'on lui en veut. */
 const EN_GARDE = 2.2
@@ -46,11 +45,8 @@ export class VueDuDeuxieme extends Vue {
   derape = false
   /** Un pied posé sur le mur : où elle en est, de 0 à 1. Null : elle ne s'y appuie pas. */
   appuyee: number | null = null
-  /** Son boulet de canon : elle se tasse, file, ou un mur la reçoit, et où en est ce moment, de 0 à 1. Null : elle n'y est pas. */
-  boulet: { readonly phase: Vol['phase']; readonly place: number } | null = null
-  /** Elle sème sa traînée. Et ses deux paumes claquent pour la commencer : où elles en sont, de 0 à 1, ou null. */
-  seme = false
-  sElance: number | null = null
+  /** Elle s'éclipse : elle s'arme, et où elle en est, de 0 à 1, ou elle file, et personne ne la voit. */
+  eclipse: { readonly phase: Eclipse['phase']; readonly place: number } | null = null
   /** Ce qui lui reste de vol, de 0 à 1. Et si ses mains la poussent en ce moment. */
   vol = 0
   portee = false
@@ -107,10 +103,8 @@ export class VueDuDeuxieme extends Vue {
     this.recharge = elan ? 1 : pouvoirs.recharge
     this.boosts = pouvoirs.boosts
     this.portee = pouvoirs.portee
-    const { boulet, semis } = pouvoirs.speciaux
-    this.boulet = boulet && { phase: boulet.phase, place: Math.min(1, boulet.temps / boulet.duree) }
-    this.seme = semis !== null
-    this.sElance = jeu.mouvement === 'traînée' ? Math.min(1, jeu.depuisDebut / S_ELANCE) : null
+    const { eclipse } = pouvoirs.speciaux
+    this.eclipse = eclipse && { phase: eclipse.phase, place: Math.min(1, eclipse.temps / S_ARME) }
     const { combat, bond } = pouvoirs
     const { jauge: { scene } } = combat
     this.scene = scene && aVoir(scene)

@@ -226,10 +226,11 @@ export class Camera {
   }
 
   /** `consignes` : ce que le perso en cours lui demande en plus. */
-  avancer(vue: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
+  avancer(lui: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
     const regles = reglages.camera
-    this.revenirDerriere(vue, reglages, consignes.tientLeRegard, dt)
-    consignes.donner(vue, this, dt)
+    this.revenirDerriere(lui, reglages, consignes.tientLeRegard, dt)
+    consignes.donner(lui, this, dt)
+    const vue = consignes.suivre(lui, dt)
 
     // Le point visé suit le perso, avec sa vitesse : à vitesse régulière, aucun retard.
     const surBarre = vue.mouvement === 'barre'
@@ -245,7 +246,7 @@ export class Camera {
     const chute = vue.auSol ? 0 : (consignes.emporte ?? palier(9, 16, -vue.vy))
     this.grand = lisser(this.grand, consignes.grand ? 1 : 0, 4, dt)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
-    this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute), dt, vue.vy * chute)
+    this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute) * Math.max(1, consignes.colle), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
     this.cible.y += LEVE_LES_YEUX * this.grand
     // Ce qui est si grand a besoin de toute la place : elle ne s'en approche pas.

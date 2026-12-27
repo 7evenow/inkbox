@@ -14,6 +14,7 @@ uniform mat4 uVersMonde;   // de l'écran à la direction de chaque pixel, dans 
 uniform vec2 uBrume;       // hauteurs où la brume commence, et où elle cache tout
 uniform float uHauteur;    // hauteur de la caméra
 uniform vec3 uAir;
+uniform float uOmbre;      // de 0 à 1 : la ville s'assombrit autour de lui
 #ifdef NUIT
 uniform vec3 uAirNuit;
 #endif
@@ -184,6 +185,7 @@ void main() {
 #endif
   float pose = trait * mix(1., .75, lointain) * (1. - brume(proche));
   teinte = mix(teinte, plume, pose);
+  if (uOmbre > 0. && famille < 199.5) teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), dot(teinte, vec3(.33))), uOmbre);
   if (uEclair.z > 0.) teinte = mix(teinte, eclair(famille, ici.z * 255., proche, teinte, pose), uEclair.z);
 #ifdef NUIT
   teinte += pluie(distanceDe(d)) * uPluie * uNuit * (vec3(.2, .24, .34) + teinte * .5);

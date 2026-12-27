@@ -23,6 +23,8 @@ const [SE_FIGE, S_ENVOLE] = [0.1, 0.22]
 const [VIENT, S_ELOIGNE] = [26, 5.5]
 /** Dès qu'elle repart, le jeu retrouve toute sa vitesse. */
 export const REPART: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'explosion', 'glissade', 'retour']
+/** Avant une éclipse, la ville s'assombrit à cette vivacité, et s'éclaircit à celle-ci. */
+const [S_ASSOMBRIT, S_ECLAIRCIT] = [11, 4.5]
 /** Quand elle achève quelqu'un, l'image claque : autant de dessins, chacun ce temps-là, en secondes, et la couleur de leurs traits. */
 const [DESSINS, UN_DESSIN] = [3, 0.045]
 const ORANGE = [1, 0.56, 0.12] as const
@@ -39,6 +41,12 @@ export class Pesee {
   /** Temps depuis qu'elle en a achevé un. */
   private claque = Infinity
   private readonly ou = { x: 0, y: 0, z: 0 }
+
+  /** Elle s'arme pour s'éclipser : la ville s'assombrit autour d'elle, et s'éclaircit dès qu'elle est partie. */
+  assombrir(oui: boolean, dt: number): void {
+    this.eclair.ombre = lisser(this.eclair.ombre ?? 0, oui ? 1 : 0, oui ? S_ASSOMBRIT : S_ECLAIRCIT, dt)
+    if (this.eclair.ombre < 0.004) this.eclair.ombre = 0
+  }
 
   reagir(evenement: Evenement): void {
     if (evenement.nom === 'finisher' || evenement.nom === 'finisher fini' || evenement.nom === 'retour') this.enScene = evenement.nom === 'finisher'
