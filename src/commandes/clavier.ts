@@ -52,6 +52,11 @@ export class Clavier {
     for (const [code, action] of this.enfoncees) if (action !== null && !estCommune(action)) this.enfoncees.set(code, null)
   }
 
+  /** Les touches enfoncées à cet instant ne demandent plus rien. */
+  oublier(): void {
+    for (const code of this.enfoncees.keys()) this.enfoncees.set(code, null)
+  }
+
   get x(): number {
     return this.somme(0)
   }

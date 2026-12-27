@@ -820,15 +820,13 @@ kbd {
   resize: none;
 }
 
-/* L'accueil : une case de manga, coupée en biais, posée devant le jeu. */
+/* L'accueil : un menu sur une case d'encre coupée en biais, posée devant le jeu. */
 
 #accueil {
   --biais: 92px;
   position: fixed;
-  inset: 0 auto 0 0;
-  width: max(410px, 45vw);
-  background: var(--encre);
-  clip-path: polygon(0 0, 100% 0, calc(100% - var(--biais)) 100%, 0 100%);
+  inset: 0;
+  pointer-events: none;
   transition: transform 260ms cubic-bezier(0.6, 0, 0.9, 0.4), visibility 0s 260ms;
 }
 
@@ -837,20 +835,34 @@ kbd {
   visibility: hidden;
 }
 
+.colonne {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: max(430px, 42vw);
+  background: var(--violet);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--biais)) 100%, 0 100%);
+  pointer-events: auto;
+}
+
+#accueil[data-ecran='commandes'] .colonne {
+  width: max(560px, 60vw);
+}
+
 .planche {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 20px calc(var(--biais) + 18px) 20px max(5vw, env(safe-area-inset-left) + 24px);
+  padding: 4vh calc(var(--biais) + 18px) 10vh max(4.5vw, env(safe-area-inset-left) + 24px);
   overflow: hidden auto;
-  background: var(--papier);
+  background: var(--encre);
+  color: var(--papier);
   clip-path: polygon(0 0, calc(100% - 7px) 0, calc(100% - var(--biais) - 7px) 100%, 0 100%);
 }
 
 #accueil h1 {
-  /* Avec la marge sous la liste, tout est au milieu. Et si l'écran est trop petit, le haut reste visible. */
+  /* Avec la marge sous le menu, tout est au milieu. Et si l'écran est trop petit, le haut reste visible. */
   margin-top: auto;
-  font: clamp(46px, min(6.7vw, 17vh), 116px) / 1 var(--titre);
+  font: clamp(44px, min(6.4vw, 15vh), 112px) / 1 var(--titre);
   letter-spacing: -0.045em;
   white-space: nowrap;
 }
@@ -859,12 +871,12 @@ kbd {
   width: 0.86em;
   margin: 0 0.03em -0.085em 0.05em;
   overflow: visible;
-  fill: var(--encre);
+  fill: var(--papier);
   stroke: none;
 }
 
 #accueil h1 .yeux {
-  fill: var(--papier);
+  fill: var(--encre);
 }
 
 .lieu {
@@ -872,14 +884,9 @@ kbd {
   margin: 0.5em 0 0 -4px;
   padding: 0.16em 0.6em 0.22em;
   background: var(--violet);
-  font: 21px/1.3 var(--titre);
+  color: var(--encre);
+  font: 19px/1.3 var(--titre);
   transform: rotate(-2deg);
-}
-
-.resume {
-  max-width: 25em;
-  margin-top: 16px;
-  font-size: 17px;
 }
 
 .persos {
@@ -917,23 +924,211 @@ kbd {
 }
 
 .depart {
+  margin-top: 5vh;
+}
+
+/* Au menu, il ne reste rien à attendre. */
+#accueil[data-ecran] .depart {
+  display: none;
+}
+
+.menu {
   display: flex;
-  align-items: center;
-  min-height: 66px;
-  margin: 18px 0 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.4vh;
+  margin: 5vh 0 auto;
 }
 
-#jouer {
-  min-height: 60px;
-  padding: 0 40px 3px;
-  border: 3px solid var(--encre);
-  border-radius: 8px;
+/* Chaque ligne du menu : un mot en grand, et derrière celui qu'on tient, un coup de pinceau corail. */
+.menu button {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 0.2em 1.1em 0.3em 0.7em;
+  font: clamp(24px, min(2.6vw, 5.4vh), 42px) / 1.1 var(--titre);
+  white-space: nowrap;
+  transition: translate 0.12s, color 0.12s;
+}
+
+.menu button::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   background: var(--corail);
-  font: 25px/1 var(--titre);
+  content: '';
+  transform: skewX(-14deg) scaleX(0);
+  transform-origin: left;
+  transition: transform 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.3);
 }
 
-#jouer:hover {
-  background: #ff8462;
+.menu button.choisi {
+  color: var(--encre);
+  translate: 14px 0;
+}
+
+.menu button.choisi::before {
+  transform: skewX(-14deg) scaleX(1);
+}
+
+.menu small {
+  font: 600 15px/1 'Space Grotesk Variable', system-ui, sans-serif;
+  opacity: 0.75;
+}
+
+#accueil :focus-visible {
+  outline: none;
+}
+
+#accueil h2 {
+  margin-top: 3vh;
+  font: clamp(22px, 4vh, 30px) / 1.2 var(--titre);
+}
+
+.ecran[data-ecran='persos'] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: auto;
+}
+
+#accueil .persos {
+  flex-direction: column;
+  align-self: stretch;
+  gap: 14px;
+}
+
+#accueil .persos button {
+  padding: 14px 18px 16px;
+  border-color: var(--papier);
+  background: transparent;
+  font-size: clamp(20px, 3.6vh, 28px);
+  text-align: left;
+}
+
+#accueil .persos button::after {
+  display: block;
+  margin-top: 8px;
+  content: attr(data-resume);
+  font: 500 15px/1.35 'Space Grotesk Variable', system-ui, sans-serif;
+  opacity: 0.8;
+}
+
+#accueil .persos button[aria-pressed='true'],
+#accueil .persos button.choisi {
+  background: var(--corail);
+  border-color: var(--corail);
+  color: var(--encre);
+}
+
+#accueil .retour {
+  align-self: flex-start;
+  margin-top: 16px;
+  padding: 6px 14px 8px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+#accueil .retour.choisi {
+  background: var(--papier);
+  color: var(--encre);
+}
+
+/* Les commandes prennent toute la hauteur, et seule la liste défile. */
+#accueil[data-ecran='commandes'] .planche :is(h1, .lieu) {
+  display: none;
+}
+
+.ecran[data-ecran='commandes'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.appareils {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.appareils button {
+  padding: 7px 16px 9px;
+  border: 2px solid var(--papier);
+  border-radius: 6px;
+  font-weight: 700;
+}
+
+.appareils button[aria-pressed='true'] {
+  background: var(--corail);
+  border-color: var(--corail);
+  color: var(--encre);
+}
+
+.defile-aide {
+  flex: 1;
+  min-height: 0;
+  padding-right: 12px;
+  overflow-y: auto;
+  scrollbar-color: var(--violet) transparent;
+  scrollbar-width: thin;
+}
+
+.resume {
+  max-width: 34em;
+  margin-top: 18px;
+  opacity: 0.75;
+}
+
+/* Le perso en jeu, à côté de lui. */
+.fiche {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  right: var(--bord);
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: 320px;
+  text-align: right;
+}
+
+.fiche b {
+  padding: 2px 16px 6px;
+  border: 3px solid var(--encre);
+  background: var(--papier);
+  font: 26px/1.2 var(--titre);
+  transform: skewX(-10deg);
+}
+
+.fiche span {
+  padding: 3px 10px 5px;
+  background: var(--encre);
+  color: var(--papier);
+}
+
+.invites {
+  position: absolute;
+  right: var(--bord);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 18px;
+  padding: 7px 14px 9px;
+  border: 3px solid var(--encre);
+  background: var(--papier);
+  font-weight: 700;
+}
+
+#accueil:not([data-ecran]) :is(.fiche, .invites),
+#accueil[data-ecran='commandes'] .fiche {
+  display: none;
+}
+
+.invites kbd + kbd,
+.commandes kbd + kbd {
+  margin-left: 3px;
 }
 
 #jouer:active {
@@ -945,7 +1140,7 @@ kbd {
   width: min(260px, 100%);
   height: 22px;
   overflow: hidden;
-  border: 3px solid var(--encre);
+  border: 3px solid var(--papier);
   border-radius: 6px;
 }
 
@@ -970,12 +1165,13 @@ kbd {
   padding: 0 14px;
   border: var(--trait) solid var(--encre);
   border-radius: 6px;
+  color: var(--encre);
   background: var(--corail);
   font-weight: 700;
 }
 
 .manette {
-  margin: 0 0 14px;
+  margin: 14px 0 0;
   font-weight: 700;
 }
 
@@ -987,8 +1183,7 @@ kbd {
   display: grid;
   grid-template-columns: max-content 1fr;
   align-items: baseline;
-  gap: 9px 14px;
-  margin-bottom: auto;
+  gap: 9px 18px;
 }
 
 .commandes div {
@@ -999,27 +1194,25 @@ kbd {
   font-weight: 700;
 }
 
-.commandes kbd + kbd {
-  margin-left: 3px;
-}
-
 .commandes dd {
-  color: var(--discret);
+  opacity: 0.8;
 }
 
-/* Les touches de l'appareil dont on se sert : la manette dès qu'on y touche, sinon les doigts sur un téléphone, sinon le clavier. */
-[data-appareil='doigts'],
-[data-appareil='manette'] {
+/* Les commandes de l'appareil choisi. */
+#accueil [data-appareil] {
   display: none;
 }
 
-@media (pointer: coarse) {
-  [data-appareil='clavier'] {
-    display: none;
-  }
+#accueil[data-voir='clavier'] [data-appareil='clavier'],
+#accueil[data-voir='manette'] [data-appareil='manette'],
+#accueil[data-voir='doigts'] [data-appareil='doigts'] {
+  display: grid;
+}
 
-  [data-appareil='doigts'] {
-    display: grid;
+@media (pointer: coarse) {
+  .appareils,
+  .invites {
+    display: none;
   }
 
   .rail {
@@ -1075,30 +1268,19 @@ kbd {
     bottom: auto;
   }
 
-  .resume {
+  .fiche,
+  .lieu {
     display: none;
   }
 
-  .persos {
-    margin-top: 8px;
-  }
-
-  .depart {
-    margin: 8px 0 10px;
+  .menu {
+    margin-top: 2vh;
   }
 
   .commandes {
     row-gap: 4px;
     line-height: 1.3;
   }
-}
-
-.a-la-manette [data-appareil] {
-  display: none;
-}
-
-.a-la-manette [data-appareil='manette'] {
-  display: grid;
 }
 
 /* Écran en hauteur : les panneaux passent en bas, le jeu reste visible au-dessus. */
@@ -1140,11 +1322,20 @@ kbd {
     bottom: auto;
   }
 
-  #accueil {
+  .colonne,
+  #accueil[data-ecran='commandes'] .colonne {
     --biais: 40px;
     inset: auto 0 0;
     width: 100%;
+    max-height: 62%;
+    display: flex;
+    flex-direction: column;
     clip-path: polygon(0 var(--biais), 100% 0, 100% 100%, 0 100%);
+  }
+
+  #accueil[data-ecran='commandes'] .colonne {
+    max-height: 100%;
+    height: 100%;
   }
 
   #accueil.parti {
@@ -1152,20 +1343,22 @@ kbd {
   }
 
   .planche {
-    height: auto;
+    min-height: 0;
     padding: calc(var(--biais) + 16px) 24px max(22px, env(safe-area-inset-bottom));
     clip-path: polygon(0 calc(var(--biais) + 7px), 100% 7px, 100% 100%, 0 100%);
   }
 
-  #accueil h1 {
-    font-size: min(17vw, 104px);
+  .fiche {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #panneau,
   #panneau[inert],
-  #accueil {
+  #accueil,
+  .menu button,
+  .menu button::before {
     transition: none;
   }
 

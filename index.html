@@ -51,21 +51,48 @@
 </aside>
 
 <section id="accueil" aria-label="Accueil">
-  <div class="planche">
-    <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
-    <p class="lieu">Salle d’essai</p>
-    <p class="resume">Fonce sur les obstacles&nbsp;: ton perso franchit, grimpe et s’accroche tout seul. Tout près à gauche, trois mannequins d’encre&nbsp;; plus loin, les toits&nbsp;; à droite, le coin du fouet&nbsp;; derrière toi, l’avenue&nbsp;; tout au fond à gauche, le quartier des combats.</p>
-    <div class="choix"></div>
-    <div class="depart">
-      <div class="chargement" role="progressbar" aria-label="Chargement"></div>
-      <button id="jouer" type="button" hidden>Jouer</button>
-      <p class="panne" role="alert" hidden><span></span> <button type="button">Réessayer</button></p>
+  <div class="colonne">
+    <div class="planche">
+      <h1 aria-label="Inkbox">INKB<svg viewBox="-160 -160 320 320" aria-hidden="true"><circle r="158"/><path d="M-34-140 6-206 44-196 66-262 150-292 94-238 84-178 40-168 52-120Z"/><path class="yeux" d="M14 34Q34-34 128-74 128 44 68 56 34 62 14 34ZM-14 34Q-34-34-128-74-128 44-68 56-34 62-14 34Z"/></svg>X</h1>
+      <p class="lieu">Salle d’essai</p>
+
+      <div class="depart">
+        <div class="chargement" role="progressbar" aria-label="Chargement"></div>
+        <p class="panne" role="alert" hidden><span></span> <button type="button">Réessayer</button></p>
+      </div>
+
+      <nav class="ecran menu" data-ecran="menu" aria-label="Menu principal" hidden>
+        <button id="jouer" type="button" hidden>Jouer</button>
+        <button type="button" data-vers="persos">Personnage <small></small></button>
+        <button type="button" data-vers="commandes">Commandes</button>
+      </nav>
+
+      <div class="ecran" data-ecran="persos" hidden>
+        <h2>Choisis ton perso</h2>
+        <div class="choix"></div>
+        <button type="button" class="retour">Retour</button>
+      </div>
+
+      <div class="ecran" data-ecran="commandes" hidden>
+        <h2>Commandes</h2>
+        <div class="appareils" role="group" aria-label="Avec quoi tu joues">
+          <button type="button" data-voir="manette">Manette</button>
+          <button type="button" data-voir="clavier">Clavier et souris</button>
+        </div>
+        <div class="defile-aide">
+          <dl class="commandes" data-appareil="clavier"></dl>
+          <dl class="commandes" data-appareil="manette"></dl>
+          <dl class="commandes" data-appareil="doigts"></dl>
+          <p class="resume">Fonce sur les obstacles&nbsp;: ton perso franchit, grimpe et s’accroche tout seul. Tout près à gauche, trois mannequins d’encre&nbsp;; plus loin, les toits&nbsp;; à droite, le coin du fouet&nbsp;; derrière toi, l’avenue&nbsp;; tout au fond à gauche, le quartier des combats.</p>
+        </div>
+        <button type="button" class="retour">Retour</button>
+      </div>
+
+      <p class="manette" role="status"></p>
     </div>
-    <p class="manette" role="status"></p>
-    <dl class="commandes" data-appareil="clavier"></dl>
-    <dl class="commandes" data-appareil="manette"></dl>
-    <dl class="commandes" data-appareil="doigts"></dl>
   </div>
+  <div class="fiche" aria-hidden="true"><b></b><span></span></div>
+  <p class="invites" aria-hidden="true"></p>
 </section>
 
 <script type="module" src="./src/principal.ts"></script>

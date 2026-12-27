@@ -30,6 +30,16 @@ function ouvrir(): AudioContext | null {
   try {
     const contexte = new AudioContext({ latencyHint: 'interactive' })
     document.addEventListener('visibilitychange', () => void (document.hidden ? contexte.suspend() : contexte.resume()))
+    // Lancé à la manette, certains navigateurs le laissent muet jusqu'au premier clic ou à la première touche.
+    if (contexte.state !== 'running') {
+      const reveiller = () => {
+        void contexte.resume()
+        removeEventListener('pointerdown', reveiller, true)
+        removeEventListener('keydown', reveiller, true)
+      }
+      addEventListener('pointerdown', reveiller, true)
+      addEventListener('keydown', reveiller, true)
+    }
     return contexte
   } catch {
     return null

@@ -61,6 +61,12 @@ export class Commandes {
     else this.souris.capturer()
   }
 
+  /** Ce qui est enfoncé à cet instant a servi à un menu : le jeu ne le reçoit pas. */
+  oublier(): void {
+    this.clavier.oublier()
+    this.manette.oublier()
+  }
+
   /** Appelée quand le joueur a libéré la souris avec Échap. */
   set quandPerdue(reagir: () => void) {
     this.souris.quandPerdue = reagir
