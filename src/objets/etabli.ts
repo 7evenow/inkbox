@@ -22,9 +22,10 @@ export class Etabli {
 
   constructor(private numero: number) {}
 
-  terminer(): BufferGeometry {
+  /** `voile` : l'air le pâlit comme les voitures. D'habitude, non : il voyage. */
+  terminer(voile = false): BufferGeometry {
     const forme = this.ebauche.terminer()
-    // Il voyage : l'air ne le voile pas, même loin du milieu de la ville.
+    if (voile) return forme
     const loin = forme.getAttribute('loin')
     for (let n = 0; n < loin.count; n++) loin.setZ(n, 0)
     return forme

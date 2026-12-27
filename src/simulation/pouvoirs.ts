@@ -111,6 +111,11 @@ export class Pouvoirs {
     return false
   }
 
+  /** Il a sa façon à lui d'arrêter une voiture lancée : s'accrocher à son toit n'y suffit pas. */
+  get arreteLesVoitures(): boolean {
+    return false
+  }
+
   /** Il joue une scène réglée d'avance : rien ne l'interrompt, et personne n'attaque. */
   get enScene(): boolean {
     return false

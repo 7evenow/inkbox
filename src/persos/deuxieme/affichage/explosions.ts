@@ -102,7 +102,8 @@ export class Explosions {
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
     if (evenement.genre === 'éclipse') camera.secouer(1.4)
-    else if (['canon', 'cratère', 'bouquet'].includes(evenement.genre)) camera.secouer(1.9)
+    else if (['canon', 'cratère', 'bouquet', 'arrête', 'moteur'].includes(evenement.genre)) camera.secouer(1.9)
+    else if (evenement.genre === 'retient') camera.secouer(0.5 * evenement.force)
     else if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
     else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
@@ -219,6 +220,23 @@ export class Explosions {
       case 'canon':
         if (explosion.pied) this.bouquet.tirer(this.paumes.duPied(aGauche ? 1 : -1, OU), SOUFFLE)
         else for (const main of mains) this.bouquet.tirer(this.paumes.trouver(main, OU), SOUFFLE)
+        this.sillage.lancer(TRAINE, 1)
+        break
+      case 'retient':
+        // Entre sa paume et la tôle : de quoi la freiner, jamais de quoi l'arrêter.
+        for (const main of mains) this.deSaMain(main, this.entre(0.75, 1) * explosion.force)
+        break
+      case 'arrête':
+        for (const main of mains) this.bouquet.tirer(this.paumes.trouver(main, OU), SOUFFLE)
+        this.gerbes.jaillir(AU_RAS, OU.set(vue.x, vue.y + 0.15, vue.z), HAUT, 1.5)
+        break
+      case 'moteur':
+        // Tout ressort par le capot.
+        this.paumes.trouver(-1, OU)
+        this.gerbes.jaillir(GRANDE, OU, HAUT, 1.55)
+        this.luire(OU, 16, 1.1, 0.5)
+        this.gerbes.jaillir(AU_RAS, this.paumes.trouver(-1, OU), HAUT, 1.4)
+        this.gerbes.frapper(OU, BAS, 1.9, 30)
         this.sillage.lancer(TRAINE, 1)
         break
       case 'cratère':

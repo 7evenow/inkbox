@@ -71,7 +71,7 @@ export class RueAnimee {
   /** `lui` : le corps du perso. Tout le monde a déjà sa pose. */
   avancer(vue: Vue, lui: Perso, mannequins: Mannequins, oeil: THREE.Vector3, part: number, dt: number): void {
     const { rue } = this
-    this.voitures.placer(rue, oeil, part)
+    this.voitures.placer(rue, oeil, part, dt)
     this.passants.avancer(rue, vue, oeil, part, dt)
     this.incidents.placer(rue, vue, { lui, voyou: (n) => mannequins.corpsDe(n), passant: (passant) => this.passants.corpsDe(rue.passants.tous, passant) }, dt)
     this.mats.placer(rue, oeil, dt)

@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import { angleCourt } from '../../commun/maths'
+import { angleCourt, Ressort } from '../../commun/maths'
 import { type Modele, MODELES as MESURES, NOMS } from '../../simulation/rue/modeles'
 import type { Rue } from '../../simulation/rue/rue'
 import type { Voiture } from '../../simulation/rue/voitures'
 import type { Matiere } from '../../ville/elements'
 import type { Formes } from '../../voitures/atelier'
 import { batir, MODELES, peindre } from '../../voitures/garage'
+import { type MoteurOuvert, ouvrirLeMoteur } from '../../voitures/moteur'
 import { Ebauche } from '../decor'
 import type { Loge } from '../loge'
 import type { Phare } from '../nuit'
@@ -14,6 +15,11 @@ import type { Phare } from '../nuit'
 const NUMERO = 30_000
 /** Au-delà de cette distance de la caméra, son ombre ne se voit plus assez pour la calculer. En mètres. */
 const OMBRE = 26
+/** Son nez plonge, ou se cabre, autour d'un essieu : il est à cette distance de son milieu, en mètres. */
+const DE_L_ESSIEU = 1.35
+/** Un capot crevé se lève de tant, en radians, à cette vivacité, et se referme à celle-là. */
+const [LEVE, SAUTE, SE_REFERME] = [1.05, 26, 7]
+const NUMERO_DU_MOTEUR = 29_900
 
 /** Une voiture à sa place : son image, son trait, son ombre, et ses feux qui s'allument. */
 interface Dessin {
@@ -29,6 +35,12 @@ export class Voitures {
   private readonly formes: Record<Modele, Formes>
   /** Celles qu'on a déjà croisées, par modèle et par couleur. */
   private readonly peintes = new Map<string, Pick<Formes, 'entiere' | 'stops'>>()
+  /** Le moteur de celle dont le capot a sauté : son trou, son capot, et de combien il est levé, en radians. */
+  private readonly trou: readonly THREE.Mesh<THREE.BufferGeometry>[]
+  private readonly capot: readonly THREE.Mesh<THREE.BufferGeometry>[]
+  private moteur: MoteurOuvert | null = null
+  private crevee: Voiture | null = null
+  private readonly leve = new Ressort()
   /** Leurs phares éclairent la rue. */
   readonly phares: Phare[]
 
@@ -40,10 +52,13 @@ export class Voitures {
       for (const objet of [...dessin.objets, ...dessin.stops]) objet.frustumCulled = true
       return dessin
     })
+    this.trou = loge.porter(null)
+    this.capot = loge.porter(null)
     this.phares = Array.from({ length: nombre }, () => ({ x: 0, y: 0, z: 0, cap: 0, allume: false }))
   }
 
-  placer({ voitures: { toutes } }: Rue, oeil: THREE.Vector3, part: number): void {
+  placer({ voitures: { toutes } }: Rue, oeil: THREE.Vector3, part: number, dt: number): void {
+    this.suivreLeCapot(toutes, dt)
     toutes.forEach((voiture, n) => {
       const dessin = this.dessins[n]!
       const ici = voiture.attente <= 0
@@ -52,18 +67,49 @@ export class Voitures {
       phare.allume = ici
       if (!ici) return
       this.garnir(dessin, voiture)
-      const { avant, enfonce, freine } = voiture
+      const { avant, enfonce, freine, plonge } = voiture
       const [x, z, cap] = [avant.x + (voiture.x - avant.x) * part, avant.z + (voiture.z - avant.z) * part, avant.cap + angleCourt(voiture.cap - avant.cap) * part]
       for (const objet of [...dessin.objets, ...dessin.stops]) {
-        objet.position.set(x, Math.max(-0.12, enfonce), z)
-        objet.rotation.set(-enfonce * 0.12, cap, 0, 'YXZ')
+        objet.position.set(x, Math.max(-0.12, enfonce) + Math.sin(Math.abs(plonge)) * DE_L_ESSIEU, z)
+        objet.rotation.set(plonge - enfonce * 0.12, cap, 0, 'YXZ')
         objet.updateMatrixWorld()
       }
+      if (voiture === this.crevee) this.ouvrir(dessin.objets[0]!)
       dessin.objets[2]!.visible = Math.hypot(x - oeil.x, z - oeil.z) < OMBRE
       dessin.stops.forEach((objet, passe) => (objet.visible = freine && passe < 2))
       const devant = MESURES[voiture.modele].long / 2 + 0.25
       Object.assign(phare, { x: x + Math.sin(cap) * devant, y: 0.72, z: z + Math.cos(cap) * devant, cap })
     })
+  }
+
+  /** Un capot saute d'un coup, retombe un peu et se balance. Quand son propriétaire la reprend, il le referme. */
+  private suivreLeCapot(toutes: readonly Voiture[], dt: number): void {
+    const crevee = toutes.find(({ ouvert, attente }) => ouvert && attente <= 0)
+    if (crevee && crevee !== this.crevee) {
+      this.crevee = crevee
+      this.leve.poser(0)
+      const { peintures } = MODELES[crevee.modele]
+      this.moteur = ouvrirLeMoteur(crevee.modele, peintures[Math.floor(crevee.couleur * peintures.length)]!, NUMERO_DU_MOTEUR)
+      for (const objet of this.trou) objet.geometry = this.moteur.trou
+      for (const objet of this.capot) objet.geometry = this.moteur.capot
+    }
+    this.leve.avancer(crevee ? LEVE : 0, crevee ? SAUTE : SE_REFERME, dt)
+    if (!crevee && (this.leve.valeur < 0.03 || (this.crevee && this.crevee.attente > 0))) this.crevee = null
+    for (const objet of [...this.trou, ...this.capot]) objet.visible = this.crevee !== null
+  }
+
+  private ouvrir({ position, quaternion }: THREE.Object3D): void {
+    const { y, z } = this.moteur!.charniere
+    for (const objet of this.trou) {
+      objet.position.copy(position)
+      objet.quaternion.copy(quaternion)
+      objet.updateMatrixWorld()
+    }
+    for (const objet of this.capot) {
+      objet.position.set(0, y, z).applyQuaternion(quaternion).add(position)
+      objet.quaternion.copy(quaternion).multiply(TOUR.setFromAxisAngle(COTE, -this.leve.valeur))
+      objet.updateMatrixWorld()
+    }
   }
 
   /** Une autre voiture entre : elle change de couleur et de forme, dans le noir. */
@@ -157,3 +203,6 @@ export function carrosser(dessiner: (atelier: Atelier) => void, premier: number)
   })
   return ebauche.terminer()
 }
+
+const TOUR = new THREE.Quaternion()
+const COTE = new THREE.Vector3(1, 0, 0)

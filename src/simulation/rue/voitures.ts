@@ -48,6 +48,8 @@ const RELAIS = 2
 const PATIENCE = 1.3
 /** Il retombe dessus : elle s'enfonce, et rebondit. */
 const [RAIDEUR, AMORTI] = [170, 9]
+/** Autant pour son nez, qui plonge ou se cabre plus mollement. */
+const [RESSORT, SE_CALME] = [75, 6.5]
 
 interface Point {
   x: number
@@ -105,12 +107,27 @@ export interface Voiture {
   enfonce: number
   rebond: number
   bloquee: number
+  /** De combien son nez plonge, en radians, et à quelle vitesse. Négatif : il se cabre. */
+  plonge: number
+  bascule: number
+  /** Son capot a sauté. */
+  ouvert: boolean
   /** Elle s'enfuit : elle grille les feux et double tout le monde, jusqu'à ce qu'on l'arrête. */
-  fuite: { arretee: boolean; bloquee: number; reste: number } | null
+  fuite: Fuite | null
   /** De combien elle s'écarte de sa voie, vers l'autre, et de combien elle dérape. En mètres et en radians. */
   decale: number
   travers: number
   solides: [Solide, Solide]
+}
+
+/** `reste` : le temps avant que son vrai propriétaire la reprenne. `fonce` : quelqu'un l'attend de face, et elle ne l'évitera pas. `frein` : ce qu'elle perd une fois arrêtée, en m/s². `derape` : à quel point elle finit en travers, de 0 à 1. */
+export interface Fuite {
+  arretee: boolean
+  bloquee: number
+  reste: number
+  fonce: boolean
+  frein: number
+  derape: number
 }
 
 /** Quelqu'un sur sa route. `ecart` : elle passe plus près que d'habitude de celui qui la laisse passer. */
@@ -134,7 +151,7 @@ export class Voitures {
       const trajet = this.trajets[n % this.trajets.length]!
       const depart = trajet.points[0]!
       const modele = NOMS[n % NOMS.length]!
-      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, suite: null, place: 0, attente: 0.01 + n * 0.05, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, bloquee: 0, fuite: null, decale: 0, travers: 0, solides: mouler(modele) }
+      return { ...depart, avant: { ...depart }, vitesse: 0, trajet, suite: null, place: 0, attente: 0.01 + n * 0.05, engagee: false, patiente: 0, modele, couleur: 0, freine: false, enfonce: 0, rebond: 0, plonge: 0, bascule: 0, ouvert: false, bloquee: 0, fuite: null, decale: 0, travers: 0, solides: mouler(modele) }
     })
   }
 
@@ -196,7 +213,7 @@ export class Voitures {
     })
     const voiture = possibles[Math.floor(this.tirage() * possibles.length)]
     if (!voiture) return null
-    Object.assign(voiture, { fuite: { arretee: false, bloquee: 0, reste: Infinity }, modele, solides: mouler(modele), suite: this.issue(voiture.trajet) })
+    Object.assign(voiture, { fuite: { arretee: false, bloquee: 0, reste: Infinity, fonce: false, frein: PILE, derape: 1 }, modele, solides: mouler(modele), suite: this.issue(voiture.trajet) })
     this.poser(voiture)
     return voiture
   }
@@ -205,11 +222,11 @@ export class Voitures {
   private filer(voiture: Voiture, corps: Corps, gens: readonly Gene[], dt: number): void {
     const { trajet } = voiture
     const fuite = voiture.fuite!
-    const eux = [...gens, ...(corps.y > -1 && corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : []), ...this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0).flatMap(long)]
+    const eux = [...gens, ...(!fuite.fonce && corps.y > -1 && corps.y < MODELES[voiture.modele].capot - 0.1 ? [corps] : []), ...this.toutes.filter((autre) => autre !== voiture && autre.attente <= 0).flatMap(long)]
     const ecartee = 2 * trajet.voie
     const [ici, aCote] = [this.place(voiture, eux, 0, REGARD * 1.6, 4), this.place(voiture, eux, ecartee, VOIE_LIBRE + 4, 4)]
     const double = voiture.decale > ecartee / 2 ? aCote > 12 && ici < DOUBLE + 6 : ici < DOUBLE && aCote > VOIE_LIBRE
-    const but = fuite.arretee ? voiture.decale : double ? ecartee : 0
+    const but = fuite.arretee || fuite.fonce ? voiture.decale : double ? ecartee : 0
     const pas = DEPORTE * voiture.vitesse * dt
     const bouge = borner(but - voiture.decale, -pas, pas)
     voiture.decale += bouge
@@ -221,7 +238,7 @@ export class Voitures {
     const vite = tourne ? VIRE : loin < 16 ? TALONNEE : loin < 45 ? SUIVIE : SEUL
     const voulue = fuite.arretee ? 0 : Math.min(vite, Math.sqrt(Math.max(0, 2 * PILE * 0.8 * (libre - ECART))))
     voiture.freine = voulue < voiture.vitesse - 0.3 || voiture.vitesse < 0.1
-    voiture.vitesse += borner(voulue - voiture.vitesse, -PILE * dt, ELAN * dt)
+    voiture.vitesse += borner(voulue - voiture.vitesse, -(fuite.arretee ? fuite.frein : PILE) * dt, ELAN * dt)
     fuite.bloquee = voiture.vitesse < 0.5 ? fuite.bloquee + dt : 0
     voiture.engagee = trajet.feux && voiture.place > trajet.arret - 14 && voiture.place < trajet.libre
 
@@ -232,7 +249,7 @@ export class Voitures {
     const tour = angleCourt(voiture.cap - voiture.travers - avant) / dt
     // Pas la place de déraper : elle passerait dans une autre.
     const serre = this.toutes.reduce((pres, autre) => (autre === voiture || autre.attente > 0 ? pres : Math.min(pres, Math.hypot(autre.x - voiture.x, autre.z - voiture.z))), Infinity)
-    const voulu = palier(DERAPE[0], DERAPE[1], serre) * (fuite.arretee ? EN_TRAVERS : borner(tour * 0.24, -0.42, 0.42) + (bouge / (pas || 1)) * 0.2)
+    const voulu = palier(DERAPE[0], DERAPE[1], serre) * (fuite.arretee ? EN_TRAVERS * fuite.derape : borner(tour * 0.24, -0.42, 0.42) + (bouge / (pas || 1)) * 0.2)
     voiture.travers += (voulu - voiture.travers) * (1 - Math.exp(-(fuite.arretee ? 3.4 * Math.min(1, voiture.vitesse / 3) : 7) * dt))
     if (surElle) emporter(corps, voiture)
     this.osciller(voiture, dt)
@@ -243,6 +260,7 @@ export class Voitures {
   /** Elle redevient une voiture comme les autres. Le croisement n'est encore à elle que si elle est dedans. */
   rendre(voiture: Voiture): void {
     voiture.fuite = null
+    voiture.ouvert = false
     voiture.engagee &&= voiture.place > voiture.trajet.arret
   }
 
@@ -278,6 +296,8 @@ export class Voitures {
   private osciller(voiture: Voiture, dt: number): void {
     voiture.rebond += (-RAIDEUR * voiture.enfonce - AMORTI * voiture.rebond) * dt
     voiture.enfonce += voiture.rebond * dt
+    voiture.bascule += (-RESSORT * voiture.plonge - SE_CALME * voiture.bascule) * dt
+    voiture.plonge += voiture.bascule * dt
   }
 
   /** Partie trop loin de lui, elle revient ailleurs, là où il ne la voit pas arriver : au coin d'une rue, ou sous un porche. */
@@ -296,7 +316,7 @@ export class Voitures {
       if (loin < HORS_DE_VUE && !trajet.duNoir && !cache(this.terrain, corps, depart)) continue
       if (this.toutes.some((autre) => autre !== voiture && autre.attente <= 0 && Math.hypot(autre.x - depart.x, autre.z - depart.z) < 13)) continue
       const modele = choisirUnModele(this.tirage())
-      Object.assign(voiture, depart, { trajet, suite: this.choisir(trajet), place, attente: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, fuite: null, decale: 0, travers: 0, couleur: this.tirage(), modele, solides: mouler(modele) })
+      Object.assign(voiture, depart, { trajet, suite: this.choisir(trajet), place, attente: 0, engagee: false, patiente: 0, vitesse: CROISIERE * 0.8, bloquee: 0, fuite: null, decale: 0, travers: 0, plonge: 0, bascule: 0, ouvert: false, couleur: this.tirage(), modele, solides: mouler(modele) })
       voiture.avant = { ...depart }
       this.poser(voiture)
       return

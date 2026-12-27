@@ -12,6 +12,9 @@ const ESQUIVER = 'Glisser, ou lâcher prise. En combat : une explosion la jette 
 const FINIR = 'Quand la mèche est au bout : un coup de grâce, des poings ou des pieds selon ton dernier coup. Frapper, contrer et esquiver au dernier moment la font brûler'
 const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et le rattrape même au vol. Un coup demandé en route part en arrivant'
 
+const DE_FACE = 'Mets-toi sur sa route : ses deux paumes la freinent, et la dernière explosion l’arrête net. L’appui compte un peu en avance, et elle se place toute seule devant'
+const LE_MOTEUR = 'Regarde la voiture : elle saute sur le capot et fait exploser le moteur. Depuis le toit aussi, ou avec un coup'
+
 const ECLIPSE = 'Le temps ralentit et ses mains se chargent : plus tu gardes, plus elle ira loin. Lâché, elle disparaît, et la voilà plus loin, tout droit là où tu regardes, par-dessus les toits s’il le faut. Au sol comme en l’air. Vide la réserve de vol'
 
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
@@ -30,6 +33,8 @@ export const TOUCHES: readonly Touche[] = [
     aide: { clavier: ['[E]', SE_PROPULSER], manette: ['[RB][R1]', SE_PROPULSER] },
   },
   { aide: { clavier: ['[E] vers quelqu’un', SUR_QUELQU_UN], manette: ['[RB][R1] vers quelqu’un', SUR_QUELQU_UN] } },
+  { aide: { clavier: ['[E] vers une voiture volée', LE_MOTEUR], manette: ['[RB][R1] vers une voiture volée', LE_MOTEUR] } },
+  { aide: { clavier: ['[X] devant une voiture volée', DE_FACE], manette: ['[LB][L1] devant une voiture volée', DE_FACE] } },
   {
     action: 'charge',
     clavier: ['ShiftLeft', 'ShiftRight'],

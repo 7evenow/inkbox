@@ -7,6 +7,7 @@ import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
 import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
 import type { Scene } from '../simulation/combat/scene'
+import type { Prise } from '../simulation/voiture'
 import { type Eclipse, S_CLAQUE } from '../simulation/eclipse'
 import type { Jeu } from '../simulation/jeu'
 
@@ -88,6 +89,8 @@ export class VueDuDeuxieme extends Vue {
   sonnee: number | null = null
   /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
   esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
+  /** Elle arrête une voiture : laquelle, quel geste, et où il en est, de 0 à 1. */
+  prise: { readonly geste: string; readonly place: number; readonly voiture: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle se couvre : où en est son pas, de 0 à 1, à quel point elle avance, et le coup qu'elle arrête, de 0 à 1, ou null. Et de quel côté il vient. Null : elle ne se couvre pas. */
   garde: { readonly pas: number; readonly avance: number; readonly choc: number | null; readonly aGauche: boolean } | null = null
   /** Elle se bat, ou vient de le faire : à l'arrêt, elle garde les poings levés. */
@@ -114,6 +117,7 @@ export class VueDuDeuxieme extends Vue {
     this.portee = pouvoirs.portee
     const { eclipse } = pouvoirs.speciaux
     this.eclipse = eclipse && { phase: eclipse.phase, place: placeDuGeste(eclipse), charge: eclipse.charge }
+    this.prise = pouvoirs.prise && saPrise(pouvoirs.prise)
     const { combat, bond } = pouvoirs
     const { jauge: { scene } } = combat
     this.scene = scene && aVoir(scene)
@@ -131,4 +135,14 @@ export class VueDuDeuxieme extends Vue {
     const { chute } = jeu.reglages.saut
     this.retombeDans = sol ? (this.vy + Math.sqrt(this.vy ** 2 + 2 * chute * Math.max(0, this.y - sol.hauteur))) / chute : Infinity
   }
+}
+
+/** De quelle part à quelle part de son geste va chaque moment : comme dans `voitures.py`. */
+const MOMENTS: Readonly<Record<Prise['phase'], readonly [de: number, a: number]>> = { attend: [0, 0.18], pousse: [0.18, 0.62], arrête: [0.62, 1], vole: [0, 0.24], accroche: [0.24, 0.42], saute: [0.42, 0.82], reçoit: [0.82, 1] }
+
+function saPrise({ comment, phase, temps, duree, part: avant, vite, voiture }: Prise): NonNullable<VueDuDeuxieme['prise']> {
+  const [de, a] = MOMENTS[phase]
+  // Elle s'enfonce à mesure que la voiture ralentit.
+  const part = phase === 'pousse' ? 1 - voiture.vitesse / Math.max(1, vite) : phase === 'attend' ? avant : temps / duree
+  return { geste: comment === 'face' ? 'Arrete une voiture' : 'Creve le moteur', place: de + (a - de) * Math.min(1, Math.max(0, part)), voiture }
 }

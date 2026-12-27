@@ -33,6 +33,8 @@ const [DE_BIAIS, UN_PEU, Y_PASSE, Y_RESTE] = [0.8, 0.5, 8, 0.4]
 
 /** Elle refait la route d'une éclipse sans prendre aucun retard dessus : à cette vivacité. */
 const [SUR_SA_ROUTE, TOUT_CONTRE] = [200, 6]
+/** Contre une voiture, l'image s'approche de tant, en mètres. */
+const DE_PRES = 1.3
 
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc', 'éclipse']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
@@ -98,6 +100,10 @@ export class ConsignesDuDeuxieme extends Consignes {
       this.recule = 0
       this.reculeVite = S_ECARTE
     }
+    if (vue.prise) {
+      this.recule = -DE_PRES
+      this.reculeVite = Y_VA_VITE
+    }
     if (sArme) {
       this.recule = -S_APPROCHE
       this.reculeVite = Y_VA_VITE
@@ -124,9 +130,9 @@ export class ConsignesDuDeuxieme extends Consignes {
   }
 
   /** Elle choisit son côté au début, et le garde. Le joueur peut toujours tourner autour. Une esquive de côté se voit déjà : l'image ne bouge pas. */
-  private passerDeCote({ coup, esquive, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
-    const lui = coup?.geste.contre && !coup.touche ? coup.lui : esquive && !esquive.geste.deCote ? esquive.lui : null
-    if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, esquive && !esquive.parfaite && esquive.demiTour === null ? UN_PEU : DE_BIAIS)
+  private passerDeCote({ coup, esquive, prise, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
+    const lui = coup?.geste.contre && !coup.touche ? coup.lui : esquive && !esquive.geste.deCote ? esquive.lui : prise ? prise.voiture : null
+    if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, prise || esquive && !esquive.parfaite && esquive.demiTour === null ? UN_PEU : DE_BIAIS)
     this.aCote = lui ? Y_RESTE : Math.max(0, this.aCote - dt)
     this.deCote = this.aCote > 0 ? this.biais : 0
     this.vaDeCote = this.aCote > 0 ? Y_PASSE : VIVACITES.revient

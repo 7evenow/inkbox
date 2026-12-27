@@ -63,6 +63,13 @@ export class BruitsDuDeuxieme extends Bruits {
       case 'canon':
         this.grande(1.6)
         return this.tonner()
+      case 'retient':
+        return this.grande(0.35 + 0.35 * force)
+      case 'arrête':
+      case 'moteur':
+        this.grande(1.6)
+        this.cogner(1)
+        return this.tonner()
       case 'cratère':
         this.grande(1.7)
         this.retomber()

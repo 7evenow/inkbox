@@ -17,6 +17,8 @@ const [ATTIRE, HAUT, VERS_ELLE, AGRIPPE] = [3.3, 4.5, 6, 11]
 const [SEMEE, AVANCE, PERDUE] = [75, 45, 175]
 /** Prise dans les autres voitures aussi longtemps, ils l'abandonnent. En secondes. */
 const COINCEE = 3
+/** Elle est arrêtée : ils mettent ce temps-là à ouvrir les portières, en secondes. */
+const SONNES = 0.55
 /** Une fois l'affaire finie, son vrai propriétaire la reprend. En secondes. */
 const REPRISE = 9
 /** Ils sont trois dedans : ils sortent là, de côté et vers l'avant. En mètres. */
@@ -57,6 +59,20 @@ export class Poursuite implements Incident {
     this.voiture = null
   }
 
+  /** Elle roule encore : on peut l'arrêter. */
+  get lancee(): Voiture | null {
+    return this.voiture?.fuite && !this.voiture.fuite.arretee && !this.sortis ? this.voiture : null
+  }
+
+  /** Quelqu'un l'arrête à sa façon. `frein` : ce qu'elle perd, en m/s². `derape` : à quel point elle finit en travers, de 0 à 1. */
+  arreter(jeu: Jeu, frein: number, derape: number): void {
+    const { lancee } = this
+    if (!lancee) return
+    Object.assign(lancee.fuite!, { arretee: true, frein, derape })
+    this.crisse = 0
+    this.crisser(jeu)
+  }
+
   commencer(jeu: Jeu): boolean {
     if (equipe(jeu, 'braquage').some((lui) => !lui.fini)) return false
     this.voiture = this.voitures.prendreLaFuite(jeu.corps, PRES, LOIN, VOLEES[Math.floor(this.tirage() * VOLEES.length)]!)
@@ -80,7 +96,7 @@ export class Poursuite implements Incident {
       return false
     }
     if (fuite.arretee) {
-      if (voiture.vitesse < 0.05) this.sortir(jeu)
+      if (voiture.vitesse < 0.05 && fuite.bloquee > SONNES) this.sortir(jeu)
       return true
     }
     const loin = ecart(corps, voiture)
@@ -91,17 +107,13 @@ export class Poursuite implements Incident {
     if (Math.abs(voiture.travers) > 0.2) this.crisser(jeu)
     const dessus = this.voitures.porte(voiture, corps)
     this.accrocher(corps, dessus, dt)
-    if (dessus) {
+    if (dessus && !jeu.pouvoirs.arreteLesVoitures) {
       const avant = this.tenue
       this.tenue += (dt + (jeu.vientDeSeRecevoir && jeu.choc > CHOC ? LOURD : 0)) / TIENT
       // Elle tressaute sous lui, de plus en plus.
       if (Math.floor(avant * 5) < Math.floor(this.tenue * 5)) voiture.rebond -= 0.8 + this.tenue
     }
-    if (this.tenue >= 1 || fuite.bloquee > COINCEE) {
-      fuite.arretee = true
-      this.crisse = 0
-      this.crisser(jeu)
-    }
+    if (this.tenue >= 1 || fuite.bloquee > COINCEE) this.arreter(jeu, fuite.frein, 1)
     return true
   }
 

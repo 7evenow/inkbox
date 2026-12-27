@@ -24,6 +24,7 @@ import { eclipse } from './eclipse'
 import { arc, rebond } from './rebond'
 import { Speciaux } from './speciaux'
 import { sautLache, superSaut } from './super-saut'
+import { arretDeFace, arretDuMoteur, chercherUnMoteur, demanderLArret, type Prise } from './voiture'
 import { veutVoler, vol } from './vol'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -60,7 +61,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -69,6 +70,9 @@ export class Deuxieme extends Pouvoirs {
   /** Son corps à corps. Et son bond vers quelqu'un : null, elle n'y est pas. */
   readonly combat = new Combat()
   bond: Bond | null = null
+  /** La voiture qu'elle arrête : null, aucune. Et le temps qu'un appui sur L1 compte encore pour ça, en secondes. */
+  prise: Prise | null = null
+  arretDemande = 0
   /** Ce que L1 ajoute à R2. */
   readonly speciaux = new Speciaux()
   /** Ses touches encore enfoncées. */
@@ -155,6 +159,7 @@ export class Deuxieme extends Pouvoirs {
         return true
       // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
       case 'contre':
+        demanderLArret(jeu)
         this.combat.demanderLaGarde(jeu)
         if (this.combat.seCouvre && this.speciaux.surL1(jeu)) this.combat.seCouvre = false
         return true
@@ -197,7 +202,7 @@ export class Deuxieme extends Pouvoirs {
   private demander(jeu: Jeu): void {
     this.propulsionDemandee = PATIENCE
     const reste = (1 - this.recharge) * this.reglages.propulsion.attente
-    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
+    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null && chercherUnMoteur(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
     else this.propulsionDemandee += reste
   }
 
@@ -302,7 +307,8 @@ export class Deuxieme extends Pouvoirs {
     this.derape = this.volNeuf = this.portee = false
     this.detour = null
     this.mains = 0
-    this.bond = null
+    this.bond = this.prise = null
+    this.arretDemande = 0
     this.combat.oublier()
     this.neRienCharger()
   }
@@ -310,6 +316,7 @@ export class Deuxieme extends Pouvoirs {
   override avancer(jeu: Jeu, dt: number): void {
     const { corps, ordres, reglages: { saut } } = jeu
     this.propulsionDemandee -= dt
+    this.arretDemande -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
     this.combat.avancer(dt)
@@ -355,6 +362,10 @@ export class Deuxieme extends Pouvoirs {
 
   override get cible(): Mannequin | null {
     return this.combat.jauge.scene?.lui ?? this.combat.frappe?.cible ?? this.bond?.cible ?? null
+  }
+
+  override get arreteLesVoitures(): boolean {
+    return true
   }
 
   override get enScene(): boolean {

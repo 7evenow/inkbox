@@ -16,6 +16,23 @@ export const NOMS = Object.keys(MODELES) as Modele[]
 /** Aucune ne dépasse cette longueur ni cette largeur : la route est tracée pour elles. */
 export const GABARIT = { long: 4.6, large: 1.9 }
 
+/** Le dessus du capot de celles qu'on peut voler, d'un bout à l'autre : la distance à leur milieu, et la hauteur. En mètres. */
+const CAPOTS: Partial<Record<Modele, readonly (readonly [z: number, haut: number])[]>> = {
+  berline: [[0.8, 0.945], [2.2, 0.85]],
+  sportive: [[0.55, 0.9], [1.1, 0.755], [1.6, 0.665], [1.95, 0.6]],
+  r34: [[0.7, 0.955], [1.4, 0.915], [1.9, 0.84], [2.15, 0.76]],
+  supra: [[0.6, 0.93], [1.2, 0.855], [1.7, 0.745], [2.05, 0.61]],
+}
+
+/** La hauteur de son capot, à cette distance de son milieu. */
+export function hautDuCapot(modele: Modele, z: number): number {
+  const ligne = CAPOTS[modele]
+  if (!ligne) return MODELES[modele].capot
+  const n = Math.max(1, ligne.findIndex(([la]) => la >= z) === -1 ? ligne.length - 1 : ligne.findIndex(([la]) => la >= z))
+  const [[z1, h1], [z2, h2]] = [ligne[n - 1]!, ligne[n]!]
+  return h1 + (h2 - h1) * Math.min(1, Math.max(0, (z - z1) / (z2 - z1)))
+}
+
 const TOTAL = NOMS.reduce((somme, nom) => somme + MODELES[nom].rarete, 0)
 
 /** `part` : un tirage de 0 à 1. */
