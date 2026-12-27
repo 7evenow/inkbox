@@ -4,6 +4,15 @@ import type { Mouvement } from './mouvements/contrat'
 import { MOUVEMENTS_COMMUNS } from './mouvements/table'
 import { MONTEE_MAX } from './trajet'
 
+/** Une touche qui ferait quelque chose à cet endroit : son bouton de manette, sa lettre au clavier. */
+export interface AFaire {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly manette: number
+  readonly clavier: string
+}
+
 /** Perte de vitesse au-delà de la vitesse maximale, en m/s² : seul un pouvoir peut l'y emmener. */
 const REVIENT_A_LA_SIENNE = 14
 
@@ -23,6 +32,11 @@ export class Pouvoirs {
   /** Une de ses touches vient d'être pressée. Faux si elle n'est pas à lui, ou s'il n'en fait rien. */
   presser(_jeu: Jeu, _action: string): boolean {
     return false
+  }
+
+  /** Ce qu'une seule touche peut faire ici et maintenant, et où le montrer. Null : rien. */
+  aPresser(_jeu: Jeu): AFaire | null {
+    return null
   }
 
   /** Une de ses touches est enfoncée, ou ne l'est plus. Appelé à chaque image. */

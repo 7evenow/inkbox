@@ -23,6 +23,8 @@ const CRANS = [[7, 0, 1], [3, 4, 5], [5, 6, 7], [1, 2, 3]] as const
 export class Branchee {
   etat: Etat = 'aucune'
   private numero = -1
+  /** Celle qu’il tient est une manette de PlayStation. */
+  playstation = false
 
   lire(): Lue | undefined {
     let toutes: Gamepad[]
@@ -41,6 +43,7 @@ export class Branchee {
     // Deux qui bougent ensemble sont la même, vue deux fois : il garde la sienne.
     const choisie = actuelle && tenue(actuelle.lue) ? actuelle : (lisibles.find(({ lue }) => tenue(lue)) ?? actuelle ?? lisibles[0])
     this.numero = choisie?.numero ?? -1
+    this.playstation = PLAYSTATION.test(toutes.find(({ index }) => index === this.numero)?.id ?? '')
     return choisie?.lue
   }
 }

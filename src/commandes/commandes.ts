@@ -17,6 +17,8 @@ export interface Demande {
   tangage: number
   /** Les actions dont la touche est enfoncée. */
   gardees: ReadonlySet<string>
+  /** De quoi il se sert. */
+  enMain?: EnMain
 }
 
 export interface ElementsDeJeu {
@@ -28,18 +30,28 @@ export interface ElementsDeJeu {
   manche: HTMLElement
 }
 
+/** De quoi il se sert, pour lui montrer la bonne touche. */
+export type EnMain = 'clavier' | 'playstation' | 'xbox' | 'doigts'
+
 /** Réunit clavier, souris, doigts et manette en une seule demande : le jeu ne sait pas laquelle a servi. */
 export class Commandes {
   private readonly souris: Souris
   private readonly clavier: Clavier
   private readonly doigts: Doigts
   private readonly manette: Manette
+  private manetteEnMain = false
+  private doigtsEnMain = false
 
   constructor(elements: ElementsDeJeu, agir: Agir) {
     this.clavier = new Clavier(agir)
     this.souris = new Souris(elements.scene, agir)
     this.doigts = new Doigts(elements, agir)
     this.manette = new Manette(agir)
+    addEventListener('keydown', () => (this.manetteEnMain = this.doigtsEnMain = false))
+    addEventListener('pointerdown', ({ pointerType }) => {
+      this.doigtsEnMain = pointerType !== 'mouse'
+      this.manetteEnMain = false
+    })
   }
 
   /**
@@ -72,15 +84,23 @@ export class Commandes {
     this.souris.quandPerdue = reagir
   }
 
+  get enMain(): EnMain {
+    if (this.manetteEnMain) return this.manette.playstation ? 'playstation' : 'xbox'
+    return this.doigtsEnMain ? 'doigts' : 'clavier'
+  }
+
   /** À appeler une fois par image. `sensibilite` multiplie la vitesse du regard. */
   lire(dt: number, sensibilite: number): Demande {
     const sources = [this.clavier, this.doigts, this.manette.lire(dt)]
     const regards = [this.souris.relever(dt), this.doigts.relever(), this.manette.regard]
+    if (this.manette.utilisee) this.manetteEnMain = true
+    else if (regards[0]!.lacet !== 0 || regards[0]!.tangage !== 0) this.manetteEnMain = false
     return {
       x: sources.reduce((somme, source) => somme + source.x, 0),
       y: sources.reduce((somme, source) => somme + source.y, 0),
       lacet: regards.reduce((somme, regard) => somme + regard.lacet, 0) * sensibilite,
       tangage: regards.reduce((somme, regard) => somme + regard.tangage, 0) * sensibilite,
+      enMain: this.enMain,
       gardees: new Set([...sources, this.souris].flatMap(({ gardees }) => [...gardees])),
     }
   }

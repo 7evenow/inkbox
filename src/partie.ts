@@ -11,6 +11,7 @@ import { Incarnation } from './incarnation'
 import { Annonce } from './interface/annonce'
 import { Carte } from './interface/carte'
 import { Repere } from './interface/repere'
+import { ToucheAFaire } from './interface/touche'
 import { BarreDeVie } from './interface/barre-de-vie'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
@@ -48,6 +49,7 @@ export class Partie {
   private readonly barreDeVie: BarreDeVie
   private readonly annonce: Annonce
   private readonly repere: Repere
+  private readonly aPresser: ToucheAFaire
   /** Le plan du quartier, à ouvrir. Null dans une ville qui n'a pas de rues. */
   readonly carte: Carte | null
   private enJeu: Incarnation
@@ -75,6 +77,7 @@ export class Partie {
     this.barreDeVie = new BarreDeVie(page)
     this.annonce = new Annonce(page)
     this.repere = new Repere(page)
+    this.aPresser = new ToucheAFaire(page)
     this.carte = this.jeu.rue && new Carte(page, this.jeu.rue)
     this.enJeu = new Incarnation(perso, this)
   }
@@ -150,6 +153,7 @@ export class Partie {
     hud?.montrer(dt)
     this.barreDeVie.montrer(jeu.vie, dt)
     this.repere.montrer(jeu.rue?.eveillee ? (jeu.rue.hasards.enCours?.repere ?? null) : null, camera.oeil, vue)
+    this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu), camera.oeil, demande.enMain ?? 'clavier')
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position

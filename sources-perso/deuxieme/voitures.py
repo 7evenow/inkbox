@@ -1,4 +1,4 @@
-"""Ses deux façons d'arrêter une voiture : de face, à deux paumes, et sur le capot, une main dans le moteur.
+"""Ses façons d'arrêter une voiture : de face à deux paumes, sur le capot une main dans le moteur, par derrière en la retenant, et d'une paume sur le flanc.
 
 Les moments, de 0 à 1, sont ceux de `MOMENTS` dans `vue.ts` : c'est le jeu qui dit où elle en est, et à quelle vitesse.
 """
@@ -44,3 +44,29 @@ def voitures(a):
         (.83, pivote(P((20, 10, -300), 62, 10, -40, menton=-14, bosse=18, g=(180, 330, 34), d=(-320, -210, 560), cg=(300, 190, 230), cd=(-320, -140, 600), poingG=0, poingD=.2, mainG=[-62, 0, 0], **pieds((136, 150, 72), (186, -310, 88), (0, 26, 0), (42, -8, 0))), -360)),
         (.91, pivote(P((22, 20, -312), 60, 12, -44, menton=-18, bosse=18, g=(188, 340, 32), d=(-310, -230, 520), cg=(300, 200, 230), cd=(-320, -140, 580), poingG=0, poingD=.4, mainG=[-62, 0, 0], **pieds((134, 160, 70), (184, -320, 88), (0, 24, 0), (42, -4, 0))), -360)),
         (1, pivote(finit(), -360))], vent=8)
+
+    # Par derrière. Jetée de tout son long, les mains devant, elle agrippe l'arrière. Traînée, elle se renverse en arrière, les talons plantés loin devant, d'une épaule puis de l'autre,
+    # et la dernière traction la redresse : ses mains lâchent, elle retombe sur ses appuis.
+    a.ajout("Retient une voiture", 2.1, [
+        (0, P((0, 60, -90), 34, 0, 0, menton=-8, bosse=8, g=(190, 380, 640), d=(-190, 380, 640), cg=(280, 140, 520), cd=(-280, 130, 520), poing=.1, main=[-50, 0, 0], **pieds((110, -40, 150), (110, -190, 190), (0, 14, 0), (34, 26, 0)))),
+        (.12, P((0, 30, -40), 46, 0, 0, menton=-14, bosse=6, g=(150, 520, 560), d=(-150, 520, 560), cg=(250, 300, 560), cd=(-250, 300, 560), poing=0, main=[-60, 0, 0], **pieds((112, -120, 190), (112, -280, 210), (0, 16, 0), (48, 26, 0)))),
+        (.2, P((0, -20, -130), 16, 0, 0, menton=6, bosse=20, g=(140, 500, 520), d=(-140, 500, 520), cg=(300, 240, 470), cd=(-300, 240, 470), poing=.8, **pieds((120, 110, 74), (118, -110, 80), (-8, 18, 0), (18, 24, 0)))),
+        (.3, P((-14, -60, -170), -6, -4, 14, menton=16, bosse=18, g=(140, 500, 540), d=(-150, 490, 530), cg=(310, 240, 450), cd=(-290, 260, 460), poing=.9, **pieds((124, 160, 74), (120, -60, 74), (-16, 22, 0), (10, 28, 0)))),
+        (.41, P((14, -80, -186), -12, 4, -16, menton=18, bosse=18, g=(150, 490, 530), d=(-140, 500, 550), cg=(300, 260, 460), cd=(-310, 240, 450), poing=.9, **pieds((120, 20, 74), (124, 180, 76), (8, 28, 0), (-18, 22, 0)))),
+        (.52, P((-14, -90, -196), -14, -4, 14, menton=20, bosse=20, g=(140, 500, 540), d=(-150, 490, 520), cg=(310, 240, 440), cd=(-290, 270, 450), poing=.9, **pieds((126, 190, 76), (120, 0, 70), (-20, 24, 0), (10, 28, 0)))),
+        (.66, P((0, -80, -210), -18, 0, 0, menton=22, bosse=24, g=(130, 480, 540), d=(-130, 480, 540), cg=(330, 220, 440), cd=(-330, 220, 440), poing=.9, **pieds((132, 180, 76), (128, 80, 74), (-20, 26, 0), (-10, 26, 0)))),
+        (.75, P((0, -40, -190), -6, 0, 0, menton=12, bosse=10, g=(320, 40, 720), d=(-320, 40, 720), cg=(330, -60, 640), cd=(-330, -60, 640), poing=0, main=[-24, 0, 0], **pieds((124, 160, 72), (122, -90, 84), (-10, 22, 0), (20, 28, 0)))),
+        (.85, P((10, 10, -240), 24, 0, -12, menton=4, bosse=14, g=(320, 80, 480), d=(-330, -40, 500), cg=(320, -70, 560), cd=(-320, -130, 590), poing=.1, main=[-34, 0, 0], **pieds((126, 170, 70), (124, -240, 90), (0, 22, 0), (30, 30, 0)))),
+        (1, finit())], vent=8)
+
+    # Sur le flanc. Elle fond dessus ramassée, la paume droite loin derrière. Le pied gauche se plante, les hanches passent, la paume claque contre la tôle et le bras reste tendu.
+    # Le souffle la renvoie en arrière : elle pivote sur le pied d'appui, et se reprend.
+    a.ajout("Frappe le flanc", 1.5, [
+        (0, P((0, 20, -80), 30, 0, -20, menton=0, bosse=12, g=(210, 280, 640), d=(-300, -120, 620), cd=(-320, -80, 600), poing=.1, main=[-30, 0, 0], cuisseG=[-58, 12, 0], genouG=80, piedG=[36], cuisseD=[20, 12, 0], genouD=60, piedD=[50], **LIBRES)),
+        (.2, P((0, 30, -110), 34, 0, -46, menton=2, bosse=18, g=(130, 360, 660), d=(-290, -260, 640), cd=(-320, -150, 620), epauleD=[-8, 22], poing=0, main=[-60, 0, 0], cuisseG=[-76, 14, 0], genouG=90, piedG=[30], cuisseD=[10, 14, 0], genouD=84, piedD=[52], **LIBRES)),
+        (.34, P((-30, 60, -260), 36, -8, -52, menton=2, bosse=18, g=(150, 340, 640), d=(-250, -270, 660), cd=(-310, -170, 610), epauleD=[-10, 26], poing=0, main=[-70, 0, 0], **pieds((130, 190, 72), (150, -230, 90), (-6, 22, 0), (38, 30, 0)))),
+        (.43, P((10, 180, -240), 34, 6, 38, menton=-2, bosse=14, g=(330, -90, 640), d=(-80, 560, 600), cg=(330, -40, 640), epauleD=[36, 6], poing=0, main=[-80, 0, 0], **pieds((132, 210, 70), (146, -250, 104), (6, 24, 0), (56, 28, 0)))),
+        (.5, P((20, 200, -262), 38, 8, 50, menton=-4, bosse=16, g=(320, -150, 600), d=(-40, 570, 570), cg=(330, -90, 620), epauleD=[40, 4], poing=0, main=[-84, 0, 0], **pieds((134, 210, 70), (146, -270, 108), (8, 26, 0), (60, 28, 0)))),
+        (.62, P((0, -60, -190), -10, 0, 6, menton=18, bosse=8, g=(370, 40, 780), d=(-330, 120, 820), cg=(330, -40, 700), cd=(-320, 0, 700), poing=0, main=[-30, 0, 0], **pieds((128, 140, 76), (130, -190, 80), (-12, 22, 0), (24, 30, 0)))),
+        (.78, P((10, -20, -230), 24, 0, -14, menton=4, bosse=14, g=(320, 90, 490), d=(-330, -30, 520), cg=(320, -60, 560), cd=(-320, -120, 590), poing=.1, main=[-34, 0, 0], **pieds((126, 170, 70), (126, -240, 90), (0, 22, 0), (30, 30, 0)))),
+        (1, finit())], vent=8)

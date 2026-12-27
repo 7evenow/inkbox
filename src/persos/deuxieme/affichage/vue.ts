@@ -140,9 +140,16 @@ export class VueDuDeuxieme extends Vue {
 /** De quelle part à quelle part de son geste va chaque moment : comme dans `voitures.py`. */
 const MOMENTS: Readonly<Record<Prise['phase'], readonly [de: number, a: number]>> = { attend: [0, 0.18], pousse: [0.18, 0.62], arrête: [0.62, 1], vole: [0, 0.24], accroche: [0.24, 0.42], saute: [0.42, 0.82], reçoit: [0.82, 1] }
 
+/** Retenue par derrière, ou frappée sur le flanc : ses gestes à eux. */
+const AUTRES: Readonly<Partial<Record<Prise['comment'], Partial<Record<Prise['phase'], readonly [de: number, a: number]>>>>> = {
+  arriere: { vole: [0, 0.2], pousse: [0.2, 0.66], arrête: [0.66, 1] },
+  flanc: { vole: [0, 0.36], arrête: [0.36, 1] },
+}
+const GESTES: Readonly<Record<Prise['comment'], string>> = { face: 'Arrete une voiture', moteur: 'Creve le moteur', arriere: 'Retient une voiture', flanc: 'Frappe le flanc' }
+
 function saPrise({ comment, phase, temps, duree, part: avant, vite, voiture }: Prise): NonNullable<VueDuDeuxieme['prise']> {
-  const [de, a] = MOMENTS[phase]
+  const [de, a] = AUTRES[comment]?.[phase] ?? MOMENTS[phase]
   // Elle s'enfonce à mesure que la voiture ralentit.
   const part = phase === 'pousse' ? 1 - voiture.vitesse / Math.max(1, vite) : phase === 'attend' ? avant : temps / duree
-  return { geste: comment === 'face' ? 'Arrete une voiture' : 'Creve le moteur', place: de + (a - de) * Math.min(1, Math.max(0, part)), voiture }
+  return { geste: GESTES[comment], place: de + (a - de) * Math.min(1, Math.max(0, part)), voiture }
 }

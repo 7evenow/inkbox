@@ -33,6 +33,15 @@ export class Manette {
 
   constructor(private readonly agir: Agir) {}
 
+  get playstation(): boolean {
+    return this.branchee.playstation
+  }
+
+  /** Il s'en sert à cet instant. */
+  get utilisee(): boolean {
+    return this.x !== 0 || this.y !== 0 || this.regard.lacet !== 0 || this.regard.tangage !== 0 || this.appuyes.size > 0
+  }
+
   /** Les actions dont le bouton est enfoncé. */
   get gardees(): Iterable<string> {
     return this.appuyes

@@ -1,11 +1,11 @@
-import { angleCourt, borner, palier } from '../../../commun/maths'
+import { borner, palier } from '../../../commun/maths'
 import { MARCHE, RAYON_PIEDS } from '../../../simulation/corps'
 import { hautDuCapot, MODELES } from '../../../simulation/rue/modeles'
 import type { Poursuite } from '../../../simulation/rue/poursuite'
 import type { Voiture } from '../../../simulation/rue/voitures'
 import type { Jeu, Mouvement } from './jeu'
 
-/** L1, ou X, compte encore ce temps-là, en secondes. */
+/** La touche d’arrêt compte encore ce temps-là, en secondes. */
 const PATIENCE = 0.3
 
 // De face.
@@ -23,8 +23,10 @@ const [EN, TOUS_LES, D_UN_COUP] = [0.95, 0.105, 2.6]
 const SE_RELEVE = 0.62
 
 // Le moteur.
-/** Elle se jette dessus entre ces distances, en mètres, si elle est vers là où il regarde ou pousse, à cet angle près. Plus haut que ce regard, il cherche un toit. En radians. */
-const [TROP_PRES, PORTEE, VERS_ELLE, VERS_UN_TOIT] = [2.6, 27, 0.62, 0.3]
+/** D’en haut, elle peut se jeter dessus jusqu’à cette distance, en mètres, à partir de cette hauteur. */
+const [PORTEE, HAUTEUR] = [18, 1.3]
+/** En dessous de cette distance, elle n’a pas à faire exploser son départ. En mètres. */
+const TROP_PRES = 2.6
 /** Son bond va à cette vitesse, en m/s, dure entre ces deux temps, en secondes, et passe à cette hauteur au-dessus du chemin, par mètre. */
 const [BOND, DURE, MONTE] = [36, [0.24, 0.62], 0.11] as const
 /** Accroupie sur le capot, elle s'accroche et arme ce temps-là, en secondes, à cette distance du nez, en mètres. */
@@ -40,10 +42,13 @@ const SE_RECOIT = 0.5
 /** Le temps se retient quand le moteur éclate : sa vitesse, et combien de temps, en secondes du joueur. */
 const RETIENT = { lent: 0.32, tient: 0.2, revient: 0.22 }
 
+/** Comment elle peut l’arrêter d’où elle est : devant, au-dessus, derrière, ou sur le flanc. */
+export type Maniere = 'face' | 'moteur' | 'arriere' | 'flanc'
+
 /** Ce qu'elle fait d'une voiture. */
 export interface Prise {
   readonly voiture: Voiture
-  readonly comment: 'face' | 'moteur'
+  readonly comment: Maniere
   phase: 'attend' | 'pousse' | 'arrête' | 'vole' | 'accroche' | 'saute' | 'reçoit'
   /** Depuis le début de cette phase, et ce qu'elle doit durer, en secondes. */
   temps: number
@@ -73,6 +78,51 @@ const commencer = (jeu: Jeu, voiture: Voiture, comment: Prise['comment'], phase:
 /** Le temps qu'un appui pour l'arrêter compte encore. */
 export const demanderLArret = (jeu: Jeu): void => void (jeu.pouvoirs.arretDemande = PATIENCE)
 
+// ---------------------------------------------------------------- D’où elle est
+
+/** Derrière, elle la rattrape jusqu’à cette distance, et pas plus à l’écart que ça. En mètres. */
+const [RATTRAPE, DERRIERE_A_COTE] = [15, 5]
+/** Sur le côté, elle la frappe jusqu’à cette distance, et quand elle arrive, d’un peu plus loin devant. En mètres. */
+const [FLANC, VIENT] = [8, 7]
+
+/** La seule question : d’ici, comment l’arrêter ? Null : elle ne peut pas. Ce que la touche fait et ce qu’on voit au-dessus de la voiture s’en servent tous les deux. */
+export function maniere(jeu: Jeu): Maniere | null {
+  const { corps, pouvoirs } = jeu
+  const voiture = poursuite(jeu)?.lancee
+  if (!voiture || pouvoirs.prise || pouvoirs.enScene) return null
+  if (jeu.rue!.voitures.porte(voiture, corps)) return 'moteur'
+  if (corps.y > HAUTEUR && !corps.auSol) return enVue(jeu, voiture) ? 'moteur' : null
+  if (corps.y > HAUTEUR || voiture.vitesse < ROULE) return null
+  if (corps.auSol && !pouvoirs.gardes.charge && corps.peutSeRelever(jeu.terrain) && enFace(jeu)) return 'face'
+  const { devant, cote } = placeDe(corps, voiture)
+  const [demi, ecart] = [MODELES[voiture.modele].long / 2, Math.abs(cote)]
+  const aCote = ecart > 1.1 && ecart < FLANC && devant > -demi - 0.5 && devant < demi + (ecart > 2.4 ? VIENT : 1)
+  if (aCote) return sansMur(jeu, voiture) ? 'flanc' : null
+  return devant < -demi && devant > -RATTRAPE && ecart < DERRIERE_A_COTE && sansMur(jeu, voiture) ? 'arriere' : null
+}
+
+/** Assez près du capot, et sans mur entre elles deux. */
+function enVue(jeu: Jeu, voiture: Voiture): boolean {
+  const { corps } = jeu
+  const but = capot(voiture)
+  return Math.hypot(but.x - corps.x, but.z - corps.z) < PORTEE && sansMur(jeu, voiture)
+}
+
+function sansMur(jeu: Jeu, voiture: Voiture): boolean {
+  const { corps, terrain } = jeu
+  const [dx, dy, dz] = [voiture.x - corps.x, 0.2 - corps.y, voiture.z - corps.z]
+  const long = Math.hypot(dx, dy, dz)
+  if (long < 3) return true
+  return !terrain.rayon(corps.x, corps.y + 1, corps.z, dx / long, dy / long, dz / long, long - 2.5, ({ element: { fin, role } }) => !fin && role !== 'invisible' && role !== 'limite')
+}
+
+/** Là où la touche s’affiche : au-dessus de la voiture, quand elle peut l’arrêter. */
+export function aPresser(jeu: Jeu): { x: number; y: number; z: number } | null {
+  if (maniere(jeu) === null) return null
+  const voiture = poursuite(jeu)!.lancee!
+  return { x: voiture.x, y: MODELES[voiture.modele].toit + 0.75, z: voiture.z }
+}
+
 // ---------------------------------------------------------------- De face
 
 /** Celle qui arrive droit sur elle. */
@@ -92,7 +142,7 @@ function placeDe({ x, z }: { x: number; z: number }, voiture: Voiture): { devant
   return { devant: dx * sin + dz * cos, cote: dx * cos - dz * sin }
 }
 
-/** L1 devant une voiture qui fonce sur elle : les deux paumes sur le capot, elle recule avec elle, ses explosions la freinent, et la dernière l'arrête net. */
+/** Devant une voiture qui fonce sur elle : les deux paumes sur le capot, elle recule avec elle, ses explosions la freinent, et la dernière l'arrête net. */
 export const arretDeFace: Mouvement = {
   nom: 'arrêt de face',
   tient: true,
@@ -100,9 +150,7 @@ export const arretDeFace: Mouvement = {
   intouchable: true,
 
   peutCommencer(jeu) {
-    const { corps, terrain, pouvoirs: { gardes, arretDemande } } = jeu
-    if (!corps.auSol || gardes.charge || (arretDemande <= 0 && !gardes.contre) || !corps.peutSeRelever(terrain)) return false
-    return enFace(jeu) !== null
+    return jeu.pouvoirs.arretDemande > 0 && maniere(jeu) === 'face'
   },
 
   commencer(jeu) {
@@ -187,38 +235,13 @@ function eclater(jeu: Jeu, prise: Prise, genre: 'retient' | 'arrête', mains: re
 
 // ---------------------------------------------------------------- Le moteur
 
-/** Celle sur laquelle R1 la jetterait : celle qu'il regarde ou vers qui il pousse, ou celle qui la porte. */
-export function chercherUnMoteur(jeu: Jeu): Voiture | null {
-  const { corps, ordres } = jeu
-  const voiture = poursuite(jeu)?.lancee
-  if (!voiture) return null
-  if (jeu.rue!.voitures.porte(voiture, corps)) return voiture
-  const but = capot(voiture)
-  const [dx, dy, dz] = [but.x - corps.x, but.y - corps.y, but.z - corps.z]
-  const loin = Math.hypot(dx, dz)
-  if (ordres.hausse > VERS_UN_TOIT || loin < TROP_PRES || Math.hypot(loin, dy) > PORTEE || dy > 5) return null
-  const la = Math.atan2(dx, dz)
-  const sens = [ordres.regard ?? corps.cap, ...(ordres.force > 0.2 ? [Math.atan2(ordres.x, ordres.z)] : [])]
-  if (sens.every((un) => Math.abs(angleCourt(la - un)) > VERS_ELLE)) return null
-  // Un mur entre elles deux.
-  const long = Math.hypot(dx, dy, dz)
-  const mur = jeu.terrain.rayon(corps.x, corps.y + 1, corps.z, dx / long, dy / long, dz / long, long - 2.5, ({ element: { fin, role } }) => !fin && role !== 'invisible' && role !== 'limite')
-  return mur ? null : voiture
-}
-
 /** Là où elle s'accroupit, sur le capot. */
 function capot({ x, z, cap, modele, enfonce }: Voiture): { x: number; y: number; z: number } {
   const devant = MODELES[modele].long / 2 - DU_NEZ
   return { x: x + Math.sin(cap) * devant, y: hautDuCapot(modele, devant) + enfonce, z: z + Math.cos(cap) * devant }
 }
 
-/** Elle est sur une voiture lancée : R1, ou un coup, va droit au moteur. */
-const dessus = (jeu: Jeu): boolean => {
-  const voiture = poursuite(jeu)?.lancee
-  return voiture ? jeu.rue!.voitures.porte(voiture, jeu.corps) : false
-}
-
-/** R1 vers une voiture lancée : une explosion la jette sur le capot. Elle s'y accroche, sa paume le traverse, et le moteur éclate. */
+/** Au-dessus d’une voiture lancée : une explosion la jette sur le capot. Elle s'y accroche, sa paume le traverse, et le moteur éclate. */
 export const arretDuMoteur: Mouvement = {
   nom: 'arrêt du moteur',
   tient: true,
@@ -226,9 +249,7 @@ export const arretDuMoteur: Mouvement = {
   intouchable: true,
 
   peutCommencer(jeu) {
-    const { pouvoirs } = jeu
-    if (pouvoirs.combat.demande > 0 && dessus(jeu)) return true
-    return pouvoirs.peutExploser(jeu) && chercherUnMoteur(jeu) !== null
+    return jeu.pouvoirs.arretDemande > 0 && maniere(jeu) === 'moteur'
   },
 
   commencer(jeu) {
@@ -307,4 +328,153 @@ function crever(jeu: Jeu, prise: Prise): void {
   corps.vy = SAUTE
   corps.quitterLeSol()
   passer(prise, 'saute', TOMBE)
+}
+
+// ---------------------------------------------------------------- Par derrière
+
+/** Elle la rattrape d’un bond qui dure entre ces deux temps, en secondes. Ses mains la tiennent à cette distance du pare-chocs, en mètres. Puis elle la retient ce temps-là. */
+const [REJOINT, AGRIPPE_A, RETIENT_EN] = [[0.24, 0.5] as const, 0.42, 1.15]
+
+/** Là où elle est par rapport à la voiture, à tant devant son milieu et tant à sa gauche. */
+function pres({ x, z, cap }: Voiture, devant: number, cote: number): { x: number; z: number } {
+  const [sin, cos] = [Math.sin(cap), Math.cos(cap)]
+  return { x: x + sin * devant + cos * cote, z: z + cos * devant - sin * cote }
+}
+
+/** Derrière une voiture qui s’enfuit : elle bondit sur son arrière, l’agrippe, et se laisse traîner en faisant éclater ses paumes à contresens jusqu’à l’immobiliser. */
+export const arretParDerriere: Mouvement = {
+  nom: 'arrêt par derrière',
+  tient: true,
+  coupe: true,
+  intouchable: true,
+
+  peutCommencer(jeu) {
+    return jeu.pouvoirs.arretDemande > 0 && maniere(jeu) === 'arriere'
+  },
+
+  commencer(jeu) {
+    const { corps, pouvoirs } = jeu
+    const voiture = poursuite(jeu)!.lancee!
+    const loin = Math.hypot(voiture.x - corps.x, voiture.z - corps.z)
+    commencer(jeu, voiture, 'arriere', 'vole', borner(loin / BOND, REJOINT[0], REJOINT[1]))
+    pouvoirs.depuisPropulsion = 0
+    corps.quitterLeSol()
+    jeu.signaler({ nom: 'explosion', genre: 'jet', dx: Math.sin(voiture.cap), dy: 0.2, dz: Math.cos(voiture.cap), force: 1, tour: 0 })
+  },
+
+  finir({ pouvoirs }) {
+    pouvoirs.prise = null
+  },
+
+  avancer(jeu, dt) {
+    const { corps, pouvoirs } = jeu
+    const prise = pouvoirs.prise!
+    const { voiture, depuis } = prise
+    prise.temps += dt
+    const part = Math.min(1, prise.temps / prise.duree)
+    const [sin, cos] = [Math.sin(voiture.cap), Math.cos(voiture.cap)]
+    const tient = pres(voiture, -(MODELES[voiture.modele].long / 2 + AGRIPPE_A), 0)
+    if (prise.phase !== 'arrête' && poursuite(jeu)?.lancee !== voiture && prise.phase === 'vole') return 'course'
+    if (prise.phase === 'vole') {
+      corps.porter(depuis.x + (tient.x - depuis.x) * part, depuis.y * (1 - part) + Math.sin(Math.PI * part) * 0.9, depuis.z + (tient.z - depuis.z) * part, dt)
+      jeu.tournerVers(sin, cos, dt * 2.5)
+      if (part < 1) return null
+      prise.vite = voiture.vitesse
+      voiture.rebond -= 1.4
+      voiture.bascule -= 1.6
+      poursuite(jeu)!.arreter(jeu, voiture.vitesse / RETIENT_EN, 0)
+      passer(prise, 'pousse', RETIENT_EN)
+      eclater(jeu, prise, 'retient', [1, -1], 0.6)
+      return null
+    }
+    if (prise.phase === 'pousse') {
+      aller(jeu, tient.x, tient.z, dt)
+      corps.cap = voiture.cap
+      prise.avant -= dt
+      if (voiture.vitesse > D_UN_COUP) {
+        if (prise.avant <= 0) {
+          prise.main = -prise.main
+          eclater(jeu, prise, 'retient', [prise.main], 0.4)
+        }
+        return null
+      }
+      voiture.vitesse = 0
+      voiture.bascule += 3
+      voiture.rebond += 1.2
+      passer(prise, 'arrête', SE_RELEVE)
+      eclater(jeu, prise, 'arrête', [1, -1], 1)
+      jeu.signaler({ nom: 'ralenti', ...RETIENT })
+      return null
+    }
+    const pas = 2.2 * (1 - palier(0, 0.3, prise.temps)) * dt
+    aller(jeu, corps.x - sin * pas, corps.z - cos * pas, dt)
+    return prise.temps < prise.duree ? null : 'course'
+  },
+}
+
+// ---------------------------------------------------------------- Sur le flanc
+
+/** Elle arrive contre son flanc, à cette distance du milieu, en ce temps-là, et frappe. Puis elle se reprend. En mètres et en secondes. */
+const [AU_FLANC, ARRIVE_AU_FLANC, APRES_LE_COUP] = [1.45, [0.16, 0.34] as const, 0.75]
+/** Elle part alors en tête-à-queue : ce qu’elle perd, en m/s², et de combien elle se met en travers. */
+const [PIVOTE_FREIN, PIVOTE] = [8, 2.3]
+
+/** Sur le côté : elle fond sur son flanc et le frappe d’une paume, et l’explosion l’envoie en tête-à-queue. */
+export const arretParLeFlanc: Mouvement = {
+  nom: 'arrêt par le flanc',
+  tient: true,
+  coupe: true,
+  intouchable: true,
+
+  peutCommencer(jeu) {
+    return jeu.pouvoirs.arretDemande > 0 && maniere(jeu) === 'flanc'
+  },
+
+  commencer(jeu) {
+    const { corps, pouvoirs } = jeu
+    const voiture = poursuite(jeu)!.lancee!
+    const { cote } = placeDe(corps, voiture)
+    commencer(jeu, voiture, 'flanc', 'vole', borner(Math.abs(cote) / BOND + 0.1, ARRIVE_AU_FLANC[0], ARRIVE_AU_FLANC[1]))
+    // De quel côté d’elle : gardé jusqu’au bout.
+    pouvoirs.prise!.main = Math.sign(cote) || 1
+    pouvoirs.depuisPropulsion = 0
+    corps.quitterLeSol()
+    jeu.signaler({ nom: 'explosion', genre: 'jet', dx: Math.sin(voiture.cap) * 0.4, dy: 0.2, dz: Math.cos(voiture.cap) * 0.4, force: 1, tour: 0 })
+  },
+
+  finir({ pouvoirs }) {
+    pouvoirs.prise = null
+  },
+
+  avancer(jeu, dt) {
+    const { corps, terrain, pouvoirs } = jeu
+    const prise = pouvoirs.prise!
+    const { voiture, depuis, main: cote } = prise
+    prise.temps += dt
+    const part = Math.min(1, prise.temps / prise.duree)
+    if (prise.phase === 'vole') {
+      if (poursuite(jeu)?.lancee !== voiture) return 'course'
+      const but = pres(voiture, 0.2, cote * AU_FLANC)
+      corps.porter(depuis.x + (but.x - depuis.x) * part, depuis.y * (1 - part) + Math.sin(Math.PI * part) * 0.5, depuis.z + (but.z - depuis.z) * part, dt)
+      // Face à la tôle.
+      jeu.tournerVers(voiture.x - corps.x, voiture.z - corps.z, dt * 3)
+      if (part < 1) return null
+      prise.vite = voiture.vitesse
+      voiture.bascule += 1.8
+      voiture.rebond -= 2
+      poursuite(jeu)!.arreter(jeu, PIVOTE_FREIN, cote * PIVOTE)
+      // La main qui frappe est celle du côté du capot.
+      jeu.signaler({ nom: 'explosion', genre: 'arrête', dx: -Math.cos(voiture.cap) * cote, dy: 0, dz: Math.sin(voiture.cap) * cote, force: 1, tour: 0, mains: [-1] })
+      jeu.signaler({ nom: 'ralenti', ...RETIENT })
+      passer(prise, 'arrête', APRES_LE_COUP)
+      // Le souffle la repousse.
+      corps.vx = Math.cos(voiture.cap) * cote * 6
+      corps.vz = -Math.sin(voiture.cap) * cote * 6
+      return null
+    }
+    const reste = Math.exp(-6 * prise.temps)
+    aller(jeu, corps.x + corps.vx * reste * dt, corps.z + corps.vz * reste * dt, dt)
+    corps.sortirDesMurs(terrain)
+    return prise.temps < prise.duree ? null : 'course'
+  },
 }

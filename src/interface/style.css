@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce, #repere) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce, #repere, #a-presser) {
   visibility: hidden;
 }
 
@@ -166,6 +166,49 @@ kbd {
 }
 
 /* Où est ce qui se passe : un point rouge, et à combien. Au bord de l'image s'il faut se tourner. */
+/* La touche qui agit sur ce qu'elle surplombe. La même pour tous les persos : petite, nette, sans décor. */
+#a-presser {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  scale: 0.7;
+  transition: opacity 0.15s, scale 0.15s;
+  pointer-events: none;
+}
+
+#a-presser.visible {
+  opacity: 1;
+  scale: 1;
+}
+
+#a-presser > b {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  translate: -50% -50%;
+  border: 2px solid var(--encre);
+  border-radius: 50%;
+  background: var(--papier);
+  color: var(--encre);
+  box-shadow: 0 3px 0 rgb(23 20 31 / 35%);
+  font: 700 17px/1 'Space Grotesk Variable', system-ui, sans-serif;
+  animation: flotter 1.2s ease-in-out infinite;
+}
+
+/* Une touche de clavier est carrée. */
+#a-presser[data-en-main='clavier'] > b {
+  border-radius: 7px;
+}
+
+@keyframes flotter {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
 #repere {
   position: absolute;
   width: 0;

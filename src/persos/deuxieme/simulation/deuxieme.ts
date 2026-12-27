@@ -2,7 +2,7 @@ import { angleCourt, borner, hasard, melanger, palier } from '../../../commun/ma
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
-import { Pouvoirs } from '../../../simulation/pouvoirs'
+import { type AFaire, Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuDeuxieme } from '../reglages'
 import type { Mannequin } from '../../../simulation/adversaires/mannequin'
 import { chercherUnBord } from './bord'
@@ -24,7 +24,7 @@ import { eclipse } from './eclipse'
 import { arc, rebond } from './rebond'
 import { Speciaux } from './speciaux'
 import { sautLache, superSaut } from './super-saut'
-import { arretDeFace, arretDuMoteur, chercherUnMoteur, demanderLArret, type Prise } from './voiture'
+import { aPresser, arretDeFace, arretDuMoteur, arretParDerriere, arretParLeFlanc, demanderLArret, maniere, type Prise } from './voiture'
 import { veutVoler, vol } from './vol'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -61,7 +61,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -153,13 +153,21 @@ export class Deuxieme extends Pouvoirs {
       case 'propulsion':
         this.demander(jeu)
         return true
+      // La touche affichée au-dessus d’une voiture : à la manette, c’est celle des pieds.
+      case 'arreter':
+        if (maniere(jeu) === null) return false
+        demanderLArret(jeu)
+        return true
       case 'poings':
       case 'pieds':
+        if (action === 'pieds' && maniere(jeu) !== null) {
+          demanderLArret(jeu)
+          return true
+        }
         this.combat.demander(action)
         return true
       // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
       case 'contre':
-        demanderLArret(jeu)
         this.combat.demanderLaGarde(jeu)
         if (this.combat.seCouvre && this.speciaux.surL1(jeu)) this.combat.seCouvre = false
         return true
@@ -176,6 +184,11 @@ export class Deuxieme extends Pouvoirs {
         return this.seRamasser(jeu)
     }
     return false
+  }
+
+  override aPresser(jeu: Jeu): AFaire | null {
+    const ou = aPresser(jeu)
+    return ou && { ...ou, manette: 3, clavier: 'F' }
   }
 
   override garder(action: string, oui: boolean): void {
@@ -202,7 +215,7 @@ export class Deuxieme extends Pouvoirs {
   private demander(jeu: Jeu): void {
     this.propulsionDemandee = PATIENCE
     const reste = (1 - this.recharge) * this.reglages.propulsion.attente
-    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null && chercherUnMoteur(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
+    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
     else this.propulsionDemandee += reste
   }
 
