@@ -137,7 +137,7 @@ describe('en jeu', () => {
       expect(attendues.filter((action) => !ont.has(action))).toEqual([])
       choix.forEach((un, i) => un.changer(avant[i]!))
       verifier(qui)
-    }, 60_000)
+    }, 120_000) // Sur la machine de GitHub, sans carte graphique, le premier perso frôle la minute.
 
     it('il arrive comme il réapparaît : aucun effet n’est resté dehors', async () => {
       const revenir = () => [true, false].forEach((bas) => page.touche('KeyR', bas))

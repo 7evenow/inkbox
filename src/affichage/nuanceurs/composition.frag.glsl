@@ -80,7 +80,7 @@ void main() {
     vec4 fond = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
     vec3 rayon = fond.xyz / fond.w * (distanceDe(d) / uPlans.y);
     // Ce qui brille, même en partie, garde ses propres couleurs.
-    float mat = clamp((textureLod(uCouleur, vEcran, 0.).a - .62) / .38, 0., 1.);
+    float mat = clamp((textureLod(uCouleur, vEcran, 0.).a - .72) / .28, 0., 1.);
     vec3 feu = d < 1. ? feuSur(rayon, normale(ici.xy)) * mat : vec3(0.);
     float fort = max(feu.r, max(feu.g, feu.b));
     // En plein jour, une lumière teinte plus qu'elle n'éclaire.
@@ -179,6 +179,9 @@ void main() {
     if (autour > .5) plume = mix(CONTOUR, plume, smoothstep(.16, .3, fond));
   }
 #ifdef NUIT
+  // La nuit, tout est sombre : un trait clair ou brun serait plus lumineux que le visage. Il reste noir, à peine brun aux cheveux.
+  // Le contour clair d'un corps tout en encre ne change pas.
+  if (perso > .5 && autour <= .5) plume = mix(plume, mix(ENCRE * .5, ENCRE_CHEVEUX * .45, clamp(deCheveux / 2., 0., 1.)), uNuit * (1. - lui));
   // La nuit, le trait lointain se fond dans la brume au lieu de s'éclaircir.
   plume = mix(plume, perso > .5 ? plume : mix(ENCRE * .4, air * .6, lointain), uNuit);
   trait *= mix(1., mix(.35, 1., clair), uNuit * (1. - perso));

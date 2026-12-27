@@ -13,7 +13,7 @@ const PLACES = 560
 /** Pour chacune : d'où elle part, jusqu'où elle va, de combien elle l'accompagne, sa vie, et son allure. */
 const CHAMPS = { depart: 3, jet: 3, elan: 3, vie: 4, allure: 4 } as const
 /** La nuit, elle ne brille qu'en partie, sinon elle éblouit. À 0, elle brillerait comme un néon. */
-const ADOUCIE = 0.62
+const ADOUCIE = 0.72
 /** Sa lueur se fond dans l'image, et l'ombre ne l'assombrit pas. */
 export const LUMINEUSES = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
 const NUL = new THREE.Vector3()

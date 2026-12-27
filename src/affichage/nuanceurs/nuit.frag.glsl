@@ -113,15 +113,17 @@ void main() {
   if (uAllumes > 0) {
     // Ce qui brille déjà n'en reçoit rien : le feu garde ses couleurs.
     if (!ciel) feu = feuSur(rayon, n) * step(brille, .02);
-    lumiere += feu * feu * 3.4;
-    lisere += feu * .8;
+    lumiere += feu * feu * .7;
+    lisere += feu * .25;
     vec3 lueurDuFeu = feuDansLAir(vers, visible);
-    halo += lueurDuFeu * lueurDuFeu * 16.;
+    halo += lueurDuFeu * lueurDuFeu * 4.;
   }
 
   vec3 teinte = matiere * lumiere;
   // Un corps presque noir se détache par ses bords, qui prennent la couleur des néons.
-  teinte += corps * bord * lisere * .55;
+  // Ni la peau ni les cheveux : autour d'une tête, ce bord clair ferait un halo.
+  float noir = (1. - smoothstep(.02, .06, dot(matiere, vec3(.333)))) * (1. - step(200.5, encre.w * 255.) * step(encre.w * 255., 201.5));
+  teinte += corps * bord * noir * lisere * .55;
   teinte = mix(teinte, matiere * uNeons * 2.6, brille);
   if (ciel) teinte = matiere;
 
