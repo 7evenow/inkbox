@@ -9,7 +9,7 @@ import SOMMETS from './nuanceurs/etoile.vert.glsl?raw'
 import { type Suite, Volee } from './volee'
 
 /** Autant vivent à la fois. */
-const PLACES = 500
+const PLACES = 560
 /** Pour chacune : d'où elle part, jusqu'où elle va, de combien elle l'accompagne, sa vie, et son allure. */
 const CHAMPS = { depart: 3, jet: 3, elan: 3, vie: 4, allure: 4 } as const
 /** La nuit, elle ne brille qu'en partie, sinon elle éblouit. À 0, elle brillerait comme un néon. */

@@ -25,7 +25,7 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'contre') return this.cogner(0.95)
     if (evenement.nom === 'laissée') return this.grande(1.15)
     if (evenement.nom === 'finisher') return this.seJeter()
-    if (evenement.nom === 'ralenti') return this.suspendre(evenement.tient + evenement.revient)
+    if (evenement.nom === 'ralenti') return this.suspendre(Math.min(0.75, evenement.tient + evenement.revient))
     if (evenement.nom === 'finisher prêt') return this.gresiller()
     if (evenement.nom === 'finisher refusé') return this.refuser()
     if (evenement.nom !== 'explosion') return

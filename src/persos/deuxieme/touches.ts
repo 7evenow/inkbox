@@ -12,7 +12,7 @@ const ESQUIVER = 'Glisser, ou lâcher prise. En combat : une explosion la jette 
 const FINIR = 'Quand la mèche est au bout : un coup de grâce, des poings ou des pieds selon ton dernier coup. Frapper, contrer et esquiver au dernier moment la font brûler'
 const SUR_QUELQU_UN = 'Vers un adversaire : une petite explosion la jette contre lui, et le rattrape même au vol. Un coup demandé en route part en arrivant'
 
-const ECLIPSE = 'Le temps ralentit, elle claque des deux mains, et la voilà à l’autre bout de la rue, là où tu regardes. Elle passe toute seule par-dessus ou autour de ce qui la gêne. Au sol comme en l’air. Vide la réserve de vol'
+const ECLIPSE = 'Le temps ralentit et ses mains se chargent : plus tu gardes, plus elle ira loin. Lâché, elle disparaît, et la voilà plus loin, tout droit là où tu regardes, par-dessus les toits s’il le faut. Au sol comme en l’air. Vide la réserve de vol'
 
 /** Ses touches de déplacement sont aux mêmes places que celles du premier : R1 pour partir loin, R2 pour aller vite. Ses coups aussi : un pouce, deux touches. */
 export const TOUCHES: readonly Touche[] = [

@@ -59,7 +59,7 @@ export const FICHES_DU_DEUXIEME = {
   speciaux: {
     titre: 'Éclipse',
     fiches: {
-      portee: fiche('Distance', 80, [20, 200, 5], 'm', 'L1 et R2, ou X et Maj. Elle monte ou contourne toute seule ce qui la gêne.'),
+      portee: fiche('Distance', 80, [20, 200, 5], 'm', 'L1 et R2, ou X et Maj, gardés à fond. Un appui bref va trois fois moins loin.'),
     },
   },
   superSaut: {

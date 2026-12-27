@@ -179,6 +179,10 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
     const seSauver = numero % 2 === 0 ? 'glisse' : 'contre'
     const depart = ville.mannequins![Math.floor(tirage() * ville.mannequins!.length)]!
     corps.placer(depart.x, depart.y, depart.z - 3, 0)
+    // Elle les fait à tour de rôle : chacun commence par un autre.
+    const { combat } = jeu.pouvoirs
+    const premier = Math.floor(numero / 2) % combat.contres.length
+    combat.contres = [...combat.contres.slice(premier), ...combat.contres.slice(0, premier)]
     robot.jouer(20, (temps) => {
       if (Math.round(temps * 120) % 40 === 0) {
         const proche = jeu.adversaires.menace.plusProche(jeu, 30)
@@ -191,8 +195,10 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       if (tirage() < 0.008) jeu.presser('saut')
       if (tirage() < 0.008) jeu.presser('glisse')
       if (reflexe() < (jeu.adversaires.menace.reste < 0.25 ? 0.12 : 0.006)) jeu.presser(seSauver)
-      jeu.garder('contre', Math.sin(1.7 * temps + numero) > 0.8)
-      jeu.garder('charge', Math.sin(temps + numero) > 0.6)
+      const seCouvre = Math.sin(1.7 * temps + numero) > 0.8
+      jeu.garder('contre', seCouvre)
+      // Les deux ensemble, elle s'éclipse, loin des autres : ceux qui contrent restent se battre.
+      jeu.garder('charge', Math.sin(temps + numero) > 0.6 && !(seCouvre && seSauver === 'contre'))
       for (const touche of ['poings', 'pieds']) jeu.garder(touche, Math.sin(3 * temps + numero) > 0.2)
       vus.add(jeu.mouvement)
       if (jeu.pouvoirs.combat.frappe) vus.add(jeu.pouvoirs.combat.frappe.coup.nom)
