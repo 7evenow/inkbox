@@ -16,12 +16,23 @@ export interface Eclat {
   force: number
 }
 
+/** Un anneau d'air tordu : sa place et son rayon en mètres, sa force de 0 à 1. */
+export interface Onde {
+  x: number
+  y: number
+  z: number
+  rayon: number
+  force: number
+}
+
 /**
  * Les lumières que jettent les effets sur la rue et sur ceux qui sont autour, de jour comme de nuit.
  * Elles se redemandent à chaque image : personne n'a rien à éteindre. Sans elles, rien ne se calcule.
  */
 export class Eclats {
   private readonly demandes: Eclat[] = []
+  /** Les anneaux d'air tordu de cette image. */
+  readonly ondes: Onde[] = []
   readonly uniformes = {
     /** Où elles sont, depuis la caméra, et jusqu'où elles portent. */
     uEclats: { value: Array.from({ length: PLACES }, () => new THREE.Vector4()) },
@@ -31,7 +42,7 @@ export class Eclats {
 
   /** Une nouvelle image commence. */
   eteindre(): void {
-    this.demandes.length = 0
+    this.demandes.length = this.ondes.length = 0
   }
 
   allumer(eclat: Eclat): void {

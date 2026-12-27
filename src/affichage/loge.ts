@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Eclat, Eclats } from './eclats'
+import type { Eclat, Eclats, Onde } from './eclats'
 import { materiau, type Uniformes } from './materiau'
 import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
 import CORPS from './nuanceurs/corps.glsl?raw'
@@ -70,6 +70,11 @@ export class Loge {
   /** Un de ses effets éclaire ce qui l'entoure, le temps de cette image : à redemander à la suivante. */
   luire(eclat: Eclat): void {
     this.plateau.eclats.allumer(eclat)
+  }
+
+  /** Un de ses effets tord l'air autour de lui, le temps de cette image. */
+  onder(onde: Onde): void {
+    this.plateau.eclats.ondes.push(onde)
   }
 
   /** La direction du soleil, pour ce qui se colorie à sa façon. */

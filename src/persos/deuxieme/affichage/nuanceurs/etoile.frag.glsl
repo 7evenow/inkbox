@@ -13,7 +13,13 @@ void main() {
     vec3 vive = mix(vec3(1., .26, .16), vec3(1., .24, .5), step(.5, fract(vAge.y * 7.)));
     teinte = mix(vec3(1., .93, .88), vive, smoothstep(.5 - froid, .85 - froid, b));
   }
-  if (vAllure.w > 2.5) {
+  if (vAllure.w > 5.5) {
+    teinte = b < .5 ? ORANGE : ROUGE;
+  } else if (vAllure.w > 4.5) {
+    teinte = part < .25 ? JAUNE : part < .6 ? ORANGE : ROUGE;
+  } else if (vAllure.w > 3.5) {
+    teinte = b < (part < .6 ? .5 : .82) ? BLANC : part < .6 ? ORANGE : JAUNE;
+  } else if (vAllure.w > 2.5) {
     // Des aplats francs : blanc au coeur, puis jaune, orange, et un rouge au bord.
     teinte = b < .42 - .3 * part ? BLANC : b < .68 - .25 * part ? JAUNE : b < .9 - .1 * part ? ORANGE : ROUGE;
   }

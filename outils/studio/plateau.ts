@@ -28,7 +28,12 @@ export interface Prise {
   readonly coup?: Coup
   /** Ou plusieurs coups, à la suite. */
   readonly suite?: readonly Coup[]
+  /** Ou un déplacement : des touches gardées, de tel instant à tel autre, en secondes. Elle court devant elle jusqu'au dernier chiffre. */
+  readonly touches?: readonly (readonly [action: string, de: number, a: number])[]
+  readonly court?: number
 }
+
+const DEPLACEMENTS = 'Déplacements à explosions'
 
 const AVEC: Readonly<Record<string, string>> = { normale: 'aux poings', lame: 'à la lame', tentacules: 'aux tentacules', poings: 'aux poings', pieds: 'aux pieds' }
 const scenes = (qui: Qui, liste: Readonly<Record<string, readonly { nom: string }[]>>): Prise[] =>
@@ -40,6 +45,10 @@ export const PRISES: readonly Prise[] = [
   ...scenes('deuxieme', DU_DEUXIEME),
   ...COUPS_ENCHAINES.map((coup): Prise => ({ qui: 'deuxieme', nom: coup.nom, groupe: 'Coups sur un adversaire', coup })),
   ...scenes('premier', DU_PREMIER),
+  { qui: 'deuxieme', nom: 'Super saut', groupe: DEPLACEMENTS, touches: [['saut', 0.1, 1.2]] },
+  { qui: 'deuxieme', nom: 'Propulsion (R1)', groupe: DEPLACEMENTS, touches: [['propulsion', 0.5, 0.6]], court: 0.5 },
+  { qui: 'deuxieme', nom: 'Charge au sol (R2)', groupe: DEPLACEMENTS, touches: [['charge', 0.1, 2.4]], court: 2.4 },
+  { qui: 'deuxieme', nom: 'Vol (saut puis R2)', groupe: DEPLACEMENTS, touches: [['saut', 0.1, 0.8], ['charge', 1.2, 3]], court: 3 },
 ]
 
 /** Un grand sol vide, et un seul adversaire. */
@@ -94,6 +103,11 @@ export class Plateau {
     this.prise = prise
     this.duree = AU_PLUS
     this.recommencer()
+    if (prise.touches) {
+      // Un déplacement n'a pas de fin à lui : on regarde jusqu'après la dernière touche.
+      this.duree = Math.min(AU_PLUS, Math.max(...prise.touches.map(([, , a]) => a)) + 1.4)
+      return
+    }
     // Une première fois sans rien dessiner, pour savoir combien de temps ça dure.
     let commence = false
     while (this.temps < AU_PLUS) {
@@ -114,6 +128,12 @@ export class Plateau {
     for (let i = 0; i < CALME; i++) partie.avancer(IMAGE, RIEN())
     this.temps = 0
     if (!prise) return
+    if (prise.touches) {
+      // Loin de l'adversaire, et dos à lui.
+      jeu.corps.placer(0, 0.01, -6, Math.PI)
+      camera.lacet = Math.PI
+      return
+    }
     if (prise.qui === 'deuxieme') {
       const { combat } = jeu.pouvoirs as unknown as Deuxieme
       combat.oublier()
@@ -136,6 +156,13 @@ export class Plateau {
     if (prise.scene) jeu.presser('finisher')
   }
 
+  /** Repart du début, puis revient à l'instant montré. */
+  rejouer(): void {
+    const temps = this.temps
+    this.recommencer()
+    this.aller(temps)
+  }
+
   avancer(dt: number): void {
     const { suite } = this.prise ?? {}
     this.depuis += dt
@@ -143,7 +170,17 @@ export class Plateau {
       this.depuis = 0
       this.partie.jeu.presser('poings')
     }
-    this.partie.avancer(dt, RIEN())
+    const demande = RIEN()
+    const { touches, court = 0 } = this.prise ?? {}
+    if (touches) {
+      const t = this.temps
+      for (const [action, de, a] of touches) {
+        if (t < de && t + dt >= de) this.partie.jeu.presser(action)
+        if (t + dt >= de && t < a) (demande.gardees as Set<string>).add(action)
+      }
+      if (t < court) demande.y = 1
+    }
+    this.partie.avancer(dt, demande)
     this.temps += dt
   }
 

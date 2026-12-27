@@ -5,7 +5,7 @@ in vec3 depart;
 in vec3 jet;      // jusqu'où elle va, depuis là ; d'un anneau, le sens du souffle ; d'une lance, jusqu'où va sa pointe
 in vec3 elan;     // de combien elle l'accompagne, en m/s
 in vec4 vie;      // sa naissance, sa durée, la longueur d'une branche ou la demi-largeur d'une lance, son hasard
-in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, 3 pour une boule, -1 pour une étoile rouge
+in vec4 allure;   // de combien elle penche, sa largeur pour une hauteur de 1, le creux entre ses branches, et 1 pour un anneau, 2 pour une lance, 3 pour une boule, 4 pour une amorce, 5 pour une braise, 6 pour un lambeau, -1 pour une étoile rouge
 
 uniform float uTemps;
 
@@ -35,11 +35,31 @@ void main() {
   // Tout près de la caméra, elle s'efface : elle ne bouche jamais la vue.
   float pres = smoothstep(.8, 1. + 1.6 * min(taille, 2.), loin);
   if (allure.w > 2.5) {
-    // La boule gonfle d'un coup, puis à peine.
-    vLa = coin * 1.45;
     vec3 droit = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 debout = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    vec2 q = vLa * taille * (.4 + .6 * (1. - reste * reste * reste)) * pres;
+    vec2 q;
+    if (allure.w > 5.5) {
+      la += jet * (1. - reste * reste * reste);
+      vLa = coin;
+      q = coin * taille * (1. - .7 * part) * pres;
+    } else if (allure.w > 4.5) {
+      // Une braise file, freine, et tombe.
+      la = depart + elan * age + jet * age * (1. - .35 * part) + vec3(0., -4.9 * age * age, 0.);
+      vLa = coin;
+      // Près de la caméra, elle reste une braise, jamais un carreau.
+      q = coin * taille * (1. - .6 * part) * pres * clamp(loin / 7., .3, 1.);
+    } else if (allure.w > 3.5) {
+      vLa = coin * 1.3;
+      // Elle se ramasse, puis l'éclair s'ouvre d'un coup.
+      q = vLa * taille * (part < .6 ? mix(.75, .16, part / .6) : 1.25) * pres;
+    } else {
+      // La boule gonfle d'un coup, puis à peine. Orientée, elle s'étire et se décale du côté du souffle.
+      vec2 vers = vec2(dot(allure.xyz, droit), dot(allure.xyz, debout));
+      vAllure.xy = vers;
+      vLa = coin * (1.45 + 1.2 * length(vers));
+      float grosseur = taille * (.4 + .6 * (1. - reste * reste * reste)) * pres;
+      q = (vLa + .3 * vers) * grosseur;
+    }
     la += droit * q.x + debout * q.y;
     gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
     vec4 avant = projectionMatrix * viewMatrix * vec4(la + oeil / loin * min(taille * .8, loin * .5), 1.);

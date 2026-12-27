@@ -10,6 +10,18 @@ out vec4 couleur;
 /** 0 au coeur, 1 à son bord, plus au-delà. */
 float bord() {
   float part = vAge.x;
+  if (vAllure.w > 5.5) {
+    // Un éclat effilé et déchiré, chacun de travers à sa façon.
+    float a = vAge.y * 6.283;
+    vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * vLa;
+    return abs(p.x + .25 * p.y * p.y) * 2.6 + abs(p.y);
+  }
+  if (vAllure.w > 4.5) return (abs(vLa.x) + abs(vLa.y)) * 1.1;
+  if (vAllure.w > 3.5) {
+    // Le point est rond ; l'éclair part en pointes, jamais en disque.
+    if (part < .6) return length(vLa);
+    return length(vLa) / (.45 + .85 * pow(1. - abs(sin(atan(vLa.y, vLa.x) * 4. + vAge.y * 90.)), 3.));
+  }
   if (vAllure.w > 2.5) {
     // Des langues courtes et inégales tout autour, puis le milieu se vide : il n'en reste qu'une couronne déchirée.
     float angle = atan(vLa.y, vLa.x), graine = vAge.y * 90., r = length(vLa);
@@ -18,6 +30,9 @@ float bord() {
     float bords = .76 + .5 * langues + .28 * courtes;
     float trou = (part - .4) * 1.75;
     if (part > .4 && length(vLa - .18 * vec2(cos(graine), sin(graine))) < trou) return 9.;
+    // Orientée : longue devant, courte derrière.
+    float ou = dot(vLa / max(r, 1e-4), vAllure.xy);
+    bords *= 1. + .9 * max(ou, 0.) * max(ou, 0.) * (.6 + .8 * langues) - .35 * max(-ou, 0.);
     return r / bords;
   }
   if (vAllure.w > 1.5) {

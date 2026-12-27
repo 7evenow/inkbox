@@ -210,7 +210,7 @@ async function choisir(voulue: Entree, options: { jeu?: boolean; temps?: number;
   } else if (autre && !jeu) oeil.vise.set(0, 0.9, 0.2)
   if (!voulue.arret && (autre || jeu)) oeil.large = jeu || vole(voulue.nom) ? Math.max(oeil.large, 3.4) : Math.min(oeil.large, 2.6)
   $('effets').hidden = !voulue.arret
-  $('chaleur').hidden = !voulue.arret
+  $('essais').hidden = !voulue.arret && !(jeu && voulue.qui === 'deuxieme')
   ajuster()
   montrerTout()
 }
@@ -552,12 +552,15 @@ $('effets').addEventListener('click', ({ currentTarget }) => {
   chantier?.montrerLesEffets(oui)
   aRefaire = true
 })
-$('chaleur').addEventListener('click', ({ currentTarget }) => {
-  const oui = (currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'
-  allumer(currentTarget as HTMLElement, oui)
-  ESSAI.chaleur = oui
-  // Tout est rejoué depuis le début, avec ou sans elle.
+$('essais').addEventListener('click', ({ target }) => {
+  const bouton = (target as HTMLElement).closest<HTMLElement>('[data-essai]')
+  if (!bouton) return
+  const oui = bouton.getAttribute('aria-pressed') !== 'true'
+  allumer(bouton, oui)
+  ESSAI[bouton.dataset.essai as keyof typeof ESSAI] = oui
+  // Tout est rejoué depuis le début, avec ou sans.
   chantier?.montrerLesEffets($('effets').getAttribute('aria-pressed') === 'true')
+  scene?.rejouer()
   aRefaire = true
 })
 $('recule').addEventListener('click', () => aller(temps - IMAGE))

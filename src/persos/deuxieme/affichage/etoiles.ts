@@ -59,9 +59,24 @@ export class Etoiles {
     this.ecrire(ou, jet, large, duree, [0, 1, 1, 2], suite)
   }
 
-  /** La chaleur d'une explosion : une boule aux bords déchiquetés, qui gonfle d'un coup et se creuse. */
-  bouler(ou: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
-    this.ecrire(ou, NUL, rayon, duree, [0, 1, 1, 3], suite)
+  /** La chaleur d'une explosion : une boule aux bords déchiquetés, qui gonfle d'un coup et se creuse. `vers` : elle s'étire de ce côté. */
+  bouler(ou: THREE.Vector3, vers: THREE.Vector3 | undefined, rayon: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, NUL, rayon, duree, [vers?.x ?? 0, vers?.y ?? 0, vers?.z ?? 0, 3], suite)
+  }
+
+  /** Un lambeau de la boule, qui s'en va de travers. */
+  dechirer(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, jet, taille, duree, [0, 0, 0, 6], suite)
+  }
+
+  /** Avant d'éclater : tout se ramasse en un point, puis un éclair blanc. */
+  amorcer(ou: THREE.Vector3, rayon: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, NUL, rayon, duree, [0, 0, 0, 4], suite)
+  }
+
+  /** Une braise : elle part à cette vitesse, en m/s, retombe et s'éteint. */
+  braise(ou: THREE.Vector3, vitesse: THREE.Vector3, taille: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, vitesse, taille, duree, [0, 0, 0, 5], suite)
   }
 
   private ecrire(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, allure: readonly number[], { retard = 0, elan = NUL }: Suite = {}): void {

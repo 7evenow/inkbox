@@ -12,7 +12,7 @@ import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { Disparition } from './disparition'
-import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE } from './gerbes'
+import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
@@ -390,6 +390,10 @@ export class Explosions {
   }
 
   private eclairer(vue: VueDuDeuxieme, dt: number): void {
+    for (const { ou, rayon, age } of this.gerbes.ondes) {
+      const part = age / DUREE_DE_L_ONDE
+      if (part >= 0) this.loge.onder({ x: ou.x, y: ou.y, z: ou.z, rayon: rayon * (1 - (1 - part) ** 2.5), force: 1 - part })
+    }
     const vacille = 0.86 + 0.14 * Math.sin(Math.floor(this.temps * VACILLE) * 2.4)
     for (const lueur of this.lueurs) {
       const reste = 1 - lueur.age / lueur.duree

@@ -619,4 +619,5 @@ input[type='number']::-webkit-inner-spin-button {
   appearance: none;
 }
 
-#effets, #chaleur { pointer-events: auto; }
+#effets, #essais button { pointer-events: auto; }
+#essais:not([hidden]) { display: flex; flex-wrap: wrap; gap: 4px; }

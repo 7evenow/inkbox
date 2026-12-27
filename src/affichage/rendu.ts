@@ -86,6 +86,7 @@ export class Rendu {
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   })
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  private readonly ondes = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
   private readonly ombrePerso = new CarteOmbre(2048, SEUL, 20)
@@ -198,7 +199,7 @@ export class Rendu {
       A_PLAT,
     )
     if (this.nuit && this.traitDeNuit) Object.assign(this.traitDeNuit.defines, this.nuit.defines)
-    this.lissage = materiau(PLEIN_ECRAN, LISSAGE, { ...pixel, uImage: { value: this.dessin.texture } }, A_PLAT)
+    this.lissage = materiau(PLEIN_ECRAN, LISSAGE, { ...pixel, uImage: { value: this.dessin.texture }, uOndes: { value: this.ondes }, uNbOndes: { value: 0 } }, A_PLAT)
     const feuille = (scene: THREE.Scene, matiere: THREE.Material) => {
       const objet = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(pleinEcran(), matiere)
       objet.frustumCulled = false
@@ -314,8 +315,22 @@ export class Rendu {
     webgl.setRenderTarget(this.dessin)
     webgl.render(this.sceneTrait, this.sansCamera)
 
+    this.tordre(oeil)
     webgl.setRenderTarget(null)
     webgl.render(this.sceneFinale, this.sansCamera)
+  }
+
+  /** Place à l'écran les anneaux d'air tordu. */
+  private tordre(oeil: THREE.PerspectiveCamera): void {
+    let n = 0
+    const demi = Math.tan(enRadians(oeil.fov / 2))
+    for (const { x, y, z, rayon, force } of this.eclats.ondes) {
+      const loin = -ONDE.set(x, y, z).applyMatrix4(oeil.matrixWorldInverse).z
+      if (loin < 0.5 || n === this.ondes.length) continue
+      ONDE.applyMatrix4(oeil.projectionMatrix)
+      this.ondes[n++]!.set(ONDE.x * 0.5 + 0.5, ONDE.y * 0.5 + 0.5, rayon / (2 * demi * loin), force)
+    }
+    this.lissage.uniforms.uNbOndes!.value = n
   }
 
   /** La nuit : les lampes éclairent l'image, et la composition y ajoute la pluie et les reflets. */
@@ -409,3 +424,4 @@ const SOLEIL_AVANT = new THREE.Vector3()
 
 const A_PLAT: THREE.ShaderMaterialParameters = { depthTest: false, depthWrite: false }
 const TRANSPARENT: THREE.ShaderMaterialParameters = { transparent: true, depthWrite: false }
+const ONDE = new THREE.Vector3()

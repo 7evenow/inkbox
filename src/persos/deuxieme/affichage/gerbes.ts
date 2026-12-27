@@ -153,7 +153,17 @@ const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
 
 /** À l'essai, pas dans le jeu tant que Théo n'a pas dit oui : un coeur de chaleur dessiné sous les étoiles. Le studio l'allume pour comparer. */
-export const ESSAI = { chaleur: false }
+export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, braises: false }
+/** Le temps que dure le ramassé puis l'éclair, avant que tout s'ouvre. En secondes. */
+const AMORCE = 0.08
+
+/** Un anneau d'air tordu qui s'ouvre. `age` : négatif tant qu'il n'est pas parti. */
+export interface Souffle {
+  readonly ou: THREE.Vector3
+  readonly rayon: number
+  age: number
+}
+export const DUREE_DE_L_ONDE = 0.3
 
 /** Compose ses explosions : tout ce qui jaillit d'un coup, et ce que la ville en garde. */
 export class Gerbes {
@@ -162,6 +172,7 @@ export class Gerbes {
   readonly debris: Debris
   readonly brulures: Brulures
   private readonly tirage = hasard(47)
+  readonly ondes: Souffle[] = []
 
   constructor(
     loge: Loge,
@@ -174,34 +185,56 @@ export class Gerbes {
   }
 
   vider(): void {
+    this.ondes.length = 0
     for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.vider()
   }
 
   avancer(dt: number): void {
+    for (let i = this.ondes.length - 1; i >= 0; i--) if ((this.ondes[i]!.age += dt) > DUREE_DE_L_ONDE) this.ondes.splice(i, 1)
     for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.avancer(dt)
   }
 
   /** `souffle` : là où tout part, de longueur 1. `taille` : en mètres. `elan` : tout l'accompagne à cette vitesse. */
   jaillir({ anneaux, couches, lances = [], boule }: Gerbe, ou: THREE.Vector3, souffle: THREE.Vector3, taille: number, elan?: THREE.Vector3): void {
     const suivi = elan ? { elan } : {}
+    // Seules les explosions qui ont un coeur se ramassent, claquent, et tordent l'air.
+    const amorce = ESSAI.rythme && boule ? AMORCE : 0
+    if (amorce) this.etoiles.amorcer(ou, boule! * taille, AMORCE, suivi)
     // D'abord elle : les étoiles claquent par-dessus.
-    if (ESSAI.chaleur && boule) this.etoiles.bouler(ou, boule * taille, 0.17, suivi)
-    anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: i * 0.05, ...suivi }))
+    if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, boule * taille, 0.17, { retard: amorce, ...suivi })
+    if (ESSAI.air && boule && taille > 0.6) this.ondes.push({ ou: ou.clone(), rayon: boule * taille * 3.2, age: -amorce })
+    anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: amorce + i * 0.05, ...suivi }))
     this.orienter(souffle)
+    // Orientée : tout se resserre vers là où le souffle part, et va plus loin.
+    const [serre, pousse] = ESSAI.forme ? [0.55, 1.3] : [1, 1]
     for (const { nombre, ouvre, loin, branche, dure, retard } of lances) {
       const debut = this.tirage() * TOUR
       for (let i = 0; i < nombre; i++) {
-        this.ecarter(souffle, this.entre(ouvre), debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
-        this.etoiles.percer(ou, VERS.multiplyScalar(this.entre(loin) * taille), this.entre(branche) * taille, this.entre(dure), { retard: this.entre(retard), ...suivi })
+        this.ecarter(souffle, this.entre(ouvre) * serre, debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
+        this.etoiles.percer(ou, VERS.multiplyScalar(this.entre(loin) * pousse * taille), this.entre(branche) * taille, this.entre(dure), { retard: amorce + this.entre(retard), ...suivi })
       }
     }
     for (const { nombre, ouvre, loin, branche, dure, retard, large, creux, penche } of couches) {
       const debut = this.tirage() * TOUR
       for (let i = 0; i < nombre; i++) {
-        this.ecarter(souffle, this.entre(ouvre), debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
+        this.ecarter(souffle, this.entre(ouvre) * serre, debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
         const allure = { penche: this.entre(penche), large: this.entre(large), creux: this.entre(creux) }
-        this.etoiles.naitre(ou, VERS.multiplyScalar(this.entre(loin) * taille), this.entre(branche) * taille, this.entre(dure), allure, { retard: this.entre(retard), ...suivi })
+        this.etoiles.naitre(ou, VERS.multiplyScalar(this.entre(loin) * pousse * taille), this.entre(branche) * taille, this.entre(dure), allure, { retard: amorce + this.entre(retard), ...suivi })
       }
+    }
+    if (ESSAI.braises && boule) this.retomber(ou, souffle, boule * taille, amorce, suivi)
+  }
+
+  /** La fin : la boule part en lambeaux, et des braises retombent. */
+  private retomber(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, amorce: number, suivi: { elan?: THREE.Vector3 }): void {
+    for (let i = 0; i < 6; i++) {
+      this.ecarter(souffle, this.entre([0.3, 1.8]), ((i + this.tirage()) / 6) * TOUR)
+      this.etoiles.dechirer(ou, VERS.multiplyScalar(this.entre([1, 1.8]) * rayon), rayon * this.entre([0.24, 0.42]), this.entre([0.24, 0.38]), { retard: amorce + 0.08, ...suivi })
+    }
+    for (let i = 0; i < 16; i++) {
+      this.ecarter(souffle, this.entre([0.2, 2]), ((i + this.tirage()) / 16) * TOUR)
+      VERS.multiplyScalar(this.entre([1.5, 4]) * (0.5 + 0.5 * rayon)).y += this.entre([1, 3])
+      this.etoiles.braise(ou, VERS, this.entre([0.045, 0.085]), this.entre([0.55, 1.1]), { retard: amorce + 0.04, ...suivi })
     }
   }
 
