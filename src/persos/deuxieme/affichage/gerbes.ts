@@ -29,7 +29,7 @@ interface Couche {
 export interface Gerbe {
   /** Leur rayon, compté en tailles de l'explosion. */
   readonly anneaux: readonly number[]
-  /** À l'essai : le rayon de sa boule de chaleur, en tailles de l'explosion. */
+  /** Le rayon de sa flamme, en tailles de l'explosion : sans lui, ni flamme, ni fumée, ni onde. */
   readonly boule?: number
   readonly couches: readonly Couche[]
   /** De longues lances de lumière. `branche` : la moitié de leur largeur, et `loin` : jusqu'où va leur pointe. */
@@ -152,8 +152,11 @@ const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 /** Il marque ce qu'il touche jusqu'à cette distance, comptée en tailles de l'explosion. La marque reste entre ces deux temps, en secondes. */
 const [PORTE, MARQUE] = [1.5, [2.6, 4]] as const
 
-/** À l'essai, pas dans le jeu tant que Théo n'a pas dit oui : un coeur de chaleur dessiné sous les étoiles. Le studio l'allume pour comparer. */
-export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, braises: false, fumee: false }
+/**
+ * Ce que ses explosions ont en plus des étoiles, validé par Théo le 27 décembre : la flamme (`chaleur`), l'amorce des gros coups (`rythme`), tout tourné vers le souffle (`forme`),
+ * l'air tordu (`air`), les traits et lambeaux (`braises`), la fumée. Le studio les éteint un par un pour comparer.
+ */
+export const ESSAI = { chaleur: true, rythme: true, forme: true, air: true, braises: true, fumee: true }
 /** Le temps que dure le ramassé puis l'éclair, avant que tout s'ouvre. En secondes. */
 const AMORCE = 0.08
 /** Seulement pour les gros coups, à partir de cette taille : sur des petits qui se suivent, on ne verrait que l'amorce clignoter. */
