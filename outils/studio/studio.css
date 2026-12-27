@@ -1,0 +1,620 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+:root {
+  color-scheme: light;
+  --encre: #17141f;
+  --papier: #fffdf6;
+  --violet: #a68ee8;
+  --jaune: #ffcf3a;
+  --ciel: #8fd4eb;
+  --pale: #f0eafd;
+  --claude-color: var(--encre);
+  --claude-font-family: 'Space Grotesk Variable', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--papier);
+  color: var(--encre);
+  font: 500 15px/1.4 'Space Grotesk Variable', system-ui, sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  background: var(--jaune);
+  border-bottom: 3px solid var(--encre);
+}
+
+h1,
+h2 {
+  font: 400 21px/1.1 'Dela Gothic One', Impact, sans-serif;
+}
+
+h2 {
+  font-size: 14px;
+}
+
+#titre {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 310px;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+button,
+input,
+textarea {
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  min-height: 36px;
+  padding: 0 11px;
+  font-weight: 600;
+  background: #fff;
+  border: 2px solid var(--encre);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--pale);
+}
+
+button.fort {
+  color: #fff;
+  background: var(--encre);
+}
+
+button.fort:hover {
+  background: #37324a;
+}
+
+button[aria-pressed='true'],
+button[aria-selected='true'] {
+  background: var(--jaune);
+}
+
+button:disabled {
+  color: #6d6879;
+  background: #ece8dd;
+  border-color: #a9a4b3;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  background: #fff;
+  border: 2px solid var(--encre);
+  border-radius: 8px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+[role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* La liste des animations. */
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 0 12px;
+  border-right: 3px solid var(--encre);
+}
+
+.persos,
+#chercher {
+  margin-right: 12px;
+}
+
+#chercher {
+  width: auto;
+}
+
+.persos button {
+  flex: 1;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+#noms {
+  flex: 1;
+  padding: 0 10px 14px 0;
+  overflow-y: auto;
+}
+
+#noms h2 {
+  margin: 14px 0 4px;
+}
+
+#noms button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+
+#noms button:hover {
+  background: var(--pale);
+}
+
+#noms button[aria-pressed='true'] {
+  background: var(--jaune);
+  border-color: var(--encre);
+}
+
+#noms i {
+  width: 9px;
+  height: 9px;
+  background: var(--violet);
+  border: 2px solid var(--encre);
+  border-radius: 50%;
+}
+
+/* La scène. */
+#scene {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#toiles {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ciel);
+}
+
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+.flottant {
+  position: absolute;
+  inset: 10px 10px auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.flottant button {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 14px;
+  pointer-events: auto;
+}
+
+#attente,
+#mot {
+  position: absolute;
+  left: 50%;
+  max-width: 88%;
+  padding: 8px 14px;
+  background: var(--papier);
+  border: 2.5px solid var(--encre);
+  border-radius: 8px;
+  transform: translateX(-50%);
+}
+
+#attente {
+  top: 45%;
+  font: 400 18px/1.3 'Dela Gothic One', Impact, sans-serif;
+}
+
+#mot {
+  bottom: 14px;
+  font-weight: 600;
+}
+
+#poignees {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#poignees button {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  margin: -17px;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#poignees button::before {
+  position: absolute;
+  inset: 9px;
+  content: '';
+  background: var(--jaune);
+  border: 2.5px solid var(--encre);
+  border-radius: 50%;
+}
+
+#poignees button.touchee::before {
+  background: var(--violet);
+}
+
+#poignees button:hover::before,
+#poignees button.prise::before {
+  inset: 5px;
+}
+
+#poignees span {
+  position: absolute;
+  top: 5px;
+  left: 34px;
+  padding: 1px 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  background: var(--papier);
+  border: 2px solid var(--encre);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#poignees button:hover span,
+#poignees button.prise span,
+#poignees button:focus-visible span {
+  opacity: 1;
+}
+
+/* Le temps. */
+#temps {
+  padding: 8px 14px 12px;
+  border-top: 3px solid var(--encre);
+}
+
+#rail {
+  position: relative;
+  height: 58px;
+}
+
+#curseur {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+#curseur::-webkit-slider-runnable-track {
+  height: 6px;
+  background: var(--encre);
+  border-radius: 3px;
+}
+
+#curseur::-moz-range-track {
+  height: 6px;
+  background: var(--encre);
+  border-radius: 3px;
+}
+
+#curseur::-webkit-slider-thumb {
+  width: 14px;
+  height: 24px;
+  margin-top: -9px;
+  background: var(--jaune);
+  border: 2.5px solid var(--encre);
+  border-radius: 5px;
+  appearance: none;
+}
+
+#curseur::-moz-range-thumb {
+  width: 9px;
+  height: 19px;
+  background: var(--jaune);
+  border: 2.5px solid var(--encre);
+  border-radius: 5px;
+}
+
+#reperes {
+  position: absolute;
+  inset: 24px 7px 0;
+}
+
+#reperes button {
+  position: absolute;
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  min-height: 0;
+  padding: 0;
+  margin-left: -6.5px;
+  background: var(--jaune);
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+#reperes .partagee {
+  background: #cfcad8;
+}
+
+#reperes .touchee {
+  background: var(--violet);
+}
+
+/* Sous les poses : un commentaire tombe souvent pile sur l'une d'elles. */
+#reperes .note {
+  top: 17px;
+  width: 15px;
+  height: 15px;
+  background: #fff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+
+.lecture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#jouer {
+  min-width: 78px;
+}
+
+#montre {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Les commentaires et les retouches. */
+aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 3px solid var(--encre);
+}
+
+#onglets {
+  display: flex;
+  border-bottom: 3px solid var(--encre);
+}
+
+#onglets button {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  border-radius: 0;
+}
+
+[role='tabpanel'] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+form {
+  display: grid;
+  gap: 6px;
+}
+
+label {
+  font-weight: 600;
+}
+
+#carnet {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+#carnet li {
+  padding: 9px 11px;
+  overflow-wrap: anywhere;
+  background: #fff;
+  border: 2px solid var(--encre);
+  border-radius: 8px;
+}
+
+#carnet li.vide {
+  background: none;
+  border-style: dashed;
+}
+
+#carnet .ou {
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+}
+
+#carnet .bas {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+#carnet .bas button {
+  min-height: 28px;
+  font-size: 13px;
+}
+
+#carnet .reponse {
+  padding: 6px 8px;
+  margin-top: 6px;
+  background: var(--pale);
+  border-radius: 6px;
+}
+
+#poses button {
+  min-width: 40px;
+}
+
+#poses .touchee {
+  box-shadow: inset 0 -5px var(--violet);
+}
+
+#valeurs {
+  display: grid;
+  gap: 5px;
+}
+
+#valeurs .entete,
+#valeurs .ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+
+#valeurs .entete {
+  font-size: 13px;
+}
+
+#valeurs .angle {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 2fr) minmax(0, 1fr);
+}
+
+#valeurs input {
+  min-height: 32px;
+  padding: 2px 5px;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+
+#valeurs input[type='range'] {
+  padding: 0;
+  appearance: auto;
+  accent-color: var(--encre);
+  border: 0;
+}
+
+#valeurs input.touchee {
+  background: #ddd2fa;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 980px) {
+  body {
+    overflow: auto;
+  }
+
+  html {
+    overflow: auto;
+  }
+
+  main {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+  }
+
+  #scene {
+    order: -1;
+    height: 78svh;
+  }
+
+  nav {
+    height: 330px;
+    border-top: 3px solid var(--encre);
+    border-right: 0;
+  }
+
+  aside {
+    border-top: 3px solid var(--encre);
+    border-left: 0;
+  }
+
+  #angles button:nth-child(n + 5) {
+    display: none;
+  }
+}
+
+/* Sans les flèches du navigateur : le nombre tient en entier. */
+input[type='number'] {
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}

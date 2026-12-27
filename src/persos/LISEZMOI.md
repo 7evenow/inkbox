@@ -64,7 +64,7 @@ Théo veut que, plus tard, on en change à un endroit bien précis de la ville. 
    ```
 
 4. **Sa ligne au registre**, `src/persos/tous.ts` : `PERSOS = { premier, deuxieme, nouveau }`. L'ordre est celui de l'accueil, et le nom de la ligne est celui du dossier.
-5. **Sa ligne dans la visionneuse**, `CORPS` dans `outils/visionneuse/visionneuse.ts`. Le compilateur la réclame.
+5. **Sa ligne dans la visionneuse et dans le studio**, `CORPS` dans `outils/visionneuse/visionneuse.ts` et dans `outils/studio/acteur.ts`. Le compilateur les réclame.
 6. `npm run verifier`. Les tests de base, ceux des fiches et ceux de la page le prennent tout seuls.
 
 C'est tout : l'accueil, le panneau, la touche P et la mémoire du navigateur le connaissent déjà. Il court, il saute, il s'agrippe, et n'a aucun pouvoir.

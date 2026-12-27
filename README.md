@@ -154,7 +154,7 @@ src/
   interface/      accueil, panneau de réglages, choix du perso, mesures
   ville/          les lieux, décrits par une liste d'éléments
 tests/            des robots qui jouent sans écran, et la vraie page avec chaque perso
-outils/           préparation des modèles, et une visionneuse pour les regarder
+outils/           préparation des modèles, une visionneuse pour les regarder, et un studio pour corriger les animations
 sources-perso/    de quoi refaire les modèles et leurs animations
 ```
 
@@ -178,6 +178,7 @@ Pour changer un modèle :
 npm run alleger-perso -- chemin/vers/son-modele.glb src/persos/deuxieme/deuxieme.glb   # n'importe quel perso, sauf le premier
 npm run decouper-premier   # le premier : son fichier porte aussi les mouvements communs et les mannequins
 npx vite build -c outils/visionneuse/vite.config.ts   # les regarder tous en 3D
+npx vite build -c outils/studio/vite.config.ts        # rejouer et retoucher les animations : outils/studio/LISEZMOI.md
 ```
 
 ## Les étapes

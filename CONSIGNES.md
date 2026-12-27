@@ -116,6 +116,15 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
 - Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
 
+## Le studio d'animation (premier essai demandé le 27 décembre, 3 h 44)
+
+« On peut faire un essai, oui. Au pire, on l'améliorera après coup. »
+
+- **Demandé** : une page à part du jeu, avec le même moteur, pour voir les animations, les coups de grâce et plus tard les cinématiques, y écrire des commentaires, bouger un peu le modèle à la main, et avoir Claude dedans. Le but : moins d'allers-retours, une qualité plus régulière. Les retouches agissent sur les valeurs du code, sans copie.
+- **Pas de clé GitHub dans la page** : l'idée a été évoquée, Théo ne l'a pas acceptée. À la place, la page garde ses retouches et Claude les écrit dans le code (choix de Claude).
+- **Fait, à essayer par lui** : `outils/studio/`, mode d'emploi dans son `LISEZMOI.md`. Le jeu n'a pas changé.
+- **Pas encore** : les cinématiques, qui n'existent pas, et les retouches à la main du premier perso, dont les gestes ne sont pas écrits pose par pose.
+
 ## À faire maintenant
 
 **Relais, le 25 décembre à 20 h** : Théo reprend avec le Claude du fil « Construire les systèmes de combat ». Les coups de grâce, l'esquive, le contre, la garde, les finishers, le fouet en combat et le quartier sont faits. La suite est la liste « Ensuite », dans l'ordre que Théo choisit. Il a tout essayé : « tout va bien sur les dernier ajout ».

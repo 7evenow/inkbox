@@ -4,3 +4,5 @@ dist-persos/
 *.log
 .DS_Store
 __pycache__/
+dist-studio/
+outils/studio/poses.json
