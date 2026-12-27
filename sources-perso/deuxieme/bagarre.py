@@ -8,7 +8,8 @@ import math
 import numpy as np
 from animations import IPS, NEUTRE, complet, miroir, pose, rx, ry, rz
 from scipy.interpolate import PchipInterpolator
-from tendre import Bras, Jambe, courbe as courbe_du_rig, reglages
+from articulations import rot, vecteur
+from tendre import Bras, Jambe, _angles, courbe as courbe_du_rig, reglages
 
 G, D = "G", "D"
 # Un coup part des jambes : ses hanches tournent d'abord, son dos les suit, puis ses épaules, son coude, et son poing arrive le dernier, en claquant. L'avance de chacun sur son poing, en secondes.
@@ -83,6 +84,32 @@ def courbe(suite, boucle=False):
 def rampe(u, a, b):
     x = min(1, max(0, (u - a) / (b - a)))
     return x * x * (3 - 2 * x)
+
+
+def etale(images, c, s, fixes):
+    """Un bras qui ferait un trop grand saut d'une image à l'autre le partage avec ses voisines. Les images où il touche (`fixes`) ne bougent pas."""
+    B, K = "bras" + c, "coude" + c
+    W = [rz(s * P[B][2]) @ rx(P[B][0]) @ ry(-s * P[B][1]) for P in images]
+    k = [float(P[K][0]) for P in images]
+    bouge = set()
+    for _ in range(12):
+        sauts = [i for i in range(len(W) - 1) if max(np.linalg.norm(vecteur(W[i].T @ W[i + 1])), abs(k[i + 1] - k[i])) > SAUT]
+        if not sauts:
+            break
+        for i in sauts:
+            a, b, ka, kb = W[i], W[i + 1], k[i], k[i + 1]
+            pas = vecteur(a.T @ b)
+            if i not in fixes and i:
+                W[i], k[i] = a @ rot(.22 * pas), ka + .22 * (kb - ka)
+                bouge.add(i)
+            if i + 1 not in fixes and i + 2 < len(W):
+                W[i + 1], k[i + 1] = b @ rot(-.22 * pas), kb - .22 * (kb - ka)
+                bouge.add(i + 1)
+    for i in bouge:
+        images[i][B], images[i][K] = np.array(_angles(W[i], s), float), np.array([k[i]])
+
+
+SAUT = 46                                          # en degrés par image
 
 
 class Bagarre:
@@ -174,12 +201,15 @@ class Bagarre:
             P = en(u)
             for c, s in ((G, 1), (D, -1)):
                 if bras[c] is not None:
-                    P["place" + c] = np.ones(1)
+                    P["place" + c] = np.array([2.])                # voir `Corps.un_bras`
                     P["bras" + c], P["coude" + c] = reglages(bras[c](u % 1 if boucle else u), s)
                 i_ = max(k for k, (v, _) in enumerate(poses) if v <= u + 1e-9)
                 if leve[c][i_] or leve[c][(i_ + 1) % len(poses)]:
                     P = self.jambes[c].au_sol(P | self.jambes[c].reglages(jambes[c](u % 1 if boucle else u)), SOUS_LE_PIED)
             images.append(P)
+        for c, s, k in ((G, 1, "g"), (D, -1, "d")):
+            if bras[c] is not None:
+                etale(images, c, s, {round(u * n) for u, k_, _ in touches if k_ == k})
         return lambda u: {k: v.copy() for k, v in images[round(u * n) % (n + 1)].items()}
 
 

@@ -167,7 +167,7 @@ EPAISSEUR = 14                                     # l'avant-bras entre un peu d
 
 
 def coude_lourd(W, coude, epaule, l1, l2, s):
-    """Un coude pend sous la ligne de l'épaule à la main, par son propre poids. La main reste où elle est ; puis l'avant-bras sort du corps s'il y entre.
+    """Un coude pend sous la ligne de l'épaule à la main, par son propre poids. La main reste où elle est ; puis `sorti_du_corps`.
     `epaule` : où elle est, vue depuis le torse au repos. `l1`, `l2` : les longueurs du bras et de l'avant-bras."""
     pli = math.radians(charniere(coude, COUDE))
     avant = np.array([0, -math.sin(pli), -math.cos(pli)])          # l'avant-bras, vu depuis le bras
@@ -190,7 +190,14 @@ def coude_lourd(W, coude, epaule, l1, l2, s):
             trop *= min(1, (math.pi - abs(angle)) / .5)             # juste au-dessus, il ne sait pas de quel côté tomber
             trop = math.radians(RETOMBE) * math.tanh(trop / math.radians(RETOMBE))
             W = rot(axe * -math.degrees(math.copysign(trop, angle))) @ W
-    for _ in range(2):
+    return sorti_du_corps(W, coude, epaule, l1, l2)
+
+
+def sorti_du_corps(W, coude, epaule, l1, l2):
+    """L'avant-bras et la main sortent du corps s'ils y entrent : tout le bras s'écarte depuis l'épaule."""
+    pli = math.radians(charniere(coude, COUDE))
+    avant = np.array([0, -math.sin(pli), -math.cos(pli)])
+    for _ in range(3):
         d, f = W @ BAS, W @ avant
         points = epaule + l1 * d + f * l2 * np.array([[.35], [.7], [1.], [1.25]])
         prof, sortie = dedans(points)

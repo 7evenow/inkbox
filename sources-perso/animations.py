@@ -480,6 +480,10 @@ class Corps:
             avant = W @ K
             W, vrille = articulations.bras(articulations.coude_lourd(W, P["coude" + c][0], self.epaule[c], *self.longueurs[c], s), s)
             voulue = (W @ K).T @ avant                                        # le coude retombe, mais la main reste tournée pareil
+        elif self.coudes and P["place" + c][0] > 1:                           # mais d'une pose à l'autre, il peut encore frôler le corps
+            avant = W @ K
+            W, vrille = articulations.bras(articulations.sorti_du_corps(W, P["coude" + c][0], self.epaule[c], *self.longueurs[c]), s)
+            voulue = (W @ K).T @ avant
         haut = np.clip((math.degrees(math.acos(np.clip((W @ [0, 0, -1.])[2] * -1, -1, 1))) - 30) / 150, 0, 1)
         E = melange(np.eye(3), aligner(np.array([s * .55, 0, -.83]), unit(W @ [0, 0, -1.]) + np.array([s * .3, 0, 0])), .34 * haut)   # l'épaule accompagne le bras levé
         av, ha = P["epaule" + c]

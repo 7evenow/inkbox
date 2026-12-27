@@ -88,7 +88,7 @@ class Bras:
     def os(self, P, q):
         """L'épaule, le coude, le poignet et le poing, vus depuis le torse au repos."""
         b, k = reglages(q, self.s)
-        L = self.corps.un_bras(P | {"place" + self.c: 1, "bras" + self.c: b, "coude" + self.c: k}, self.c, self.s)
+        L = self.corps.un_bras(P | {"place" + self.c: [1], "bras" + self.c: b, "coude" + self.c: k}, self.c, self.s)
         o, c = self.corps.os, self.c
         R = L["epaule." + c]
         lieux = [self.attache + R @ (self.tete - self.attache)]
@@ -123,7 +123,7 @@ class Bras:
             W = np.stack([np.cross(y, -d), y, -d], 2)
             if un is None:                                                       # d'abord avec un coude au hasard, puis avec le plus naturel
                 un = int(np.argmin(self.gene(d, W, epaule, poing, coude, sur, haut)[0]))
-            Q = P | {"place" + self.c: 1, "bras" + self.c: _angles(W[un], s), "coude" + self.c: [pli]}
+            Q = P | {"place" + self.c: [1], "bras" + self.c: _angles(W[un], s), "coude" + self.c: [pli]}
             E = self.corps.un_bras(Q, self.c, s)["epaule." + self.c]
             epaule = self.attache + E @ (self.tete - self.attache)
         cout, vrille = self.gene(d, W, epaule, poing, coude, sur, haut)
