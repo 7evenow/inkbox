@@ -131,7 +131,8 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 En les voyant de près dans le studio : « l'épaule se casse, elle passe à travers le corps », « les poings tournent dans tous les sens », « globalement assez dégueulasse », alors que le premier est « plus fluide et logique dans la manière dont bouge un corps ». Il voulait « reprendre le squelette et les faire marcher de la même manière ». **Cet avis remplace celui de 2 h 24 : ces gestes ne sont plus la référence de qualité, le premier perso l'est.**
 
 - **Vérifié, il a raison** : sur 71 gestes de combat, 22 font passer un bras dans le buste de plus de 3 cm (5 sur 215 chez le premier), et les bras y vrillent environ quatre fois plus vite. La cause : `bagarre.py` place les poings, puis cherche seul comment tourner l'épaule, sans savoir où est le corps.
-- **Proposé, rien à coder avant son accord** : réécrire ses bras comme ceux du premier, en angles d'épaule et de coude ; garder ses jambes, son rythme et ses effets ; un seul coup d'abord, à juger dans le studio à côté du premier.
+- **Ses jambes aussi** (4 h 20, « la jambe, elle fait le tour dans le corps ») : dans 17 gestes sur 71, une cuisse se retourne en une seule image (8 sur 215 chez le premier). `caler`, dans `animations.py`, inverse la charnière du genou quand elle tourne.
+- **Proposé, rien à coder avant son accord** : réécrire ses gestes de combat comme ceux du premier, en angles d'épaule et de coude, et corriger le calcul des jambes ; garder son rythme, ses effets et la mise en scène, qu'il trouve « très belle » ; un seul coup d'abord, à juger dans le studio à côté du premier.
 - Avant de montrer un geste : le regarder de près, de face et de dos, pas seulement de profil ou à la taille du jeu.
 
 ## À faire maintenant
