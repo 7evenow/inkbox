@@ -22,7 +22,7 @@ const [SE_FIGE, S_ENVOLE] = [0.1, 0.22]
 /** Elle se rapproche à cette vivacité, et repart à celle-ci. */
 const [VIENT, S_ELOIGNE] = [26, 5.5]
 /** Dès qu'elle repart, le jeu retrouve toute sa vitesse. */
-const REPART: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'explosion', 'glissade', 'retour']
+export const REPART: readonly Evenement['nom'][] = ['coup', 'saut', 'second saut', 'explosion', 'glissade', 'retour']
 /** Quand elle achève quelqu'un, l'image claque : autant de dessins, chacun ce temps-là, en secondes, et la couleur de leurs traits. */
 const [DESSINS, UN_DESSIN] = [3, 0.045]
 const ORANGE = [1, 0.56, 0.12] as const

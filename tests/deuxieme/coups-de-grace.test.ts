@@ -10,6 +10,7 @@ import type { Robot } from './robots'
 
 const TOUTES = (['poings', 'pieds'] satisfies Attaque[]).flatMap((avec) => SCENES[avec].map((partition, laquelle) => ({ nom: partition.nom, avec, laquelle, partition })))
 type Une = Pick<(typeof TOUTES)[number], 'avec' | 'laquelle'>
+const celle = (cherchee: string): Une => TOUTES.find(({ nom }) => nom === cherchee)!
 
 /** Sa mèche est au bout, et c'est le tour de celle-là. `miroir` : elle est armée de l'autre côté. */
 function prete(robot: Robot, { avec, laquelle }: Une = { avec: 'poings', laquelle: 0 }, miroir = false): Robot {
@@ -89,7 +90,7 @@ describe('son coup de grâce', () => {
       expect(robot.jeu.pouvoirs.combat.jauge.part).toBe(0)
       const vus = jouerLaScene(robot)
       expect(combien(vus, 'touché')).toBe(partition.chocs.filter(({ membre }) => membre).length)
-      expect(combien(vus, 'explosion')).toBe(partition.eclats.length)
+      expect(combien(vus, 'explosion')).toBe(partition.eclats.length + partition.chocs.filter(({ ciel }) => ciel).length)
       expect(combien(vus, 'ralenti')).toBe(partition.ralentis?.length ?? 0)
       expect(combien(vus, 'coup de grâce')).toBe(1)
       expect(combien(vus, 'finisher fini')).toBe(1)
@@ -189,6 +190,68 @@ describe('son coup de grâce', () => {
       expect(lui(robot, 1).surSesPieds, une.nom).toBe(false)
       expect(lui(robot, 2).surSesPieds, une.nom).toBe(true)
     }
+  })
+
+  it('le marteau fauche tous ceux du cercle, loin d’elle et dans le sens où elle tourne', () => {
+    for (const miroir of [false, true]) {
+      const robot = prete(face([[3], [2.3, 1.7], [2.3, -1.7], [2.3, -4.5]]), celle('Marteau'), miroir)
+      robot.jeu.presser('finisher')
+      jouerLaScene(robot)
+      const sens = miroir ? -1 : 1
+      for (const [n, cote] of [[1, 1], [2, -1]] as const) {
+        const { x, z, surSesPieds } = lui(robot, n)
+        expect(surSesPieds).toBe(false)
+        expect(x * cote).toBeGreaterThan(1.7)
+        expect((2.3 - z) * cote * sens).toBeGreaterThan(0.5)
+      }
+      expect(lui(robot, 3).surSesPieds).toBe(true)
+    }
+  })
+
+  it('à bout portant, tout part du côté où il s’envole', () => {
+    const canons = TOUTES.filter(({ partition: { eclats } }) => eclats.some(({ genre }) => genre === 'canon'))
+    expect(canons.length).toBeGreaterThan(0)
+    for (const { nom, ...une } of canons) {
+      const robot = prete(face([[3]]), une)
+      robot.jeu.presser('finisher')
+      const vus: Evenement[] = []
+      robot.jusqua(() => vus.push(...robot.relever()) > 0 && lui(robot).fini, 6)
+      const souffle = vus.find((vu) => vu.nom === 'explosion' && vu.genre === 'canon') as Extract<Evenement, { nom: 'explosion' }>
+      const { x, z } = lui(robot)
+      robot.jouer(0.4)
+      const [ex, ez] = [lui(robot).x - x, lui(robot).z - z]
+      // Une explosion la pousse, elle : il part à l'opposé.
+      expect(-(ex * souffle.dx + ez * souffle.dz) / Math.hypot(ex, ez), nom).toBeGreaterThan(0.95)
+    }
+  })
+
+  it('le sol et le ciel éclatent là où il est, et non sur elle', () => {
+    let eclates = 0
+    for (const { nom, ...une } of TOUTES) {
+      const robot = prete(face([[3]]), une)
+      robot.jeu.presser('finisher')
+      robot.jusqua(() => {
+        for (const vu of robot.relever()) {
+          if (vu.nom !== 'explosion' || !['cratère', 'bouquet'].includes(vu.genre)) continue
+          eclates++
+          expect(Math.hypot(vu.ou!.x - lui(robot).x, vu.ou!.z - lui(robot).z), nom).toBeLessThan(0.3)
+        }
+        return robot.jeu.pouvoirs.combat.jauge.scene === null
+      }, 6)
+    }
+    expect(eclates).toBeGreaterThan(1)
+  })
+
+  it('le feu d’artifice éclate en plein ciel, elle déjà retombée, puis il s’écrase', () => {
+    const robot = prete(face([[3]]), celle("Feu d'artifice"))
+    robot.jeu.presser('finisher')
+    const vus: Evenement[] = []
+    robot.jusqua(() => vus.push(...robot.relever()) > 0 && lui(robot).fini, 6)
+    expect(vus.some((vu) => vu.nom === 'explosion' && vu.genre === 'bouquet')).toBe(true)
+    expect(lui(robot).y).toBeGreaterThan(8)
+    expect(robot.corps.auSol).toBe(true)
+    robot.jouer(3)
+    expect(lui(robot).y).toBeLessThan(1)
   })
 
   it('sans la place d’en faire une, une autre prend son tour', () => {

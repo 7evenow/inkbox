@@ -1,4 +1,4 @@
-import type { Partition } from './partition'
+import type { Eclat, Partition } from './partition'
 
 /** Ses coups de grâce des poings. */
 export const DES_POINGS: readonly Partition[] = [
@@ -56,5 +56,32 @@ export const DES_POINGS: readonly Partition[] = [
     vrille: [0.56, 0.94],
     ralentis: [[0.55, { lent: 0.22, tient: 0.22, revient: 0.08 }]],
     fin: { effet: { genre: 'projette', plie: false, pousse: 2.5, monte: 6, vol: 'culbute' } },
+  },
+  // Le marteau : elle lui prend la cheville, le fait tourner à bout de bras, et il fauche tous ceux qui sont autour. Puis tout explose dans la main qui le tenait, et il part la tête la première.
+  {
+    nom: 'Marteau',
+    ...{ arrive: 0.2, libre: 1.36, duree: 1.75 },
+    moi: {
+      sol: [[0, [-0.95, 0]], [0.055, [-0.86, 0]], [0.14, [-0.76, 0]], [0.92, [-0.7, 0]], [1.05, [-0.6, 0]], [1.4, [-1.9, 0], 'freine'], [1.75, [-2, 0]]],
+      cap: [[0.13, [0]], [0.55, [200], 'tombe'], [1.05, [720]], [1.1, [720]], [1.42, [1080], 'freine']],
+    },
+    lui: {
+      sol: [[0, [0, 0]], [0.13, [0.4, 0]], [1.05, [1.56, 0]]],
+      autour: [[0.13, [0, 1.15]], [0.3, [33, 0.86]], [0.55, [200, 0.86], 'tombe'], [0.92, [585, 0.86]], [1.05, [720, 2.3], 'tombe']],
+      haut: [[0, [0]], [0.13, [0.2]], [0.4, [0.16]], [0.58, [0.42]], [0.76, [0.12]], [0.94, [0.4]], [1.05, [0.2]]],
+      cap: [[0.13, [180]], [0.55, [380], 'tombe'], [1.05, [900]]],
+      bascule: [[0, [0, 0]], [0.13, [-50, 0]], [0.3, [-60, 0]], [1.05, [-66, 0]]],
+      gestes: [[0, 'Air cambre', 0.02, 0.5]],
+    },
+    chocs: [
+      { quand: 0, membre: 'main', autre: true, poids: 0.85, arret: 0.08, hauteur: 1.05 },
+      { quand: 1.05, membre: 'main', contre: true, poids: 1, arret: 0.16, hauteur: 0.9 },
+    ],
+    eclats: [{ quand: 0, genre: 'poing', mains: 'autre', force: 0.75 }, ...[0.28, 0.46, 0.61, 0.75, 0.88].map((quand): Eclat => ({ quand, genre: 'accélère', mains: 'autre', force: 0.45 })), { quand: 1.05, genre: 'canon' }],
+    amasse: { de: 0.8, a: 1.045 },
+    ralentis: [[0.95, { lent: 0.22, tient: 0.22, revient: 0.05 }]],
+    balaie: [0.14, 1.05],
+    large: 2.6,
+    fin: { effet: { genre: 'projette', plie: false, pousse: 27, monte: 4, vol: 'vrille' }, boulet: true },
   },
 ]

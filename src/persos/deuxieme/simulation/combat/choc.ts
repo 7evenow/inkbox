@@ -1,7 +1,7 @@
 import type { Effet } from '../../../../simulation/adversaires/effets'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON, RAYON_PIEDS } from '../../../../simulation/corps'
-import type { GenreDExplosion } from '../evenements'
+import type { Evenement, GenreDExplosion } from '../evenements'
 import type { Jeu } from '../jeu'
 import type { Frappe } from './combat'
 import { type Coup, effetDe, type Souffle } from './coups'
@@ -32,7 +32,7 @@ export function exploser(jeu: Jeu, frappe: Frappe): void {
 }
 
 /** Une explosion part : `dx`, `dz`, là où elle frappe. `plus` : ce qui change de ce que ce genre-là fait d'habitude. */
-export function signalerUnSouffle(jeu: Jeu, souffle: Souffle, { dx, dz, aGauche }: Pick<Frappe, 'dx' | 'dz' | 'aGauche'>, plus: { mains?: readonly number[]; force?: number } = {}): void {
+export function signalerUnSouffle(jeu: Jeu, souffle: Souffle, { dx, dz, aGauche }: Pick<Frappe, 'dx' | 'dz' | 'aGauche'>, plus: Partial<Pick<Extract<Evenement, { nom: 'explosion' }>, 'mains' | 'pied' | 'ou' | 'force'>> = {}): void {
   const cote = aGauche ? -1 : 1
   const { genre, ...vers } = {
     jet: { genre: 'jet', dx, dy: 0, dz },

@@ -6,6 +6,7 @@ import type { Attaque } from '../simulation/combat/coups'
 import { SCENES } from '../simulation/combat/jauge'
 import { lire, type Partition } from '../simulation/combat/partition'
 import type { Evenement } from '../simulation/evenements'
+import { REPART } from './pesee'
 import type { VueDuDeuxieme } from './vue'
 
 /** Une place de la caméra, tout près d'eux. */
@@ -24,6 +25,8 @@ interface Plan {
   readonly glisse?: number
   /** Ils s'envolent : elle monte avec eux, de cette part de leur hauteur. Sinon, elle reste en bas et lève les yeux. */
   readonly monte?: number
+  /** Il a éclaté là-haut : elle garde encore les yeux au ciel, ce temps-là, en secondes. */
+  readonly auCiel?: number
   /** À quelle vivacité elle y va. */
   readonly vif?: number
 }
@@ -52,6 +55,15 @@ const PLANS: Readonly<Record<Attaque, readonly Suite[]>> = {
       [0.8, { tour: 80, loin: 5, haut: 0.6, vers: 0.5, vise: 0.8, champ: 70, penche: -4, vif: 16 }],
       [1.08, { tour: 36, loin: 3.9, haut: 0.6, vers: 0.2, vise: 0.95, champ: 66, penche: 4, vif: 6 }],
     ],
+    // D'en haut, elle voit tout le cercle, et tourne à l'envers d'eux. Elle plonge derrière elle avant que tout parte.
+    [
+      [-9, { tour: 58, loin: 2.8, haut: 0.8, vers: 0.5, vise: 1.1, champ: 54, penche: -4 }],
+      [0, { tour: 82, loin: 3.1, haut: 0.4, vers: 0.5, vise: 0.95, champ: 58, penche: 7 }],
+      [0.14, { tour: 66, loin: 3.9, haut: 1.9, vers: 0, vise: 0.7, champ: 64, penche: -6, glisse: -70 }],
+      [0.88, { tour: -30, loin: 3.1, haut: 1.55, vers: 0.1, vise: 0.75, champ: 64, penche: 9, vif: 12 }],
+      [1.04, { tour: -26, loin: 4.2, haut: 0.7, vers: 0.4, vise: 0.95, champ: 78, penche: -4, vif: 15 }],
+      [1.2, { tour: -22, loin: 3.9, haut: 0.7, vers: 0.2, vise: 0.95, champ: 66, vif: 6 }],
+    ],
   ],
   pieds: [
     // De côté, elle court avec lui, et la retrouve devant. Elle lève les yeux, se colle à elle tant que sa jambe est au ciel, et tombe avec le talon.
@@ -65,13 +77,31 @@ const PLANS: Readonly<Record<Attaque, readonly Suite[]>> = {
       [0.92, { tour: 88, loin: 5.2, haut: 0.5, vers: 0.5, vise: 0.8, champ: 72, penche: -4, vif: 17 }],
       [1.14, { tour: 124, loin: 4, haut: 0.5, vers: 0.3, vise: 0.9, champ: 64, penche: 4, vif: 6 }],
     ],
+    // Au ras du sol quand il décolle, puis de profil, à sa hauteur à elle, seule sur le ciel. Elle recule d'un coup quand il part.
+    [
+      [-9, { tour: 56, loin: 2.8, haut: 0.7, vers: 0.5, vise: 1.1, champ: 54, penche: -4 }],
+      [0, { tour: 84, loin: 2.9, haut: 0.4, vers: 0.5, vise: 1.05, champ: 58, penche: 6 }],
+      [0.2, { tour: 100, loin: 3.7, haut: 0.3, vers: 0.5, vise: 1.1, champ: 64, penche: -7, monte: 0.2 }],
+      [0.44, { tour: 88, loin: 3.3, haut: 0.75, vers: 0.42, vise: 0.85, champ: 64, penche: 8, glisse: 24, monte: 1, vif: 12 }],
+      [0.75, { tour: 62, loin: 5, haut: 0.5, vers: 0.5, vise: 0.8, champ: 76, penche: -4, vif: 17 }],
+      [1, { tour: 30, loin: 4, haut: 0.7, vers: 0.25, vise: 1, champ: 66, penche: 3, vif: 6 }],
+    ],
+    // Elle monte avec eux, puis tombe au ras du sol derrière elle, et lève les yeux : le ciel s'ouvre au-dessus de sa tête.
+    [
+      [-9, { tour: 58, loin: 2.8, haut: 0.7, vers: 0.5, vise: 1.2, champ: 54, penche: -4 }],
+      [0, { tour: 86, loin: 3, haut: 0.5, vers: 0.5, vise: 1.4, champ: 60, penche: 6, monte: 0.3 }],
+      [0.24, { tour: 98, loin: 3.5, haut: 0.35, vers: 0.5, vise: 1, champ: 64, penche: -7, monte: 0.4 }],
+      [0.46, { tour: 84, loin: 3.5, haut: 0.4, vers: 0.5, vise: 0.8, champ: 64, penche: 8, glisse: -50, monte: 0.85 }],
+      [0.95, { tour: 20, loin: 4.2, haut: 0.35, vers: 0.5, vise: 1, champ: 80, penche: -4, vif: 11 }],
+      [1.14, { tour: 14, loin: 4.9, haut: 0.3, vers: 0.42, vise: 0.8, champ: 84, penche: -2, auCiel: 1.5, vif: 8 }],
+    ],
   ],
 }
 
 /** Elle va d'une place à la suivante sans jamais couper, à cette vivacité. Elle quitte le jeu et y revient à celles-ci. */
 const [PASSE, ENTRE, SORT] = [9, 11, 5.5]
-/** Une fois l'autre achevé, elle reste encore ce temps-là, en secondes. Le joueur bouge : elle revient tout de suite. */
-const RESTE = 0.7
+/** Une fois l'autre achevé, elle reste encore ce temps-là, en secondes. Le joueur repart : elle revient tout de suite, ou juste le temps de l'avoir vu éclater dans le ciel. */
+const [RESTE, VOIT] = [0.7, 0.4]
 /** Ce qu'elle regarde ne sort jamais de l'image : elle le suit à cette vivacité. */
 const SUIT = 13
 /** Elle est portée à l'épaule : elle flotte de tant, en mètres et en degrés. */
@@ -101,6 +131,8 @@ export class MiseEnScene {
   private rang = -1
   private enCours = false
   private depuisLaFin = Infinity
+  /** La scène est finie, et elle fait déjà autre chose. */
+  private repart = false
   private depuisLePlan = 0
   private temps = 0
   /** Le sens de la scène, et le côté d'où elle la filme : 1 à sa gauche, -1 à sa droite. */
@@ -129,12 +161,14 @@ export class MiseEnScene {
   constructor(private readonly terrain: Terrain) {}
 
   reagir(evenement: Evenement, vue: VueDuDeuxieme): void {
+    if (!this.enCours && REPART.includes(evenement.nom)) this.repart = true
     if (evenement.nom === 'finisher') {
       const { avec, laquelle, dx, dz } = evenement
       this.plans = PLANS[avec][laquelle]!
       this.axe = Math.atan2(dx, dz)
       this.rang = -1
       this.enCours = true
+      this.repart = false
       this.depuisLaFin = 0
       this.range.ecart = this.range.leve = this.bascule = this.pousse = this.tremble = 0
       this.recul.oublier()
@@ -147,7 +181,7 @@ export class MiseEnScene {
       const { aGauche, coup: { poids } } = evenement
       this.bascule = (aGauche ? 1 : -1) * poids
       this.pousse = poids
-    } else if (evenement.nom === 'explosion') this.tremble = Math.max(this.tremble, evenement.genre === 'canon' || evenement.genre === 'cratère' ? 1 : 0.35)
+    } else if (evenement.nom === 'explosion') this.tremble = Math.max(this.tremble, ['canon', 'cratère', 'bouquet'].includes(evenement.genre) ? 1 : 0.35)
   }
 
   /** Celui-là boucherait l'image. */
@@ -159,7 +193,9 @@ export class MiseEnScene {
   filmer(oeil: THREE.PerspectiveCamera, vue: VueDuDeuxieme, bouge: boolean, dt: number): void {
     if (!this.enCours) this.depuisLaFin += dt
     this.temps += dt
-    const filme = this.enCours || (this.depuisLaFin < RESTE && !bouge)
+    const auCiel = this.plans[this.rang]?.[1].auCiel
+    const reste = bouge || this.repart ? (auCiel ? VOIT : 0) : (auCiel ?? RESTE)
+    const filme = this.enCours || this.depuisLaFin < reste
     const arrive = this.part < 0.001
     this.part = lisser(this.part, filme ? 1 : 0, filme ? ENTRE : SORT, dt)
     this.suivreLHorloge(vue, dt)
@@ -192,7 +228,8 @@ export class MiseEnScene {
   }
 
   /** Ce qu'elle regarde : entre eux deux, et jamais derrière un mur. Il part trop loin : elle ne le suit que des yeux. */
-  private viser({ x, y, z }: VueDuDeuxieme, lui: Readonly<Record<'x' | 'y' | 'z', number>> | undefined, { vers, vise }: Plan): void {
+  private viser({ x, y, z }: VueDuDeuxieme, lui: Readonly<Record<'x' | 'y' | 'z', number>> | undefined, { vers, vise, auCiel }: Plan): void {
+    if (!this.enCours && auCiel) return
     BUT.set(x, y + vise, z)
     if (lui) {
       AUTRE.set(lui.x - x, Math.min(lui.y - y, this.enCours ? Infinity : ET_MONTE), lui.z - z)

@@ -78,6 +78,36 @@ def coups_de_grace(a):
         (1.75, pivote(finit(), 360, 720))],
         mains=dict(d=[(-.07, (-290, 40, 180))]))
 
+    # Le marteau : la main droite se ferme sur sa cheville, la paume gauche lui explose dans le ventre. Il part à la renverse, mais elle ne le lâche pas.
+    # Assise en arrière de tout son poids, le bras tendu, elle tourne sur ses talons, et sa main libre explose derrière elle à chaque pas. Puis elle se jette en avant, et tout part dans la main qui le tenait.
+    # Ce qu'il lui reste d'élan la fait tourner une dernière fois, une jambe au ras du sol.
+    tire = dict(poingD=1, poingG=0, mainG=[-50, 0, 0])
+    scene(a, "Marteau", .2, 1.75, [
+        (-.2, CHARGEE),
+        (-.1, P((-10, 170, -290), 46, -10, -56, menton=8, bosse=14, g=(220, 60, 560), d=(-300, -160, 270), cg=(300, -110, 570), cd=(-330, -60, 420), poing=.1, mainG=[-40, 0, 0], **pieds((108, 290, 70), (104, -120, 90), (0, 18, 0), (28, 30, 0)))),
+        (-.045, P((0, 270, -330), 58, -4, -6, menton=2, bosse=16, g=(200, 270, 560), d=(-130, 400, 130), cg=(290, 90, 560), cd=(-250, 260, 230), poingG=0, poingD=.3, mainG=[-60, 0, 0], **pieds((112, 390, 68), (100, -140, 100), (0, 18, 0), (40, 24, 0)))),
+        (0, P((10, 330, -290), 42, 0, -44, menton=-4, bosse=12, g=(20, 650, 610), d=(-50, 540, 160), cg=(190, 490, 480), cd=(-200, 380, 200), epauleG=[30, 16], poingG=0, poingD=1, mainG=[-76, 0, 0], **pieds((112, 430, 68), (92, -190, 130), (0, 16, 0), (56, 14, 0)))),
+        # Sa main libre part derrière. Lui aussi, mais au bout de son bras.
+        (.055, P((10, 330, -220), 8, 10, 24, menton=8, bosse=8, g=(330, 40, 900), d=(-50, 640, 470), cg=(330, 80, 740), cd=(-150, 510, 440), epauleD=[26, 0], **tire, **pieds((116, 400, 68), (98, -90, 110), (0, 20, 0), (46, 14, 0)))),
+        (.14, P((36, -110, -220), -34, 12, 14, menton=26, bosse=4, g=(390, -240, 560), d=(-40, 100, 590), cg=(360, -240, 580), cd=(-120, -60, 530), epauleD=[26, 0], **tire, **pieds((140, 250, 84), (130, 0, 68), (-24, 36, 0), (0, 20, 0)))),
+        # Elle tourne : couchée en arrière de tout son poids, puis sur un seul talon, puis assise encore, de plus en plus vite.
+        (.3, P((20, -190, -210), -42, 8, -8, menton=28, bosse=6, g=(330, -130, 640), d=(-44, -30, 540), cg=(340, -260, 560), cd=(-130, -190, 490), epauleD=[28, 0], **tire, **pieds((170, 130, 80), (140, 60, 74), (-20, 40, 0), (-10, 26, 0)))),
+        (.44, P((50, -210, -110), -46, 18, 18, menton=30, bosse=2, g=(400, -370, 640), d=(-30, -50, 700), cg=(370, -340, 640), cd=(-130, -220, 620), epauleD=[28, 8], **tire, **pieds((100, 70, 76), (200, -30, 420), (-14, 14, 0), (30, 24, 0)))),
+        (.58, P((16, -200, -230), -44, 4, -12, menton=28, bosse=6, g=(320, -110, 560), d=(-50, -40, 520), cg=(330, -260, 500), cd=(-140, -200, 470), epauleD=[28, 0], **tire, **pieds((180, 120, 80), (150, 90, 80), (-20, 44, 0), (-20, 30, 0)))),
+        (.7, P((56, -220, -110), -50, 22, 22, menton=32, bosse=2, g=(400, -400, 660), d=(-30, -60, 700), cg=(370, -370, 650), cd=(-130, -230, 620), epauleD=[28, 8], **tire, **pieds((90, 80, 78), (220, 10, 460), (-16, 10, 0), (24, 24, 0)))),
+        (.81, P((14, -210, -240), -46, 4, -14, menton=28, bosse=8, g=(320, -120, 520), d=(-50, -50, 510), cg=(330, -270, 470), cd=(-140, -210, 460), epauleD=[28, 0], **tire, **pieds((190, 110, 80), (160, 100, 82), (-20, 44, 0), (-20, 34, 0)))),
+        # Le bras loin derrière elle, tout au bout : elle va le faire passer devant.
+        (.92, P((0, -150, -250), -30, -16, -66, menton=14, bosse=12, g=(200, 180, 600), d=(-270, -90, 560), cg=(320, -10, 540), cd=(-290, -200, 520), epauleD=[10, 0], **tire, **pieds((150, 220, 90), (150, -120, 68), (-20, 20, 0), (0, 50, 0)))),
+        # Tout son corps suit son bras.
+        (1.0, P((0, 230, -270), 30, -10, 14, menton=-4, bosse=16, g=(300, 90, 620), d=(-70, 640, 520), cg=(330, -40, 600), cd=(-170, 440, 440), epauleD=[34, 6], poingG=.3, poingD=1, **pieds((116, 420, 72), (100, -230, 90), (0, 18, 0), (40, 30, 0)))),
+        (1.05, P((0, 400, -300), 50, -4, 96, menton=-16, bosse=16, g=(230, -80, 700), d=(10, 960, 520), cg=(300, 0, 620), cd=(-100, 730, 470), epauleD=[44, 12], poingG=.7, poingD=0, mainD=[-80, 0, 0], **pieds((110, 480, 68), (86, -270, 130), (0, 12, 0), (60, 6, 0)))),
+        # Le recul, puis un dernier tour au ras du sol.
+        (1.12, P((-10, 150, -180), -28, -8, -20, menton=22, bosse=10, g=(280, 260, 760), d=(-270, 10, 1110), cg=(310, 90, 720), cd=(-300, 70, 920), epauleD=[0, 34], poingG=.3, poingD=0, mainD=[-40, 0, 0], **pieds((112, 60, 100), (108, 370, 90), (-10, 20, 0), (-30, 10, 0)))),
+        (1.23, P((-60, 20, -330), 40, -24, -30, menton=-6, bosse=18, g=(330, 160, 640), d=(-250, 230, 36), cg=(330, 20, 600), cd=(-320, 100, 230), epauleD=[20, -6], poingD=0, poingG=.3, mainD=[-60, 0, 0], **pieds((330, 330, 80), (96, -60, 80), (0, 60, 0), (40, 30, 0)))),
+        (1.36, P((-50, 10, -320), 44, -18, -40, menton=-10, bosse=18, g=(340, 90, 560), d=(-240, 260, 36), cg=(340, -20, 560), cd=(-310, 120, 230), epauleD=[20, -6], poingD=0, poingG=.4, mainD=[-60, 0, 0], **pieds((310, 170, 74), (100, -120, 90), (0, 50, 0), (44, 26, 0)))),
+        (1.75, finit())],
+        mains=dict(d=[(-.07, (-260, 160, 170))], g=[(-.02, (190, 480, 560))]))
+
     # Plus vite que lui : le pied à plat, couchée en l'air, elle l'envoie droit devant. Elle lui passe par-dessus, et l'attend déjà de l'autre côté, sur les mains : sa semelle le cueille dans le dos.
     # Ses paumes la jettent là-haut avant lui, la jambe levée jusqu'au ciel. Le talon tombe comme une hache, ses deux mains explosent vers le haut, et il s'écrase.
     boule = dict(menton=10, bosse=14, g=(170, 250, 500), d=(-170, 250, 500), cg=(270, 110, 580), cd=(-270, 110, 580), poing=.8, cuisse=[-112, 9, 0], genou=124, pied=[28])
@@ -113,3 +143,71 @@ def coups_de_grace(a):
         (1.24, pivote(P((-10, 60, -270), 60, -8, 30, menton=-16, bosse=18, g=(320, -170, 620), d=(-90, 330, 34), cg=(330, -130, 640), cd=(-210, 200, 220), epauleD=[20, -8], poingG=.4, poingD=1, **pieds((128, 260, 70), (130, -270, 90), (0, 24, 0), (40, 16, 0))), 360)),
         (1.38, pivote(P((-10, 70, -262), 56, -6, 24, menton=-14, bosse=18, g=(310, -150, 600), d=(-90, 340, 36), cg=(330, -130, 630), cd=(-210, 210, 220), epauleD=[20, -8], poingG=.6, poingD=1, **pieds((126, 264, 70), (126, -260, 88), (0, 22, 0), (40, 18, 0))), 360)),
         (1.7, pivote(finit(), 360))], vent=10)
+
+    # Le retourné : un coup de pied entre les jambes le plie en deux, le genou l'attend au bout, une explosion derrière. Il décolle, et elle passe dessous.
+    # Le dos tourné, ses deux paumes l'arrachent du sol à la renverse : couchée sur le dos dans l'air, une jambe monte, l'autre reste armée, et les deux se croisent d'un coup. Son pied le prend au-dessus d'elle.
+    arme = dict(cuisseG=[-92, 6, 0], genouG=8, piedG=[60], cuisseD=[46, 12, 0], genouD=104, piedD=[66])
+    scene(a, "Retourne", .2, 1.6, [
+        (-.2, CHARGEE),
+        (-.1, P((0, 70, -130), 24, 6, -36, menton=6, bosse=14, g=(40, 340, 690), d=(-250, -160, 560), cg=(230, 230, 620), cd=(-310, -10, 620), poing=.8, **pieds((100, 170, 68), (112, -370, 220), (0, 20, 0), (64, 10, 0)))),
+        (-.045, P((4, 70, -130), 8, 8, -6, menton=8, bosse=12, g=(110, 330, 690), d=(-250, -140, 560), cg=(260, 190, 620), cd=(-300, 0, 620), poing=.8, **pieds((100, 60, 68), (60, -60, 150), (0, 24, 0), (56, 6, 0)), **hanche)),
+        (0, P((8, 40, -56), -30, 10, 26, menton=30, bosse=10, g=(170, 300, 730), d=(-270, -200, 580), cg=(280, 120, 640), cd=(-300, -60, 640), poing=.8, **pieds((100, -30, 68), (-8, 440, 440), (0, 28, 0), (6, 0, 0)), **hanche)),
+        (.05, P((8, 50, -30), -38, 12, 30, menton=34, bosse=8, g=(190, 270, 720), d=(-270, -230, 560), cg=(290, 90, 640), cd=(-290, -100, 630), poing=.8, **pieds((100, -20, 74), (-10, 420, 600), (10, 28, 0), (-10, 0, 0)), **hanche)),
+        # Sa main gauche lui prend la nuque et tire, l'autre explose dans son dos.
+        (.12, P((0, 190, -90), 14, 0, 24, menton=8, bosse=14, g=(40, 500, 740), d=(-250, -170, 560), cg=(220, 330, 700), cd=(-310, -30, 620), poingG=.6, poingD=0, mainD=[-50, 0, 0], **pieds((98, -190, 140), (104, 340, 84), (58, 14, 0), (0, 8, 0)))),
+        (.19, P((0, 300, 40), -12, -4, -14, menton=14, bosse=12, g=(40, 470, 600), d=(-210, -80, 480), cg=(230, 340, 620), cd=(-290, 60, 590), poingG=.8, poingD=0, mainD=[-60, 0, 0], **pieds((10, 380, 330), (104, 190, 96), (66, 0, 0), (40, 8, 0)), **hanche)),
+        (.245, P((0, 330, 100), -24, -6, -8, menton=0, bosse=6, g=(150, 480, 700), d=(-230, -110, 520), cg=(270, 330, 650), cd=(-300, 40, 620), poingG=.2, poingD=0, mainD=[-60, 0, 0], **pieds((10, 440, 420), (104, 200, 130), (60, 0, 0), (56, 8, 0)), **hanche)),
+        # Dessous, le dos tourné, les deux paumes au sol.
+        (.33, P((-10, 70, -240), 40, -8, -34, menton=-20, bosse=16, g=(250, 290, 260), d=(-260, 40, 300), cg=(320, 130, 340), cd=(-320, -60, 420), poing=.1, **pieds((116, 330, 80), (116, -170, 90), (0, 20, 0), (40, 18, 0)))),
+        (.39, P((0, -50, -296), 52, 0, 0, menton=-48, bosse=18, g=(200, 100, 36), d=(-200, 100, 36), cg=(290, -30, 230), cd=(-290, -30, 230), poing=0, main=[-66, 0, 0], **pieds((118, 260, 70), (110, -270, 96), (0, 20, 0), (46, 20, 0)))),
+        # À la renverse.
+        (.46, pivote(P((0, 20, 30), -14, 0, 0, menton=-14, bosse=0, g=(230, -120, 380), d=(-230, -120, 380), cg=(290, -70, 590), cd=(-290, -70, 590), poing=0, main=[40, 0, 0], cuisseG=[-76, 8, 0], genouG=76, piedG=[40], cuisseD=[16, 8, 0], genouD=24, piedD=[68], **LIBRES), -26)),
+        (.54, pivote(P((0, 20, 40), -18, 0, 0, menton=-26, bosse=-4, g=(300, -190, 520), d=(-300, -190, 520), cg=(310, -80, 640), cd=(-310, -80, 640), poing=0, main=[20, 0, 0], cuisseG=[-92, 7, 0], genouG=40, piedG=[50], cuisseD=[34, 10, 0], genouD=84, piedD=[64], **LIBRES), -56)),
+        (.63, pivote(P((0, 20, 40), -30, 0, 0, menton=-36, bosse=-8, g=(270, -330, 500), d=(-270, -330, 500), cg=(300, -200, 620), cd=(-300, -200, 620), poing=0, main=[10, 0, 0], **arme, **LIBRES), -76)),
+        (.71, pivote(P((0, 20, 40), -36, 0, 0, menton=-42, bosse=-10, g=(280, -370, 540), d=(-280, -370, 540), cg=(300, -240, 630), cd=(-300, -240, 630), poing=0, main=[0, 0, 0], **arme, **LIBRES), -84)),
+        (.76, pivote(P((0, 20, 40), 30, 0, -10, menton=-4, bosse=14, g=(300, -40, 520), d=(-310, -90, 540), cg=(330, -20, 660), cd=(-330, -60, 670), poing=0, main=[-30, 0, 0], cuisseG=[4, 12, 0], genouG=62, piedG=[56], cuisseD=[-100, 0, 0], genouD=2, piedD=[40], **LIBRES), -116)),
+        (.83, pivote(P((0, 20, 40), 44, 0, -14, menton=4, bosse=18, g=(290, 60, 500), d=(-310, -20, 520), cg=(330, 20, 640), cd=(-330, -30, 650), poing=0, cuisseG=[20, 14, 0], genouG=84, piedG=[60], cuisseD=[-124, 0, 0], genouD=4, piedD=[50], **LIBRES), -152)),
+        # Elle finit son tour, se retourne, et se plante face à lui.
+        (.93, pivote(P((0, 20, 40), 40, 0, 0, **boule, **LIBRES), -232)),
+        (1.02, pivote(P((0, 10, 10), 26, 0, 10, menton=0, bosse=12, g=(280, 60, 620), d=(-270, 60, 600), cg=(310, -30, 620), cd=(-310, -30, 620), poing=.3, cuisseG=[-86, 18, 0], genouG=82, cuisseD=[-46, 18, 0], genouD=84, pied=[24], **LIBRES), -320)),
+        (1.1, pivote(P((16, 60, -290), 60, 8, -34, menton=-18, bosse=18, g=(130, 360, 34), d=(-320, -150, 560), cg=(250, 220, 220), cd=(-330, -100, 590), epauleG=[20, -8], poingG=0, poingD=.3, mainG=[-60, 0, 0], **pieds((126, 270, 70), (136, -290, 92), (0, 24, 0), (42, 14, 0))), -360)),
+        (1.28, pivote(P((16, 60, -276), 54, 8, -30, menton=-16, bosse=18, g=(140, 370, 36), d=(-310, -150, 540), cg=(260, 230, 220), cd=(-330, -100, 580), epauleG=[20, -8], poingG=0, poingD=.5, mainG=[-60, 0, 0], **pieds((124, 270, 70), (130, -280, 90), (0, 22, 0), (42, 16, 0))), -360)),
+        (1.6, pivote(finit(), -360))])
+
+    # Le feu d'artifice : elle lui court dessus, un pied sur la hanche, un sur la poitrine, le dernier sous le menton, et bascule en arrière.
+    # La tête en bas, portée par ses deux paumes, elle le reprend sur ses semelles et le mitraille vers le haut. Elle se tasse, les genoux contre elle, et ses deux pieds l'envoient dans le ciel. Il y explose quand elle retombe.
+    renversee = dict(g=(230, 60, 1150), d=(-230, 60, 1150), cg=(290, 0, 900), cd=(-290, 0, 900), poing=0, main=[60, 0, 0])
+
+    def piston(gauche, roule, vire=0, tasse=0):
+        haut, bas = dict(cuisse=[8, 5, 0], genou=3, pied=[-14]), dict(cuisse=[-118 - tasse, 8, 0], genou=126, pied=[10])
+        jambes = {k + c: v for c, un in (("G", haut if gauche else bas), ("D", bas if gauche else haut)) for k, v in un.items()}
+        return pivote(P((0, 0, 0), -8, 0, vire, menton=-26, bosse=-4, **renversee, **jambes, **LIBRES), -180, 0, roule)
+
+    scene(a, "Feu d'artifice", .2, 1.9, [
+        (-.2, CHARGEE),
+        (-.1, P((0, 110, -170), 26, 6, -30, menton=4, bosse=14, g=(50, 350, 660), d=(-270, -190, 560), cg=(230, 210, 610), cd=(-320, -40, 610), poing=.5, **pieds((100, 230, 70), (108, -260, 170), (0, 20, 0), (54, 14, 0)))),
+        # Trois pas sur lui.
+        (0, P((-6, 110, 30), 4, 6, 26, menton=2, bosse=10, g=(150, 380, 700), d=(-270, -170, 560), cg=(270, 220, 640), cd=(-310, -30, 630), poing=.4, **pieds((92, -110, 120), (10, 400, 400), (60, 10, 0), (-24, 4, 0)), **hanche)),
+        (.055, P((0, 150, 70), -6, 0, 0, menton=4, bosse=8, g=(250, 210, 560), d=(-250, 180, 580), cg=(300, 70, 600), cd=(-300, 60, 610), poing=.4, **pieds((60, 260, 320), (30, 330, 130), (20, 6, 0), (10, 4, 0)), **hanche)),
+        (.11, P((6, 90, 60), -22, -6, -26, menton=16, bosse=8, g=(260, -110, 560), d=(-150, 340, 720), cg=(300, 0, 620), cd=(-270, 180, 660), poing=.4, **pieds((-10, 410, 350), (92, 160, 60), (-30, 4, 0), (40, 6, 0)), **hanche)),
+        (.165, pivote(P((0, 60, 50), -18, 0, 6, menton=14, bosse=6, g=(280, -60, 600), d=(-280, -40, 620), cg=(310, -30, 660), cd=(-310, -20, 660), poing=.2, cuisseG=[-60, 6, 0], genouG=60, piedG=[20], cuisseD=[-96, 6, 0], genouD=80, piedD=[-10], **LIBRES), -22)),
+        (.22, pivote(P((0, 60, 50), -30, 0, 16, menton=20, bosse=2, g=(290, -160, 640), d=(-300, -120, 660), cg=(310, -90, 680), cd=(-310, -60, 690), poing=.1, cuisseG=[-14, 8, 0], genouG=60, piedG=[50], cuisseD=[-92, 2, 0], genouD=2, piedD=[-8], **LIBRES), -46)),
+        # Elle bascule.
+        (.31, pivote(P((0, 30, 40), -36, 0, 0, menton=-20, bosse=-6, g=(240, -60, 1100), d=(-240, -60, 1100), cg=(290, -60, 880), cd=(-290, -60, 880), poing=0, main=[40, 0, 0], cuisseG=[-20, 10, 0], genouG=40, piedG=[56], cuisseD=[-74, 6, 0], genouD=20, piedD=[56], **LIBRES), -118)),
+        (.42, pivote(P((0, 0, 0), 14, 0, 0, menton=-30, bosse=8, g=(230, 130, 1060), d=(-230, 130, 1060), cg=(320, 30, 860), cd=(-320, 30, 860), poing=0, main=[60, 0, 0], cuisse=[-104, 8, 0], genou=118, pied=[14], **LIBRES), -178)),
+        (.47, piston(True, 6, 14)), (.505, piston(True, 2, 4, 6)),
+        (.54, piston(False, -7, -14)), (.575, piston(False, -2, -4, 6)),
+        (.61, piston(True, 7, 14)), (.645, piston(True, 2, 4, 6)),
+        (.68, piston(False, -7, -14)), (.715, piston(False, -2, -4, 6)),
+        (.75, piston(True, 6, 12)),
+        # Tassée sous lui, puis d'un seul bloc.
+        (.84, pivote(P((0, 0, 0), 26, 0, 0, menton=-24, bosse=16, g=(240, 150, 1040), d=(-240, 150, 1040), cg=(320, 40, 860), cd=(-320, 40, 860), poing=0, main=[60, 0, 0], cuisse=[-128, 9, 0], genou=136, pied=[-10], **LIBRES), -168)),
+        (.92, pivote(P((0, 0, 0), 32, 0, 0, menton=-22, bosse=18, g=(240, 170, 1010), d=(-240, 170, 1010), cg=(320, 60, 850), cd=(-320, 60, 850), poing=0, main=[60, 0, 0], cuisse=[-134, 9, 0], genou=140, pied=[-14], **LIBRES), -162)),
+        (.96, pivote(P((0, 0, 0), -20, 0, 0, menton=-34, bosse=-10, g=(200, -60, 1180), d=(-200, -60, 1180), cg=(270, -60, 910), cd=(-270, -60, 910), poing=0, main=[70, 0, 0], cuisse=[16, 3, 0], genou=0, pied=[-4], **LIBRES), -154)),
+        (1.04, pivote(P((0, 0, 0), -26, 0, 0, menton=-36, bosse=-10, g=(240, -100, 1140), d=(-240, -100, 1140), cg=(290, -90, 890), cd=(-290, -90, 890), poing=0, main=[60, 0, 0], cuisseG=[4, 6, 0], genouG=6, cuisseD=[22, 6, 0], genouD=30, pied=[60], **LIBRES), -196)),
+        (1.14, pivote(P((0, 20, 40), 40, 0, 0, **boule, **LIBRES), -264)),
+        (1.22, pivote(P((0, 10, 10), 24, 0, -10, menton=0, bosse=12, g=(280, 60, 620), d=(-270, 60, 600), cg=(310, -30, 620), cd=(-310, -30, 620), poing=.3, cuisseG=[-46, 18, 0], genouG=84, cuisseD=[-86, 18, 0], genouD=82, pied=[24], **LIBRES), -330)),
+        (1.3, pivote(P((-14, 50, -290), 56, -6, 30, menton=-14, bosse=18, g=(320, -170, 580), d=(-120, 350, 34), cg=(330, -110, 600), cd=(-250, 210, 220), epauleD=[20, -8], poingD=0, poingG=.4, mainD=[-60, 0, 0], **pieds((140, -270, 92), (128, 270, 70), (42, 14, 0), (0, 24, 0))), -360)),
+        # Elle se redresse, et ne le regarde même pas.
+        (1.46, pivote(P((-10, 40, -240), 36, -4, 22, menton=8, bosse=16, g=(270, 0, 480), d=(-210, 210, 330), cg=(330, -60, 580), cd=(-310, 60, 470), poing=.5, **pieds((130, -230, 88), (120, 250, 70), (40, 16, 0), (0, 22, 0))), -360)),
+        (1.9, pivote(finit(), -360))])

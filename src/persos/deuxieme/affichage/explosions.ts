@@ -7,6 +7,7 @@ import type { Terrain } from '../../../simulation/terrain'
 import type { Evenement } from '../simulation/evenements'
 import { mainsQuiPoussent } from './bras'
 import type { Filee } from './filee'
+import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE } from './gerbes'
@@ -51,6 +52,7 @@ export class Explosions {
   private readonly sillage: Sillage
   private readonly bouquet: Bouquet
   private readonly cyclone: Cyclone
+  private readonly fronde: Fronde
   private readonly attente: (Explosion | Laissee)[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
@@ -71,6 +73,7 @@ export class Explosions {
     this.paumes = new Paumes(corps)
     this.sillage = new Sillage(loge, this.gerbes, this.paumes)
     this.cyclone = new Cyclone(loge)
+    this.fronde = new Fronde(loge)
     this.bouquet = new Bouquet(this.gerbes, this.paumes, (...lueur) => this.luire(...lueur))
   }
 
@@ -79,6 +82,8 @@ export class Explosions {
       this.gerbes.vider()
       this.sillage.oublier()
       this.cyclone.oublier()
+      this.fronde.oublier()
+      this.bouquet.oublier()
       this.attente.length = this.lueurs.length = 0
       this.crepite = this.lueurDesMains = 0
       this.seconde = null
@@ -89,7 +94,7 @@ export class Explosions {
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
-    if (['canon', 'cratère'].includes(evenement.genre)) camera.secouer(1.9)
+    if (['canon', 'cratère', 'bouquet'].includes(evenement.genre)) camera.secouer(1.9)
     else if (['fracas', 'talon', 'encastre', 'détone', 'claque', 'crâne'].includes(evenement.genre)) camera.secouer(1.1)
     else if (['propulsion', 'relance', 'décolle'].includes(evenement.genre)) camera.secouer(0.7)
     else if (evenement.genre === 'rebond') camera.secouer(0.9)
@@ -119,6 +124,7 @@ export class Explosions {
     this.sillage.avancer(vue, filee, dt)
     this.bouquet.avancer(vue, dt)
     this.cyclone.avancer(vue, dt)
+    this.fronde.avancer(vue, dt)
     this.armer(vue, dt)
     this.eclairer(vue, dt)
   }
@@ -197,11 +203,15 @@ export class Explosions {
         this.luire(OU, 13, 1.05, 0.45)
         break
       case 'canon':
-        for (const main of mains) this.bouquet.tirer(main, SOUFFLE)
+        if (explosion.pied) this.bouquet.tirer(this.paumes.duPied(aGauche ? 1 : -1, OU), SOUFFLE)
+        else for (const main of mains) this.bouquet.tirer(this.paumes.trouver(main, OU), SOUFFLE)
         this.sillage.lancer(TRAINE, 1)
         break
       case 'cratère':
-        if (vue.scene) this.bouquet.creuser(OU.copy(vue.scene.lui as THREE.Vector3), vue.scene.y)
+        if (explosion.ou) this.bouquet.creuser(OU.copy(explosion.ou as THREE.Vector3))
+        break
+      case 'bouquet':
+        if (explosion.ou) this.bouquet.eclore(OU.copy(explosion.ou as THREE.Vector3))
         break
       case 'rebond':
         this.sousLesMains(vue, DES_DEUX)

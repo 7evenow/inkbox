@@ -43,6 +43,8 @@ export interface Contact {
   readonly autre?: true
   /** C'est déjà contre lui : aucun trait dans l'air. */
   readonly contre?: true
+  /** Ni elle, ni le sol : il explose là-haut. */
+  readonly ciel?: true
   /** Combien il pèse, de 0 à 1. Tout s'arrête autant, en secondes. */
   readonly poids: number
   readonly arret: number
@@ -57,6 +59,8 @@ export interface Eclat {
   readonly quand: number
   readonly genre: Souffle
   readonly mains?: Mains
+  /** Elle ne part pas d'une main, mais du pied qui frappe. */
+  readonly pied?: true
   readonly force?: number
 }
 
@@ -85,6 +89,8 @@ export interface Partition {
   readonly rubans?: readonly [de: number, a: number]
   /** Entre ces deux moments, elle plonge en vrille, et tout tourne autour d'elle. */
   readonly vrille?: readonly [de: number, a: number]
+  /** Entre ces deux moments, il monte comme une fusée, et laisse des étincelles derrière lui. */
+  readonly fusee?: readonly [de: number, a: number]
   /** À ces moments-là, le temps se suspend. */
   readonly ralentis?: readonly (readonly [quand: number, ralenti: Ralenti])[]
   /** Entre ces deux moments, ceux que l'un des deux croise volent de côté. */

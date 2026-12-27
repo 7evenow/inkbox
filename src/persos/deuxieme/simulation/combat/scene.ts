@@ -6,7 +6,7 @@ import type { Jeu, Mouvement } from '../jeu'
 import { signalerUnSouffle } from './choc'
 import { type Coup, coup, recule } from './coups'
 import { capDe, ouEst, placeDevant, placeEnHaut } from './placement'
-import { type Contact, lesMains, lire, type Partition, sonGeste, sonMoment } from './partition'
+import { type Contact, couvre, lesMains, lire, type Partition, sonGeste, sonMoment } from './partition'
 
 /** Plus bas que ça, elle a les pieds par terre. En mètres. */
 const AU_RAS = 0.02
@@ -19,6 +19,8 @@ const S_ENFONCE = 0.16
 /** Ceux que l'un des deux croise à cette distance, en mètres, et ce qui leur arrive. */
 const SUR_LEUR_ROUTE = 1.15
 const BALAYE: Effet = { genre: 'projette', plie: true, pousse: 7, monte: 4.4, vol: 'culbute' }
+/** Pris dans son tour : de combien ils partent loin d'elle, et dans le sens où elle tourne. */
+const EN_TOURNANT = [0.6, 0.8] as const
 const MIROIR = ' (miroir)'
 
 /** Une scène en train de se jouer. */
@@ -180,16 +182,20 @@ function jouer(scene: Scene): void {
   scene.rang = rang
 }
 
-/** Ses explosions partent à leur moment. */
+/** Ses explosions partent à leur moment, devant elle. À bout portant, là où l'autre s'en va. */
 function exploser(jeu: Jeu, scene: Scene): void {
-  const { partition: { eclats }, miroir } = scene
-  const { cap } = jeu.corps
+  const { partition: { eclats }, miroir, lui, y } = scene
   for (let un = eclats[scene.eclats]; un && scene.temps >= un.quand; un = eclats[++scene.eclats]) {
-    signalerUnSouffle(jeu, un.genre, { dx: Math.sin(cap), dz: Math.cos(cap), aGauche: miroir }, { mains: lesMains(un.mains, miroir), ...(un.force !== undefined && { force: un.force }) })
+    const { genre, mains, pied, force } = un
+    const cap = genre === 'canon' ? ilSEnVa(scene) : jeu.corps.cap
+    signalerUnSouffle(jeu, genre, { dx: Math.sin(cap), dz: Math.cos(cap), aGauche: miroir }, { mains: lesMains(mains, miroir), ...(pied && { pied }), ...(genre === 'cratère' && { ou: { x: lui.x, y, z: lui.z } }), ...(force !== undefined && { force }) })
   }
 }
 
-function toucher(jeu: Jeu, scene: Scene, { membre, autre, poids, arret, hauteur = POITRINE, souffle }: Contact): void {
+/** Le sens dans lequel le dernier choc l'envoie, dans la ville. */
+const ilSEnVa = ({ dx, dz, miroir, partition: { fin: { sens = 0 } } }: Scene): number => Math.atan2(dx, dz) + enRadians(sens) * (miroir ? -1 : 1)
+
+function toucher(jeu: Jeu, scene: Scene, { membre, autre, ciel, poids, arret, hauteur = POITRINE, souffle }: Contact): void {
   const { corps, terrain, adversaires, pouvoirs: { combat, reglages } } = jeu
   const { lui, partition, miroir, geste } = scene
   const dernier = ++scene.chocs === partition.chocs.length
@@ -199,14 +205,15 @@ function toucher(jeu: Jeu, scene: Scene, { membre, autre, poids, arret, hauteur 
   const loin = Math.hypot(ex, ez)
   const [dx, dz] = loin > 0.3 ? [ex / loin, ez / loin] : [scene.dx, scene.dz]
   if (membre) jeu.signaler({ nom: 'touché', coup: { ...geste, poids }, aGauche: autre ? !miroir : miroir, pare: false, leger: false, x: lui.x, y: lui.y + hauteur, z: lui.z, dx, dz })
+  else if (ciel) jeu.signaler({ nom: 'explosion', genre: 'bouquet', ou: { x: lui.x, y: lui.y, z: lui.z }, dx: 0, dy: 1, dz: 0, force: 1, tour: 0 })
   else jeu.signaler({ nom: 'mannequin écrasé', x: lui.x, y: lui.y, z: lui.z, cap: lui.cap, mur: false, choc: 26 * poids, sonne: false })
   if (souffle) emporter(jeu, lui, souffle.rayon, souffle.effet, scene.arret)
   if (!dernier) {
     lui.arret = scene.arret
     return
   }
-  const { effet, sens = 0, boulet } = partition.fin
-  const vers = Math.atan2(scene.dx, scene.dz) + enRadians(sens) * (miroir ? -1 : 1)
+  const { effet, boulet } = partition.fin
+  const vers = ilSEnVa(scene)
   // Elle finit armée de l'autre côté.
   combat.aGauche = !miroir
   lui.vise = false
@@ -229,14 +236,20 @@ function emporter(jeu: Jeu, lui: Mannequin, rayon: number, effet: Effet, arret: 
   }
 }
 
-/** Ceux que l'un des deux croise volent de côté. */
-function balayer(jeu: Jeu, { partition: { balaie: [de, a] = [Infinity, 0] }, temps, lui, dx, dz }: Scene): void {
+/** Ceux que l'un des deux croise volent de côté. Quand elle le fait tourner, il les emporte dans son sens, et loin d'elle. */
+function balayer(jeu: Jeu, { partition: { balaie: [de, a] = [Infinity, 0], lui: { autour } }, temps, lui, miroir, dx, dz }: Scene): void {
   if (temps < de || temps > a) return
   const { corps, adversaires } = jeu
   for (const autre of adversaires.mannequins) {
     if (autre === lui || !autre.surSesPieds) continue
     const qui = [corps, lui].find(({ x, y, z }) => Math.hypot(autre.x - x, autre.z - z) < SUR_LEUR_ROUTE && Math.abs(autre.y - y) < 1.5)
     if (!qui) continue
+    if (couvre(autour, temps)) {
+      const [rx, rz] = [autre.x - corps.x, autre.z - corps.z]
+      const [loin, sens] = [Math.hypot(rx, rz) || 1, miroir ? -EN_TOURNANT[1] : EN_TOURNANT[1]]
+      jeter(jeu, autre, BALAYE, (rx * EN_TOURNANT[0] + rz * sens) / loin, (rz * EN_TOURNANT[0] - rx * sens) / loin, 0)
+      continue
+    }
     const [ex, ez] = [autre.x - qui.x, autre.z - qui.z]
     const cote = borner(ex * dz - ez * dx, -1, 1) < 0 ? -0.9 : 0.9
     jeter(jeu, autre, BALAYE, dz * cote + dx * 0.44, dz * 0.44 - dx * cote, 0)

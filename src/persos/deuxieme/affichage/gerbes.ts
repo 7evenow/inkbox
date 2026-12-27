@@ -123,6 +123,23 @@ export const DU_CRATERE: Gerbe = {
   ],
 }
 
+/** Dans le ciel : tout s'ouvre en boule, et retombe en scintillant. */
+export const DU_CIEL: Gerbe = {
+  anneaux: [1.5, 2.6, 3.6],
+  lances: [
+    { nombre: 7, ouvre: [0.15, 0.7], loin: [2.4, 3.8], branche: [0.18, 0.34], dure: [0.36, 0.5], retard: [0, 0.04] },
+    { nombre: 12, ouvre: [0.9, 2.1], loin: [2.4, 3.8], branche: [0.18, 0.34], dure: [0.36, 0.5], retard: [0, 0.04] },
+    { nombre: 7, ouvre: [2.3, 2.9], loin: [2.2, 3.4], branche: [0.16, 0.3], dure: [0.34, 0.46], retard: [0, 0.04] },
+  ],
+  couches: [
+    { ...COEUR, branche: [2.7, 2.9], dure: [0.32, 0.36] },
+    { ...DE_TRAVERS, branche: [1.6, 1.8], dure: [0.22, 0.24] },
+    { ...JETEES, nombre: 16, ouvre: [0.2, 3], loin: [1.6, 3.6], branche: [0.32, 0.7], dure: [0.5, 1], retard: [0.04, 0.2] },
+    { ...LOSANGES, nombre: 18, ouvre: [0.1, 3], loin: [1.8, 3.8], dure: [0.4, 0.8] },
+    { ...POUSSIERE, nombre: 54, ouvre: [0, 3.14], loin: [1.4, 4.4], branche: [0.08, 0.24], dure: [0.9, 2], retard: [0.05, 0.5] },
+  ],
+}
+
 /** Le souffle arrache des morceaux à ce qu'il touche, à cette vitesse, en m/s, et de ce côté, en mètres, pour une explosion d'un mètre. */
 const [ARRACHE, MORCEAU] = [[3, 6.5], [0.06, 0.17]] as const
 /** Il marque ce qu'il touche jusqu'à cette distance, comptée en tailles de l'explosion. La marque reste entre ces deux temps, en secondes. */

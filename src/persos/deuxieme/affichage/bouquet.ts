@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { hasard, melanger } from '../../../commun/maths'
-import { A_BOUT_PORTANT, AU_RAS, DU_CRATERE, type Gerbes } from './gerbes'
+import { A_BOUT_PORTANT, AU_RAS, DU_CIEL, DU_CRATERE, type Gerbes, PETITE } from './gerbes'
 import type { Paumes } from './paumes'
 import type { VueDuDeuxieme } from './vue'
 
@@ -13,12 +13,19 @@ const [TRAITS, BRULE] = [18, [0.8, 2.6, 4.6]] as const
 const [UNE_TOUTES_LES, DE_LOIN, REVIENT] = [[0.011, 0.004], [0.7, 1.9], [0.07, 0.13]] as const
 /** L'étoile qui grandit dans sa paume, en mètres. */
 const DANS_SA_PAUME = [0.25, 1.15] as const
+/** Dans le ciel : sa taille, en mètres, et à quelle vitesse tout retombe, en m/s. D'autres, plus petites, éclatent encore autour, à ces moments-là, en secondes, et jusqu'à cette distance, en mètres. */
+const [IMMENSE, RETOMBE, ENCORE, AUTOUR] = [2.3, new THREE.Vector3(0, -1.8, 0), [0.14, 0.22, 0.3, 0.38, 0.47, 0.58, 0.7], [3, 6]] as const
+/** Celui qui monte perd une étincelle tous les tant, en secondes. */
+const UNE_ETINCELLE = 0.007
 const BAS = new THREE.Vector3(0, -1, 0)
 const HAUT = new THREE.Vector3(0, 1, 0)
 
 /** Le bouquet final : les explosions de ses coups de grâce, plus grosses que toutes les autres. */
 export class Bouquet {
   private avantUne = 0
+  private avantUneAutre = 0
+  /** Celles qui éclateront encore dans le ciel : dans combien de temps, et où. */
+  private readonly encore: { dans: number; ou: THREE.Vector3 }[] = []
   private readonly tirage = hasard(101)
 
   /** `luire` : la lumière que ça jette sur la ville. */
@@ -28,10 +35,10 @@ export class Bouquet {
     private readonly luire: (ou: THREE.Vector3, portee: number, force: number, duree: number) => void,
   ) {}
 
-  /** À bout portant, tout part droit devant : une étoile immense, des anneaux qui filent, et le sol qui brûle dessous. */
-  tirer(main: number, souffle: THREE.Vector3): void {
+  /** À bout portant, tout part de là, droit devant : une étoile immense, des anneaux qui filent, et le sol qui brûle dessous. */
+  tirer(la: THREE.Vector3, souffle: THREE.Vector3): void {
     const { gerbes } = this
-    this.paumes.trouver(main, OU).addScaledVector(souffle, 0.3)
+    OU.copy(la).addScaledVector(souffle, 0.3)
     gerbes.jaillir(A_BOUT_PORTANT, OU, souffle, 1.25)
     ANNEAUX.forEach(([loin, rayon], i) => gerbes.etoiles.cercler(LA.copy(OU).addScaledVector(souffle, loin), souffle, rayon, 0.3, { retard: i * L_UN_APRES_L_AUTRE }))
     COTE.set(souffle.z, 0, -souffle.x)
@@ -49,8 +56,9 @@ export class Bouquet {
   }
 
   /** Là où il s'écrase, le sol s'ouvre. */
-  creuser(ou: THREE.Vector3, sol: number): void {
+  creuser(ou: THREE.Vector3): void {
     const { gerbes } = this
+    const sol = ou.y
     OU.copy(ou).setY(sol + 0.15)
     gerbes.jaillir(DU_CRATERE, OU, HAUT, 1.25)
     gerbes.jaillir(AU_RAS, OU, HAUT, 2.1)
@@ -58,8 +66,53 @@ export class Bouquet {
     this.luire(LA.setY(sol + 1.1), 20, 1.15, 0.6)
   }
 
+  /** Il éclate dans le ciel, comme un feu d'artifice, et toute la rue s'éclaire. */
+  eclore(ou: THREE.Vector3): void {
+    OU.copy(ou).setY(ou.y + 0.9)
+    this.gerbes.jaillir(DU_CIEL, OU, HAUT, IMMENSE, RETOMBE)
+    for (const dans of ENCORE) this.encore.push({ dans, ou: this.vers(VERS).multiplyScalar(this.entre(...AUTOUR)).add(OU).clone() })
+    this.luire(OU, 36, 1.1, 0.9)
+  }
+
+  oublier(): void {
+    this.encore.length = 0
+  }
+
+  avancer(vue: VueDuDeuxieme, dt: number): void {
+    this.scintiller(dt)
+    this.monter(vue, dt)
+    this.amasser(vue, dt)
+  }
+
+  private scintiller(dt: number): void {
+    for (const une of this.encore) une.dans -= dt
+    for (let une = this.encore[0]; une && une.dans <= 0; une = this.encore[0]) {
+      this.gerbes.jaillir(PETITE, une.ou, HAUT, this.entre(1.5, 2.5), RETOMBE)
+      this.luire(une.ou, 20, 0.5, 0.25)
+      this.encore.shift()
+    }
+  }
+
+  /** Il monte : des étincelles tombent derrière lui. */
+  private monter({ scene }: VueDuDeuxieme, dt: number): void {
+    if (!scene?.fusee) return
+    const { x, y, z } = scene.lui
+    this.avantUneAutre -= dt
+    while (this.avantUneAutre <= 0) {
+      this.avantUneAutre += UNE_ETINCELLE
+      this.vers(VERS).multiplyScalar(this.entre(0.05, 0.4))
+      this.gerbes.etoiles.naitre(LA.set(x, y + 0.7, z).add(VERS), VERS, this.entre(0.14, 0.5), this.entre(0.3, 0.75), { penche: this.entre(-0.3, 0.3), large: 0.75, creux: 0.45 }, { elan: RETOMBE })
+    }
+    this.luire(LA.set(x, y + 0.7, z), 9, 0.6, 0.05)
+  }
+
+  /** Une direction au hasard, de longueur 1. */
+  private vers(ou: THREE.Vector3): THREE.Vector3 {
+    return ou.set(this.entre(-1, 1), this.entre(-1, 1), this.entre(-1, 1)).normalize()
+  }
+
   /** Avant de lâcher tout, tout revient dans ses paumes : des étincelles y tombent de partout, et l'étoile y grandit. */
-  avancer({ scene }: VueDuDeuxieme, dt: number): void {
+  private amasser({ scene }: VueDuDeuxieme, dt: number): void {
     if (!scene || scene.amasse <= 0) {
       this.avantUne = 0
       return

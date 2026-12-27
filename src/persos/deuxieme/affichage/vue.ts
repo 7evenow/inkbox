@@ -4,7 +4,7 @@ import { SONNEE } from '../simulation/combat/encaisser'
 import type { Coup } from '../simulation/combat/coups'
 import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
-import { lesMains, sonMoment } from '../simulation/combat/partition'
+import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
 import type { Scene } from '../simulation/combat/scene'
 import type { Jeu } from '../simulation/jeu'
 
@@ -24,12 +24,16 @@ interface SceneAVoir {
   readonly rubans: boolean
   /** Elle plonge en vrille : où elle en est, de 0 à 1. */
   readonly vrille: number
+  /** Elle le fait tourner autour d'elle, à bout de bras. */
+  readonly fronde: boolean
+  /** Il monte dans le ciel comme une fusée. */
+  readonly fusee: boolean
   readonly miroir: boolean
 }
 
-function aVoir({ temps, y, lui, miroir, partition: { amasse, rubans, vrille } }: Scene): SceneAVoir {
+function aVoir({ temps, y, lui, miroir, partition: { amasse, rubans, vrille, fusee, lui: role } }: Scene): SceneAVoir {
   const entre = ([de, a]: readonly [number, number]): number => (temps >= de && temps < a ? (temps - de) / (a - de) : 0)
-  return { temps, y, lui, amasse: amasse ? entre([amasse.de, amasse.a]) : 0, mains: lesMains(amasse?.mains, miroir), rubans: rubans !== undefined && entre(rubans) > 0, vrille: vrille ? entre(vrille) : 0, miroir }
+  return { temps, y, lui, amasse: amasse ? entre([amasse.de, amasse.a]) : 0, mains: lesMains(amasse?.mains, miroir), rubans: rubans !== undefined && entre(rubans) > 0, vrille: vrille ? entre(vrille) : 0, fronde: couvre(role.autour, temps), fusee: fusee !== undefined && entre(fusee) > 0, miroir }
 }
 
 /** Ce que l'image montre d'elle, en plus de ce qu'elle montre de tous. */

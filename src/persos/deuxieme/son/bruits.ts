@@ -64,6 +64,10 @@ export class BruitsDuDeuxieme extends Bruits {
         this.grande(1.7)
         this.retomber()
         return this.tonner()
+      case 'bouquet':
+        this.grande(1.4)
+        this.gresiller()
+        return this.tonner()
       case 'rebond':
         return this.grande(1.25)
       case 'départ':
