@@ -4,6 +4,9 @@ import { type EtatDeMannequin, type Humeur, type Mannequin, type Placement, SE_R
 import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
 import { vaRouler } from '../simulation/mouvements/roulade'
+import { DONNE } from '../simulation/mouvements/donner'
+import { RAMASSE } from '../simulation/mouvements/ramasser'
+import type { Charge, Objet } from '../simulation/rue/remise'
 import { type Appui, type PriseDeBarre, sansAppui } from '../simulation/prises'
 import { sansTrajet, type Trajet } from '../simulation/trajet'
 
@@ -105,6 +108,9 @@ export class Vue {
   /** Le nom du mouvement en cours, et depuis combien de temps il dure. */
   mouvement = 'course'
   depuisDebut = 0
+  /** Ce qu'il porte à quelqu'un. Et ce qu'il est en train de prendre, ou de donner : où en est son geste, de 0 à 1. */
+  porte: Charge | null = null
+  remise: { readonly quoi: Objet; readonly donne: boolean; readonly place: number } | null = null
   /** De combien il se fait petit : 1 en glissade ou en roulade. Accroupi, autant que sa force. */
   bas = 0
   /** De 0 à 1 : la force qu'il a ramassée, accroupi. */
@@ -172,6 +178,9 @@ export class Vue {
     this.surUnMur = ['course murale', 'grimpe'].includes(jeu.mouvement)
     const manque = (1 - part) * PAS
     this.depuisDebut = Math.max(0, jeu.depuisDebut - manque)
+    this.porte = jeu.rue?.charge ?? null
+    const { quoi = null, a = null } = jeu.rue?.remise ?? {}
+    this.remise = quoi && { quoi, donne: a !== null, place: Math.min(1, this.depuisDebut / (a ? DONNE.dure : { sac: RAMASSE.sac.dure, chat: RAMASSE.chat.dure })[quoi]) }
     this.appui = jeu.appui
     this.angle = jeu.appui.angle - jeu.appui.rotation * manque
     this.suivreLesMannequins(jeu, part)

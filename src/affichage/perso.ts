@@ -29,6 +29,8 @@ export class Perso {
   readonly modele: THREE.Object3D
   readonly pleins: THREE.BufferGeometry
   readonly motifs: THREE.BufferGeometry
+  /** Il se voit, à cette image. */
+  visible = true
   /** Là où il est tout entier : hors de l'image, il ne se dessine pas. Sans limite, il se dessine toujours. */
   readonly etendue = new THREE.Sphere(new THREE.Vector3(), Infinity)
   readonly nuanceurs: Nuanceurs = DE_BASE

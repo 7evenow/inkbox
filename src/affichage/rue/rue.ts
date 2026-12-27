@@ -3,8 +3,10 @@ import { enRadians } from '../../commun/maths'
 import type { Couleur } from '../../simulation/rue/feux'
 import type { Rue } from '../../simulation/rue/rue'
 import type { Loge } from '../loge'
+import type { Mannequins } from '../mannequins'
 import type { Moule } from '../moule'
 import type { Phare } from '../nuit'
+import type { Perso } from '../perso'
 import type { Vue } from '../vue'
 import { Incidents } from './incidents'
 import { Mats } from './coins'
@@ -37,7 +39,7 @@ export class RueAnimee {
   ) {
     const { feux, ampoules } = rue.lieu
     this.voitures = new Voitures(loge, rue.voitures.toutes.length)
-    this.passants = new Passants(loge, pnj, rue.passants.tous.length + 1)
+    this.passants = new Passants(loge, pnj, rue.passants.tous)
     this.incidents = new Incidents(loge, chat)
     this.mats = new Mats(loge, rue.coins)
     this.alerte = loge.porter(carrosser(({ bloc }) => {
@@ -66,11 +68,12 @@ export class RueAnimee {
     return this.voitures.phares
   }
 
-  avancer(vue: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
+  /** `lui` : le corps du perso. Tout le monde a déjà sa pose. */
+  avancer(vue: Vue, lui: Perso, mannequins: Mannequins, oeil: THREE.Vector3, part: number, dt: number): void {
     const { rue } = this
     this.voitures.placer(rue, oeil, part)
     this.passants.avancer(rue, vue, oeil, part, dt)
-    this.incidents.placer(rue, vue, dt)
+    this.incidents.placer(rue, vue, { lui, voyou: (n) => mannequins.corpsDe(n), passant: (passant) => this.passants.corpsDe(rue.passants.tous, passant) }, dt)
     this.mats.placer(rue, oeil, dt)
     const repere = rue.hasards.enCours?.repere ?? null
     this.temps += dt

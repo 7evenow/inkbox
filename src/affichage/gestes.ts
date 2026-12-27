@@ -4,6 +4,7 @@ import type { Reglages } from '../reglages'
 import { deLaBase, type Signal } from '../simulation/evenements'
 import { CENTRE } from '../simulation/mouvements/barre'
 import { Animations, type Piste } from './animations'
+import { Fardeau, RAMASSER, RENDRE } from './fardeau'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
 import type { InfosGeste } from './moule'
@@ -85,6 +86,7 @@ export class Gestes {
   private readonly corps = new THREE.Group()
   private readonly parkour: GestesDeParkour
   protected readonly mains: Mains
+  private readonly fardeau: Fardeau
   private readonly regard: { os: THREE.Object3D; part: number }[]
 
   /** Il tient une prise ou touche un mur : le parkour a choisi la pose. */
@@ -127,13 +129,14 @@ export class Gestes {
   /** `siennes` : les animations que ce perso a en plus. `Parkour` : sa façon à lui de s'agripper, s'il en a une. */
   constructor(perso: Perso, siennes: readonly string[] = [], Parkour = GestesDeParkour) {
     this.mains = new Mains(perso)
+    this.fardeau = new Fardeau(perso)
     // place > bascule > inclinaison > corps > modèle : chaque effet a son propre étage.
     perso.place.add(this.bascule)
     this.bascule.add(this.inclinaison)
     this.inclinaison.add(this.corps)
     this.corps.add(perso.modele)
     this.infos = perso.moule.infos
-    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...siennes, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
+    const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...Object.values(RAMASSER), ...Object.values(RENDRE), ...siennes, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
     this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
     this.parkour = new Parkour(this.animations, this.mains)
     this.regard = [
@@ -215,6 +218,7 @@ export class Gestes {
     this.tenu = lisser(this.tenu, this.estTenu(vue) ? 1 : 0, 14, dt)
     this.animations.poser(this.fondu(vue, reglages), dt)
     this.completer(vue, dt)
+    this.fardeau.poser(vue.porte, vue, dt)
     this.pencher(vue, reglages, dt)
     this.tasser(vue, reglages, dt)
     this.basculer(vue, dt)
@@ -226,7 +230,8 @@ export class Gestes {
 
   /** Choisit sa pose. Un perso montre d'abord ses propres gestes, et laisse le reste à la base. */
   protected choisir(vue: Vue, reglages: Reglages, dt: number): void {
-    if (this.enParkour) this.suivreLeParkour()
+    if (vue.remise) this.faire((vue.remise.donne ? RENDRE : RAMASSER)[vue.remise.quoi], vue.remise.place)
+    else if (this.enParkour) this.suivreLeParkour()
     else if (!vue.auSol) this.voler(vue, reglages, dt)
     else if (vue.mouvement === 'glissade') this.glisser(dt)
     else if ((vue.mouvement === 'roulade' || this.vaRouler) && this.piste('Roulade').place < ROULADE.pieds) this.rouler(reglages, dt)

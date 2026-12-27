@@ -264,11 +264,42 @@ describe('un vol', () => {
     aller(robot, vol.sac)
     expect(vol.avec).toBe('lui')
     expect(vol.repere).toBe(victime)
+    // À l'arrêt, il se baisse pour le prendre.
+    expect(robot.jeu.mouvement).toBe('ramasse')
+    attendre(robot, 1.5)
+    expect(robot.jeu.mouvement).toBe('course')
     aller(robot, victime)
+    expect(robot.jeu.mouvement).toBe('donne')
+    expect(victime.etat).toBe('reçoit')
+    // Le sac ne change de mains qu'au milieu du geste.
+    expect(vol.avec).toBe('lui')
+    attendre(robot, 1)
     expect(vol.avec).toBe('victime')
-    expect(victime.etat).toBe('remercie')
+    expect(victime.porte).toBe('sac')
     attendre(robot, 5)
     expect(vol.victime).toBeNull()
+    expect(victime.tranquille).toBe(true)
+  })
+
+  it('en pleine course, il cueille le sac sans s’arrêter', () => {
+    const { robot, rue: { vol }, voleur } = voler()
+    // Loin de sa victime : là, il ne le rend pas tout de suite.
+    attendre(robot, 3)
+    voleur.recevoir({ genre: 'eclate', pousse: 0 }, 1, 0, 0, 0)
+    attendre(robot, 1.5)
+    const { jeu } = robot
+    jeu.corps.placer(vol.sac.x - 1.2, 0.2, vol.sac.z, Math.PI / 2)
+    jeu.corps.vx = 8
+    jeu.diriger(1, 0)
+    attendre(robot, 0.2)
+    expect(vol.avec).toBe('lui')
+    expect(jeu.rue!.charge?.auPassage).toBe(true)
+    expect(jeu.mouvement).toBe('course')
+    expect(jeu.corps.vitesse).toBeGreaterThan(5)
+  })
+
+  it('ne s’en prend jamais à quelqu’un qui a déjà une main prise par son parapluie', () => {
+    expect(voler().victime.parapluie).toBe(false)
   })
 
   it('qui ne sait pas se battre le lui reprend en le touchant', () => {
@@ -290,10 +321,14 @@ describe('un chat perdu', () => {
     attendre(robot, 0.2)
     expect(rue.chat.avec).toBe('lui')
     expect(rue.chat.repere).toBe(victime)
+    expect(robot.jeu.mouvement).toBe('ramasse')
+    attendre(robot, 2)
     robot.jeu.corps.placer(victime.x, victime.y, victime.z + 1.2, 0)
     attendre(robot, 0.2)
-    expect(victime.etat).toBe('remercie')
-    attendre(robot, 6)
+    expect(robot.jeu.mouvement).toBe('donne')
+    expect(victime.etat).toBe('reçoit')
+    attendre(robot, 7)
+    expect(victime.porte).toBe('chat')
     expect(rue.chat.victime).toBeNull()
   })
 

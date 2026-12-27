@@ -71,7 +71,8 @@ describe('tous ses pouvoirs à la fois, n’importe comment', () => {
         if (!(vitesse < 75) || auMur || immobile > 120 || sousLeSol) throw new Error(nom)
       })
     }
-    expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom))).toEqual([])
+    // Ces deux-là, c'est la rue qui les demande : voir `rue.test.ts`.
+    expect(MOUVEMENTS.map(({ nom }) => nom).filter((nom) => !vus.has(nom) && !['donne', 'ramasse'].includes(nom))).toEqual([])
   }, 30_000)
 
   it('résiste à des robots qui courent, sautent, glissent et dashent n’importe comment', () => {

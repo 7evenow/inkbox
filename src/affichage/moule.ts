@@ -55,8 +55,8 @@ export interface Piece {
 const DEBUT_OMBRE = 0.06
 
 let deBase: Promise<Mouvements> | null = null
-/** Les mouvements de base, que tous les persos partagent : courir, sauter, s'agripper. Ils ne sont lus qu'une fois. */
-export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= lire(() => import('./mouvements.glb?inline')))
+/** Les mouvements de base, que tous partagent : courir, sauter, s'agripper, et ce qu'on fait de ses mains dans la rue. Ils ne sont lus qu'une fois. */
+export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= Promise.all([lire(() => import('./mouvements.glb?inline')), lire(() => import('./rue/gestes.glb?inline'))]).then(([bouger, dansLaRue]) => marier(bouger, dansLaRue)))
 
 /** Ce qu'il y a dans le modèle de quelqu'un. Il n'est lu qu'une fois, ne change jamais, et on en tire autant de corps qu'on veut : voir `Perso`. */
 export class Moule implements Mouvements {
@@ -110,10 +110,15 @@ export class Moule implements Mouvements {
     return new Moule(this.animations, this.infos, this.sommets, pieces, Object.fromEntries(noms.map((nom) => [nom, teintes[nom] ?? this.teintes[nom]!])), this.modele, this.squelette)
   }
 
+  /** Ce modèle au repos, pour y mesurer quelque chose. */
+  repos(): Repos {
+    return new Repos(this.sommets, this.squelette)
+  }
+
   /** Mesure une chose de plus sur chaque sommet, au repos et une fois pour toutes. Ses nuanceurs la lisent sous ce nom. */
   avec(nom: string, taille: number, preparer: (repos: Repos) => (sommet: number) => ArrayLike<number>): this {
     if (this.sommets.hasAttribute(nom)) return this
-    const mesurer = preparer(new Repos(this.sommets, this.squelette))
+    const mesurer = preparer(this.repos())
     const { count } = this.sommets.getAttribute('position')
     const mesures = new Float32Array(count * taille)
     for (let i = 0; i < count; i++) mesures.set(mesurer(i), i * taille)

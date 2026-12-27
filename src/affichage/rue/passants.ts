@@ -4,6 +4,7 @@ import type { EtatDePassant, Passant } from '../../simulation/rue/passants'
 import type { Rue } from '../../simulation/rue/rue'
 import type { Matiere } from '../../ville/elements'
 import { Animations } from '../animations'
+import { Berceau, RECEVOIR } from '../fardeau'
 import type { Loge } from '../loge'
 import { Mains } from '../mains'
 import type { Moule } from '../moule'
@@ -24,7 +25,7 @@ const AMPLE = 1.4
 const [DEVANT_L_OEIL, HAUTEUR] = [1.5, 3]
 const FONDU = 0.22
 
-/** À peu près un sur trois a un parapluie. */
+/** Ceux qui en ont un : voir `ABRITE`, dans simulation/rue/passants.ts. */
 const PARAPLUIES: readonly Matiere[] = ['corail', 'jaune', 'verreAuto', 'violet', 'mur']
 const NUMERO = 31_000
 
@@ -32,6 +33,7 @@ interface Corps {
   readonly perso: Perso
   readonly animations: Animations
   readonly mains: Mains
+  readonly berceau: Berceau
   readonly manie: Manie
   /** Ce qui lui arrivait à l'image d'avant. */
   etat: EtatDePassant
@@ -43,7 +45,8 @@ interface Corps {
 export class Passants {
   private readonly corps: Corps[]
 
-  constructor(loge: Loge, private readonly moule: Moule, nombre: number) {
+  constructor(loge: Loge, private readonly moule: Moule, passants: readonly Passant[]) {
+    const nombre = passants.length + 1
     this.corps = Array.from({ length: nombre }, (_, n) => {
       // Le commerçant, le dernier, a toujours la même tête : on le reconnaît.
       const marchand = n === nombre - 1
@@ -54,9 +57,15 @@ export class Passants {
       const animations = new Animations(perso, [...gestesDe(manie), TENU.cogne, TENU.menace], {})
       for (const nom of [manie, DEMARCHES[manie]]) animations.piste(nom).place = (n * 0.37) % 1
       // Il faut une main libre pour tenir un parapluie.
-      const parapluie = n % 3 || marchand ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
-      return { perso, animations, mains: new Mains(perso), manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
+      const parapluie = !passants[n]?.parapluie ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
+      return { perso, animations, mains: new Mains(perso), berceau: new Berceau(perso), manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
     })
+  }
+
+  /** Le corps de ce passant, et s'il se voit. */
+  corpsDe(passants: readonly Passant[], lui: Passant): Perso | null {
+    const corps = this.corps[passants.indexOf(lui)]
+    return corps?.perso.visible ? corps.perso : null
   }
 
   avancer({ passants, braquage, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
@@ -86,16 +95,20 @@ export class Passants {
     }
     // Ce qui lui arrive l'emporte sur sa manie.
     const tenu = passant.etat === 'tenu'
-    const reaction = tenu ? TENU[passant.prise.cogne ? 'cogne' : 'menace'] : REACTIONS[passant.etat]
+    const recoit = passant.etat === 'reçoit'
+    const reaction = tenu ? TENU[passant.prise.cogne ? 'cogne' : 'menace'] : recoit ? RECEVOIR[passant.attend] : REACTIONS[passant.etat]
     const immobile = Math.max(0, 1 - marche - court)
     const geste = animations.piste(reaction ?? manie)
     geste.but = immobile
     if (reaction && corps.etat !== passant.etat) geste.place = 0
     if (tenu) geste.place = passant.prise.place
+    else if (recoit) geste.place = Math.min(1, passant.recu / geste.duree)
     else if (!reaction || infos[reaction]!.boucle) geste.boucler(dt)
     else geste.place = Math.min(1, geste.place + dt / geste.duree)
     corps.etat = passant.etat
     animations.poser(FONDU, dt)
+    if (recoit && passant.porte === 'chat') corps.berceau.prendre()
+    else corps.berceau.poser(passant.porte === 'chat', vitesse, dt)
 
     const [x, y, z] = [avant.x + (passant.x - avant.x) * part, avant.y + (passant.y - avant.y) * part, avant.z + (passant.z - avant.z) * part]
     const cap = avant.cap + angleCourt(passant.cap - avant.cap) * part

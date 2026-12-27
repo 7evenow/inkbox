@@ -11,6 +11,7 @@ import { Hasards } from './hasards'
 import { Poursuite } from './poursuite'
 import { type Passant, Passants } from './passants'
 import { type Gene, Voitures } from './voitures'
+import type { Charge, Remise } from './remise'
 import { Vol } from './vol'
 
 /** Tout s'anime déjà un peu avant qu'il arrive, en mètres. */
@@ -32,6 +33,8 @@ export class Rue {
   readonly coins: Coins
   /** Ce qui arrive au hasard, un incident à la fois. */
   readonly hasards: Hasards
+  /** Ce que ses mains prennent ou donnent, tant que dure le geste. */
+  remise: Remise | null = null
   /** Il est là : tout s'anime. */
   eveillee = false
 
@@ -52,10 +55,19 @@ export class Rue {
     this.hasards = new Hasards([this.braquage, this.poursuite, this.agression, this.vol, this.chat])
   }
 
+  /** Ce que porte le perso, s'il rapporte quelque chose à quelqu'un. */
+  get charge(): Charge | null {
+    const { vol, chat } = this
+    if (vol.victime && vol.avec === 'lui') return { quoi: 'sac', depuis: vol.depuis, auPassage: vol.auPassage }
+    return chat.victime && chat.avec === 'lui' ? { quoi: 'chat', depuis: chat.depuis, auPassage: chat.auPassage } : null
+  }
+
   /** Tout le monde rentre chez soi. */
   oublier(): void {
     this.hasards.oublier()
     this.coins.oublier()
+    this.remise = null
+    for (const passant of this.passants.tous) passant.porte = null
   }
 
   avancer(jeu: Jeu, dt: number): void {

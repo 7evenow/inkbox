@@ -107,6 +107,7 @@ export class Loge {
     const trace = this.poser(plateau.encre, perso.objet(perso.pleins, traits))
     const projete = this.poser(plateau.ombre, perso.objet(perso.pleins, ombre))
     return (visible, forme = perso.pleins, avecOmbre = visible) => {
+      perso.visible = visible
       for (const objet of [pleins, motifs, trace]) objet.visible = visible
       projete.visible = avecOmbre
       for (const objet of [pleins, trace, projete]) objet.geometry = forme

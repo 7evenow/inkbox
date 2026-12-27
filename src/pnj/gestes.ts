@@ -1,3 +1,4 @@
+import { RECEVOIR } from '../affichage/fardeau'
 import type { EtatDePassant } from '../simulation/rue/passants'
 
 /** Ce qu'il fait quand il attend et que rien ne lui arrive. Chacun a sa manie. */
@@ -13,4 +14,4 @@ export const REACTIONS: Readonly<Partial<Record<EtatDePassant, string>>> = { tre
 export const FUITE = 'Fuite'
 
 /** Tous ceux dont il peut avoir besoin. */
-export const gestesDe = (manie: Manie): string[] => [...new Set([manie, DEMARCHES[manie], 'Marche', FUITE, ...Object.values(REACTIONS)])]
+export const gestesDe = (manie: Manie): string[] => [...new Set([manie, DEMARCHES[manie], 'Marche', FUITE, ...Object.values(REACTIONS), ...Object.values(RECEVOIR)])]

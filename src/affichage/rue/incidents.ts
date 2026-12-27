@@ -1,15 +1,31 @@
 import type * as THREE from 'three'
+import { SAC_A_MAIN, SAC_DE_SPORT, sacAMain, sacDeSport } from '../../objets/sacs'
 import type { EtatDeMannequin } from '../../simulation/adversaires/mannequin'
+import { DONNE } from '../../simulation/mouvements/donner'
+import { RAMASSE } from '../../simulation/mouvements/ramasser'
+import type { Passant } from '../../simulation/rue/passants'
 import type { Rue } from '../../simulation/rue/rue'
+import { Calque } from '../animations'
+import { CUEILLI } from '../fardeau'
 import type { Loge } from '../loge'
 import type { Moule } from '../moule'
+import type { Perso } from '../perso'
 import type { Vue } from '../vue'
 import { Chat } from './chat'
+import { type Lieu, Sac } from './sac'
 import { carrosser } from './voitures'
 
 const NUMERO = 32_100
-/** Par terre. */
-const COUCHE: readonly EtatDeMannequin[] = ['fauché', 'plaqué', 'écrasé', 'défait']
+/** Il a encore les bras à lui : il serre ce qu'il a volé. */
+const TIENT_ENCORE: readonly EtatDeMannequin[] = ['garde', 'encaisse', 'sonné', 'relève', 'fauché', 'projeté', 'écrasé', 'plaqué']
+/** Les moments où le sac passe d'un endroit à l'autre, en secondes. Il le ramasse, puis il le rend. Celui à qui il est le serre contre lui, puis passe la sangle à son épaule. */
+const [EN_MAIN, SUR_LUI, OTE, TENDU, SERRE, REPREND, REMET] = [RAMASSE.sac.saisit, 0.68, 0.16, 0.44, 1.24, 4.02, 4.2]
+/** Il est là-dedans, à cette image : le perso, ceux de la bande, et les passants. Null : on ne le voit pas. */
+export interface Monde {
+  readonly lui: Perso
+  readonly voyou: (n: number) => Perso
+  readonly passant: (passant: Passant) => Perso | null
+}
 
 /** L'alarme clignote à ce rythme, en éclats par seconde. */
 const CLIGNOTE = 2.2
@@ -21,9 +37,11 @@ const ECLATS: readonly (readonly [x: number, y: number, large: number, haut: num
 
 /** Ce qu'on vole et ce qu'on cherche : un sac, un chat, et le butin d'un braquage devant sa vitrine cassée. */
 export class Incidents {
-  private readonly sac: readonly THREE.Object3D[]
+  private readonly sac: Sac
+  /** Le bras du voleur, serré sur ce qu'il a pris. */
+  private serre: { readonly qui: Perso; readonly calque: Calque } | null = null
   private readonly chat: Chat
-  private readonly butin: readonly THREE.Object3D[]
+  private readonly butin: Sac
   /** Un trou de chaque côté du montant de la vitrine. */
   private readonly trous: readonly (readonly THREE.Object3D[])[]
   private readonly boitier: readonly THREE.Object3D[]
@@ -31,20 +49,21 @@ export class Incidents {
   private temps = 0
 
   constructor(loge: Loge, chat: Moule) {
-    this.sac = loge.porter(carrosser(({ bloc }) => {
-      bloc('jaune', [0, 0, 0], [0.16, 0.26, 0.36])
-      bloc('encre', [0, 0.05, 0], [0.18, 0.05, 0.37])
-      bloc('jaune', [0, 0.19, 0], [0.04, 0.14, 0.18])
-    }, NUMERO))
+    this.sac = new Sac(loge, {
+      forme: sacAMain(NUMERO),
+      ...SAC_A_MAIN,
+      sangle: { matiere: 'cuirSombre', numero: NUMERO + 38, large: 0.032 },
+      porte: { os: 'bassin', haut: 0.93, vers: 2.2, roulis: 0.1 },
+      couche: -1.36,
+    })
     this.chat = new Chat(loge, chat)
-    this.butin = loge.porter(carrosser(({ bloc, boule }) => {
-      // Un gros sac de sport, plein à craquer.
-      boule('violet', [0, 0.2, 0], [0.36, 0.21, 0.2])
-      for (const cote of [-1, 1]) bloc('encre', [cote * 0.16, 0.2, 0], [0.045, 0.43, 0.42])
-      bloc('jaune', [0, 0.4, 0], [0.4, 0.035, 0.05])
-      boule('jaune', [0.1, 0.4, 0.05], [0.09, 0.07, 0.07])
-      boule('corail', [-0.09, 0.4, -0.03], [0.08, 0.08, 0.07])
-    }, NUMERO + 40))
+    this.butin = new Sac(loge, {
+      forme: sacDeSport(NUMERO + 200),
+      ...SAC_DE_SPORT,
+      sangle: { matiere: 'sangle', numero: NUMERO + 239, large: 0.045 },
+      porte: { os: 'torse', haut: 1.12, vers: Math.PI, roulis: 0.42 },
+      couche: 0,
+    })
     this.trous = [0, 1].map((n) => loge.porter(carrosser(({ bloc, pointe }) => {
       bloc('encre', [0, 1.76, 0.1], [1.62, 2.3, 0.02])
       for (const [x, y, large, haut] of ECLATS) pointe('verre', [n ? x : -x, y, 0.13], large, haut)
@@ -54,25 +73,48 @@ export class Incidents {
     this.alarme = loge.porter(carrosser(({ boule }) => boule('neonRouge', [0, 0.02, 0.18], [0.13, 0.15, 0.1]), NUMERO + 154))
   }
 
-  placer({ vol, chat, braquage, eveillee }: Rue, vue: Vue, dt: number): void {
-    this.braquer(braquage, eveillee, vue, dt)
-    this.voler(vol, eveillee, vue)
-
-    this.chat.avancer(chat, eveillee, vue, dt)
+  placer({ vol, chat, braquage, passants, eveillee }: Rue, vue: Vue, monde: Monde, dt: number): void {
+    this.braquer(braquage, eveillee, vue, monde, dt)
+    const [aLui, leChat] = (['sac', 'chat'] as const).map((quoi) => passants.tous.find(({ porte }) => porte === quoi) ?? null)
+    this.voler(vol, eveillee, aLui!, vue, monde, dt)
+    this.chat.avancer(chat, eveillee, leChat!, vue, monde, dt)
   }
 
-  private voler({ avec, sac, victime }: Rue['vol'], eveillee: boolean, vue: Vue): void {
-    const la = eveillee && victime !== null
-    const voleur = vue.mannequins[sac.numero]
-    if (avec === 'personne') poser(this.sac, la, sac.x, sac.y + 0.13, sac.z, 0.7)
-    // Le voleur le serre sous son bras gauche. Renversé, il ne le lâche pas.
-    else if (avec === 'voleur' && voleur) aCote(this.sac, la, voleur, voleur.auSol && COUCHE.includes(voleur.etat) ? 0.2 : 0.95, 0.3, 0)
-    // En bandoulière, contre sa hanche. Puis dans les bras de celui à qui il est.
-    else if (avec === 'lui') aCote(this.sac, la, vue, 0.92 - vue.bas * 0.4, 0.25, -0.16)
-    else if (victime) aCote(this.sac, la, victime, 1, 0, 0.3)
+  private voler({ avec, sac, victime, depuis, auPassage }: Rue['vol'], eveillee: boolean, aLui: Passant | null, vue: Vue, { lui, voyou, passant }: Monde, dt: number): void {
+    const poser = (lieu: Lieu, qui: Perso | null, { x, y, z, cap }: { x: number; y: number; z: number; cap: number }) => (qui === null || qui.visible ? this.sac.poser({ lieu, qui, x, y, z, cap }, dt) : this.sac.cacher())
+    if (!eveillee) return this.sac.cacher()
+    // Rendu, il s'en va avec celui à qui il est.
+    if (aLui) {
+      const corps = passant(aLui)
+      const temps = aLui.etat === 'reçoit' ? aLui.recu : Infinity
+      return corps ? poser(temps < SERRE ? 'mains' : temps < REPREND ? 'poitrine' : temps < REMET ? 'main' : 'bandoulière', corps, aLui) : this.sac.cacher()
+    }
+    if (!victime) return this.sac.cacher()
+    if (avec === 'voleur') {
+      const [voleur, corps] = [vue.mannequins[sac.numero]!, voyou(sac.numero)]
+      if (corps.visible && TIENT_ENCORE.includes(voleur.etat)) this.serrer(corps)
+      return poser('bras', corps, voleur)
+    }
+    const parTerre = { ...sac, cap: 0.7 }
+    if (avec === 'personne') return poser('sol', null, parTerre)
+    const { remise } = vue
+    if (remise?.quoi === 'sac') {
+      const temps = vue.depuisDebut
+      if (!remise.donne) return temps < EN_MAIN ? poser('sol', null, parTerre) : poser(temps < SUR_LUI ? 'main' : 'bandoulière', lui, vue)
+      return poser(temps < OTE ? 'bandoulière' : temps < TENDU || temps > DONNE.change ? 'main' : 'mains', lui, vue)
+    }
+    if (auPassage && depuis < CUEILLI.passe) return depuis < CUEILLI.saisit ? poser('sol', null, parTerre) : poser('main', lui, vue)
+    poser('bandoulière', lui, vue)
   }
 
-  private braquer({ boutique, butin, sac, alarme, commercant }: Rue['braquage'], eveillee: boolean, { mannequins }: Vue, dt: number): void {
+  /** Son bras gauche se referme sur le sac, quoi que fasse le reste de son corps. */
+  private serrer(corps: Perso): void {
+    if (this.serre?.qui !== corps) this.serre = { qui: corps, calque: new Calque(corps, 'Serre un sac', (os) => /^(epaule|bras|deltoide|avantbras|main|doigts|bouts|pouce)G$/.test(os)) }
+    this.serre.calque.poser(0, 1)
+    corps.place.updateMatrixWorld(true)
+  }
+
+  private braquer({ boutique, butin, sac, alarme, commercant }: Rue['braquage'], eveillee: boolean, { mannequins }: Vue, { voyou }: Monde, dt: number): void {
     this.temps += dt
     const la = eveillee && boutique !== null
     const { x, z, cap, large } = boutique ?? { x: 0, z: 0, cap: 0, large: 0 }
@@ -86,21 +128,18 @@ export class Incidents {
     poser(this.boitier, la, x + cos * bord, bas + 2.7, z - sin * bord, cap)
     poser(this.alarme, la && alarme && (this.temps * CLIGNOTE) % 1 < 0.55, x + cos * bord, bas + 2.7, z - sin * bord, cap)
 
-    // Par terre entre eux tant qu'ils le remplissent, puis en travers de son dos.
+    // Ouvert à ses pieds tant qu'il le remplit, puis en travers de son dos.
     const porteur = sac.porteur && mannequins[sac.numero]!
-    const present = la && butin !== 'rien' && butin !== 'perdu'
-    if (!porteur) poser(this.butin, present, sac.x, sac.y, sac.z, cap)
-    else if (porteur.humeur === 'vide') poser(this.butin, present, porteur.x + Math.cos(porteur.cap) * 0.42 + Math.sin(porteur.cap) * 0.1, porteur.y, porteur.z - Math.sin(porteur.cap) * 0.42 + Math.cos(porteur.cap) * 0.1, porteur.cap + 1.4)
-    else {
-      poser(this.butin, present, porteur.x - Math.sin(porteur.cap) * 0.32, porteur.y + 0.95, porteur.z - Math.cos(porteur.cap) * 0.32, porteur.cap)
+    if (!la || butin === 'rien' || butin === 'perdu') return this.butin.cacher()
+    if (!porteur) return this.butin.poser({ lieu: 'sol', qui: null, x: sac.x, y: sac.y, z: sac.z, cap: cap + 0.5 }, dt)
+    if (porteur.humeur === 'vide') {
+      const [s, c] = [Math.sin(porteur.cap), Math.cos(porteur.cap)]
+      return this.butin.poser({ lieu: 'debout', qui: null, x: porteur.x + c * 0.5 + s * 0.12, y: porteur.y, z: porteur.z - s * 0.5 + c * 0.12, cap: porteur.cap + 1.3 }, dt)
     }
+    const corps = voyou(sac.numero)
+    if (corps.visible) this.butin.poser({ lieu: 'bandoulière', qui: corps, x: porteur.x, y: porteur.y, z: porteur.z, cap: porteur.cap }, dt)
+    else this.butin.cacher()
   }
-}
-
-/** Porté par quelqu'un : à cette hauteur, et à cette distance à sa gauche et devant lui. */
-function aCote(objets: readonly THREE.Object3D[], visible: boolean, { x, y, z, cap }: { x: number; y: number; z: number; cap: number }, haut: number, gauche: number, devant: number): void {
-  const [sin, cos] = [Math.sin(cap), Math.cos(cap)]
-  poser(objets, visible, x + cos * gauche + sin * devant, y + haut, z - sin * gauche + cos * devant, cap)
 }
 
 function poser(objets: readonly THREE.Object3D[], visible: boolean, x: number, y: number, z: number, cap: number): void {

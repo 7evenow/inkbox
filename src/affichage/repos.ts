@@ -21,14 +21,23 @@ export class Repos {
   }
 
   os(nom: string): THREE.Vector3 {
+    return new THREE.Vector3().setFromMatrixPosition(this.place(nom))
+  }
+
+  /** Où est cet os, et comment il est tourné. */
+  place(nom: string): THREE.Matrix4 {
     const os = this.squelette.bones.find(({ name }) => name === nom)
     if (!os) throw new Error(`Os introuvable : ${nom}`)
-    return new THREE.Vector3().setFromMatrixPosition(os.matrixWorld)
+    return os.matrixWorld.clone()
   }
 
   /** Les numéros de ces os. */
   numeros(noms: readonly string[]): ReadonlySet<number> {
-    return new Set(this.squelette.bones.flatMap(({ name }, i) => (noms.includes(name) ? [i] : [])))
+    return this.numerosDe((nom) => noms.includes(nom))
+  }
+
+  numerosDe(choisir: (nom: string) => boolean): ReadonlySet<number> {
+    return new Set(this.squelette.bones.flatMap(({ name }, i) => (choisir(name) ? [i] : [])))
   }
 
   sommet(n: number, la: THREE.Vector3): THREE.Vector3 {

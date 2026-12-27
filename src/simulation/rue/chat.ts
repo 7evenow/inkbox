@@ -1,8 +1,9 @@
 import { angleCourt, hasard } from '../../commun/maths'
 import type { Rues } from '../../ville/elements'
 import type { Jeu } from '../jeu'
-import { ecart, type Incident, MERCI, type Point } from './incident'
+import { ecart, type Incident, type Point } from './incident'
 import type { Passant, Passants } from './passants'
+import { MEME_NIVEAU, prendre, rendre } from './remise'
 
 /** Il le prend, et le rend, à ces distances. En mètres. */
 const [PREND, REND] = [1.5, 2.2]
@@ -20,7 +21,10 @@ export class ChatPerdu implements Incident {
   readonly chat: Point & { cap: number } = { x: 0, y: 0, z: 0, cap: 0 }
   /** Qui l'a : personne, le perso, ou celui qui le cherchait. */
   avec: 'personne' | 'lui' | 'victime' = 'personne'
-  private depuis = 0
+  /** Depuis quand il est dans ces mains-là, en secondes. */
+  depuis = 0
+  /** Il l'a pris sans s'arrêter. */
+  auPassage = false
   /** Temps depuis son dernier miaulement, en secondes. */
   miaule = 0
   private readonly tirage = hasard(59)
@@ -42,11 +46,12 @@ export class ChatPerdu implements Incident {
     const perches = this.lieu.perches.filter((perche) => ecart(perche, jeu.corps) > 8 && ecart(perche, jeu.corps) < 60)
     const perche = perches[Math.floor(this.tirage() * perches.length)]
     if (!perche) return false
-    const [victime] = passants.tous.filter((passant) => passant.tranquille && passants.surUnTrottoir(passant)).sort((un, autre) => ecart(un, perche) - ecart(autre, perche))
+    const [victime] = passants.tous.filter((passant) => passant.tranquille && !passant.parapluie && passants.surUnTrottoir(passant)).sort((un, autre) => ecart(un, perche) - ecart(autre, perche))
     const toit = jeu.terrain.sol(perche.x, perche.z, 0.2, perche.y + 2)
     if (!victime || !toit || ecart(victime, perche) > 26) return false
     this.victime = victime
     this.avec = 'personne'
+    for (const passant of passants.tous) if (passant.porte === 'chat') passant.porte = null
     this.depuis = 0
     this.miaule = MIAULE
     Object.assign(this.chat, { x: perche.x, y: toit.hauteur, z: perche.z, cap: Math.atan2(victime.x - perche.x, victime.z - perche.z) })
@@ -61,8 +66,8 @@ export class ChatPerdu implements Incident {
     this.depuis += dt
     this.miaule += dt
     if (avec === 'victime') {
-      // Il le garde dans ses bras le temps de remercier.
-      if (victime.etat === 'remercie') return true
+      // Il le câline, puis repart avec.
+      if (victime.etat === 'reçoit') return true
       this.victime = null
       this.avec = 'personne'
       return false
@@ -77,17 +82,18 @@ export class ChatPerdu implements Incident {
       if (ecart(corps, chat) < 9) chat.cap += versLui * Math.min(1, 5 * dt)
       if (Math.hypot(corps.x - chat.x, corps.y - chat.y, corps.z - chat.z) < PREND) {
         this.avec = 'lui'
-        jeu.signaler({ nom: 'attrapé', x: chat.x, z: chat.z })
+        this.depuis = 0
+        this.auPassage = prendre(jeu, 'chat', chat)
       } else if (this.depuis > PATIENCE || ecart(corps, victime) > ABANDON) {
         victime.etat = 'marche'
         this.victime = null
         return false
       }
-    } else if (ecart(corps, victime) < REND && Math.abs(corps.y - victime.y) < 1.7) {
+    } else if (victime.porte === 'chat') {
       this.avec = 'victime'
-      victime.liberer(MERCI * 1.4)
       jeu.signaler({ nom: 'secouru', x: victime.x, z: victime.z })
-    } else if (ecart(corps, victime) > ABANDON) {
+    } else if (victime.etat !== 'reçoit' && ecart(corps, victime) < REND && Math.abs(corps.y - victime.y) < MEME_NIVEAU) rendre(jeu, 'chat', victime)
+    else if (ecart(corps, victime) > ABANDON) {
       this.oublier()
       return false
     }

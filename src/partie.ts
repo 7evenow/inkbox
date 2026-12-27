@@ -139,7 +139,7 @@ export class Partie {
     this.rendu.eclats.eteindre()
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
-    this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)
+    this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dtJeu)
     this.rames?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
     poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE

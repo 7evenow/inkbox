@@ -7,6 +7,7 @@ import { contreLeMur } from './contre-le-mur'
 import { course } from './course'
 import { courseMurale } from './course-murale'
 import { demiTour } from './demi-tour'
+import { donner } from './donner'
 import { envol } from './envol'
 import { franchir } from './franchir'
 import { glissade } from './glissade'
@@ -15,6 +16,7 @@ import { grimpe } from './grimpe'
 import { hisser } from './hisser'
 import { monter } from './monter'
 import { poteau } from './poteau'
+import { ramasser } from './ramasser'
 import { roulade } from './roulade'
 import { saut } from './saut'
 import { sautCharge } from './saut-charge'
@@ -28,6 +30,8 @@ import { suspendu } from './suspendu'
  */
 export const MOUVEMENTS_COMMUNS: readonly Mouvement[] = [
   sautDeChat,
+  donner,
+  ramasser,
   franchir,
   monter,
   hisser,

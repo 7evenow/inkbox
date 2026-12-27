@@ -4,6 +4,7 @@ import { type Bras, carrefours, croiser, entre, lelong, type Plan } from '../../
 import type { Corps } from '../corps'
 import type { Terrain } from '../terrain'
 import { cache } from './cachette'
+import type { Objet } from './remise'
 import type { Axe, Feux } from './feux'
 import type { Voitures } from './voitures'
 
@@ -23,8 +24,12 @@ const [PARTI, REVIENT, HORS_DE_VUE] = [100, 28, 78]
 const MILIEU = 0.6
 /** Ils ne se laissent pas traverser. */
 const LARGEUR = 0.62
+/** Un sur trois a un parapluie. */
+const ABRITE = 3
+/** On lui rend ce qu'il a perdu : il tend les mains, le serre contre lui, et remercie. En secondes, comme « Recoit le sac », dans `sources-perso/rue/animations_rue.py`. */
+export const RECOIT: Readonly<Record<Objet, number>> = { sac: 4.6, chat: 5 }
 
-export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'tenu' | 'appelle' | 'remercie'
+export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'tenu' | 'appelle' | 'remercie' | 'reçoit'
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
 export interface Noeud {
@@ -50,6 +55,9 @@ export class Passant {
   reste = 0
   /** Tenu par le col : où en est le geste, le même que celui de l'autre, de 0 à 1. Et si l'autre le cogne. */
   prise = { place: 0, cogne: false }
+  /** Ce qu'on lui rend, puis ce qu'il a : il repart avec. */
+  attend: Objet = 'sac'
+  porte: Objet | null = null
 
   /** `ecart` et `allure` : chacun marche un peu à côté du milieu, et à sa vitesse. */
   constructor(
@@ -57,6 +65,8 @@ export class Passant {
     public vers: number,
     readonly ecart: number,
     readonly allure: number,
+    /** Il a une main prise : ce n'est pas à lui qu'on arrachera son sac. */
+    readonly parapluie = false,
   ) {}
 
   /** Rien ne lui arrive. */
@@ -80,6 +90,18 @@ export class Passant {
   appeler(): void {
     this.etat = 'appelle'
     this.reste = Infinity
+  }
+
+  /** On lui rend ce qu'il attendait. */
+  recevoir(quoi: Objet): void {
+    this.etat = 'reçoit'
+    this.attend = quoi
+    this.reste = RECOIT[quoi]
+  }
+
+  /** Depuis quand on le lui rend, en secondes. */
+  get recu(): number {
+    return RECOIT[this.attend] - this.reste
   }
 
   /** Il se tourne vers quelque chose, sans bouger. */
@@ -107,7 +129,7 @@ export class Passants {
     private readonly terrain: Terrain,
   ) {
     this.noeuds = noeudsDe(lieu)
-    this.tous = Array.from({ length: lieu.passants }, () => new Passant(0, 0, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35))
+    this.tous = Array.from({ length: lieu.passants }, (_, n) => new Passant(0, 0, (this.tirage() - 0.5) * 1.1, 0.85 + this.tirage() * 0.35, n % ABRITE === 0))
     for (const passant of this.tous) this.poser(passant, 0, this.noeuds[0]!.liens[0]!.vers, 0)
   }
 
@@ -115,7 +137,7 @@ export class Passants {
   private poser(passant: Passant, de: number, vers: number, part: number): void {
     const [un, deux] = [this.noeuds[de]!, this.noeuds[vers]!]
     const place = { x: un.x + (deux.x - un.x) * part, y: this.lieu.haut, z: un.z + (deux.z - un.z) * part, cap: Math.atan2(deux.x - un.x, deux.z - un.z) }
-    Object.assign(passant, place, { de, vers, avant: { ...place }, etat: 'marche', reste: 0, vitesse: MARCHE, cede: false })
+    Object.assign(passant, place, { de, vers, avant: { ...place }, etat: 'marche', reste: 0, vitesse: MARCHE, cede: false, porte: null })
   }
 
   /** Trop loin de lui, il disparaît, et quelqu'un d'autre arrive au coin d'une rue. */
@@ -148,7 +170,7 @@ export class Passants {
       const { etat } = passant
       passant.cede = false
       if (etat === 'tremble' || etat === 'appelle' || etat === 'tenu') passant.vitesse = 0
-      else if (etat === 'regarde' || etat === 'remercie') {
+      else if (etat === 'regarde' || etat === 'remercie' || etat === 'reçoit') {
         passant.regarder(corps, dt)
         passant.vitesse = Math.max(0, passant.vitesse - 6 * dt)
       } else if (etat === 'attend') {
@@ -168,7 +190,7 @@ export class Passants {
 
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
     if (passant.etat === 'tremble' || passant.etat === 'appelle' || passant.etat === 'tenu') return
-    if (passant.etat !== 'remercie' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
+    if (passant.etat !== 'remercie' && passant.etat !== 'reçoit' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
       if (passant.etat !== 'fuit') {
         // Il repart par où il est venu si le danger est devant lui.
         const cible = this.noeuds[passant.vers]!
@@ -245,7 +267,7 @@ export class Passants {
   choisirUneVictime(corps: { x: number; z: number }, sort: number): Passant | null {
     const possibles = this.tous.filter((passant) => {
       const loin = Math.hypot(passant.x - corps.x, passant.z - corps.z)
-      return passant.tranquille && loin > PRES && loin < LOIN && this.surUnTrottoir(passant)
+      return passant.tranquille && !passant.parapluie && loin > PRES && loin < LOIN && this.surUnTrottoir(passant)
     })
     return possibles[Math.floor(sort * possibles.length)] ?? null
   }

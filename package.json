@@ -15,6 +15,7 @@
     "test": "vitest run",
     "verifier": "npm run types && npm run test && npm run build",
     "alleger-perso": "node outils/alleger-perso.mjs",
+    "alleger-gestes": "node outils/alleger-gestes.mjs",
     "decouper-premier": "node outils/decouper-premier.mjs"
   },
   "dependencies": {
