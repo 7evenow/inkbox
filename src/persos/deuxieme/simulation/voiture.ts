@@ -208,7 +208,7 @@ export const arretDeFace: Mouvement = {
       voiture.bascule += 3.4
       voiture.rebond += 1.3
       passer(prise, 'arrête', SE_RELEVE)
-      eclater(jeu, prise, 'arrête', [1, -1], 1)
+      eclater(jeu, prise, 'retient', [1, -1], 0.8)
       jeu.signaler({ nom: 'ralenti', ...RETIENT })
       return null
     }
@@ -465,7 +465,7 @@ export const arretParLeFlanc: Mouvement = {
       voiture.rebond -= 2
       poursuite(jeu)!.arreter(jeu, PIVOTE_FREIN, cote * PIVOTE)
       // La main qui est contre la tôle.
-      jeu.signaler({ nom: 'explosion', genre: 'retient', dx: Math.cos(voiture.cap) * cote, dy: 0, dz: -Math.sin(voiture.cap) * cote, force: 0.8, tour: 0, mains: [1] })
+      jeu.signaler({ nom: 'explosion', genre: 'retient', dx: Math.cos(voiture.cap) * cote, dy: 0, dz: -Math.sin(voiture.cap) * cote, force: 0.8, tour: 0, mains: [-1] })
       jeu.signaler({ nom: 'ralenti', ...RETIENT })
       passer(prise, 'arrête', APRES_LE_COUP)
       // Le souffle la repousse.

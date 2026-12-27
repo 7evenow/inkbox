@@ -535,6 +535,8 @@ export class GestesDuDeuxieme extends Gestes {
       const loin = Math.hypot(corrige.x, corrige.y, corrige.z) || 1
       this.bras.pousser({ x: corrige.x / loin, y: corrige.y / loin, z: corrige.z / loin }, vue.cap, Math.max(0, corrige.dans))
     }
+    // Face à une voiture, son geste place déjà ses bras : la poussée d'une explosion les tirerait à travers elle.
+    if (this.aLaVoiture) this.bras.oublier()
     this.bras.avancer(dt)
     const { allure } = this
     // Tant que l'explosion la tient, sa vitesse ne veut rien dire.
