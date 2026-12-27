@@ -1,0 +1,120 @@
+import { Vue } from '../../../affichage/vue'
+import { type Bord, chercherUnBord } from '../simulation/bord'
+import { SONNEE } from '../simulation/combat/encaisser'
+import type { Coup } from '../simulation/combat/coups'
+import type { GesteDEsquive } from '../simulation/combat/esquive'
+import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
+import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
+import type { Scene } from '../simulation/combat/scene'
+import type { Jeu } from '../simulation/jeu'
+
+/** Elle garde les poings levés ce temps-là après un coup, en secondes, et tant qu'on lui en veut. */
+const EN_GARDE = 2.2
+
+/** Ce que l'image montre d'un coup de grâce. */
+interface SceneAVoir {
+  /** Son horloge, en secondes, et le sol où il a commencé. */
+  readonly temps: number
+  readonly y: number
+  readonly lui: Readonly<Record<'x' | 'y' | 'z', number>>
+  /** Tout revient dans ces mains-là, 1 la gauche et -1 la droite : à quel point, de 0 à 1. */
+  readonly amasse: number
+  readonly mains: readonly number[]
+  /** Ses mains laissent un ruban de lumière. */
+  readonly rubans: boolean
+  /** Elle plonge en vrille : où elle en est, de 0 à 1. */
+  readonly vrille: number
+  /** Elle le fait tourner autour d'elle, à bout de bras. */
+  readonly fronde: boolean
+  /** Il monte dans le ciel comme une fusée. */
+  readonly fusee: boolean
+  readonly miroir: boolean
+}
+
+function aVoir({ temps, y, lui, miroir, partition: { amasse, rubans, vrille, fusee, lui: role } }: Scene): SceneAVoir {
+  const entre = ([de, a]: readonly [number, number]): number => (temps >= de && temps < a ? (temps - de) / (a - de) : 0)
+  return { temps, y, lui, amasse: amasse ? entre([amasse.de, amasse.a]) : 0, mains: lesMains(amasse?.mains, miroir), rubans: rubans !== undefined && entre(rubans) > 0, vrille: vrille ? entre(vrille) : 0, fronde: couvre(role.autour, temps), fusee: fusee !== undefined && entre(fusee) > 0, miroir }
+}
+
+/** Ce que l'image montre d'elle, en plus de ce qu'elle montre de tous. */
+export class VueDuDeuxieme extends Vue {
+  /** De 0 à 1 : la force de son super saut, tant qu'Espace est gardé au sol. */
+  arme = 0
+  /** En charge, elle repart dans l'autre sens : elle glisse encore. */
+  derape = false
+  /** Un pied posé sur le mur : où elle en est, de 0 à 1. Null : elle ne s'y appuie pas. */
+  appuyee: number | null = null
+  /** Ce qui lui reste de vol, de 0 à 1. Et si ses mains la poussent en ce moment. */
+  vol = 0
+  portee = false
+  /** Le bord où l'enverrait sa propulsion, ou celui où elle vole. `duree` et `reste` : le temps de ce vol, et ce qu'il en reste, ou null si elle n'est pas partie. `relance` : une autre explosion l'attend au bout, et la fera tourner de tant, en radians. */
+  vise: Bord | null = null
+  duree: number | null = null
+  reste: number | null = null
+  relance: number | null = null
+  /** Partie un peu à côté, une main va la pousser vers là, dans tant de secondes. */
+  corrige: { x: number; y: number; z: number; dans: number } | null = null
+  /** Le dernier bord qu'elle a touché. */
+  bordTouche: Bord | null = null
+  /** Une explosion la tient avant de la jeter : où elle en est, de 0 à 1. Null : aucune. */
+  frappe: number | null = null
+  /** Dans combien de temps elle touchera ce qu'il y a sous elle, même si elle monte encore, en secondes. */
+  retombeDans = Infinity
+  /** Espace est tombé au bon moment : elle en repartira. */
+  retenu = false
+  /** De 0 à 1 : sa propulsion est prête à 1. Et ce qu'il lui reste d'explosions sans cible. */
+  recharge = 1
+  boosts = 0
+  /** Le coup qu'elle donne, de quel côté, où en est son geste, de 0 à 1, et où est celui qu'il vise. Null : aucun. */
+  coup: { readonly geste: Coup; readonly aGauche: boolean; readonly place: number; readonly touche: boolean; readonly lui: Readonly<Record<'x' | 'z', number>> | null } | null = null
+  /** Son coup de grâce. Son geste est dans `coup`. Null : aucun. */
+  scene: SceneAVoir | null = null
+  /** Celui qu'elle finit, ou vient de finir : son rang parmi les mannequins. -1 : personne. */
+  victime = -1
+  /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
+  bond: { readonly place: number; readonly aGauche: boolean } | null = null
+  sonnee: number | null = null
+  /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
+  esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
+  /** Elle se couvre : où en est son pas, de 0 à 1, à quel point elle avance, et le coup qu'elle arrête, de 0 à 1, ou null. Et de quel côté il vient. Null : elle ne se couvre pas. */
+  garde: { readonly pas: number; readonly avance: number; readonly choc: number | null; readonly aGauche: boolean } | null = null
+  /** Elle se bat, ou vient de le faire : à l'arrêt, elle garde les poings levés. */
+  enGarde = false
+
+  override placer(jeu: Jeu, part: number): void {
+    super.placer(jeu, part)
+    const { pouvoirs } = jeu
+    const { charge, vol } = pouvoirs.reglages
+    this.arme = pouvoirs.charge
+    this.derape = pouvoirs.derape
+    this.appuyee = jeu.mouvement === 'charge murale' && pouvoirs.appui > 0 ? 1 - pouvoirs.appui / charge.appui : null
+    const { elan, frappe } = pouvoirs
+    this.vise = elan?.bord ?? (jeu.mouvement === 'rebond' ? null : chercherUnBord(jeu))
+    this.duree = elan && elan.duree
+    this.corrige = elan?.ecart ? { x: -elan.ecart.x, y: -elan.ecart.y, z: -elan.ecart.z, dans: elan.reste - elan.ecart.a } : null
+    this.reste = elan && elan.reste
+    this.relance = elan && elan.relance
+    this.bordTouche = pouvoirs.bordTouche
+    this.frappe = frappe && frappe.duree > 0 ? Math.min(1, 1 - frappe.reste / frappe.duree) : null
+    this.retenu = elan?.pret === true
+    this.recharge = elan ? 1 : pouvoirs.recharge
+    this.boosts = pouvoirs.boosts
+    this.portee = pouvoirs.portee
+    const { combat, bond } = pouvoirs
+    const { jauge: { scene } } = combat
+    this.scene = scene && aVoir(scene)
+    if (scene) this.victime = jeu.adversaires.mannequins.indexOf(scene.lui)
+    if (scene) this.coup = { geste: scene.geste, aGauche: scene.miroir, place: sonMoment(scene.partition, scene.temps < 0 ? -scene.partition.arrive * (scene.temps / -scene.elan) : scene.temps), touche: scene.temps >= 0, lui: scene.lui }
+    else this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
+    this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
+    this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
+    const { garde, esquive } = combat
+    this.esquive = esquive && { ...esquive }
+    this.garde = garde && { pas: garde.pas, avance: Math.min(1, this.vitesse / AVANCE), choc: garde.depuisLeChoc < ENCAISSE ? garde.depuisLeChoc / ENCAISSE : null, aGauche: garde.aGauche }
+    this.enGarde = combat.depuisTouche < EN_GARDE || jeu.adversaires.menace.enCombat(jeu)
+    this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1
+    const sol = this.auSol ? null : jeu.terrain.sol(this.x, this.z, 0.2, this.y + 0.3)
+    const { chute } = jeu.reglages.saut
+    this.retombeDans = sol ? (this.vy + Math.sqrt(this.vy ** 2 + 2 * chute * Math.max(0, this.y - sol.hauteur))) / chute : Infinity
+  }
+}

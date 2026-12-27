@@ -136,6 +136,7 @@ export class Partie {
       hud?.reagir(evenement)
     }
 
+    this.rendu.eclats.eteindre()
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.rue?.avancer(vue, camera.oeil.position, part, dtJeu)

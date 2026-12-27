@@ -84,7 +84,7 @@ export class Gestes {
   protected readonly inclinaison = new THREE.Group()
   private readonly corps = new THREE.Group()
   private readonly parkour: GestesDeParkour
-  private readonly mains: Mains
+  protected readonly mains: Mains
   private readonly regard: { os: THREE.Object3D; part: number }[]
 
   /** Il tient une prise ou touche un mur : le parkour a choisi la pose. */

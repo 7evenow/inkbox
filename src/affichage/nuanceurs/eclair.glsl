@@ -4,6 +4,7 @@ in vec2 vEcran;
 
 uniform vec2 uPixel;       // taille d'un pixel
 uniform vec4 uEclair;      // d'où partent les traits, sa force, et lequel de ses dessins
+uniform vec3 uTeinteEclair;  // la couleur d'un trait sur deux
 
 /** Un trait de pinceau par part de cercle : de 0 à 1, loin du centre et vers le bord de l'image. */
 float rayons(vec2 p, float parts, float vide, float graine) {
@@ -17,7 +18,7 @@ float rayons(vec2 p, float parts, float vide, float graine) {
 
 /** `famille` et `piece` : ce qu'on voit là, comme dans encre.glsl, et à quelle distance, en mètres. `teinte` et `trait` : l'image de tous les jours. */
 vec3 eclair(float famille, float piece, float loin, vec3 teinte, float trait) {
-  const vec3 PAPIER = vec3(.975, .96, .93), NOIR = vec3(.05, .035, .075), VIOLET = vec3(.65, .53, .98);
+  const vec3 PAPIER = vec3(.975, .96, .93), NOIR = vec3(.05, .035, .075);
   float clarte = dot(teinte, vec3(.3, .5, .2));
   // L'étoile du choc reste telle quelle.
   if (famille > 197.5 && famille < 198.5) return piece > 6.5 && piece < 7.5 ? teinte : NOIR;
@@ -25,7 +26,7 @@ vec3 eclair(float famille, float piece, float loin, vec3 teinte, float trait) {
   if (famille > 198.5) return mix(NOIR, PAPIER, clarte > .6 ? 1. - trait : .8 * trait);
   vec2 p = (vEcran - uEclair.xy) * vec2(uPixel.y / uPixel.x, 1.);
   float graine = 3. + 11. * uEclair.w;
-  vec3 fond = mix(PAPIER, VIOLET, .8 * rayons(p, 46., .3, graine + 50.));
+  vec3 fond = mix(PAPIER, uTeinteEclair, .8 * rayons(p, 46., .3, graine + 50.));
   // L'encre qui gicle autour d'eux reste noire.
   fond = mix(fond, NOIR, max(trait * .28, step(clarte, .16) * step(loin, 14.)));
   return mix(fond, NOIR, rayons(p, 90., .42, graine));

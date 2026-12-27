@@ -1,0 +1,378 @@
+import { angleCourt, borner, hasard, melanger, palier } from '../../../commun/maths'
+import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
+import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
+import { composer } from '../../../simulation/mouvements/table'
+import { Pouvoirs } from '../../../simulation/pouvoirs'
+import type { ReglagesDuDeuxieme } from '../reglages'
+import type { Mannequin } from '../../../simulation/adversaires/mannequin'
+import { chercherUnBord } from './bord'
+import { charge, chargeMurale } from './charge'
+import type { Bord } from './bord'
+import { type Bond, bond, chercherQuelquUn } from './combat/bond'
+import { Combat } from './combat/combat'
+import { coup } from './combat/coup'
+import { encaisser } from './combat/encaisser'
+import { esquive } from './combat/esquive'
+import { arreter, garde } from './combat/garde'
+import { finisher } from './combat/scene'
+import type { Detour } from './detour'
+import { type Elan, versUnBord } from './elan'
+import type { GenreDExplosion } from './evenements'
+import type { Jeu } from './jeu'
+import { propulsion } from './propulsion'
+import { arc, rebond } from './rebond'
+import { sautLache, superSaut } from './super-saut'
+import { veutVoler, vol } from './vol'
+
+/** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
+const PATIENCE = 0.2
+/** Pressée un peu avant d'être prête, sa propulsion part dès qu'elle l'est. */
+const PRESQUE_PRETE = 0.2
+
+/** Passer un obstacle en courant ne lui fait pas perdre la force de son saut : elle reprend de l'autre côté. */
+const OBSTACLES = ['franchir', 'saut de chat', 'monter']
+
+/** Tant qu'une explosion la frappe, elle garde cette part de son élan. Celle qui la relance en plein vol ne la retient pas : rien ne l'arrête en l'air. */
+const FRAPPEE = 0.45
+/** Son souffle ne part pas à l'opposé de sa nouvelle route, mais de ce qu'il change : il annule d'abord cette part de sa vitesse d'avant. */
+const ANNULE = 0.8
+
+/** Une main qui la pousse de tant, en m/s, y met toute sa force. */
+const A_FOND = 11
+/** Lancée sans but, elle se dirige d'une main : à partir de cette vitesse en m/s, s'il pousse entre ces deux angles de sa route, de tant à chaque fois, en radians. Autant de fois par explosion, et une tous les tant, en secondes. */
+const [ASSEZ_VITE, DE_COTE, TOURNE, FOIS, TOUS_LES] = [13, [0.5, 2.3], 0.65, 2, 0.24] as const
+const EN_VOL_LIBRE = ['envol', 'chute', 'arc']
+
+/** Le temps entre deux coups de ses paumes est tiré entre ces deux parts de sa moyenne. */
+const SANS_RYTHME = [0.35, 1.65] as const
+
+/** Une explosion la tient un instant avant de la jeter : le temps qui reste, sur combien, et la vitesse qui l'attend. */
+export interface Frappe {
+  reste: number
+  readonly duree: number
+  readonly angle: number
+  readonly vite: number
+  readonly haut: number
+}
+
+/** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
+export class Deuxieme extends Pouvoirs {
+  override readonly mouvements = composer({
+    'saut de chat': [finisher, encaisser, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    hisser: [chargeMurale],
+    'saut chargé': [superSaut, sautLache],
+    chute: [arc, vol],
+    'demi-tour': [charge],
+  })
+  /** Son corps à corps. Et son bond vers quelqu'un : null, elle n'y est pas. */
+  readonly combat = new Combat()
+  bond: Bond | null = null
+  /** Ses touches encore enfoncées. */
+  readonly gardes = { charge: false, contre: false }
+  /** Les explosions sans cible qu'il lui reste. Le sol et chaque prise les rendent. */
+  boosts = 0
+  /** Son vol vers un bord. Null : rien ne l'y emmène. */
+  elan: Elan | null = null
+  /** Temps depuis qu'une explosion l'a posée sur un bord, et lequel. */
+  depuisLeBord = Infinity
+  bordTouche: Bord | null = null
+  /** Une explosion la frappe, et va la jeter. Null : aucune. */
+  frappe: Frappe | null = null
+  /** Temps pendant lequel un appui sur la propulsion compte encore, et celui passé depuis la dernière. */
+  propulsionDemandee = 0
+  depuisPropulsion = Infinity
+  /** Ce que ses mains ont encore pour voler, en secondes à plat. */
+  resteDeVol = 0
+  /** Maj vient d'être pressé, et n'a encore rien fait. */
+  volNeuf = false
+  /** En vol, ses mains la poussent. Faux : elle plane entre deux à-coups. Et le temps avant d'en changer, en secondes. */
+  portee = false
+  tientEncore = 0
+  /** Temps depuis qu'Espace est gardé au sol. Null : il ne l'est pas. */
+  private ramassee: number | null = null
+  /** Le temps avant que ses deux mains claquent plus fort, en charge ou en vol, en secondes. */
+  avantUnCoup = 0
+  private readonly tirage = hasard(29)
+  /** Combien de fois une main peut encore la tourner, avant la prochaine grande explosion, et le temps avant de pouvoir. */
+  private mains = 0
+  private reposDesMains = 0
+  /** De quel côté sa dernière explosion l'a poussée un peu trop : 1 sa gauche, -1 sa droite. */
+  cote = 1
+  /** En charge, elle repart dans l'autre sens : elle glisse encore, et ses mains la freinent. */
+  derape = false
+  /** Le temps que son pied reste posé sur le mur, avant qu'elle reparte vers le haut. */
+  appui = 0
+  /** Sa route autour d'un store ou d'une corniche. Null : rien ne la gêne. */
+  detour: Detour | null = null
+  /** Temps passé sur un mur, en charge, sans rien demander. */
+  sansDirection = 0
+
+  constructor(readonly reglages: ReglagesDuDeuxieme) {
+    super()
+  }
+
+  /** Espace est gardé au sol, ou vient d'être lâché. */
+  get seCharge(): boolean {
+    return this.ramassee !== null
+  }
+
+  /** De 0 à 1 : la force de son super saut. */
+  get charge(): number {
+    return this.ramassee === null ? 0 : palier(0, this.reglages.superSaut.temps, this.ramassee)
+  }
+
+  neRienCharger(): void {
+    this.ramassee = null
+  }
+
+  /** Ses paumes crépitent sans arrêt, et parfois claquent plus fort : tous les `autour` à peu près, en secondes, mais sans rythme. Renvoie la force de ce coup, ou null. */
+  claquer(autour: number, dt: number): number | null {
+    this.avantUnCoup -= dt
+    if (this.avantUnCoup > 0) return null
+    this.avantUnCoup = autour * this.varier(...SANS_RYTHME)
+    return this.varier(0.5, 1)
+  }
+
+  /** Entre ces deux valeurs, jamais deux fois la même. */
+  varier(min: number, max: number): number {
+    return melanger(min, max, this.tirage())
+  }
+
+  // Ses touches.
+
+  override presser(jeu: Jeu, action: string): boolean {
+    switch (action) {
+      case 'propulsion':
+        this.demander(jeu)
+        return true
+      case 'poings':
+      case 'pieds':
+        this.combat.demander(action)
+        return true
+      // Pile quand un coup arrive, elle le contre. Sinon, elle se couvre, tant que la touche est gardée.
+      case 'contre':
+        this.combat.demanderLaGarde(jeu)
+        return true
+      case 'finisher':
+        if (!this.combat.jauge.commencer(jeu)) return false
+        jeu.lancer(finisher.nom)
+        return true
+      // Au sol, seul la garder compte.
+      case 'charge':
+        this.volNeuf = true
+        return true
+      case 'saut':
+        return this.seRamasser(jeu)
+    }
+    return false
+  }
+
+  override garder(action: string, oui: boolean): void {
+    if (action === 'poings' || action === 'pieds') return this.combat.garder(action, oui)
+    if (action === 'contre') this.gardes.contre = oui
+    if (action !== 'charge') return
+    this.gardes.charge = oui
+    if (!oui) this.volNeuf = false
+  }
+
+  /** Au sol, Espace la fait se ramasser, et c'est en le lâchant qu'elle saute. Devant un obstacle, elle plonge par-dessus tout de suite, comme tout le monde. */
+  private seRamasser(jeu: Jeu): boolean {
+    const { corps, tempsDepuisLeBord, reglages } = jeu
+    const auBord = !corps.auSol && tempsDepuisLeBord <= reglages.saut.tolApres
+    // Elle vient de toucher le bord : c'est un rebond.
+    if (this.depuisLeBord < this.reglages.propulsion.enRetard) return false
+    if (this.reglages.superSaut.temps <= 0 || jeu.tient || (!corps.auSol && !auBord) || tracerLePlongeon(jeu)) return false
+    this.ramassee = 0
+    jeu.appuiNeuf = true
+    return true
+  }
+
+  /** Elle part vers le bord qu'il regarde. Sans bord, il lui faut encore une explosion d'avance. */
+  private demander(jeu: Jeu): void {
+    this.propulsionDemandee = PATIENCE
+    const reste = (1 - this.recharge) * this.reglages.propulsion.attente
+    if (reste > PRESQUE_PRETE || (this.boosts < 1 && chercherUnBord(jeu) === null && chercherQuelquUn(jeu) === null)) jeu.signaler({ nom: 'rien à exploser' })
+    else this.propulsionDemandee += reste
+  }
+
+  /** De 0 à 1 : elle se remet de la précédente. */
+  get recharge(): number {
+    const { attente } = this.reglages.propulsion
+    return attente > 0 ? Math.min(1, this.depuisPropulsion / attente) : 1
+  }
+
+  /** Avant de partir, elle avancera encore de ce temps-là à sa vitesse d'avant, en secondes. */
+  get retenue(): number {
+    return this.reglages.propulsion.frappe * FRAPPEE
+  }
+
+  /** Il l'a demandé, elle est prête, et rien ne la gêne. */
+  peutExploser({ corps, terrain }: Jeu): boolean {
+    if (this.propulsionDemandee <= 0 || this.recharge < 1 || !corps.peutSeRelever(terrain)) return false
+    // Au milieu d'un obstacle qu'elle franchit, elle attend d'en être sortie.
+    return !terrain.mur(corps.x, corps.z, RAYON * 0.8, corps.y + MARCHE_EN_LAIR, corps.y + corps.debout)
+  }
+
+  /** Une grande explosion la frappe. Elle l'encaisse, puis part dans cette direction, à ces vitesses vers l'avant et vers le haut : voir `subir`. */
+  exploser(jeu: Jeu, angle: number, vite: number, haut: number, genre: GenreDExplosion = 'propulsion'): void {
+    const { corps } = jeu
+    const tour = corps.vitesse > 2 ? angleCourt(angle - corps.direction) : 0
+    this.propulsionDemandee = 0
+    this.depuisPropulsion = 0
+    this.neRienCharger()
+    // Un autre mur lui sert à nouveau, comme si elle avait touché le sol.
+    jeu.murCouru = jeu.murGrimpe = null
+    jeu.verrou = 0
+    corps.quitterLeSol()
+    corps.cap = angle
+    const [dx, dy, dz] = [Math.sin(angle) * vite - corps.vx * ANNULE, haut - corps.vy * ANNULE, Math.cos(angle) * vite - corps.vz * ANNULE]
+    const force = Math.hypot(dx, dy, dz) || 1
+    const duree = genre === 'relance' ? 0 : this.reglages.propulsion.frappe
+    if (duree > 0) {
+      corps.filer(corps.direction, corps.vitesse * FRAPPEE)
+      corps.vy = 0
+    }
+    this.mains = FOIS
+    this.reposDesMains = TOUS_LES
+    this.frappe = { reste: duree, duree, angle, vite, haut }
+    jeu.signaler({ nom: 'explosion', genre, dx: dx / force, dy: dy / force, dz: dz / force, force: 1, tour })
+  }
+
+  /** En plein vol, une seule main la pousse : sa vitesse change d'un coup, sans que rien ne l'arrête. */
+  pousserDUneMain(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }): void {
+    const { corps } = jeu
+    const [dx, dy, dz] = [x - corps.vx, y - corps.vy, z - corps.vz]
+    const force = Math.hypot(dx, dy, dz)
+    if (force < 0.5) return
+    const tour = angleCourt(Math.atan2(x, z) - corps.direction)
+    corps.filer(Math.atan2(x, z), Math.hypot(x, z))
+    corps.vy = y
+    jeu.signaler({ nom: 'explosion', genre: 'main', dx: dx / force, dy: dy / force, dz: dz / force, force: Math.min(1, force / A_FOND), tour })
+  }
+
+  /** Lancée sans but, il pousse ailleurs : une main la tourne vers là. */
+  private devier(jeu: Jeu, dt: number): void {
+    const { corps, ordres: { x, z, force } } = jeu
+    this.reposDesMains -= dt
+    if (this.mains < 1 || this.reposDesMains > 0 || force < 0.5 || !EN_VOL_LIBRE.includes(jeu.mouvement) || this.frappe || corps.vitesse < ASSEZ_VITE) return
+    const tour = angleCourt(Math.atan2(x, z) - corps.direction)
+    if (Math.abs(tour) < DE_COTE[0] || Math.abs(tour) > DE_COTE[1]) return
+    this.mains--
+    this.reposDesMains = TOUS_LES
+    const angle = corps.direction + borner(tour, -TOURNE, TOURNE)
+    this.pousserDUneMain(jeu, { x: Math.sin(angle) * corps.vitesse, y: corps.vy, z: Math.cos(angle) * corps.vitesse })
+  }
+
+  /** Vrai tant que l'explosion la tient. Puis elle la jette. */
+  subir({ corps }: Jeu, dt: number): boolean {
+    const { frappe } = this
+    if (!frappe) return false
+    frappe.reste -= dt
+    if (frappe.reste > 0) return true
+    this.frappe = null
+    corps.filer(frappe.angle, frappe.vite)
+    corps.vy = frappe.haut
+    return false
+  }
+
+  // Ce qui lui arrive.
+
+  override revenir(): void {
+    this.combat.jauge.revenir()
+  }
+
+  override aAcheve(jeu: Jeu): void {
+    this.combat.jauge.gagner(jeu, 'acheve')
+  }
+
+  override poser(): void {
+    this.boosts = this.reglages.propulsion.nombre
+    this.elan = this.frappe = this.bordTouche = null
+    this.resteDeVol = this.reglages.vol.duree
+    this.propulsionDemandee = 0
+    this.depuisPropulsion = this.depuisLeBord = Infinity
+    this.sansDirection = this.appui = this.avantUnCoup = 0
+    this.derape = this.volNeuf = this.portee = false
+    this.detour = null
+    this.mains = 0
+    this.bond = null
+    this.combat.oublier()
+    this.neRienCharger()
+  }
+
+  override avancer(jeu: Jeu, dt: number): void {
+    const { corps, ordres, reglages: { saut } } = jeu
+    this.propulsionDemandee -= dt
+    this.depuisPropulsion += dt
+    this.depuisLeBord += dt
+    this.combat.avancer(dt)
+    this.devier(jeu, dt)
+    if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
+    if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
+    else if (ordres.sautGarde) this.ramassee += dt
+  }
+
+  override toucherLeSol(jeu: Jeu): void {
+    this.volNeuf = false
+    this.resteDeVol = this.reglages.vol.duree
+    this.boosts = this.reglages.propulsion.nombre
+    // Pressé juste avant de toucher le sol : elle se ramasse en l'atteignant.
+    if (jeu.sautDemande > 0 && this.reglages.superSaut.temps > 0 && !jeu.tient) {
+      jeu.sautDemande = 0
+      this.ramassee = 0
+    }
+  }
+
+  /** Une prise lui rend ses explosions sans cible, et tout son vol. */
+  override rendreLesSauts({ corps }: Jeu): void {
+    if (corps.auSol) return
+    this.boosts = this.reglages.propulsion.nombre
+    this.resteDeVol = this.reglages.vol.duree
+  }
+
+  /** En charge, son élan l'emporte au-dessus des bords. */
+  override passeLesBords(jeu: Jeu): boolean {
+    return this.gardes.charge && !jeu.lache
+  }
+
+  override suiteDuSaut(jeu: Jeu): string | null {
+    return veutVoler(jeu) ? vol.nom : null
+  }
+
+  // Face aux adversaires.
+
+  override get seBat(): boolean {
+    return true
+  }
+
+  override get cible(): Mannequin | null {
+    return this.combat.jauge.scene?.lui ?? this.combat.frappe?.cible ?? this.bond?.cible ?? null
+  }
+
+  override get enScene(): boolean {
+    return this.combat.jauge.enScene
+  }
+
+  override get parfaite(): number {
+    return this.reglages.combat.parfaite
+  }
+
+  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
+  override intouchable(): boolean {
+    const { frappe } = this.combat
+    return frappe?.coup.contre !== undefined && !frappe.touche
+  }
+
+  override pare(jeu: Jeu, dx: number, dz: number): boolean {
+    if (jeu.mouvement !== garde.nom) return false
+    arreter(jeu, dx, dz)
+    return true
+  }
+
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
+    const { corps } = jeu
+    corps.cap = Math.atan2(-dx, -dz)
+    jeu.lancer(encaisser.nom)
+    corps.filer(corps.direction, corps.vitesse * force)
+  }
+}

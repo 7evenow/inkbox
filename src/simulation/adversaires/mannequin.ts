@@ -276,6 +276,12 @@ export class Mannequin {
     return this.etat === 'attaque' && this.depuis < this.prepare ? this.prepare - this.depuis : Infinity
   }
 
+  /** Il se prépare à frapper : là où il sera quand son coup portera. */
+  get arrivee(): { x: number; z: number } {
+    const elan = Math.min(ELAN, this.avantLeCoup)
+    return { x: this.x + this.elanX * elan, z: this.z + this.elanZ * elan }
+  }
+
   /** Il se prépare à frapper, pendant ce temps. */
   attaquer(prepare: number): void {
     this.allure = null
@@ -283,6 +289,14 @@ export class Mannequin {
     this.attaque++
     this.trompe = this.perdu = false
     this.passer('attaque')
+  }
+
+  /** Un coup qui en prépare un autre : il chancelle, ou part sur ses talons, mais ça ne l'achève pas. */
+  bousculer(reaction: Reaction, miroir: boolean, pousse: number, dx: number, dz: number, arret: number): void {
+    this.arret = this.solide ? Math.min(arret, 0.03) : arret
+    if (this.solide) return
+    Object.assign(this, { reaction, miroir, vx: dx * pousse, vz: dz * pousse, cap: Math.atan2(-dx, -dz), depuisTour: Infinity })
+    this.passer('encaisse')
   }
 
   /** Un coup part vers lui : il lève sa garde. */

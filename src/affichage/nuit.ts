@@ -3,6 +3,8 @@ import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Lampe } from '../ville/elements'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
+import { DEFINES_DES_ECLATS } from './eclats'
+import ECLATS from './nuanceurs/eclats.glsl?raw'
 import HALOS from './nuanceurs/halos.frag.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
 import LAMPES from './nuanceurs/lampes.glsl?raw'
@@ -127,7 +129,7 @@ export class Nuit {
     }
     this.eclairage = materiau(
       PLEIN_ECRAN,
-      [HASARD, LAMPES, NUIT],
+      [HASARD, LAMPES, ECLATS, NUIT],
       {
         ...image,
         ...this.partages,
@@ -142,7 +144,7 @@ export class Nuit {
       },
       A_PLAT,
     )
-    Object.assign(this.eclairage.defines, this.defines)
+    Object.assign(this.eclairage.defines, this.defines, DEFINES_DES_ECLATS)
     const { uProfondeur, uPlans, uVersMonde } = image as Record<'uProfondeur' | 'uPlans' | 'uVersMonde', THREE.IUniform>
     this.halo = materiau(PLEIN_ECRAN, [HASARD, LAMPES, HALOS], { ...this.partages, uProfondeur, uPlans, uVersMonde }, A_PLAT)
     this.reflet = materiau(PLEIN_ECRAN, [HASARD, LAMPES, REFLETS], { ...image, ...this.partages, uCouleur: { value: this.eclairee.texture } }, A_PLAT)

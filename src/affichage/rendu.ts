@@ -3,6 +3,7 @@ import { enRadians } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Peinture, Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
+import { DEFINES_DES_ECLATS, Eclats } from './eclats'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
 import { morceauDe, Morceaux } from './morceaux'
@@ -12,6 +13,7 @@ import DECOR_ENCRE from './nuanceurs/decor-encre.frag.glsl?raw'
 import DECOR from './nuanceurs/decor.frag.glsl?raw'
 import DECOR_SOMMETS from './nuanceurs/decor.vert.glsl?raw'
 import ECLAIR from './nuanceurs/eclair.glsl?raw'
+import ECLATS from './nuanceurs/eclats.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import GRILLAGE from './nuanceurs/grillage.frag.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
@@ -41,13 +43,15 @@ const [SEUL, ENTOURE] = [2.6, 15]
 /** Une fois commencée, la brume cache toute la rue sur cette hauteur. En mètres. */
 const EPAISSEUR_DE_LA_BRUME = 32
 
-/** Un grand coup : l'image claque en noir et blanc. Sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. */
+/** Un grand coup : l'image claque en noir et blanc. Sa force, de 0 à 1, lequel de ses dessins, et d'où partent ses traits, de 0 à 1 depuis le coin en bas à gauche. `teinte` : la couleur d'un trait sur deux. Sans rien, violette. */
 export interface Eclair {
   force: number
   dessin: number
   x: number
   y: number
+  readonly teinte?: readonly [number, number, number]
 }
+const VIOLETTE = [0.65, 0.53, 0.98] as const
 export const sansEclair = (): Eclair => ({ force: 0, dessin: 0, x: 0.5, y: 0.5 })
 
 /** Celui que l'image suit. */
@@ -106,6 +110,8 @@ export class Rendu {
   private readonly traitDeNuit: THREE.ShaderMaterial | null
   private readonly feuilleDuTrait: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
   private tempsVu = 0
+  /** Les lumières brèves des effets, à l'instant de l'image. */
+  readonly eclats = new Eclats()
 
   constructor(
     toile: HTMLCanvasElement,
@@ -151,7 +157,7 @@ export class Rendu {
     const pixel = { uPixel: { value: this.pixel } }
     this.trait = materiau(
       PLEIN_ECRAN,
-      [HASARD, ECLAIR, COMPOSITION],
+      [HASARD, ECLAIR, ECLATS, COMPOSITION],
       {
         ...pixel,
         ...air,
@@ -167,11 +173,14 @@ export class Rendu {
         uBrume: { value: new THREE.Vector2(ville.brume, ville.brume - EPAISSEUR_DE_LA_BRUME) },
         uHauteur: { value: 0 },
         uEclair: { value: new THREE.Vector4() },
+        uTeinteEclair: { value: new THREE.Vector3() },
+        ...this.eclats.uniformes,
       },
       A_PLAT,
     )
+    Object.assign(this.trait.defines, DEFINES_DES_ECLATS)
     const { uEncre, uProfondeur, uPlans, uVersMonde } = this.trait.uniforms as Record<'uEncre' | 'uProfondeur' | 'uPlans' | 'uVersMonde', THREE.IUniform>
-    this.nuit = ville.lampes?.length ? new Nuit(ville.lampes, { uCouleur: { value: this.couleur.texture }, uEncre, uProfondeur, uPlans, uVersMonde }) : null
+    this.nuit = ville.lampes?.length ? new Nuit(ville.lampes, { uCouleur: { value: this.couleur.texture }, uEncre, uProfondeur, uPlans, uVersMonde, ...this.eclats.uniformes }) : null
     this.traitDeNuit = this.nuit && materiau(
       PLEIN_ECRAN,
       [HASARD, LAMPES, ECLAIR, COMPOSITION.replace('//MOUILLE', MOUILLE)],
@@ -209,8 +218,8 @@ export class Rendu {
 
   /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
   ouvrir(): Loge {
-    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor } = this
-    return new Loge({ image, encre, ombre, lumiere, decor, rendre: (materiau) => this.rendre(materiau) })
+    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor, eclats } = this
+    return new Loge({ image, encre, ombre, lumiere, decor, eclats, rendre: (materiau) => this.rendre(materiau) })
   }
 
   /**
@@ -271,6 +280,7 @@ export class Rendu {
     this.ciel.uniforms.uTemps!.value = temps
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
     trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
+    trait.uTeinteEclair!.value.set(...(eclair.teinte ?? VIOLETTE))
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 
@@ -278,7 +288,7 @@ export class Rendu {
     this.ambiance.avancer(place, reglages, duree)
     this.tempsVu = temps
     const nuit = this.nuit ? this.ambiance.nuit : 0
-    OEIL.setFromMatrixPosition(oeil.matrixWorld)
+    this.eclats.placer(OEIL.setFromMatrixPosition(oeil.matrixWorld))
     this.morceaux.suivre(OEIL.x, OEIL.z)
     lumiere.uNuit!.value = nuit
 

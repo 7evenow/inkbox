@@ -1,0 +1,229 @@
+/* Tout est dans ce bloc : rien de son HUD ne peut toucher au reste de la page, ni à celui d'un autre perso. */
+.perso-deuxieme {
+  --eclat: polygon(50% 0, 61% 27%, 85% 15%, 73% 39%, 100% 50%, 73% 61%, 85% 85%, 61% 73%, 50% 100%, 39% 73%, 15% 85%, 27% 61%, 0 50%, 27% 39%, 15% 15%, 39% 27%);
+  --feu: #ff8a1c;
+
+  #en-l-air,
+  #viser {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    transition: opacity 0.12s;
+    pointer-events: none;
+  }
+
+  #en-l-air.visible,
+  #viser.visible {
+    opacity: 1;
+  }
+
+  /* Un petit éclat : noir autour, sa couleur dedans. */
+  #viser > i,
+  #avance > i {
+    display: block;
+    background: var(--encre);
+    clip-path: var(--eclat);
+  }
+
+  #viser > i::after,
+  #avance > i::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--feu);
+    clip-path: var(--eclat);
+    transform: scale(0.68);
+  }
+
+  /* À côté d'elle : ce qu'il lui reste de vol, et au-dessus, son explosion sans cible. Vide, elle a servi. */
+  #en-l-air > i {
+    display: block;
+    width: 8px;
+    height: 58px;
+    margin-top: -29px;
+    border: 2.5px solid var(--encre);
+    border-radius: 6px;
+    outline: 2.5px solid var(--papier);
+    background: linear-gradient(to top, #ff7a14 calc(var(--reste) * 100%), rgb(20 17 26 / 0.55) 0);
+  }
+
+  #avance {
+    position: absolute;
+    bottom: 36px;
+    left: 6.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    translate: -50% 0;
+  }
+
+  #avance > i {
+    width: 26px;
+    height: 26px;
+  }
+
+  #avance > i:not(.pret)::after {
+    background: rgb(255 255 255 / 0.35);
+  }
+
+  /* La marque. Tant qu'elle n'est pas prête, l'éclat se remplit depuis le bas. */
+  #viser > i {
+    position: absolute;
+    inset: -17px;
+  }
+
+  #viser > i::after {
+    background: linear-gradient(to top, var(--feu) calc(var(--plein) * 100%), var(--papier) 0);
+  }
+
+  #viser > b {
+    position: absolute;
+    box-sizing: border-box;
+    border: 5px solid var(--feu);
+    border-radius: 50%;
+    outline: 2px solid var(--encre);
+    visibility: hidden;
+  }
+
+  #viser.file > b {
+    visibility: inherit;
+  }
+
+  #viser.maintenant > i::after {
+    background: #fff3c4;
+  }
+
+  #viser.maintenant > b {
+    border-color: var(--jaune);
+  }
+
+  #viser.retenu > b {
+    background: rgb(255 207 58 / 0.55);
+  }
+  /* Sa mèche, sous la barre de vie : ce qui a brûlé, la flamme, puis l'étoile qui l'attend au bout. Elle s'allume, et dit quoi presser. */
+  #meche {
+    --part: 0;
+
+    position: absolute;
+    top: calc(max(20px, env(safe-area-inset-top)) + 26px);
+    left: calc(var(--bord) + 6px);
+    display: flex;
+    align-items: center;
+    font: 17px/1 var(--titre);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+  }
+
+  #meche.visible {
+    opacity: 1;
+  }
+
+  /* Une corde tressée. */
+  #meche b {
+    position: relative;
+    width: 174px;
+    height: 14px;
+    border: 3px solid var(--encre);
+    border-radius: 7px 0 0 7px;
+    background: repeating-linear-gradient(-58deg, var(--papier) 0 5px, #8d8796 5px 8px);
+    box-shadow: 0 0 0 3px var(--papier);
+  }
+
+  #meche b > i {
+    display: block;
+    width: calc(var(--part) * 100%);
+    height: 100%;
+    border-radius: 4px 0 0 4px;
+    background: linear-gradient(to right, #ff6a0c, var(--feu) 60%, var(--jaune));
+    transition: width 0.14s ease-out;
+  }
+
+  /* La flamme court le long de la corde. */
+  #meche b > em {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--part) * 100%);
+    width: 30px;
+    height: 30px;
+    margin: -15px;
+    background: var(--encre);
+    clip-path: var(--eclat);
+    transition: left 0.14s ease-out;
+    animation: deuxieme-meche 0.3s steps(1) infinite;
+  }
+
+  #meche b > em::after,
+  #meche u::after {
+    content: '';
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--jaune);
+    clip-path: var(--eclat);
+    transform: scale(0.66);
+  }
+
+  #meche u {
+    z-index: 1;
+    width: 46px;
+    height: 46px;
+    margin-left: -11px;
+    background: var(--encre);
+    clip-path: var(--eclat);
+  }
+
+  #meche u::after {
+    background: var(--papier);
+    transform: scale(0.7);
+  }
+
+  #meche.au-bout b > em {
+    display: none;
+  }
+
+  #meche.au-bout u {
+    animation: deuxieme-meche 0.36s steps(1) infinite;
+  }
+
+  #meche.au-bout u::after {
+    background: radial-gradient(circle, #fff6d6 0 18%, var(--jaune) 19% 36%, var(--feu) 37%);
+  }
+
+  #meche span {
+    visibility: hidden;
+    margin-left: 8px;
+    padding: 5px 9px;
+    border: 3px solid var(--encre);
+    background: var(--feu);
+  }
+
+  #meche .boutons,
+  .a-la-manette & #meche .touche {
+    display: none;
+  }
+
+  .a-la-manette & #meche .boutons {
+    display: block;
+  }
+
+  #meche.au-bout span {
+    visibility: inherit;
+  }
+}
+
+@keyframes deuxieme-meche {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  33% {
+    transform: rotate(24deg) scale(1.16);
+  }
+
+  66% {
+    transform: rotate(-16deg) scale(0.94);
+  }
+}
