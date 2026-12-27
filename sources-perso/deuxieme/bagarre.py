@@ -223,7 +223,7 @@ def finit(devant=0, bas=0, vire=0, d=None, **r):
 
 # En l'air, la même chose, sans sol sous ses pieds : ramassée, un genou haut, l'autre jambe repliée derrière elle.
 LIBRES = dict(caleG=0, caleD=0)
-EN_VOL = P((-14, 40, -30), 34, -8, -74, menton=4, bosse=12, g="garde", d="loin",
+EN_VOL = P((-14, 40, -30), 34, -8, -74, menton=4, bosse=12, g="garde", d=(-212, -115, 600), cd=(-216, -225, 680),
            cuisseG=[-98, 10, 0], genouG=106, piedG=[22], cuisseD=[10, 12, 0], genouD=92, piedD=[52], **LIBRES)
 
 
