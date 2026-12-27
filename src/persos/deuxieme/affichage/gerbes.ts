@@ -51,7 +51,7 @@ const LOSANGES: Couche = { nombre: 7, ouvre: [0.3, 1.5], loin: [1.2, 2.6], branc
 const TRAITS: Couche = { nombre: 5, ouvre: [0.2, 1.6], loin: [0.5, 1.8], branche: [0.9, 1.9], dure: [0.16, 0.3], retard: [0.02, 0.1], large: [0.03, 0.05], creux: [0.6, 0.7], penche: [-0.1, 0.1] }
 
 /** Celle qui la jette. */
-export const GRANDE: Gerbe = { boule: 0.95, anneaux: [2.2, 1.3], couches: [COEUR, DE_TRAVERS, JETEES, POUSSIERE, LOSANGES, TRAITS] }
+export const GRANDE: Gerbe = { boule: 0.8, anneaux: [2.2, 1.3], couches: [COEUR, DE_TRAVERS, JETEES, POUSSIERE, LOSANGES, TRAITS] }
 
 /** Au ras d'un sol ou d'un mur : tout file le long de lui, de tous les côtés. */
 export const AU_RAS: Gerbe = {
@@ -158,6 +158,8 @@ export const ESSAI = { chaleur: false, rythme: false, forme: false, air: false, 
 const AMORCE = 0.08
 /** Seulement pour les gros coups, à partir de cette taille : sur des petits qui se suivent, on ne verrait que l'amorce clignoter. */
 const GROS = 1.05
+/** La flamme ne grossit pas au-delà, en mètres : elle montre le coup sans cacher ce qui se passe. */
+const PAS_PLUS = 1.25
 
 /** Un anneau d'air tordu qui s'ouvre. `age` : négatif tant qu'il n'est pas parti. */
 export interface Souffle {
@@ -203,7 +205,7 @@ export class Gerbes {
     const amorce = ESSAI.rythme && boule && taille >= GROS ? AMORCE : 0
     if (amorce) this.etoiles.amorcer(ou, boule! * taille, AMORCE, suivi)
     // D'abord elle : les étoiles claquent par-dessus.
-    if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, boule * taille, 0.17, { retard: amorce, ...suivi })
+    if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, Math.min(PAS_PLUS, boule * taille), 0.24, { retard: amorce, ...suivi })
     if (ESSAI.air && boule && taille > 0.6) this.ondes.push({ ou: ou.clone(), rayon: boule * taille * 3.2, age: -amorce })
     anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: amorce + i * 0.05, ...suivi }))
     this.orienter(souffle)
@@ -221,19 +223,21 @@ export class Gerbes {
       for (let i = 0; i < nombre; i++) {
         this.ecarter(souffle, this.entre(ouvre) * serre, debut + ((i + this.entre([-0.3, 0.3])) / nombre) * TOUR)
         const allure = { penche: this.entre(penche), large: this.entre(large), creux: this.entre(creux) }
-        this.etoiles.naitre(ou, VERS.multiplyScalar(this.entre(loin) * pousse * taille), this.entre(branche) * taille, this.entre(dure), allure, { retard: amorce + this.entre(retard), ...suivi })
+        this.etoiles.naitre(ou, VERS.multiplyScalar(this.entre(loin) * pousse * taille), this.entre(branche) * taille * (ESSAI.chaleur && boule && nombre === 1 ? 0.55 : 1), this.entre(dure), allure, { retard: amorce + this.entre(retard), ...suivi })
       }
     }
     if (ESSAI.braises && boule) this.retomber(ou, souffle, boule * taille, amorce, suivi)
   }
 
-  /** La fin : des escarbilles filent, traînent derrière elles, et retombent. Quelques grosses d'abord, les petites durent. */
+  /** La fin : des traits effilés filent tout autour, et la masse se défait en lambeaux courbes. */
   private retomber(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, amorce: number, suivi: { elan?: THREE.Vector3 }): void {
-    for (let i = 0; i < 18; i++) {
-      const grosse = i < 5
-      this.ecarter(souffle, this.entre([0.2, 2]), ((i + this.tirage()) / 18) * TOUR)
-      VERS.multiplyScalar(this.entre(grosse ? [4, 7] : [1.5, 4.5]) * (0.5 + 0.5 * rayon)).y += this.entre([1, 3])
-      this.etoiles.braise(ou, VERS, this.entre(grosse ? [0.09, 0.13] : [0.04, 0.07]), this.entre(grosse ? [0.3, 0.5] : [0.55, 1.1]), { retard: amorce + 0.04, ...suivi })
+    for (let i = 0; i < 14; i++) {
+      this.ecarter(souffle, this.entre([0.3, 2.2]), ((i + this.tirage()) / 14) * TOUR)
+      this.etoiles.trait(ou, VERS.multiplyScalar(this.entre([1.6, 3.4]) * rayon), rayon * this.entre([0.025, 0.06]), this.entre([0.16, 0.34]), { retard: amorce + this.entre([0, 0.05]), ...suivi })
+    }
+    for (let i = 0; i < 4; i++) {
+      this.ecarter(souffle, this.entre([0.5, 1.9]), ((i + this.tirage()) / 4) * TOUR)
+      this.etoiles.dechirer(ou, VERS.multiplyScalar(this.entre([1.6, 2.5]) * rayon), rayon * this.entre([0.2, 0.34]), this.entre([0.24, 0.4]), { retard: amorce + 0.1, ...suivi })
     }
   }
 

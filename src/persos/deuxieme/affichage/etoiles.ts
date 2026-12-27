@@ -69,9 +69,14 @@ export class Etoiles {
     this.ecrire(ou, NUL, rayon, duree, [0, 0, 0, 4], suite)
   }
 
-  /** Une braise : elle part à cette vitesse, en m/s, retombe et s'éteint. */
-  braise(ou: THREE.Vector3, vitesse: THREE.Vector3, taille: number, duree: number, suite?: Suite): void {
-    this.ecrire(ou, vitesse, taille, duree, [0, 0, 0, 5], suite)
+  /** Un trait effilé file jusque là, au bout de `jet`. */
+  trait(ou: THREE.Vector3, jet: THREE.Vector3, large: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, jet, large, duree, [0, 0, 0, 5], suite)
+  }
+
+  /** Un lambeau courbe de la flamme, qui s'en va. */
+  dechirer(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, suite?: Suite): void {
+    this.ecrire(ou, jet, taille, duree, [0, 0, 0, 6], suite)
   }
 
   private ecrire(ou: THREE.Vector3, jet: THREE.Vector3, taille: number, duree: number, allure: readonly number[], { retard = 0, elan = NUL }: Suite = {}): void {

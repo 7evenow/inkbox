@@ -7,15 +7,55 @@ flat in float vEpais;
 
 out vec4 couleur;
 
+/** D'une flamme, à quelle distance on est de chacune de ses couches, du bord (0) au coeur (4). Moins de 1 : dedans. */
+float couches[5];
+
+float tire(float n) { return fract(sin(n * 12.9898 + vAge.y * 78.233) * 43758.5453); }
+
+/** Des masses bosselées, serrées, d'où partent des langues effilées. Chaque couche est la même en plus petit, ramassée vers le coeur. */
+void flamme(vec2 p, float part) {
+  // Orientée : longue devant, courte derrière.
+  float sens = dot(p / max(length(p), 1e-4), vAllure.xy);
+  p /= 1. + .8 * max(sens, 0.) * max(sens, 0.) - .3 * max(-sens, 0.);
+  for (int k = 0; k < 5; k++) couches[k] = 9.;
+  for (int i = 0; i < 7; i++) {
+    float n = float(i), a = n * 1.047 + tire(n) * .9;
+    vec2 c = i == 6 ? vec2(0.) : vec2(cos(a), sin(a)) * (.45 + .22 * tire(n + 7.)) * (.8 + .25 * part);
+    float r = i == 6 ? .66 : .32 + .2 * tire(n + 13.);
+    for (int k = 0; k < 5; k++) {
+      float f = float(k);
+      // Le coeur se referme en vieillissant.
+      float rayon = r * (1. - .19 * f) * (k > 2 ? 1. - .7 * part : 1.);
+      // Chaque bosse garde son propre coeur, un peu de travers : la masse reste faite de bouillons.
+      vec2 travers = vec2(tire(n + 51.) - .5, tire(n + 61.)) * .075 * f;
+      // Un bord jamais tout à fait rond.
+      float ride = 1. + .07 * sin(atan(p.y - c.y, p.x - c.x) * 6. + n * 2.7 + f);
+      couches[k] = min(couches[k], length(p - c * (1. - .03 * f) - travers) / max(rayon * ride, .02));
+    }
+  }
+  float angle = atan(p.y, p.x), loin = length(p);
+  for (int i = 0; i < 9; i++) {
+    float n = float(i), a = n * .698 + tire(n + 21.) * .6;
+    float ecart = abs(mod(angle - a + 3.14159, 6.28318) - 3.14159);
+    float pointe = max(1. - ecart / (.13 + .12 * tire(n + 31.)), 0.);
+    float bout = .35 + (.55 + .85 * tire(n + 41.)) * pointe * sqrt(pointe);
+    for (int k = 0; k < 3; k++) if (pointe > 0.) couches[k] = min(couches[k], loin / (bout * (1. - .2 * float(k))));
+  }
+}
+
 /** 0 au coeur, 1 à son bord, plus au-delà. */
 float bord() {
   float part = vAge.x;
+  if (vAllure.w > 5.5) {
+    // Un lambeau en croissant, le creux tourné vers d'où il vient.
+    vec2 d = vAllure.xy, p = vec2(dot(vLa, d), dot(vLa, vec2(-d.y, d.x)));
+    float large = .26 * (1. - p.y * p.y * 2.6) * (1. - .7 * part);
+    return large < .015 ? 9. : abs(length(p + vec2(.75, 0.)) - .95) / large;
+  }
   if (vAllure.w > 4.5) {
-    // Une tête ronde devant, une traîne qui s'effile en ondulant derrière.
-    float x = vLa.x, large = smoothstep(-1., .65, x);
-    float y = vLa.y + .3 * sin(x * 5. + vAge.y * 40. + part * 30.) * max(.6 - x, 0.);
-    if (x < -1.) return 9.;
-    return length(vec2(max(x - .6, 0.) / .4, y / max(large * large * .85 + large * .15, .02)));
+    // Un trait effilé aux deux bouts, qui file.
+    float large = 1. - vLa.x * vLa.x;
+    return large < .02 ? 9. : abs(vLa.y) / (large * sqrt(large));
   }
   if (vAllure.w > 3.5) {
     // Ni point ni disque : une étoile fine se referme, puis l'éclair part en pointes.
@@ -26,17 +66,11 @@ float bord() {
     return length(vLa) / (.45 + .85 * pow(1. - abs(sin(atan(vLa.y, vLa.x) * 4. + vAge.y * 90.)), 3.));
   }
   if (vAllure.w > 2.5) {
-    // Des langues courtes et inégales tout autour, puis le milieu se vide : il n'en reste qu'une couronne déchirée.
-    float angle = atan(vLa.y, vLa.x), graine = vAge.y * 90., r = length(vLa);
-    // Pointues, jamais rondes : des bosses feraient un nuage.
-    float langues = pow(1. - abs(sin(angle * 3.5 + graine)), 2.), courtes = pow(1. - abs(sin(angle * 6.5 - graine * 2. + part * 3.)), 2.);
-    float bords = .76 + .5 * langues + .28 * courtes;
-    float trou = (part - .4) * 1.75;
-    if (part > .4 && length(vLa - .18 * vec2(cos(graine), sin(graine))) < trou) return 9.;
-    // Orientée : longue devant, courte derrière.
-    float ou = dot(vLa / max(r, 1e-4), vAllure.xy);
-    bords *= 1. + .9 * max(ou, 0.) * max(ou, 0.) * (.6 + .8 * langues) - .35 * max(-ou, 0.);
-    return r / bords;
+    // Puis le milieu se vide : il n'en reste que des lambeaux.
+    float graine = vAge.y * 90., trou = (part - .45) * 2.;
+    if (part > .45 && length(vLa - .22 * vec2(cos(graine), sin(graine))) < trou) return 9.;
+    flamme(vLa, part);
+    return couches[0];
   }
   if (vAllure.w > 1.5) {
     // Elle s'ouvre tout de suite, puis s'effile jusqu'à sa pointe. En vieillissant, ce n'est plus qu'un trait.
