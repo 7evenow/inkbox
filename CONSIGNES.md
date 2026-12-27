@@ -117,6 +117,15 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **On changera de perso « à un endroit bien précis »** (5 h 33), pas en plein combat. L'endroit reste à choisir avec lui. La touche P ne sert qu'à essayer.
 - Dans le tableau des touches, plus bas, « en attendant le deuxième perso » à côté du dash et du rail est une piste, pas une décision : ne rien retirer au premier sans lui.
 
+## Le menu de début (demandé le 27 décembre, 17 h 00, heure de Paris)
+
+« Refaire un tour sur le premier écran du jeu […] un truc propre avec la sélection du perso, que ça marche à la manette, et que ça ait l'air d'un menu de début un peu classique. Juste un truc un peu mieux que ça là pour l'instant. »
+
+- **Fait, à juger par lui** : `src/interface/accueil.ts`, `index.html` (`#accueil`), la partie « accueil » de `style.css`. Trois entrées : Jouer, Personnage, Commandes. Tout se fait à la manette, au clavier et à la souris.
+- La phrase d'un perso sur cet écran est le champ `resume` de sa fiche.
+- Le bouton qui lance la partie ne compte pas en jeu tant qu'il n'est pas relâché (`Commandes.oublier`).
+- Pas fait : un menu pause en jeu à la manette (Start ouvre toujours les réglages, qui demandent la souris).
+
 ## Le studio d'animation (premier essai demandé le 27 décembre, 3 h 44)
 
 « On peut faire un essai, oui. Au pire, on l'améliorera après coup. »

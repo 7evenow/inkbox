@@ -15,6 +15,7 @@ import { garder, garderLePerso, reprendre, reprendreLePerso } from './interface/
 import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
 import { Partie } from './partie'
+import type { FicheDePerso } from './persos/contrat'
 import { PERSOS, QUI, type Qui } from './persos/tous'
 import { Troupe } from './persos/troupe'
 import { ENNEMI } from './ennemis/apparence'
@@ -28,6 +29,8 @@ const IMAGE_LA_PLUS_LONGUE = 0.1
 /** Un téléphone dessine moins de pixels qu'un ordinateur. */
 const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
 
+/** À l'accueil, le regard va et vient autour de lui : de combien, en radians, et à quelle allure. */
+const BALANCE = { angle: 0.3, allure: 0.35 }
 /** L'appui sur Échap qui a libéré la souris ne doit pas refermer le panneau qu'il vient d'ouvrir. */
 const MEME_APPUI = 300
 
@@ -72,6 +75,7 @@ async function lancer(): Promise<void> {
 
   const noms = Object.fromEntries(QUI.map((qui) => [qui, PERSOS[qui].nom])) as Record<Qui, string>
   const lequel = () => partie.perso.pret.qui
+  const resumes = Object.fromEntries(QUI.map((qui) => [qui, (PERSOS[qui] as FicheDePerso).resume ?? ''])) as Record<Qui, string>
   const aLAccueil = new ChoixDuPerso(noms, lequel, choisir)
   const panneau = new Panneau(
     base,
@@ -121,6 +125,7 @@ async function lancer(): Promise<void> {
     commandes.donner(touches, racine)
     accueil.montrerLesTouches(touches)
     aLAccueil.montrer()
+    accueil.montrerLePerso(noms[pret.qui], resumes[pret.qui])
     panneau.donner(pret.fiche.nom, pret.reglages, presence.choix.map((choix) => interrupteur({ ...choix, nom: avecSaTouche(choix, touches) })))
     garderLePerso(pret.qui)
   }
@@ -163,7 +168,7 @@ async function lancer(): Promise<void> {
   /** Met la page dans son état du moment, et place le perso au milieu de ce qui reste visible. */
   function installer(): void {
     const { classList, style } = document.documentElement
-    const couvert = !enJeu ? accueil.racine : panneau.ouvert ? panneau.racine : null
+    const couvert = !enJeu ? accueil.colonne : panneau.ouvert ? panneau.racine : null
     const largeur = couvert?.offsetWidth ?? 0
     const hauteur = couvert?.offsetHeight ?? 0
     const enBas = largeur >= innerWidth
@@ -186,17 +191,24 @@ async function lancer(): Promise<void> {
   }
 
   let avant = performance.now()
+  let tempsAuMenu = 0
   function image(maintenant: number): void {
     requestAnimationFrame(image)
     const dtReel = (maintenant - avant) / 1000
     const dt = Math.min(Math.max(dtReel, 0), IMAGE_LA_PLUS_LONGUE)
     avant = maintenant
 
+    if (!enJeu) accueil.lire(dt)
     const demande = commandes.lire(dt, reglages.camera.souris)
     if (carte?.ouverte) return carte.dessiner(partie.vue, dt)
     if (!enJeu) {
       Object.assign(demande, { x: 0, y: 0, gardees: new Set() } satisfies Partial<Demande>)
-      if (!calme) camera.regarder(dt * 0.12, 0)
+      // Il se balance devant nous sans jamais tourner le dos.
+      if (!calme) {
+        const avant = Math.sin(tempsAuMenu * BALANCE.allure)
+        tempsAuMenu += dt
+        camera.regarder((Math.sin(tempsAuMenu * BALANCE.allure) - avant) * BALANCE.angle, 0)
+      }
     }
     partie.avancer(dt, demande)
     if (panneau.ouvert) {
@@ -219,9 +231,12 @@ async function lancer(): Promise<void> {
   presenter()
   requestAnimationFrame(image)
 
-  accueil.proposerLesPersos(aLAccueil.racine)
+  accueil.proposerLesPersos(aLAccueil.racine, resumes)
+  accueil.quandChange = installer
   accueil.proposer(() => {
     enJeu = true
+    // Le bouton qui a lancé la partie ne doit pas aussi faire sauter.
+    commandes.oublier()
     camera.passerDerriere(partie.vue.cap)
     son.demarrer()
     commandes.libres = false

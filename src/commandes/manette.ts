@@ -48,6 +48,14 @@ export class Manette {
     this.ensembles = touches.flatMap(({ action, ensemble }) => (action !== undefined && ensemble ? [{ action, deux: ensemble }] : []))
   }
 
+  /** Les boutons enfoncés à cet instant ne comptent qu'une fois relâchés : ils servaient à autre chose. */
+  oublier(): void {
+    this.branchee.lire()?.buttons.forEach((bouton, numero) => {
+      if (estEnfonce(bouton)) this.perimes.add(numero)
+    })
+    this.appuyes.clear()
+  }
+
   lire(dt: number): this {
     const manette = this.branchee.lire()
     const [gx, gy] = horsZoneMorte(manette?.axes[0], manette?.axes[1])

@@ -15,6 +15,8 @@ import type { Jeu } from '../simulation/jeu'
 export interface FicheDePerso<J extends Jeu = Jeu, S extends Presence = Presence, G extends Groupes = Groupes> {
   /** Son nom, sur l'accueil et dans le panneau de réglages. */
   readonly nom: string
+  /** En une phrase, ce qu'il a à lui : l'accueil l'écrit quand on le choisit. */
+  readonly resume?: string
   /** Son modèle, ses animations, ses couleurs. */
   readonly apparence: Apparence
   /** Ses réglages, en plus de ceux de tout le monde. */

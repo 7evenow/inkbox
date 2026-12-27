@@ -10,6 +10,7 @@ import { TOUCHES } from './touches'
 /** Le premier perso : l'encre, le dash, le fouet, le rail, la lame et les tentacules, le corps à corps, les finishers, son territoire. */
 export const premier: FicheDePerso<Jeu, PresenceDuPremier, typeof FICHES_DU_PREMIER> = {
   nom: 'Le premier',
+  resume: 'L’encre : dash, fouet, rail, lame et tentacules.',
   apparence: { modele: () => import('./premier.glb?inline'), teintes: TEINTES },
   reglages: FICHES_DU_PREMIER,
   touches: TOUCHES,
