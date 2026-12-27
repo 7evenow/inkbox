@@ -24,6 +24,8 @@ export interface Pose {
   readonly calcules?: readonly NomDeValeur[]
   readonly vire?: number
   readonly partage?: Triplet
+  /** Là où regardent ses hanches, quand c'est écrit à part de ses épaules. */
+  readonly hanches?: number
 }
 
 export interface GesteEcrit {
@@ -33,6 +35,8 @@ export interface GesteEcrit {
   readonly poses: readonly Pose[]
   /** Les moments où un poing ou un coude passe par une place de plus, entre deux poses. */
   readonly passages: Partial<Record<string, readonly number[]>>
+  /** Relevé sur un vrai mouvement : aucune partie du corps ne prend d'avance en plus. */
+  readonly releve?: true
 }
 
 interface Poses {

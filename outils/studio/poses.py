@@ -24,8 +24,8 @@ class Carnet:
     def __init__(self, corps, _=None):
         self.bagarre, self.faits = bagarre.Bagarre(corps), {}
 
-    def ajout(self, nom, duree, suite, boucle=False, vent=0, mains=None):
-        self.faits[nom] = duree, suite, boucle, mains or {}
+    def ajout(self, nom, duree, suite, boucle=False, vent=0, mains=None, releve=False):
+        self.faits[nom] = duree, suite, boucle, mains or {}, releve
 
 
 def simple(v):
@@ -40,7 +40,7 @@ def squelette():
 def lire():
     animations_bagarre.Atelier = Carnet
     ecrits, sortie = ecriture.gestes(), {}
-    for nom, (duree, suite, boucle, mains) in animations_bagarre.clips(squelette()).items():
+    for nom, (duree, suite, boucle, mains, releve) in animations_bagarre.clips(squelette()).items():
         ou = ecrits.get(nom)
         sources = ou["poses"] if ou and ou["poses"] and len(ou["poses"]) == len(suite) else [None] * len(suite)
         poses = []
@@ -54,10 +54,10 @@ def lire():
                 # Ce qui n'est pas écrit vaut ce que dit P(...). Ce qui est calculé ne se retouche pas.
                 calcules = [k for k, x in v.items() if x is None]
                 pose |= dict(ligne=source.lineno, valeurs={k: x if isinstance(x, (int, float)) else list(x) for k, x in v.items() if x is not None}, calcules=calcules)
-                pose |= {k: ecriture.nombre(ecriture.valeurs(source)[k]) for k in ("vire", "partage") if k in ecriture.valeurs(source)}
+                pose |= {k: ecriture.nombre(ecriture.valeurs(source)[k]) for k in ("vire", "partage", "hanches") if k in ecriture.valeurs(source)}
             poses.append(pose)
         sortie[nom] = dict(duree=round(float(duree), 4), boucle=bool(boucle), fichier=ou["fichier"].name if ou else None, poses=poses,
-                           passages={k: [round(float(u), 4) for u, _ in v] for k, v in mains.items()})
+                           passages={k: [round(float(u), 4) for u, _ in v] for k, v in mains.items()}, **({"releve": True} if releve else {}))
     # Du poignet au poing, comme `PAUME`, dans tendre.py : une partie de la longueur de sa main.
     os_ = squelette().os
     poing = {c: simple((os_["main." + c][2] - os_["main." + c][1]) * .75 * [1, -1, 1]) for c in "GD"}

@@ -3,14 +3,23 @@ from bagarre import CHARGEE, P, finit, pieds
 
 
 def coups_de_pied(a):
-    # La semelle : le genou contre la poitrine, puis toute la jambe à plat dans le ventre, le buste jeté en arrière. Un piston.
-    a.ajout("Semelle", .5, [
+    # La semelle. Relevée sur un vrai coup de pied de face (karaté, capture libre de droits), puis grossie : le genou monte d'abord, plié contre elle, ses hanches avancent dessous, la jambe se déplie la dernière, et le buste part en arrière pour lui faire contrepoids. Le pied d'appui pivote.
+    a.ajout("Semelle", .56, [
         (0, CHARGEE),
-        (.2, P((0, 130, -120), 34, 6, -24, menton=4, g=(120, 330, 700), d=(-190, 220, 660), cg=(210, 200, 580), cd=(-250, 70, 560), pasG=[84, 190, 70], planteG=[0, 30, 0], pasD=[-60, 270, 440], planteD=[-20, 0, 0])),
-        (.37, P((26, 190, -50), -40, 14, 40, menton=20, g=(230, 60, 620), d=(-240, -40, 520), cg=(290, -40, 600), cd=(-250, -120, 610), pasG=[78, 130, 92], planteG=[26, 58, 0], pasD=[0, 700, 580], planteD=[-80, 4, 0])),
-        (.49, P((28, 220, -60), -36, 14, 46, menton=20, g=(240, 30, 600), d=(-240, -60, 500), cg=(290, -70, 590), cd=(-240, -140, 600), pasG=[78, 130, 104], planteG=[36, 60, 0], pasD=[0, 716, 560], planteD=[-76, 4, 0])),
-        (.72, finit(60, 20, pasD=[96, 420, 120], planteD=[-10, 10, 0])),
-        (1, finit(30))], vent=7)
+        (.12, P((-10, 190, -130), 22, -8, -20, hanches=-24, menton=4, g=(110, 480, 690), cg=(190, 350, 590), d=(-190, 300, 640), cd=(-230, 150, 550),
+                **pieds((70, 268, 68), (60, 30, 150), (0, 16, 0), (54, 24, 0)))),
+        (.23, P((6, 236, -70), 6, -4, 20, hanches=2, menton=6, g=(130, 440, 740), cg=(200, 310, 630), d=(-150, 420, 640), cd=(-220, 270, 570),
+                **pieds((52, 268, 68), (36, 420, 330), (0, 26, 0), (10, 6, 0)))),
+        (.32, P((16, 268, -54), -18, 8, 42, hanches=30, menton=14, g=(190, 330, 740), cg=(240, 200, 630), d=(-210, 220, 520), cd=(-210, 120, 620),
+                **pieds((52, 268, 68), (16, 600, 520), (0, 44, 0), (-40, 0, 0)))),
+        (.4, P((22, 300, -58), -36, 12, 52, hanches=50, menton=20, g=(200, 230, 720), cg=(270, 100, 630), d=(-230, 30, 480), cd=(-210, 0, 600),
+                **pieds((52, 268, 70), (0, 730, 590), (0, 60, 0), (-74, 4, 0)))),
+        (.5, P((22, 312, -66), -40, 12, 54, hanches=54, menton=20, g=(210, 210, 700), cg=(270, 80, 620), d=(-230, 0, 470), cd=(-200, -20, 600),
+                **pieds((52, 268, 70), (0, 742, 580), (0, 66, 0), (-74, 4, 0)))),
+        (.64, P((6, 280, -80), -12, 4, 30, hanches=30, menton=10, g=(190, 330, 700), cg=(250, 200, 610), d=(-190, 230, 560), cd=(-230, 100, 600),
+                **pieds((60, 250, 70), (50, 560, 330), (4, 50, 0), (-20, 4, 0)))),
+        (.82, finit(60, 20)),
+        (1, finit(30))], vent=7, releve=True)
 
     # Le tibia : une batte dans la cuisse. La hanche s'ouvre, elle se couche de l'autre côté, et la jambe fauche en travers.
     hanche = dict(partage=(.86, .07, .07), caleD=0)

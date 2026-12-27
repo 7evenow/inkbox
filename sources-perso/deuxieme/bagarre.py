@@ -26,15 +26,17 @@ SERRE = .11                                         # le poignet se raidit tant 
 LE_CORPS = ("depl", "bassin", "dos", "torse", "tete")
 
 
-def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, .22, .36), bosse=8, g=None, d=None, cg=None, cd=None, frappe=None, **r):
+def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, .22, .36), bosse=8, g=None, d=None, cg=None, cd=None, frappe=None, hanches=None, **r):
     """`ou` : de combien ses hanches se déplacent. `avant`, `gauche` : là où penche son buste, vu de l'autre, quel que soit son `tour` (positif : vers sa gauche).
     `vire` : tout son corps a déjà tourné de cet angle, en plus. Sa tête reste sur l'autre, le menton rentré. `bosse` : les épaules remontées, comme une bête.
+    `tour` : là où regardent ses épaules. `hanches` : là où regardent ses hanches, quand elles sont en avance ou en retard sur elles.
     `frappe` : le poing qui touche ici, "g" ou "d". Le geste l'arme, raidit son poignet, le verrouille sur ce qu'il touche et fait pousser le corps derrière. Le reste : comme `pose`."""
+    tours = [part * tour for part in partage] if hanches is None else [hanches, .38 * (tour - hanches), .62 * (tour - hanches)]
     tronc, t = [], vire
-    for part in partage:
-        t += part * tour
+    for part, a in zip(partage, tours):
+        t += a
         c, s = math.cos(math.radians(t)), math.sin(math.radians(t))
-        tronc.append([part * (gauche * s + avant * c), part * (gauche * c - avant * s), part * tour])
+        tronc.append([part * (gauche * s + avant * c), part * (gauche * c - avant * s), a])
     tronc[0][2] += vire
     q = dict(epaule=[4, bosse], poing=1) | r
     return pose(depl=list(ou), bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[menton - .85 * avant, -.8 * gauche, max(-88, min(88, regarde - .95 * tour))], **q), dict(g=g, d=d, cg=cg, cd=cd) | (dict(frappe=frappe) if frappe else {})
@@ -93,8 +95,9 @@ class Bagarre:
         R, T = self.corps.monde(*self.corps.poser(P))
         return [None if p is None else R["torse"].T @ (np.array([p[0], -p[1], p[2]], float) - T["torse"]) + self.corps.os["torse"][1] for p in places]
 
-    def geste(self, duree, suite, boucle, mains=None):
-        """`mains` : par où ses poings ou ses coudes passent en plus, entre deux poses : {"d": [(moment, place), …]}."""
+    def geste(self, duree, suite, boucle, mains=None, releve=False):
+        """`mains` : par où ses poings ou ses coudes passent en plus, entre deux poses : {"d": [(moment, place), …]}.
+        `releve` : ses poses viennent d'un vrai mouvement enregistré. Elles disent déjà ce qui part en premier : rien ne prend d'avance en plus."""
         touches = [(u, lieux["frappe"], min(VERROU / duree, .55 * (min([v for v, _ in suite if v > u], default=1) - u))) for u, (_, lieux) in suite if lieux.get("frappe")]
         fn = {k: courbe([(u, complet(q)[k]) for u, (q, _) in suite], boucle) for k in NEUTRE}
         for k in LE_CORPS if touches else ():                                    # bras verrouillé, le corps pousse encore
@@ -112,7 +115,7 @@ class Bagarre:
         def en(u):
             if boucle:
                 return {k: np.array(f((u - TRAINE.get(k, 0) / duree) % 1)) for k, f in fn.items()}
-            P = {k: np.array(f(min(1, max(0, u + AVANCE.get(k, 0) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
+            P = {k: np.array(f(min(1, max(0, u + (0 if releve else AVANCE.get(k, 0)) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
             for c, k in ((G, "g"), (D, "d")) if touches else ():
                 r = raide(u, k)
                 P["main" + c], P["poing" + c] = P["main" + c] * (1 - r), P["poing" + c] * (1 - r) + r
@@ -177,11 +180,11 @@ class Atelier:
         self.bagarre, self.seulement = Bagarre(corps), seulement
         self.faits = {}
 
-    def ajout(self, nom, duree, suite, boucle=False, vent=0, mains=None):
-        """`mains` : voir `Bagarre.geste`."""
+    def ajout(self, nom, duree, suite, boucle=False, vent=0, mains=None, releve=False):
+        """`mains`, `releve` : voir `Bagarre.geste`."""
         if self.seulement and nom not in self.seulement:
             return
-        fn = self.bagarre.geste(duree, suite, boucle, mains)
+        fn = self.bagarre.geste(duree, suite, boucle, mains, releve)
         self.faits[nom] = fn, duree, boucle, vent
 
 

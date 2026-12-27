@@ -21,10 +21,12 @@ function buste(pose: Pose, valeurs: Valeurs): { tronc: number[][]; tete: number[
   const lire = (nom: NomDeValeur) => (valeurs[nom] ?? ecrite(pose, nom)) as number
   const [avant, gauche, tour, vire] = [lire('avant'), lire('gauche'), lire('tour'), pose.vire ?? 0]
   let angle = vire
-  const tronc = (pose.partage ?? PARTAGE).map((part) => {
-    angle += part * tour
+  const [partage, hanches] = [pose.partage ?? PARTAGE, pose.hanches]
+  const tours = hanches === undefined ? partage.map((part) => part * tour) : [hanches, 0.38 * (tour - hanches), 0.62 * (tour - hanches)]
+  const tronc = partage.map((part, i) => {
+    angle += tours[i]!
     const [s, c] = [Math.sin(enRadians(angle)), Math.cos(enRadians(angle))]
-    return [part * (gauche * s + avant * c), part * (gauche * c - avant * s), part * tour]
+    return [part * (gauche * s + avant * c), part * (gauche * c - avant * s), tours[i]!]
   })
   tronc[0]![2]! += vire
   return { tronc, tete: [lire('menton') - 0.85 * avant, -0.8 * gauche, borner(lire('regarde') - 0.95 * tour, -88, 88)] }
@@ -52,7 +54,7 @@ export function changements(geste: GesteEcrit, retouches: Retouches, u: number, 
   const zero = () => [0, 0, 0]
   const change: Change = { ou: zero(), tronc: TRONC.map(zero), tete: zero(), points: { g: zero(), d: zero(), cg: zero(), cd: zero(), pasG: zero(), pasD: zero() }, surs: { cg: 1, cd: 1 } }
   // Son corps part avant son poing, sauf au tout début et à la fin.
-  const avance = geste.boucle ? 0 : (rampe(u / 0.09) * (1 - rampe((u - 0.8) / 0.2))) / geste.duree
+  const avance = geste.boucle || geste.releve ? 0 : (rampe(u / 0.09) * (1 - rampe((u - 0.8) / 0.2))) / geste.duree
   const part = (rang: number, moments: readonly number[], os: string): number => {
     const ici = u + (POSES.avance[os] ?? 0) * avance
     const moi = geste.poses[rang]!.u

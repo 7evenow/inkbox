@@ -19,19 +19,21 @@ def poings(a):
                 **pieds((106, 340, 76), (58, 20, 190), (14, 28, 0), (52, -4, 0)))),
         (1, finit(20))], vent=9)
 
-    # Le direct d'épaule : elle se ramasse, et enfonce la porte. Le pied claque devant, l'épaule passe, et le poing au bout. Le plus vif.
-    a.ajout("Casse nez", .42, [
+    # Le direct d'épaule. Relevé sur un vrai direct du bras arrière (karaté, capture libre de droits), puis grossi : le pas claque, ses hanches tournent, l'autre bras se retire, ses épaules suivent, et le poing part le dernier, tout droit, le coude sous lui.
+    a.ajout("Casse nez", .5, [
         (0, CHARGEE),
-        (.12, P((-38, 120, -262), 56, -20, -94, menton=0, bosse=14, g=(50, 420, 680), d=(-210, -60, 590), cg=(130, 270, 570), cd=(-270, -170, 640), poingG=.3, mainD=[-30, 0, 0],
-                **pieds((104, 292, 68), (102, -90, 150), (0, 14, 0), (40, 34, 0)))),
-        (.3, P((22, 262, -176), 30, -4, 68, menton=2, g=(220, 60, 620), d=(-20, 740, 730), cg=(270, -50, 600), cd=(-110, 560, 700), epauleD=[42, 12], mainD=[4, 0, 0],
-               **pieds((92, -190, 140), (92, 356, 68), (58, 20, 0), (-6, 2, 0)))),
-        (.41, P((52, 312, -204), 44, 24, 112, menton=0, g=(240, -100, 640), d=(190, 690, 610), cg=(280, -160, 600), cd=(70, 590, 640), epauleD=[38, 0], mainD=[30, 0, 0],
-                **pieds((96, -130, 170), (92, 352, 68), (60, 24, 0), (0, 0, 0)))),
-        (.56, P((40, 290, -180), 40, 24, 104, menton=0, g=(250, -110, 580), d=(270, 470, 500), cg=(290, -150, 570), cd=(220, 450, 590), mainD=[20, 0, 0],
-                **pieds((110, 60, 180), (92, 330, 72), (50, 24, 0), (6, 0, 0)))),
-        (.78, finit(54, -10)),
-        (1, finit(20))], vent=8, mains=dict(d=[(.21, (-190, 260, 690))]))
+        (.12, P((-20, 236, -170), 26, -8, -86, hanches=-22, menton=4, bosse=12, g=(-30, 610, 640), cg=(70, 470, 570), d=(-206, 90, 590), cd=(-190, -66, 530),
+                **pieds((130, 400, 92), (120, 0, 120), (-14, 4, 0), (34, 50, 0)))),
+        (.22, P((-10, 290, -134), 24, 4, -46, hanches=24, menton=4, bosse=12, g=(60, 590, 610), cg=(150, 450, 540), d=(-180, 270, 590), cd=(-176, 110, 540),
+                **pieds((130, 424, 70), (124, 40, 104), (0, 2, 0), (24, 44, 0)))),
+        (.29, P((0, 318, -96), 20, 10, 28, hanches=44, menton=4, g=(170, 420, 580), cg=(210, 290, 500), d=(-90, 530, 660), cd=(-150, 390, 600),
+                **pieds((124, 424, 68), (126, 60, 112), (0, 6, 0), (32, 30, 0)))),
+        (.36, P((8, 336, -62), 20, 10, 62, hanches=48, menton=4, g=(210, 240, 580), cg=(270, 120, 500), d=(-14, 764, 696), cd=(-62, 600, 672), epauleD=[30, 6],
+                **pieds((122, 424, 68), (128, 70, 116), (0, 8, 0), (36, 22, 0)))),
+        (.47, P((12, 362, -76), 25, 10, 76, hanches=54, menton=4, g=(220, 210, 560), cg=(280, 90, 490), d=(-4, 788, 684), cd=(-48, 628, 656), epauleD=[30, 6],
+                **pieds((122, 424, 68), (124, 84, 124), (0, 10, 0), (44, 16, 0)))),
+        (.7, finit(50, 30, pasD=[90, 250, 120], planteD=[20, 10, 0])),
+        (1, finit(20))], vent=8, releve=True)
 
     # Le crochet de chantier : tout son poids sur la hanche droite, et le bras part au large, à l'horizontale, comme une barre de fer. Le corps bascule derrière.
     a.ajout("Crochet lourd", .5, [

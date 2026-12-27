@@ -109,7 +109,7 @@ export const recule = (reaction: Reaction, pousse: number): Effet => ({ genre: '
 
 /** Un tiers de seconde d'un coup au suivant, du premier au dernier. */
 const SWING = coup('Grand swing', 'main', [0.5, 0.34], [1.22, 1.46], [0.085, 0.75], recule('tour', 2))
-const CASSE_NEZ = coup('Casse nez', 'main', [0.42, 0.3], [1.3, 1.42], [0.07, 0.6], recule('visage', 1.8))
+const CASSE_NEZ = coup('Casse nez', 'main', [0.5, 0.36], [1.3, 1.42], [0.07, 0.6], recule('visage', 1.8))
 const CROCHET = coup('Crochet lourd', 'main', [0.5, 0.34], [1.22, 1.42], [0.085, 0.75], recule('côté', 2))
 const COUDE_RETOURNE = coup('Coude retourne', 'coude', [0.54, 0.4], [1.12, 1.42], [0.09, 0.8], recule('tour', 1.6))
 const DU_SOL = coup('Du sol', 'main', [0.54, 0.37], [1.3, 1], [0.09, 0.8], recule('visage', 1.8))
@@ -124,7 +124,7 @@ const TALON = coup('Talon lourd', 'pied', [0.56, 0.42], [1.14, 1.45], [0.095, 0.
 const GENOU = coup('Genou au ventre', 'genou', [0.46, 0.35], [1.04, 1], [0.085, 0.7], recule('ventre', 2.2))
 const RUADE = coup('Ruade', 'pied', [0.52, 0.38], [1.2, 1.15], [0.09, 0.75], recule('fort', 2.6))
 /** La semelle en plein torse : elle passe à travers une garde. */
-export const SEMELLE: Coup = { ...coup('Semelle', 'pied', [0.5, 0.37], [1.24, 1.1], [0.09, 0.75], recule('fort', 3)), ouvre: true }
+export const SEMELLE: Coup = { ...coup('Semelle', 'pied', [0.56, 0.4], [1.24, 1.1], [0.09, 0.75], recule('fort', 3)), ouvre: true }
 
 /** Une explosion la fait passer dans son dos. */
 const contourne = (un: Coup): Coup => ({ ...un, contourne: true, souffles: [{ a: 0.1, genre: 'côté' }] })

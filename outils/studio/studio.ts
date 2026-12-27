@@ -28,7 +28,7 @@ const GROUPES: Readonly<Record<string, string>> = {
 }
 const COMMUN = 'Mouvements de tous'
 /** Ce que Théo doit regarder en premier. À vider quand il a répondu. */
-const A_VALIDER = { titre: 'À valider', gestes: ['Grand swing', 'Crochet lourd', 'Contre poing'] } as const
+const A_VALIDER = { titre: 'À valider', gestes: ['Casse nez', 'Semelle'] } as const
 const IMAGE = 1 / 60
 const TOUS_LES_NOMS: Readonly<Partial<Record<Poignee['nom'], string>>> = { ...POINTS, buste: 'Buste', tete: 'Tête' }
 
