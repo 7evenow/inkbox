@@ -84,8 +84,8 @@ describe('sa garde', () => {
   it.each([
     ['un coup', 'coup', (robot: Robot) => robot.jeu.presser('poings')],
     ['une esquive', 'esquive', (robot: Robot) => robot.jeu.presser('glisse')],
-    ['son bond vers quelqu’un', 'bond', (robot: Robot) => robot.jeu.presser('propulsion')],
-    ['sa charge', 'charge', (robot: Robot) => (robot.jeu.garder('charge', true), robot.jeu.presser('charge'))],
+    ['son boulet de canon', 'boulet', (robot: Robot) => robot.jeu.presser('propulsion')],
+    ['sa traînée', 'traînée', (robot: Robot) => (robot.jeu.garder('charge', true), robot.jeu.presser('charge'))],
     ['un saut', 'saut lâché', (robot: Robot) => (robot.jeu.presser('saut'), robot.jeu.garder('saut', false))],
   ] as const)('touche toujours gardée, %s en sort tout de suite', (_, mouvement, demander) => {
     const robot = face([[5]])

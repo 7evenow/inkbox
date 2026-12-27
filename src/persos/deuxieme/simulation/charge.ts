@@ -62,9 +62,11 @@ export const charge: Mouvement = {
 
   avancer(jeu, dt) {
     const { corps, ordres, pouvoirs } = jeu
-    if (!veutCharger(jeu) || ordres.force === 0) return 'course'
+    const { semis } = pouvoirs.speciaux
+    if (!veutCharger(jeu) || (ordres.force === 0 && !semis)) return 'course'
     if (veutRemonter(jeu)) return 'vol'
-    const { voulu, force } = routeVoulue(jeu)
+    // En semant sa traînée, elle file droit même s'il ne pousse rien.
+    const { voulu, force } = ordres.force === 0 ? { voulu: corps.direction, force: 1 } : routeVoulue(jeu)
     const { angle, vitesse } = piloter(jeu, { angle: corps.direction, vitesse: corps.vitesse }, voulu, force, auSol, GARDE_SON_ELAN, dt)
     corps.filer(angle, vitesse)
     // Quand elle dérape, elle regarde déjà là où elle repart.
@@ -183,12 +185,14 @@ export const chargeMurale: Mouvement = {
   },
 }
 
-const veutCharger = (jeu: Jeu): boolean => jeu.pouvoirs.gardes.charge && !jeu.lache
+const veutCharger = (jeu: Jeu): boolean => jeu.pouvoirs.fonce && !jeu.lache
 
 /** Où elle va et à quelle vitesse, un pas plus tard. `voulu` : l'angle demandé. `sens` : ce que vaut un angle dans la ville. `freine` : ce qu'elle perd quand elle va déjà plus vite que sa charge, en m/s². */
 function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number, sens: (angle: number) => Sens, freine: number, dt: number): Cap {
   const { pouvoirs } = jeu
-  const { charge } = pouvoirs.reglages
+  const { reglages, speciaux: { semis } } = pouvoirs
+  const { charge } = reglages
+  const allure = semis ? reglages.speciaux.allure : charge.vitesse
   const ecart = angleCourt(voulu - angle)
   if (Math.abs(ecart) > enRadians(DEMI_TOUR) && vitesse > ARRETEE) {
     // Déjà retournée, elle glisse encore : une explosion l'arrête, une autre la jette dans l'autre sens.
@@ -199,12 +203,12 @@ function piloter(jeu: Jeu, { angle, vitesse }: Cap, voulu: number, force: number
     pouvoirs.avantUnCoup = charge.cadence
     exploser(jeu, 'départ', sens(voulu), 0.8)
     pouvoirs.derape = false
-    return { angle: voulu, vitesse: charge.vitesse * JETEE * force }
+    return { angle: voulu, vitesse: allure * JETEE * force }
   }
   pouvoirs.derape = false
   // Presque arrêtée, elle part tout de suite du bon côté.
   const tour = vitesse < ARRETEE ? ecart : borner(ecart * VIF, -enRadians(charge.virage), enRadians(charge.virage)) * dt
-  return { angle: angle + tour, vitesse: approcher(vitesse, charge.vitesse * force, (vitesse > charge.vitesse && force > 0.9 ? freine : charge.depart) * dt) }
+  return { angle: angle + tour, vitesse: approcher(vitesse, allure * force, (vitesse > allure && force > 0.9 ? freine : charge.depart) * dt) }
 }
 
 /** Une explosion de ses deux mains, qui la pousse dans ce sens. */

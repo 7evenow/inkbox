@@ -3,6 +3,7 @@ import type { Loge } from '../../../affichage/loge'
 import { attributVif, materiau } from '../../../affichage/materiau'
 import { LUMINEUSES } from './etoiles'
 import { palier } from '../../../commun/maths'
+import ARC_EN_CIEL from './nuanceurs/arc-en-ciel.glsl?raw'
 import COULEURS from './nuanceurs/trainee.frag.glsl?raw'
 import SOMMETS from './nuanceurs/trainee.vert.glsl?raw'
 import { SANS_TRAIT } from './volee'
@@ -11,10 +12,14 @@ import { SANS_TRAIT } from './volee'
 export interface Ruban {
   readonly large: number
   readonly reste: number
+  /** Un arc-en-ciel, d'un bord à l'autre. */
+  readonly irise?: true
 }
 export const FIN: Ruban = { large: 0.062, reste: 0.24 }
 /** Il ne s'ouvre qu'après ce temps : il ne passe pas sur elle. En secondes. */
 const NAIT = 0.05
+/** Les couleurs de l'arc-en-ciel glissent le long du ruban, de tant de tours par seconde. */
+const GLISSE = 1.4
 
 /** Un ruban de lumière derrière une de ses mains : il dessine sa route et ses tours, comme un trait de feu d'artifice. */
 export class Trainee {
@@ -25,6 +30,8 @@ export class Trainee {
   /** Les derniers endroits où elle est passée, le plus récent d'abord. `force` : 0, la main n'y laissait rien. */
   private readonly points: { ou: THREE.Vector3; age: number; force: number }[] = []
   private readonly large = { value: FIN.large }
+  /** 0 : du feu. De 1 à 2 : un arc-en-ciel, et où en sont ses couleurs. */
+  private readonly irise = { value: 0 }
 
   /** `nombre` : autant de points le long du ruban. */
   constructor(loge: Loge, private readonly nombre = 40) {
@@ -35,8 +42,8 @@ export class Trainee {
     this.forme.setAttribute('position_', attributVif(this.ou, 3)).setAttribute('sens', attributVif(this.sens, 3)).setAttribute('trait', attributVif(this.trait, 2)).setIndex(triangles)
     this.forme.setDrawRange(0, 0)
     const { ordre, ...lumineuse } = LUMINEUSES
-    const uniformes = { uLarge: this.large }
-    loge.ajouter({ aplats: materiau(SOMMETS, COULEURS, uniformes, { side: THREE.DoubleSide, ...lumineuse }), encre: materiau(SOMMETS, SANS_TRAIT, uniformes), ordre })(this.forme)
+    const uniformes = { uLarge: this.large, uIrise: this.irise }
+    loge.ajouter({ aplats: materiau(SOMMETS, [ARC_EN_CIEL, COULEURS], uniformes, { side: THREE.DoubleSide, ...lumineuse }), encre: materiau(SOMMETS, SANS_TRAIT, uniformes), ordre })(this.forme)
   }
 
   oublier(): void {
@@ -45,9 +52,10 @@ export class Trainee {
   }
 
   /** `force` : de 0 à 1, sa largeur ici. */
-  avancer(main: THREE.Vector3, force: number, dt: number, { large, reste }: Ruban = FIN): void {
+  avancer(main: THREE.Vector3, force: number, dt: number, { large, reste, irise }: Ruban = FIN): void {
     const { points, nombre } = this
     this.large.value = large
+    this.irise.value = irise ? 1 + ((this.irise.value + GLISSE * dt) % 1) : 0
     for (const point of points) point.age += dt
     while (points.length > 0 && points.at(-1)!.age > reste) points.pop()
     // Le premier suit la main. Il ne se pose que tous les tant : aussi long à 60 images par seconde qu'à 250.
