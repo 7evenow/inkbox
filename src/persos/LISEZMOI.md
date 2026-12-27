@@ -64,7 +64,7 @@ Théo veut que, plus tard, on en change à un endroit bien précis de la ville. 
    ```
 
 4. **Sa ligne au registre**, `src/persos/tous.ts` : `PERSOS = { premier, deuxieme, nouveau }`. L'ordre est celui de l'accueil, et le nom de la ligne est celui du dossier.
-5. **Sa ligne dans la visionneuse**, `CORPS` dans `outils/visionneuse/visionneuse.ts`. Le compilateur la réclame.
+5. **Sa ligne dans la visionneuse et dans le studio**, `CORPS` dans `outils/visionneuse/visionneuse.ts` et dans `outils/studio/acteur.ts`. Le compilateur les réclame.
 6. `npm run verifier`. Les tests de base, ceux des fiches et ceux de la page le prennent tout seuls.
 
 C'est tout : l'accueil, le panneau, la touche P et la mémoire du navigateur le connaissent déjà. Il court, il saute, il s'agrippe, et n'a aucun pouvoir.
@@ -158,7 +158,7 @@ Jamais `if (perso === 'premier')`, nulle part. Si l'envie en vient, il manque un
 
 ## Son modèle
 
-- **Le squelette commun** : les 45 os de `affichage/mouvements.glb`, aux mêmes noms, au même repos, accrochés aux mêmes parents. Sinon les animations de base le tordent. `tests/persos.test.ts` compare chaque os et dit lequel a bougé. Le plus simple : partir de `sources-perso/construire_perso.py`, comme `sources-perso/deuxieme/construire_deuxieme.py`.
+- **Le squelette commun** : les 48 os de `affichage/mouvements.glb`, aux mêmes noms, au même repos, accrochés aux mêmes parents. Sinon les animations de base le tordent. `tests/persos.test.ts` compare chaque os et dit lequel a bougé. Le plus simple : partir de `sources-perso/construire_perso.py`, comme `sources-perso/deuxieme/construire_deuxieme.py`.
 - **Ses os à lui** (cheveux, cape, queue) : autant qu'il veut, avec des noms que la base n'a pas. Deux façons de les faire vivre : `Brins`, qui les fait traîner tout seuls (voir `persos/deuxieme/affichage/souplesse.ts`), ou des animations.
 - **Ses animations** : dans son `.glb`. À nom égal avec une de la base, la sienne la **remplace** pour lui seul : c'est ainsi qu'il court à sa façon. Sauf si elle ne bouge que ses os à lui : alors les deux se jouent **ensemble**, et ses cheveux ont leur mouvement pendant la course de tous. C'est ce que font les mèches du premier.
 - **Ses pièces**, au plus 127. Dans leurs `extras` : `formes` (les tenues où on la voit, vide : toujours), `dessin: 1` (un motif posé sur une autre pièce) et `couche` (l'ordre des motifs), `meme` (elle partage le trait d'une autre pièce).

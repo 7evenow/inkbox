@@ -27,10 +27,10 @@ COULEURS = {
 
 # nom : (parent, tête, queue), en pixels du dessin
 OS = {"racine": (None, (310, 768, 1003), (310, 768, 940)), "bassin": ("racine", (310, 768, 580), (310, 766, 515)), "dos": ("bassin", (310, 766, 515), (310, 764, 430)),
-      "torse": ("dos", (310, 764, 430), (310, 762, 285)), "tete": ("torse", (310, 762, 262), (310, 768, 80))}
+      "torse": ("dos", (310, 764, 430), (310, 762, 285)), "cou": ("torse", (310, 760, 290), (310, 762, 248)), "tete": ("cou", (310, 762, 248), (310, 768, 80))}
 for cote, s in (("G", 1), ("D", -1)):
     X = lambda x, s=s: CX + s * (x - CX)
-    OS |= {f"epaule.{cote}": ("torse", (X(334), 752, 292), (X(388), 742, 305)), f"bras.{cote}": (f"epaule.{cote}", (X(388), 742, 305), (X(455), 712, 412)), f"avantbras.{cote}": (f"bras.{cote}", (X(455), 712, 412), (X(505), 710, 520)),
+    OS |= {f"epaule.{cote}": ("torse", (X(334), 752, 292), (X(388), 742, 305)), f"bras.{cote}": (f"epaule.{cote}", (X(388), 742, 305), (X(455), 712, 412)), f"deltoide.{cote}": (f"bras.{cote}", (X(388), 742, 305), (X(421), 727, 358)), f"avantbras.{cote}": (f"bras.{cote}", (X(455), 712, 412), (X(505), 710, 520)),
            f"main.{cote}": (f"avantbras.{cote}", (X(505), 710, 520), (X(545), 703, 590)), f"cuisse.{cote}": ("bassin", (X(368), 768, 585), (X(398), 757, 765)),
            f"mollet.{cote}": (f"cuisse.{cote}", (X(398), 757, 765), (X(402), 742, 935)), f"pied.{cote}": (f"mollet.{cote}", (X(402), 742, 935), (X(402), 837, 985)),
            f"pointe.{cote}": (f"pied.{cote}", (X(402), 837, 985), (X(402), 882, 985)), f"bas.{cote}": (f"mollet.{cote}", (X(402), 745, 852), (X(402), 742, 942)),
@@ -192,6 +192,23 @@ def poids(groupe, p):
     raise ValueError(groupe)
 
 
+def arrondir(w, p):
+    """Le cou et les deltoïdes prennent leur part : une nuque qui tourne en deux fois, et un bras qui vrille sans que l'épaule se pince."""
+    w = dict(w)
+    if "cou" not in w and "tete" in w and "torse" in w:                       # entre le buste et le crâne, c'est le cou qui porte
+        tete, torse = (np.broadcast_to(w[k], len(p)).astype(float) for k in ("tete", "torse"))
+        tout = np.maximum(tete + torse, 1e-9)
+        t = tete / tout
+        cou = 1 - np.abs(2 * t - 1)
+        w |= {"tete": np.maximum(0, 2 * t - 1) * tout, "torse": np.maximum(0, 1 - 2 * t) * tout, "cou": cou * tout}
+    for c in "GD":
+        if f"bras.{c}" in w and f"deltoide.{c}" not in w:
+            a, z = np.array(OS[f"bras.{c}"][1], float), np.array(OS[f"bras.{c}"][2], float)
+            q = (1 - degre((p - a) @ (z - a) / ((z - a) @ (z - a)), .2, .75)) * w[f"bras.{c}"]
+            w |= {f"bras.{c}": w[f"bras.{c}"] - q, f"deltoide.{c}": q}
+    return w
+
+
 # Un dessin reprend les poids du triangle sur lequel il est posé : il ne s'enfonce pas quand la pièce se plie.
 SUPPORTS = {"jambes": ["Pantalon"], "tronc_bras": ["Torse", "Bord_cote", "Manches"], "bras": ["Poignets"], "torse": ["Noeud"], "capuche": ["Capuche"], "col": ["Capuche_baissee"], "cheveux": ["Cheveux"]}
 FAITS = {}
@@ -263,7 +280,7 @@ def ajouter(q):
     ob.data.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3) / ECH
     px = np.stack([co[:, 0] + CX, CD - co[:, 1], SOL - co[:, 2]], -1)
-    w = poids_du_support(SUPPORTS[q["poids"]], px) if q["dessin"] and q["poids"] in SUPPORTS else poids(q["poids"], px)
+    w = poids_du_support(SUPPORTS[q["poids"]], px) if q["dessin"] and q["poids"] in SUPPORTS else arrondir(poids(q["poids"], px), px)
     noms = list(w)
     W = np.stack([np.broadcast_to(w[k], len(px)) for k in noms], 1).astype(float)
     ordre = np.argsort(-W, 1)

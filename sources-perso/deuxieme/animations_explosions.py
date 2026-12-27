@@ -76,7 +76,7 @@ CHERCHE = P(bassin=[-10, 0, 0], dos=[14], torse=[13, 0, 5], tete=[6, 0, -4], bra
 RETOMBE = P(bassin=[8, 0, 4], dos=[8], torse=[8, 0, 4], tete=[2, 0, -4], brasG=[24, 26, 0], coudeG=54, brasD=[8, 26, 0], coudeD=50, poing=.35,
             cuisseG=[-72, 8, 0], genouG=84, piedG=[12], cuisseD=[-42, 8, 0], genouD=84, piedD=[28])
 # Elle retombe de haut : l'air lui remonte les bras, et ses jambes descendent chercher le sol.
-RETOMBE_LOIN = P(bassin=[18, 0, 6], dos=[8, 0, -2], torse=[5, 0, -6], tete=[2, 0, 0], brasG=[50, 32, 0], brasD=[66, 30, 0], coudeG=38, coudeD=22, main=[-24, 0, 0], poing=.12,
+RETOMBE_LOIN = P(bassin=[18, 0, 6], dos=[8, 0, -2], torse=[5, 0, -6], tete=[2, 0, 0], brasG=[30, 30, 0], brasD=[46, 28, 0], coudeG=46, coudeD=34, main=[-24, 0, 0], poing=.12,
                  cuisseG=[-80, 10, 0], genouG=58, piedG=[12], cuisseD=[-32, 11, 0], genouD=38, piedD=[34])
 
 

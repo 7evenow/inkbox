@@ -57,7 +57,7 @@ def poids(groupe, p, commun, anciens):
         return w | {"torse": w["torse"] - libre, "ourlet.devant": libre * devant, "ourlet.dos": libre * (1 - devant)}
     if nom == "doublure":                               # elle suit la veste, mais les bras qui se lèvent l'entraînent à peine : elle reste derrière le tissu
         w = commun.poids_du_support(["Veste2"], p)
-        rendu = {o: v * .75 for o, v in w.items() if o.startswith(("epaule", "bras"))}
+        rendu = {o: v * .75 for o, v in w.items() if o.startswith(("epaule", "deltoide", "bras"))}
         return {o: v - rendu.get(o, 0) + (sum(rendu.values()) if o == "torse" else 0) for o, v in w.items()}
     if nom in ("torse2", "col2"):                       # le tronc plie ; aux épaules, le tissu suit un peu le bras qui se lève
         w = anciens("torse", p) if nom == "torse2" else {"torse": un}

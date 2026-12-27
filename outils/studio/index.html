@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Studio d'animation Inkbox</title>
+<meta name="claude:search" content="Studio d'animation du jeu Inkbox. On y rejoue en 3D les animations et les coups de grâce des persos, avec le moteur du jeu : ralenti, image par image, tous les angles. On retouche une pose à la main, on écrit des commentaires sur un instant précis, et on les envoie à Claude.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<header>
+  <h1>Studio</h1>
+  <p id="titre"></p>
+  <button type="button" id="envoyer" class="fort" disabled>Envoyer à Claude</button>
+  <claude-comment></claude-comment>
+  <claude-share></claude-share>
+</header>
+<main>
+  <nav id="liste" aria-label="Les animations">
+    <div class="persos" role="group" aria-label="Le perso" id="persos"></div>
+    <input type="search" id="chercher" placeholder="Chercher une animation" aria-label="Chercher une animation">
+    <div id="noms"></div>
+  </nav>
+  <section id="scene">
+    <div id="toiles">
+      <canvas id="toile-seul" aria-label="Le perso seul"></canvas>
+      <canvas id="toile-jeu" aria-label="La scène dans le jeu" hidden></canvas>
+      <div id="poignees"></div>
+      <p id="attente" role="status">Le studio s'ouvre…</p>
+      <div class="flottant haut">
+        <div role="group" aria-label="Où le jouer" id="ou">
+          <button type="button" data-ou="seul">Seul</button>
+          <button type="button" data-ou="jeu">Dans le jeu</button>
+        </div>
+        <div role="group" aria-label="Angle" id="angles">
+          <button type="button" data-angle="jeu">Caméra du jeu</button>
+          <button type="button" data-angle="face">Face</button>
+          <button type="button" data-angle="trois-quarts">Trois quarts</button>
+          <button type="button" data-angle="profil">Profil</button>
+          <button type="button" data-angle="autre">Autre profil</button>
+          <button type="button" data-angle="dos">Dos</button>
+          <button type="button" data-angle="dessus">Dessus</button>
+        </div>
+      </div>
+      <p id="mot" role="status" hidden></p>
+    </div>
+    <div id="temps">
+      <div id="rail">
+        <input type="range" id="curseur" min="0" max="1" step="any" value="0" aria-label="L'instant montré">
+        <div id="reperes"></div>
+      </div>
+      <div class="lecture">
+        <button type="button" id="recule" aria-label="Une image en arrière">◀︎ Image</button>
+        <button type="button" id="jouer" class="fort">Pause</button>
+        <button type="button" id="avance" aria-label="Une image en avant">Image ▶︎</button>
+        <div role="group" aria-label="Vitesse" id="vitesses">
+          <button type="button" data-vitesse="1">Normal</button>
+          <button type="button" data-vitesse="0.5">½</button>
+          <button type="button" data-vitesse="0.25">¼</button>
+          <button type="button" data-vitesse="0.1">⅒</button>
+        </div>
+        <output id="montre"></output>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <div role="tablist" id="onglets">
+      <button type="button" role="tab" id="onglet-notes" aria-controls="notes">Commentaires</button>
+      <button type="button" role="tab" id="onglet-retouche" aria-controls="retouche">Retoucher</button>
+    </div>
+    <div id="notes" role="tabpanel" aria-labelledby="onglet-notes">
+      <form id="ecrire">
+        <label for="texte">Ce que tu vois à cet instant</label>
+        <textarea id="texte" rows="3" placeholder="Par exemple : le coude est trop raide, on dirait qu'elle attend"></textarea>
+        <button type="submit" class="fort">Ajouter ici</button>
+      </form>
+      <p id="copie" hidden><label for="acopier">À copier dans la discussion</label><textarea id="acopier" rows="6" readonly></textarea></p>
+      <ol id="carnet"></ol>
+    </div>
+    <div id="retouche" role="tabpanel" aria-labelledby="onglet-retouche" hidden>
+      <p id="consigne"></p>
+      <div id="poses" role="group" aria-label="Les poses clés"></div>
+      <div id="valeurs"></div>
+      <div class="actions" id="actions">
+        <button type="button" id="annuler">Annuler</button>
+        <button type="button" id="comparer" aria-pressed="false">Voir l'original</button>
+        <button type="button" id="effacer">Tout remettre</button>
+      </div>
+      <form id="demander" hidden>
+        <label for="demande">Ou demande-le à Claude</label>
+        <textarea id="demande" rows="2" placeholder="Par exemple : plus bas, et le poing part de plus loin"></textarea>
+        <button type="submit" class="fort">Essayer</button>
+        <p id="reponse" role="status"></p>
+      </form>
+    </div>
+  </aside>
+</main>
+<script type="module" src="./studio.ts"></script>
+</body>
+</html>

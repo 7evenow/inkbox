@@ -84,7 +84,7 @@ const [ECART, ECART_DU_PIED, PENCHE] = [0.42, 0.32, 0.55]
 const [RETOURNEE, SE_TOURNE] = [0.4, 24]
 /** En vol, elle se penche en avant d'autant, en radians, et tout son corps suit la pente de sa route : de cette part en montant, et de celle-ci en plongeant, la tête la première. Et elle se couche plus encore dans ses virages : de tant par radian par seconde, et au plus de tant, en radians. */
 const [EN_AVANT, EN_MONTANT, EN_PLONGEANT, SE_COUCHE, COUCHEE] = [0.36, 0.95, 1.05, 0.17, 0.62]
-const DU_BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)/
+const DU_BRAS = /^(epaule|bras|deltoide|avantbras|main|doigts|bouts|pouce)/
 /** Quand elle se bat, sa tête, son dos et ses bras traînent, dépassent, et reviennent : de cette part, et tant de fois plus vite qu'en vol. Ce qui frappe traîne moins : il doit toucher juste. Ses jambes, elles, tiennent le sol. */
 const [SE_BALANCE, FRAPPE_JUSTE, PLUS_SEC] = [0.85, 0.35, 1.7]
 const PARTOUT: readonly Partout[] = ['tronc', 'brasG', 'brasD', 'jambeG', 'jambeD']

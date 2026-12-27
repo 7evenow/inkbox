@@ -31,8 +31,8 @@ def en_l_air(a):
     # Le crochet : l'explosion lui part derrière le poing.
     a.ajout("Air crochet", .52, [
         (0, EN_VOL),
-        (.2, P((-24, 20, -20), 20, -26, -112, menton=6, bosse=14, g=(110, 320, 820), d=(-330, -190, 780), cg=(180, 200, 700), cd=(-330, -40, 760), epauleD=[-20, 16], cuisseG=[-78, 14, 0], genouG=110, piedG=[24], cuisseD=[34, 16, 0], genouD=78, piedD=[54], **LIBRES)),
-        (.42, P((34, 140, 0), 18, 32, 64, menton=4, g=(280, -50, 630), d=(-20, 630, 850), cg=(300, -120, 640), cd=(-170, 460, 860), epauleD=[38, 18], poingG=.5, cuisseG=[-26, 18, 0], genouG=94, piedG=[46], cuisseD=[-30, 26, 0], genouD=66, piedD=[50], **LIBRES)),
+        (.2, P((-24, 20, -20), 20, -26, -112, menton=6, bosse=14, g=(110, 330, 740), d=(-300, -30, 640), cg=(180, 200, 640), cd=(-270, -140, 660), epauleD=[-14, 8], cuisseG=[-78, 14, 0], genouG=110, piedG=[24], cuisseD=[34, 16, 0], genouD=78, piedD=[54], **LIBRES)),
+        (.42, P((34, 140, 0), 18, 32, 64, menton=4, g=(280, -50, 630), d=(-20, 630, 820), cg=(300, -120, 640), cd=(-160, 470, 790), epauleD=[38, 18], poingG=.5, cuisseG=[-26, 18, 0], genouG=94, piedG=[46], cuisseD=[-30, 26, 0], genouD=66, piedD=[50], **LIBRES)),
         (.54, P((70, 170, -40), 30, 46, 122, menton=2, g=(290, -170, 520), d=(330, 360, 640), cg=(300, -180, 580), cd=(180, 430, 720), poingG=.5, cuisseG=[-10, 20, 0], genouG=84, piedG=[50], cuisseD=[-72, 18, 0], genouD=96, piedD=[34], **LIBRES)),
         (.82, finit_en_vol(30, -10)),
         (1, finit_en_vol())], vent=10)
@@ -69,8 +69,8 @@ def en_l_air(a):
         (0, EN_VOL),
         (.18, P((-40, 40, 10), 26, -40, -86, menton=4, bosse=12, g=(60, 330, 700), d=(-330, -90, 520), cg=(150, 190, 620), cd=(-330, -60, 660), poingD=0, mainD=[-40, 0, 0], cuisseG=[-88, 10, 0], genouG=112, piedG=[26], cuisseD=[-20, 20, 0], genouD=110, piedD=[44], **LIBRES)),
         (.36, P((0, 80, 50), 14, 24, -40, menton=4, regarde=-6, g=(220, 220, 560), d=(-240, 60, 760), cg=(270, 90, 560), cd=(-280, -40, 710), cuisseG=[-14, 8, 0], genouG=78, piedG=[48], cuisseD=[26, 50, 0], genouD=112, piedD=[36], **LIBRES)),
-        (.48, P((70, 190, 90), -2, 74, 72, menton=2, regarde=-10, g=(330, 160, 330), d=(-90, -130, 730), cg=(330, 40, 400), cd=(-120, -140, 850), cuisseG=[30, -4, 0], genouG=70, piedG=[54], cuisseD=[-12, 82, 0], genouD=2, piedD=[30], **hanche, **LIBRES)),
-        (.6, P((90, 200, 40), 6, 70, 138, menton=2, regarde=-10, g=(340, 40, 260), d=(80, -200, 640), cg=(340, -60, 370), cd=(-10, -240, 740), cuisseG=[-14, 6, 0], genouG=78, piedG=[44], cuisseD=[-14, 66, 0], genouD=30, piedD=[30], **hanche, **LIBRES)),
+        (.48, P((70, 190, 90), -2, 74, 72, menton=2, regarde=-10, g=(330, 160, 330), d=(110, 60, 660), cg=(330, 40, 400), cd=(230, 30, 720), cuisseG=[30, -4, 0], genouG=70, piedG=[54], cuisseD=[-12, 82, 0], genouD=2, piedD=[30], **hanche, **LIBRES)),
+        (.6, P((90, 200, 40), 6, 70, 138, menton=2, regarde=-10, g=(340, 40, 260), d=(140, 30, 610), cg=(340, -60, 370), cd=(260, -10, 660), cuisseG=[-14, 6, 0], genouG=78, piedG=[44], cuisseD=[-14, 66, 0], genouD=30, piedD=[30], **hanche, **LIBRES)),
         (.84, finit_en_vol(20, -10)),
         (1, finit_en_vol())], vent=9)
 
@@ -79,7 +79,7 @@ def en_l_air(a):
     vise = dict(poing=0, mainD=[62, 0, 0], mainG=[30, 0, 0])
     a.ajout("Detonation", .86, [
         (0, EN_VOL),
-        (.13, pivote(P((-20, 40, 60), -16, -14, -104, menton=14, bosse=12, g=(70, 450, 640), d=(-300, -260, 800), cg=(160, 280, 680), cd=(-330, -90, 820), poing=0, mainD=[40, 0, 0], cuisseG=[-104, 12, 0], genouG=118, piedG=[26], cuisseD=[26, 14, 0], genouD=96, piedD=[54], **LIBRES), 14)),
+        (.13, pivote(P((-20, 40, 60), -16, -14, -104, menton=14, bosse=12, g=(70, 450, 640), d=(-290, -160, 700), cg=(160, 280, 680), cd=(-280, -190, 760), poing=0, mainD=[40, 0, 0], cuisseG=[-104, 12, 0], genouG=118, piedG=[26], cuisseD=[26, 14, 0], genouD=96, piedD=[54], **LIBRES), 14)),
         (.26, pivote(P((0, 120, 40), 30, 0, 26, menton=-14, bosse=18, g=(20, 460, 520), d=(-20, 520, 480), cg=(210, 330, 580), cd=(-190, 350, 570), epauleD=[26, 4], **vise, cuisseG=[-58, 12, 0], genouG=104, piedG=[46], cuisseD=[-6, 14, 0], genouD=70, piedD=[58], **LIBRES), 46)),
         (.34, pivote(P((0, 130, 20), 30, 0, 32, menton=-16, bosse=22, g=(20, 480, 520), d=(-20, 550, 480), cg=(220, 340, 580), cd=(-200, 370, 570), epauleD=[32, 4], **vise, cuisseG=[-48, 12, 0], genouG=112, piedG=[48], cuisseD=[8, 14, 0], genouD=78, piedD=[60], **LIBRES), 56)),
         (.42, P((0, 10, 110), -12, 0, 10, menton=26, bosse=6, g=(210, 290, 820), d=(-160, 360, 880), cg=(270, 130, 740), cd=(-250, 180, 780), poing=0, main=[40, 0, 0], cuisseG=[-84, 16, 0], genouG=56, piedG=[50], cuisseD=[-58, 16, 0], genouD=48, piedD=[50], **LIBRES)),

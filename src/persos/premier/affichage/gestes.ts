@@ -72,7 +72,7 @@ const FORMES: Partial<Record<Forme, { pousse: string; garde: string; enCourse: s
   tentacules: { pousse: 'Tentacules poussent', garde: 'Garde tentacules', enCourse: 'Tentacules en course', bras: ['G', 'D'] },
 }
 /** Les os d'un bras, de l'épaule au bout des doigts. */
-const BRAS = /^(epaule|bras|avantbras|main|doigts|bouts|pouce)(?=[GD]$)/
+const BRAS = /^(epaule|bras|deltoide|avantbras|main|doigts|bouts|pouce)(?=[GD]$)/
 /** Ses bras prennent cette pose, puis la quittent, à cette vivacité. */
 const CHANGE_DE_BRAS = 14
 /** Après un coup, à l'arrêt, il reste en garde ce temps-là, puis se détend. En secondes. */

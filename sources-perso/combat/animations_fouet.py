@@ -15,7 +15,7 @@ def clips():
     C = {}
 
     def ajout(nom, duree, suite, vent=10):
-        fn = cles(suite, False, duree, False)
+        fn = cles(suite, False, duree, False, coup=True)
         fn.porte = True
         C[nom] = fn, duree, False, vent
 
