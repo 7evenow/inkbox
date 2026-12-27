@@ -74,7 +74,7 @@ export class Explosions {
     this.sillage = new Sillage(loge, this.gerbes, this.paumes)
     this.cyclone = new Cyclone(loge)
     this.fronde = new Fronde(loge)
-    this.bouquet = new Bouquet(this.gerbes, this.paumes, (...lueur) => this.luire(...lueur))
+    this.bouquet = new Bouquet(this.gerbes, this.paumes, (...lueur) => this.luire(...lueur), (...lueur) => this.allumer(...lueur))
   }
 
   reagir(evenement: Evenement, camera: Camera): void {
@@ -264,7 +264,8 @@ export class Explosions {
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
     this.gerbes.frapper(OU, SOUFFLE, taille, 14)
     if (SOUFFLE.y > -0.7) this.gerbes.frapper(OU, BAS, taille, 12)
-    this.luire(OU, 8 * taille, 0.95, 0.4)
+    // Une petite éclaire moins : plusieurs de suite n'éblouissent pas.
+    this.luire(OU, 8 * taille, 0.95 * palier(0, 0.8, taille), 0.4)
   }
 
   /** Le mur qu'elle quitte. */

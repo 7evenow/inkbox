@@ -28,11 +28,12 @@ export class Bouquet {
   private readonly encore: { dans: number; ou: THREE.Vector3 }[] = []
   private readonly tirage = hasard(101)
 
-  /** `luire` : la lumière que ça jette sur la ville. */
+  /** `luire` : la lumière que ça jette sur la ville, et qui s'éteint peu à peu. `allumer` : celle qui suit quelque chose, à redemander à chaque image. */
   constructor(
     private readonly gerbes: Gerbes,
     private readonly paumes: Paumes,
     private readonly luire: (ou: THREE.Vector3, portee: number, force: number, duree: number) => void,
+    private readonly allumer: (ou: THREE.Vector3, portee: number, force: number) => void,
   ) {}
 
   /** À bout portant, tout part de là, droit devant : une étoile immense, des anneaux qui filent, et le sol qui brûle dessous. */
@@ -103,7 +104,7 @@ export class Bouquet {
       this.vers(VERS).multiplyScalar(this.entre(0.05, 0.4))
       this.gerbes.etoiles.naitre(LA.set(x, y + 0.7, z).add(VERS), VERS, this.entre(0.14, 0.5), this.entre(0.3, 0.75), { penche: this.entre(-0.3, 0.3), large: 0.75, creux: 0.45 }, { elan: RETOMBE })
     }
-    this.luire(LA.set(x, y + 0.7, z), 9, 0.6, 0.05)
+    this.allumer(LA.set(x, y + 0.7, z), 10, 0.85)
   }
 
   /** Une direction au hasard, de longueur 1. */
@@ -128,7 +129,7 @@ export class Bouquet {
         if (this.tirage() < 0.34) this.gerbes.etoiles.naitre(OU, SUR_PLACE, melanger(...DANS_SA_PAUME, amasse) * this.entre(0.75, 1.2), 0.035, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.45 })
       }
     }
-    for (const main of mains) this.luire(this.paumes.trouver(main, OU), 7, 0.25 + 0.6 * amasse, 0.05)
+    for (const main of mains) this.allumer(this.paumes.trouver(main, OU), 7, (0.35 + 0.6 * amasse) / mains.length)
   }
 
   private entre(a: number, b: number): number {
