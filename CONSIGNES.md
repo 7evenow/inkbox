@@ -123,7 +123,8 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **Demandé** : une page à part du jeu, avec le même moteur, pour voir les animations, les coups de grâce et plus tard les cinématiques, y écrire des commentaires, bouger un peu le modèle à la main, et avoir Claude dedans. Le but : moins d'allers-retours, une qualité plus régulière. Les retouches agissent sur les valeurs du code, sans copie.
 - **Pas de clé GitHub dans la page** : l'idée a été évoquée, Théo ne l'a pas acceptée. À la place, la page garde ses retouches et Claude les écrit dans le code (choix de Claude).
 - **Fait, à essayer par lui** : `outils/studio/`, mode d'emploi dans son `LISEZMOI.md`. Le jeu n'a pas changé.
-- **Pas encore** : les cinématiques, qui n'existent pas, et les retouches à la main du premier perso, dont les gestes ne sont pas écrits pose par pose.
+- **Pas encore** : les cinématiques, qui n'existent pas, et les retouches à la main du premier perso : le studio ne sait lire que l'écriture du deuxième.
+- **Remarque de Théo, 27 décembre, 4 h 16** : il ne comprend pas pourquoi il ne peut pas toucher au premier, et trouve que les animations « sont pas du tout gérées de la même manière entre les 2 ». C'est vrai : même squelette et même moteur, mais le premier s'écrit en angles de bras, souvent à partir d'une autre pose, et le deuxième en disant où vont ses poings et ses coudes. Une seule façon pour les deux est proposée, sa réponse est attendue.
 
 ## À faire maintenant
 
