@@ -231,13 +231,16 @@ export class Gerbes {
     if (ESSAI.braises && boule) this.retomber(ou, souffle, boule * taille, amorce, suivi)
   }
 
-  /** Ce qui reste : quelques volutes qui s'écartent, montent, et se déchirent. Une petite explosion n'en laisse qu'une. */
+  /** La fumée prend le chemin du souffle : un grand panache, effilé là où il naît, et deux plus courts de travers. Vers le sol, ils filent au ras de lui. */
   private fumer(ou: THREE.Vector3, souffle: THREE.Vector3, rayon: number, amorce: number, suivi: { elan?: THREE.Vector3 }): void {
-    const nombre = Math.round(Math.min(4, Math.max(1, (rayon - 0.4) * 5)))
+    const auSol = souffle.y < -0.6
+    const nombre = rayon > 0.7 ? 3 : 1
+    const debut = this.tirage() * TOUR
     for (let i = 0; i < nombre; i++) {
-      this.ecarter(souffle, this.entre([0.4, 1.7]), ((i + this.tirage()) / nombre) * TOUR)
-      VERS.multiplyScalar(this.entre([0.6, 1.3]) * rayon).y += this.entre([0.3, 0.7]) * rayon
-      this.etoiles.volute(ou, VERS, rayon * this.entre([0.42, 0.62]), this.entre([0.55, 0.85]), { retard: amorce + this.entre([0.07, 0.13]), ...suivi })
+      if (auSol) VERS.set(Math.cos(debut + (i / nombre) * TOUR), this.entre([0.12, 0.3]), Math.sin(debut + (i / nombre) * TOUR)).normalize()
+      else this.ecarter(souffle, i === 0 ? 0 : this.entre([0.35, 0.6]), debut + i * Math.PI)
+      const long = rayon * (auSol || i === 0 ? this.entre([2.8, 3.4]) : this.entre([1.7, 2.3]))
+      this.etoiles.panache(ou, VERS.multiplyScalar(long), this.entre([0.55, 0.8]), { retard: amorce + this.entre([0.04, 0.09]), ...suivi })
     }
   }
 

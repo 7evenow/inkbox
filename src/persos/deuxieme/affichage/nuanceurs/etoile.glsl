@@ -47,24 +47,53 @@ void flamme(vec2 p, float part) {
 float bord() {
   float part = vAge.x;
   if (vAllure.w > 6.5) {
-    // Des bouillons serrés ; leurs deux couches claires se posent en haut, du côté du jour.
-    for (int k = 0; k < 3; k++) couches[k] = 9.;
-    for (int i = 0; i < 6; i++) {
-      float n = float(i), a = n * 1.257 + tire(n) * .8;
-      vec2 c = i == 5 ? vec2(0.) : vec2(cos(a), sin(a) * .8) * (.5 + .2 * tire(n + 7.));
-      float r = i == 5 ? .66 : .3 + .24 * tire(n + 13.);
-      for (int k = 0; k < 3; k++) {
-        float f = float(k);
-        couches[k] = min(couches[k], length(vLa - c - vec2(-.04, .08) * f) / (r * (1. - .19 * f)));
+    // x : de sa naissance (0) à sa tête (1) ; y : en travers. Des traits à la base, puis des bouillons de plus en plus gros, poussés les uns devant les autres.
+    vec2 p = vLa, d = vAllure.xy;
+    // Le jour vient d'en haut : les aplats clairs se posent de ce côté.
+    vec2 jour = normalize(vec2(d.y, d.x) + vec2(.25, 0.));
+    float graine = vAge.y * 40.;
+    // En vieillissant il se défait : les bouillons se séparent et fondent.
+    float fond = smoothstep(.35, 1., part);
+    float bord = 9., ton = 0.;
+    // La traîne : trois traits effilés aux deux bouts.
+    for (int i = 0; i < 3; i++) {
+      float n = float(i) - 1., x = (p.x - .25 * part) / .62;
+      if (x > 0. && x < 1.) {
+        float large = (.02 + .022 * (1. - abs(n))) * sin(x * 3.14159) * (1. + x) * (1. - part);
+        float ici = abs(p.y - n * (.02 + .15 * x * x)) / max(large, .003);
+        if (ici < bord) bord = ici;
+        if (ici < 1.) ton = 1.;
       }
     }
-    // Puis le milieu se vide, de travers : il reste des croissants, qui s'amincissent.
-    float graine = vAge.y * 90.;
-    if (part > .35) {
-      if (length(vLa - .3 * vec2(cos(graine), -abs(sin(graine)))) < (part - .35) * 2.3) return 9.;
-      return couches[0] / (1. - .5 * (part - .35));
+    for (int i = 0; i < 15; i++) {
+      float n = float(i), ou = .27 + .051 * n + .05 * tire(n) + .1 * fond;
+      float cote = mod(n, 2.) * 2. - 1.;
+      vec2 c = vec2(ou, cote * (.015 + .2 * ou * ou * tire(n + 7.)) * (1. + .9 * fond));
+      c.y += .03 * sin(ou * 9. - part * 6. + graine);
+      float r = (.025 + .16 * ou * (.5 + .7 * tire(n + 13.))) * (i == 14 ? .8 : 1.) * (1. - .72 * fond);
+      vec2 q = p - c;
+      // Plus long que haut : le souffle les étire.
+      // Jamais rond : de travers, avec un bord qui boucle.
+      float tour = atan(q.y, q.x);
+      r *= 1. + .11 * sin(tour * 3. + n * 2.3 + graine) + .09 * abs(sin(tour * 2.5 + n + graine));
+      float ici = length(q * vec2(.66, 1.)) / max(r, .004);
+      // Un bouillon sur trois laisse une pointe rabattue en arrière, par le flanc.
+      float le = -q.x / (2.6 * r);
+      if (i % 3 == 1 && le > 0. && le < 1.) {
+        float fil = q.y - cote * r * (.5 + .9 * le * le);
+        float pointe = abs(fil) / max(r * .5 * (1. - le), .003);
+        if (pointe < bord) bord = pointe;
+        if (pointe < 1. && ton < .5) ton = 1.;
+      }
+      // Sur la fin, un creux les mange par-derrière : il reste des croissants.
+      if (part > .5 && length(q + vec2(r * (1.9 - 3.6 * (part - .5)), 0.)) < r) ici = 9.;
+      if (ici < bord) bord = ici;
+      if (ici < 1.) ton = length((q - jour * r * .36) * vec2(.66, 1.)) < r * .68 ? 2. : length((q - jour * r * .18) * vec2(.66, 1.)) < r * .92 ? 1. : 0.;
     }
-    return couches[0];
+    // La base s'efface la première, en dents pointues.
+    if (part > .3 && p.x < (part - .3) * 1.3 + .1 * abs(sin(p.y * 21. + graine)) - .25 * abs(p.y)) return 9.;
+    couches[1] = ton;
+    return bord;
   }
   if (vAllure.w > 5.5) {
     // Un lambeau en croissant, le creux tourné vers d'où il vient.
