@@ -47,18 +47,14 @@ def garde_et_contres(a):
         (1, couverte(a, (0, 30, -150), 46, 0, -10, appuis))], vent=3)
 
     # ================================================================ ses contres
-    # Poing contre poing : elle frappe dans son coup. Ça explose entre les deux, et la même main se rouvre en pleine figure.
+    # Poing contre poing : son gauche part dans son coup, tout droit, et ça explose entre les deux. Ses hanches se retournent derrière, et le droit finit en pleine figure.
     a.ajout("Contre poing", .84, [
         (0, CHARGEE),
-        (.17, P((-36, 60, -190), 22, -12, -84, menton=6, bosse=12, g="vise", d="joue+30 -10 -20", poingG=.3, **pieds((104, 280, 96), (106, -150, 84), (-14, 12, 0), (20, 44, 0)))),
-        (.27, P((-4, 170, -150), 18, -10, -14, menton=4, bosse=10, g="garde", d="joue", **pieds((104, 380, 70), (92, -180, 116), (-4, 14, 0), (48, 22, 0)))),
-        (DEVIE, P((20, 250, -66), 18, -8, 62, menton=4, g="hanche", d=(-20, 760, 700), cd=(-110, 460, 620), epauleD=[36, 4], **pieds((104, 380, 68), (78, -140, 130), (0, 14, 0), (60, 2, 0)))),
-        # Son poing rebondit sur l'explosion : l'épaule recule, le bras se replie, tout se recharge.
-        (.46, P((-26, 186, -170), 12, -14, -52, menton=6, bosse=12, g="garde", d="joue+40 0 -50", poingD=.2, mainD=[-40, 0, 0], **pieds((104, 380, 68), (92, -170, 112), (0, 14, 0), (42, 30, 0)))),
-        (.53, P((0, 260, -150), 16, -8, 4, menton=4, bosse=10, g="garde", d="joue", poingD=0, mainD=[-60, 0, 0], **pieds((106, 430, 76), (84, -180, 128), (-8, 14, 0), (54, 16, 0)))),
-        (.6, P((26, 336, -50), 16, -10, 72, menton=4, g="loin", d=(0, 860, 740), cd=(-100, 550, 650), epauleD=[40, 6], poingD=0, mainD=[-72, 0, 0], **pieds((108, 440, 68), (74, -60, 140), (0, 16, 0), (62, -4, 0)))),
-        (.7, P((30, 346, -84), 22, -2, 88, menton=4, g="loin", d="travers+60 30 40", epauleD=[30, 0], poingD=.2, mainD=[-30, 0, 0], **pieds((108, 430, 68), (70, -30, 170), (4, 18, 0), (60, -4, 0)))),
-        (.87, finit(20, -10)),
+        (.2, P((-34, 56, -224), 34, -10, -20, menton=4, bosse=14, g="joue+30 -20 -30", d="hanche", **pieds((104, 300, 96), (104, -150, 84), (-10, 12, 0), (24, 40, 0)))),
+        (DEVIE, P((-14, 250, -150), 20, -4, -92, menton=6, bosse=10, frappe="g", g=(10, 860, 700), d="hanche+20 -40 10", epauleG=[34, 4], **pieds((104, 400, 68), (98, -170, 88), (-14, 14, 0), (34, 34, 0)))),
+        (.49, P((-6, 262, -190), 26, -12, -58, menton=4, bosse=12, g="vise+10 -60 -10", d="hanche+30 -20 110", **pieds((104, 404, 68), (90, -190, 112), (-4, 14, 0), (50, 22, 0)))),
+        (.6, P((26, 350, -96), 20, -8, 70, menton=4, frappe="d", g="hanche", d=(-6, 940, 720), cd=(-110, 640, 640), epauleD=[38, 4], **pieds((106, 408, 68), (76, -110, 142), (0, 16, 0), (62, 0, 0)))),
+        (.86, P((24, 330, -160), 34, -2, 88, menton=2, g="loin", d="garde+0 50 -30", **pieds((106, 408, 68), (72, -60, 160), (2, 18, 0), (60, -4, 0)))),
         (1, finit())], vent=9)
 
     # L'épaule : elle plonge sous le coup, les paumes au sol, et se relève d'un bloc. Il lui passe par-dessus.

@@ -6,20 +6,17 @@ from bagarre import CHARGEE, P, finit, pieds
 
 
 def poings(a):
-    # Le grand swing : elle se cambre, le poing loin derrière la tête, et se jette tout entière dessus. Le poing passe, elle manque de tomber avec, une jambe en l'air derrière elle.
+    # Le grand swing : elle se cambre, le poing loin derrière la tête, et se jette tout entière dessus. Le poing s'écrase, le bras verrouillé derrière, et tout son poids continue : elle manque de tomber avec, une jambe en l'air.
     a.ajout("Grand swing", .5, [
         (0, CHARGEE),
         (.15, P((-46, 70, -120), -4, -16, -96, menton=10, bosse=10, g="vise", d="arme", poingG=.3, mainD=[-20, 0, 0],
                 **pieds((106, 262, 130), (108, -170, 72), (-22, 6, 0), (6, 52, 0)))),
-        (.25, P((-6, 176, -90), 10, -12, -20, menton=6, bosse=8, g="garde", d="traine", mainD=[-30, 0, 0],
+        (.25, P((-6, 176, -90), 10, -12, -20, menton=6, bosse=8, g="garde", d="traine+10 0 90", mainD=[-30, 0, 0],
                 **pieds((104, 372, 72), (86, -160, 104), (-6, 12, 0), (44, 26, 0)))),
-        (.34, P((26, 262, -44), 16, -10, 66, menton=6, bosse=4, g="hanche", d=(-10, 780, 730), cd=(-110, 480, 640), epauleD=[34, 4],
+        (.34, P((26, 262, -44), 16, -10, 62, menton=6, bosse=4, frappe="d", g="hanche", d=(-10, 780, 730), cd=(-130, 480, 690), epauleD=[34, 4],
                 **pieds((104, 372, 68), (74, -130, 140), (0, 14, 0), (62, 0, 0)))),
-        (.43, P((44, 290, -96), 30, 6, 102, menton=2, g="loin", d="travers", epauleD=[30, 0],
-                **pieds((106, 372, 68), (66, -100, 180), (4, 20, 0), (66, -6, 0)))),
-        (.58, P((40, 266, -180), 44, 16, 104, menton=0, g="loin", d="travers bas",
-                **pieds((106, 300, 84), (56, 60, 190), (24, 32, 0), (40, -4, 0)))),
-        (.8, finit(44, -20)),
+        (.72, P((44, 290, -160), 38, 6, 100, menton=0, g="loin", d="garde+-20 60 -60",
+                **pieds((106, 340, 76), (58, 20, 190), (14, 28, 0), (52, -4, 0)))),
         (1, finit(20))], vent=9)
 
     # Le direct d'épaule : elle se ramasse, et enfonce la porte. Le pied claque devant, l'épaule passe, et le poing au bout. Le plus vif.
@@ -39,16 +36,13 @@ def poings(a):
     # Le crochet de chantier : tout son poids sur la hanche droite, et le bras part au large, à l'horizontale, comme une barre de fer. Le corps bascule derrière.
     a.ajout("Crochet lourd", .5, [
         (0, CHARGEE),
-        (.15, P((-92, 110, -252), 26, -54, -104, menton=4, bosse=14, g=(50, 380, 740), d=(-410, -80, 540), cg=(120, 240, 600), cd=(-340, -100, 610), poingG=.3, mainD=[-40, 0, 0],
-                **pieds((126, 290, 68), (128, -110, 90), (0, 18, 0), (26, 54, 0)))),
-        (.34, P((34, 220, -128), 14, 34, 50, menton=4, g=(260, 30, 700), d=(-70, 660, 800), cg=(280, -90, 620), cd=(-210, 470, 800), epauleD=[26, 24], mainD=[10, 0, 0], poingG=.6,
-                **pieds((112, 330, 76), (96, -60, 140), (14, 34, 0), (58, -20, 0)))),
-        (.44, P((84, 250, -190), 32, 60, 122, menton=2, g=(260, -120, 660), d=(350, 430, 610), cg=(290, -150, 590), cd=(210, 480, 700), epauleD=[30, 8], mainD=[36, 0, 0], poingG=.5,
-                **pieds((114, 330, 94), (60, 90, 200), (30, 50, 0), (40, -20, 0)))),
-        (.6, P((60, 250, -226), 44, 40, 106, menton=2, g=(260, -160, 560), d=(330, 260, 480), cg=(290, -160, 570), cd=(260, 330, 560), mainD=[20, 0, 0],
-               **pieds((110, 220, 100), (90, 270, 90), (30, 30, 0), (4, -4, 0)))),
-        (.8, finit(36, -10)),
-        (1, finit(14))], vent=9, mains=dict(d=[(.25, (-410, 280, 720))]))
+        (.17, P((-80, 90, -230), 24, -34, -104, menton=4, bosse=14, g="vise", d="arme+20 -10 -110", poingG=.4,
+                **pieds((116, 290, 68), (124, -120, 88), (0, 16, 0), (24, 48, 0)))),
+        (.34, P((10, 330, -66), 8, 12, 36, menton=6, bosse=8, frappe="d", g="hanche", d=(-30, 660, 720), cd=(-250, 560, 760), epauleD=[16, 14],
+                **pieds((110, 420, 70), (92, -90, 134), (4, 26, 0), (56, -4, 0)))),
+        (.72, P((56, 326, -190), 34, 24, 112, menton=2, g="loin", d="garde+20 60 -50",
+                **pieds((112, 400, 72), (64, 60, 180), (14, 40, 0), (44, -12, 0)))),
+        (1, finit(20))], vent=9)
 
     # Le coude retourné : l'élan continue. Elle tourne sur un pied, basse et large comme un compas, et le coude arrive avec tout le tour, l'autre main qui pousse derrière.
     a.ajout("Coude retourne", .54, [

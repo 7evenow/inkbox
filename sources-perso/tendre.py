@@ -10,11 +10,12 @@ import animations
 import articulations as art
 import numpy as np
 from articulations import BAS, MILIEU, SANS_VRILLE
-from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
+from scipy.interpolate import PchipInterpolator, PPoly
 
 TOURS = np.radians(np.arange(0, 360, 6))            # les places qu'on essaie pour le coude, tout autour de la ligne de l'épaule au poing
 PAUME = .75                                         # le poing est là, le long de l'os de la main
 LE_LONG = np.linspace(.45, 1, 4)                    # où on regarde si le bras entre dans le corps ; près de l'épaule, il le touche forcément
+LANCE = 1.5                                         # à quel point un bras qui frappe arrive encore lancé sur ce qu'il touche : 1, à sa vitesse moyenne
 AUTOUR = {s: (np.array([s * math.cos(math.pi / 4), math.sin(math.pi / 4), 0]), np.array([0, 0, 1.])) for s in (1, -1)}      # depuis MILIEU : vers dehors et l'arrière, vers le haut
 
 
@@ -237,8 +238,8 @@ def hors(p, marge=6):
     return p
 
 
-def courbe(moments, bras, boucle):
-    """D'un bras à l'autre, sans jamais dépasser."""
+def courbe(moments, bras, boucle, touches=()):
+    """D'un bras à l'autre, sans jamais dépasser. `touches` : les moments où il frappe. Il y arrive lancé, et s'y verrouille net."""
     t, y = np.array(moments, float), np.array(bras, float)
     if boucle:
         t, y = np.r_[t[-1] - 1, t, t[0] + 1, t[1] + 1], np.vstack([y[-1:], y, y[:2]])
@@ -248,4 +249,11 @@ def courbe(moments, bras, boucle):
     for bout, voisin in ((0, 1), (-1, -2)):                                      # aux deux bouts, il ne part ni n'arrive jamais plus vite que sa moyenne
         moyenne = abs((y[voisin] - y[bout]) / (t[voisin] - t[bout]))
         pente[bout] = np.clip(pente[bout], -moyenne, moyenne)
-    return CubicHermiteSpline(t, y, pente)
+    entre, sort = pente.copy(), pente.copy()
+    for u in touches:
+        i = int(abs(t - u).argmin())
+        if i:
+            entre[i], sort[i] = LANCE * (y[i] - y[i - 1]) / (t[i] - t[i - 1]), 0
+    h = np.diff(t)[:, None]
+    m, p, q = np.diff(y, axis=0) / h, sort[:-1], entre[1:]
+    return PPoly(np.array([(p + q - 2 * m) / h ** 2, (3 * m - 2 * p - q) / h, p, y[:-1]]), t)

@@ -18,11 +18,18 @@ AVANCE |= {k + c: a for k, a in (("pas", .022), ("plante", .022), ("cale", .022)
 HANCHES = 423
 # Ses mains, elles, traînent derrière ses poignets.
 TRAINE = {"mainG": .018, "mainD": .018, "poingG": .01, "poingD": .01}
+# Un poing qui frappe. Juste avant, il est armé derrière sa cible, le poignet droit. Il y arrive lancé. Puis le bras reste verrouillé pendant que le corps continue de pousser : c'est ce temps-là qui fait le poids du coup.
+ARME = .062                                         # de combien il est armé en avance, en secondes
+VERROU = .085                                       # combien de temps le bras reste verrouillé, en secondes
+POUSSE = .34                                        # la part de son dernier élan que le corps continue, bras verrouillé
+SERRE = .11                                         # le poignet se raidit tant de temps avant
+LE_CORPS = ("depl", "bassin", "dos", "torse", "tete")
 
 
-def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, .22, .36), bosse=8, g=None, d=None, cg=None, cd=None, **r):
+def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, .22, .36), bosse=8, g=None, d=None, cg=None, cd=None, frappe=None, **r):
     """`ou` : de combien ses hanches se déplacent. `avant`, `gauche` : là où penche son buste, vu de l'autre, quel que soit son `tour` (positif : vers sa gauche).
-    `vire` : tout son corps a déjà tourné de cet angle, en plus. Sa tête reste sur l'autre, le menton rentré. `bosse` : les épaules remontées, comme une bête. Le reste : comme `pose`."""
+    `vire` : tout son corps a déjà tourné de cet angle, en plus. Sa tête reste sur l'autre, le menton rentré. `bosse` : les épaules remontées, comme une bête.
+    `frappe` : le poing qui touche ici, "g" ou "d". Le geste l'arme, raidit son poignet, le verrouille sur ce qu'il touche et fait pousser le corps derrière. Le reste : comme `pose`."""
     tronc, t = [], vire
     for part in partage:
         t += part * tour
@@ -30,7 +37,7 @@ def P(ou, avant=0, gauche=0, tour=0, regarde=0, menton=8, vire=0, partage=(.42, 
         tronc.append([part * (gauche * s + avant * c), part * (gauche * c - avant * s), part * tour])
     tronc[0][2] += vire
     q = dict(epaule=[4, bosse], poing=1) | r
-    return pose(depl=list(ou), bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[menton - .85 * avant, -.8 * gauche, max(-88, min(88, regarde - .95 * tour))], **q), dict(g=g, d=d, cg=cg, cd=cd)
+    return pose(depl=list(ou), bassin=tronc[0], dos=tronc[1], torse=tronc[2], tete=[menton - .85 * avant, -.8 * gauche, max(-88, min(88, regarde - .95 * tour))], **q), dict(g=g, d=d, cg=cg, cd=cd) | (dict(frappe=frappe) if frappe else {})
 
 
 def pieds(g, d, tg=(0, 12, 0), td=(0, 12, 0)):
@@ -42,7 +49,9 @@ def retourne(Q):
     """La même pose, de l'autre côté."""
     q, lieux = Q
     envers = {"g": "d", "d": "g", "cg": "cd", "cd": "cg"}
-    return miroir(q), {envers[k]: v if v is None or isinstance(v, str) else (-v[0], *v[1:]) for k, v in lieux.items()}
+    if "frappe" in lieux:
+        lieux = lieux | {"frappe": envers[lieux["frappe"]]}
+    return miroir(q), {envers.get(k, k): v if v is None or isinstance(v, str) else (-v[0], *v[1:]) for k, v in lieux.items()}
 
 
 def pivote(Q, bascule=0, vire=0, roule=0):
@@ -86,7 +95,15 @@ class Bagarre:
 
     def geste(self, duree, suite, boucle, mains=None):
         """`mains` : par où ses poings ou ses coudes passent en plus, entre deux poses : {"d": [(moment, place), …]}."""
+        touches = [(u, lieux["frappe"], min(VERROU / duree, .55 * (min([v for v, _ in suite if v > u], default=1) - u))) for u, (_, lieux) in suite if lieux.get("frappe")]
         fn = {k: courbe([(u, complet(q)[k]) for u, (q, _) in suite], boucle) for k in NEUTRE}
+        for k in LE_CORPS if touches else ():                                    # bras verrouillé, le corps pousse encore
+            pousse = [(u + v, fn[k](u) + POUSSE * (fn[k](u) - fn[k](u - ARME / duree))) for u, _, v in touches]
+            fn[k] = courbe(sorted([(u, complet(q)[k]) for u, (q, _) in suite] + pousse, key=lambda x: x[0]))
+        for c, cote in ((G, "g"), (D, "d")):                                     # son épaule, elle, reste derrière le poing
+            tient = [(u + v, complet(q)["epaule" + c]) for t, k, v in touches if k == cote for u, (q, _) in suite if u == t]
+            if tient:
+                fn["epaule" + c] = courbe(sorted([(u, complet(q)["epaule" + c]) for u, (q, _) in suite] + tient, key=lambda x: x[0]))
 
         def tot(u):
             """Ce que gagne ici ce qui part en avance : rien au tout début ni à la fin, pour que les gestes se suivent."""
@@ -95,9 +112,18 @@ class Bagarre:
         def en(u):
             if boucle:
                 return {k: np.array(f((u - TRAINE.get(k, 0) / duree) % 1)) for k, f in fn.items()}
-            return {k: np.array(f(min(1, max(0, u + AVANCE.get(k, 0) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
+            P = {k: np.array(f(min(1, max(0, u + AVANCE.get(k, 0) * tot(u) - TRAINE.get(k, 0) / duree)))) for k, f in fn.items()}
+            for c, k in ((G, "g"), (D, "d")) if touches else ():
+                r = raide(u, k)
+                P["main" + c], P["poing" + c] = P["main" + c] * (1 - r), P["poing" + c] * (1 - r) + r
+            return P
+
+        def raide(u, k):
+            """À quel point ce poignet est raide et ce poing serré : tout à fait, du moment où il s'arme à celui où il se relâche."""
+            return max([rampe(u, t - SERRE / duree, t - .5 * ARME / duree) * (1 - rampe(u, t + v, t + v + .06 / duree)) for t, c, v in touches if c == k], default=0)
         bras = {}
         for c, k in ((G, "g"), (D, "d")):
+            siens = [(u, v) for u, c_, v in touches if c_ == k]
             coudes = {u: lieux["c" + k] for u, (_, lieux) in suite} | dict((mains or {}).get("c" + k, []))
             dits = {u: lieux[k] for u, (_, lieux) in suite if lieux[k] is not None} | dict((mains or {}).get(k, []))
             cles = []
@@ -109,8 +135,18 @@ class Bagarre:
                     cles.append((P, poing, coude, 1))
                 else:
                     poing, coude = self.dans_le_torse(P, dits[u], coudes.get(u))
-                    cles.append((P, poing, coude, .5))
-            bras[c] = courbe_du_rig(sorted(dits), self.bras[c].suite(cles), boucle) if cles else None
+                    cles.append((P, poing, coude, 3 if any(u == t for t, _ in siens) else .5))       # quand il frappe, le coude compte autant que le poing
+            if cles:
+                moments, trouves = sorted(dits), self.bras[c].suite(cles)
+                for u, v in siens:
+                    i = moments.index(u)
+                    if i and u - moments[i - 1] > 1.6 * ARME / duree:            # armé, son bras attend que le corps soit parti
+                        moments.insert(i, u - ARME / duree)
+                        trouves.insert(i, trouves[i - 1])
+                        i += 1
+                    moments.insert(i + 1, u + v)
+                    trouves.insert(i + 1, trouves[i])
+            bras[c] = courbe_du_rig(moments, trouves, boucle, [u for u, _ in siens]) if cles else None
         # Un pied qui reste au sol y est tenu. Dès qu'il se lève, sa jambe tourne depuis la hanche, d'une pose à l'autre.
         poses = [(u, en(u)) for u, _ in suite]
         leve = {c: [P["cale" + c][0] < .5 or P["pas" + c][2] > LEVE for _, P in poses] for c in (G, D)}

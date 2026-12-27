@@ -48,7 +48,7 @@ def lire():
             c = complet(q)
             pose = dict(u=round(float(u), 4), tronc=[simple(c[k]) for k in ("bassin", "dos", "torse")], tete=simple(c["tete"]), cale=[float(c["caleG"][0]), float(c["caleD"][0])])
             pose["lieux"] = {k: simple(v) for k, v in lieux.items() if v is not None and not isinstance(v, str)}
-            pose["noms"] = {k: v for k, v in lieux.items() if isinstance(v, str)}
+            pose["noms"] = {k: v for k, v in lieux.items() if isinstance(v, str) and k != "frappe"}
             if source is not None:
                 v = {k: ecriture.nombre(n) for k, n in ecriture.valeurs(source).items() if k in ecriture.RETOUCHABLES and not ecriture.nommee(n)}
                 # Ce qui n'est pas écrit vaut ce que dit P(...). Ce qui est calculé ne se retouche pas.
