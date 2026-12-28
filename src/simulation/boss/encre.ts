@@ -6,7 +6,7 @@ import { borner } from '../../commun/maths'
  */
 
 /** Elle avance à cette vitesse, en m/s. */
-const AVANCE = 2
+const AVANCE = 3
 /** Dedans, on ne va pas plus vite que ça, en m/s. */
 export const PATAUGE = 3
 /** Elle agrippe après ce temps-là, et le tentacule frappe ce temps-là après la prise, en secondes. */
