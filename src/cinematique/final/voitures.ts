@@ -1,6 +1,7 @@
 /**
- * Les trois voitures du final, et les tentacules qui les portent. Chacune suit sa route, écrite au même temps que la partition :
- * une courbe qui passe par ses points sans à-coups, et ne casse que là où un coup la frappe.
+ * Les trois voitures du final et les tentacules qui les portent, l'encre qui file les chercher, et la caméra qui suit tout ça.
+ * Chacune suit sa route, écrite au même temps que la partition : une courbe qui passe par ses points sans à-coups, et ne casse que là
+ * où un coup la frappe. La deuxième est tranchée en deux : ses moitiés finissent chacune de son côté.
  */
 
 import * as THREE from 'three'
@@ -9,10 +10,11 @@ import { borner, palier } from '../../commun/maths'
 import type { VoitureLancee } from '../../simulation/boss/voiture-lancee'
 import { MODELES } from '../../simulation/rue/modeles'
 import { GAREES } from '../../ville/grand-quartier/toit-du-parking'
-import type { DecorDuDuel } from '../duel/decor'
-import type { Supplement } from '../duel/duel'
+import type { DecorDuDuel, Moitie } from '../duel/decor'
+import { type Cadre, placer, type Supplement } from '../duel/duel'
 import type { Partition, Place, Qui } from '../duel/partition'
-import { ARENE, CONTACTS, COUPS, DECALE, PORTES } from './partition'
+import { Camera } from './camera'
+import { ARENE, CHEMINS, CONTACTS, COUPS, DECALE, PORTES } from './partition'
 
 const EST = Math.PI / 2
 /** Le milieu d'une voiture garée, au-dessus de la dalle. */
@@ -53,6 +55,15 @@ function lire(route: readonly Point[], t: number, sortie: number[]): void {
   }
 }
 
+/** Quand son tentacule l'arrache de sa place, et quand il la lâche. */
+const PRISES = [
+  { arrache: 1.6, lache: 4.9 },
+  { arrache: 2.3, lache: 9.1 },
+  { arrache: 2.5, lache: 15.3 },
+] as const
+/** Quand sa lame tranche la deuxième, et quand tout saute. */
+const [COUPE, SAUTENT] = [11.5, 16.85]
+
 /** La route de la voiture `i`, partie de sa place. */
 function route(i: number, rang: number): Point[] {
   const garee = GAREES[rang]!
@@ -61,85 +72,87 @@ function route(i: number, rang: number): Point[] {
   const cap = (garee.cap * Math.PI) / 180
   const haut = EN_L_AIR[i]!
   const [ca, ch, cb] = CONTACTS[i]!
-  /** Son nez à `ecart` du point que le coup atteint, tournée vers elle. */
-  const devant = (ecart: number, monte = 0): Place => [ca - demi - ecart, ch + monte, cb]
-  const decale = i * 0.12
+  const { arrache } = PRISES[i]!
   const debut: Point[] = [
     point(0, chez, cap, 0, 0, 'arret'),
-    point(1.35 + decale, chez, cap, 0, 0, 'arret'),
+    point(arrache, chez, cap, 0, 0, 'arret'),
     // L'encre l'arrache : un à-coup, elle résiste, puis monte en se balançant.
-    point(1.75 + decale, [chez[0], 1.25, chez[2]], cap, 0.1, 0.14),
-    point(3.05 + decale, haut, EST, -0.12, -0.14),
-    point(3.7 + decale, [haut[0], haut[1] + 0.25, haut[2]], EST, -0.05, 0.1),
+    point(arrache + 0.3, [chez[0], 1.3, chez[2]], cap, 0.12, 0.18),
+    point(arrache + 1.3, haut, EST, -0.12, -0.14),
+    point(arrache + 1.9, [haut[0], haut[1] + 0.25, haut[2]], EST, -0.05, 0.1),
   ]
-  const s = haut[2] < 0 ? -1 : 1
   if (i === 0) {
     return [
       ...debut,
-      point(4.35, haut, EST, 0, -0.05, 'arret'),
-      // Armée loin derrière, puis jetée.
-      point(4.95, [haut[0] - 1.8, haut[1] + 0.8, haut[2] - 0.6], EST - 0.4, -0.35, 0.2, 'arret'),
-      point(5.25, [-3.2, 4.3, -3], EST - 0.1, 0.1, 0.1),
-      point(5.85, devant(3.4, 0.6), EST, 0.14, 0),
-      point(6.2, devant(1.6, 0.15), EST, 0.06, 0),
-      point(6.45, devant(0.35), EST, 0.02, 0),
-      point(6.5, devant(0), EST, 0, 0, 'choc'),
-      point(6.62, devant(0.02), EST, -0.02, 0, 'choc'),
-      point(7.1, [-1.4, 3.2, -2.2], EST + 0.5, -2.4, 0.7),
-      point(7.45, [-2.7, 1.9, -1.8], EST + 1, -4.2, 1.1, 'choc'),
-      point(8, [-3, 0.95, -3.6], EST + 1.5, -6.28, 1.57, 'arret'),
-      point(12.95, [-3, 0.95, -3.6], EST + 1.5, -6.28, 1.57, 'arret'),
-      point(13.45, [-4.3, 1.1, -0.9], EST + 1.9, -6.6, 1.2),
+      // Armée loin derrière, puis jetée au ras du sol.
+      point(4.3, haut, EST, 0, -0.05, 'arret'),
+      point(4.75, [haut[0] - 1.6, haut[1] + 0.5, haut[2] - 0.4], EST - 0.45, -0.35, 0.25, 'arret'),
+      point(5.1, [-3.6, 2.9, -2], EST - 0.15, 0.12, 0.12),
+      point(5.55, [-2, 1.7, -0.3], EST, 0.05, 0),
+      point(6.15, [0.7, 1.55, 0], EST, -0.02, 0),
+      point(6.2, [0.9, 1.55, 0], EST, -0.02, 0, 'choc'),
+      // Son coup de pied par-dessous la renvoie en l'air, cul par-dessus tête.
+      point(6.75, [1.5, 4.4, 0], EST + 0.4, -1.7, 0.3),
+      point(7.35, [-1.6, 4, -0.2], EST + 1, -3.9, 0.8),
+      point(7.9, [-5.4, 0.95, 0], EST + 1.5, -6.28, 1.57, 'choc'),
+      point(8.7, [-8.6, 0.95, -0.7], EST + 2.3, -6.28, 1.57, 'arret'),
+      point(16.5, [-8.6, 0.95, -0.7], EST + 2.3, -6.28, 1.57, 'arret'),
+      point(17, [-9.6, 1.6, -1.2], EST + 2.6, -6.6, 1.3),
     ]
   }
   if (i === 1) {
+    const nez = ca - demi
     return [
       ...debut,
-      point(5.6, haut, EST, 0.05, -0.08, 'arret'),
-      point(7.8, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.05, 0.08, 'arret'),
-      point(8.4, [haut[0] - 1.9, haut[1] + 0.9, haut[2] + 0.5], EST + 0.4, -0.35, -0.2, 'arret'),
-      point(8.68, [-3.2, 4.6, 3.3], EST + 0.1, 0.1, -0.1),
-      point(9, devant(2.6, 0.45), EST, 0.1, 0),
-      point(9.25, devant(0.4), EST, 0.02, 0),
-      point(9.3, devant(0), EST, 0, 0, 'choc'),
-      point(9.42, devant(0.02), EST, -0.02, 0, 'choc'),
-      point(9.95, [-2.8, 2.5, 1.7], EST - 0.9, -3.8, -1, 'choc'),
-      point(10.5, [-3.1, 0.95, 3.6], EST - 1.4, -6.28, -1.57, 'arret'),
-      point(12.95, [-3.1, 0.95, 3.6], EST - 1.4, -6.28, -1.57, 'arret'),
-      point(13.45, [-3.7, 1.5, 0.9], EST - 1.8, -6.7, -1.2),
+      point(8.5, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.05, 0.08, 'arret'),
+      point(8.95, [haut[0] - 1.9, haut[1] + 0.9, haut[2] + 0.5], EST + 0.4, -0.35, -0.2, 'arret'),
+      point(9.35, [-3.2, 5, 3], EST + 0.15, 0.1, -0.1),
+      point(10.2, [-1.9, 5.5, 0.9], EST, 0.14, 0),
+      point(10.85, [nez - 0.55, ch + 0.15, cb], EST, 0.05, 0),
+      point(11, [nez, ch, cb], EST, 0, 0, 'choc'),
+      point(11.1, [nez + 0.04, ch, cb], EST, -0.03, 0, 'choc'),
+      point(COUPE, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1, 'choc'),
+      point(COUPE + 0.1, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1),
     ]
   }
+  const nez = ca - demi
   return [
     ...debut,
-    point(6.4, haut, EST, 0.06, 0.06 * s, 'arret'),
-    point(10.3, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.04, -0.06, 'arret'),
-    point(11.15, [-8, 6.9, 0], EST, -0.55, 0, 'arret'),
-    point(11.5, [-5.4, 6.6, 0], EST, -0.1, 0),
-    point(11.9, devant(2.2, 0.5), EST, 0.12, 0),
-    point(12.15, devant(0.35), EST, 0.02, 0),
-    point(12.2, devant(0), EST, 0, 0, 'choc'),
-    point(12.5, devant(0.05), EST, -0.03, 0, 'arret'),
-    point(13.4, [-4, 1.7, 0], EST, 2.2, 0.3, 'choc'),
-    point(13.6, [-4, 1.4, 0], EST, 2.5, 0.35),
+    point(14.6, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.04, -0.06, 'arret'),
+    point(15.05, [-8.2, 7, 0], EST, -0.55, 0, 'arret'),
+    point(15.35, [-6.4, 7.6, 0], EST, -0.2, 0),
+    point(15.75, [nez - 1.1, ch + 0.1, cb], EST, 0.1, 0),
+    point(15.95, [nez - 0.12, ch, cb], EST, 0.02, 0),
+    point(16, [nez, ch, cb], EST, 0, 0, 'choc'),
+    point(16.14, [nez + 0.03, ch, cb], EST, -0.03, 0, 'choc'),
+    point(16.55, [-4.1, 1.5, 0], EST, 1.3, 0.3, 'choc'),
+    point(16.85, [-4, 1.35, 0], EST, 1.5, 0.35),
   ]
 }
 
-/** Quand son tentacule sort du sol, la saisit, et la lâche. */
-const PRISES = [
-  { sort: 0.6, lache: 5.22 },
-  { sort: 0.72, lache: 8.66 },
-  { sort: 0.84, lache: 11.48 },
-] as const
-/** Quand tout saute, et qu'il n'en reste plus rien. */
-const SAUTENT = 13.55
+/** Où finit chaque moitié : de son côté, couchée. */
+function moitie(cote: -1 | 1): Point[] {
+  return [
+    point(COUPE, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1, 'choc'),
+    point(COUPE + 0.3, [-4.2, 2.3, cote * 1.5], EST + cote * 0.15, 0.1, cote * -0.7),
+    point(COUPE + 0.8, [-6.6, 0.8, cote * 2.8], EST + cote * 0.45, -0.2, cote * -1.5, 'choc'),
+    point(COUPE + 1.6, [-7.8, 0.8, cote * 3.3], EST + cote * 0.8, -0.2, cote * -1.57, 'arret'),
+    point(SAUTENT, [-7.8, 0.8, cote * 3.3], EST + cote * 0.8, -0.2, cote * -1.57, 'arret'),
+  ]
+}
+
+type Image = VoitureLancee & { pose: NonNullable<VoitureLancee['pose']>; moities?: readonly [Moitie, Moitie] }
 
 export class VoituresDuFinal implements Supplement {
   private routes: Point[][] = []
+  private readonly moities = [moitie(-1), moitie(1)] as const
   private rangs: readonly number[] = []
   private jetees: ReadonlySet<number> = new Set()
   private readonly valeurs = [0, 0, 0, 0, 0, 0]
-  private readonly images: (VoitureLancee & { pose: NonNullable<VoitureLancee['pose']> })[] = []
-  private readonly milieux = [0, 1, 2].map(() => new THREE.Vector3())
+  private readonly images: Image[] = []
+  private readonly camera = new Camera()
+  /** Jusqu'où chaque traînée d'encre est allée. */
+  private readonly trainees = [0, 0, 0]
 
   constructor(private readonly decor: DecorDuDuel) {}
 
@@ -148,38 +161,93 @@ export class VoituresDuFinal implements Supplement {
     this.rangs = rangs
     this.jetees = jetees
     this.routes = rangs.map((rang, i) => route(i, rang))
+    this.trainees.fill(0)
+    this.camera.revenir()
     this.images.length = 0
     for (const rang of rangs) this.images.push({ rang, ou: { x: 0, y: 0, z: 0 }, tour: 0, etat: 'renvoyee', pose: { cap: 0, tangage: 0, roulis: 0 } } as never)
   }
 
-  avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition): void {
+  filmer(t: number, dt: number, attend: boolean, partition: Partition): Cadre | null {
+    // Manquée, la suite a ses propres plans.
+    if (partition.MANQUE !== undefined || this.routes.length === 0) return null
+    return this.camera.cadrer(t, dt, attend, (nom, quand, sortie) => {
+      if (nom === 'elle' || nom === 'lui') {
+        // Sa place moyenne sur un instant : la caméra la suit sans ses à-coups.
+        sortie.set(0, 0, 0)
+        for (let k = -2; k <= 2; k++) {
+          placer(ARENE, CHEMINS[nom], quand + k * 0.07, ICI)
+          sortie.addScaledVector(ICI, 0.2)
+        }
+        return sortie
+      }
+      const i = Number(nom.slice(1)) - 1
+      lire(this.routes[i]!, quand, this.valeurs)
+      return sortie.set(ARENE.x + this.valeurs[0]!, ARENE.y + this.valeurs[1]!, ARENE.z + this.valeurs[2]!)
+    })
+  }
+
+  avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition, os: (qui: Qui, nom: string) => THREE.Vector3): void {
     const rate = partition.MANQUE ?? -1
-    const visibles: VoitureLancee[] = []
+    const visibles: Image[] = []
     for (const [i, chemin] of this.routes.entries()) {
       const quand = rate < 0 ? t : PORTES[rate]!.t
-      lire(rate === i ? chute(i, this.rangs[i]!) : chemin, rate === i ? t : quand, this.valeurs)
-      const [a, h, b, cap, tangage, roulis] = this.valeurs as [number, number, number, number, number, number]
-      const milieu = this.milieux[i]!.set(ARENE.x + a, ARENE.y + h, ARENE.z + b)
-      const la = rate === i ? t < 2.4 : quand < SAUTENT
       const image = this.images[i]!
-      Object.assign(image.ou, { x: milieu.x, y: milieu.y, z: milieu.z })
-      Object.assign(image.pose, { cap, tangage, roulis })
-      if (la) visibles.push(image)
+      this.lire(rate === i ? chute(i, this.rangs[i]!) : chemin, rate === i ? t : quand, image.ou, image.pose)
+      if (i === 1 && rate !== 1 && quand >= COUPE) {
+        image.moities = this.moities.map((une) => {
+          const morceau = { ou: { x: 0, y: 0, z: 0 }, pose: { cap: 0, tangage: 0, roulis: 0 } }
+          this.lire(une, quand, morceau.ou, morceau.pose)
+          return morceau
+        }) as unknown as [Moitie, Moitie]
+      } else delete image.moities
+      if (rate === i ? t < 2.4 : quand < SAUTENT) visibles.push(image)
       this.porter(i, chemin, quand, rate >= 0, effets.lui)
+      if (rate < 0) this.trainer(i, t, effets.lui)
     }
     this.decor.suivre(this.jetees, visibles)
+    this.saisir(rate < 0 ? t : 0, effets.lui, os)
+  }
+
+  private lire(chemin: readonly Point[], t: number, ou: { x: number; y: number; z: number }, pose: { cap: number; tangage: number; roulis: number }): void {
+    lire(chemin, t, this.valeurs)
+    const [a, h, b, cap, tangage, roulis] = this.valeurs as [number, number, number, number, number, number]
+    Object.assign(ou, { x: ARENE.x + a, y: ARENE.y + h, z: ARENE.z + b })
+    Object.assign(pose, { cap, tangage, roulis })
   }
 
   private porter(i: number, chemin: readonly Point[], t: number, rate: boolean, lui: EffetsDeScene | null): void {
-    const { sort, lache } = PRISES[i]!
+    const { arrache, lache } = PRISES[i]!
+    const sort = arrache - 0.45
     const parti = t - lache
-    const sorti = rate ? 0 : palier(sort, sort + 0.6, t) * (1 - palier(0.05, 0.55, parti))
-    const serre = palier(sort + 0.55, sort + 0.95, t) * (1 - palier(0, 0.2, parti))
+    const sorti = rate ? 0 : palier(sort, sort + 0.45, t) * (1 - palier(0.05, 0.5, parti))
+    const serre = palier(sort + 0.4, sort + 0.75, t) * (1 - palier(0, 0.2, parti))
     // Lâchée, il reste là où il l'a jetée, et rentre.
     lire(chemin, Math.min(t, lache), this.valeurs)
     const [a, h, b, cap, tangage] = this.valeurs as [number, number, number, number, number, number]
     AXE.set(Math.sin(cap) * Math.cos(tangage), -Math.sin(tangage), Math.cos(cap) * Math.cos(tangage))
     lui?.signal('porte', { genre: String(i), ou: OU.set(ARENE.x + a, ARENE.y + h, ARENE.z + b), vers: AXE, force: sorti, nombre: serre })
+  }
+
+  /** De ses pieds à la voiture qu'il va prendre, l'encre file au sol. */
+  private trainer(i: number, t: number, lui: EffetsDeScene | null): void {
+    const { arrache } = PRISES[i]!
+    const part = palier(arrache - 0.95, arrache - 0.1, t)
+    const garee = GAREES[this.rangs[i]!]!
+    const [a, b] = [garee.a - DECALE, garee.b]
+    while (this.trainees[i]! < Math.floor(part * 14)) {
+      const u = ++this.trainees[i]! / 14
+      OU.set(ARENE.x - 4 + (a + 4) * u, ARENE.y + 0.03, ARENE.z + b * u)
+      lui?.signal('mare', { ou: OU, force: 0.45 + 0.35 * u, nombre: 2.5 })
+      lui?.signal('gouttes', { ou: OU, vers: HAUT, force: 1.1, nombre: 9 })
+    }
+  }
+
+  /** Un tentacule sorti de sous lui la prend à la cheville, la fait tournoyer, et lâche quand elle le fait sauter. */
+  private saisir(t: number, lui: EffetsDeScene | null, os: (qui: Qui, nom: string) => THREE.Vector3): void {
+    const sorti = palier(11.95, 12.2, t) * (1 - palier(13.9, 14.15, t))
+    const serre = palier(12.15, 12.35, t) * (1 - palier(13.9, 13.98, t))
+    if (sorti > 0) CHEVILLE.copy(os('elle', 'piedG'))
+    lui?.signal('porte', { genre: '3', ou: CHEVILLE, vers: RACINE.set(ARENE.x - 4, ARENE.y, ARENE.z), force: sorti, nombre: serre })
   }
 }
 
@@ -187,9 +255,9 @@ export class VoituresDuFinal implements Supplement {
 function chute(i: number, rang: number): Point[] {
   const demi = MODELES[GAREES[rang]!.modele].long / 2
   const [a, h, b] = COUPS[i]!.poste
-  const [ca, ch, cb] = CONTACTS[i]!
+  const [, ch, cb] = CONTACTS[i]!
   return [
-    point(0, [ca - demi - 0.35, ch, cb], EST, 0, 0),
+    point(0, [a - demi - 1.2, ch, cb], EST, 0, 0),
     point(0.25, [a - demi + 0.2, h + 0.9, b], EST, 0.1, 0, 'choc'),
     point(0.75, [a + 1.6, 1.1, b], EST, 0.9, 0.3, 'arret'),
     point(1.45, [a + 1.6, 1.1, b], EST, 0.9, 0.3, 'choc'),
@@ -197,4 +265,5 @@ function chute(i: number, rang: number): Point[] {
   ]
 }
 
-const [OU, AXE] = [new THREE.Vector3(), new THREE.Vector3()]
+const [OU, AXE, ICI, CHEVILLE, RACINE] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+const HAUT = new THREE.Vector3(0, 1, 0)

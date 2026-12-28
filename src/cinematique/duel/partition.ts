@@ -20,7 +20,7 @@ const EST = Math.PI / 2
 const OUEST = -Math.PI / 2
 
 /** Comment il arrive à cette place depuis la précédente : d'un pas égal, en douceur, en jaillissant puis freinant, en tombant de plus en plus vite. */
-export type Courbe = 'droit' | 'doux' | 'file' | 'tombe'
+export type Courbe = 'droit' | 'doux' | 'file' | 'tombe' | 'lisse'
 
 /** `bosse` : de combien sa course s'élève au milieu, en mètres. */
 export interface Pas {
@@ -31,6 +31,9 @@ export interface Pas {
   cap?: number
   courbe?: Courbe
   bosse?: number
+  /** Son corps penché en avant, et couché sur le côté, autour de ses hanches, en radians. 'lisse' passe par ses points sans à-coups. */
+  tangage?: number
+  roulis?: number
 }
 
 /** Elle au bout de ses tentacules : presque deux tours, de 34,4 à 35,25 s, de plus en plus vite. */

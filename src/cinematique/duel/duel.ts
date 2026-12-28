@@ -24,7 +24,18 @@ const QUI: readonly Qui[] = ['lui', 'elle']
 
 /** Ce qu'une scène fait vivre en plus de ses deux acteurs. */
 export interface Supplement {
-  avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition): void
+  /** `os` : où est l'os de l'un d'eux, pour ce qui le saisit. */
+  avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition, os: (qui: Qui, nom: string) => THREE.Vector3): void
+  /** Sa propre caméra, à la place des plans de la partition. `attend` : la scène est figée sur un appui. */
+  filmer?(t: number, dt: number, attend: boolean, partition: Partition): Cadre | null
+}
+
+/** D'où l'on regarde, ce qu'on regarde, l'ouverture, et de combien l'horizon penche. */
+export interface Cadre {
+  oeil: THREE.Vector3
+  vise: THREE.Vector3
+  champ: number
+  roulis: number
 }
 
 export interface Distribution {
@@ -59,6 +70,8 @@ export class Duel implements Scene {
   private temps = -PART
   private secousse = 0
   private plan = -1
+  /** La durée de cette image à la montre : une caméra à elle continue de tourner pendant que la scène se fige. */
+  private reel = 0
   /** Le nombre de pas faits : chaque nouveau s'entend. */
   private foulees = 0
   private readonly regards: Record<Qui, number> = { lui: 0, elle: 0 }
@@ -160,6 +173,7 @@ export class Duel implements Scene {
   avancer(dt: number, oeil: THREE.PerspectiveCamera): void {
     // Au ralenti, l'action avance moins vite que la montre : on compte ce qu'elle parcourt pendant cette image.
     let action = 0
+    this.reel = dt
     for (let reste = dt; reste > 1e-6; reste -= PAS / 4) {
       const t = this.temps + action
       const pas = Math.min(reste, PAS / 4)
@@ -208,8 +222,18 @@ export class Duel implements Scene {
 
   private jouer(t: number, avant: number, dt: number, oeil: THREE.PerspectiveCamera): void {
     const places: Record<Qui, THREE.Vector3> = { lui: this.acteurs.lui.position, elle: this.acteurs.elle.position }
-    const caps = { lui: placer(this.P.ARENE, this.P.CHEMINS.lui, t, places.lui), elle: placer(this.P.ARENE, this.P.CHEMINS.elle, t, places.elle) }
-    for (const qui of QUI) this.acteurs[qui].figurant.corps.place.rotation.y = caps[qui]
+    for (const qui of QUI) {
+      const { cap, tangage, roulis } = placer(this.P.ARENE, this.P.CHEMINS[qui], t, places[qui])
+      const { rotation } = this.acteurs[qui].figurant.corps.place
+      if (!this.P.CHEMINS[qui].some((pas) => pas.tangage || pas.roulis)) {
+        if (rotation.order === 'YXZ') rotation.set(0, cap, 0, 'XYZ')
+        else rotation.y = cap
+      } else {
+        rotation.set(tangage, cap, roulis, 'YXZ')
+        // Elle tourne autour de ses hanches, pas de ses pieds.
+        places[qui].add(PIVOT.set(0, -HANCHES, 0).applyEuler(rotation)).y += HANCHES
+      }
+    }
     this.acteurs.lui.poche = suivre(this.P.POCHES, t)
     for (const qui of QUI) this.animer(qui, t, avant, dt)
     this.milieu.addVectors(places.lui, places.elle).multiplyScalar(0.5)
@@ -228,7 +252,7 @@ export class Duel implements Scene {
     this.decor?.avancer(dt)
     for (const [quand, force] of this.P.SECOUSSES) if (quand > avant && quand <= t) this.outils.secouer(force)
     for (const quand of this.P.HEURTS) if (quand > avant && quand <= t) this.bruits.reagir({ nom: 'mannequin heurté', net: false } as never)
-    this.supplement?.avancer(t, this.effets, this.P)
+    this.supplement?.avancer(t, this.effets, this.P, this.os)
     this.eclairer(t, oeil)
   }
 
@@ -284,6 +308,8 @@ export class Duel implements Scene {
     effets.avancer({ anim: jeu.anim, place, bras, cible, sol: this.P.ARENE.y, oeil, dt })
   }
 
+  private readonly os = (qui: Qui, nom: string): THREE.Vector3 => this.lieu({ qui, os: nom })
+
   /** Ce que dit un signal, avec ses places dans la ville. */
   private signe({ genre, force, nombre, ou, vers, son }: Signal): Signe {
     return {
@@ -333,6 +359,8 @@ export class Duel implements Scene {
   }
 
   private filmer(t: number, dt: number, oeil: THREE.PerspectiveCamera): void {
+    const cadre = this.supplement?.filmer?.(t, this.reel, this.attente > 0, this.P)
+    if (cadre) return this.cadrer(t, dt, cadre, oeil)
     const rang = dernier(this.P.PLANS, (p) => p.de <= t)
     const plan = this.P.PLANS[rang]!
     const fin = this.P.PLANS[rang + 1]?.de ?? this.P.FIN
@@ -358,7 +386,30 @@ export class Duel implements Scene {
     }
     this.plan = rang
     oeil.updateMatrixWorld(true)
+    this.frapper(t, oeil)
+  }
 
+  private cadrer(t: number, dt: number, { oeil: depuis, vise, champ, roulis }: Cadre, oeil: THREE.PerspectiveCamera): void {
+    this.secousse = Math.max(0, this.secousse - dt * 2.2)
+    const choc = this.secousse ** 2 * 0.22
+    this.vise.copy(vise)
+    oeil.position.copy(depuis)
+    oeil.position.x += Math.sin(t * 0.83) * 0.012 + Math.sin(t * 61) * choc
+    oeil.position.y += Math.sin(t * 1.31 + 1) * 0.008 + Math.sin(t * 47 + 1) * choc
+    oeil.lookAt(vise)
+    oeil.rotateZ(roulis)
+    if (oeil.view?.enabled) oeil.clearViewOffset()
+    if (oeil.fov !== champ) {
+      oeil.fov = champ
+      oeil.updateProjectionMatrix()
+    }
+    this.plan = -1
+    oeil.updateMatrixWorld(true)
+    this.frapper(t, oeil)
+  }
+
+  /** L'image de choc, à l'instant où un coup porte. */
+  private frapper(t: number, oeil: THREE.PerspectiveCamera): void {
     const image = this.P.IMAGES_DE_CHOC.find(({ de, a }) => t >= de && t < a)
     this.eclair.force = image ? 1 : 0
     this.eclair.ombre = suivre(this.P.OMBRES, t)
@@ -392,31 +443,47 @@ function suivre(points: readonly (readonly [number, number])[], t: number): numb
   return a + ((b - a) * (t - de)) / (puis - de)
 }
 
-/** Met quelqu'un à sa place à cet instant, et dit vers où il est tourné. */
-function placer(arene: Partition['ARENE'], chemin: Partition['CHEMINS'][Qui], t: number, ou: THREE.Vector3): number {
-  let [a, h, b, cap] = [chemin[0]!.a, chemin[0]!.h ?? 0, chemin[0]!.b ?? 0, chemin[0]!.cap ?? 0]
-  let tDepuis = chemin[0]!.t
-  for (const pas of chemin.slice(1)) {
-    const [na, nh, nb, ncap] = [pas.a, pas.h ?? 0, pas.b ?? b, pas.cap ?? cap]
-    if (t < pas.t) {
-      let u = borner((t - tDepuis) / (pas.t - tDepuis), 0, 1)
+/** Met quelqu'un à sa place à cet instant, et dit vers où il est tourné et comment il penche. */
+export function placer(arene: Partition['ARENE'], chemin: Partition['CHEMINS'][Qui], t: number, ou: THREE.Vector3): { cap: number; tangage: number; roulis: number } {
+  // Chaque valeur dite à un pas tient jusqu'à ce qu'un autre la change ; la hauteur, non.
+  const points: number[][] = []
+  for (const [i, pas] of chemin.entries()) {
+    const d = points[i - 1] ?? [0, 0, 0, 0, 0, 0]
+    points.push([pas.a, pas.h ?? 0, pas.b ?? d[2]!, pas.cap === undefined ? d[3]! : d[3]! + angleCourt(pas.cap - d[3]!), pas.tangage ?? 0, pas.roulis ?? 0])
+  }
+  let i = chemin.findIndex((pas) => pas.t > t)
+  const v = i === 0 ? points[0]! : points[points.length - 1]!
+  const sortie = [...v]
+  if (i > 0) {
+    const pas = chemin[i]!
+    const [p, q] = [points[i - 1]!, points[i]!]
+    const duree = pas.t - chemin[i - 1]!.t
+    let u = borner((t - chemin[i - 1]!.t) / duree, 0, 1)
+    const courbe = pas.courbe ?? 'doux'
+    if (courbe === 'lisse') {
+      const [u2, u3] = [u * u, u * u * u]
+      for (let k = 0; k < 6; k++) {
+        // Une courbe par ses points (Hermite) : la pente à chacun vient de ses voisins.
+        const pente = (j: number): number => (j <= 0 || j >= chemin.length - 1 ? 0 : (points[j + 1]![k]! - points[j - 1]![k]!) / (chemin[j + 1]!.t - chemin[j - 1]!.t))
+        sortie[k] = (2 * u3 - 3 * u2 + 1) * p[k]! + (u3 - 2 * u2 + u) * duree * pente(i - 1) + (3 * u2 - 2 * u3) * q[k]! + (u3 - u2) * duree * pente(i)
+      }
+    } else {
       const bosse = 4 * u * (1 - u) * (pas.bosse ?? 0)
-      const courbe = pas.courbe ?? 'doux'
       if (courbe === 'doux') u = u * u * (3 - 2 * u)
       else if (courbe === 'file') u = 1 - (1 - u) ** 2.6
       else if (courbe === 'tombe') u = u ** 2.2
-      a += (na - a) * u
-      h += (nh - h) * u + bosse
-      b += (nb - b) * u
-      cap += angleCourt(ncap - cap) * u
-      break
+      for (let k = 0; k < 6; k++) sortie[k] = p[k]! + (q[k]! - p[k]!) * u
+      sortie[1]! += bosse
     }
-    ;[a, h, b, cap, tDepuis] = [na, nh, nb, ncap, pas.t]
   }
+  const [a, h, b, cap, tangage, roulis] = sortie as [number, number, number, number, number, number]
   ou.set(arene.x + a, arene.y + h, arene.z + b)
-  return cap
+  return { cap, tangage, roulis }
 }
 
+/** La hauteur de ses hanches, sur quoi son corps bascule. */
+const HANCHES = 0.75
+const PIVOT = new THREE.Vector3()
 const REGARD = new THREE.Vector3()
 const FACE = new THREE.Vector3()
 const HAUT = new THREE.Vector3(0, 1, 0)

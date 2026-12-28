@@ -211,13 +211,19 @@ export class Partie {
     const combat = jeu.boss
     if (!combat) return
     this.montrerSesImages()
-    jeu.corps.placer(FINAL.ARENE.x + 2.2, FINAL.ARENE.y, FINAL.ARENE.z, -90)
+    this.reprendreApresLeFinal()
     combat.boss.poserLa(FINAL.ARENE.x - 4, FINAL.ARENE.y, FINAL.ARENE.z, 90)
     combat.conclureLeFinal(jeu, !rate)
-    vue.retenir(jeu)
-    vue.placer(jeu, 1)
     camera.poser(vue, reglages)
     this.prevoirLeFinal()
+  }
+
+  /** Elle reprend là où le final la laisse, face à lui : la vue s'y met avant que le noir se lève. */
+  private reprendreApresLeFinal(): void {
+    const { jeu, vue } = this
+    jeu.corps.placer(FINAL.ARENE.x + 2.2, FINAL.ARENE.y, FINAL.ARENE.z, -90)
+    vue.retenir(jeu)
+    vue.placer(jeu, 1)
   }
 
   /** Une touche pendant la scène qui se joue. Vrai si elle comptait. */
@@ -431,6 +437,7 @@ export class Partie {
     if (this.cachee) {
       this.cachee = false
       presence.montrer(true)
+      if (scene === this.final?.scene) this.reprendreApresLeFinal()
       camera.poser(vue, reglages)
     }
     if (!scene.finie) return !scene.commencee

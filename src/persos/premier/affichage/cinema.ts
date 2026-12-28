@@ -92,7 +92,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.crins = criniere(corps as Perso)
     this.cocon = new Cocon(loge)
     this.cercle = new Cercle(loge)
-    this.porteurs = [0, 1, 2].map(() => new Porteur(loge))
+    // Trois pour les voitures, et un fin, pour la prendre par la cheville.
+    this.porteurs = [1, 1, 1, 0.24].map((taille) => new Porteur(loge, taille))
     this.aspire = new Aspire(loge)
     this.surgis = [0, 1, 2, 3, 4].map(() => new Surgissement(loge))
   }
@@ -117,7 +118,12 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   }
 
   signal(nom: string, { ou, vers = HAUT, force = 1, nombre, genre = '', son }: Signe): void {
-    if (nom === 'porte') return this.porteurs[Number(genre)]?.poser(ou!, vers, this.sol, force, nombre ?? 0, 1 / 60)
+    if (nom === 'porte') {
+      // La cheville : `vers` est là d'où il sort, et son axe va de là jusqu'à elle.
+      const cheville = genre === '3'
+      const axe = cheville ? AXE_PRIS.subVectors(ou!, vers).setY(0).normalize() : vers
+      return this.porteurs[Number(genre)]?.poser(ou!, axe, this.sol, force, nombre ?? 0, 1 / 60, cheville ? vers : undefined)
+    }
     if (son) this.bruits.reagir(son as unknown as Evenement)
     if (nom === 'forme') {
       if (genre !== this.voulue) this.bruits.reagir({ nom: 'forme', forme: genre, enFrappant: false } as unknown as Evenement)
@@ -292,3 +298,4 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
 const HAUT = new THREE.Vector3(0, 1, 0)
 const VERS_LUI = new THREE.Vector3()
 const [OU, SENS, OEIL] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+const AXE_PRIS = new THREE.Vector3()

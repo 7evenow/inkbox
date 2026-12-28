@@ -9,6 +9,8 @@ const [BRINS, ANNEAUX, COTES, JUSQU_A_ELLE] = [9, 70, 8, 0.45]
 const [LARGE, HAUT, TOURS, PRIS] = [0.98, 0.78, 2.3, 1.8]
 /** Son épaisseur au sol et au bout, en mètres. */
 const [PIED, BOUT] = [0.36, 0.11]
+/** De combien une voiture s'éloigne au plus de la mare qui la porte, en mètres. */
+const SUIT = 1.6
 
 const vecteur = () => new THREE.Vector3()
 
@@ -19,21 +21,33 @@ export class Porteur {
   private temps = 0
   private racine: THREE.Vector3 | null = null
 
-  constructor(loge: Loge) {
+  /** `taille` : 1 pour une voiture ; une cheville est bien plus petite. */
+  constructor(
+    loge: Loge,
+    private readonly taille = 1,
+  ) {
     this.fibres = new Fibres(loge, BRINS, ANNEAUX, (n) => n % 3 === 0, COTES)
   }
 
   /** `elle` : le milieu de la voiture, `axe` : sa longueur. `sorti` : de 0, dans le sol, à 1, jusqu'à elle. `serre` : de 0 à 1, enroulé. */
-  poser(elle: THREE.Vector3, axe: THREE.Vector3, sol: number, sorti: number, serre: number, dt: number): void {
+  poser(elle: THREE.Vector3, axe: THREE.Vector3, sol: number, sorti: number, serre: number, dt: number, depuis?: THREE.Vector3): void {
     if (sorti <= 0.001) {
       this.racine = null
       return this.fibres.montrer(false)
     }
-    this.racine ??= new THREE.Vector3(elle.x, sol - 0.2, elle.z)
+    const { taille } = this
+    this.racine ??= new THREE.Vector3(depuis?.x ?? elle.x, sol - 0.2, depuis?.z ?? elle.z)
+    // Pour une voiture, sa mare glisse sous elle : le tentacule reste une colonne, jamais un long tuyau à travers le toit.
+    if (!depuis) {
+      const loin = Math.hypot(elle.x - this.racine.x, elle.z - this.racine.z)
+      const part = loin > SUIT ? 1 - SUIT / loin : 0
+      this.racine.x += (elle.x - this.racine.x) * part
+      this.racine.z += (elle.z - this.racine.z) * part
+    }
     this.temps += dt
     const t = this.temps
     const racine = this.racine
-    const sous = ELLE.copy(elle).addScaledVector(Y, -HAUT)
+    const sous = ELLE.copy(elle).addScaledVector(Y, -HAUT * taille)
     // Il monte droit du sol, puis se cambre jusque sous elle.
     const haut = Math.max(1.2, sous.y - racine.y)
     A.copy(racine).addScaledVector(Y, haut * 0.75)
@@ -53,9 +67,9 @@ export class Porteur {
         const large = 1 + 0.55 * (1 - serre)
         point
           .copy(elle)
-          .addScaledVector(axe, (u - 0.15) * PRIS * palier(0, 0.15, u))
-          .addScaledVector(Y, -Math.cos(angle) * HAUT * large)
-          .addScaledVector(TRAVERS, Math.sin(angle) * LARGE * large)
+          .addScaledVector(axe, (u - 0.15) * PRIS * taille * palier(0, 0.15, u))
+          .addScaledVector(Y, -Math.cos(angle) * HAUT * taille * large)
+          .addScaledVector(TRAVERS, Math.sin(angle) * LARGE * taille * large)
       }
     })
     const pousse = borner(sorti, 0, 1)
@@ -65,11 +79,11 @@ export class Porteur {
       const fibre = this.points.map((_, n) => {
         const s = (n / (ANNEAUX - 1)) * pousse
         const i = Math.min(ANNEAUX - 2, Math.floor(s * (ANNEAUX - 1)))
-        const epais = PIED + (BOUT - PIED) * palier(0, 0.7, s)
+        const epais = (PIED + (BOUT - PIED) * palier(0, 0.7, s)) * (0.4 + 0.6 * taille)
         const tresse = decale + s * 14 - t * 3
         return (this.fils[n] ??= vecteur()).lerpVectors(this.points[i]!, this.points[i + 1]!, s * (ANNEAUX - 1) - i).addScaledVector(TRAVERS, Math.cos(tresse) * epais * 0.7 * loin).addScaledVector(Y, Math.sin(tresse) * epais * 0.7 * loin)
       })
-      this.fibres.poser(brin, fibre, (part) => (PIED * (1 - part) * 0.42 + BOUT * 0.5) * (0.85 + 0.15 * Math.sin(part * 26 - t * 9 + brin)) * (1 - 0.8 * palier(0.85, 1, part)))
+      this.fibres.poser(brin, fibre, (part) => (PIED * (1 - part) * 0.42 + BOUT * 0.5) * (0.4 + 0.6 * taille) * (0.85 + 0.15 * Math.sin(part * 26 - t * 9 + brin)) * (1 - 0.8 * palier(0.85, 1, part)))
     }
     this.fibres.montrer(true)
   }
