@@ -1,7 +1,9 @@
 import type { Mannequin } from './adversaires/mannequin'
+import type { Signal } from './evenements'
 import type { Jeu } from './jeu'
 import type { Mouvement } from './mouvements/contrat'
 import { MOUVEMENTS_COMMUNS } from './mouvements/table'
+import type { Souffle } from './physique/monde'
 import { MONTEE_MAX } from './trajet'
 
 /** Une touche qui ferait quelque chose à cet endroit : son bouton de manette, sa lettre au clavier. */
@@ -111,6 +113,11 @@ export class Pouvoirs {
   /** Espace pressé en l'air ne fait pas encore son second saut : la touche peut vouloir dire autre chose. */
   retientLeSecondSaut(_jeu: Jeu): boolean {
     return false
+  }
+
+  /** Ce que cet événement pousse autour de lui, parmi les objets libres. Null : rien. */
+  souffleDe(_jeu: Jeu, _evenement: Signal): Souffle | null {
+    return null
   }
 
   // Face aux adversaires.

@@ -128,6 +128,8 @@ La réserve tient deux gouttes. Au sol, il en revient une par seconde. En l'air,
 
 La salle d'essai a quatre terrains à part autour de la terrasse : les toits à gauche, le fouet à droite, l'avenue derrière, et le quartier des combats derrière la fresque, dont l'entrée est au fond à gauche. Il a sept groupes, de un à huit adversaires, dans les rues et sur les toits : le nombre est peint au sol devant chacun. Un groupe battu le reste tant qu'on est là, et se reforme quand on s'éloigne à plus de 26 m.
 
+Au fond à droite de la terrasse, **les objets** : sept exemples de vraie physique, avec [Rapier](https://rapier.rs). Des caisses et un muret à renverser, une vitrine et des colonnes qui volent en éclats, un pantin mou, une boule de démolition, et une voiture à pousser dans des bidons. On bouscule les petits objets en courant, et chaque coup, onde ou explosion les envoie. En s'éloignant, ou avec R, tout se remet en place.
+
 ## Changer les réglages
 
 Les valeurs que tous les persos partagent sont dans [`src/reglages.ts`](src/reglages.ts), et celles d'un perso dans son dossier ([`src/persos/premier/reglages.ts`](src/persos/premier/reglages.ts)), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ces fichiers : ajouter une ligne ajoute un curseur. Les réglages d'un perso ont leurs propres onglets, et ne se montrent que quand il est joué.

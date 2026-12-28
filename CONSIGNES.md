@@ -126,6 +126,12 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - Appuis et transferts de poids repris de personnes filmées qui attendent (Carnegie Mellon 137_28, 137_41, et 111_32 pour le bâillement).
 - Ses claquements à l'arrêt sont petits, sans secousse, avec un son mat (jamais écouté par Claude).
 
+## La vraie physique des objets (demandé le 28 décembre, 5 h 33)
+
+- **Demandé** : préparer Rapier, et « dans la salle d'essai, tu réserves une petite zone où tu mettrais plusieurs exemples d'utilisation ».
+- **Décidé avant** : la physique du perso, des ennemis et des voitures de la rue reste celle du jeu. Rapier ne sert qu'aux objets : débris, choses qui cassent, choses qu'on envoie.
+- **Fait, à essayer par lui** : le terrain « LES OBJETS », au fond à droite de la terrasse. Il choisira ce qu'on emmène dans la ville.
+
 ## Le menu de début (demandé le 27 décembre, 17 h 00, heure de Paris)
 
 « Refaire un tour sur le premier écran du jeu […] un truc propre avec la sélection du perso, que ça marche à la manette, et que ça ait l'air d'un menu de début un peu classique. Juste un truc un peu mieux que ça là pour l'instant. »

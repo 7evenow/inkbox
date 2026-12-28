@@ -2,6 +2,7 @@ import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule } from './affichage/moule'
 import { Rendu, sansEclair, type Sujet } from './affichage/rendu'
+import { ObjetsLibres } from './affichage/objets-libres'
 import { Rames } from './affichage/rames'
 import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
@@ -44,6 +45,7 @@ export class Partie {
   readonly mannequins: Mannequins
   readonly rue: RueAnimee | null
   readonly rames: Rames | null
+  readonly objets: ObjetsLibres | null
   readonly son = new Son()
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private readonly barreDeVie: BarreDeVie
@@ -74,6 +76,7 @@ export class Partie {
     this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart))
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), { pnj, chat }, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
+    this.objets = this.jeu.physique && new ObjetsLibres(this.rendu.ouvrir(), this.jeu.physique)
     this.barreDeVie = new BarreDeVie(page)
     this.annonce = new Annonce(page)
     this.repere = new Repere(page)
@@ -144,6 +147,7 @@ export class Partie {
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dtJeu)
     this.rames?.placer(camera.oeil.position, part)
+    this.objets?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
     poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)

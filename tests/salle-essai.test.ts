@@ -3,6 +3,7 @@ import { hasard } from '../src/commun/maths'
 import { salleEssai } from '../src/ville/salle-essai'
 import { ARRIVEE, DEPART } from '../src/ville/cheminee'
 import { OUVERTURE } from '../src/ville/avenue'
+import { PASSAGE } from '../src/ville/grand-quartier'
 import { ENTREE } from '../src/ville/quartier'
 import { RETOUR, SORTIE } from '../src/ville/toits'
 import { pourChaquePerso, type RobotDe } from './robots'
@@ -116,7 +117,7 @@ pourChaquePerso((Robot) => {
           // Il ne quitte la terrasse que par les ouvertures, ou par-dessus le grillage, et n'en traverse jamais le sol.
           const sorti = Math.abs(x) > 34 || z < -24 || z > 62
           const aGauche = x > 33 && [SORTIE, RETOUR].some(({ de, a }) => z > de && z < a)
-          const aDroite = x < -33 && [ARRIVEE, DEPART].some(({ de, a }) => z > de && z < a)
+          const aDroite = x < -33 && [ARRIVEE, DEPART, PASSAGE].some(({ de, a }) => z > de && z < a)
           const derriere = z < -23 && x > OUVERTURE.de && x < OUVERTURE.a
           const devant = z > 61 && x > ENTREE.de && x < ENTREE.a
           if (sorti && !dehors) expect(aGauche || aDroite || derriere || devant || y > 5.5, `sorti en ${x}, ${y}, ${z}`).toBe(true)

@@ -247,12 +247,12 @@ describe('le combat', () => {
     expect([seul(robot).x, seul(robot).y, seul(robot).z]).toEqual([0, 0, 2])
   })
 
-  it('les trois de la salle d’essai tiennent debout à leur place', () => {
+  it('les trois du départ, et celui des caisses, tiennent debout à leur place', () => {
     const robot = new Robot(salleEssai())
     const mannequins = robot.jeu.adversaires.mannequins.filter(({ depart }) => depart.groupe === undefined)
     const places = mannequins.map(({ x, z }) => [x, z])
     robot.jouer(3)
-    expect(mannequins).toHaveLength(3)
+    expect(mannequins).toHaveLength(4)
     expect(mannequins.map(({ x, z }) => [x, z])).toEqual(places)
     expect(mannequins.every(({ etat, y }) => etat === 'garde' && y === 0)).toBe(true)
   })

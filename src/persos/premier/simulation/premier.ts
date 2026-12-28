@@ -1,11 +1,13 @@
 import type { Mannequin } from '../../../simulation/adversaires/mannequin'
 import { PAS } from '../../../simulation/horloge'
+import type { Souffle } from '../../../simulation/physique/monde'
 import { Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuPremier } from '../reglages'
 import { chercherQuelquUn } from './combat/attraper'
 import { Combat } from './combat/combat'
 import { enGlissant } from './combat/flaque'
 import { arreter } from './combat/garde'
+import type { Evenement } from './evenements'
 import type { Jeu, Mouvement } from './jeu'
 import { MOUVEMENTS } from './mouvements'
 import { chercherUnBord } from './pouvoirs/bord'
@@ -20,6 +22,8 @@ import { type Rail, sansRail } from './pouvoirs/rail'
 const PATIENCE = 0.2
 /** Pressé un peu avant que son fouet soit prêt, il part dès qu'il l'est. */
 const PRESQUE_PRET = 0.3
+/** Tombé de haut, il souffle tout autour de lui un peu plus loin que ceux qu'il touche, à cette vitesse, en m/s. */
+const [PLUS_LOIN, SECOUSSE] = [1.4, 11]
 /** En encre, il n'a presque plus de poids : il monte bien plus vite au-dessus des obstacles, en m/s. */
 const MONTEE_EN_ENCRE = 20
 
@@ -225,6 +229,14 @@ export class Premier extends Pouvoirs {
   /** Espace encore enfoncé : il attend de savoir s'il veut planer. */
   override retientLeSecondSaut(jeu: Jeu): boolean {
     return appuiPourPlaner(jeu)
+  }
+
+  override souffleDe(_jeu: Jeu, evenement: Evenement): Souffle | null {
+    // Son arme sort de sa flaque : ce qui est dessus saute en l'air.
+    if (evenement.nom === 'jaillit') return { x: evenement.x, y: evenement.y, z: evenement.z, rayon: 1.6, vitesse: SECOUSSE }
+    if (evenement.nom !== 'sol écrasé') return null
+    const { x, y, z, rayon } = evenement
+    return { x, y, z, rayon: rayon * PLUS_LOIN, vitesse: SECOUSSE }
   }
 
   // Face aux adversaires.

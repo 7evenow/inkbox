@@ -7,6 +7,8 @@ import { Corps } from './corps'
 import { deLaBase, type Evenement, type Signal } from './evenements'
 import { PAS } from './horloge'
 import { Metro } from './metro'
+import type { Souffle } from './physique/monde'
+import { Physique } from './physique/physique'
 import { type Face, faceDe, memeFace } from './mouvements/au-mur'
 import type { Mouvement } from './mouvements/contrat'
 import { course } from './mouvements/course'
@@ -50,6 +52,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   readonly rue: Rue | null
   /** Le métro qui passe dessous, s'il y en a un. */
   readonly metro: Metro | null
+  /** Les objets qui tombent, roulent et cassent, s'il y en a. */
+  readonly physique: Physique | null
   /** Ce qu'il lui reste avant d'être à terre. */
   readonly vie = new Vie()
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
@@ -115,6 +119,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.adversaires = new Adversaires(ville.mannequins)
     this.rue = ville.rues ? new Rue(ville.rues, this.terrain) : null
     this.metro = ville.metro ? new Metro(ville.metro) : null
+    this.physique = ville.libre ? new Physique(ville.libre, this.terrain) : null
     this.reprise = this.abri = ville.depart
     this.revenir()
   }
@@ -192,6 +197,12 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
       this.metro.avancer(this.corps, PAS)
       if (this.metro.touchables.length) this.terrain.mobiles = [...(this.rue?.eveillee ? this.rue.voitures.solides : []), ...this.metro.touchables]
       else if (!this.rue) this.terrain.mobiles = []
+    }
+    if (this.physique) {
+      this.physique.avancer(this, PAS)
+      const objets = this.physique.gene(this.corps)
+      const autres = this.rue || this.metro ? this.terrain.mobiles : []
+      this.terrain.mobiles = objets.length ? [...autres, ...objets] : autres
     }
     const { auSol } = this.corps
     this.suivreLeVerrou()
@@ -274,6 +285,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
     this.rue?.oublier()
+    this.physique?.revenir()
     this.poser(ou)
   }
 
@@ -302,6 +314,14 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   signaler(evenement: Evenement | E): void {
     this.evenements.push(evenement)
+    if (!this.physique?.eveillee) return
+    const souffle = this.pouvoirs.souffleDe(this, evenement)
+    if (souffle) this.souffler(souffle)
+  }
+
+  /** Un coup, une onde ou une explosion pousse les objets qui sont là. */
+  souffler(souffle: Souffle): void {
+    this.physique?.souffler(this, souffle)
   }
 
   /** Donne ce qui est arrivé depuis la dernière fois, puis l'oublie. Avec les événements du perso en jeu : seul son dossier les connaît. */
