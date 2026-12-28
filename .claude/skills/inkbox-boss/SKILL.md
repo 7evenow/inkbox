@@ -40,6 +40,7 @@ Ses retours en jouant, à appliquer d'emblée à la phase suivante et aux procha
 - **Le boss ne glisse pas et ne se téléporte pas.** Ses déplacements se voient : il s'enfonce dans le sol et une traînée d'encre court jusqu'où il ressort.
 - **Rien ne sort en l'air ni ne traîne** : les pics naissent au niveau du sol (vérifier aussi quand le boss est sur ses échasses), les ronds ne glissent pas pour suivre, pas de grande forme figée en l'air avant la première attaque.
 - **Les murs invisibles se vérifient des deux côtés** : le boss est passé derrière les murets du haut et le joueur est tombé à l'étage d'en dessous, sans pouvoir remonter ni l'un ni l'autre.
+- Piège déjà rencontré : un boss enfoncé sous le sol subit la dalle comme un mur et se fait éjecter vers le bord. Tant qu'il est hors d'atteinte (`hors`), il n'a ni collision ni sol : c'est son script qui le place. Il se replie vers le milieu, entre les voitures, et pas au plus loin.
 - Piège déjà rencontré : boss exactement à la place du joueur, une division par une distance nulle donne `NaN` et casse le combat.
 
 Règles de construction qui en sortent, pour tout boss :

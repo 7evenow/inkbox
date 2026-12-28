@@ -153,6 +153,8 @@ describe('en jeu', () => {
     presser('Tab')
     page.jouer(2)
     expect(partie.scene).toBeNull()
+    // Même passée, la scène a fait sauter la cage : plus rien n'arrête à sa place.
+    expect(partie.jeu.terrain.mur(ARENE.x + 9.8, ARENE.z, 0.4, ARENE.y + 0.4, ARENE.y + 1.8)).toBeNull()
   }, 90_000)
 
   it('loin du toit, la touche ne lance rien', () => {

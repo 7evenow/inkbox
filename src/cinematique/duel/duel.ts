@@ -147,8 +147,8 @@ export class Duel implements Scene {
       if (this.acteurs[qui].visible !== la) this.acteurs[qui].visible = la
     }
     if (tourne) this.jouer(Math.max(0, t), Math.max(0, avant), dt, oeil)
-    // La scène finie, l'image est noire : le toit se répare sans qu'on le voie.
-    if (t >= P.FIN) this.decor.reparer()
+    // La scène finie, l'image est noire : ce qui a cassé se pose à sa place sans qu'on le voie, et y reste.
+    if (t >= P.FIN) this.decor.ruiner()
     this.montrer(t, tourne)
   }
 
