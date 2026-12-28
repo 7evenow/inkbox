@@ -1,3 +1,4 @@
+import { Orage } from '../persos/deuxieme/affichage/orage'
 import { hasard } from '../commun/maths'
 import { habiller } from '../ennemis/garde-robe'
 import type { Partie } from '../partie'
@@ -29,6 +30,7 @@ export class Duel {
   private readonly gestes: Animations
   private readonly montrer: (visible: boolean) => void
   private readonly bouton = document.createElement('button')
+  private orage: Orage | undefined
   private joueur: Animations | undefined
   private temps = 0
 
@@ -44,7 +46,7 @@ export class Duel {
     document.body.append(this.bouton)
   }
 
-  get actif(): boolean { return !!this.joueur }
+  get actif(): boolean { return !!this.joueur || !!this.orage }
   get commande(): HTMLButtonElement { return this.bouton }
 
   attendre(dt: number, disponible: boolean): void {
@@ -62,15 +64,16 @@ export class Duel {
   commencer(): void {
     const { perso } = this.partie
     const corps = perso.presence.parties.corps
-    this.joueur = new Animations(corps, perso.pret.qui === 'premier'
-      ? ['Garde', 'Bloque poing', 'Direct', 'Uppercut']
-      : ['Garde de rue', 'Garde encaisse', 'Contre poing', 'Crochet lourd'], {})
+    if (perso.pret.qui === 'deuxieme') this.orage = new Orage(this.partie, this.rival, X, Z, this.calme)
+    else this.joueur = new Animations(corps, ['Garde', 'Bloque poing', 'Direct', 'Uppercut'], {})
     this.temps = 0
     document.body.classList.add('cinema')
     this.bouton.textContent = 'H  ·  Passer'
   }
 
   finir(): void {
+    this.orage?.fermer()
+    this.orage = undefined
     this.joueur = undefined
     document.body.classList.remove('cinema')
     this.bouton.textContent = 'H  ·  Défier le colosse'
@@ -80,11 +83,14 @@ export class Duel {
 
   filmer(dt: number): void {
     const { partie, rival, gestes, joueur } = this
+    if (this.orage) {
+      if (this.orage.avancer(dt)) this.finir()
+      return
+    }
     if (!joueur) return
     const t = this.temps += dt
     const { perso, camera, rendu, son } = partie
     const corps = perso.presence.parties.corps
-    const premier = perso.pret.qui === 'premier'
     const p = (a: number, b: number) => progression(t, a, b)
     // Face-à-face, entrée du colosse, blocage et direct au corps.
     // La phase de contact varie selon le clip. Tenir la pose quelques images au choc.
@@ -94,7 +100,7 @@ export class Duel {
     const recul = p(3.15, 3.62)
     const final = p(4.65, 5.42)
     const centre = Z - 1.2
-    const a = -1.2 + 0.23 * avance + 0.12 * p(2.78, 3.15) + (premier ? 0.54 : 0.26) * p(4, 4.65)
+    const a = -1.2 + 0.23 * avance + 0.12 * p(2.78, 3.15) + 0.54 * p(4, 4.65)
     const b = 1.2 - 1.04 * avance + 0.52 * recul + 1.55 * final
     corps.place.position.set(X, 0, centre + a)
     corps.place.rotation.y = 0
@@ -104,10 +110,10 @@ export class Duel {
     else if (t >= 3.15 && t < 4.25) pose(gestes, dt, 'Encaisse ventre', p(3.15, 4.25))
     else if (t >= 4.65 && t < 5.9) pose(gestes, dt, 'Encaisse fort', p(4.65, 5.9))
     else pose(gestes, dt, t >= 5.9 ? 'Sonne' : 'Garde poings')
-    if (t >= 1.75 && t < 2.65) pose(joueur, dt, premier ? 'Bloque poing' : 'Garde encaisse', p(1.75, 2.65))
-    else if (t >= 2.65 && t < 3.82) pose(joueur, dt, premier ? 'Direct' : 'Contre poing', frappe(2.65, 3.15, 3.82, premier ? 0.3 : 0.6))
-    else if (t >= 3.82 && t < 5.8) pose(joueur, dt, premier ? 'Uppercut' : 'Crochet lourd', frappe(3.82, 4.65, 5.6, 0.36))
-    else pose(joueur, dt, premier ? 'Garde' : 'Garde de rue')
+    if (t >= 1.75 && t < 2.65) pose(joueur, dt, 'Bloque poing', p(1.75, 2.65))
+    else if (t >= 2.65 && t < 3.82) pose(joueur, dt, 'Direct', frappe(2.65, 3.15, 3.82, 0.3))
+    else if (t >= 3.82 && t < 5.8) pose(joueur, dt, 'Uppercut', frappe(3.82, 4.65, 5.6, 0.36))
+    else pose(joueur, dt, 'Garde')
     corps.place.updateMatrixWorld(true)
     rival.place.updateMatrixWorld(true)
 
