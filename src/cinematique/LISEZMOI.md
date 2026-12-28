@@ -13,6 +13,10 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 | `habillage.ts` | les bandes noires, les sous-titres, le noir (leur style est à la fin de `interface/style.css`) |
 | `gestes.glb` | ses animations |
 
+## La mue
+
+À la fin de la seconde phase du boss, la mue se joue sur le toit (`mue/partition.ts`, gestes `sources-perso/duel/animations_mue.py`). Elle est écrite comme le duel et jouée par le même lecteur (`duel/duel.ts`, à qui on passe la partition). Elle ne touche pas au décor : la casse du duel reste. Il n'y a pas encore de troisième phase : après la scène, le combat s'arrête.
+
 ## Ce qu'il faut savoir
 
 - **Qui joue** est dit ailleurs : `RENDEZ_VOUS` dans `persos/tous.ts`. Ici on ne connaît que `lui` (celui qui attend) et `elle`. Comment construire leur corps : `figurant` dans leur fiche.

@@ -12,6 +12,7 @@ import { Cinematique, type Distribution } from './cinematique/cinematique'
 import { defier } from './cinematique/duel/defi'
 import { DecorDuDuel } from './cinematique/duel/decor'
 import { Duel } from './cinematique/duel/duel'
+import * as MUE from './cinematique/mue/partition'
 import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
 import type { Demande } from './commandes/commandes'
@@ -27,7 +28,7 @@ import { RENDEZ_VOUS } from './persos/tous'
 import type { FicheDePerso } from './persos/contrat'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
-import { deLaBase } from './simulation/evenements'
+import { deLaBase, type Evenement } from './simulation/evenements'
 import { Horloge, PAS } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
@@ -86,6 +87,10 @@ export class Partie {
   private defi: AFaire | null = null
   /** La scène du toit, montée d'avance : un morceau par image tant qu'elle n'est pas prête. */
   private prochain: { scene: Duel; prete: boolean } | null = null
+  /** La mue, qui se joue à la fin de la seconde phase du boss : montée pendant qu'on le combat. */
+  private mue: { scene: Duel; prete: boolean } | null = null
+  /** Ce qu'on annoncera quand elle sera finie. */
+  private apresLaMue: Evenement | null = null
   /** Elle vient d'être montée : la carte graphique doit tout recevoir avant qu'on la lance. */
   private aChauffer = false
   /** La scène a pris l'image : le perso joué est caché. */
@@ -154,6 +159,22 @@ export class Partie {
     )
     jeu.defier(adversaire.boss.combat)
     this.indicateurs.border(adversaire.boss.combat.arene)
+    this.prevoirLaMue()
+  }
+
+  private prevoirLaMue(): void {
+    if (!this.duel) return
+    this.mue?.scene.fermer()
+    const { distribution, gestes } = this.duel
+    this.mue = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), null, MUE), prete: false }
+  }
+
+  /** Il se replie : la mue commence. Faux s'il n'y a rien à jouer. */
+  muer(): boolean {
+    if (this.enCours || !this.mue) return false
+    this.mue.scene.commencer()
+    this.enCours = this.mue.scene
+    return true
   }
 
   private quitterLeBoss(): void {
@@ -176,7 +197,8 @@ export class Partie {
 
   /** Un morceau de plus. Au dernier, la carte graphique compile ses nuanceurs sans arrêter l'image, puis reçoit le reste. */
   private monterLeDuel(): void {
-    const prochain = this.prochain
+    // Le duel d'abord ; pendant le combat du boss, c'est la mue.
+    const prochain = this.jeu.boss ? this.mue : this.prochain
     if (!prochain || prochain.prete || !prochain.scene.monter()) return
     prochain.prete = true
     void this.rendu.preparer(this.camera.oeil).then(() => (this.aChauffer = true))
@@ -237,9 +259,12 @@ export class Partie {
         this.sonAlerte.effacer()
       }
       presence.reagir(evenement)
+      // La seconde phase finie, il mue : l'annonce attendra la fin de la scène.
+      const mue = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.derniere && this.muer()
+      if (mue) this.apresLaMue = evenement
       if (deLaBase(evenement)) {
         this.bruitsDeRue.reagir(evenement, camera.oeil)
-        this.annonce.reagir(evenement)
+        if (!mue) this.annonce.reagir(evenement)
         this.barreDeBoss.reagir(evenement)
       }
       hud?.reagir(evenement)
@@ -305,6 +330,8 @@ export class Partie {
         this.invite?.rendezVous.cacher()
         this.sonAlerte.effacer()
         this.repere.montrer(null, camera.oeil, vue)
+        // La scène a ses propres acteurs : le boss du combat et ses marques s'en vont.
+        this.quitterLeBoss()
       }
       // Le jeu attend, la ville non.
       const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
@@ -323,11 +350,25 @@ export class Partie {
     if (!scene.finie) return !scene.commencee
     scene.fermer()
     this.enCours = null
-    if (scene instanceof Duel) {
+    if (scene === this.mue?.scene) this.finirLaMue()
+    else if (scene instanceof Duel) {
       this.prevoirLeDuel()
       void this.affronter()
     }
     return false
+  }
+
+  /** Après la mue, il n'y a pas encore de troisième phase : le combat s'arrête, elle reste là où la scène l'a laissée. */
+  private finirLaMue(): void {
+    const { jeu, camera, vue, reglages } = this
+    this.mue = null
+    jeu.quitterLeBoss()
+    jeu.corps.placer(MUE.ARENE.x + 4.6, MUE.ARENE.y, MUE.ARENE.z, -90)
+    vue.retenir(jeu)
+    vue.placer(jeu, 1)
+    camera.poser(vue, reglages)
+    if (this.apresLaMue) this.annonce.reagir(this.apresLaMue)
+    this.apresLaMue = null
   }
 
   /** Prépare tout ce que l'image pourra montrer. À appeler une fois, avant la première. */
