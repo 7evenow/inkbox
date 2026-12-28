@@ -9,7 +9,8 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 - la ville, les deux persos et leur combat ;
 - la cinématique de la balade (PR 22) ;
 - la cinématique du duel sur le toit du parking (PR 23) ;
-- le combat de boss, phases 1 et 2, avec les animations de coups reçus (PR 26, qui reprend la PR 24).
+- le combat de boss, phases 1 et 2, avec les animations de coups reçus (PR 26, qui reprend la PR 24) ;
+- la cage d'escalier du parking jusqu'au sol, cassée pour de bon après la scène (avec la camionnette), et le boss qui se replie vers le milieu du toit (28 décembre au soir, à sa demande).
 
 **Rien d'autre n'est fusionné tant que Théo ne l'a pas demandé.** Pour un nouveau travail, partir de `main`.
 

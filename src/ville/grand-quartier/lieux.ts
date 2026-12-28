@@ -5,6 +5,7 @@ import { grue } from '../grue'
 import { arbre, banc, escalier, rebuts } from '../pieces'
 import { antenne, applique, assembler, devant, type Facade, facade, lampadaire, type Morceau, morceau } from '../rue'
 import { CHANTIER, facadeEst, IMMEUBLES, PARC, PARKING } from './immeubles'
+import { escalierDuParking, TREMIE } from './cage-escalier'
 import { CAGE, PLACES_PEINTES, SOLIDES_DU_TOIT, TOIT } from './toit-du-parking'
 import { BORDS, DECROCHE, enX, enZ, GRANDE, MOYENNE, TROTTOIR } from './plan'
 
@@ -168,7 +169,15 @@ function parking(): Morceau[] {
     }
     if (n === 0) continue
     const trou = debutDe(n - 1)
-    elements.push(pose([u1, interieur], [v1, v2], y - 0.35, y, 'trottoir'))
+    if (n < 4) elements.push(pose([u1, interieur], [v1, v2], y - 0.35, y, 'trottoir'))
+    else {
+      // Le toit s'ouvre au-dessus de l'escalier : la dalle se pose en quatre, autour de la trémie.
+      const enU = (a: number) => TOIT.x + a - enX(0)
+      const enV = (b: number) => TOIT.z + b - enZ(0)
+      const [g, d] = [enU(TREMIE.a[0]), enU(TREMIE.a[1])]
+      const [h, b] = [enV(TREMIE.b[0]), enV(TREMIE.b[1])]
+      for (const [us, vs] of [[[u1, g], [v1, v2]], [[d, interieur], [v1, v2]], [[g, d], [v1, h]], [[g, d], [b, v2]]] as const) elements.push(pose(us, vs, y - 0.35, y, 'trottoir'))
+    }
     elements.push(pose([interieur, u2], [v1, trou], y - 0.35, y, 'trottoir'), pose([interieur, u2], [trou + rampe, v2], y - 0.35, y, 'trottoir'))
     const garde = { fin: true }
     elements.push(pose([u1, u1 + 0.25], [v1, v2], y, y + 0.9, 'beton', garde), pose([u2 - 0.25, u2], [v1, v2], y - 0.35, y + 0.9, 'beton', garde), pose([u1, u2], [v1, v1 + 0.25], y, y + 0.9, 'beton', garde), pose([u1, u2], [v2 - 0.25, v2], y, y + 0.9, 'beton', garde))
@@ -182,7 +191,7 @@ function parking(): Morceau[] {
   for (let u = u1 + 0.5; u < interieur + 0.5; u += (interieur - u1 - 0.8) / 4) for (let v = v1 + 0.5; v < v2; v += (v2 - v1 - 1) / 6) elements.push(pose([u - 0.25, u + 0.25], [v - 0.25, v + 0.25], 0, 4 * pas - 0.35, 'beton', { fin: true }))
   const facadeDuParking: Facade = { x: enX((u1 + u2) / 2), z: enZ(v2), cap: 0, largeur: u2 - u1 }
   const ouvrage = morceau({
-    elements: [...elements, ...SOLIDES_DU_TOIT, boite(devant(facadeDuParking, -8, 4 * pas + 1.4, 0), [12, 2.6, 0.4], 'encre', { fin: true }), ...[-13, -3].map((cote) => boite(devant(facadeDuParking, cote, 4 * pas, 0), [0.2, 1.5, 0.2], 'encre', DECOR))],
+    elements: [...elements, ...escalierDuParking(pas), ...SOLIDES_DU_TOIT, boite(devant(facadeDuParking, -8, 4 * pas + 1.4, 0), [12, 2.6, 0.4], 'encre', { fin: true }), ...[-13, -3].map((cote) => boite(devant(facadeDuParking, cote, 4 * pas, 0), [0.2, 1.5, 0.2], 'encre', DECOR))],
     peintures: [{ motif: 'texte', texte: 'PARKING', x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 0.21, taille: 1.6, cap: 0, matiere: 'neonJaune' }, ...PLACES_PEINTES],
     lampes: [...lampes, { x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 1, matiere: 'neonJaune', force: 1.2, portee: 20, cap: 0, penche: 40 }],
   })

@@ -15,6 +15,7 @@ import { Duel } from './cinematique/duel/duel'
 import * as MUE from './cinematique/mue/partition'
 import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
+import { MUR_DE_LA_CAGE } from './ville/grand-quartier/toit-du-parking'
 import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
@@ -190,7 +191,7 @@ export class Partie {
   }
 
   donnerDuel(distribution: Distribution, gestes: Mouvements): void {
-    this.duel = { distribution, gestes, decor: new DecorDuDuel(this.rendu.ouvrir()) }
+    this.duel = { distribution, gestes, decor: new DecorDuDuel(this.rendu.ouvrir(), (ruinee) => this.jeu.terrain.oter(MUR_DE_LA_CAGE, ruinee)) }
     this.prevoirLeDuel()
   }
 

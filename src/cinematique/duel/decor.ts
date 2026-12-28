@@ -6,15 +6,52 @@ import { boite } from '../../ville/formes'
 import type { Element, Matiere } from '../../ville/elements'
 import { CAGE, CAMIONNETTE, GAREES, type Garee } from '../../ville/grand-quartier/toit-du-parking'
 import { batir, peindre } from '../../voitures/garage'
-import { ARENE } from './partition'
+import { ARENE, CASSE } from './partition'
 
 /**
  * Ce qu'il y a sur le dernier étage du parking : les voitures garées et la cage d'escalier. Toujours là, scène ou pas.
- * La camionnette et la cage se cassent pendant le combat, puis se réparent derrière le fondu au noir.
+ * La camionnette et la cage se cassent pendant le combat, et le restent (Théo, 28 décembre).
+ * Elles ne sont remises à neuf que pour rejouer la scène.
  */
 const PESANTEUR = 22
 /** Les débris préparés d'avance : des éclats de verre et des bouts de béton. */
 const [VERRE, BETON] = [26, 44]
+/**
+ * Ce qu'il reste de la cage, posé derrière le noir de la fin : le pied de ses murs, cassé, sa porte à terre et des gravats.
+ * Rien ne dépasse la cheville : on marche dessus. Places depuis le milieu du toit : `a`, `b`, hauteur ; puis ses trois côtés, sa matière, son cap.
+ */
+type Reste = readonly [a: number, b: number, h: number, cotes: readonly [number, number, number], matiere: Matiere, cap?: number]
+/** Un pan de mur cassé : des blocs de hauteurs inégales, à la suite. */
+const pan = (a: number, b: number, [da, db]: readonly [number, number], hauteurs: readonly number[]): Reste[] =>
+  hauteurs.map((h, i) => [a + i * da, b + i * db, 0, da ? [da - 0.03, h, 0.28] : [0.28, h, db - 0.03], 'beton', (i % 3 - 1) * 4])
+const RUINE: readonly Reste[] = [
+  // La face, des deux côtés de la porte.
+  ...pan(9.94, -1.57, [0, 0.45], [0.22, 0.14, 0.19, 0.09]),
+  ...pan(9.94, 1.29, [0, 0.45], [0.12, 0.21]),
+  // Le dos et les côtés.
+  ...pan(12.06, -1.57, [0, 0.45], [0.24, 0.17, 0.2, 0.08, 0.11, 0.23, 0.15, 0.19]),
+  ...pan(10.35, -1.66, [0.48, 0], [0.18, 0.1, 0.21, 0.16]),
+  ...pan(10.35, 1.66, [0.48, 0], [0.13, 0.22, 0.09, 0.2]),
+  // Sa porte, tombée devant.
+  [8.6, 0.7, 0, [2.08, 0.05, 1], 'bleuAuto', 14],
+  [9.2, 0.62, 0.05, [0.3, 0.02, 0.45], 'vitreAuto', 14],
+  // Des bouts de la dalle, partis vers l'est, et le bandeau jaune.
+  [13.4, -0.9, 0, [1.3, 0.14, 0.9], 'beton', 24],
+  [14.1, 0.8, 0, [0.9, 0.12, 1.1], 'beton', -37],
+  [13, 2.2, 0, [0.7, 0.16, 0.55], 'beton', 61],
+  [9.1, -1.3, 0, [0.2, 0.07, 1.1], 'jaune', -28],
+  // La bouche d'aération, le tuyau, et la descente d'eau.
+  [12.9, -2.3, 0, [0.8, 0.2, 0.7], 'metal', 33],
+  [15.1, -0.2, 0, [0.7, 0.14, 0.14], 'metal', -52],
+  [11.4, 2.5, 0, [1.9, 0.1, 0.1], 'metal', 9],
+  // Les gravats.
+  ...Array.from({ length: 34 }, (_, i): Reste => {
+    const [u, v, w] = [(i * 0.618) % 1, (i * 0.755 + 0.3) % 1, (i * 0.569 + 0.1) % 1]
+    return [12.3 + 3.6 * u * u, (v - 0.5) * (3 + 2.6 * u), 0, [0.1 + 0.28 * w, 0.05 + 0.09 * v, 0.1 + 0.2 * u], 'beton', 180 * w]
+  }),
+  // Le verre de la camionnette.
+  ...Array.from({ length: 16 }, (_, i): Reste => [-10.2 - 1.5 * ((i * 0.618) % 1), 3 * ((i * 0.755) % 1) - 1.5, 0, [0.05 + 0.1 * ((i * 0.569) % 1), 0.015, 0.07], 'verreAuto', i * 47]),
+]
 
 interface Morceau {
   readonly images: readonly THREE.Mesh[]
@@ -45,8 +82,23 @@ export class DecorDuDuel {
   private numero = 40000
   private monte = false
   private casse = false
+  private ruine = false
+  private bossee = false
+  /** Les blocs de la cage, et ce qu'il en restera. */
+  private cage: readonly Morceau[] = []
+  private readonly restes: Morceau[] = []
 
-  constructor(private readonly loge: Loge) {}
+  /** `surRuine` : dit quand la cage n'est plus là pour arrêter quelqu'un, et quand elle revient. */
+  constructor(
+    private readonly loge: Loge,
+    private readonly surRuine: (ruinee: boolean) => void = () => {},
+  ) {}
+
+  /** Le choc de la partition dans la tôle, pour une scène passée avant lui. */
+  private get choc(): { ou: THREE.Vector3; vers: THREE.Vector3; force: number } {
+    const { ou, vers, force } = CASSE.find(({ nom }) => nom === 'tole')!
+    return { ou: new THREE.Vector3(ARENE.x + ou[0], ARENE.y + ou[1], ARENE.z + ou[2]), vers: new THREE.Vector3(...vers), force: 0.55 * force }
+  }
 
   /** Fabrique le décor, un morceau par image. Ne fait rien la fois suivante. */
   *monter(): Generator<void> {
@@ -61,7 +113,17 @@ export class DecorDuDuel {
       for (const image of this.porter(forme)) this.garer(image, voiture)
     }
     yield
+    const avant = this.morceaux.length
     this.batirLaCage()
+    this.cage = this.morceaux.slice(avant)
+    yield
+    for (const [a, b, h, cotes, matiere, cap = 0] of RUINE) {
+      const reste = this.debrisDe(cotes, matiere)
+      reste.place.set(ARENE.x + a, ARENE.y + h + cotes[1] / 2, ARENE.z + b)
+      reste.tour.y = (cap * Math.PI) / 180
+      this.placer(reste)
+      this.restes.push(reste)
+    }
     for (let i = 0; i < VERRE; i++) this.debris.verre.push(this.debrisDe([0.05 + 0.13 * this.tirage(), 0.02, 0.04 + 0.09 * this.tirage()], 'verreAuto'))
     yield
     for (let i = 0; i < BETON; i++) this.debris.beton.push(this.debrisDe([0.08 + 0.14 * this.tirage(), 0.08, 0.1 + 0.12 * this.tirage()], 'beton'))
@@ -71,7 +133,10 @@ export class DecorDuDuel {
   /** Tout revient à sa place, comme avant le combat. */
   reparer(): void {
     if (!this.casse) return
-    this.casse = false
+    this.casse = this.bossee = false
+    if (this.ruine) this.surRuine(false)
+    this.ruine = false
+    for (const reste of this.restes) this.montrer(reste, false)
     for (const [morceau, debut] of this.debuts) {
       morceau.libre = false
       morceau.vitesse.set(0, 0, 0)
@@ -88,9 +153,25 @@ export class DecorDuDuel {
     positions.needsUpdate = true
   }
 
+  /**
+   * La scène finie, il reste ce qu'elle a cassé : la cage à terre, la camionnette froissée.
+   * Fait derrière le noir, et aussi quand la scène est passée avant les chocs.
+   */
+  ruiner(): void {
+    if (this.ruine) return
+    if (!this.bossee) this.bosser(this.choc.ou, this.choc.vers, this.choc.force)
+    this.casse = this.ruine = true
+    for (const morceau of [...this.cage, ...this.debris.verre, ...this.debris.beton]) {
+      morceau.libre = false
+      this.montrer(morceau, false)
+    }
+    for (const reste of this.restes) this.montrer(reste, true)
+    this.surRuine(true)
+  }
+
   /** La tôle plie sous un choc : ses sommets s'enfoncent autour du point, dans le sens du coup, et des éclats de verre volent. */
   bosser(ou: THREE.Vector3, vers: THREE.Vector3, force: number): void {
-    this.casse = true
+    this.casse = this.bossee = true
     const image = this.camionnette[0]!
     image.updateMatrixWorld(true)
     const ici = image.worldToLocal(ou.clone())

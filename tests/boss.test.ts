@@ -275,6 +275,23 @@ describe('la phase 2 : les tentacules', () => {
     expect([...fautes]).toEqual([])
   })
 
+  it('fondu sous le toit, il ressort au milieu, et la dalle ne le chasse pas vers le bord', () => {
+    const robot = enPhase2()
+    const { boss } = combat(robot)
+    const sorties: [number, number][] = []
+    let sous = false
+    jouer(robot, 60, () => {
+      robot.jeu.vie.revenir()
+      robot.jeu.diriger(Math.sin(robot.jeu.temps * 0.3), Math.cos(robot.jeu.temps * 0.3))
+      if (!boss.hors) boss.pv = 115
+      const dessous = boss.y < TRAITRE.arene.y - 0.5
+      if (sous && !boss.hors) sorties.push([boss.x - TOIT.x, boss.z - TOIT.z])
+      sous = dessous || (sous && boss.hors)
+    })
+    expect(sorties.length).toBeGreaterThan(2)
+    expect(sorties.filter(([a, b]) => Math.abs(a) > 8.5 || b < -8.5 || b > 11.5)).toEqual([])
+  })
+
   it('exactement à la même place qu’elle, il ne se perd pas', () => {
     const robot = enPhase2()
     const { boss } = combat(robot)

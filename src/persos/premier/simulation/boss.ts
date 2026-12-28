@@ -69,10 +69,22 @@ function* rodeur(combat: CombatDeBoss, jeu: Jeu, duree: number, jusqua = 0): Scr
     if (loin < jusqua) return
     const [ex, ez] = [(jeu.corps.x - boss.x) / (loin || 1), (jeu.corps.z - boss.z) / (loin || 1)]
     const course = combat.phase > 0 ? FILE : COURT
-    const vers = loin > LOIN || jusqua > 0 ? course : loin > A_DISTANCE + 1.5 ? MARCHE : 0
+    // Parti au bord, il revient au milieu avant de s'occuper d'elle, sauf s'il vient la frapper.
+    const rentre = jusqua === 0 && horsDuMilieu(boss)
+    const vers = rentre || loin > LOIN || jusqua > 0 ? course : loin > A_DISTANCE + 1.5 ? MARCHE : 0
     // À bonne distance, il lui tourne autour ; serré de près, il s'écarte en tournant.
     const recule = vers === 0 && loin < A_DISTANCE - 1.5 ? 0.7 : 0
-    const [mx, mz] = vers > 0 ? [ex, ez] : [ez * sens - ex * recule, -ex * sens - ez * recule]
+    const versLeMilieu = Math.hypot(CENTRE.x - boss.x, CENTRE.z - boss.z) || 1
+    const [mx, mz] = rentre
+      ? [(CENTRE.x - boss.x) / versLeMilieu, (CENTRE.z - boss.z) / versLeMilieu]
+      : vers > 0 ? [ex, ez] : [ez * sens - ex * recule, -ex * sens - ez * recule]
+    // Une voiture en travers : il passe dessous et ressort au milieu.
+    const long = Math.hypot(mx, mz) || 1
+    if (jeu.terrain.rayon(boss.x, boss.y + 0.7, boss.z, mx / long, 0, mz / long, GENE)) {
+      boss.vx = boss.vz = 0
+      yield* sousLeSol(combat, jeu)
+      return
+    }
     // Il marche toujours dans le sens où il est tourné : de côté ou à reculons, ses pieds glisseraient.
     boss.viser({ x: boss.x + mx, z: boss.z + mz }, 9, dt)
     const allure = (vers || TOURNE) * Math.max(0, (Math.sin(boss.cap) * mx + Math.cos(boss.cap) * mz) / (Math.hypot(mx, mz) || 1))
@@ -119,6 +131,11 @@ function* tituber(combat: CombatDeBoss): Script {
     boss.vz *= 0.92
   }
   boss.ouvert = false
+}
+
+/** Avant de frapper de loin : s'il a fini au bord, il repasse par son encre pour le faire du milieu. */
+function* revenirAuMilieu(combat: CombatDeBoss, jeu: Jeu): Script {
+  if (combat.boss.desarconne <= 0 && horsDuMilieu(combat.boss)) yield* sousLeSol(combat, jeu)
 }
 
 /** De près : deux coups de lame, puis un grand d'en haut, qu'on ne pare pas. */
@@ -257,10 +274,12 @@ function* punissable(combat: CombatDeBoss, jeu: Jeu | null, geste: string, place
   if (jeu && combat.boss.pv < avant) yield* repli(combat, jeu)
 }
 
-/** Au plus loin d'elle, tourné vers elle. */
-function auLoin({ boss }: CombatDeBoss, { corps }: Jeu): void {
-  const loin = (p: { x: number; z: number }) => Math.hypot(p.x - corps.x, p.z - corps.z)
-  const { x, z } = [...REPLIS].sort((a, b) => loin(b) - loin(a))[0]!
+/** À distance d'elle sans partir au bout du toit : au milieu dès qu'elle en est assez loin, sinon un des coins du milieu. Tourné vers elle. */
+function auLoin(combat: CombatDeBoss, { corps }: Jeu): void {
+  const { boss } = combat
+  const assezLoin = (p: { x: number; z: number }) => Math.hypot(p.x - corps.x, p.z - corps.z) >= ECART_DU_REPLI
+  const coins = REPLIS.filter(assezLoin)
+  const { x, z } = assezLoin(CENTRE) ? CENTRE : coins[Math.floor(combat.tirage() * coins.length)]!
   Object.assign(boss, { x, z, cap: Math.atan2(corps.x - x, corps.z - z), encaisse: 0 })
 }
 
@@ -644,6 +663,8 @@ function* tentacules(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   for (;;) {
     combat.parfaite = false
     combat.dejaFait.add(attaque)
+    // De près, il va la chercher où elle est.
+    if (attaque !== 'fouets') yield* revenirAuMilieu(combat, jeu)
     yield* AUX_TENTACULES[attaque](combat, jeu)
     combat.bras = null
     boss.ouvert = false
@@ -679,6 +700,7 @@ function* lame(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   let attaque: Attaque = riposte && combat.loin(jeu) < CERCLE ? 'cercle' : 'vague'
   for (;;) {
     combat.parfaite = false
+    if (!['entaille', 'cercle'].includes(attaque)) yield* revenirAuMilieu(combat, jeu)
     yield* ATTAQUES[attaque](combat, jeu)
     boss.ouvert = false
     yield* tituber(combat)
@@ -688,8 +710,19 @@ function* lame(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   }
 }
 
-/** Là où il reparaît après s'être fondu : des coins dégagés du toit. */
-const REPLIS = [[-9, -7], [-9, 8], [6, -7], [6, 8], [-2, 11], [-2, -9]].map(([a, b]) => ({ x: TOIT.x + a!, z: TOIT.z + b! }))
+/**
+ * Le milieu du toit, entre les rangées de voitures : c'est là qu'il se tient. Au-delà, il se coinçait derrière elles
+ * et revenait en glissant le long des carrosseries (Théo, 28 décembre).
+ */
+const DU_MILIEU = { a: [-8, 8], b: [-8, 11] } as const
+const CENTRE = { x: TOIT.x, z: TOIT.z + 1.5 }
+const horsDuMilieu = ({ x, z }: { x: number; z: number }): boolean =>
+  x < TOIT.x + DU_MILIEU.a[0] || x > TOIT.x + DU_MILIEU.a[1] || z < TOIT.z + DU_MILIEU.b[0] || z > TOIT.z + DU_MILIEU.b[1]
+/** Là où il reparaît après s'être fondu : le milieu, et des coins autour. Au moins à cette distance d'elle, en mètres. */
+const REPLIS = [[-6, -5], [-6, 8], [6, -5], [6, 8], [0, 10], [0, -7]].map(([a, b]) => ({ x: TOIT.x + a!, z: TOIT.z + b! }))
+const ECART_DU_REPLI = 7
+/** Une carrosserie à moins de ça devant lui : il passe par son encre au lieu de s'y frotter. En mètres. */
+const GENE = 0.9
 
 /** Le milieu du toit de chaque voiture garée là-haut. */
 const PERCHOIRS = [CAMIONNETTE, ...GAREES].map(({ modele, a, b, cap }) => {
