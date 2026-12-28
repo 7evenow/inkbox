@@ -1,3 +1,5 @@
+import type { Perso } from '../affichage/perso'
+import type { Partie } from '../partie'
 import type { Apparence } from '../affichage/moule'
 import type { Outils, Presence } from '../affichage/presence'
 import type { Touche } from '../commandes/touches'
@@ -27,6 +29,8 @@ export interface FicheDePerso<J extends Jeu = Jeu, S extends Presence = Presence
   pouvoirs?(reglages: ValeursDe<G>): J['pouvoirs']
   /** Ses gestes, ses effets, ses sons, et comment la caméra le filme. */
   presence?(outils: Outils<J>): S
+  /** Sa chorégraphie contre le colosse. Avancer rend vrai au dernier plan. */
+  duel?(partie: Partie, rival: Perso, x: number, z: number, calme: boolean): { avancer(dt: number): boolean; fermer(): void }
   /** Ses jauges et ses marques. `racine` : sa place dans la page, vidée quand il s'en va. */
   hud?(presence: S, racine: HTMLElement): Hud
 }

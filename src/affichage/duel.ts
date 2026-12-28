@@ -1,4 +1,4 @@
-import { Orage } from '../persos/deuxieme/affichage/orage'
+import type { FicheDePerso } from '../persos/contrat'
 import { hasard } from '../commun/maths'
 import { habiller } from '../ennemis/garde-robe'
 import type { Partie } from '../partie'
@@ -30,7 +30,7 @@ export class Duel {
   private readonly gestes: Animations
   private readonly montrer: (visible: boolean) => void
   private readonly bouton = document.createElement('button')
-  private orage: Orage | undefined
+  private choregraphie: ReturnType<NonNullable<FicheDePerso['duel']>> | undefined
   private joueur: Animations | undefined
   private temps = 0
 
@@ -46,7 +46,7 @@ export class Duel {
     document.body.append(this.bouton)
   }
 
-  get actif(): boolean { return !!this.joueur || !!this.orage }
+  get actif(): boolean { return !!this.joueur || !!this.choregraphie }
   get commande(): HTMLButtonElement { return this.bouton }
 
   attendre(dt: number, disponible: boolean): void {
@@ -64,7 +64,7 @@ export class Duel {
   commencer(): void {
     const { perso } = this.partie
     const corps = perso.presence.parties.corps
-    if (perso.pret.qui === 'deuxieme') this.orage = new Orage(this.partie, this.rival, X, Z, this.calme)
+    if (perso.pret.fiche.duel) this.choregraphie = perso.pret.fiche.duel(this.partie, this.rival, X, Z, this.calme)
     else this.joueur = new Animations(corps, ['Garde', 'Bloque poing', 'Direct', 'Uppercut'], {})
     this.temps = 0
     document.body.classList.add('cinema')
@@ -72,8 +72,8 @@ export class Duel {
   }
 
   finir(): void {
-    this.orage?.fermer()
-    this.orage = undefined
+    this.choregraphie?.fermer()
+    this.choregraphie = undefined
     this.joueur = undefined
     document.body.classList.remove('cinema')
     this.bouton.textContent = 'H  ·  Défier le colosse'
@@ -83,8 +83,8 @@ export class Duel {
 
   filmer(dt: number): void {
     const { partie, rival, gestes, joueur } = this
-    if (this.orage) {
-      if (this.orage.avancer(dt)) this.finir()
+    if (this.choregraphie) {
+      if (this.choregraphie.avancer(dt)) this.finir()
       return
     }
     if (!joueur) return
