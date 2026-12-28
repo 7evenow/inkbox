@@ -29,18 +29,24 @@ function ajoutes(role: Role, gestes: Mouvements): Mouvements {
   return { animations: new Map([...gestes.animations].filter(([nom]) => !role.moule.animations.has(nom))), infos: Object.fromEntries(Object.entries(gestes.infos).filter(([nom]) => !role.moule.animations.has(nom))) }
 }
 
-/** Joue la partition : les deux acteurs et leurs pouvoirs, le décor qui casse, la caméra, les sous-titres. La partie, elle, attend. */
+/**
+ * Joue la partition : les deux acteurs et leurs pouvoirs, le décor qui casse, la caméra, les sous-titres. La partie, elle, attend.
+ * Elle se monte d'avance, sans rien montrer (`monter`) : à la touche, elle n'a plus rien à fabriquer.
+ */
 export class Duel implements Scene {
-  private readonly acteurs: Record<P.Qui, Acteur>
-  private readonly effets: Record<P.Qui, EffetsDeScene | null>
-  private readonly decor: DecorDuDuel
-  private readonly habillage = new Habillage()
+  private acteurs!: Record<P.Qui, Acteur>
+  private readonly effets: Record<P.Qui, EffetsDeScene | null> = { lui: null, elle: null }
+  private decor!: DecorDuDuel
+  /** Les bandes et les sous-titres : seulement une fois la scène lancée. */
+  private habillage: Habillage | null = null
   private readonly outils: OutilsDeScene
+  private readonly montage: Generator<void>
   /** Le temps de l'action : négatif pendant que le jeu s'éteint, au-delà de la fin pendant qu'il revient. */
   private temps = -PART
   private secousse = 0
   private plan = -1
-  private monte = 0
+  /** Le nombre de pas faits : chaque nouveau s'entend. */
+  private foulees = 0
   private readonly regards: Record<P.Qui, number> = { lui: 0, elle: 0 }
   readonly milieu = new THREE.Vector3(P.ARENE.x, P.ARENE.y, P.ARENE.z)
   readonly eclair: Eclair = sansEclair()
@@ -49,26 +55,46 @@ export class Duel implements Scene {
 
   constructor(
     private readonly loge: Loge,
-    distribution: Distribution,
-    gestes: Mouvements,
+    private readonly distribution: Distribution,
+    private readonly gestes: Mouvements,
     terrain: Terrain,
     son: Son,
     private readonly bruits: Bruits,
   ) {
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
+    this.montage = this.construire()
+  }
+
+  /** Fabrique un morceau de la scène. Vrai quand tout est là. Un par image : d'un seul coup, l'image s'arrêterait. */
+  monter(): boolean {
+    return this.montage.next().done === true
+  }
+
+  private *construire(): Generator<void> {
+    const { loge, distribution, gestes } = this
     const animations = (qui: P.Qui): string[] => [...new Set(P.JEUX[qui].map(({ anim }) => anim)), 'Repos', 'Cine hausse']
-    this.acteurs = {
-      lui: new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true),
-      elle: new Acteur(loge, distribution.elle, ajoutes(distribution.elle, gestes), animations('elle')),
-    }
-    this.effets = { lui: null, elle: null }
+    const lui = new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true)
+    lui.visible = false
+    yield
+    const elle = new Acteur(loge, distribution.elle, ajoutes(distribution.elle, gestes), animations('elle'))
+    elle.visible = false
+    this.acteurs = { lui, elle }
     for (const qui of QUI) {
+      yield
       const { figurant } = this.acteurs[qui]
       this.effets[qui] = figurant.effets?.(this.outils, figurant.corps) ?? null
-      this.acteurs[qui].visible = false
     }
+    yield
     this.decor = new DecorDuDuel(loge)
+    this.decor.montrer(false)
+  }
+
+  /** La partie la lance : ce qui n'est pas encore monté l'est tout de suite. */
+  commencer(): void {
+    while (!this.monter());
+    this.habillage = new Habillage()
+    this.decor.montrer(true)
   }
 
   get tourne(): boolean {
@@ -103,11 +129,12 @@ export class Duel implements Scene {
     this.pas(action, oeil)
   }
 
+  /** Possible même à moitié montée. */
   fermer(): void {
     for (const qui of QUI) this.effets[qui]?.fermer()
     this.bruits.fermer()
     this.loge.fermer()
-    this.habillage.fermer()
+    this.habillage?.fermer()
   }
 
   private pas(dt: number, oeil: THREE.PerspectiveCamera): void {
@@ -165,8 +192,8 @@ export class Duel implements Scene {
     autre.figurant.corps.os('tete').getWorldPosition(REGARD)
     const geste = P.GESTES.find((g) => g.qui === qui && t >= g.a && t < g.a + g.duree)
     const part = geste ? Math.min(1, (t - geste.a) / 0.3, (geste.a + geste.duree - t) / 0.45) : 0
-    if (jeu.anim === 'Marche' && Math.floor(place * 2) !== this.monte) {
-      this.monte = Math.floor(place * 2)
+    if (jeu.anim === 'Marche' && Math.floor(place * 2) !== this.foulees) {
+      this.foulees = Math.floor(place * 2)
       this.bruits.poserUnPied(vitesse)
     }
     const pieds = jeu.pieds && acteur.position.y - P.ARENE.y < 0.05
@@ -282,7 +309,7 @@ export class Duel implements Scene {
     else if (t >= P.FIN) noir = 1 - (t - P.FIN) / REVIENT
     else for (const [de, a, noirDe, noirA] of P.FONDUS) if (t >= de && t <= a) noir = noirDe + ((noirA - noirDe) * (t - de)) / (a - de)
     const carton = tourne && t >= P.CARTON.de && t < P.CARTON.a ? P.CARTON.titre : ''
-    this.habillage.montrer({ replique, noir: borner(noir, 0, 1), bandes: tourne, invite: t > 0.8 && t < 5, carton })
+    this.habillage?.montrer({ replique, noir: borner(noir, 0, 1), bandes: tourne, invite: t > 0.8 && t < 5, carton })
   }
 }
 

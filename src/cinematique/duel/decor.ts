@@ -28,6 +28,8 @@ interface Morceau {
 
 export class DecorDuDuel {
   private readonly morceaux: Morceau[] = []
+  /** Ses images, pour le cacher tant que la scène n'est pas lancée. */
+  private readonly posees: THREE.Mesh[] = []
   private readonly camionnette: THREE.Mesh[]
   private readonly tole: THREE.BufferGeometry
   private readonly tirage = hasard(73)
@@ -35,10 +37,14 @@ export class DecorDuDuel {
 
   constructor(private readonly loge: Loge) {
     this.tole = this.auRepere(peindre(batir('van').entiere, 'grisAuto', 25000))
-    this.camionnette = this.loge.porter(this.tole)
+    this.camionnette = this.porter(this.tole)
     for (const image of this.camionnette) this.poser(image, CAMIONNETTE)
-    for (const image of this.loge.porter(this.auRepere(peindre(batir('citadine').entiere, 'verreAuto', 25500)))) this.poser(image, VOITURE)
+    for (const image of this.porter(this.auRepere(peindre(batir('citadine').entiere, 'verreAuto', 25500)))) this.poser(image, VOITURE)
     this.batirLaCage()
+  }
+
+  montrer(visible: boolean): void {
+    for (const image of this.posees) image.visible = visible
   }
 
   /** La tôle plie sous un choc : ses sommets s'enfoncent autour du point, dans le sens du coup, et des éclats de verre volent. */
@@ -112,6 +118,12 @@ export class DecorDuDuel {
     return new THREE.Vector3(ARENE.x + CAMIONNETTE.a, ARENE.y + 1.6, ARENE.z + CAMIONNETTE.b)
   }
 
+  private porter(forme: THREE.BufferGeometry): THREE.Mesh[] {
+    const images = this.loge.porter(forme)
+    this.posees.push(...images)
+    return images
+  }
+
   private batirLaCage(): void {
     const { a, b, large, haut, long } = CAGE
     const [rangs, colonnes] = [4, 4]
@@ -135,7 +147,7 @@ export class DecorDuDuel {
     const element: Element = boite([ou.x, ou.y - haut / 2, ou.z], [large, haut, long], matiere)
     const forme = construireDecor([element], this.numero++)
     forme.translate(-ou.x, -ou.y, -ou.z)
-    const images = this.loge.porter(forme)
+    const images = this.porter(forme)
     for (const image of images) image.position.copy(ou)
     const morceau: Morceau = { images, place: ou.clone(), tour: new THREE.Euler(), vitesse: new THREE.Vector3(), toupie: new THREE.Vector3(), assise: Math.min(large, haut, long) / 2, libre: false, age: 0 }
     this.morceaux.push(morceau)
@@ -153,13 +165,15 @@ export class DecorDuDuel {
     morceau.toupie.set((t() - 0.5) * 12, (t() - 0.5) * 6, (t() - 0.5) * 12)
   }
 
-  /** Les voitures sont bâties autour de zéro : elles n'ont pas à se fondre dans l'air comme si elles étaient loin. */
+  /**
+   * Une copie à elle : sa tôle plie, et elle se détruit avec la scène, sans toucher aux voitures de la rue.
+   * Elles sont bâties autour de zéro : elles n'ont pas à se fondre dans l'air comme si elles étaient loin.
+   */
   private auRepere(forme: THREE.BufferGeometry): THREE.BufferGeometry {
-    const loin = forme.getAttribute('loin') as THREE.InterleavedBufferAttribute
+    const copie = forme.clone()
+    const loin = copie.getAttribute('loin') as THREE.InterleavedBufferAttribute
     for (let i = 0; i < loin.count; i++) loin.setZ(i, 0)
-    // Une copie de ses sommets : sa tôle plie sans toucher à celle des voitures de la rue.
-    forme.setAttribute('position', forme.getAttribute('position').clone())
-    return forme
+    return copie
   }
 
   private poser(image: THREE.Mesh, { a, b, cap }: { a: number; b: number; cap: number }): void {

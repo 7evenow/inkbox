@@ -28,6 +28,9 @@ export class RenduAveugle {
 
   redimensionner(): void {}
   chauffer(): void {}
+  preparer(): Promise<void> {
+    return Promise.resolve()
+  }
   dessiner(): void {}
 }
 

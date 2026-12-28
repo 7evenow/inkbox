@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ARENE, CHEMINS, FIN, JEUX, PLANS, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
+import { arrondir } from '../src/son/atelier'
 import { ouvrir, type Page, SCENES } from './page'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
@@ -23,6 +24,17 @@ describe('la partition du toit', () => {
   })
 })
 
+describe('le son de ses impacts', () => {
+  it('passe tel quel, sauf ses crêtes, qui restent sous le maximum', () => {
+    for (const force of [0, 0.2, -0.6, 0.9]) expect(arrondir(force)).toBe(force)
+    for (const force of [0.95, 1.2, 1.66, 4]) {
+      expect(arrondir(force)).toBeGreaterThan(0.9)
+      expect(arrondir(force)).toBeLessThan(1)
+      expect(arrondir(-force)).toBe(-arrondir(force))
+    }
+  })
+})
+
 describe('en jeu', () => {
   let page: Page
   const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
@@ -38,6 +50,8 @@ describe('en jeu', () => {
     document.querySelector<HTMLElement>('#jouer')!.click()
     // La scène se charge après le départ.
     await vi.waitUntil(() => (page.partie as unknown as { duel: unknown }).duel !== null, { timeout: 30_000, interval: 50 })
+    // Elle se monte ensuite, image après image.
+    page.jouer(0.5)
   }, 90_000)
 
   it('elle se joue jusqu’au bout, sans que personne ne passe sous le toit ni n’en sorte, puis le jeu reprend là où il était', () => {
@@ -45,8 +59,11 @@ describe('en jeu', () => {
     const la = () => [partie.jeu.corps.x, partie.jeu.corps.z]
     monter()
     const avant = la()
+    // Tout est monté avant qu'on presse : la touche n'a rien à fabriquer.
+    const prete = (partie as unknown as { prochain: { scene: unknown; prete: boolean } }).prochain
+    expect(prete.prete).toBe(true)
     presser('KeyF')
-    expect(partie.scene).not.toBeNull()
+    expect(partie.scene).toBe(prete.scene)
     const dehors: string[] = []
     while (partie.scene) {
       page.jouer(0.25)

@@ -69,7 +69,11 @@ export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
       this.attente = 0.05 + 0.09 * this.tirage()
       const main = this.tirage() < 0.5 ? 'G' : 'D'
       const ou = this.main(main)
-      if (ou.y > sol) this.exploser('main', ou, VERS.set(this.tirage() - 0.5, 1, this.tirage() - 0.5).normalize(), 0.08 + 0.1 * this.crepite, false)
+      // Devant elle, à peine vers le haut : la fumée ne lui monte pas au visage.
+      const cap = this.corps.place.rotation.y
+      // Une main portée à son visage ne claque pas.
+      const visage = this.corps.os('tete').getWorldPosition(TETE).y - 0.2
+      if (ou.y > sol && ou.y < visage) this.exploser('main', ou, VERS.set(Math.sin(cap) + this.tirage() - 0.5, 0.1, Math.cos(cap) + this.tirage() - 0.5).normalize(), 0.08 + 0.1 * this.crepite, false)
     }
     this.eclairer(dt)
   }
@@ -112,4 +116,4 @@ export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0)
-const VERS = new THREE.Vector3()
+const [VERS, TETE] = [new THREE.Vector3(), new THREE.Vector3()]

@@ -70,6 +70,10 @@ export class Partie {
   /** La scène du toit, une fois ses mouvements chargés, et la touche à montrer quand on peut la lancer. */
   private duel: { distribution: Distribution; gestes: Mouvements } | null = null
   private defi: AFaire | null = null
+  /** La scène du toit, montée d'avance : un morceau par image tant qu'elle n'est pas prête. */
+  private prochain: { scene: Duel; prete: boolean } | null = null
+  /** Elle vient d'être montée : la carte graphique doit tout recevoir avant qu'on la lance. */
+  private aChauffer = false
   /** La scène a pris l'image : le perso joué est caché. */
   private cachee = false
 
@@ -119,6 +123,22 @@ export class Partie {
 
   donnerDuel(distribution: Distribution, gestes: Mouvements): void {
     this.duel = { distribution, gestes }
+    this.prevoirLeDuel()
+  }
+
+  /** La prochaine fois qu'on la lancera, tout sera déjà là. */
+  private prevoirLeDuel(): void {
+    if (!this.duel) return
+    const { distribution, gestes } = this.duel
+    this.prochain = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son)), prete: false }
+  }
+
+  /** Un morceau de plus. Au dernier, la carte graphique compile ses nuanceurs sans arrêter l'image, puis reçoit le reste. */
+  private monterLeDuel(): void {
+    const prochain = this.prochain
+    if (!prochain || prochain.prete || !prochain.scene.monter()) return
+    prochain.prete = true
+    void this.rendu.preparer(this.camera.oeil).then(() => (this.aChauffer = true))
   }
 
   /** La cinématique qui se joue, s'il y en a une. */
@@ -128,11 +148,14 @@ export class Partie {
 
   /** Il est devant celui qui l'attend et lui parle, ou sur le toit du parking : la scène commence. Faux s'il n'y a rien à lancer. */
   parler(): boolean {
-    const { invite, duel, defi } = this
+    const { invite, defi, prochain } = this
     if (this.enCours) return false
     if (invite?.rendezVous.proche) this.enCours = new Cinematique(this.rendu.ouvrir(), invite.distribution, invite.gestes, new Bruits(this.son))
-    else if (duel && defi) this.enCours = new Duel(this.rendu.ouvrir(), duel.distribution, duel.gestes, this.jeu.terrain, this.son, new Bruits(this.son))
-    else return false
+    else if (prochain && defi) {
+      prochain.scene.commencer()
+      this.enCours = prochain.scene
+      this.prochain = null
+    } else return false
     this.aPresser.montrer(null, this.camera.oeil, 'clavier')
     return true
   }
@@ -198,7 +221,8 @@ export class Partie {
       rendezVous.present = this.enJeu.pret.qui === RENDEZ_VOUS.rejoint
       rendezVous.avancer(vue, camera.oeil.position, dtJeu)
     }
-    this.defi = this.duel && defier(vue)
+    this.monterLeDuel()
+    this.defi = this.prochain && defier(vue)
     this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu) ?? rendezVous?.aPresser ?? this.defi, camera.oeil, demande.enMain ?? 'clavier')
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
@@ -238,6 +262,7 @@ export class Partie {
     if (!scene.finie) return !scene.commencee
     scene.fermer()
     this.enCours = null
+    if (scene instanceof Duel) this.prevoirLeDuel()
     return false
   }
 
@@ -253,6 +278,11 @@ export class Partie {
   }
 
   dessiner(): void {
+    // Ici, pour que l'image d'après efface aussitôt celle qui montre tout.
+    if (this.aChauffer && !this.enCours) {
+      this.aChauffer = false
+      this.chauffer()
+    }
     this.rendu.phares = [...(this.rue?.phares ?? []), ...(this.rames?.phares ?? [])]
     this.rendu.dessiner(this.camera.oeil, this.sujet, this.reglages, this.temps)
   }
