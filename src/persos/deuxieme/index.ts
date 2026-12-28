@@ -1,4 +1,3 @@
-import { Orage } from './affichage/orage'
 import type { FicheDePerso } from '../contrat'
 import { PresenceDuDeuxieme } from './affichage/presence'
 import { HudDuDeuxieme } from './interface/hud'
@@ -17,6 +16,5 @@ export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DE
   touches: TOUCHES,
   pouvoirs: (reglages) => new Deuxieme(reglages),
   presence: (outils) => new PresenceDuDeuxieme(outils),
-  duel: (partie, rival, x, z, calme) => new Orage(partie, rival, x, z, calme),
   hud: (presence, racine) => new HudDuDeuxieme(presence, racine),
 }

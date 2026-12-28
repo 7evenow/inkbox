@@ -31,7 +31,7 @@ interface Plan {
   readonly vif?: number
 }
 /** À partir de quel moment de la scène, en secondes, et d'où elle la regarde. */
-export type Suite = readonly (readonly [quand: number, plan: Plan])[]
+type Suite = readonly (readonly [quand: number, plan: Plan])[]
 
 /** Dans l'ordre de `SCENES`, dans `jauge.ts`. */
 const PLANS: Readonly<Record<Attaque, readonly Suite[]>> = {
@@ -160,14 +160,6 @@ export class MiseEnScene {
 
   constructor(private readonly terrain: Terrain) {}
 
-  /** Une chorégraphie libre fournit ses plans et la position du partenaire. */
-  choregraphier(plans: Suite): void {
-    this.plans = plans
-    this.enCours = true
-    this.rang = -1
-    this.part = 0
-  }
-
   reagir(evenement: Evenement, vue: VueDuDeuxieme): void {
     if (!this.enCours && REPART.includes(evenement.nom)) this.repart = true
     if (evenement.nom === 'finisher') {
@@ -209,7 +201,7 @@ export class MiseEnScene {
     this.suivreLHorloge(vue, dt)
     if (this.part < 0.001 || this.rang < 0) return this.caches.clear()
     const [, plan] = this.plans[this.rang]!
-    const lui = vue.mannequins[vue.victime] ?? vue.scene?.lui
+    const lui = vue.mannequins[vue.victime]
     this.viser(vue, lui, plan)
     if (arrive) this.centre.copy(BUT)
     else if (filme) this.centre.lerp(BUT, 1 - Math.exp(-SUIT * dt))
