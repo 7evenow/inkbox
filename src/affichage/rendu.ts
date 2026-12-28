@@ -178,6 +178,7 @@ export class Rendu {
         uEclair: { value: new THREE.Vector4() },
         uTeinteEclair: { value: new THREE.Vector3() },
         uOmbre: { value: 0 },
+        uOrage: { value: new THREE.Vector3() },
         ...this.eclats.uniformes,
       },
       A_PLAT,
@@ -246,6 +247,8 @@ export class Rendu {
 
   /** Ce qui abrite l'œil de la pluie : 0 à ciel ouvert, 1 sous un toit. */
   abri = 0
+  /** Le ciel d'un combat de boss : sa force, et l'éclair du moment, de 0 à 1. */
+  orage = { force: 0, eclair: 0 }
 
   /**
    * Dessine une fois tout ce qui existe, de nuit, avant que la partie commence : la carte graphique a alors tout reçu et tout compilé.
@@ -298,6 +301,7 @@ export class Rendu {
     trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
     trait.uTeinteEclair!.value.set(...(eclair.teinte ?? VIOLETTE))
     trait.uOmbre!.value = eclair.ombre ?? 0
+    trait.uOrage!.value.set(this.orage.force, temps % 600, this.orage.eclair)
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)
 

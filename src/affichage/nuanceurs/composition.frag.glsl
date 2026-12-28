@@ -15,6 +15,7 @@ uniform vec2 uBrume;       // hauteurs où la brume commence, et où elle cache 
 uniform float uHauteur;    // hauteur de la caméra
 uniform vec3 uAir;
 uniform float uOmbre;      // de 0 à 1 : la ville s'assombrit autour de lui
+uniform vec3 uOrage;       // le ciel d'un boss : sa force de 0 à 1, l'heure de la pluie, et l'éclair de 0 à 1
 #ifdef NUIT
 uniform vec3 uAirNuit;
 #endif
@@ -57,6 +58,32 @@ float brume(float distance) {
   vec4 loin = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
   float hauteur = uHauteur + loin.y / loin.w * distance / uPlans.y;
   return smoothstep(uBrume.x, uBrume.y, hauteur);
+}
+
+/**
+ * La pluie d'encre : de longues gouttes noires qui tombent de travers, en trois plans, et un éclair brisé dans le ciel.
+ */
+vec3 orage(vec3 teinte, float ciel, float perso) {
+  float force = uOrage.x, temps = uOrage.y, eclat = uOrage.z;
+  // Le décor s'éteint dans un noir violet, le ciel plus encore. Eux restent lisibles.
+  teinte = mix(teinte, teinte * mix(mix(vec3(.5, .45, .66), vec3(.26, .2, .42), ciel), vec3(.85, .82, .95), perso), force);
+  float goutte = 0.;
+  for (int i = 0; i < 3; i++) {
+    float plan = float(i);
+    float x = (gl_FragCoord.x + gl_FragCoord.y * .18) * uPixel.y / (.0032 + .0016 * plan);
+    float colonne = floor(x);
+    float sort = fract(sin(colonne * (12.9898 + plan) + plan * 4.1) * 43758.5453);
+    float chute = fract(gl_FragCoord.y * uPixel.y * (1.3 + plan * .5) + temps * (1.7 + plan * .6) + sort * 9.);
+    float large = 1. - smoothstep(.16, .34, abs(fract(x) - .5));
+    goutte = max(goutte, step(.8, sort) * step(chute, .13) * large * (.55 + .2 * plan));
+  }
+  teinte = mix(teinte, ENCRE * .25, goutte * force);
+  // L'éclair : tout blanchit d'un coup, et une ligne brisée fend le ciel.
+  float ligne = .3 + .4 * fract(floor(temps * .7) * .37);
+  float brise = ligne + .05 * sin(vEcran.y * 23.) + .022 * sin(vEcran.y * 71. + 2.);
+  float trait = ciel * smoothstep(.006, .0015, abs(vEcran.x - brise));
+  teinte = mix(teinte, teinte * 1.5 + vec3(.2, .18, .34), eclat * mix(1., .35, perso));
+  return mix(teinte, vec3(.96, .93, 1.), trait * step(.05, eclat));
 }
 
 void main() {
@@ -193,5 +220,6 @@ void main() {
 #ifdef NUIT
   teinte += pluie(distanceDe(d)) * uPluie * uNuit * (vec3(.2, .24, .34) + teinte * .5);
 #endif
+  if (uOrage.x > 0.) teinte = orage(teinte, step(1., d), step(199.5, famille));
   couleur = vec4(teinte, 1.);
 }

@@ -9,11 +9,13 @@ import type { CombatDeBoss } from '../../../simulation/boss/combat'
 import { type Danger, front } from '../../../simulation/boss/dangers'
 import { FRAPPE_APRES } from '../../../simulation/boss/encre'
 import type { VoitureLancee } from '../../../simulation/boss/voiture-lancee'
+import type { Clone } from '../../../simulation/boss/clone'
 import type { Onde } from '../simulation/combat/ondes'
 import { EffetsDeSceneDuPremier } from './cinema'
 import { CorpsDuPremier } from './corps'
 import { EncreDuToit } from './encre-du-toit'
 import { Croissant } from './formes/croissant'
+import { Etreinte } from './formes/etreinte'
 import { Geyser } from './formes/geyser'
 import { Pieux } from './formes/pieux'
 import { Surgissement } from './formes/surgissement'
@@ -54,6 +56,20 @@ interface Suivie {
   close: boolean
 }
 
+/** Il a autant de doubles au plus. */
+const DOUBLES = 3
+/** Pendant qu'il se dédouble, l'éclair montre ses cheveux blancs ce temps-là, en secondes. */
+const TRAHI = 0.45
+
+/** Un double à l'image : son corps à lui, son bras et sa lame. */
+interface Double {
+  readonly acteur: Acteur
+  readonly effets: EffetsDeSceneDuPremier
+  clone: Clone | null
+  creve: boolean
+  phase: number
+}
+
 /** Lui, en boss : son corps d'encre et sa lame, comme dans la scène du toit, et ses grandes attaques qui traversent tout. */
 export class ImagesDuTraitre implements ImagesDeBoss {
   private readonly acteur: Acteur
@@ -74,7 +90,14 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private readonly encre: EncreDuToit
   /** Là où l'encre tient le perso, et si le tentacule est déjà sorti. */
   private prise: { ou: THREE.Vector3; frappe: boolean } | null = null
+  private readonly etreinte: Etreinte
+  private readonly doubles: Double[]
   private voiture: VoitureLancee | null = null
+  /** Juché : ses deux bras redeviennent des tentacules, le temps des échasses. */
+  private surEchasses = false
+  private blanc = true
+  private pluie = 0
+  private tirage = 0
   private giclee = 0
   private geste = ''
   private phase = 0
@@ -98,11 +121,19 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.bouquets = [0, 1, 2, 3].map(() => new Pieux(loge))
     this.surgis = Array.from({ length: 6 }, () => new Surgissement(loge))
     this.encre = new EncreDuToit(loge)
+    this.etreinte = new Etreinte(loge)
+    this.doubles = Array.from({ length: DOUBLES }, () => {
+      const acteur = new Acteur(loge, { moule, figurant: (prepare) => ({ corps: new CorpsDuPremier(prepare) }) }, { animations: new Map(), infos: {} }, GESTES)
+      const effets = new EffetsDeSceneDuPremier(outils, acteur.figurant.corps as CorpsDuPremier)
+      effets.enForme('lame')
+      acteur.visible = false
+      return { acteur, effets, clone: null, creve: false, phase: 0 }
+    })
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
   }
 
-  avancer(combat: CombatDeBoss, lui: VueDeMannequin, oeil: THREE.PerspectiveCamera, dt: number): void {
+  avancer(combat: CombatDeBoss, lui: VueDeMannequin, oeil: THREE.PerspectiveCamera, dt: number, elle: (os: string) => THREE.Vector3): void {
     const { definition: { arene }, boss, depuisLaFin } = combat
     this.sol = arene.y
     if (depuisLaFin !== null) this.partir(depuisLaFin, lui)
@@ -114,8 +145,12 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     for (const bouquet of this.bouquets) bouquet.avancer(dt)
     for (const surgi of this.surgis) surgi.avancer(dt)
     this.changer(combat, lui)
+    if (this.enDerniereForme) this.echasses(combat)
     this.encre.avancer(combat.encre, arene, dt)
     this.agripper(combat)
+    this.etreinte.avancer(combat.encre?.prise ? elle : null, arene.y, lui.cap, dt)
+    this.dedoubler(combat, oeil, dt)
+    this.pleuvoir(combat, oeil, dt)
     this.suivreLaVoiture(combat)
     this.seFondre(boss.fondu, lui)
     // Un coup l'atteint : son encre gicle.
@@ -167,12 +202,77 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     if (!this.prise) {
       this.prise = { ou: new THREE.Vector3(prise.x, this.sol, prise.z), frappe: false }
       this.effets.signal('mare', { ou: this.prise.ou, force: 1.1, nombre: 3 })
-      this.effets.signal('pieux', { ou: this.prise.ou, genre: 'couronne' })
-      this.outils.secouer(0.3)
+      this.effets.signal('gouttes', { ou: this.prise.ou, vers: HAUT, force: 1.3, nombre: 24 })
+      this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: 'Fouette' } })
+      this.outils.secouer(0.5)
     }
     if (this.prise.frappe || prise.depuis < FRAPPE_APRES - 0.3) return
     this.prise.frappe = true
     this.surgis[this.prochainSurgi++ % this.surgis.length]!.jaillir(this.prise.ou)
+  }
+
+  /** Juché, ses deux bras le portent ; redescendu, il retrouve sa lame. */
+  private echasses({ bras }: CombatDeBoss): void {
+    const juche = bras?.geste === 'Boss echasses'
+    if (juche === this.surEchasses) return
+    this.surEchasses = juche
+    this.effets.signal('forme', { genre: juche ? 'tentacules' : 'mixte' })
+  }
+
+  /** Ses doubles. Tous en encre noire : seul l'éclair montre la crinière blanche du vrai. */
+  private dedoubler(combat: CombatDeBoss, oeil: THREE.PerspectiveCamera, dt: number): void {
+    const { clones } = combat
+    for (const [i, double] of this.doubles.entries()) {
+      const clone = clones[i] ?? null
+      if (clone !== double.clone) {
+        double.clone = clone
+        if (clone) {
+          double.effets.signal('forme', { genre: 'mixte' })
+          double.effets.grossir(GROS_BRAS)
+        }
+      }
+      const la = clone !== null && clone.creve === null
+      if (clone && la === double.creve) {
+        // Il paraît ou se défait dans une gerbe d'encre.
+        const ou = new THREE.Vector3(clone.x, this.sol, clone.z)
+        this.effets.signal('gouttes', { ou: ou.clone().setY(this.sol + 1), vers: HAUT, force: 1.6, nombre: 30 })
+        this.effets.signal('mare', { ou, force: 1.4, nombre: 4 })
+      }
+      double.creve = !la && clone !== null
+      double.acteur.visible = la
+      if (!la) {
+        double.effets.absent(oeil, this.sol, dt)
+        continue
+      }
+      const anim = clone.geste || 'Garde lame'
+      let place = clone.placeDuGeste
+      if (EN_BOUCLE.includes(anim)) place = double.phase = (double.phase + dt / double.acteur.allure(anim).duree) % 1
+      const corps = double.acteur.figurant.corps
+      corps.place.position.set(clone.x, clone.y, clone.z)
+      corps.place.rotation.y = clone.cap
+      double.acteur.jouer({ anim, place, fondu: FONDU }, null, null, dt, anim === 'Lame ruee' ? null : clone.y)
+      double.effets.avancer({ anim, place, bras: null, cible: null, sol: this.sol, oeil, dt })
+    }
+    // Le vrai se fond parmi eux, jusqu'au prochain éclair.
+    const blanc = !clones.length || combat.foudre < TRAHI
+    if (this.enDerniereForme && blanc !== this.blanc) {
+      this.blanc = blanc
+      const corps = this.acteur.figurant.corps as CorpsDuPremier
+      corps.posseder(blanc)
+      corps.uniformes.uPossede.value = blanc ? 1 : 0
+    }
+  }
+
+  /** Sa pluie d'encre frappe le toit autour d'elle. */
+  private pleuvoir(combat: CombatDeBoss, oeil: THREE.PerspectiveCamera, dt: number): void {
+    if (!combat.orage) return
+    for (this.pluie += dt; this.pluie > 0.09; this.pluie -= 0.09) {
+      const n = ++this.tirage
+      const loin = 2 + (n * 7.31) % 11
+      const angle = n * 2.399
+      const ou = new THREE.Vector3(oeil.position.x + Math.sin(angle) * loin, this.sol, oeil.position.z + Math.cos(angle) * loin)
+      this.effets.signal('gouttes', { ou: ou.setY(this.sol + 0.05), vers: HAUT, force: 0.5, nombre: 6 })
+    }
   }
 
   /** Sa voiture partie en vol n'est plus là : elle s'est écrasée, sur le sol ou sur lui. */
@@ -197,6 +297,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   }
 
   fermer(): void {
+    for (const { effets } of this.doubles) effets.fermer()
     this.effets.fermer()
     this.outils.loge.fermer()
   }

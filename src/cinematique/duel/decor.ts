@@ -238,8 +238,8 @@ export class DecorDuDuel {
     }
   }
 
-  /** Un boss les arrache : `jetees` n'y sont plus, sauf celle qui vole, à l'image là où elle en est. */
-  suivre(jetees: ReadonlySet<number>, voiture: VoitureLancee | null): void {
+  /** Un boss les arrache : `jetees` n'y sont plus, sauf celles qui volent, à l'image là où elle en est. */
+  suivre(jetees: ReadonlySet<number>, enLAir: readonly VoitureLancee[]): void {
     for (const rang of this.deplacees) {
       if (jetees.has(rang)) continue
       this.deplacees.delete(rang)
@@ -253,9 +253,10 @@ export class DecorDuDuel {
       const images = this.garees[rang]
       if (!images) continue
       this.deplacees.add(rang)
+      const voiture = enLAir.find((une) => une.rang === rang)
       for (const image of images) {
-        image.visible = voiture?.rang === rang
-        if (voiture?.rang !== rang) continue
+        image.visible = voiture !== undefined
+        if (!voiture) continue
         const { ou, tour, etat } = voiture
         image.position.set(ou.x, ou.y, ou.z)
         // Soulevée, elle penche ; lancée, elle tournoie.

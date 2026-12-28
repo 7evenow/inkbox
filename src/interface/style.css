@@ -1587,3 +1587,34 @@ kbd {
   transform: scale(1) rotate(-2deg);
   transition: opacity 0.16s, transform 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
+
+/* La fin d'un combat de boss, filmée comme une scène : deux bandes noires, et plus rien du combat à l'écran. */
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #05030a;
+  z-index: 3;
+  pointer-events: none;
+  transition: height 0.35s ease;
+}
+
+html::before {
+  top: 0;
+}
+
+html::after {
+  bottom: 0;
+}
+
+html.final::before,
+html.final::after {
+  height: 10vh;
+}
+
+html.final #boss {
+  visibility: hidden;
+}

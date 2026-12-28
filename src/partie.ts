@@ -1,6 +1,8 @@
+import * as THREE from 'three'
 import type { ImagesDeBoss } from './affichage/boss/images'
 import { Alertes } from './affichage/alertes'
 import { Indicateurs } from './affichage/boss/indicateurs'
+import { PlanDuFinal } from './affichage/boss/plan-final'
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule, Mouvements } from './affichage/moule'
@@ -17,7 +19,7 @@ import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
 import { MUR_DE_LA_CAGE } from './ville/grand-quartier/toit-du-parking'
 import type { Demande } from './commandes/commandes'
-import { lisser } from './commun/maths'
+import { angleCourt, lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
 import { Annonce } from './interface/annonce'
 import { BarreDeBoss } from './interface/barre-de-boss'
@@ -53,6 +55,7 @@ const TOIT = 7
  */
 /** Hors d'un combat, toutes les voitures du toit sont à leur place. */
 const AUCUNE: ReadonlySet<number> = new Set()
+const OS = new THREE.Vector3()
 
 export class Partie {
   readonly jeu: Jeu
@@ -246,6 +249,7 @@ export class Partie {
     const dtJeu = (dt * presence.rythme(dt) * reglages.temps.vitesse) / 100
 
     camera.regarder(demande.lacet, demande.tangage)
+    this.suivreLaVoiture(dt)
     const devantX = Math.sin(camera.lacet)
     const devantZ = Math.cos(camera.lacet)
     jeu.diriger(devantX * demande.y - devantZ * demande.x, devantZ * demande.y + devantX * demande.x)
@@ -293,6 +297,9 @@ export class Partie {
     camera.cadrer(dt)
     camera.auLarge = jeu.boss !== null
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
+    // La fin d'un combat de boss se filme comme une scène, entre deux bandes noires.
+    document.documentElement.classList.toggle('final', this.planDuFinal.filmer(camera.oeil, jeu.boss, dt))
+    this.couvrirLeCiel(dt)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
     this.barreDeVie.montrer(jeu.vie, dt)
@@ -312,17 +319,39 @@ export class Partie {
     this.temps += dtJeu
   }
 
+  private readonly planDuFinal = new PlanDuFinal()
+
+  /** Il lance une voiture : le regard se tourne vers elle, pour qu'on la voie venir. */
+  private suivreLaVoiture(dt: number): void {
+    const voiture = this.jeu.boss?.voiture
+    if (!voiture || voiture.etat === 'renvoyee') return
+    const { corps } = this.jeu
+    const ecart = angleCourt(Math.atan2(voiture.ou.x - corps.x, voiture.ou.z - corps.z) - this.camera.lacet)
+    this.camera.regarder(ecart * Math.min(1, dt * 7), 0)
+  }
+
+  /** La pluie d'encre et les éclairs de son dernier combat. */
+  private couvrirLeCiel(dt: number): void {
+    const combat = this.jeu.boss
+    const { orage } = this.rendu
+    orage.force = lisser(orage.force, combat?.orage ? 1 : 0, 1.5, dt)
+    if (orage.force < 0.01) orage.force = 0
+    const t = combat?.orage ? combat.foudre : Infinity
+    // Deux battements, puis il s'éteint.
+    orage.eclair = t < 0.08 ? 1 : t < 0.14 ? 0.15 : t < 0.4 ? 0.8 * (1 - (t - 0.14) / 0.26) : 0
+  }
+
   /** Le boss, ses grandes attaques au sol et sa vie. Le combat quitté, tout s'en va avec. */
   private montrerLeBoss(dt: number, dtJeu: number): void {
     const { boss: combat, adversaires } = this.jeu
     this.barreDeBoss.montrer(combat, dt)
-    this.duel?.decor.suivre(combat?.jetees ?? AUCUNE, combat?.voiture ?? null)
+    this.duel?.decor.suivre(combat?.jetees ?? AUCUNE, combat?.enLAir ?? [])
     if (!combat) {
       if (this.images) this.quitterLeBoss()
       return
     }
     const lui = this.vue.mannequins[adversaires.mannequins.indexOf(combat.boss)]
-    if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu)
+    if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu, (os) => OS.setFromMatrixPosition(this.enJeu.presence.parties.corps.os(os).matrixWorld).clone())
     const { boss } = combat
     this.indicateurs.avancer(combat.dangers, boss.ouvert && boss.debout ? boss : null, dtJeu)
   }
@@ -343,6 +372,8 @@ export class Partie {
         this.repere.montrer(null, camera.oeil, vue)
         // La scène a ses propres acteurs : le boss du combat et ses marques s'en vont.
         this.quitterLeBoss()
+        document.documentElement.classList.remove('final')
+        this.rendu.orage.force = this.rendu.orage.eclair = 0
       }
       // Le jeu attend, la ville non.
       const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
