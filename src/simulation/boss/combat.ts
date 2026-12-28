@@ -88,6 +88,8 @@ export const RIPOSTE_APRES = 5
 export const AVANT_LE_RETOUR = 0.55
 /** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
 const BORD = 0.3
+/** Ce qu'il laisse entre lui et elle quand l'encre la tient, en mètres. */
+const PAS_DANS_ELLE = 2.2
 /** Et ce qu'il lui faut à lui, plus large qu'elle. */
 const BORD_DU_BOSS = 0.8
 /** Sa voiture en plein vol : le rond où elle tombe, ce qu'elle coûte, au perso puis à lui renvoyée, et le temps qu'il en reste sonné. */
@@ -300,7 +302,11 @@ export class CombatDeBoss {
   private avancerLEncre(jeu: Jeu, dt: number): void {
     const phase = this.definition.phases[this.phase]!
     if (!phase.encre) return
-    this.encre ??= new Encre(this.definition.arene, phase.encre.centre)
+    if (!this.encre) {
+      this.encre = new Encre(this.definition.arene, phase.encre.centre)
+      // Sa scène finie, le cercle est déjà tracé : le combat commence avec.
+      if (this.mue) this.encre.rayon = this.encre.voulu = phase.encre.rayons[0]
+    }
     const { encre, boss } = this
     const reste = boss.pv / boss.pvMax
     this.palier = Math.max(this.palier, reste > 2 / 3 ? 0 : reste > 1 / 3 ? 1 : 2)
@@ -575,6 +581,12 @@ export class CombatDeBoss {
       clone.z = borner(clone.z, z0 + BORD_DU_BOSS, z1 - BORD_DU_BOSS)
     }
     const { boss } = this
+    // Tenue par l'encre, il ne vient pas se coller à elle : on les verrait l'un dans l'autre.
+    if (this.encre?.prise && boss.debout) {
+      const [ex, ez] = [boss.x - corps.x, boss.z - corps.z]
+      const d = Math.hypot(ex, ez)
+      if (d < PAS_DANS_ELLE) Object.assign(boss, { x: corps.x + (d > 0 ? ex / d : 1) * PAS_DANS_ELLE, z: corps.z + (d > 0 ? ez / d : 0) * PAS_DANS_ELLE })
+    }
     const [bx, bz] = [borner(boss.x, x0 + BORD_DU_BOSS, x1 - BORD_DU_BOSS), borner(boss.z, z0 + BORD_DU_BOSS, z1 - BORD_DU_BOSS)]
     if (bx !== boss.x) boss.vx = 0
     if (bz !== boss.z) boss.vz = 0

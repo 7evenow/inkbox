@@ -66,7 +66,7 @@ float brume(float distance) {
 vec3 orage(vec3 teinte, float ciel, float perso) {
   float force = uOrage.x, temps = uOrage.y, eclat = uOrage.z;
   // Le décor s'éteint dans un noir violet, le ciel plus encore. Eux restent lisibles.
-  teinte = mix(teinte, teinte * mix(mix(vec3(.5, .45, .66), vec3(.26, .2, .42), ciel), vec3(.85, .82, .95), perso), force);
+  teinte = mix(teinte, teinte * mix(mix(vec3(.74, .7, .9), vec3(.46, .4, .66), ciel), vec3(.95, .93, 1.), perso), force);
   float goutte = 0.;
   for (int i = 0; i < 3; i++) {
     float plan = float(i);
@@ -80,7 +80,7 @@ vec3 orage(vec3 teinte, float ciel, float perso) {
   teinte = mix(teinte, ENCRE * .25, goutte * force);
   // L'éclair : tout blanchit d'un coup, et une ligne brisée fend le ciel.
   float ligne = .3 + .4 * fract(floor(temps * .7) * .37);
-  float brise = ligne + .05 * sin(vEcran.y * 23.) + .022 * sin(vEcran.y * 71. + 2.);
+  float brise = ligne + .14 * (abs(fract(vEcran.y * 5.3 + temps) - .5) - .25) + .05 * (abs(fract(vEcran.y * 17.7) - .5) - .25);
   float trait = ciel * smoothstep(.006, .0015, abs(vEcran.x - brise));
   teinte = mix(teinte, teinte * 1.5 + vec3(.2, .18, .34), eclat * mix(1., .35, perso));
   return mix(teinte, vec3(.96, .93, 1.), trait * step(.05, eclat));

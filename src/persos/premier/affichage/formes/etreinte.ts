@@ -14,11 +14,11 @@ const TOURS = 2.6
 
 /** Ce qu'il saisit : d'un os à l'autre, à quel rayon, et de quel côté d'elle il sort du sol, en radians depuis son cap. */
 const PRISES = [
-  { de: 'avantbrasG', a: 'mainG', rayon: 0.075, cote: 1.25, loin: 1.5, gros: 0.05 },
-  { de: 'avantbrasD', a: 'mainD', rayon: 0.075, cote: -1.25, loin: 1.5, gros: 0.05 },
-  { de: 'molletG', a: 'piedG', rayon: 0.11, cote: 2.4, loin: 1.1, gros: 0.065 },
-  { de: 'molletD', a: 'piedD', rayon: 0.11, cote: -2.4, loin: 1.1, gros: 0.065 },
-  { de: 'bassin', a: 'torse', rayon: 0.22, cote: 3.14, loin: 1.7, gros: 0.075 },
+  { de: 'avantbrasG', a: 'mainG', rayon: 0.075, cote: 1.25, loin: 1.5, gros: 0.075 },
+  { de: 'avantbrasD', a: 'mainD', rayon: 0.075, cote: -1.25, loin: 1.5, gros: 0.075 },
+  { de: 'molletG', a: 'piedG', rayon: 0.11, cote: 2.4, loin: 1.1, gros: 0.095 },
+  { de: 'molletD', a: 'piedD', rayon: 0.11, cote: -2.4, loin: 1.1, gros: 0.095 },
+  { de: 'bassin', a: 'torse', rayon: 0.22, cote: 3.14, loin: 1.7, gros: 0.11 },
 ] as const
 
 const vecteur = () => new THREE.Vector3()
@@ -33,7 +33,7 @@ export class Etreinte {
   private lache = Infinity
 
   constructor(loge: Loge) {
-    this.fibres = PRISES.map(() => new Fibres(loge, BRINS, ANNEAUX, (n) => n === 0))
+    this.fibres = PRISES.map(() => new Fibres(loge, BRINS, ANNEAUX, (n) => n % 2 === 0))
   }
 
   /** `elle` : où est chacun de ses os. Null : elle est libre. */
