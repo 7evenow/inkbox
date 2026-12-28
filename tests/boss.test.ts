@@ -86,7 +86,7 @@ function sansFaute(robot: Robot): void {
   jeu.diriger(...route)
   const grosse = combat(robot).menaceSur(corps.x, corps.z)
   const prete = jeu.mouvement !== 'grande esquive' && (jeu.pouvoirs as unknown as { depuisLaVrille: number }).depuisLaVrille >= REPOS_DE_VRILLE
-  if (prete && grosse && grosse.temps < 0.25 && (grosse.danger.genre === 'arc' || grosse.danger.genre === 'saisie' || risque(...route) > 0)) jeu.presser('glisse')
+  if (prete && grosse && grosse.temps < 0.25 && (grosse.danger.genre === 'arc' || grosse.danger.genre === 'saisie' || (combat(robot).phase === 2 && grosse.danger.genre === 'vague') || risque(...route) > 0)) jeu.presser('glisse')
 }
 
 /** Joue jusque-là, et rend tout ce qui est arrivé. */
@@ -361,7 +361,7 @@ describe('la phase 3 : sa dernière forme', () => {
       const robot = enPhase3()
       jouer(robot, 9, () => robot.jeu.vie.revenir())
       const { x: [x0] } = TRAITRE.arene
-      robot.jeu.poser({ x: x0 + 2, y: TRAITRE.arene.y, z: TRAITRE.heros.z, cap: 90 })
+      robot.corps.placer(x0 + 2, TRAITRE.arene.y, TRAITRE.heros.z, 90)
       combat(robot).dangers = []
       jouer(robot, 1.5, () => robot.jeu.vie.revenir(), () => combat(robot).encre!.prise !== null)
       expect(combat(robot).encre!.prise).not.toBeNull()
@@ -369,7 +369,7 @@ describe('la phase 3 : sa dernière forme', () => {
     }
     const prise = dedans()
     prise.jeu.presser('pieds')
-    jouer(prise, 1.2, () => {})
+    jouer(prise, 1.5, () => {})
     expect(combat(prise).encre!.contient(prise.corps.x, prise.corps.z)).toBe(false)
 
     const lente = dedans()

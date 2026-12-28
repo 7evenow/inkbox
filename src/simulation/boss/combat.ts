@@ -119,7 +119,10 @@ export class CombatDeBoss {
   voiture: VoitureLancee | null = null
   /** Les voitures qui ne sont plus à leur place. */
   readonly jetees = new Set<number>()
-  private cercleDeLaVoiture: Danger | null = null
+  /** Le rond où sa voiture tombe. */
+  cercleDeLaVoiture: Danger | null = null
+  /** La scène de sa dernière forme est déjà passée. */
+  mue = false
 
   constructor(readonly definition: DefinitionDeBoss) {
     const { x, y, z, cap } = definition.boss
@@ -142,6 +145,15 @@ export class CombatDeBoss {
     this.lacher()
     this.dejaFait.clear()
     this.boss.revenir()
+  }
+
+  /** Une scène vient de le montrer changer : le combat reprend de là, lui à cette place. */
+  apresLaScene(x: number, z: number, cap: number): void {
+    this.lacher()
+    this.script = null
+    this.dangers = []
+    this.mue = true
+    this.boss.poserLa(x, this.definition.arene.y, z, cap)
   }
 
   /** Les voitures retrouvent leur place. */

@@ -29,6 +29,10 @@ export const propulsion: Mouvement = {
   commencer(jeu) {
     const { pouvoirs } = jeu
     if (PRISES.some(({ nom }) => nom === jeu.precedent)) jeu.depuisLacher = 0
+    const { arrachement } = pouvoirs
+    pouvoirs.arrachement = null
+    // S'arracher à l'encre ne lui coûte pas son explosion.
+    if (arrachement !== null) return pouvoirs.exploser(jeu, arrachement, 9, 6)
     pouvoirs.exploser(jeu, ...droitDevant(jeu))
     pouvoirs.boosts--
   },

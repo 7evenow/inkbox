@@ -212,12 +212,16 @@ export class Deuxieme extends Pouvoirs {
     return true
   }
 
+  /** Vers où elle s'arrache à l'encre d'un boss. Null : elle ne s'arrache pas. */
+  arrachement: number | null = null
+
   override voirVenir(jeu: Jeu): void {
     jeu.signaler({ nom: 'ralenti', lent: 0.55, tient: 0.9, revient: 0.2 })
   }
 
   override sArracher(jeu: Jeu, angle: number): void {
-    this.exploser(jeu, angle, 9, 6)
+    this.arrachement = angle
+    jeu.lancer(propulsion.nom)
   }
 
   override aPresser(jeu: Jeu): AFaire | null {

@@ -51,6 +51,9 @@ const TOIT = 7
  * Tout va dans un seul sens : la demande du joueur, puis le jeu, puis l'image.
  * La ville, les mannequins et la caméra restent. Ce qui n'est qu'à un perso est dans `perso`, et change avec lui.
  */
+/** Hors d'un combat, toutes les voitures du toit sont à leur place. */
+const AUCUNE: ReadonlySet<number> = new Set()
+
 export class Partie {
   readonly jeu: Jeu
   readonly mesures = new Mesures()
@@ -313,6 +316,7 @@ export class Partie {
   private montrerLeBoss(dt: number, dtJeu: number): void {
     const { boss: combat, adversaires } = this.jeu
     this.barreDeBoss.montrer(combat, dt)
+    this.duel?.decor.suivre(combat?.jetees ?? AUCUNE, combat?.voiture ?? null)
     if (!combat) {
       if (this.images) this.quitterLeBoss()
       return
@@ -373,14 +377,16 @@ export class Partie {
     this.barreDeBoss.remplir(t < de || t >= MUE.CARTON.de ? null : u * u * (3 - 2 * u), this.jeu.boss?.definition.nom ?? '')
   }
 
-  /** Après la mue, il n'y a pas encore de troisième phase : le combat s'arrête, elle reste là où la scène l'a laissée. */
+  /** La mue finie, la dernière phase commence, chacun là où la scène l'a laissé. */
   private finirLaMue(): void {
     const { jeu, camera, vue, reglages } = this
     this.mue = null
     this.barreDeBoss.remplir(null, '')
     // S'il n'a pas de phase après celle-ci, il est en train de partir.
-    if (jeu.boss && jeu.boss.depuisLaFin === null) this.montrerSesImages()
-    else jeu.quitterLeBoss()
+    if (jeu.boss && jeu.boss.depuisLaFin === null) {
+      jeu.boss.apresLaScene(MUE.ARENE.x - 4, MUE.ARENE.z, 90)
+      this.montrerSesImages()
+    } else jeu.quitterLeBoss()
     jeu.corps.placer(MUE.ARENE.x + 4.6, MUE.ARENE.y, MUE.ARENE.z, -90)
     vue.retenir(jeu)
     vue.placer(jeu, 1)

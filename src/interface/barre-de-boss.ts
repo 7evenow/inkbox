@@ -14,6 +14,7 @@ export class BarreDeBoss {
   private readonly jauge = creer('div', {}, this.perdu, this.reste, this.crans)
   private readonly racine = creer('div', { id: 'boss', 'aria-hidden': 'true' }, this.nom, this.jauge)
   private combat: CombatDeBoss | null = null
+  private phase = 0
   private trace = 1
   private depuis = Infinity
 
@@ -51,6 +52,14 @@ export class BarreDeBoss {
       if (combat) {
         this.nom.textContent = combat.definition.nom
         this.crans.replaceChildren(...combat.definition.seuils.map((seuil) => creer('s', { style: `left: ${seuil * 100}%` })))
+      }
+    }
+    // Sa dernière barre est à elle : sans cran.
+    if (combat && combat.phase !== this.phase) {
+      this.phase = combat.phase
+      if (combat.definition.phases[combat.phase]?.vie) {
+        this.crans.replaceChildren()
+        this.trace = 1
       }
     }
     this.racine.classList.toggle('visible', combat !== null && !combat.boss.hors)

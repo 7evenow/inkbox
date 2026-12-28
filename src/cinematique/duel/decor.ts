@@ -5,6 +5,7 @@ import { hasard } from '../../commun/maths'
 import { boite } from '../../ville/formes'
 import type { Element, Matiere } from '../../ville/elements'
 import { CAGE, CAMIONNETTE, GAREES, type Garee } from '../../ville/grand-quartier/toit-du-parking'
+import type { VoitureLancee } from '../../simulation/boss/voiture-lancee'
 import { batir, peindre } from '../../voitures/garage'
 import { ARENE, CASSE } from './partition'
 
@@ -75,6 +76,9 @@ export class DecorDuDuel {
   private porte!: Morceau
   private readonly parpaings: Morceau[] = []
   private camionnette!: THREE.Mesh[]
+  /** Les voitures garées, dans l'ordre de `GAREES`, et celles qu'un boss a déplacées. */
+  private readonly garees: THREE.Mesh[][] = []
+  private readonly deplacees = new Set<number>()
   private tole!: THREE.BufferGeometry
   /** La tôle telle qu'elle sort de l'usine. */
   private neuve!: Float32Array
@@ -110,7 +114,9 @@ export class DecorDuDuel {
     for (const [i, voiture] of GAREES.entries()) {
       yield
       const forme = this.auRepere(peindre(batir(voiture.modele).entiere, voiture.peinture, 25500 + i * 400))
-      for (const image of this.porter(forme)) this.garer(image, voiture)
+      const images = this.porter(forme)
+      for (const image of images) this.garer(image, voiture)
+      this.garees.push(images)
     }
     yield
     const avant = this.morceaux.length
@@ -229,6 +235,32 @@ export class DecorDuDuel {
         }
       }
       this.placer(morceau)
+    }
+  }
+
+  /** Un boss les arrache : `jetees` n'y sont plus, sauf celle qui vole, à l'image là où elle en est. */
+  suivre(jetees: ReadonlySet<number>, voiture: VoitureLancee | null): void {
+    for (const rang of this.deplacees) {
+      if (jetees.has(rang)) continue
+      this.deplacees.delete(rang)
+      for (const image of this.garees[rang] ?? []) {
+        image.visible = true
+        image.rotation.set(0, 0, 0)
+        this.garer(image, GAREES[rang]!)
+      }
+    }
+    for (const rang of jetees) {
+      const images = this.garees[rang]
+      if (!images) continue
+      this.deplacees.add(rang)
+      for (const image of images) {
+        image.visible = voiture?.rang === rang
+        if (voiture?.rang !== rang) continue
+        const { ou, tour, etat } = voiture
+        image.position.set(ou.x, ou.y, ou.z)
+        // Soulevée, elle penche ; lancée, elle tournoie.
+        image.rotation.set(etat === 'levee' ? 0.12 * Math.sin(tour * 6) : tour * 0.6, (GAREES[rang]!.cap * Math.PI) / 180 + tour, etat === 'levee' ? 0.3 * tour : tour * 0.35)
+      }
     }
   }
 

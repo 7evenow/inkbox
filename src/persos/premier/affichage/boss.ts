@@ -7,9 +7,12 @@ import { Acteur } from '../../../cinematique/acteur'
 import { borner } from '../../../commun/maths'
 import type { CombatDeBoss } from '../../../simulation/boss/combat'
 import { type Danger, front } from '../../../simulation/boss/dangers'
+import { FRAPPE_APRES } from '../../../simulation/boss/encre'
+import type { VoitureLancee } from '../../../simulation/boss/voiture-lancee'
 import type { Onde } from '../simulation/combat/ondes'
 import { EffetsDeSceneDuPremier } from './cinema'
 import { CorpsDuPremier } from './corps'
+import { EncreDuToit } from './encre-du-toit'
 import { Croissant } from './formes/croissant'
 import { Geyser } from './formes/geyser'
 import { Pieux } from './formes/pieux'
@@ -67,6 +70,11 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   /** La dernière flaque de sa traînée. */
   private readonly trace = new THREE.Vector3()
   private enTentacules = false
+  private enDerniereForme = false
+  private readonly encre: EncreDuToit
+  /** Là où l'encre tient le perso, et si le tentacule est déjà sorti. */
+  private prise: { ou: THREE.Vector3; frappe: boolean } | null = null
+  private voiture: VoitureLancee | null = null
   private giclee = 0
   private geste = ''
   private phase = 0
@@ -89,6 +97,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.rangees = Array.from({ length: 48 }, () => new Geyser(loge))
     this.bouquets = [0, 1, 2, 3].map(() => new Pieux(loge))
     this.surgis = Array.from({ length: 6 }, () => new Surgissement(loge))
+    this.encre = new EncreDuToit(loge)
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
   }
@@ -105,6 +114,9 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     for (const bouquet of this.bouquets) bouquet.avancer(dt)
     for (const surgi of this.surgis) surgi.avancer(dt)
     this.changer(combat, lui)
+    this.encre.avancer(combat.encre, arene, dt)
+    this.agripper(combat)
+    this.suivreLaVoiture(combat)
     this.seFondre(boss.fondu, lui)
     // Un coup l'atteint : son encre gicle.
     if (boss.sursaut > this.sursaut + 0.05) this.effets.signal('gicle', { ou: new THREE.Vector3(lui.x, lui.y + 1.15, lui.z), vers: new THREE.Vector3(-Math.sin(lui.cap), 0.4, -Math.cos(lui.cap)), force: boss.ouvert ? 0.55 : 0.3 })
@@ -121,6 +133,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
 
   /** À la seconde phase, sa lame rentre et ses tentacules percent. */
   private changer(combat: CombatDeBoss, lui: VueDeMannequin): void {
+    if (combat.phase >= 2) return this.changerEncore(combat, lui)
     if (this.enTentacules || combat.phase === 0 || (lui.geste !== 'Tentacules poussent' && combat.boss.hors)) return
     this.enTentacules = true
     this.effets.signal('forme', { genre: 'tentacules' })
@@ -128,6 +141,51 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.effets.signal('mare', { ou: new THREE.Vector3(lui.x, lui.y, lui.z), force: 1.8, nombre: 4 })
     this.effets.signal('pieux', { ou: new THREE.Vector3(lui.x, lui.y, lui.z), genre: 'couronne' })
     this.effets.signal('eclair', { ou: new THREE.Vector3(lui.x, lui.y + 1.2, lui.z), vers: HAUT, force: 2 })
+    this.outils.secouer(0.9)
+  }
+
+  /** Sa dernière forme, celle de la mue : la crinière et les griffes, la lame à droite, un tentacule à gauche. */
+  private changerEncore(combat: CombatDeBoss, lui: VueDeMannequin): void {
+    // Sans la scène, il disparaît d'abord dans son encre : c'est là qu'il change.
+    if (this.enDerniereForme || (combat.boss.hors && !combat.boss.fondu && lui.geste !== 'Couronne')) return
+    if (combat.boss.fondu) return
+    this.enDerniereForme = true
+    this.effets.signal('territoire', { genre: 'oui' })
+    this.effets.signal('forme', { genre: 'mixte' })
+    this.effets.grossir(GROS_BRAS)
+    this.effets.signal('mare', { ou: new THREE.Vector3(lui.x, lui.y, lui.z), force: 2.4, nombre: 4 })
+    this.outils.secouer(0.6)
+  }
+
+  /** L'encre le tient : des pointes autour de ses chevilles, puis un tentacule qui jaillit là. */
+  private agripper({ encre }: CombatDeBoss): void {
+    const prise = encre?.prise
+    if (!prise) {
+      this.prise = null
+      return
+    }
+    if (!this.prise) {
+      this.prise = { ou: new THREE.Vector3(prise.x, this.sol, prise.z), frappe: false }
+      this.effets.signal('mare', { ou: this.prise.ou, force: 1.1, nombre: 3 })
+      this.effets.signal('pieux', { ou: this.prise.ou, genre: 'couronne' })
+      this.outils.secouer(0.3)
+    }
+    if (this.prise.frappe || prise.depuis < FRAPPE_APRES - 0.3) return
+    this.prise.frappe = true
+    this.surgis[this.prochainSurgi++ % this.surgis.length]!.jaillir(this.prise.ou)
+  }
+
+  /** Sa voiture partie en vol n'est plus là : elle s'est écrasée, sur le sol ou sur lui. */
+  private suivreLaVoiture({ voiture }: CombatDeBoss): void {
+    const avant = this.voiture
+    this.voiture = voiture
+    if (!avant || voiture === avant || avant.etat === 'levee') return
+    const ou = new THREE.Vector3(avant.ou.x, this.sol, avant.ou.z)
+    this.effets.signal('mare', { ou, force: 2.2, nombre: 5 })
+    this.effets.signal('gouttes', { ou, vers: HAUT, force: 1.8, nombre: 30 })
+    this.effets.signal('pieux', { ou })
+    this.effets.signal('eclair', { ou: new THREE.Vector3(avant.ou.x, avant.ou.y + 0.6, avant.ou.z), vers: HAUT, force: 2.6 })
+    this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: 'Lame geyser' } })
     this.outils.secouer(0.9)
   }
 
@@ -198,6 +256,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
 
   private jouer(combat: CombatDeBoss, lui: VueDeMannequin, dt: number): void {
     for (const danger of combat.dangers) {
+      if (danger === combat.cercleDeLaVoiture) continue
       if (this.suivies.some((suivie) => suivie.danger === danger)) continue
       const enCroissant = danger.genre === 'vague' || danger.genre === 'ruee'
       const libre = this.croissants.find((croissant) => !this.suivies.some((suivie) => suivie.croissant === croissant))

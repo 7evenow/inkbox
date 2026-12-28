@@ -744,7 +744,7 @@ const ENTRE_DEUX_VOITURES = 3
 
 function* finale(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   const { boss } = combat
-  if (!riposte) yield* derniereForme(combat, jeu)
+  if (!riposte && !combat.mue) yield* derniereForme(combat, jeu)
   let attaque: AttaqueFinale = riposte ? (combat.loin(jeu) < CERCLE ? 'couronne' : 'vague') : 'vague'
   // La première voiture vient tôt : on apprend à la renvoyer.
   for (let depuis = riposte ? 0 : ENTRE_DEUX_VOITURES - 1; ; ) {
