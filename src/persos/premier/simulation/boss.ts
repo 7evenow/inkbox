@@ -984,7 +984,7 @@ export const TRAITRE: DefinitionDeBoss = {
       z: [TOIT.z - 31.75, TOIT.z + 24.25],
       trou: { x: [TOIT.x + 17.1, TOIT.x + 22.5], z: [TOIT.z - 0.75, TOIT.z + 16.25] },
     },
-    voitures: GAREES.map(({ a, b }, i) => ({ x: TOIT.x + a, y: TOIT.y, z: TOIT.z + b, solides: SOLIDES_DES_GAREES[i]! })),
+    voitures: GAREES.map(({ modele, a, b }, i) => ({ demi: MODELES[modele].long / 2, x: TOIT.x + a, y: TOIT.y, z: TOIT.z + b, solides: SOLIDES_DES_GAREES[i]! })),
   },
   heros: { x: TOIT.x + 3, y: TOIT.y, z: TOIT.z, cap: -90 },
   boss: { x: TOIT.x - 5, y: TOIT.y, z: TOIT.z, cap: 90 },

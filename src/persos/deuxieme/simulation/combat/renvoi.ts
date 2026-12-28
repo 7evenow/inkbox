@@ -1,5 +1,4 @@
 import { suivreLeSol } from '../../../../simulation/mouvements/au-sol'
-import { FRAPPE } from '../../../../simulation/boss/final'
 import { ATTEND } from '../../../../simulation/boss/voiture-lancee'
 import type { Mouvement } from '../jeu'
 
@@ -27,6 +26,8 @@ export interface Renvoi {
   readonly vers: Point
   age: number
   partie: boolean
+  /** La scène de fin dit elle-même son geste. */
+  geste?: { readonly nom: string; readonly place: number }
 }
 
 export const renvoiDeVoiture: Mouvement = {
@@ -84,7 +85,7 @@ export const renvoiDeVoiture: Mouvement = {
   },
 }
 
-/** La fin du combat : la scène la mène de voiture en voiture. Elle bondit, puis détone contre chacune. */
+/** La fin du combat : la scène la mène de voiture en voiture, et lui dit ses gestes. */
 export const volDuFinal: Mouvement = {
   nom: 'vol du final',
   tient: true,
@@ -114,12 +115,12 @@ export const volDuFinal: Mouvement = {
       return suivreLeSol(jeu, dt) ?? 'course'
     }
     combat.tenirLaSuite()
-    const { elle, temps, age } = final
+    const { elle } = final
     corps.porter(elle.x, elle.y, elle.z, dt)
-    // Son geste : ramassée pendant qu'elle jaillit et qu'elle attend, puis l'explosion.
-    combat.renvoi!.age = temps === 'frappe' || temps === 'retour' ? BONDIT + (temps === 'retour' ? FRAPPE + age : age) * 0.8 : BONDIT * Math.min(1, temps === 'fenetre' ? 0.7 + age * 0.2 : age / 0.45)
-    const vers = final.voiture.ou
-    jeu.tournerVers(vers.x - corps.x, vers.z - corps.z, dt * 14)
+    combat.renvoi!.geste = final.geste
+    // Elle ne le quitte pas des yeux.
+    const lui = jeu.boss!.boss
+    jeu.tournerVers(lui.x - corps.x, lui.z - corps.z, dt * 14)
     return null
   },
 }

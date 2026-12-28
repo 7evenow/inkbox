@@ -29,6 +29,8 @@ export class VoitureLancee {
   /** Où elle est, et de combien elle a tourné sur elle-même, en radians. */
   readonly ou: Point
   tour = 0
+  /** Tenue par la scène de fin : son assiette, en radians, et `ou` est alors son milieu. */
+  pose: { cap: number; tangage: number; roulis: number } | null = null
   private depuis: Point
   private vers: Point
 

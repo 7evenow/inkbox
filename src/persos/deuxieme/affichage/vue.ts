@@ -98,7 +98,7 @@ export class VueDuDeuxieme extends Vue {
   /** Elle retourne un bras de boss : depuis quand, et s'il est à sa gauche. La main qui le tient, c'est celle de ce côté. */
   retour: { readonly age: number; readonly aGauche: boolean } | null = null
   /** Elle renvoie une voiture à un boss : depuis quand. Null : non. */
-  renvoi: { readonly age: number } | null = null
+  renvoi: { readonly age: number; readonly geste?: { readonly nom: string; readonly place: number } } | null = null
   /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
   esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle arrête une voiture : laquelle, quel geste, et où il en est, de 0 à 1. */
@@ -141,7 +141,7 @@ export class VueDuDeuxieme extends Vue {
     const { garde, esquive } = combat
     this.esquive = esquive && { ...esquive }
     this.vrille = combat.vrille && { ...combat.vrille }
-    this.renvoi = combat.renvoi && { age: combat.renvoi.age }
+    this.renvoi = combat.renvoi && { age: combat.renvoi.age, geste: combat.renvoi.geste }
     this.retour = combat.retour && { age: combat.retour.age, aGauche: combat.retour.aGauche }
     const { visee, volants, jet, main } = pouvoirs.tirs
     this.tirs = volants

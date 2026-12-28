@@ -5,6 +5,7 @@ import { hasard } from '../../commun/maths'
 import { boite } from '../../ville/formes'
 import type { Element, Matiere } from '../../ville/elements'
 import { CAGE, CAMIONNETTE, GAREES, type Garee } from '../../ville/grand-quartier/toit-du-parking'
+import { MODELES } from '../../simulation/rue/modeles'
 import type { VoitureLancee } from '../../simulation/boss/voiture-lancee'
 import { batir, peindre } from '../../voitures/garage'
 import { ARENE, CASSE } from './partition'
@@ -79,6 +80,8 @@ export class DecorDuDuel {
   /** Les voitures garées, dans l'ordre de `GAREES`, et celles qu'un boss a déplacées. */
   private readonly garees: THREE.Mesh[][] = []
   private readonly deplacees = new Set<number>()
+  /** Le plancher de chacune : garée, on ne voit pas dessous ; en l'air, si. */
+  private readonly fonds: THREE.Mesh[][] = []
   private tole!: THREE.BufferGeometry
   /** La tôle telle qu'elle sort de l'usine. */
   private neuve!: Float32Array
@@ -117,6 +120,10 @@ export class DecorDuDuel {
       const images = this.porter(forme)
       for (const image of images) this.garer(image, voiture)
       this.garees.push(images)
+      const { long, large } = MODELES[voiture.modele]
+      const fond = this.porter(construireDecor([boite([0, 0.24, 0], [large - 0.2, 0.12, long - 0.7], 'encre')], this.numero++))
+      for (const image of fond) image.visible = false
+      this.fonds.push(fond)
     }
     yield
     const avant = this.morceaux.length
@@ -243,8 +250,10 @@ export class DecorDuDuel {
     for (const rang of this.deplacees) {
       if (jetees.has(rang)) continue
       this.deplacees.delete(rang)
+      for (const image of this.fonds[rang] ?? []) image.visible = false
       for (const image of this.garees[rang] ?? []) {
         image.visible = true
+        image.rotation.order = 'XYZ'
         image.rotation.set(0, 0, 0)
         this.garer(image, GAREES[rang]!)
       }
@@ -257,10 +266,25 @@ export class DecorDuDuel {
       for (const image of images) {
         image.visible = voiture !== undefined
         if (!voiture) continue
-        const { ou, tour, etat } = voiture
+        const { ou, tour, etat, pose } = voiture
+        image.rotation.order = pose ? 'YXZ' : 'XYZ'
+        if (pose) {
+          image.rotation.set(pose.tangage, pose.cap, pose.roulis)
+          // Elle tourne autour de son milieu, pas de ses roues.
+          image.position.set(0, -0.7, 0).applyEuler(image.rotation)
+          image.position.x += ou.x
+          image.position.y += ou.y
+          image.position.z += ou.z
+          continue
+        }
         image.position.set(ou.x, ou.y, ou.z)
         // Soulevée, elle penche ; lancée, elle tournoie.
         image.rotation.set(etat === 'levee' ? 0.12 * Math.sin(tour * 6) : tour * 0.6, (GAREES[rang]!.cap * Math.PI) / 180 + tour, etat === 'levee' ? 0.3 * tour : tour * 0.35)
+      }
+      for (const fond of this.fonds[rang] ?? []) {
+        fond.visible = voiture !== undefined
+        fond.position.copy(images[0]!.position)
+        fond.rotation.copy(images[0]!.rotation)
       }
     }
   }

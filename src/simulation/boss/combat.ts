@@ -46,6 +46,8 @@ interface Point {
 }
 
 export interface VoitureGaree {
+  /** De son milieu à son nez, en mètres. */
+  readonly demi: number
   readonly x: number
   readonly y: number
   readonly z: number
