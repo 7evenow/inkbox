@@ -33,11 +33,28 @@ export interface Boucle {
 const BRUIT = 2
 /** Force de l'ensemble, le volume à fond. */
 const PUISSANCE = 1.4
-/** Petite marge après le limiteur : même tout à fond, rien ne sature. */
+/** Petite marge après le limiteur. */
 const MARGE = 0.92
+/**
+ * Le limiteur laisse passer les premières millisecondes d'un choc : plusieurs gros bruits d'un coup dépassaient le maximum.
+ * Au-dessus du genou, leurs crêtes s'arrondissent sous le plafond. En dessous, le son passe tel quel.
+ */
+const [GENOU, PLAFOND] = [0.9, 0.99]
+/** La plus forte crête que l'arrondi reçoit sans la couper. */
+const PORTEE = 4
 /** Un son ne commence ni ne finit d'un coup, sinon il claque. */
 const ATTAQUE = 0.006
 const SILENCE = 0.0008
+
+/** Ce que l'arrondi rend pour chaque force qu'il reçoit. */
+export function arrondir(force: number): number {
+  const depasse = Math.abs(force) - GENOU
+  const reste = PLAFOND - GENOU
+  return depasse <= 0 ? force : Math.sign(force) * (GENOU + reste * Math.tanh(depasse / reste))
+}
+
+/** Un nombre impair de points : le silence reste le silence. */
+const courbeDeLArrondi = (): Float32Array<ArrayBuffer> => Float32Array.from({ length: 8193 }, (_, i) => arrondir((i / 4096 - 1) * PORTEE))
 
 /** Fabrique des bruitages par le calcul : des souffles filtrés et des notes courtes. Aucun fichier son. */
 export class Atelier {
@@ -55,8 +72,11 @@ export class Atelier {
     limite.attack.value = 0.001
     limite.release.value = 0.12
     const marge = contexte.createGain()
-    marge.gain.value = MARGE
-    this.sortie.connect(limite).connect(marge).connect(contexte.destination)
+    // Un `WaveShaper` ne lit qu'entre -1 et 1 : sa courbe compte pour `PORTEE`.
+    marge.gain.value = MARGE / PORTEE
+    const arrondi = contexte.createWaveShaper()
+    arrondi.curve = courbeDeLArrondi()
+    this.sortie.connect(limite).connect(marge).connect(arrondi).connect(contexte.destination)
 
     this.bruit = contexte.createBuffer(1, contexte.sampleRate * BRUIT, contexte.sampleRate)
     const donnees = this.bruit.getChannelData(0)

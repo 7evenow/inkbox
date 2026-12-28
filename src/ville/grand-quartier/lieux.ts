@@ -5,6 +5,7 @@ import { grue } from '../grue'
 import { arbre, banc, escalier, rebuts } from '../pieces'
 import { antenne, applique, assembler, devant, type Facade, facade, lampadaire, type Morceau, morceau } from '../rue'
 import { CHANTIER, facadeEst, IMMEUBLES, PARC, PARKING } from './immeubles'
+import { PLACES_PEINTES, SOLIDES_DU_TOIT } from './toit-du-parking'
 import { BORDS, DECROCHE, enX, enZ, GRANDE, MOYENNE, TROTTOIR } from './plan'
 
 /** Les endroits qui ne ressemblent à aucun autre : ce sont eux qui disent où l'on est. */
@@ -181,8 +182,8 @@ function parking(): Morceau {
   for (let u = u1 + 0.5; u < interieur + 0.5; u += (interieur - u1 - 0.8) / 4) for (let v = v1 + 0.5; v < v2; v += (v2 - v1 - 1) / 6) elements.push(pose([u - 0.25, u + 0.25], [v - 0.25, v + 0.25], 0, 4 * pas - 0.35, 'beton', { fin: true }))
   const facadeDuParking: Facade = { x: enX((u1 + u2) / 2), z: enZ(v2), cap: 0, largeur: u2 - u1 }
   return morceau({
-    elements: [...elements, boite(devant(facadeDuParking, -8, 4 * pas + 1.4, 0), [12, 2.6, 0.4], 'encre', { fin: true }), ...[-13, -3].map((cote) => boite(devant(facadeDuParking, cote, 4 * pas, 0), [0.2, 1.5, 0.2], 'encre', DECOR))],
-    peintures: [{ motif: 'texte', texte: 'PARKING', x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 0.21, taille: 1.6, cap: 0, matiere: 'neonJaune' }],
+    elements: [...elements, ...SOLIDES_DU_TOIT, boite(devant(facadeDuParking, -8, 4 * pas + 1.4, 0), [12, 2.6, 0.4], 'encre', { fin: true }), ...[-13, -3].map((cote) => boite(devant(facadeDuParking, cote, 4 * pas, 0), [0.2, 1.5, 0.2], 'encre', DECOR))],
+    peintures: [{ motif: 'texte', texte: 'PARKING', x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 0.21, taille: 1.6, cap: 0, matiere: 'neonJaune' }, ...PLACES_PEINTES],
     lampes: [...lampes, { x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 1, matiere: 'neonJaune', force: 1.2, portee: 20, cap: 0, penche: 40 }],
   })
 }

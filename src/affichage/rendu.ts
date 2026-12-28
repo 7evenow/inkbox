@@ -249,6 +249,7 @@ export class Rendu {
 
   /**
    * Dessine une fois tout ce qui existe, de nuit, avant que la partie commence : la carte graphique a alors tout reçu et tout compilé.
+   * En cours de partie, après avoir ajouté quelque chose, l'heure ne change pas.
    * Sans ça, elle le ferait en entrant dans le quartier de nuit, et l'image s'arrêterait. L'image suivante efface celle-ci.
    */
   chauffer(oeil: THREE.PerspectiveCamera, sujet: Sujet, reglages: Reglages): void {
@@ -263,10 +264,21 @@ export class Rendu {
         Object.assign(objet, { visible: true, frustumCulled: false })
       })
     }
-    this.ambiance.sauter(true)
+    const revenir = this.ambiance.sauter(true)
     this.dessiner(oeil, sujet, reglages, this.tempsVu)
-    this.ambiance.sauter(false)
+    revenir()
     for (const { objet, visible, frustumCulled } of caches) Object.assign(objet, { visible, frustumCulled })
+  }
+
+  /**
+   * Compile ce qui vient d'entrer dans l'image, sans l'arrêter. Résolu quand la carte graphique a fini.
+   * Les nuanceurs dépendent de l'endroit où l'on dessine : on compile pour les mêmes que `dessiner`.
+   */
+  preparer(oeil: THREE.PerspectiveCamera): Promise<unknown> {
+    this.webgl.setRenderTarget(this.couleur)
+    const attentes = [this.scene, this.sceneEncre, this.scenePerso].map((scene) => this.webgl.compileAsync(scene, oeil))
+    this.webgl.setRenderTarget(null)
+    return Promise.all(attentes)
   }
 
   dessiner(oeil: THREE.PerspectiveCamera, { place, entoure, eclair }: Sujet, reglages: Reglages, temps: number): void {

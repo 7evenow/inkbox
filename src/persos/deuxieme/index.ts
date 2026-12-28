@@ -1,5 +1,6 @@
 import { Perso } from '../../affichage/perso'
 import type { FicheDePerso } from '../contrat'
+import { EffetsDeSceneDuDeuxieme } from './affichage/cinema'
 import { PresenceDuDeuxieme } from './affichage/presence'
 import { Souplesse } from './affichage/souplesse'
 import { HudDuDeuxieme } from './interface/hud'
@@ -17,7 +18,7 @@ export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DE
   figurant(moule) {
     const corps = new Perso(moule)
     const souplesse = new Souplesse(corps)
-    return { corps, apres: (dt) => souplesse.avancer(dt), oublier: () => souplesse.oublier() }
+    return { corps, apres: (dt) => souplesse.avancer(dt), oublier: () => souplesse.oublier(), effets: (outils) => new EffetsDeSceneDuDeuxieme(outils, corps) }
   },
   reglages: FICHES_DU_DEUXIEME,
   touches: TOUCHES,

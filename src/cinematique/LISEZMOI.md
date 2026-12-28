@@ -23,3 +23,25 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 - **Assis**, ce sont les hanches qu'on pose sur le rebord, mesurées sur la pose (`REBORD`, `ASSIS_EN`).
 - **Les animations** : `sources-perso/cine/animations_cine.py`, avec le moteur de poses de `sources-perso/`. Les refaire : `cd sources-perso/cine && python3 construire_cine.py /tmp/cine`, puis `npm run alleger-gestes -- /tmp/cine/cine.glb src/cinematique/gestes.glb`.
 - Pas de voix ni de musique : seulement la pluie, la ville et leurs pas.
+
+## La deuxième : avant le combat, sur le toit du parking
+
+Le premier perso a trahi leur bande, le deuxième vient le chercher. Ils se parlent, puis se battent, comme avant un combat de boss : une minute, et un carton « Le traître ». N'importe lequel des deux persos la lance : monter sur le toit du parking (quatrième étage, sous l'enseigne), s'arrêter près du milieu, presser F (△ ou Y).
+
+| Fichier | Ce qu'il fait |
+| --- | --- |
+| `duel/partition.ts` | la partition : où chacun est, ce qu'il joue et dit, les coups, les effets, la casse, les ralentis, les plans |
+| `duel/duel.ts` | joue la partition |
+| `duel/decor.ts` | les voitures garées et la cage d’escalier, là même hors de la scène ; la camionnette plie, la cage vole, puis tout se répare derrière le noir |
+| `../ville/grand-quartier/toit-du-parking.ts` | qui est garé où, les places peintes, et de quoi s’y cogner |
+| `duel/defi.ts` | où l'on peut la lancer, et les mouvements qu'elle charge |
+| `duel/gestes.glb` | ses animations : `sources-perso/duel/animations_duel.py` |
+| `scene.ts` | ce qu'une cinématique doit à la partie, commun aux deux |
+
+- **Leurs pouvoirs** sont dans leurs dossiers (`affichage/cinema.ts` de chacun), avec les effets du combat : la scène leur dit seulement `forme`, `explosion`, `trainee`… (`affichage/scene-effets.ts`). Rien n'est inventé pour elle.
+- **Son encre liquide** (`persos/premier/affichage/`) : `coulees.ts`, les giclées et les filets qui coulent de ses mains (`gicler`, `verser`, et `paroi` pour ne pas traverser une tôle) ; `nappes.ts`, les flaques et les traînées au sol (`etaler`, `glisser`). Faites pour resservir en combat.
+- **Elle se monte d'avance**, un morceau par image (`Duel.monter`), puis ses nuanceurs se compilent sans arrêter l'image (`Rendu.preparer`) : à la touche, plus rien à fabriquer. Sans ça, l'image s'arrêtait une demi-seconde à l'appui, et encore à l'arrivée du deuxième.
+- **Tout passe par le temps de l'action.** Au ralenti (`RALENTIS`), les animations, les effets et les débris ralentissent ensemble. `sauter(t)` rejoue la scène jusque-là sans rien dessiner, pour la regarder image par image.
+- **Pour changer un moment** : sa ligne dans `CHEMINS` (la place), `JEUX` (l'animation), `SIGNAUX` (l'effet) et `PLANS` (la caméra), au même temps.
+- **Les animations** se refont avec `cd sources-perso/duel && python3 construire_duel.py /tmp/duel`, puis `npm run alleger-gestes -- /tmp/duel/duel.glb src/cinematique/duel/gestes.glb`. Les coups reçus viennent de `affichage/mannequin.glb`.
+- Les répliques sont écrites par Claude, pas encore validées.

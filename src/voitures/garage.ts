@@ -23,11 +23,17 @@ export const MODELES: Record<Modele, { batir: (atelier: Atelier) => void; peintu
   taxi: { batir: taxi, peintures: ['jaune'] },
 }
 
-/** Construit un modèle, sans couleur ni numéro. */
+const baties = new Map<Modele, Formes>()
+
+/** Construit un modèle, sans couleur ni numéro. Une seule fois : qui veut déformer ou détruire la forme en fait d'abord une copie. */
 export function batir(modele: Modele): Formes {
-  const atelier = new Atelier()
-  MODELES[modele].batir(atelier)
-  return atelier.terminer()
+  let formes = baties.get(modele)
+  if (!formes) {
+    const atelier = new Atelier()
+    MODELES[modele].batir(atelier)
+    baties.set(modele, (formes = atelier.terminer()))
+  }
+  return formes
 }
 
 /** La même forme, de cette couleur : elles partagent tout le reste. Ses numéros commencent à `premier`. */

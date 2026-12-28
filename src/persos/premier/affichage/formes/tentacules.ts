@@ -37,7 +37,8 @@ export class Tentacules {
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
   /** Le chemin, et deux directions en travers en chacun de ses points. */
   private readonly chemin = Array.from({ length: CHEMIN }, () => ({ ici: new THREE.Vector3(), cote: new THREE.Vector3(), dessus: new THREE.Vector3(), loin: 0 }))
-  private readonly geste = repos()
+  /** Rien n'a encore poussé : sans ça, ses bras seraient cachés avant qu'elles sortent. */
+  private readonly geste = { ...repos(), pousse: 0 }
   private readonly muscle: Muscle
   private readonly os: THREE.Object3D[]
   private readonly sens: number

@@ -19,9 +19,11 @@ export class Ambiance {
     return t * t * (3 - 2 * t)
   }
 
-  /** Passe d'un coup au jour, ou à la nuit. */
-  sauter(nuit: boolean): void {
+  /** Passe d'un coup au jour, ou à la nuit. Rend de quoi revenir à l'heure qu'il était. */
+  sauter(nuit: boolean): () => void {
+    const avant = this.avance
     this.avance = nuit ? 1 : 0
+    return () => void (this.avance = avant)
   }
 
   avancer({ x, z }: { x: number; z: number }, { ambiance }: Reglages, dt: number): void {

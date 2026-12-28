@@ -11,6 +11,14 @@ const [SORT, RESTE, RENTRE] = [0.055, 0.3, 0.17]
 const [TREMBLE, FREMIT] = [70, 0.05]
 /** L'épaisseur de chacun au ras du sol, et celle de ses fibres, en mètres pour un mètre de haut. */
 const [LARGE, GROS] = [0.055, 0.05]
+/** Ce qu'un pieu garde entre son axe et un mur, en mètres. */
+const MARGE = 0.25
+
+/** Une paroi debout que les pieux ne traversent pas : de quel côté elle est, et à quelle distance du centre. */
+export interface Mur {
+  vers: THREE.Vector3
+  a: number
+}
 
 interface Pieu {
   /** Où il sort, depuis le centre, par où il penche, de combien, et sa hauteur. En mètres et en radians. */
@@ -53,14 +61,23 @@ export class Pieux {
   }
 
   /** Tout autour, sur deux rangs, penchés vers dehors. Ceux qui sont entre lui et l'œil restent petits : ils ne doivent pas le cacher. */
-  enCouronne(ou: THREE.Vector3, oeil: THREE.Vector3): void {
+  enCouronne(ou: THREE.Vector3, oeil: THREE.Vector3, mur?: Mur): void {
     const devant = Math.atan2(oeil.x - ou.x, oeil.z - ou.z)
     this.jaillir(ou, (n) => {
       const dehors = n % 2 === 1
       const vers = devant + ((n + 0.5) / PIEUX) * Math.PI * 2 + this.entre(-0.1, 0.1)
       const loin = dehors ? this.entre(2.6, 3.3) : this.entre(1.35, 1.7)
       const cache = n === 0 || n === PIEUX - 1
-      return { vers, x: Math.sin(vers) * loin, z: Math.cos(vers) * loin, penche: this.entre(0.3, 0.55), haut: (dehors ? this.entre(1.9, 2.5) : this.entre(1.2, 1.7)) * (cache ? 0.45 : 1), retard: loin * 0.02 }
+      let penche = this.entre(0.3, 0.55)
+      const haut = (dehors ? this.entre(1.9, 2.5) : this.entre(1.2, 1.7)) * (cache ? 0.45 : 1)
+      // Contre un mur, il sort devant et monte droit.
+      const face = mur ? Math.sin(vers) * mur.vers.x + Math.cos(vers) * mur.vers.z : 0
+      let pres = loin
+      if (mur && face > 0 && (loin + haut * Math.sin(penche)) * face + MARGE > mur.a) {
+        penche = 0
+        pres = Math.min(loin, (mur.a - MARGE) / face)
+      }
+      return { vers, x: Math.sin(vers) * pres, z: Math.cos(vers) * pres, penche, haut, retard: loin * 0.02 }
     })
   }
 

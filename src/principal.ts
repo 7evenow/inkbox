@@ -7,6 +7,7 @@ import { Perso } from './affichage/perso'
 import type { Choix } from './affichage/presence'
 import { Trace } from './affichage/trace'
 import type { Role } from './cinematique/acteur'
+import { lireLesGestesDuDuel } from './cinematique/duel/defi'
 import { TOUCHE } from './cinematique/rendez-vous'
 import { Commandes, type Demande } from './commandes/commandes'
 import type { Touche } from './commandes/touches'
@@ -252,6 +253,10 @@ async function lancer(): Promise<void> {
   // Celui qui attend à l'entrée de la ville : lui et ses gestes arrivent après, sans retarder le départ.
   Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesMouvements(() => import('./cinematique/gestes.glb?inline'))])
     .then(([attend, rejoint, gestes]) => partie.donnerRendezVous({ lui: role(attend), elle: role(rejoint) }, gestes))
+    .catch((erreur: unknown) => console.error(erreur))
+  // La scène du toit du parking : les mêmes, avec ce qu'ils y jouent en plus.
+  Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesGestesDuDuel()])
+    .then(([attend, rejoint, gestes]) => partie.donnerDuel({ lui: role(attend), elle: role(rejoint) }, gestes))
     .catch((erreur: unknown) => console.error(erreur))
 
   accueil.proposerLesPersos(aLAccueil.racine, resumes)
