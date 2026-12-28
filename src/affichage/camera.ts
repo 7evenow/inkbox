@@ -102,7 +102,7 @@ const DE_BIAIS = 0.8
 const [TREMBLE, SE_CALME] = [0.075, 9]
 
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
-const gene = ({ element: { fin, role } }: Solide): boolean => !fin && role !== 'invisible' && role !== 'limite'
+const gene = ({ element: { fin, role, masque } }: Solide): boolean => !fin && (role !== 'invisible' || masque === true) && role !== 'limite'
 
 /** Suit le perso sans à-coup : des ressorts sans rebond, et jamais dans un mur. */
 export class Camera {

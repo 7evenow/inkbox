@@ -4,7 +4,7 @@ import type { Barre, Boite, Cylindre, Element, Matiere, Peinture, Pente } from '
 
 type Place = readonly [x: number, y: number, z: number]
 type Mesures = readonly [largeur: number, hauteur: number, profondeur: number]
-type Plus = Partial<Pick<Boite, 'cap' | 'role' | 'fin'>>
+type Plus = Partial<Pick<Boite, 'cap' | 'role' | 'fin' | 'masque'>>
 
 /** Un morceau de ville : ce qui se touche, et ce qui est peint dessus. */
 export interface Partie {
