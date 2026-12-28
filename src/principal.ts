@@ -1,10 +1,13 @@
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
-import { Moule, mouvementsDeBase } from './affichage/moule'
+import { lireLesMouvements, Moule, mouvementsDeBase } from './affichage/moule'
 import { Nettete } from './affichage/nettete'
+import { Perso } from './affichage/perso'
 import type { Choix } from './affichage/presence'
 import { Trace } from './affichage/trace'
+import type { Role } from './cinematique/acteur'
+import { TOUCHE } from './cinematique/rendez-vous'
 import { Commandes, type Demande } from './commandes/commandes'
 import type { Touche } from './commandes/touches'
 import { Accueil } from './interface/accueil'
@@ -16,8 +19,8 @@ import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
 import { Partie } from './partie'
 import type { FicheDePerso } from './persos/contrat'
-import { PERSOS, QUI, type Qui } from './persos/tous'
-import { Troupe } from './persos/troupe'
+import { PERSOS, QUI, type Qui, RENDEZ_VOUS } from './persos/tous'
+import { type Pret, Troupe } from './persos/troupe'
 import { ENNEMI } from './ennemis/apparence'
 import { CHAT } from './chat/apparence'
 import { PNJ } from './pnj/apparence'
@@ -99,7 +102,8 @@ async function lancer(): Promise<void> {
   // Échap libère d'abord la souris, et certains navigateurs ne disent rien d'autre : c'est là que le panneau s'ouvre.
   let perdue = -Infinity
   commandes.quandPerdue = () => {
-    if (!enJeu) return
+    // Une scène se regarde : elle ne s'interrompt que si on le demande.
+    if (!enJeu || partie.scene) return
     perdue = performance.now()
     panneau.ouvrir()
   }
@@ -139,6 +143,15 @@ async function lancer(): Promise<void> {
   }
 
   function agir(action: string): boolean {
+    // Pendant une scène, rien n'arrive au jeu : la touche du menu la passe.
+    if (partie.scene) {
+      if (action === 'menu') {
+        partie.scene.passer()
+        commandes.oublier()
+      } else if (action === 'son') son.muet = !son.muet
+      return true
+    }
+    if (enJeu && !panneau.ouvert && !carte?.ouverte && faitParler(action) && partie.parler()) return true
     if (action === 'perso') {
       void choisir(QUI[(QUI.indexOf(voulu) + 1) % QUI.length]!)
       return true
@@ -163,6 +176,11 @@ async function lancer(): Promise<void> {
     else if (performance.now() - perdue > MEME_APPUI) panneau.basculer()
     panneau.relire()
     return true
+  }
+
+  /** La touche qu'on montre au-dessus de celui qui attend : la même sur la manette et au clavier, quel que soit ce qu'elle fait d'habitude. */
+  function faitParler(action: string): boolean {
+    return partie.perso.touches.some((touche) => touche.action === action && (touche.manette?.includes(TOUCHE.manette) || touche.clavier?.includes(TOUCHE.clavier)))
   }
 
   /** Met la page dans son état du moment, et place le perso au milieu de ce qui reste visible. */
@@ -231,6 +249,11 @@ async function lancer(): Promise<void> {
   presenter()
   requestAnimationFrame(image)
 
+  // Celui qui attend à l'entrée de la ville : lui et ses gestes arrivent après, sans retarder le départ.
+  Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesMouvements(() => import('./cinematique/gestes.glb?inline'))])
+    .then(([attend, rejoint, gestes]) => partie.donnerRendezVous({ lui: role(attend), elle: role(rejoint) }, gestes))
+    .catch((erreur: unknown) => console.error(erreur))
+
   accueil.proposerLesPersos(aLAccueil.racine, resumes)
   accueil.quandChange = installer
   accueil.proposer(() => {
@@ -244,6 +267,11 @@ async function lancer(): Promise<void> {
   })
   // Les autres se chargent pendant qu'on lit l'accueil : en changer sera immédiat. S'il en manque un, le choisir réessaiera.
   for (const qui of QUI) troupe.appeler(qui).catch(() => {})
+}
+
+/** Un perso tel qu'une scène le reçoit. */
+function role({ moule, fiche }: Pret): Role {
+  return { moule, figurant: (prepare) => (fiche as FicheDePerso).figurant?.(prepare) ?? { corps: new Perso(prepare) } }
 }
 
 /** Le nom d'un choix, suivi de la touche du clavier qui le change aussi, s'il en a une. */

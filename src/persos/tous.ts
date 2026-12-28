@@ -7,3 +7,6 @@ export const PERSOS = { premier, deuxieme } as const satisfies Record<string, Fi
 
 export type Qui = keyof typeof PERSOS
 export const QUI = Object.keys(PERSOS) as Qui[]
+
+/** La première cinématique : qui attend à l'entrée de la ville, et qui vient l'y retrouver. */
+export const RENDEZ_VOUS = { attend: 'premier', rejoint: 'deuxieme' } as const satisfies Record<'attend' | 'rejoint', Qui>

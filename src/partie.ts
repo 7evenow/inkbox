@@ -1,10 +1,12 @@
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
-import type { Moule } from './affichage/moule'
+import type { Moule, Mouvements } from './affichage/moule'
 import { Rendu, sansEclair, type Sujet } from './affichage/rendu'
 import { Rames } from './affichage/rames'
 import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
+import { Cinematique, type Distribution } from './cinematique/cinematique'
+import { RendezVous } from './cinematique/rendez-vous'
 import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
@@ -13,13 +15,15 @@ import { Carte } from './interface/carte'
 import { Repere } from './interface/repere'
 import { ToucheAFaire } from './interface/touche'
 import { BarreDeVie } from './interface/barre-de-vie'
+import { RENDEZ_VOUS } from './persos/tous'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
 import { deLaBase } from './simulation/evenements'
-import { Horloge } from './simulation/horloge'
+import { Horloge, PAS } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
 import { Mesures } from './simulation/mesures'
 import { Pouvoirs } from './simulation/pouvoirs'
+import { Bruits } from './son/bruits'
 import { BruitsDeRue } from './son/rue'
 import { Son } from './son/son'
 import type { Ville } from './ville/elements'
@@ -57,6 +61,11 @@ export class Partie {
   private readonly calme: boolean
   private readonly horloge = new Horloge()
   private temps = 0
+  /** Celui qui attend le perso joué à l'entrée de la ville, et de quoi jouer leur scène. Null tant que leurs modèles se chargent. */
+  private invite: { rendezVous: RendezVous; distribution: Distribution; gestes: Mouvements } | null = null
+  private enCours: Cinematique | null = null
+  /** La scène a pris l'image : le perso joué est caché. */
+  private cachee = false
 
   /** `page` : là où chaque perso écrit son HUD. */
   constructor(
@@ -98,6 +107,24 @@ export class Partie {
     this.enJeu = new Incarnation(perso, this)
   }
 
+  donnerRendezVous(distribution: Distribution, gestes: Mouvements): void {
+    this.invite = { rendezVous: new RendezVous(this.rendu.ouvrir(), distribution.lui, gestes), distribution, gestes }
+  }
+
+  /** La cinématique qui se joue, s'il y en a une. */
+  get scene(): Cinematique | null {
+    return this.enCours
+  }
+
+  /** Il est devant celui qui l'attend et lui parle : leur scène commence. Faux s'il n'y a personne à qui parler. */
+  parler(): boolean {
+    const { invite } = this
+    if (this.enCours || !invite?.rendezVous.proche) return false
+    this.enCours = new Cinematique(this.rendu.ouvrir(), invite.distribution, invite.gestes, new Bruits(this.son))
+    this.aPresser.montrer(null, this.camera.oeil, 'clavier')
+    return true
+  }
+
   /** `nettete` : pixels calculés par pixel de la page. */
   redimensionner(largeur: number, hauteur: number, nettete: number): void {
     this.rendu.redimensionner(largeur, hauteur, nettete)
@@ -106,6 +133,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
+    if (this.enCours && this.jouerLaScene(dt)) return
     const { jeu, camera, mannequins, reglages, mesures, vue, enJeu: { presence, touches, hud } } = this
     const dtJeu = (dt * presence.rythme(dt) * reglages.temps.vitesse) / 100
 
@@ -153,12 +181,51 @@ export class Partie {
     hud?.montrer(dt)
     this.barreDeVie.montrer(jeu.vie, dt)
     this.repere.montrer(jeu.rue?.eveillee ? (jeu.rue.hasards.enCours?.repere ?? null) : null, camera.oeil, vue)
-    this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu), camera.oeil, demande.enMain ?? 'clavier')
+    const rendezVous = this.invite?.rendezVous
+    if (rendezVous) {
+      rendezVous.present = this.enJeu.pret.qui === RENDEZ_VOUS.rejoint
+      rendezVous.avancer(vue, camera.oeil.position, dtJeu)
+    }
+    this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu) ?? rendezVous?.aPresser ?? null, camera.oeil, demande.enMain ?? 'clavier')
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position
     this.rendu.abri = lisser(this.rendu.abri, this.jeu.terrain.plafond(x, z, 0, y) < y + TOIT ? 1 : 0, 6, dt)
     this.temps += dtJeu
+  }
+
+  /** Fait vivre une image de la scène. Faux quand le jeu reprend. */
+  private jouerLaScene(dt: number): boolean {
+    const scene = this.enCours!
+    const { jeu, camera, mannequins, reglages, vue, enJeu: { presence } } = this
+    this.rendu.eclats.eteindre()
+    scene.avancer(dt, camera.oeil)
+    if (scene.tourne) {
+      if (!this.cachee) {
+        this.cachee = true
+        presence.reagir({ nom: 'retour' })
+        presence.montrer(false)
+        this.invite?.rendezVous.cacher()
+        this.repere.montrer(null, camera.oeil, vue)
+      }
+      // Le jeu attend, la ville non.
+      const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
+      this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dt)
+      this.rames?.placer(camera.oeil.position, 1)
+      if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+      this.rendu.abri = lisser(this.rendu.abri, 0, 6, dt)
+      this.temps += dt
+      return true
+    }
+    if (this.cachee) {
+      this.cachee = false
+      presence.montrer(true)
+      camera.poser(vue, reglages)
+    }
+    if (!scene.finie) return !scene.commencee
+    scene.fermer()
+    this.enCours = null
+    return false
   }
 
   /** Prépare tout ce que l'image pourra montrer. À appeler une fois, avant la première. */
@@ -168,6 +235,7 @@ export class Partie {
 
   private get sujet(): Sujet {
     const { presence } = this.enJeu
+    if (this.enCours?.tourne) return { place: this.enCours.milieu, entoure: true, eclair: JAMAIS }
     return { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
   }
 

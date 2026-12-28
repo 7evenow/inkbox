@@ -54,6 +54,12 @@ export interface Piece {
 
 const DEBUT_OMBRE = 0.06
 
+/** Les mouvements d'un fichier qui n'a qu'un squelette. */
+export async function lireLesMouvements(fichier: Fichier): Promise<Mouvements> {
+  const { animations, infos } = await lire(fichier)
+  return { animations, infos }
+}
+
 let deBase: Promise<Mouvements> | null = null
 /** Les mouvements de base, que tous partagent : courir, sauter, s'agripper, et ce qu'on fait de ses mains dans la rue. Ils ne sont lus qu'une fois. */
 export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= Promise.all([lire(() => import('./mouvements.glb?inline')), lire(() => import('./rue/gestes.glb?inline'))]).then(([bouger, dansLaRue]) => marier(bouger, dansLaRue)))
@@ -94,6 +100,11 @@ export class Moule implements Mouvements {
     scene.updateMatrixWorld(true)
     const { animations, infos } = communs ? marier(communs, siens) : siens
     return new Moule(animations, infos, sommets, pieces, apparence.teintes, scene, skeleton)
+  }
+
+  /** Le même, avec ces mouvements en plus : ceux d'une scène, qu'il ne fait nulle part ailleurs. */
+  avecMouvements({ animations, infos }: Mouvements): Moule {
+    return new Moule(new Map([...this.animations, ...animations]), { ...this.infos, ...infos }, this.sommets, this.pieces, this.teintes, this.modele, this.squelette)
   }
 
   /** Un squelette tout neuf, au repos. */

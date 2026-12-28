@@ -135,6 +135,13 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - Le bouton qui lance la partie ne compte pas en jeu tant qu'il n'est pas relâché (`Commandes.oublier`).
 - Pas fait : un menu pause en jeu à la manette (Start ouvre toujours les réglages, qui demandent la souris).
 
+## La première cinématique (demandée le 28 décembre, 6 h 35, heure de Paris)
+
+« Tu placerais […] le premier perso à l'entrée de la deuxième ville. Je pourrais interagir avec lui et il y aurait une petite cinématique en mode, les 2 personnages, se baladent, discutent, avec genre des plans qui changeraient de scène. Ils discutent en marchant dans la rue. Ensuite, genre ils sont, assis au bord d'un toit en train de discuter. » Puis : « Surtout, je veux quelque chose de fluide dans les mouvements, donc crée des animations s'il y a besoin. Je veux avoir l'impression que c'est une scène de film. »
+
+- **Fait, à juger par lui** : `src/cinematique/`. « La deuxième ville » est comprise comme la ville au bout du pont (il n'y en a qu'une). On y joue le deuxième perso et on parle au premier.
+- **Proposé** : les répliques, les plans et la durée (1 min 23).
+
 ## Le studio d'animation (premier essai demandé le 27 décembre, 3 h 44)
 
 « On peut faire un essai, oui. Au pire, on l'améliorera après coup. »
@@ -142,7 +149,7 @@ Ce qui en fait une ville et pas de grandes rues qui s'étendent à l'infini : on
 - **Demandé** : une page à part du jeu, avec le même moteur, pour voir les animations, les coups de grâce et plus tard les cinématiques, y écrire des commentaires, bouger un peu le modèle à la main, et avoir Claude dedans. Le but : moins d'allers-retours, une qualité plus régulière. Les retouches agissent sur les valeurs du code, sans copie.
 - **Pas de clé GitHub dans la page** : l'idée a été évoquée, Théo ne l'a pas acceptée. À la place, la page garde ses retouches et Claude les écrit dans le code (choix de Claude).
 - **Fait, à essayer par lui** : `outils/studio/`, mode d'emploi dans son `LISEZMOI.md`. Le jeu n'a pas changé.
-- **Pas encore** : les cinématiques, qui n'existent pas, et les retouches à la main du premier perso : le studio ne sait lire que l'écriture du deuxième.
+- **Pas encore** : les cinématiques (voir `src/cinematique/`, que le studio ne lit pas), et les retouches à la main du premier perso : le studio ne sait lire que l'écriture du deuxième.
 - **Remarque de Théo, 27 décembre, 4 h 16** : il ne comprend pas pourquoi il ne peut pas toucher au premier, et trouve que les animations « sont pas du tout gérées de la même manière entre les 2 ». C'est vrai : même squelette et même moteur, mais le premier s'écrit en angles de bras, souvent à partir d'une autre pose, et le deuxième en disant où vont ses poings et ses coudes.
 
 ## Les animations de combat du deuxième perso sont à refaire (Théo, 27 décembre, 4 h 17 et 4 h 19)

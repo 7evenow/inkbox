@@ -1,0 +1,25 @@
+# Les cinématiques
+
+Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le premier perso attend au bout du pont, à l'entrée de la ville. En jouant le deuxième, on s'approche et on presse F (△ ou Y à la manette). Ils marchent dans la rue en parlant, puis s'assoient au bord d'un toit. Elle dure 1 min 23, et la touche du menu (Start, Tab) la passe.
+
+| Fichier | Ce qu'il fait |
+| --- | --- |
+| `balade.ts` | le scénario : les répliques, les gestes, les places, les plans de caméra, les lampes |
+| `cinematique.ts` | joue le scénario : les deux acteurs, la caméra, les sous-titres, les pas |
+| `acteur.ts` | quelqu'un qui joue : son animation, un geste par-dessus, la tête qui se tourne |
+| `poches.ts` | les mains qui restent dans les poches du jean, debout et en marchant |
+| `appuis.ts` | les pieds qui tiennent au sol : un pied posé ne bouge plus, la jambe se plie pour le suivre |
+| `rendez-vous.ts` | celui qui attend, et quand on peut lui parler |
+| `habillage.ts` | les bandes noires, les sous-titres, le noir (leur style est à la fin de `interface/style.css`) |
+| `gestes.glb` | ses animations |
+
+## Ce qu'il faut savoir
+
+- **Qui joue** est dit ailleurs : `RENDEZ_VOUS` dans `persos/tous.ts`. Ici on ne connaît que `lui` (celui qui attend) et `elle`. Comment construire leur corps : `figurant` dans leur fiche.
+- **Pendant la scène, le jeu attend** (`Partie.jouerLaScene`) : le perso joué est caché, la rue continue de vivre (`Rue.animer`), et rien ne touche au jeu. Après, il reprend là où il était.
+- **Tout se lit dans le temps de la scène** : `placer(t)` dit où ils sont, sans rien retenir. `tests/cinematique.test.ts` vérifie que personne ne saute, que les répliques et les gestes ne se couvrent pas, et joue la scène en entier.
+- **Les pieds ne glissent pas** : la marche avance avec le chemin parcouru, à la vitesse écrite dans l'animation, et `appuis.ts` retient ce qui reste. On change de cap en marchant, jamais en pivotant sur place (Théo, 28 décembre : un demi-tour bras tendu, « c'est pas très naturel »).
+- **Le premier a les mains dans les poches de son jean** (sa demande du 28 décembre), pas devant le ventre. `poches.ts` tient ses poignets au bord des poches, hanches comprises, et rentre ses mains : une pose seule laissait le poing ressortir au fil du pas. Un geste ne sort que les mains qu'il prend (`main` dans `GESTES`).
+- **Assis**, ce sont les hanches qu'on pose sur le rebord, mesurées sur la pose (`REBORD`, `ASSIS_EN`).
+- **Les animations** : `sources-perso/cine/animations_cine.py`, avec le moteur de poses de `sources-perso/`. Les refaire : `cd sources-perso/cine && python3 construire_cine.py /tmp/cine`, puis `npm run alleger-gestes -- /tmp/cine/cine.glb src/cinematique/gestes.glb`.
+- Pas de voix ni de musique : seulement la pluie, la ville et leurs pas.
