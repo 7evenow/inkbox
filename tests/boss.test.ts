@@ -37,8 +37,8 @@ function sansFaute(robot: Robot): void {
   regarder(robot)
   jeu.diriger(0, 0)
   const { voiture, encre } = combat(robot)
-  if (voiture?.aPresser || encre?.prise || combat(robot).final?.aPresser) jeu.presser('pieds')
-  if (jeu.mouvement === 'vol du final') return
+  if (voiture?.aPresser || encre?.prise) jeu.presser('pieds')
+  if (combat(robot).final) combat(robot).conclureLeFinal(jeu, true)
   if (jeu.mouvement === 'renvoi de voiture') return
   if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
   if ((boss.ouvert || (combat(robot).clones.length > 0 && boss.debout)) && !combat(robot).menaceSur(corps.x, corps.z)) {
@@ -437,19 +437,20 @@ describe('la phase 3 : sa dernière forme', () => {
     expect(combat(robot).boss.pv).toBeCloseTo(15, 5)
   })
 
-  it('le final : trois voitures renvoyées, sa barre est vide, et il s’enfuit', () => {
+  it('le final attend sa scène ; réussie, sa barre est vide et il s’enfuit', () => {
     const robot = jusquAuFinal()
-    const vus = jouer(robot, 20, () => {
-      if (combat(robot).final?.aPresser) robot.jeu.presser('pieds')
-    }, () => combat(robot).depuisLaFin !== null)
-    expect(vus.filter((vu) => vu.nom === 'boss voiture' && (vu as unknown as { quoi: string }).quoi === 'encaissée')).toHaveLength(3)
+    expect(combat(robot).final?.rangs).toHaveLength(3)
+    jouer(robot, 2, () => {})
+    expect(combat(robot).final).not.toBeNull()
+    combat(robot).conclureLeFinal(robot.jeu, true)
     expect(combat(robot).boss.pv).toBe(0)
+    jouer(robot, 5, () => {}, () => combat(robot).depuisLaFin !== null)
     expect(combat(robot).depuisLaFin).not.toBeNull()
   })
 
   it('le final manqué : il ne lui reste presque rien, et on le finit à la main', () => {
     const robot = jusquAuFinal()
-    jouer(robot, 20, () => {}, () => combat(robot).final === null)
+    combat(robot).conclureLeFinal(robot.jeu, false)
     expect(robot.jeu.vie.points).toBe(9)
     expect(combat(robot).boss.pv).toBeCloseTo(15, 5)
     expect(combat(robot).boss.plancher).toBe(0)

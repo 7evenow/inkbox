@@ -9,8 +9,8 @@ import { MONTEE_MAX } from './trajet'
 export interface AFaire {
   /** Il y a urgence : le temps qu'il reste, de 1 à 0. La touche s'affiche alors en grand, avec un anneau qui se referme. */
   readonly reste?: number
-  /** Ce qu'elle crie alors. */
-  readonly cri?: string
+  /** Ce n'est pas encore le moment : elle prévient seulement. */
+  readonly attend?: boolean
   readonly x: number
   readonly y: number
   readonly z: number
@@ -158,8 +158,6 @@ export class Pouvoirs {
   /** Le boss lui jette quelque chose de là-bas : le temps peut ralentir, pour le voir venir. */
   voirVenir(_jeu: Jeu, _ou: Readonly<Record<'x' | 'y' | 'z', number>>): void {}
 
-  /** La fin d'un combat de boss se joue : le perso se laisse mener par la scène. */
-  jouerLeFinal(_jeu: Jeu): void {}
 
   /** Une explosion du perso là, qui emporte ce qu'elle frappe vers là-bas. */
   eclater(_jeu: Jeu, _de: { x: number; y: number; z: number }, _vers: { x: number; y: number; z: number }): void {}

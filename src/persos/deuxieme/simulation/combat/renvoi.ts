@@ -26,8 +26,6 @@ export interface Renvoi {
   readonly vers: Point
   age: number
   partie: boolean
-  /** La scène de fin dit elle-même son geste. */
-  geste?: { readonly nom: string; readonly place: number }
 }
 
 export const renvoiDeVoiture: Mouvement = {
@@ -82,45 +80,5 @@ export const renvoiDeVoiture: Mouvement = {
     corps.filer(corps.cap, 0)
     const tombe = suivreLeSol(jeu, dt)
     return tombe ?? 'course'
-  },
-}
-
-/** La fin du combat : la scène la mène de voiture en voiture, et lui dit ses gestes. */
-export const volDuFinal: Mouvement = {
-  nom: 'vol du final',
-  tient: true,
-  coupe: true,
-  intouchable: true,
-
-  peutCommencer: () => false,
-
-  commencer({ corps, pouvoirs, pouvoirs: { combat } }) {
-    const ici = { x: corps.x, y: corps.y, z: corps.z }
-    combat.renvoi = { depuis: ici, contre: ici, vers: ici, age: 0, partie: true }
-    combat.tenirLaSuite()
-    pouvoirs.neRienCharger()
-    pouvoirs.elan = pouvoirs.frappe = null
-    corps.quitterLeSol()
-  },
-
-  finir({ pouvoirs }) {
-    pouvoirs.combat.renvoi = null
-  },
-
-  avancer(jeu, dt) {
-    const { corps, pouvoirs: { combat } } = jeu
-    const final = jeu.boss?.final
-    if (!final) {
-      corps.filer(corps.cap, 0)
-      return suivreLeSol(jeu, dt) ?? 'course'
-    }
-    combat.tenirLaSuite()
-    const { elle } = final
-    corps.porter(elle.x, elle.y, elle.z, dt)
-    combat.renvoi!.geste = final.geste
-    // Elle ne le quitte pas des yeux.
-    const lui = jeu.boss!.boss
-    jeu.tournerVers(lui.x - corps.x, lui.z - corps.z, dt * 14)
-    return null
   },
 }

@@ -2,7 +2,6 @@ import * as THREE from 'three'
 import type { ImagesDeBoss } from './affichage/boss/images'
 import { Alertes } from './affichage/alertes'
 import { Indicateurs } from './affichage/boss/indicateurs'
-import { PlanDuFinal } from './affichage/boss/plan-final'
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule, Mouvements } from './affichage/moule'
@@ -15,6 +14,8 @@ import { defier } from './cinematique/duel/defi'
 import { DecorDuDuel } from './cinematique/duel/decor'
 import { Duel } from './cinematique/duel/duel'
 import * as MUE from './cinematique/mue/partition'
+import * as FINAL from './cinematique/final/partition'
+import { VoituresDuFinal } from './cinematique/final/voitures'
 import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
 import { MUR_DE_LA_CAGE } from './ville/grand-quartier/toit-du-parking'
@@ -98,6 +99,8 @@ export class Partie {
   private mue: { scene: Duel; prete: boolean } | null = null
   /** Ce qu'on annoncera quand elle sera finie. */
   private apresLaMue: Evenement | null = null
+  /** La scène du final, montée d'avance comme la mue. */
+  private final: { scene: Duel; voitures: VoituresDuFinal; prete: boolean } | null = null
   /** Elle vient d'être montée : la carte graphique doit tout recevoir avant qu'on la lance. */
   private aChauffer = false
   /** La scène a pris l'image : le perso joué est caché. */
@@ -163,6 +166,7 @@ export class Partie {
     jeu.defier(adversaire.boss.combat)
     this.montrerSesImages()
     this.prevoirLaMue()
+    this.prevoirLeFinal()
   }
 
   private montrerSesImages(): void {
@@ -180,6 +184,45 @@ export class Partie {
     this.mue?.scene.fermer()
     const { distribution, gestes } = this.duel
     this.mue = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), null, MUE), prete: false }
+  }
+
+  private prevoirLeFinal(): void {
+    if (!this.duel) return
+    this.final?.scene.fermer()
+    const { distribution, gestes, decor } = this.duel
+    const voitures = new VoituresDuFinal(decor)
+    this.final = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), null, FINAL, voitures), voitures, prete: false }
+  }
+
+  /** La fin du combat de boss se joue : faux s'il n'y a rien à jouer. */
+  private conclure(): boolean {
+    const combat = this.jeu.boss
+    if (this.enCours || !combat?.final || !this.final) return false
+    this.final.voitures.choisir(combat.final.rangs, combat.jetees)
+    this.final.scene.commencer()
+    this.enCours = this.final.scene
+    return true
+  }
+
+  /** La scène du final finie, le combat reprend : chacun là où elle l'a laissé. */
+  private finirLeFinal(rate: boolean): void {
+    const { jeu, camera, vue, reglages } = this
+    this.final = null
+    const combat = jeu.boss
+    if (!combat) return
+    this.montrerSesImages()
+    jeu.corps.placer(FINAL.ARENE.x + 2.2, FINAL.ARENE.y, FINAL.ARENE.z, -90)
+    combat.boss.poserLa(FINAL.ARENE.x - 4, FINAL.ARENE.y, FINAL.ARENE.z, 90)
+    combat.conclureLeFinal(jeu, !rate)
+    vue.retenir(jeu)
+    vue.placer(jeu, 1)
+    camera.poser(vue, reglages)
+    this.prevoirLeFinal()
+  }
+
+  /** Une touche pendant la scène qui se joue. Vrai si elle comptait. */
+  presserDansLaScene(): boolean {
+    return this.enCours instanceof Duel && this.enCours.presser()
   }
 
   /** Il se replie : la mue commence. Faux s'il n'y a rien à jouer. */
@@ -211,7 +254,7 @@ export class Partie {
   /** Un morceau de plus. Au dernier, la carte graphique compile ses nuanceurs sans arrêter l'image, puis reçoit le reste. */
   private monterLeDuel(): void {
     // Le duel d'abord ; pendant le combat du boss, c'est la mue.
-    const prochain = this.jeu.boss ? this.mue : this.prochain
+    const prochain = this.jeu.boss ? (this.mue && !this.mue.prete ? this.mue : this.final) : this.prochain
     if (!prochain || prochain.prete || !prochain.scene.monter()) return
     prochain.prete = true
     void this.rendu.preparer(this.camera.oeil).then(() => (this.aChauffer = true))
@@ -244,7 +287,7 @@ export class Partie {
 
   /** Fait vivre une image. `dt` : temps écoulé depuis la précédente, en secondes. */
   avancer(dt: number, demande: Demande): void {
-    if (this.enCours && this.jouerLaScene(dt)) return
+    if (this.enCours && this.jouerLaScene(dt, demande.enMain ?? 'clavier')) return
     const { jeu, camera, mannequins, reglages, mesures, vue, enJeu: { presence, touches, hud } } = this
     const dtJeu = (dt * presence.rythme(dt) * reglages.temps.vitesse) / 100
 
@@ -276,6 +319,7 @@ export class Partie {
       // La seconde phase finie, il mue : l'annonce attendra la fin de la scène.
       const mue = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.phase === 2 && this.muer()
       if (mue) this.apresLaMue = evenement
+      if (deLaBase(evenement) && evenement.nom === 'boss final' && evenement.quoi === 'commence') this.conclure()
       if (deLaBase(evenement)) {
         this.bruitsDeRue.reagir(evenement, camera.oeil)
         if (!mue) this.annonce.reagir(evenement)
@@ -297,8 +341,6 @@ export class Partie {
     camera.cadrer(dt)
     camera.auLarge = jeu.boss !== null
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
-    // La fin d'un combat de boss se filme comme une scène, entre deux bandes noires.
-    document.documentElement.classList.toggle('final', this.planDuFinal.filmer(camera.oeil, jeu.boss, dt))
     this.couvrirLeCiel(dt)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
@@ -319,7 +361,6 @@ export class Partie {
     this.temps += dtJeu
   }
 
-  private readonly planDuFinal = new PlanDuFinal()
 
   /** Il lance une voiture : le regard se tourne vers elle, pour qu'on la voie venir. */
   private suivreLaVoiture(dt: number): void {
@@ -357,11 +398,14 @@ export class Partie {
   }
 
   /** Fait vivre une image de la scène. Faux quand le jeu reprend. */
-  private jouerLaScene(dt: number): boolean {
+  private jouerLaScene(dt: number, enMain: Demande['enMain'] & string): boolean {
     const scene = this.enCours!
     const { jeu, camera, mannequins, reglages, vue, enJeu: { presence } } = this
     this.rendu.eclats.eteindre()
     scene.avancer(dt, camera.oeil)
+    // Une scène où l'on appuie : la même petite touche qu'en jeu.
+    const attend = scene instanceof Duel ? scene.attend : null
+    this.aPresser.montrer(attend && { ...attend.ou, manette: 3, clavier: 'F', reste: attend.reste }, camera.oeil, enMain)
     if (scene.tourne) {
       if (!this.cachee) {
         this.cachee = true
@@ -372,7 +416,6 @@ export class Partie {
         this.repere.montrer(null, camera.oeil, vue)
         // La scène a ses propres acteurs : le boss du combat et ses marques s'en vont.
         this.quitterLeBoss()
-        document.documentElement.classList.remove('final')
         this.rendu.orage = this.rendu.eclair = 0
       }
       // Le jeu attend, la ville non.
@@ -394,6 +437,7 @@ export class Partie {
     scene.fermer()
     this.enCours = null
     if (scene === this.mue?.scene) this.finirLaMue()
+    else if (scene === this.final?.scene) this.finirLeFinal(this.final.scene.rate)
     else if (scene instanceof Duel) {
       this.prevoirLeDuel()
       void this.affronter()

@@ -18,7 +18,14 @@ import type { Partition, Plan, Qui, Place, Lieu, Signal } from './partition'
 const [PART, REVIENT] = [0.5, 0.7]
 /** Le plus long pas de l'action : au-delà, une image se découpe, pour que rien ne saute un instant de la partition. */
 const PAS = 1 / 30
+/** Avant un appui, la scène s'étire sur ce temps à elle. */
+const PRES = 0.3
 const QUI: readonly Qui[] = ['lui', 'elle']
+
+/** Ce qu'une scène fait vivre en plus de ses deux acteurs. */
+export interface Supplement {
+  avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition): void
+}
 
 export interface Distribution {
   lui: Role
@@ -42,7 +49,12 @@ export class Duel implements Scene {
   private readonly outils: OutilsDeScene
   private readonly montage: Generator<void>
   /** Ce qui se joue : le duel, ou une autre scène écrite de la même façon. */
-  private readonly P: Partition
+  private P: Partition
+  /** Le prochain appui attendu, et depuis combien de temps il l'est. */
+  private porte = 0
+  private attente = 0
+  /** Un appui a été manqué. */
+  rate = false
   /** Le temps de l'action : négatif pendant que le jeu s'éteint, au-delà de la fin pendant qu'il revient. */
   private temps = -PART
   private secousse = 0
@@ -65,6 +77,7 @@ export class Duel implements Scene {
     /** Ce qui est sur le toit : il est là avant la scène, et y reste après. Null : la scène n'y touche pas. */
     private readonly decor: DecorDuDuel | null,
     partition: Partition = DUEL,
+    private readonly supplement: Supplement | null = null,
   ) {
     this.P = partition
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)
@@ -80,7 +93,7 @@ export class Duel implements Scene {
 
   private *construire(): Generator<void> {
     const { loge, distribution, gestes } = this
-    const animations = (qui: Qui): string[] => [...new Set(this.P.JEUX[qui].map(({ anim }) => anim)), 'Repos', 'Cine hausse']
+    const animations = (qui: Qui): string[] => [...new Set([this.P, ...(this.P.PORTES ?? []).map(({ echec }) => echec)].flatMap(({ JEUX }) => JEUX[qui].map(({ anim }) => anim))), 'Repos', 'Cine hausse']
     const lui = new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true)
     lui.visible = false
     yield
@@ -130,14 +143,44 @@ export class Duel implements Scene {
     while (this.temps < temps - 1e-6) this.pas(Math.min(PAS, temps - this.temps), oeil)
   }
 
+  /** L'appui attendu maintenant : où le montrer, et ce qu'il reste du temps pour le faire, de 1 à 0. */
+  get attend(): { ou: THREE.Vector3; reste: number } | null {
+    const porte = this.P.PORTES?.[this.porte]
+    return porte && this.temps >= porte.t - PRES ? { ou: this.monde(porte.ou), reste: Math.max(0, 1 - this.attente / porte.duree) } : null
+  }
+
+  /** Vrai si l'appui comptait. */
+  presser(): boolean {
+    if (!this.attend) return false
+    this.porte++
+    this.attente = 0
+    return true
+  }
+
   avancer(dt: number, oeil: THREE.PerspectiveCamera): void {
     // Au ralenti, l'action avance moins vite que la montre : on compte ce qu'elle parcourt pendant cette image.
     let action = 0
     for (let reste = dt; reste > 1e-6; reste -= PAS / 4) {
       const t = this.temps + action
-      action += Math.min(reste, PAS / 4) * (this.P.RALENTIS.find(([de, a]) => t >= de && t < a)?.[2] ?? 1)
+      const pas = Math.min(reste, PAS / 4)
+      const porte = this.P.PORTES?.[this.porte]
+      if (porte && t >= porte.t - PRES) {
+        this.attente += pas
+        if (this.attente >= porte.duree) return this.manquer(porte.echec, oeil)
+        action += (pas * PRES) / porte.duree
+      } else action += pas * (this.P.RALENTIS.find(([de, a]) => t >= de && t < a)?.[2] ?? 1)
     }
     this.pas(action, oeil)
+  }
+
+  /** Manqué : la suite est une autre. */
+  private manquer(echec: Partition, oeil: THREE.PerspectiveCamera): void {
+    this.rate = true
+    this.P = echec
+    this.porte = this.attente = 0
+    this.temps = 0
+    this.plan = -1
+    this.pas(0, oeil)
   }
 
   /** Possible même à moitié montée. */
@@ -165,7 +208,7 @@ export class Duel implements Scene {
 
   private jouer(t: number, avant: number, dt: number, oeil: THREE.PerspectiveCamera): void {
     const places: Record<Qui, THREE.Vector3> = { lui: this.acteurs.lui.position, elle: this.acteurs.elle.position }
-    const caps = { lui: placer(this.P.CHEMINS.lui, t, places.lui), elle: placer(this.P.CHEMINS.elle, t, places.elle) }
+    const caps = { lui: placer(this.P.ARENE, this.P.CHEMINS.lui, t, places.lui), elle: placer(this.P.ARENE, this.P.CHEMINS.elle, t, places.elle) }
     for (const qui of QUI) this.acteurs[qui].figurant.corps.place.rotation.y = caps[qui]
     this.acteurs.lui.poche = suivre(this.P.POCHES, t)
     for (const qui of QUI) this.animer(qui, t, avant, dt)
@@ -179,12 +222,13 @@ export class Duel implements Scene {
 
     for (const { t: quand, nom, ou, vers, force } of this.P.CASSE) {
       if (quand <= avant || quand > t) continue
-      if (nom === 'cage') this.decor?.eclater(monde(ou), direction(vers), force)
-      else this.decor?.bosser(monde(ou), direction(vers), 0.55 * force)
+      if (nom === 'cage') this.decor?.eclater(this.monde(ou), direction(vers), force)
+      else this.decor?.bosser(this.monde(ou), direction(vers), 0.55 * force)
     }
     this.decor?.avancer(dt)
     for (const [quand, force] of this.P.SECOUSSES) if (quand > avant && quand <= t) this.outils.secouer(force)
     for (const quand of this.P.HEURTS) if (quand > avant && quand <= t) this.bruits.reagir({ nom: 'mannequin heurté', net: false } as never)
+    this.supplement?.avancer(t, this.effets, this.P)
     this.eclairer(t, oeil)
   }
 
@@ -252,8 +296,19 @@ export class Duel implements Scene {
     }
   }
 
+  /** Une place de la partition, dans la ville, et l'inverse. */
+  private monde([a, h, b]: Place): THREE.Vector3 {
+    const { x, y, z } = this.P.ARENE
+    return new THREE.Vector3(x + a, y + h, z + b)
+  }
+
+  private dansLeToit({ x, y, z }: THREE.Vector3): Place {
+    const { ARENE } = this.P
+    return [x - ARENE.x, y - ARENE.y, z - ARENE.z]
+  }
+
   private lieu(ou: Lieu): THREE.Vector3 {
-    if (Array.isArray(ou)) return monde(ou as Place)
+    if (Array.isArray(ou)) return this.monde(ou as Place)
     const { qui, os, plus = [0, 0, 0] } = ou as Exclude<Lieu, Place>
     const corps = this.acteurs[qui].figurant.corps
     corps.place.updateMatrixWorld(true)
@@ -267,7 +322,7 @@ export class Duel implements Scene {
     face.setY(0).clampLength(0, 3.5).add(this.vise)
     this.loge.luire({ x: face.x, y: this.P.ARENE.y + 3, z: face.z, portee: 12, couleur: [1, 0.87, 0.72], force: 0.6 })
     for (const { en, portee, couleur, force } of this.P.LAMPES) {
-      const { x, y, z } = monde(en)
+      const { x, y, z } = this.monde(en)
       this.loge.luire({ x, y, z, portee, couleur, force })
     }
     const [de, a] = this.P.ALARME
@@ -283,11 +338,11 @@ export class Duel implements Scene {
     const fin = this.P.PLANS[rang + 1]?.de ?? this.P.FIN
     const u = borner((t - plan.de) / (fin - plan.de), 0, 1)
     const doux = u * u * (3 - 2 * u)
-    const ou = { lui: dansLeToit(this.acteurs.lui.position), elle: dansLeToit(this.acteurs.elle.position) }
+    const ou = { lui: this.dansLeToit(this.acteurs.lui.position), elle: this.dansLeToit(this.acteurs.elle.position) }
     const lire = (vise: Plan['vise']): Place => (typeof vise === 'function' ? vise(ou) : vise)
-    const depuis = monde(lire(plan.oeil))
-    if (plan.puis) depuis.lerp(monde(lire(plan.puis)), doux)
-    const vise = this.vise.copy(monde(lire(plan.vise)))
+    const depuis = this.monde(lire(plan.oeil))
+    if (plan.puis) depuis.lerp(this.monde(lire(plan.puis)), doux)
+    const vise = this.vise.copy(this.monde(lire(plan.vise)))
     // Un souffle de caméra à l'épaule, et les coups qui la secouent.
     this.secousse = Math.max(0, this.secousse - dt * 2.2)
     const choc = this.secousse ** 2 * 0.22
@@ -308,7 +363,7 @@ export class Duel implements Scene {
     this.eclair.force = image ? 1 : 0
     this.eclair.ombre = suivre(this.P.OMBRES, t)
     if (image) {
-      const ecran = monde(image.ou).project(oeil)
+      const ecran = this.monde(image.ou).project(oeil)
       this.eclair.x = 0.5 + ecran.x / 2
       this.eclair.y = 0.5 + ecran.y / 2
       this.eclair.dessin = Math.floor(((t - image.de) / (image.a - image.de)) * 3)
@@ -326,9 +381,7 @@ export class Duel implements Scene {
   }
 }
 
-const monde = ([a, h, b]: Place): THREE.Vector3 => new THREE.Vector3(DUEL.ARENE.x + a, DUEL.ARENE.y + h, DUEL.ARENE.z + b)
 const direction = ([a, h, b]: Place): THREE.Vector3 => new THREE.Vector3(a, h, b)
-const dansLeToit = ({ x, y, z }: THREE.Vector3): Place => [x - DUEL.ARENE.x, y - DUEL.ARENE.y, z - DUEL.ARENE.z]
 
 /** La valeur d'une suite d'instants à `t`, d'un pas égal de l'un à l'autre. */
 function suivre(points: readonly (readonly [number, number])[], t: number): number {
@@ -340,7 +393,7 @@ function suivre(points: readonly (readonly [number, number])[], t: number): numb
 }
 
 /** Met quelqu'un à sa place à cet instant, et dit vers où il est tourné. */
-function placer(chemin: Partition['CHEMINS'][Qui], t: number, ou: THREE.Vector3): number {
+function placer(arene: Partition['ARENE'], chemin: Partition['CHEMINS'][Qui], t: number, ou: THREE.Vector3): number {
   let [a, h, b, cap] = [chemin[0]!.a, chemin[0]!.h ?? 0, chemin[0]!.b ?? 0, chemin[0]!.cap ?? 0]
   let tDepuis = chemin[0]!.t
   for (const pas of chemin.slice(1)) {
@@ -360,7 +413,7 @@ function placer(chemin: Partition['CHEMINS'][Qui], t: number, ou: THREE.Vector3)
     }
     ;[a, h, b, cap, tDepuis] = [na, nh, nb, ncap, pas.t]
   }
-  ou.set(DUEL.ARENE.x + a, DUEL.ARENE.y + h, DUEL.ARENE.z + b)
+  ou.set(arene.x + a, arene.y + h, arene.z + b)
   return cap
 }
 

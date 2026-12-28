@@ -1481,6 +1481,12 @@ kbd {
   visibility: hidden;
 }
 
+/* Sauf la petite touche, quand la scène s'arrête pour elle. */
+.en-cinema #a-presser.urgent {
+  visibility: visible;
+  z-index: 41;
+}
+
 .en-cinema #toile {
   cursor: none;
 }
@@ -1610,18 +1616,8 @@ html::after {
   bottom: 0;
 }
 
-html.final::before,
-html.final::after {
-  height: 10vh;
-}
-
-html.final #boss {
-  visibility: hidden;
-}
-
-/* Il y a urgence : la touche en grand, un anneau qui se referme sur elle, et ce qu'il faut faire. */
-#a-presser > span,
-#a-presser > i {
+/* Il y a urgence : la même petite touche, et un anneau fin qui se referme sur elle. */
+#a-presser > span {
   display: none;
 }
 
@@ -1629,48 +1625,21 @@ html.final #boss {
   z-index: 4;
 }
 
-#a-presser.urgent > b {
-  width: 74px;
-  height: 74px;
-  font-size: 34px;
-  background: #ffd21f;
-  color: #14101f;
-  border: 4px solid #14101f;
-  box-shadow: 0 0 0 4px #fffdf5, 0 0 30px 8px rgb(255 190 30 / 0.7);
-}
-
 #a-presser.urgent > span {
   display: block;
   position: absolute;
-  width: 86px;
-  height: 86px;
-  border: 6px solid #ffd21f;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--papier);
   border-radius: 50%;
   translate: -50% -50%;
-  scale: calc(1 + var(--reste) * 1.7);
-}
-
-#a-presser.urgent > i {
-  display: block;
-  position: absolute;
-  top: 52px;
-  translate: -50% 0;
-  white-space: nowrap;
-  font: 400 26px 'Dela Gothic One', sans-serif;
-  color: #ffd21f;
-  -webkit-text-stroke: 6px #14101f;
-  paint-order: stroke fill;
+  scale: calc(1 + var(--reste) * 1.2);
 }
 
 #a-presser.attend > b {
-  background: #fffdf5;
-  box-shadow: 0 0 0 4px #ff5a36, 0 0 24px 6px rgb(255 90 54 / 0.6);
+  opacity: 0.55;
 }
 
 #a-presser.attend > span {
   display: none;
-}
-
-#a-presser.attend > i {
-  color: #ff5a36;
 }

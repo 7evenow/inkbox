@@ -7,9 +7,10 @@ import { Boss, type CoupDeBoss } from './boss'
 import { dansLaBande, type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
 import { Clone } from './clone'
 import { Encre, type Point2 } from './encre'
-import { Final, VIE_APRES_L_ECHEC } from './final'
 import { HAUTEUR, RESERVE, VOL, VoitureLancee } from './voiture-lancee'
 
+/** Ce que coûte le final manqué : il ne lui reste que ça de vie. */
+export const VIE_APRES_L_ECHEC = 9
 /**
  * Un combat de boss : lui, sa vie, ses phases, ses grosses attaques, et le toit d'où l'on ne sort pas.
  * Tout ce qui suit sert à n'importe quel boss. Ce qu'un boss fait, lui, est dans son dossier : un `script` par phase.
@@ -134,7 +135,7 @@ export class CombatDeBoss {
   /** Le rond où sa voiture tombe. */
   cercleDeLaVoiture: Danger | null = null
   /** La fin mise en scène, pendant qu'elle se joue. */
-  final: Final | null = null
+  final: { readonly rangs: readonly number[] } | null = null
   /** Ses doubles. */
   clones: Clone[] = []
   /** Où il en est de sa dernière barre : 0, plus des deux tiers ; 1 ; 2, moins d'un tiers. */
@@ -217,10 +218,11 @@ export class CombatDeBoss {
     this.voiture = this.cercleDeLaVoiture = null
     jeu.adversaires.menace.renoncer()
     this.encre?.lacher()
-    this.final = new Final(this, jeu, rangs)
+    this.final = { rangs }
+    // Elles quittent leur place : la scène les fait voler.
+    for (const rang of rangs) this.arracherUneVoiture(jeu, rang)
     this.boss.plancher = this.boss.pv
     jeu.signaler({ nom: 'boss final', quoi: 'commence' })
-    jeu.pouvoirs.jouerLeFinal(jeu)
     return true
   }
 
@@ -240,8 +242,7 @@ export class CombatDeBoss {
 
   /** Toutes celles qui sont en l'air. */
   get enLAir(): VoitureLancee[] {
-    const toutes = this.final ? this.final.voitures.filter((voiture) => !voiture.finie) : []
-    return this.voiture ? [this.voiture, ...toutes] : toutes
+    return this.voiture ? [this.voiture] : []
   }
 
   /** La voiture qu'il prendrait : la plus proche de lui, tant qu'il en reste plus que celles de la fin. -1 : aucune. */
@@ -273,7 +274,6 @@ export class CombatDeBoss {
 
   /** Il la lui renvoie, si elle est à portée de touche. */
   renvoyer(jeu: Jeu): boolean {
-    if (this.final) return this.final.presser(jeu)
     const { voiture, boss } = this
     if (!voiture?.aPresser || !boss.debout) return false
     this.dangers = this.dangers.filter((danger) => danger !== this.cercleDeLaVoiture)
@@ -418,7 +418,8 @@ export class CombatDeBoss {
     const { phases } = this.definition
     if (boss.pv <= boss.pvMax * phases[this.phase]!.jusqua + 1e-6) return this.finirLaPhase(jeu)
     jeu.adversaires.menace.reveiller(jeu)
-    if (this.final) return this.avancerLeFinal(jeu, dt)
+    // Le final est une scène : le combat attend qu'elle dise comment il finit.
+    if (this.final) return
     this.avancerLEncre(jeu, dt)
     this.avancerLaVoiture(jeu, dt)
     this.avancerLesDangers(jeu, dt)
@@ -442,19 +443,14 @@ export class CombatDeBoss {
     this.etaitOuvert = boss.ouvert
   }
 
-  private avancerLeFinal(jeu: Jeu, dt: number): void {
-    const { boss } = this
-    const final = this.final!
-    boss.montrer(final.temps === 'leve' ? 'Couronne' : final.temps === 'retour' ? 'Claque' : 'Harpon', final.temps === 'leve' ? Math.min(0.7, final.age / 1.3) : 0.25)
-    boss.viser(final.elle, 6, dt)
-    this.bras = null
-    if (!final.avancer(jeu, dt)) return
+  /** La scène du final jouée : réussie, sa barre est vide ; manquée, il ne lui reste presque rien, à elle, et ça se finit à la main. */
+  conclureLeFinal(jeu: Jeu, reussi: boolean): void {
+    if (!this.final) return
     this.final = null
-    boss.plancher = 0
+    this.boss.plancher = 0
     this.script = null
-    jeu.signaler({ nom: 'boss final', quoi: final.reussi ? 'réussi' : 'raté' })
-    if (final.reussi) boss.foudroyer(boss.pv, 2, 0, 0)
-    // Manquée : il ne lui reste presque rien, à elle. Le combat se finit à la main.
+    jeu.signaler({ nom: 'boss final', quoi: reussi ? 'réussi' : 'raté' })
+    if (reussi) this.boss.foudroyer(this.boss.pv, 2, 0, 0)
     else jeu.vie.perdre(Math.max(0, jeu.vie.points - VIE_APRES_L_ECHEC))
   }
 

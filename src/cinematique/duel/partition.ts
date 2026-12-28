@@ -268,7 +268,23 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = typeof import('./partition')
+export type Partition = typeof import('./partition') & {
+  /** Les moments où il faut appuyer pour que la scène continue. */
+  readonly PORTES?: readonly Porte[]
+  /** La suite d'un appui manqué : lequel, de 0 à 2. */
+  readonly MANQUE?: number
+}
+
+/**
+ * Un appui attendu : à l'approche de `t`, la scène se fige presque, `duree` secondes au plus. Pressé, elle reprend.
+ * Sinon, c'est `echec` qui se joue à la place de la suite. `ou` : là où la touche se montre.
+ */
+export interface Porte {
+  readonly t: number
+  readonly duree: number
+  readonly ou: Place
+  readonly echec: Partition
+}
 
 const lui = (t: number, nom: string, plus: Partial<Signal> = {}): Signal => ({ t, qui: 'lui', nom, ...plus })
 const elle = (t: number, nom: string, plus: Partial<Signal> = {}): Signal => ({ t, qui: 'elle', nom, ...plus })

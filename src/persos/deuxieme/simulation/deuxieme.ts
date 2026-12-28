@@ -16,9 +16,8 @@ import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
 import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
-import { renvoiDeVoiture, volDuFinal } from './combat/renvoi'
+import { renvoiDeVoiture } from './combat/renvoi'
 import { FRAPPE_APRES } from '../../../simulation/boss/encre'
-import { FENETRE } from '../../../simulation/boss/final'
 import { VOL } from '../../../simulation/boss/voiture-lancee'
 import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
@@ -71,7 +70,7 @@ export class Deuxieme extends Pouvoirs {
   /** Ce qui lui arrive quand un coup la touche. */
   readonly encaissement = new Encaissement()
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, renvoiDeVoiture, volDuFinal, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, renvoiDeVoiture, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -209,7 +208,6 @@ export class Deuxieme extends Pouvoirs {
   private repondreAuBoss(jeu: Jeu): boolean {
     const { boss, mouvement, vie } = jeu
     if (!boss || vie.aTerre !== null || mouvement === encaisser.nom || mouvement === finisher.nom || mouvement === renvoiDeVoiture.nom) return false
-    if (boss.final) return boss.renvoyer(jeu)
     if (boss.arracher(jeu)) return true
     if (!boss.renvoyer(jeu)) return false
     jeu.lancer(renvoiDeVoiture.nom)
@@ -221,10 +219,6 @@ export class Deuxieme extends Pouvoirs {
 
   override eclater(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, vers: { x: number; y: number; z: number }): void {
     jeu.signaler({ nom: 'saisie retournée éclate', x, y, z, vx: vers.x, vy: vers.y, vz: vers.z })
-  }
-
-  override jouerLeFinal(jeu: Jeu): void {
-    jeu.lancer(volDuFinal.nom)
   }
 
   override voirVenir(jeu: Jeu): void {
@@ -239,13 +233,11 @@ export class Deuxieme extends Pouvoirs {
   override aPresser(jeu: Jeu): AFaire | null {
     const { boss, corps } = jeu
     const boutons = { manette: 3, clavier: 'F' }
-    const final = boss?.final
-    if (final?.aPresser) return { ...final.voiture.ou, ...boutons, reste: 1 - final.age / FENETRE, cri: 'FRAPPE !' }
     const prise = boss?.encre?.prise
-    if (prise) return { x: corps.x, y: corps.y + 2.1, z: corps.z, ...boutons, reste: 1 - prise.depuis / FRAPPE_APRES, cri: 'ARRACHE-TOI !' }
+    if (prise) return { x: corps.x, y: corps.y + 2.1, z: corps.z, ...boutons, reste: 1 - prise.depuis / FRAPPE_APRES }
     const voiture = boss?.voiture
     // Levée, elle prévient ; en l'air, c'est le moment.
-    if (voiture && voiture.etat !== 'renvoyee') return { ...voiture.ou, ...boutons, reste: voiture.aPresser ? 1 - voiture.age / VOL : 1, cri: voiture.aPresser ? 'FRAPPE !' : 'ATTENTION' }
+    if (voiture && voiture.etat !== 'renvoyee') return { ...voiture.ou, ...boutons, reste: voiture.aPresser ? 1 - voiture.age / VOL : 1, attend: !voiture.aPresser }
     const ou = aPresser(jeu)
     return ou && { ...ou, manette: 3, clavier: 'F' }
   }
@@ -479,7 +471,7 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override eviteLesGrosses({ mouvement, depuisDebut }: Jeu): boolean {
-    return mouvement === renvoiDeVoiture.nom || mouvement === volDuFinal.nom || (mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable)
+    return mouvement === renvoiDeVoiture.nom || (mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable)
   }
 
   override pare(jeu: Jeu, dx: number, dz: number): boolean {

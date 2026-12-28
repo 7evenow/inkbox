@@ -14,6 +14,7 @@ import { Cercle } from './formes/cercle'
 import { Cocon } from './formes/cocon'
 import { Lame } from './formes/lame'
 import { Pieux } from './formes/pieux'
+import { Porteur } from './formes/porteur'
 import { Surgissement } from './formes/surgissement'
 import { type Cible, Tentacules } from './formes/tentacules'
 import { Manches } from './manches'
@@ -34,7 +35,7 @@ const DECOUVRE = 1.3
  * Son encre dans une cinématique : la lame, les tentacules, les éclaboussures, les pieux, comme en combat, mais commandés par le scénario.
  * Les signaux : `forme` (genre : normale, lame, tentacules), `tenue` (genre : noir, capuche, humain), `gicle`, `gouttes`, `mare` (`force` : son rayon,
  * `nombre` : combien de secondes elle reste), `territoire` (sa dernière forme ; la forme `mixte` : la lame au bras droit, un tentacule au gauche),
- * `cocon` (genre : monte, bat, eclate ; `nombre` : en combien de secondes il se ferme), `deja` (genre : déjà sorti, comme un combat l'a laissé ; `force` : la grosseur), `aspire` (`nombre` secondes), `surgit`, `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
+ * `porte` (genre : lequel des trois ; `ou` le milieu de la voiture, `vers` sa longueur, `force` sorti du sol, `nombre` enroulé), `cocon` (genre : monte, bat, eclate ; `nombre` : en combien de secondes il se ferme), `deja` (genre : déjà sorti, comme un combat l'a laissé ; `force` : la grosseur), `aspire` (`nombre` secondes), `surgit`, `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
  * sa traînée le suit), `cercle` (genre : trace, deborde ; `ou` son milieu, `force` son rayon : la pointe de sa lame le dessine), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
  */
 export class EffetsDeSceneDuPremier implements EffetsDeScene {
@@ -61,6 +62,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly crins: ReturnType<typeof criniere>
   private readonly cocon: Cocon
   private readonly cercle: Cercle
+  /** Les grands tentacules qui portent des voitures : voir le signal `porte`. */
+  private readonly porteurs: readonly Porteur[]
   private goutte = 0
   private readonly aspire: Aspire
   private readonly surgis: Surgissement[]
@@ -89,6 +92,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.crins = criniere(corps as Perso)
     this.cocon = new Cocon(loge)
     this.cercle = new Cercle(loge)
+    this.porteurs = [0, 1, 2].map(() => new Porteur(loge))
     this.aspire = new Aspire(loge)
     this.surgis = [0, 1, 2, 3, 4].map(() => new Surgissement(loge))
   }
@@ -113,6 +117,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   }
 
   signal(nom: string, { ou, vers = HAUT, force = 1, nombre, genre = '', son }: Signe): void {
+    if (nom === 'porte') return this.porteurs[Number(genre)]?.poser(ou!, vers, this.sol, force, nombre ?? 0, 1 / 60)
     if (son) this.bruits.reagir(son as unknown as Evenement)
     if (nom === 'forme') {
       if (genre !== this.voulue) this.bruits.reagir({ nom: 'forme', forme: genre, enFrappant: false } as unknown as Evenement)

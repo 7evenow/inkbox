@@ -25,7 +25,7 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
 const SIENNES = [...GESTES_DE_CHOC, ...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc', 'Final pied', 'Final poing', 'Final mains', 'Final propulsion', 'Final retombee'].flatMap((nom) => [nom, cote(nom, true)])
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -407,7 +407,7 @@ export class GestesDuDeuxieme extends Gestes {
     const avant = this.combat
     // Chaque coup finit armé de l'autre côté : sa garde aussi.
     // Elle jaillit ramassée, puis détone à bout portant.
-    const [nom, aGauche, place] = renvoi?.geste ? [renvoi.geste.nom, false, renvoi.geste.place] : renvoi ? (renvoi.age < BONDIT ? ['Bond de rue', false, renvoi.age / BONDIT] : ['Detonation', false, Math.min(1, 0.3 + 0.7 * ((renvoi.age - BONDIT) / RETOMBE))]) : vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
+    const [nom, aGauche, place] = renvoi ? (renvoi.age < BONDIT ? ['Bond de rue', false, renvoi.age / BONDIT] : ['Detonation', false, Math.min(1, 0.3 + 0.7 * ((renvoi.age - BONDIT) / RETOMBE))]) : vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
     const encore = esquive !== null && esquive.place < this.evite
     this.evite = esquive?.place ?? 1
     if (renvoi || vrille || coup || esquive || bond) {
