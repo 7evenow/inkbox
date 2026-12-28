@@ -7,6 +7,7 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 | `balade.ts` | le scénario : les répliques, les gestes, les places, les plans de caméra, les lampes |
 | `cinematique.ts` | joue le scénario : les deux acteurs, la caméra, les sous-titres, les pas |
 | `acteur.ts` | quelqu'un qui joue : son animation, un geste par-dessus, la tête qui se tourne |
+| `poches.ts` | les mains qui restent dans les poches du jean, debout et en marchant |
 | `appuis.ts` | les pieds qui tiennent au sol : un pied posé ne bouge plus, la jambe se plie pour le suivre |
 | `rendez-vous.ts` | celui qui attend, et quand on peut lui parler |
 | `habillage.ts` | les bandes noires, les sous-titres, le noir (leur style est à la fin de `interface/style.css`) |
@@ -18,7 +19,7 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 - **Pendant la scène, le jeu attend** (`Partie.jouerLaScene`) : le perso joué est caché, la rue continue de vivre (`Rue.animer`), et rien ne touche au jeu. Après, il reprend là où il était.
 - **Tout se lit dans le temps de la scène** : `placer(t)` dit où ils sont, sans rien retenir. `tests/cinematique.test.ts` vérifie que personne ne saute, que les répliques et les gestes ne se couvrent pas, et joue la scène en entier.
 - **Les pieds ne glissent pas** : la marche avance avec le chemin parcouru, à la vitesse écrite dans l'animation, et `appuis.ts` retient ce qui reste. On change de cap en marchant, jamais en pivotant sur place (Théo, 28 décembre : un demi-tour bras tendu, « c'est pas très naturel »).
-- **Le premier a les mains dans les poches de son jean** (sa demande du 28 décembre), pas devant le ventre.
+- **Le premier a les mains dans les poches de son jean** (sa demande du 28 décembre), pas devant le ventre. `poches.ts` tient ses poignets au bord des poches, hanches comprises, et rentre ses mains : une pose seule laissait le poing ressortir au fil du pas. Un geste ne sort que les mains qu'il prend (`main` dans `GESTES`).
 - **Assis**, ce sont les hanches qu'on pose sur le rebord, mesurées sur la pose (`REBORD`, `ASSIS_EN`).
 - **Les animations** : `sources-perso/cine/animations_cine.py`, avec le moteur de poses de `sources-perso/`. Les refaire : `cd sources-perso/cine && python3 construire_cine.py /tmp/cine`, puis `npm run alleger-gestes -- /tmp/cine/cine.glb src/cinematique/gestes.glb`.
 - Pas de voix ni de musique : seulement la pluie, la ville et leurs pas.

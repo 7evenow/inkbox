@@ -117,9 +117,9 @@ def parole():
     nuque = mains(plus(I, torse=[-9, 0, 0], tete=[-8, 0, 0], epaule=[-4, 18], poing=.2), g=(.14, -.13, 1.47), d=(-.14, -.13, 1.47))
     ajout("Cine nuque", 3.8, [(0, I), (.18, mains(I, g=(.28, .1, 1.1), d=(-.28, .1, 1.1))), (.34, nuque), (.52, plus(nuque, tete=[4, 8, 0], torse=[0, 4, 0])), (.72, plus(nuque, tete=[0, -6, 0], torse=[0, -3, 0])), (.86, mains(I, g=(.28, .1, 1.1), d=(-.28, .1, 1.1))), (1, I)])
 
-    # Deux doigts à la tempe, qui s'envolent : « salut ».
-    tempe = mains(plus(I, tete=[4, 8, 0], torse=[0, 0, -6], poingD=.55), d=(-.2, .14, 1.45))
-    envol = mains(plus(I, tete=[-6, 4, 0], torse=[-2, 0, -2], poingD=.1), d=(-.38, .26, 1.46))
+    # Deux doigts à la tempe, qui s'envolent : « salut ». De la main gauche : la droite passerait devant son visage, la caméra étant de ce côté.
+    tempe = mains(plus(I, tete=[4, -8, 0], torse=[0, 0, 6], poingG=.55), g=(.2, .14, 1.45))
+    envol = mains(plus(I, tete=[-6, -4, 0], torse=[-2, 0, 2], poingG=.1), g=(.38, .26, 1.46))
     ajout("Cine salut", 1.6, [(0, I), (.28, tempe), (.42, tempe), (.56, envol), (.68, envol), (1, I)])
 
     # Elle rit : les épaules sautent, la tête part en arrière.

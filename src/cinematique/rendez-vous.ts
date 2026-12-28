@@ -23,7 +23,7 @@ export class RendezVous {
   proche = false
 
   constructor(loge: Loge, role: Role, gestes: Mouvements) {
-    this.acteur = new Acteur(loge, role, gestes, ANIMATIONS)
+    this.acteur = new Acteur(loge, role, gestes, ANIMATIONS, true)
     this.acteur.figurant.corps.place.position.set(RENDEZ.x, RENDEZ.y, RENDEZ.z)
     this.acteur.figurant.corps.place.rotation.y = RENDEZ.cap
     this.acteur.visible = false

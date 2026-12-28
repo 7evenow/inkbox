@@ -109,6 +109,31 @@ describe('en jeu', () => {
     expect([...glisse].filter(([, metres]) => metres > 0.12)).toEqual([])
   }, 90_000)
 
+  it('debout ou en marchant, ses mains restent au bord des poches de son jean, sauf pendant ses gestes', () => {
+    const { partie } = page
+    venir()
+    page.jouer(1)
+    presser('KeyF')
+    const dehors: string[] = []
+    const vues = new Set<string>()
+    while (partie.scene) {
+      page.jouer(1 / 30)
+      const scene = partie.scene as unknown as { temps: number; tourne: boolean; acteurs: Record<'lui', { figurant: { corps: { os(nom: string): THREE.Object3D } } }> } | null
+      if (!scene?.tourne || scene.temps >= LE_TOIT) continue
+      const t = scene.temps
+      const { corps } = scene.acteurs.lui.figurant
+      for (const main of ['G', 'D'] as const) {
+        if (GESTES.some((g) => g.qui === 'lui' && (g.main ?? main) === main && t > g.a - 0.05 && t < g.a + g.duree + 0.05)) continue
+        const poignet = corps.os(`main${main}`)
+        const loin = poignet.getWorldPosition(new THREE.Vector3()).distanceTo(corps.os('bassin').getWorldPosition(new THREE.Vector3()))
+        vues.add(main)
+        if (poignet.scale.x > 0.05 || loin > 0.27) dehors.push(`${main} à ${t.toFixed(2)} s : ${loin.toFixed(2)} m`)
+      }
+    }
+    expect([...vues]).toEqual(['G', 'D'])
+    expect(dehors).toEqual([])
+  }, 90_000)
+
   it('la touche du menu la passe, et elle ne laisse rien dans l’image', () => {
     const { partie } = page
     const objets = () => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)

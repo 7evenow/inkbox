@@ -46,7 +46,7 @@ export class Cinematique {
     private readonly bruits: Bruits,
   ) {
     bruits.mouille = true
-    this.acteurs = { lui: new Acteur(loge, distribution.lui, gestes, ANIMATIONS), elle: new Acteur(loge, distribution.elle, gestes, ANIMATIONS) }
+    this.acteurs = { lui: new Acteur(loge, distribution.lui, gestes, ANIMATIONS, true), elle: new Acteur(loge, distribution.elle, gestes, ANIMATIONS) }
     for (const qui of QUI) this.acteurs[qui].visible = false
   }
 
@@ -161,7 +161,7 @@ export class Cinematique {
     if (!geste || !this.acteurs[qui].a(geste.nom)) return null
     const depuis = t - geste.a
     const part = Math.min(1, depuis / PREND, (geste.duree - depuis) / REND)
-    return { nom: geste.nom, place: depuis / geste.duree, part: part * part * (3 - 2 * part), buste: geste.buste === true && etat.posture !== 'assis' }
+    return { nom: geste.nom, place: depuis / geste.duree, part: part * part * (3 - 2 * part), buste: geste.buste === true && etat.posture !== 'assis', main: geste.main }
   }
 
   private poser(qui: Qui, etat: Etat): void {

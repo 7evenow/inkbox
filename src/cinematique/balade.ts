@@ -39,24 +39,24 @@ export const REPLIQUES: readonly Replique[] = [
   { a: 76.2, duree: 2.6, qui: 'elle', texte: 'Je serai en retard.' },
 ]
 
-/** Les gestes de la parole : quand, qui, lequel, et combien de temps. `buste` : le torse suit aussi. */
-export const GESTES: readonly { a: number; qui: Qui; nom: string; duree: number; buste?: boolean }[] = [
+/** Les gestes de la parole : quand, qui, lequel, et combien de temps. `buste` : le torse suit aussi. `main` : la seule qu'il prend, l'autre reste où elle est. */
+export const GESTES: readonly { a: number; qui: Qui; nom: string; duree: number; buste?: boolean; main?: 'G' | 'D' }[] = [
   { a: 7.5, qui: 'elle', nom: 'Cine salut', duree: 1.6 },
   { a: 9.2, qui: 'elle', nom: 'Cine hausse', duree: 1.9, buste: true },
   { a: 14.6, qui: 'elle', nom: 'Cine insiste', duree: 2.2 },
-  { a: 17.6, qui: 'lui', nom: 'Cine explique', duree: 2.6 },
+  { a: 17.6, qui: 'lui', nom: 'Cine explique', duree: 2.6, main: 'D' },
   { a: 20.3, qui: 'lui', nom: 'Cine insiste', duree: 1.8 },
   { a: 24.7, qui: 'lui', nom: 'Cine hausse', duree: 1.9 },
   { a: 28.1, qui: 'elle', nom: 'Cine insiste', duree: 2.3 },
   { a: 31.4, qui: 'lui', nom: 'Cine hausse', duree: 1.9 },
   { a: 35, qui: 'elle', nom: 'Cine explique', duree: 2.6 },
   { a: 37.9, qui: 'elle', nom: 'Cine nuque', duree: 3.8, buste: true },
-  { a: 41.6, qui: 'lui', nom: 'Cine pointe', duree: 2.6 },
-  { a: 53.6, qui: 'lui', nom: 'Cine explique', duree: 2.8 },
+  { a: 41.6, qui: 'lui', nom: 'Cine pointe', duree: 2.6, main: 'D' },
+  { a: 53.6, qui: 'lui', nom: 'Cine explique', duree: 2.8, main: 'D' },
   { a: 59.4, qui: 'elle', nom: 'Cine moi', duree: 2.1 },
   { a: 63.8, qui: 'lui', nom: 'Cine hausse', duree: 2 },
   { a: 70, qui: 'elle', nom: 'Cine rit', duree: 1.9, buste: true },
-  { a: 72.7, qui: 'lui', nom: 'Cine explique', duree: 2 },
+  { a: 72.7, qui: 'lui', nom: 'Cine explique', duree: 2, main: 'D' },
   { a: 77.6, qui: 'elle', nom: 'Cine rit', duree: 1.8, buste: true },
 ]
 

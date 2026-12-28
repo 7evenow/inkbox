@@ -5,6 +5,7 @@ import type { Loge } from '../affichage/loge'
 import type { Moule, Mouvements } from '../affichage/moule'
 import { angleCourt, borner, lisser } from '../commun/maths'
 import { Appuis } from './appuis'
+import { type Main, Poches } from './poches'
 
 /** Un perso comme une scène le reçoit : son modèle, et de quoi en faire quelqu'un qui joue. */
 export interface Role {
@@ -36,6 +37,8 @@ export interface Geste {
   part: number
   /** Il prend aussi le buste. */
   buste: boolean
+  /** La seule main qu'il prend ; sans rien, les deux. */
+  main?: Main
 }
 
 /** Quelqu'un qui joue : on lui dit où il est, ce qu'il fait et ce qu'il regarde, image par image. */
@@ -47,15 +50,17 @@ export class Acteur {
   private readonly cacher: (visible: boolean) => void
   private meches: Calque | null = null
   private readonly appuis: Appuis
+  private readonly poches: Poches | null
   private lacet = 0
   private hauteur = 0
   private attention = 0
 
-  constructor(loge: Loge, role: Role, gestes: Mouvements, noms: readonly string[]) {
+  constructor(loge: Loge, role: Role, gestes: Mouvements, noms: readonly string[], mainsDansLesPoches = false) {
     this.moule = role.moule.avecMouvements(gestes)
     this.figurant = role.figurant(this.moule)
     this.cacher = loge.habiter(this.figurant.corps)
     this.appuis = new Appuis(this.figurant.corps)
+    this.poches = mainsDansLesPoches ? new Poches(this.figurant.corps) : null
     const connus = noms.filter((nom) => this.moule.animations.has(nom))
     this.animations = new Animations(this.figurant.corps, connus, {})
     if (this.moule.animations.has('Repos') && this.figurant.corps.a('meche1')) this.meches = new Calque(this.figurant.corps, 'Repos', (os) => SOUPLE.test(os))
@@ -107,8 +112,10 @@ export class Acteur {
     corps.place.updateMatrixWorld(true)
     if (sol !== null) {
       this.appuis.tenir(sol, dt)
+      // Debout, ses mains restent dans ses poches, sauf celle qu'un geste en sort.
+      for (const main of MAINS) this.poches?.tenir(main, geste && (geste.main ?? main) === main ? 1 - geste.part : 1)
       corps.place.updateMatrixWorld(true)
-    }
+    } else for (const main of MAINS) this.poches?.tenir(main, 0)
     if (fondu === 0) this.figurant.oublier?.()
     this.figurant.apres?.(dt)
     corps.place.updateMatrixWorld(true)
@@ -152,6 +159,7 @@ export class Acteur {
   }
 }
 
+const MAINS: readonly Main[] = ['G', 'D']
 const HAUT = new THREE.Vector3(0, 1, 0)
 const DROITE = new THREE.Vector3()
 const TETE_ICI = new THREE.Vector3()
