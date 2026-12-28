@@ -79,7 +79,7 @@ class Alerte {
   }
 }
 
-/** L'indicateur d'esquive, au-dessus de la tête : de ceux qui vont frapper, et du perso visé. Le même pour tous. */
+/** L'indicateur d'esquive, au-dessus de la tête du perso visé. Le même pour tous les persos, et rien sur ceux qui frappent. */
 export class Alertes {
   /** Deux frappent au plus, et le précédent finit de s'éteindre. */
   private readonly toutes: readonly Alerte[]

@@ -22,7 +22,14 @@ export interface DefinitionDeBoss {
   readonly nom: string
   readonly vie: number
   /** Là où l'on se bat : d'un bord à l'autre, la hauteur du sol, et jusqu'où l'on peut monter au-dessus. En mètres. */
-  readonly arene: { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly y: number; readonly haut: number }
+  readonly arene: {
+    readonly x: readonly [number, number]
+    readonly z: readonly [number, number]
+    readonly y: number
+    readonly haut: number
+    /** Là où l'on peut se poser d'un bond : le toit des voitures. */
+    readonly perchoirs?: readonly { readonly x: number; readonly y: number; readonly z: number }[]
+  }
   /** Là où ils commencent. `cap` en degrés. */
   readonly heros: Place
   readonly boss: Place

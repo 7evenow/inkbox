@@ -2,7 +2,8 @@ import { borner } from '../../../commun/maths'
 import type { CombatDeBoss, DefinitionDeBoss, Script } from '../../../simulation/boss/combat'
 import { estFinie, front } from '../../../simulation/boss/dangers'
 import type { Jeu } from '../../../simulation/jeu'
-import { TOIT } from '../../../ville/grand-quartier/toit-du-parking'
+import { MODELES } from '../../../simulation/rue/modeles'
+import { CAMIONNETTE, GAREES, TOIT } from '../../../ville/grand-quartier/toit-du-parking'
 
 /**
  * Lui, en boss, sur le toit du parking : « le traître ».
@@ -208,11 +209,17 @@ function* lame(combat: CombatDeBoss, jeu: Jeu): Script {
   }
 }
 
+/** Le milieu du toit de chaque voiture garée là-haut. */
+const PERCHOIRS = [CAMIONNETTE, ...GAREES].map(({ modele, a, b, cap }) => {
+  const { toit, recul } = MODELES[modele]
+  return { x: TOIT.x + a, y: TOIT.y + toit, z: TOIT.z + b + (cap === 0 ? -recul : recul) }
+})
+
 /** Le toit du parking, entre les deux rangées de voitures : on peut y grimper, mais pas en sortir. */
 export const TRAITRE: DefinitionDeBoss = {
   nom: 'Le traître',
   vie: 240,
-  arene: { x: [TOIT.x - 18, TOIT.x + 17], z: [TOIT.z - 16.5, TOIT.z + 20], y: TOIT.y, haut: 9 },
+  arene: { x: [TOIT.x - 20.3, TOIT.x + 17], z: [TOIT.z - 16.5, TOIT.z + 20], y: TOIT.y, haut: 9, perchoirs: PERCHOIRS },
   heros: { x: TOIT.x + 3, y: TOIT.y, z: TOIT.z, cap: -90 },
   boss: { x: TOIT.x - 5, y: TOIT.y, z: TOIT.z, cap: 90 },
   seuils: [2 / 3, 1 / 3],

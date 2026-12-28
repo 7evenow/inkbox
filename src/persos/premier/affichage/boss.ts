@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { Alertes } from '../../../affichage/alertes'
 import type { ImagesDeBoss } from '../../../affichage/boss/images'
 import type { Moule } from '../../../affichage/moule'
 import type { OutilsDeScene } from '../../../affichage/scene-effets'
@@ -40,7 +39,6 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private readonly effets: EffetsDeSceneDuPremier
   private readonly croissants: Croissant[]
   private readonly rangees: Geyser[]
-  private readonly alertes: Alertes
   private suivies: Suivie[] = []
   private geste = ''
   private phase = 0
@@ -58,7 +56,6 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.effets.enForme('lame')
     this.croissants = [0, 1, 2].map(() => new Croissant(loge))
     this.rangees = Array.from({ length: 12 }, () => new Geyser(loge))
-    this.alertes = new Alertes(loge)
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
   }
@@ -78,7 +75,6 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     const charge = anim.startsWith('Charge') ? place : 0
     this.effets.gorger(charge, anim.startsWith('Charge') ? 0.7 * place : anim === 'Lame croissant' || anim === 'Lame geyser' ? 0.7 * borner(1 - 2 * place, 0, 1) : 0)
     if (this.acteur.visible) this.effets.avancer({ anim, place, bras: null, cible: null, sol: arene.y, oeil, dt })
-    this.alertes.avancer([lui], () => this.acteur.figurant.corps.os('tete'), dt)
   }
 
   fermer(): void {

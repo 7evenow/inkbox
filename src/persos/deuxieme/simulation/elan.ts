@@ -49,6 +49,8 @@ const PAR_AILLEURS = [[0, 3, 0.5], [2.6, 0.8, 1], [-2.6, 0.8, 1], [0, 6, 0], [4.
 /** Tout près du bord, un choc veut dire qu'elle y est. En secondes. */
 const Y_EST = 0.1
 const PRISES = { barre, poteau }
+/** Arrivée sur un toit de voiture, il lui reste au plus cet élan, en m/s. */
+const SUR_PLACE = 1.5
 /** Tout près du bord, c'est lui qu'elle trouverait sur sa route. */
 const JUSQU_AU_BORD = 0.8
 
@@ -129,7 +131,7 @@ export const versUnBord: Mouvement = {
 
     if (relance === null) {
       const { bord } = elan
-      if (bord.genre !== 'bord' && PRISES[bord.genre].peutCommencer(jeu)) return arrivee(jeu, bord, elan.pret ? 'rebond' : bord.genre)
+      if ((bord.genre === 'barre' || bord.genre === 'poteau') && PRISES[bord.genre].peutCommencer(jeu)) return arrivee(jeu, bord, elan.pret ? 'rebond' : bord.genre)
       if (elan.reste <= 0 || (choc !== null && elan.reste < Y_EST)) return seposer(jeu, elan, choc)
       if (choc !== null && elan.reste < duree * 0.35) return seRecevoir(jeu, choc)
     }
@@ -272,6 +274,15 @@ function arrivee({ pouvoirs }: Jeu, bord: Bord, suite: string): string {
 /** Elle pose le pied sur le bord, et continue sur son élan. `choc` : elle touche déjà le sol. */
 function seposer(jeu: Jeu, { bord, pret }: Elan, choc: number | null): string {
   const { corps, ordres } = jeu
+  // Sur le toit d'une voiture, elle s'arrête.
+  if (bord.genre === 'dessus') {
+    arrivee(jeu, bord, '')
+    corps.filer(corps.direction, Math.min(corps.vitesse, SUR_PLACE))
+    if (choc !== null) return seRecevoir(jeu, choc)
+    corps.quitterLeSol()
+    corps.vy = Math.min(corps.vy, 0)
+    return 'chute'
+  }
   if (pret) return arrivee(jeu, bord, 'rebond')
   arrivee(jeu, bord, '')
   if (bord.genre !== 'bord') return 'chute'

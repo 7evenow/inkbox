@@ -19,8 +19,8 @@ const [MEME_BAS, LA_HAUT, D_ABORD] = [0.25, 10, 4]
 const [PLANE, ELLE_AUSSI] = [0.55, 3.6]
 /** Rattrapé pendant qu'il montait, il monte encore de ce qu'il aurait fait en ce temps-là, en secondes. Trop bas, elle l'emmène au moins à cette hauteur, en mètres. */
 const [MONTE_ENCORE, ASSEZ_HAUT] = [0.12, 1.3]
-/** Face à un boss : jusqu'où R1 la jette sur lui, en mètres, et à partir de quel écart du regard une voiture passe avant, en radians. */
-const [PORTEE_DEVANT_UN_BOSS, REGARDE_AILLEURS] = [32, 0.45]
+/** Face à un boss : jusqu'où R1 la jette sur lui, en mètres, et de combien il passe avant une voiture à regard égal, en radians. */
+const [PORTEE_DEVANT_UN_BOSS, LUI_D_ABORD] = [32, 0.08]
 /** Un radian d'écart compte autant que ces mètres-là. */
 const DE_TRAVERS = 9
 /** Elle s'arrête à cette distance de lui, le poing armé. En mètres. */
@@ -65,15 +65,18 @@ export function chercherQuelquUn(jeu: Jeu): Mannequin | null {
   return choix
 }
 
-/** Face à un boss, R1 ne vise que lui, où qu'on regarde. Sauf si l'on regarde une voiture, et pas lui. */
+/** Face à un boss, R1 suit le regard : lui si on le regarde, une voiture si on la regarde de plus près, rien sinon. */
 function leBoss(jeu: Jeu): Mannequin | null {
   const { corps, ordres } = jeu
   const lui = jeu.boss!.boss
   const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
   const loin = Math.hypot(ex, ez)
   if (lui.hors || loin < TROP_PRES || loin > PORTEE_DEVANT_UN_BOSS || ey > LA_HAUT || !libre(jeu, lui)) return null
-  const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - (ordres.regard ?? corps.cap)))
-  return angle > REGARDE_AILLEURS && chercherUnBord(jeu) !== null ? null : lui
+  const regard = ordres.regard ?? corps.cap
+  const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - regard))
+  if (angle > VERS_LUI) return null
+  const voiture = chercherUnBord(jeu)
+  return voiture && Math.abs(angleCourt(Math.atan2(voiture.x - corps.x, voiture.z - corps.z) - regard)) < angle - LUI_D_ABORD ? null : lui
 }
 
 /** R1 vers quelqu'un : une seule main explose dans son dos, et la jette contre lui, ramassée, l'autre poing déjà armé. S'il vole, elle le rattrape en l'air. */

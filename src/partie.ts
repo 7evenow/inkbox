@@ -285,9 +285,7 @@ export class Partie {
       return
     }
     const lui = this.vue.mannequins[adversaires.mannequins.indexOf(combat.boss)]
-    // Il se gorge d'une grosse attaque : son indicateur le dit, et jaunit avec celui qu'elle vise.
-    const charge = combat.dangers.some((danger) => danger.age < danger.annonce)
-    if (lui) this.images?.avancer(combat, charge ? { ...lui, alerte: 'imparable', presse: this.vue.alerte.presse } : lui, this.camera.oeil, dtJeu)
+    if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu)
     this.indicateurs.avancer(combat.dangers, dtJeu)
   }
 

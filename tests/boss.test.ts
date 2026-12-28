@@ -84,6 +84,35 @@ describe('un combat de boss', () => {
     }
   })
 
+  it('R1 suit le regard : sur une voiture qu’on regarde, sur lui quand on le regarde, et nulle part sinon', () => {
+    const vers = (robot: Robot, { x, z }: { x: number; z: number }) => Math.atan2(x - robot.corps.x, z - robot.corps.z)
+    const lancer = (cible: (robot: Robot) => number) => {
+      const robot = defier()
+      jouer(robot, 0.5, () => {})
+      robot.jeu.regarder(cible(robot), -0.1)
+      robot.jeu.presser('propulsion')
+      robot.pas()
+      return robot
+    }
+
+    // Toutes les voitures, une par une : on la regarde, et elle finit sur son toit.
+    const manquees: string[] = []
+    for (const voiture of TRAITRE.arene.perchoirs!) {
+      const robot = lancer((r) => vers(r, voiture))
+      if (robot.jeu.mouvement !== 'vers un bord') continue
+      jouer(robot, 2.5, () => {}, () => robot.jeu.mouvement !== 'vers un bord' && robot.corps.auSol)
+      const loin = Math.hypot(robot.corps.x - voiture.x, robot.corps.z - voiture.z)
+      if (loin > 2.6 || robot.corps.y < TRAITRE.arene.y + 0.8) manquees.push(`${voiture.x.toFixed(1)} ${voiture.z.toFixed(1)} : à ${loin.toFixed(1)} m, ${(robot.corps.y - TRAITRE.arene.y).toFixed(1)} m de haut`)
+    }
+    expect(manquees).toEqual([])
+    const surVoiture = TRAITRE.arene.perchoirs!.filter((voiture) => lancer((r) => vers(r, voiture)).jeu.mouvement === 'vers un bord')
+    expect(surVoiture.length).toBeGreaterThan(TRAITRE.arene.perchoirs!.length * 0.6)
+
+    expect(lancer((r) => vers(r, combat(r).boss)).jeu.mouvement).toBe('bond')
+    // Vers l'est, là où il n'y a ni lui ni voiture : la cage d'escalier.
+    expect(['bond', 'vers un bord']).not.toContain(lancer(() => Math.PI / 2).jeu.mouvement)
+  })
+
   it('sans bouger, on finit à terre, et le combat reprend avec toute sa vie à lui', () => {
     const robot = defier()
     combat(robot).boss.pv = 200
