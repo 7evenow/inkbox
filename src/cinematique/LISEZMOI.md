@@ -26,7 +26,7 @@ Demandes de Théo (28 décembre) : ses bras et ses tentacules sont ceux qui exis
 
 ## Le final du boss (`final/`)
 
-Une cinématique où l'on appuie : même moteur que les autres. `PORTES` dit quand la scène ralentit et attend la touche, et quelle partition se joue si on la manque (`manquee`). `voitures.ts` donne la route de chaque voiture et commande les tentacules qui les portent (signal `porte`). Gestes : `sources-perso/duel/animations_final.py`, puis `construire_final.py` et `npm run alleger-gestes`.
+Une cinématique où l'on appuie : même moteur que les autres. `PORTES` dit quand la scène ralentit et attend la touche, et quelle partition se joue si on la manque (`manquee`). `voitures.ts` donne la route de chaque voiture, les deux moitiés de celle qu'il tranche, et commande les tentacules (signal `porte`). `camera.ts` filme tout d'une seule prise : des clés accrochées à elle, à lui ou à une voiture (la partition n'a pas de plans, `Supplement.filmer` passe devant). Une nouvelle clé se vérifie de face à face : la caméra ne doit traverser ni voiture ni corps entre deux clés. Dans `CHEMINS`, `lisse`, `tangage` et `roulis` la font voler et basculer. Gestes : `sources-perso/duel/animations_final.py`, puis `construire_final.py` et `npm run alleger-gestes`.
 
 ## Ce qu'il faut savoir
 
