@@ -129,6 +129,8 @@ export class Vue {
   fait = 0
   /** Les mannequins, et celui qui le menace. */
   mannequins: readonly VueDeMannequin[] = []
+  /** Ce qui arrive sur le perso, et si c'est le moment d'esquiver : son indicateur au-dessus de sa tête. */
+  alerte: { alerte: GenreDAlerte | null; presse: boolean } = { alerte: null, presse: false }
   menace: VueDeMenace | null = null
   /** La barre vers laquelle il vole. */
   barreVisee: PriseDeBarre | null = null
@@ -195,10 +197,19 @@ export class Vue {
     this.murProche = this.chercherUnMur(jeu)
   }
 
-  private suivreLesMannequins({ intouchable, pouvoirs, adversaires: { mannequins, menace } }: Jeu, part: number): void {
+  private suivreLesMannequins(jeu: Jeu, part: number): void {
+    const { intouchable, pouvoirs, adversaires: { mannequins, menace } } = jeu
     this.mannequins = mannequins.map((mannequin, n) => this.placerUnMannequin(mannequin, this.avantMannequins[n] ?? mannequin, pouvoirs.parfaite, part))
     const quelquUn = menace.reste < Infinity && !intouchable && !menace.attaquant!.perdu ? this.mannequins[mannequins.indexOf(menace.attaquant!)]! : null
     this.menace = quelquUn && { x: quelquUn.x, y: quelquUn.y, z: quelquUn.z, reste: menace.reste }
+    this.alerte = this.alerter(jeu, quelquUn)
+  }
+
+  /** Le coup ou la grosse attaque qui l'atteindra le plus tôt. Une grosse attaque ne se pare pas : rouge, puis le jaune du moment. */
+  private alerter({ intouchable, pouvoirs, corps, boss }: Jeu, quelquUn: VueDeMannequin | null): Vue['alerte'] {
+    const grosse = intouchable ? null : (boss?.menaceSur(corps.x, corps.z) ?? null)
+    if (grosse && grosse.temps < (this.menace?.reste ?? Infinity)) return { alerte: 'imparable', presse: grosse.temps <= pouvoirs.parfaiteDeLoin }
+    return quelquUn ? { alerte: quelquUn.alerte, presse: quelquUn.presse } : { alerte: null, presse: false }
   }
 
   private placerUnMannequin(mannequin: Mannequin, avant: Avant, parfaite: number, part: number): VueDeMannequin {

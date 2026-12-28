@@ -14,6 +14,8 @@ import { TOIT } from '../../../ville/grand-quartier/toit-du-parking'
 const [PRES, LOIN] = [4.6, 10]
 /** Entre deux attaques, il souffle entre ces deux temps, en secondes. */
 const SOUFFLE = [0.55, 1.1] as const
+/** La direction d'une grosse attaque se fige ce temps-là après son annonce, en secondes : la ligne au sol ne ment pas. */
+const FIGE_APRES = 0.3
 /** Sa course, sa marche, et son pas de côté quand il lui tourne autour, en m/s. */
 const [COURT, MARCHE, TOURNE] = [6.2, 2.4, 1.7]
 /** Il reste à cette distance en lui tournant autour. */
@@ -121,7 +123,7 @@ function* vague(combat: CombatDeBoss, jeu: Jeu): Script {
   boss.vx = boss.vz = 0
   for (let n = 0; n < combien; n++) {
     const annonce = n === 0 ? 1.15 : 0.75
-    const danger = combat.annoncer(jeu, { genre: 'vague', large: 2, haut: 1.9, degats: 16, force: 1.3, annonce, fige: 0.34, vite: 24 }, 60)
+    const danger = combat.annoncer(jeu, { genre: 'vague', large: 2, haut: 1.9, degats: 16, force: 1.3, annonce, fige: annonce - FIGE_APRES, vite: 24 }, 60)
     const suivre = () => {
       boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 12, 1 / 60)
       danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
@@ -138,9 +140,11 @@ function* vague(combat: CombatDeBoss, jeu: Jeu): Script {
 function* pieux(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const dangers = [-0.38, 0, 0.38].map((ecart) => combat.annoncer(jeu, { genre: 'pieux', large: 1.3, haut: 2.3, degats: 18, force: 1.2, annonce: 1.25, fige: 0.4, vite: 21, ecart }, 60))
+  const dangers = [-0.38, 0, 0.38].map((ecart) => combat.annoncer(jeu, { genre: 'pieux', large: 1.3, haut: 2.3, degats: 18, force: 1.2, annonce: 1.25, fige: 1.25 - FIGE_APRES, vite: 21, ecart }, 60))
   const suivre = (dt: number) => {
-    boss.viser(jeu.corps, 8, dt)
+    // Ses yeux suivent la rangée du milieu : figée, il ne se retourne plus.
+    const milieu = dangers[1]!
+    boss.viser({ x: boss.x + milieu.dx, z: boss.z + milieu.dz }, 8, dt)
     for (const danger of dangers) danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
   }
   suivre(1 / 60)
@@ -153,7 +157,7 @@ function* pieux(combat: CombatDeBoss, jeu: Jeu): Script {
 function* ruee(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const danger = combat.annoncer(jeu, { genre: 'ruee', large: 2.2, haut: 2, degats: 22, force: 1.7, annonce: 1.05, fige: 0.38, vite: 32 }, 1)
+  const danger = combat.annoncer(jeu, { genre: 'ruee', large: 2.2, haut: 2, degats: 22, force: 1.7, annonce: 1.05, fige: 1.05 - FIGE_APRES, vite: 32 }, 1)
   const suivre = (dt: number) => {
     boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 14, dt)
     // Jusqu'au premier obstacle, et pas plus loin que le bord.

@@ -14,7 +14,7 @@ import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
-import { GRANDE_VRILLE, grandeEsquive } from './combat/grande-esquive'
+import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
@@ -391,6 +391,10 @@ export class Deuxieme extends Pouvoirs {
 
   override get parfaite(): number {
     return this.reglages.combat.parfaite
+  }
+
+  override get parfaiteDeLoin(): number {
+    return PARFAITE
   }
 
   /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. Et au début de sa grande vrille. */

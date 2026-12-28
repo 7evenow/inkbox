@@ -120,6 +120,11 @@ export class Pouvoirs {
     return 0
   }
 
+  /** De même face à la grosse attaque d'un boss : le temps avant qu'elle l'atteigne. */
+  get parfaiteDeLoin(): number {
+    return 0
+  }
+
   /** Il sait se battre : la rue peut avoir besoin de lui. */
   get seBat(): boolean {
     return false

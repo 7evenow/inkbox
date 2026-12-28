@@ -1,4 +1,5 @@
 import type { ImagesDeBoss } from './affichage/boss/images'
+import { Alertes } from './affichage/alertes'
 import { Indicateurs } from './affichage/boss/indicateurs'
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
@@ -62,6 +63,8 @@ export class Partie {
   private readonly annonce: Annonce
   private readonly barreDeBoss: BarreDeBoss
   private readonly indicateurs: Indicateurs
+  /** L'indicateur d'esquive au-dessus du perso joué. */
+  private readonly sonAlerte: Alertes
   /** Le boss qui attend après la scène du toit, et comment se mettre dans la peau de celui qui l'affronte. Null tant qu'on ne les a pas reçus. */
   private adversaire: { boss: NonNullable<FicheDePerso['boss']>; moule: Moule; incarnerLeHeros: () => Promise<void> } | null = null
   /** Le boss à l'image, pendant son combat. */
@@ -108,6 +111,7 @@ export class Partie {
     this.annonce = new Annonce(page)
     this.barreDeBoss = new BarreDeBoss(page)
     this.indicateurs = new Indicateurs(this.rendu.ouvrir())
+    this.sonAlerte = new Alertes(this.rendu.ouvrir())
     this.repere = new Repere(page)
     this.aPresser = new ToucheAFaire(page)
     this.carte = this.jeu.rue && new Carte(page, this.jeu.rue)
@@ -229,6 +233,7 @@ export class Partie {
         camera.poser(vue, reglages)
         mesures.oublier()
         mannequins.effacer()
+        this.sonAlerte.effacer()
       }
       presence.reagir(evenement)
       if (deLaBase(evenement)) {
@@ -243,6 +248,7 @@ export class Partie {
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.montrerLeBoss(dt, dtJeu)
+    this.sonAlerte.avancer([vue.alerte], () => presence.parties.corps.os('tete'), dtJeu)
     this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dtJeu)
     this.rames?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
@@ -279,7 +285,9 @@ export class Partie {
       return
     }
     const lui = this.vue.mannequins[adversaires.mannequins.indexOf(combat.boss)]
-    if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu)
+    // Il se gorge d'une grosse attaque : son indicateur le dit, et jaunit avec celui qu'elle vise.
+    const charge = combat.dangers.some((danger) => danger.age < danger.annonce)
+    if (lui) this.images?.avancer(combat, charge ? { ...lui, alerte: 'imparable', presse: this.vue.alerte.presse } : lui, this.camera.oeil, dtJeu)
     this.indicateurs.avancer(combat.dangers, dtJeu)
   }
 
@@ -295,6 +303,7 @@ export class Partie {
         presence.reagir({ nom: 'retour' })
         presence.montrer(false)
         this.invite?.rendezVous.cacher()
+        this.sonAlerte.effacer()
         this.repere.montrer(null, camera.oeil, vue)
       }
       // Le jeu attend, la ville non.

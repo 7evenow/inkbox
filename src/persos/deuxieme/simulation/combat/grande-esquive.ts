@@ -14,7 +14,7 @@ import { bond } from './bond'
 /** Son geste, le temps pendant lequel rien ne la touche, et à partir de quand elle peut repartir. En secondes. */
 export const GRANDE_VRILLE = { nom: 'Grande vrille', duree: 0.82, intouchable: 0.55, libre: 0.62 } as const
 /** Au dernier moment : l'attaque arrive avant ce temps, en secondes. */
-const PARFAITE = 0.5
+export const PARFAITE = 0.5
 /** Après elle, un instant avant de pouvoir recommencer. Sans ça, la touche suffirait à tout éviter. En secondes. */
 export const REPOS_DE_VRILLE = 0.3
 /** La distance qu'elle franchit : la première qui la sort de tout. En mètres. */

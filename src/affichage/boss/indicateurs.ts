@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Danger, estFigee, front } from '../../simulation/boss/dangers'
+import { type Danger, front } from '../../simulation/boss/dangers'
 import { approcher, borner } from '../../commun/maths'
 import { type Loge, ORDRE } from '../loge'
 import { attributVif, materiau } from '../materiau'
@@ -27,8 +27,6 @@ class Bande {
     /** De 0 à 1 : à quel point elle est là, et à quel point l'attaque est prête. */
     uLa: { value: 0 },
     uPrete: { value: 0 },
-    /** Elle ne bougera plus. */
-    uFigee: { value: 0 },
     /** Ce que l'attaque a déjà parcouru, en mètres. */
     uFront: { value: -1 },
   }
@@ -48,7 +46,7 @@ class Bande {
 
   /** `vivant` : son attaque est toujours en route. */
   avancer(vivant: boolean, dt: number): void {
-    const { uTemps, uTaille, uLa, uPrete, uFigee, uFront } = this.uniformes
+    const { uTemps, uTaille, uLa, uPrete, uFront } = this.uniformes
     const { danger } = this
     if (!danger) return
     uLa.value = approcher(uLa.value, vivant ? 1 : 0, dt / (vivant ? PARAIT : S_EFFACE))
@@ -66,7 +64,6 @@ class Bande {
       this.forme.getAttribute('position').needsUpdate = true
       uTaille.value.set(long, large)
       uPrete.value = borner(danger.age / danger.annonce, 0, 1)
-      uFigee.value = approcher(uFigee.value, estFigee(danger) ? 1 : 0, dt / 0.08)
       uFront.value = front(danger)
     }
     this.forme.setDrawRange(0, 6)
@@ -74,7 +71,7 @@ class Bande {
 
   prendre(danger: Danger): void {
     this.danger = danger
-    this.uniformes.uLa.value = this.uniformes.uFigee.value = this.uniformes.uTemps.value = 0
+    this.uniformes.uLa.value = this.uniformes.uTemps.value = 0
   }
 
   effacer(): void {
@@ -84,7 +81,7 @@ class Bande {
   }
 }
 
-/** Ce qui est dessiné au sol, c'est ce qui touche : une bande par grosse attaque, qui clignote doucement, se remplit, puis se fige. */
+/** Ce qui est dessiné au sol, c'est ce qui touche : une bande par grosse attaque, qui clignote doucement et se remplit. */
 export class Indicateurs {
   private readonly bandes: readonly Bande[]
 
