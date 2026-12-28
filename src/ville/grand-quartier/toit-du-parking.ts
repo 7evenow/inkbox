@@ -60,8 +60,12 @@ function solide({ modele, a, b, cap }: Garee): Element[] {
 /** De quoi se cogner à la cage. La scène la fait sauter : on l'enlève alors du terrain. */
 export const MUR_DE_LA_CAGE: Element = boite([TOIT.x + CAGE.a, TOIT.y, TOIT.z + CAGE.b], [CAGE.large, CAGE.haut + 0.18, CAGE.long], 'beton', { role: 'invisible', masque: true })
 
+/** De quoi se cogner à chacune des voitures garées, dans l'ordre de `GAREES` : un boss peut les arracher à leur place. */
+export const SOLIDES_DES_GAREES: readonly (readonly Element[])[] = GAREES.map(solide)
+
 export const SOLIDES_DU_TOIT: Element[] = [
-  ...[CAMIONNETTE, ...GAREES].flatMap(solide),
+  ...solide(CAMIONNETTE),
+  ...SOLIDES_DES_GAREES.flat(),
   MUR_DE_LA_CAGE,
 ]
 

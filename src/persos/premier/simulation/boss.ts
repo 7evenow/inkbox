@@ -3,12 +3,15 @@ import { A_DECOUVERT } from '../../../simulation/boss/boss'
 import { AVANT_LE_RETOUR, type BrasDeBoss, type CombatDeBoss, type DefinitionDeBoss, type Script } from '../../../simulation/boss/combat'
 import { type Danger, estFinie, front } from '../../../simulation/boss/dangers'
 import type { Jeu } from '../../../simulation/jeu'
+import { LEVEE } from '../../../simulation/boss/voiture-lancee'
 import { MODELES } from '../../../simulation/rue/modeles'
-import { CAMIONNETTE, GAREES, TOIT } from '../../../ville/grand-quartier/toit-du-parking'
+import { CAMIONNETTE, GAREES, SOLIDES_DES_GAREES, TOIT } from '../../../ville/grand-quartier/toit-du-parking'
 
 /**
  * Lui, en boss, sur le toit du parking : « le traître ».
  * Sa première phase reprend là où la scène s'arrête : sa forme d'encre, et sa lame. À la seconde, ses bras deviennent des tentacules.
+ * Ces deux-là vident sa barre. Il se relève alors dans sa dernière forme, la barre pleine : la lame d'un bras, un tentacule de l'autre,
+ * l'encre qui gagne le toit, et les voitures qu'il jette.
  * Ses grosses attaques s'annoncent au sol, et le laissent à découvert ensuite.
  * Les gestes viennent de son modèle. Les temps, eux, sont les siens : ceux d'un boss, qu'on a le temps de voir venir.
  */
@@ -29,7 +32,7 @@ const [S_ENFONCE, PROFOND, FILE_SOUS_LE_SOL] = [0.26, 1.9, 24]
 /** La direction d'une grosse attaque se fige ce temps-là après son annonce, en secondes : la ligne au sol ne ment pas. */
 const FIGE_APRES = 0.3
 /** À la seconde phase, il monte sur ses échasses quand il ne lui reste que cette part de sa vie. */
-const JUCHE_SOUS = 0.5
+const JUCHE_SOUS = 0.25
 /** Sa course, sa marche, et son pas de côté quand il lui tourne autour, en m/s. */
 const [COURT, MARCHE, TOURNE] = [6.2, 2.4, 1.7]
 /** À la seconde phase, il court plus vite. */
@@ -55,7 +58,7 @@ const ENVIES: readonly Readonly<Record<Attaque, number>>[] = [
 ]
 
 /** Comment il se tient : la lame basse, puis ses tentacules. */
-const garde = ({ phase }: CombatDeBoss) => (phase > 0 ? 'Garde tentacules' : 'Garde lame')
+const garde = ({ phase }: CombatDeBoss) => (phase === 1 ? 'Garde tentacules' : 'Garde lame')
 
 /** Il attend son moment : il revient vers lui, ou lui tourne autour, la lame basse. */
 function* rodeur(combat: CombatDeBoss, jeu: Jeu, duree: number, jusqua = 0): Script {
@@ -78,7 +81,7 @@ function* rodeur(combat: CombatDeBoss, jeu: Jeu, duree: number, jusqua = 0): Scr
     const allure = (vers || TOURNE) * Math.max(0, (Math.sin(boss.cap) * mx + Math.cos(boss.cap) * mz) / (Math.hypot(mx, mz) || 1))
     boss.vx = Math.sin(boss.cap) * allure
     boss.vz = Math.cos(boss.cap) * allure
-    boss.montrer(vers === course ? (combat.phase > 0 ? 'Tentacules en course' : 'Lame en course') : 'Marche', 0)
+    boss.montrer(vers === course ? (combat.phase === 1 ? 'Tentacules en course' : 'Lame en course') : 'Marche', 0)
   }
 }
 
@@ -164,7 +167,7 @@ function* enchainer(combat: CombatDeBoss, jeu: Jeu, coups: readonly Coup[], chaq
 /** Sa lame se gorge d'encre, puis lance un croissant qui traverse tout le toit. Deux à la suite, parfois trois. */
 function* vague(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
-  const combien = boss.pv < boss.pvMax * 0.85 && combat.tirage() < 0.5 ? 3 : 2
+  const combien = boss.pv < boss.pvMax * (combat.phase > 1 ? 1 : 0.775) && combat.tirage() < 0.5 ? 3 : 2
   boss.vx = boss.vz = 0
   for (let n = 0; n < combien; n++) {
     // Les suivants laissent juste le temps d'une autre esquive.
@@ -688,6 +691,80 @@ function* lame(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   }
 }
 
+/** Il jette une voiture : son tentacule la prend, la soulève, et la rabat sur le perso. */
+function* jet(combat: CombatDeBoss, jeu: Jeu): Script {
+  const { boss } = combat
+  const rang = combat.prochaineVoiture()
+  if (rang < 0) return
+  boss.vx = boss.vz = 0
+  combat.occupe = true
+  const voiture = combat.soulever(jeu, rang)
+  const tenir_la = () => (combat.bras = bras('Boss tendu G', 0, { x: voiture.ou.x, y: voiture.ou.y + 0.6, z: voiture.ou.z }, null))
+  yield* tenir(combat, 'Harpon', LEVEE, 0, 0.25, (dt) => {
+    boss.viser(voiture.ou, 9, dt)
+    tenir_la()
+  })
+  combat.jeter(jeu)
+  yield* tenir(combat, 'Claque', 0.35, 0, 0.4, (dt) => boss.viser(jeu.corps, 10, dt))
+  combat.bras = null
+  // Le temps qu'elle arrive : renvoyée, elle le cueille, et il titube.
+  while (combat.voiture && boss.desarconne <= 0) yield* tenir(combat, 'Claque', 0.05, 0.4, 0.4, (dt) => boss.viser(jeu.corps, 5, dt))
+  combat.occupe = false
+}
+
+/** Il se relève dans sa dernière forme. */
+function* derniereForme(combat: CombatDeBoss, jeu: Jeu): Script {
+  const { boss } = combat
+  combat.occupe = true
+  boss.hors = true
+  boss.ouvert = false
+  boss.desarconne = boss.vx = boss.vz = 0
+  yield* tenir(combat, 'Encaisse', 0.7, 0, 0.6)
+  yield* sousLeSol(combat, jeu)
+  combat.occupe = true
+  boss.hors = true
+  yield* tenir(combat, 'Couronne', 1.2, 0, 0.7, (dt) => boss.viser(jeu.corps, 6, dt))
+  boss.hors = false
+  combat.occupe = false
+}
+
+type AttaqueFinale = 'entaille' | 'vague' | 'pieux' | 'ruee' | 'surgissement' | 'sousElle' | 'couronne'
+
+const FINALES: Readonly<Record<AttaqueFinale, (combat: CombatDeBoss, jeu: Jeu) => Script>> = { entaille, vague, pieux, ruee, surgissement, sousElle, couronne }
+
+/** Les lames et ce qui sort du sol, mêlés : de près, de plus loin, et de très loin. */
+const ENVIES_FINALES: readonly Readonly<Partial<Record<AttaqueFinale, number>>>[] = [
+  { entaille: 4, couronne: 1, surgissement: 0.8, pieux: 0.8 },
+  { entaille: 1.4, vague: 1.6, pieux: 1.4, ruee: 1.4, surgissement: 1.4, sousElle: 1 },
+  { vague: 2, ruee: 2, surgissement: 1.6, sousElle: 1.2, pieux: 1 },
+]
+
+/** La dernière phase : toutes ses armes, et toutes les tant d'attaques, une voiture. */
+const ENTRE_DEUX_VOITURES = 3
+
+function* finale(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
+  const { boss } = combat
+  if (!riposte) yield* derniereForme(combat, jeu)
+  let attaque: AttaqueFinale = riposte ? (combat.loin(jeu) < CERCLE ? 'couronne' : 'vague') : 'vague'
+  // La première voiture vient tôt : on apprend à la renvoyer.
+  for (let depuis = riposte ? 0 : ENTRE_DEUX_VOITURES - 1; ; ) {
+    combat.parfaite = false
+    yield* FINALES[attaque](combat, jeu)
+    combat.bras = null
+    boss.ouvert = false
+    yield* tituber(combat)
+    yield* rodeur(combat, jeu, PETIT_SOUFFLE[0] + (PETIT_SOUFFLE[1] - PETIT_SOUFFLE[0]) * combat.tirage())
+    yield* tituber(combat)
+    if (++depuis >= ENTRE_DEUX_VOITURES && combat.prochaineVoiture() >= 0) {
+      depuis = 0
+      yield* jet(combat, jeu)
+      yield* tituber(combat)
+      yield* rodeur(combat, jeu, 0.6)
+    }
+    attaque = piocher(combat, jeu, ENVIES_FINALES, attaque)
+  }
+}
+
 /** Là où il reparaît après s'être fondu : des coins dégagés du toit. */
 const REPLIS = [[-9, -7], [-9, 8], [6, -7], [6, 8], [-2, 11], [-2, -9]].map(([a, b]) => ({ x: TOIT.x + a!, z: TOIT.z + b! }))
 
@@ -700,13 +777,21 @@ const PERCHOIRS = [CAMIONNETTE, ...GAREES].map(({ modele, a, b, cap }) => {
 /** Le toit du parking, entre les deux rangées de voitures : on peut y grimper, mais pas en sortir. */
 export const TRAITRE: DefinitionDeBoss = {
   nom: 'Le traître',
-  vie: 240,
-  arene: { x: [TOIT.x - 19.9, TOIT.x + 17], z: [TOIT.z - 16.5, TOIT.z + 20], y: TOIT.y, haut: 9, perchoirs: PERCHOIRS },
+  vie: 160,
+  arene: {
+    x: [TOIT.x - 19.9, TOIT.x + 17],
+    z: [TOIT.z - 16.5, TOIT.z + 20],
+    y: TOIT.y,
+    haut: 9,
+    perchoirs: PERCHOIRS,
+    voitures: GAREES.map(({ a, b }, i) => ({ x: TOIT.x + a, y: TOIT.y, z: TOIT.z + b, solides: SOLIDES_DES_GAREES[i]! })),
+  },
   heros: { x: TOIT.x + 3, y: TOIT.y, z: TOIT.z, cap: -90 },
   boss: { x: TOIT.x - 5, y: TOIT.y, z: TOIT.z, cap: 90 },
-  seuils: [2 / 3, 1 / 3],
+  seuils: [1 / 2],
   phases: [
-    { jusqua: 2 / 3, script: lame, riposte: (combat, jeu) => lame(combat, jeu, true) },
-    { jusqua: 1 / 3, script: tentacules, riposte: (combat, jeu) => tentacules(combat, jeu, true) },
+    { jusqua: 1 / 2, script: lame, riposte: (combat, jeu) => lame(combat, jeu, true) },
+    { jusqua: 0, script: tentacules, riposte: (combat, jeu) => tentacules(combat, jeu, true) },
+    { jusqua: 0, vie: 100, encre: [5, 8, 11], script: finale, riposte: (combat, jeu) => finale(combat, jeu, true) },
   ],
 }

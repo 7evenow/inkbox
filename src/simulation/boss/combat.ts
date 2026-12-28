@@ -1,9 +1,12 @@
 import { borner, hasard } from '../../commun/maths'
-import type { Place } from '../../ville/elements'
+import type { Element, Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import type { SorteDeChoc } from '../mouvements/encaisser'
+import type { Terrain } from '../terrain'
 import { Boss, type CoupDeBoss } from './boss'
 import { dansLaBande, type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
+import { Encre } from './encre'
+import { HAUTEUR, RESERVE, VOL, VoitureLancee } from './voiture-lancee'
 
 /**
  * Un combat de boss : lui, sa vie, ses phases, ses grosses attaques, et le toit d'où l'on ne sort pas.
@@ -16,6 +19,10 @@ export type Script = Generator<void, void, number>
 export interface PhaseDeBoss {
   /** Elle finit quand il ne lui reste plus que cette part de sa vie. */
   readonly jusqua: number
+  /** Sa barre repart pleine, avec cette vie-là. Sans rien, il garde ce qui lui reste. */
+  readonly vie?: number
+  /** L'encre gagne le toit : de combien, en mètres depuis chaque bord, selon ce qui lui reste : tout, deux tiers, un tiers. */
+  readonly encre?: readonly [number, number, number]
   script(combat: CombatDeBoss, jeu: Jeu): Script
   /** Ce qu'il fait quand on l'a assez tapé sans qu'il soit à découvert, à la place de ce qu'il faisait. Puis son combat reprend. */
   riposte?(combat: CombatDeBoss, jeu: Jeu): Script
@@ -34,6 +41,13 @@ interface Point {
   readonly z: number
 }
 
+export interface VoitureGaree {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+  readonly solides: readonly Element[]
+}
+
 export interface DefinitionDeBoss {
   readonly nom: string
   readonly vie: number
@@ -45,6 +59,8 @@ export interface DefinitionDeBoss {
     readonly haut: number
     /** Là où l'on peut se poser d'un bond : le toit des voitures. */
     readonly perchoirs?: readonly { readonly x: number; readonly y: number; readonly z: number }[]
+    /** Les voitures qu'il peut jeter : où chacune est garée, et ce qu'on y cogne. */
+    readonly voitures?: readonly VoitureGaree[]
   }
   /** Là où ils commencent. `cap` en degrés. */
   readonly heros: Place
@@ -68,6 +84,12 @@ export const AVANT_LE_RETOUR = 0.55
 const BORD = 0.3
 /** Et ce qu'il lui faut à lui, plus large qu'elle. */
 const BORD_DU_BOSS = 0.8
+/** Sa voiture en plein vol : le rond où elle tombe, ce qu'elle coûte, au perso puis à lui renvoyée, et le temps qu'il en reste sonné. */
+const [ECRASE, DEGATS_D_UNE_VOITURE, COUP_DE_VOITURE, ECRASE_LUI] = [2.6, 30, 18, 2.8]
+/** Ce que coûte le tentacule qui frappe celui que l'encre tient. */
+const DEGATS_DANS_L_ENCRE = 28
+/** Renvoyé au sec, il y revient à cette distance au moins du bord de l'encre, en mètres. */
+const LOIN_DE_L_ENCRE = 1.2
 /** Une attaque qui la devance ne la croit jamais plus rapide que ça, en m/s. */
 const AU_PLUS_VITE = 6.5
 
@@ -92,6 +114,12 @@ export class CombatDeBoss {
   occupe = false
   /** Ce qu'il n'a plus à faire avant la fin de sa phase : ses scripts l'y notent. */
   readonly dejaFait = new Set<string>()
+  /** L'encre qui gagne le toit, et la voiture en l'air, s'il y en a. */
+  encre: Encre | null = null
+  voiture: VoitureLancee | null = null
+  /** Les voitures qui ne sont plus à leur place. */
+  readonly jetees = new Set<number>()
+  private cercleDeLaVoiture: Danger | null = null
 
   constructor(readonly definition: DefinitionDeBoss) {
     const { x, y, z, cap } = definition.boss
@@ -103,7 +131,9 @@ export class CombatDeBoss {
   }
 
   /** La phase reprend depuis son début : chacun à sa place. */
-  recommencer(): void {
+  recommencer(terrain: Terrain): void {
+    this.rendre(terrain)
+    this.encre = null
     this.dangers = []
     this.script = null
     this.temps = this.grace = 0
@@ -112,6 +142,105 @@ export class CombatDeBoss {
     this.lacher()
     this.dejaFait.clear()
     this.boss.revenir()
+  }
+
+  /** Les voitures retrouvent leur place. */
+  rendre(terrain: Terrain): void {
+    for (const rang of this.jetees) for (const solide of this.definition.arene.voitures![rang]!.solides) terrain.oter(solide, false)
+    this.jetees.clear()
+    this.voiture = this.cercleDeLaVoiture = null
+  }
+
+  /** La voiture qu'il prendrait : la plus proche de lui, tant qu'il en reste plus que celles de la fin. -1 : aucune. */
+  prochaineVoiture(): number {
+    const voitures = this.definition.arene.voitures ?? []
+    if (voitures.length - this.jetees.size <= RESERVE) return -1
+    let [choix, pres] = [-1, Infinity]
+    for (const [rang, { x, z }] of voitures.entries()) {
+      const loin = Math.hypot(x - this.boss.x, z - this.boss.z)
+      if (!this.jetees.has(rang) && loin < pres) [choix, pres] = [rang, loin]
+    }
+    return choix
+  }
+
+  /** Il soulève cette voiture de sa place. */
+  soulever(jeu: Jeu, rang: number): VoitureLancee {
+    const garee = this.definition.arene.voitures![rang]!
+    this.jetees.add(rang)
+    for (const solide of garee.solides) jeu.terrain.oter(solide, true)
+    this.voiture = new VoitureLancee(rang, garee)
+    jeu.signaler({ nom: 'boss voiture', quoi: 'soulevée', x: garee.x, y: garee.y + HAUTEUR, z: garee.z })
+    return this.voiture
+  }
+
+  /** Il la jette : un rond dit où elle tombe. */
+  jeter(jeu: Jeu): void {
+    const { voiture } = this
+    if (!voiture) return
+    const cercle = this.annoncer(jeu, { genre: 'cercle', sous: true, large: 0, haut: 3, degats: DEGATS_D_UNE_VOITURE, force: 2, annonce: VOL, fige: VOL, vite: 60 }, ECRASE)
+    this.cercleDeLaVoiture = cercle
+    voiture.partir({ x: cercle.x, y: cercle.y + 0.2, z: cercle.z })
+    jeu.pouvoirs.voirVenir(jeu, voiture.ou)
+  }
+
+  /** Il la lui renvoie, si elle est à portée de touche. */
+  renvoyer(jeu: Jeu): boolean {
+    const { voiture, boss } = this
+    if (!voiture?.aPresser || !boss.debout) return false
+    this.dangers = this.dangers.filter((danger) => danger !== this.cercleDeLaVoiture)
+    voiture.renvoyer({ x: boss.x, y: boss.y + 0.4, z: boss.z })
+    jeu.signaler({ nom: 'boss voiture', quoi: 'renvoyée', ...voiture.ou })
+    return true
+  }
+
+  /** Où reposer le perso après un renvoi : au sec, près de lui. */
+  reception(x: number, z: number): { x: number; y: number; z: number } {
+    const { boss, definition: { arene: { x: [x0, x1], z: [z0, z1], y } } } = this
+    const loin = Math.hypot(x - boss.x, z - boss.z) || 1
+    const pres = { x: borner(boss.x + ((x - boss.x) / loin) * 2.4, x0 + 1, x1 - 1), z: borner(boss.z + ((z - boss.z) / loin) * 2.4, z0 + 1, z1 - 1) }
+    return { ...(this.encre ? this.encre.auSec(pres.x, pres.z, LOIN_DE_L_ENCRE) : pres), y }
+  }
+
+  private avancerLaVoiture(jeu: Jeu, dt: number): void {
+    const { voiture, boss } = this
+    if (!voiture) return
+    const arrivee = voiture.avancer(dt)
+    if (voiture.etat === 'levee' || !arrivee) return
+    this.voiture = null
+    if (voiture.etat === 'vole') return jeu.signaler({ nom: 'boss voiture', quoi: 'écrasée', ...voiture.ou })
+    jeu.signaler({ nom: 'boss voiture', quoi: 'encaissée', ...voiture.ou })
+    const loin = Math.hypot(boss.x - jeu.corps.x, boss.z - jeu.corps.z) || 1
+    this.dangers = []
+    boss.foudroyer(COUP_DE_VOITURE, ECRASE_LUI, (boss.x - jeu.corps.x) / loin, (boss.z - jeu.corps.z) / loin)
+  }
+
+  private avancerLEncre(jeu: Jeu, dt: number): void {
+    const marges = this.definition.phases[this.phase]!.encre
+    if (!marges) return
+    this.encre ??= new Encre(this.definition.arene)
+    const { encre, boss } = this
+    const reste = boss.pv / boss.pvMax
+    encre.voulue = marges[reste > 2 / 3 ? 0 : reste > 1 / 3 ? 1 : 2]
+    const { corps } = jeu
+    const dit = encre.avancer(corps, jeu.vie.aTerre === null && !jeu.pouvoirs.eviteLesGrosses(jeu), dt)
+    if (dit === 'agrippe') jeu.signaler({ nom: 'boss encre', quoi: 'agrippe', x: corps.x, y: corps.y, z: corps.z })
+    if (dit !== 'frappe') return
+    jeu.signaler({ nom: 'boss encre', quoi: 'frappe', x: corps.x, y: corps.y, z: corps.z })
+    const sec = encre.auSec(corps.x, corps.z, 3)
+    const loin = Math.hypot(sec.x - corps.x, sec.z - corps.z) || 1
+    this.blesser(jeu, DEGATS_DANS_L_ENCRE, (sec.x - corps.x) / loin, (sec.z - corps.z) / loin, 1.2, 'envol')
+  }
+
+  /** S'arrache à l'encre qui le tient, d'une explosion sous ses pieds, vers le sec. */
+  arracher(jeu: Jeu): boolean {
+    const { encre } = this
+    if (!encre?.prise) return false
+    const { x, z } = jeu.corps
+    encre.lacher()
+    const sec = encre.auSec(x, z, 4)
+    jeu.signaler({ nom: 'boss encre', quoi: 'arraché', x, y: jeu.corps.y, z })
+    jeu.pouvoirs.sArracher(jeu, Math.atan2(sec.x - x, sec.z - z))
+    return true
   }
 
   /** La grosse attaque qui arrive le plus tôt sur ce point, et dans combien de temps. Null : aucune ne l'attend là. */
@@ -183,6 +312,8 @@ export class CombatDeBoss {
     const { phases } = this.definition
     if (boss.pv <= boss.pvMax * phases[this.phase]!.jusqua + 1e-6) return this.finirLaPhase(jeu)
     jeu.adversaires.menace.reveiller(jeu)
+    this.avancerLEncre(jeu, dt)
+    this.avancerLaVoiture(jeu, dt)
     this.avancerLesDangers(jeu, dt)
     if (jeu.vie.aTerre !== null) return
     const phase = phases[this.phase]!
@@ -206,15 +337,18 @@ export class CombatDeBoss {
 
   private finirLaPhase(jeu: Jeu): void {
     const { boss } = this
+    this.encre?.lacher()
     this.dangers = []
     this.lacher()
     jeu.adversaires.menace.renoncer()
     jeu.adversaires.menace.revenir()
     boss.pv = boss.pvMax * this.definition.phases[this.phase]!.jusqua
     const suivante = this.definition.phases[this.phase + 1]
+    this.voiture = this.cercleDeLaVoiture = null
     jeu.signaler({ nom: 'boss phase', phase: this.phase + 1, derniere: !suivante, x: boss.x, y: boss.y, z: boss.z })
     if (suivante) {
       this.phase++
+      if (suivante.vie) boss.pvMax = boss.pv = suivante.vie
       boss.pvDebut = boss.pv
       this.dejaFait.clear()
       this.script = null
@@ -286,6 +420,11 @@ export class CombatDeBoss {
   private frapperLePerso(jeu: Jeu, danger: Danger): void {
     const { degats, force } = danger
     const { dx, dz, sorte } = lancerEnLAir(jeu, danger)
+    this.blesser(jeu, degats, dx, dz, force, sorte)
+  }
+
+  private blesser(jeu: Jeu, degats: number, dx: number, dz: number, force: number, sorte: SorteDeChoc): void {
+    this.encre?.lacher()
     this.grace = GRACE
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
     jeu.vie.perdre((degats * jeu.reglages.adversaires.degats) / 100)

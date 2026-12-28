@@ -12,6 +12,7 @@ import type { Garde } from './garde'
 import type { GrandeEsquive } from './grande-esquive'
 import type { Retour } from './saisie'
 import { Jauge } from './jauge'
+import type { Renvoi } from './renvoi'
 import { pourFinir, selonSaPlace } from './situation'
 
 /** Un appui un peu trop tôt compte quand même, ce temps-là, en secondes. */
@@ -97,6 +98,8 @@ export class Combat {
   vrille: GrandeEsquive | null = null
   /** Le bras de boss qu'elle est en train de retourner. */
   retour: Retour | null = null
+  /** La voiture qu'elle renvoie à un boss. */
+  renvoi: Renvoi | null = null
   /** Ce qu'elle a gagné en se battant, et le coup de grâce que ça lui donne. */
   readonly jauge = new Jauge()
 
@@ -144,7 +147,7 @@ export class Combat {
     this.tenu = null
     this.depuis = this.depuisTouche = this.depuisLaGarde = Infinity
     this.contrera = this.seCouvre = false
-    this.garde = this.esquive = this.vrille = this.jauge.scene = null
+    this.garde = this.esquive = this.vrille = this.renvoi = this.jauge.scene = null
     this.haut = 0
     this.recommencer()
   }

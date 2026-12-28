@@ -151,6 +151,12 @@ export class Pouvoirs {
     return false
   }
 
+  /** Le boss lui jette quelque chose de là-bas : le temps peut ralentir, pour le voir venir. */
+  voirVenir(_jeu: Jeu, _ou: Readonly<Record<'x' | 'y' | 'z', number>>): void {}
+
+  /** Libéré de l'encre qui le tenait, il part vers cet angle. */
+  sArracher(_jeu: Jeu, _angle: number): void {}
+
   /** Un bras de boss, esquivé au dernier moment, est resté tendu le long de ce segment : il peut le saisir, et le lui retourner. Faux : il n'en fait rien. */
   retourner(_jeu: Jeu, _bras: { x: number; y: number; z: number; dx: number; dz: number; long: number }): boolean {
     return false

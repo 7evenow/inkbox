@@ -36,6 +36,9 @@ function sansFaute(robot: Robot): void {
   const { menace } = jeu.adversaires
   regarder(robot)
   jeu.diriger(0, 0)
+  const { voiture, encre } = combat(robot)
+  if (voiture?.aPresser || encre?.prise) jeu.presser('pieds')
+  if (jeu.mouvement === 'renvoi de voiture') return
   if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
   if (boss.ouvert && !combat(robot).menaceSur(corps.x, corps.z)) {
     const [x, z] = [boss.x - corps.x, boss.z - corps.z]
@@ -49,10 +52,10 @@ function sansFaute(robot: Robot): void {
     if (grosse && grosse.temps < 0.3) jeu.presser('glisse')
     return
   }
-  const { x: [x0, x1], z: [z0, z1] } = definition.arene
+  const { x: [x0, x1], z: [z0, z1] } = encre?.sec ?? definition.arene
   const milieu = [(x0 + x1) / 2 - corps.x, (z0 + z1) / 2 - corps.z] as const
   /** La cage d'escalier : courir dedans, c'est rester sur place. */
-  const bouche = (dx: number, dz: number) => [1, 2, 3].some((loin) => Math.abs(corps.x + dx * loin - TOIT.x - CAGE.a) < CAGE.large / 2 + 0.6 && Math.abs(corps.z + dz * loin - TOIT.z - CAGE.b) < CAGE.long / 2 + 0.6)
+  const bouche = (dx: number, dz: number) => (encre !== null && encre.contient(corps.x + dx * 1.6, corps.z + dz * 1.6)) || [1, 2, 3].some((loin) => Math.abs(corps.x + dx * loin - TOIT.x - CAGE.a) < CAGE.large / 2 + 0.6 && Math.abs(corps.z + dz * loin - TOIT.z - CAGE.b) < CAGE.long / 2 + 0.6)
   /** Ce qui l'attend si elle part par là : d'autant plus que c'est proche. */
   const risque = (dx: number, dz: number): number =>
     dangers.reduce((total, danger) => {
@@ -71,6 +74,8 @@ function sansFaute(robot: Robot): void {
     // Du côté du milieu du toit : elle ne se laisse pas coincer.
     if (bouche(...route) || route[0] * milieu[0] + route[1] * milieu[1] < -3) route = [-route[0], -route[1]]
   }
+  // Au sec : elle n'attend pas qu'il la pousse dans son encre.
+  if (encre && (encre.contient(corps.x, corps.z) || (!dangers.length && encre.contient(corps.x * 1 + Math.sign(milieu[0]) * -2, corps.z + Math.sign(milieu[1]) * -2)))) route = [milieu[0] / (Math.hypot(...milieu) || 1), milieu[1] / (Math.hypot(...milieu) || 1)]
   // Son bras tendu pour l'attraper, elle l'attend : vrillé au dernier moment, elle le saisira.
   const saisie = dangers.some((danger) => danger.genre === 'saisie' && !danger.passee)
   if (saisie) route = [0, 0]
@@ -102,7 +107,7 @@ describe('un combat de boss', () => {
     const robot = defier()
     const { boss, definition } = combat(robot)
     expect(robot.corps.x).toBeCloseTo(definition.heros.x)
-    expect([boss.pv, boss.pvMax]).toEqual([240, 240])
+    expect([boss.pv, boss.pvMax]).toEqual([160, 160])
     expect(robot.jeu.adversaires.mannequins).toContain(boss)
     expect(robot.jeu.vie.remonte).toBe(false)
     robot.jeu.quitterLeBoss()
@@ -161,11 +166,11 @@ describe('un combat de boss', () => {
 
   it('sans bouger, on finit à terre, et le combat reprend avec toute sa vie à lui', () => {
     const robot = defier()
-    combat(robot).boss.pv = 200
+    combat(robot).boss.pv = 120
     const vus = jouer(robot, 60, () => {}, () => robot.jeu.vie.aTerre !== null)
     expect(nombre(vus, 'à terre')).toBe(1)
     jouer(robot, 6, () => {}, () => robot.jeu.vie.aTerre === null)
-    expect(combat(robot).boss.pv).toBe(240)
+    expect(combat(robot).boss.pv).toBe(160)
     expect(combat(robot).dangers).toEqual([])
     expect(robot.corps.x).toBeCloseTo(TRAITRE.heros.x)
   })
@@ -212,7 +217,7 @@ describe('un combat de boss', () => {
     expect(nombre(vus, 'boss ouvert')).toBeGreaterThan(3)
     expect(grandes).toBeGreaterThan(3)
     expect(nombre(vus, 'menace')).toBeGreaterThan(0)
-    expect(nombre(vus, 'boss phase')).toBe(2)
+    expect(nombre(vus, 'boss phase')).toBe(3)
     expect(nombre(vus, 'boss parti')).toBe(1)
     expect(robot.jeu.boss).toBeNull()
   })
@@ -223,7 +228,7 @@ describe('la phase 2 : les tentacules', () => {
   function enPhase2(): Robot {
     const robot = defier()
     jouer(robot, 1, () => robot.jeu.vie.revenir())
-    combat(robot).boss.pv = 160
+    combat(robot).boss.pv = 80
     jouer(robot, 1 / 30, () => {})
     expect(combat(robot).phase).toBe(1)
     return robot
@@ -238,7 +243,7 @@ describe('la phase 2 : les tentacules', () => {
     const gestes = new Set<string>()
     jouer(robot, 90, () => {
       robot.jeu.vie.revenir()
-      if (boss.pv > 130 && !boss.hors) boss.pv = 119
+      if (boss.pv > 50 && !boss.hors) boss.pv = 39
       for (const danger of combat(robot).dangers) genres.add(danger.genre)
       gestes.add(boss.geste)
     })
@@ -259,7 +264,7 @@ describe('la phase 2 : les tentacules', () => {
       robot.jeu.vie.revenir()
       // Il court après elle, qui fuit en rond.
       robot.jeu.diriger(Math.sin(robot.jeu.temps * 0.6), Math.cos(robot.jeu.temps * 0.6))
-      if (!boss.hors) boss.pv = 115
+      if (!boss.hors) boss.pv = 39
       juche ||= boss.y > y + 1
       for (const danger of combat(robot).dangers) {
         if (danger.y !== y) fautes.add(`${danger.genre} en l’air`)
@@ -285,11 +290,91 @@ describe('la phase 2 : les tentacules', () => {
     expect([boss.x, boss.z, boss.cap].every(Number.isFinite)).toBe(true)
   })
 
-  it('qui ne se trompe jamais n’y prend aucun dégât, et finit par le mettre à un tiers', () => {
+  it('qui ne se trompe jamais n’y prend aucun dégât, et vide sa barre', () => {
     const robot = enPhase2()
-    const vus = jouer(robot, 400, () => sansFaute(robot), () => combat(robot).depuisLaFin !== null)
+    const vus = jouer(robot, 400, () => sansFaute(robot), () => combat(robot).phase === 2)
     expect(nombre(vus, 'saisie retournée')).toBeGreaterThan(0)
     expect(vus.filter((vu) => vu.nom === 'attaque' && (vu as unknown as { touche: boolean }).touche)).toEqual([])
-    expect(combat(robot).depuisLaFin).not.toBeNull()
+    // La troisième commence, la barre pleine.
+    expect([combat(robot).phase, combat(robot).boss.pv]).toEqual([2, 100])
+  })
+})
+
+describe('la phase 3 : sa dernière forme', () => {
+  function enPhase3(): Robot {
+    const robot = defier()
+    jouer(robot, 1, () => robot.jeu.vie.revenir())
+    combat(robot).boss.pv = 80
+    jouer(robot, 1 / 30, () => {})
+    combat(robot).boss.pv = 0
+    jouer(robot, 1 / 30, () => {})
+    expect(combat(robot).phase).toBe(2)
+    return robot
+  }
+
+  /** Attend qu’une voiture soit en vol, touche comprise. */
+  const attendreUneVoiture = (robot: Robot) => jouer(robot, 40, () => robot.jeu.vie.revenir(), () => combat(robot).voiture?.aPresser === true)
+
+  it('sa barre repart pleine, et l’encre gagne le toit', () => {
+    const robot = enPhase3()
+    expect([combat(robot).boss.pv, combat(robot).boss.pvMax]).toEqual([100, 100])
+    jouer(robot, 10, () => robot.jeu.vie.revenir())
+    expect(combat(robot).encre!.marge).toBeCloseTo(5, 1)
+    combat(robot).boss.pv = 30
+    jouer(robot, 12, () => robot.jeu.vie.revenir())
+    expect(combat(robot).encre!.marge).toBeCloseTo(11, 1)
+  })
+
+  it('renvoyée, sa voiture lui coûte cher, la sonne, et elle retombe au sec sans rien prendre', () => {
+    const robot = enPhase3()
+    attendreUneVoiture(robot)
+    const { boss } = combat(robot)
+    const avant = boss.pv
+    robot.jeu.vie.revenir()
+    robot.jeu.presser('pieds')
+    const vus = jouer(robot, 2, () => {}, () => boss.desarconne > 0)
+    expect(avant - boss.pv).toBe(18)
+    expect(vus.some((vu) => vu.nom === 'attaque')).toBe(false)
+    jouer(robot, 0.6, () => {})
+    expect(combat(robot).encre!.contient(robot.corps.x, robot.corps.z)).toBe(false)
+  })
+
+  it('pas renvoyée, elle l’écrase, et la voiture ne revient pas à sa place', () => {
+    const robot = enPhase3()
+    attendreUneVoiture(robot)
+    const rang = combat(robot).voiture!.rang
+    const vus = jouer(robot, 2, () => {}, () => combat(robot).voiture === null)
+    expect(vus.some((vu) => vu.nom === 'attaque')).toBe(true)
+    expect(combat(robot).jetees.has(rang)).toBe(true)
+  })
+
+  it('mort, il reprend la phase 3 : toutes les voitures à leur place, sa barre pleine', () => {
+    const robot = enPhase3()
+    attendreUneVoiture(robot)
+    robot.jeu.vie.perdre(1000)
+    jouer(robot, 8, () => {}, () => robot.jeu.vie.aTerre === null)
+    expect([combat(robot).phase, combat(robot).boss.pv, combat(robot).jetees.size]).toEqual([2, 100, 0])
+  })
+
+  it('dans l’encre, on est agrippé ; la touche à temps en arrache, sinon le tentacule frappe', () => {
+    const dedans = () => {
+      const robot = enPhase3()
+      jouer(robot, 9, () => robot.jeu.vie.revenir())
+      const { x: [x0] } = TRAITRE.arene
+      robot.jeu.poser({ x: x0 + 2, y: TRAITRE.arene.y, z: TRAITRE.heros.z, cap: 90 })
+      combat(robot).dangers = []
+      jouer(robot, 1.5, () => robot.jeu.vie.revenir(), () => combat(robot).encre!.prise !== null)
+      expect(combat(robot).encre!.prise).not.toBeNull()
+      return robot
+    }
+    const prise = dedans()
+    prise.jeu.presser('pieds')
+    jouer(prise, 1.2, () => {})
+    expect(combat(prise).encre!.contient(prise.corps.x, prise.corps.z)).toBe(false)
+
+    const lente = dedans()
+    const vus = jouer(lente, 1.3, () => {}, () => combat(lente).encre!.prise === null)
+    expect(vus.some((vu) => vu.nom === 'boss encre' && (vu as unknown as { quoi: string }).quoi === 'frappe')).toBe(true)
+    expect(lente.jeu.vie.points).toBeLessThan(100)
   })
 })

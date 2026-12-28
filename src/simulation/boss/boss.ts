@@ -69,7 +69,7 @@ export class Boss extends Mannequin {
   private versZ = 0
 
   constructor(
-    readonly pvMax: number,
+    public pvMax: number,
     place: SaPlace,
   ) {
     super(place)
