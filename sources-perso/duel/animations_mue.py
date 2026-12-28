@@ -9,15 +9,64 @@ Même écriture que `animations_duel.py` : les places des mains sont à sa gauch
 devant lui, depuis le sol, en mètres.
 """
 import animations
-from animations import pose
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+
+import animations
+from animations import complet, pose
 from animations_duel import plus, vivant
-from animations_formes import GARDE_TENTACULES
+from animations_formes import GARDE_LAME, GARDE_TENTACULES
 
 C = {}
 
 
 def ajout(nom, duree, suite, boucle=False):
     C[nom] = (suite if callable(suite) else animations.cles(suite, boucle, duree)), duree, boucle, 0
+
+
+def pivote(P, tour, pivot):
+    """La même pose, tournée de `tour` degrés vers sa gauche autour d'un point du sol (à sa gauche, devant), en pixels."""
+    Q = {k: v.copy() for k, v in complet(P).items()}
+    a = np.radians(tour)
+    c, s = np.cos(a), np.sin(a)
+
+    def tourne(gauche, devant):
+        x, y = gauche - pivot[0], devant - pivot[1]
+        return pivot[0] + x * c + y * s, pivot[1] - x * s + y * c
+    Q["depl"][0], Q["depl"][1] = tourne(Q["depl"][0], Q["depl"][1])
+    for cote, sens in (("G", 1), ("D", -1)):
+        gauche, devant = tourne(sens * Q["pas" + cote][0], Q["pas" + cote][1])
+        Q["pas" + cote][0], Q["pas" + cote][1] = sens * gauche, devant
+        Q["plante" + cote][1] += sens * tour
+    Q["bassin"][2] += tour
+    return Q
+
+
+def trace():
+    """Le cercle : un seul tour, bas et lent au départ, comme un coup de pinceau. Il se ramasse à l'envers, pose la pointe de sa
+    lame au sol à sa droite, et pivote sur son pied gauche : la tête part la première, les épaules, les hanches, et la lame traîne.
+    L'autre pied rase le sol. Il finit face à elle, là où il a commencé."""
+    g = GARDE_LAME
+    arme = pose(depl=[10, 30, -180], bassin=[20, 0, -10], dos=[10, 0, -6], torse=[14, 0, -14], tete=[-20, 0, 18], poing=1,
+                pasG=[66, 96, 68], planteG=[0, 12, 0], pasD=[150, -190, 74], planteD=[10, 30, 0],
+                brasD=[-34, 30, 0], coudeD=40, epauleD=[10, -6], brasG=[-40, 34, 0], coudeG=60)
+    bas = pose(depl=[16, 40, -256], bassin=[26, -8, 0], dos=[14, -6, 0], torse=[16, -10, 0], tete=[-28, 0, 0], poing=1,
+               pasG=[62, 100, 68], planteG=[0, 12, 0], pasD=[170, -210, 80], planteD=[24, 34, 0],
+               brasD=[14, 50, 0], coudeD=6, epauleD=[0, -8], brasG=[-26, 78, 0], coudeG=24)
+    pivot = (62, 100)
+    # Le tour, puis la tête par rapport aux épaules (elle la garde d'abord sur elle, puis le devance), et les épaules.
+    tour = PchipInterpolator([0, .14, .22, .3, .46, .62, .76, .86, 1], [0, -22, -30, -16, 100, 250, 352, 366, 360])
+    tete = PchipInterpolator([0, .22, .34, .46, .56, .72, .86, 1], [0, 26, -34, -8, 44, 22, -4, 0])
+    epaules = PchipInterpolator([0, .2, .34, .52, .72, .86, 1], [0, -10, 4, 16, 6, -4, 0])
+    corps = animations.cles([(0, g), (.14, arme), (.27, bas), (.55, plus(bas, depl=[0, 0, -10])), (.78, bas),
+                             (.89, plus(bas, depl=[-8, -10, 30], bassin=[-6], torse=[-6, 6, 0], tete=[10])), (1, g)], False, 3.6)
+
+    def fn(u):
+        P = corps(u)
+        P["tete"] = np.r_[P["tete"][:2], P["tete"][2] + float(tete(u))]
+        P["torse"] = np.r_[P["torse"][:2], P["torse"][2] + float(epaules(u))]
+        return pivote(P, float(tour(u)), pivot)
+    return fn
 
 
 def clips():
@@ -45,4 +94,5 @@ def clips():
     haut = plus(g, depl=[0, -6, 66], bassin=[-14], dos=[-14], torse=[-24], tete=[2, -10, -6], bras=[6, 26, 0], coude=14, epaule=[-10, 12])
     toise = plus(g, depl=[-10, 4, 34], bassin=[-6, -3, -8], torse=[-6, -5, -10], tete=[44, -8, 0], bras=[-2, 8, 0])
     ajout("Mue dresse", 3.0, [(0, g), (.22, roule_g), (.5, haut), (.66, plus(haut, torse=[-4], tete=[-10, 14])), (.86, toise), (1, plus(g, depl=[0, 0, 8]))])
+    ajout("Mue trace", 3.6, trace())
     return C

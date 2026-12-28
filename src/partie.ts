@@ -369,7 +369,7 @@ export class Partie {
   private remplirSaBarre(t: number): void {
     const [de, a] = MUE.BARRE
     const u = Math.min(1, Math.max(0, (t - de) / (a - de)))
-    this.barreDeBoss.remplir(t < de || t >= MUE.CARTON.de ? null : u * u * (3 - 2 * u), this.jeu.boss?.definition.nom ?? '')
+    this.barreDeBoss.remplir(t < de || t > a + 0.5 ? null : u * u * (3 - 2 * u), this.jeu.boss?.definition.nom ?? '')
   }
 
   /** Après la mue, il n'y a pas encore de troisième phase : le combat s'arrête, elle reste là où la scène l'a laissée. */

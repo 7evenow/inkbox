@@ -10,6 +10,7 @@ import { Coulees } from './coulees'
 import { Eclat } from './eclat'
 import { Flash } from './flash'
 import { Aspire } from './formes/aspire'
+import { Cercle } from './formes/cercle'
 import { Cocon } from './formes/cocon'
 import { Lame } from './formes/lame'
 import { Pieux } from './formes/pieux'
@@ -34,7 +35,7 @@ const DECOUVRE = 1.3
  * Les signaux : `forme` (genre : normale, lame, tentacules), `tenue` (genre : noir, capuche, humain), `gicle`, `gouttes`, `mare` (`force` : son rayon,
  * `nombre` : combien de secondes elle reste), `territoire` (sa dernière forme ; la forme `mixte` : la lame au bras droit, un tentacule au gauche),
  * `cocon` (genre : monte, bat, eclate ; `nombre` : en combien de secondes il se ferme), `deja` (genre : déjà sorti, comme un combat l'a laissé ; `force` : la grosseur), `aspire` (`nombre` secondes), `surgit`, `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
- * sa traînée le suit), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
+ * sa traînée le suit), `cercle` (genre : trace, deborde ; `ou` son milieu, `force` son rayon : la pointe de sa lame le dessine), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
  */
 export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly manches: Manches
@@ -59,6 +60,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private main: 'G' | 'D' = 'G'
   private readonly crins: ReturnType<typeof criniere>
   private readonly cocon: Cocon
+  private readonly cercle: Cercle
+  private goutte = 0
   private readonly aspire: Aspire
   private readonly surgis: Surgissement[]
   private prochainSurgi = 0
@@ -85,6 +88,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     // Sa crinière se mesure tant qu'il est au repos : avant sa première pose.
     this.crins = criniere(corps as Perso)
     this.cocon = new Cocon(loge)
+    this.cercle = new Cercle(loge)
     this.aspire = new Aspire(loge)
     this.surgis = [0, 1, 2, 3, 4].map(() => new Surgissement(loge))
   }
@@ -126,9 +130,11 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
       this.depouille = 0
     } else if (nom === 'cocon' && genre === 'bat') this.cocon.battre()
     else if (nom === 'cocon' && genre === 'eclate') this.cocon.eclater()
+    else if (nom === 'cercle' && genre === 'deborde') this.cercle.deborder()
     if (!ou) return
     // `ou` : un point de sa face ; `vers` : de quel côté elle regarde ; `force` : sa demi-largeur.
-    if (nom === 'cocon') this.cocon.monter(ou, nombre ?? 3)
+    if (nom === 'cercle') this.cercle.tracer(ou, force)
+    else if (nom === 'cocon') this.cocon.monter(ou, nombre ?? 3)
     else if (nom === 'aspire') this.monte = { ou, age: 0, duree: nombre ?? 3 }
     else if (nom === 'surgit') this.surgis[this.prochainSurgi++ % this.surgis.length]!.jaillir(ou)
     else if (nom === 'paroi') this.coulees.paroi = { ou, vers, large: force }
@@ -200,6 +206,12 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     const [gauche, droit] = this.tentacules.map(({ sorties }) => (sorties > SORTIES ? SANS_LE_BRAS : SANS_ENCRE)) as [number, number]
     this.corps.uniformes.uSansBras.value.set(gauche, droit)
     this.avancerLaMue(dt)
+    this.cercle.avancer(this.montree === 'mixte' || this.montree === 'lame' ? this.lame.pointe : null, this.corps.place.position, dt)
+    // Là où le trait s'écrit, l'encre gicle.
+    if (this.cercle.ecrit && (this.goutte -= dt) <= 0) {
+      this.goutte = 0.07
+      this.coulees.gicler(this.cercle.tete, HAUT, 0.9, 4, sol)
+    }
     this.manches.avancer(dt)
     // Tant qu'il est tout en encre, elle coule de ses mains, l'une après l'autre.
     if (this.corps.tenue.noir && (this.fuite -= dt) <= 0) {
