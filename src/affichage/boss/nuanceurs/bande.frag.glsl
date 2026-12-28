@@ -5,6 +5,8 @@ in vec2 vCoin;
 
 uniform float uForme;  // 0 : une bande ; 1 : un disque ; 2 : l'anneau doré ; 3 : un arc
 uniform vec3 uArc;  // d'où il part, de combien il tourne, de quel côté
+uniform vec2 uCentre;  // d'un rond ou d'un arc : son milieu, en x et en z
+uniform vec4 uBords;  // le toit : x0, x1, z0, z1
 uniform float uTemps;
 uniform vec2 uTaille;  // longueur, largeur
 uniform float uLa;
@@ -24,7 +26,8 @@ void main() {
     float r = length(ou);
     float tourne = mod(uArc.z * (atan(ou.x, ou.y) - uArc.x), 6.2831853);
     float rayon = uTaille.x * .5;
-    if (r > rayon || r < 1. || tourne > uArc.y) discard;
+    vec2 ici = uCentre + ou;
+    if (r > rayon || r < 1. || tourne > uArc.y || ici.x < uBords.x || ici.x > uBords.y || ici.y < uBords.z || ici.y > uBords.w) discard;
     float bord = 1. - smoothstep(.04, .11, min(min(rayon - r, r - 1.), min(tourne, uArc.y - tourne) * r));
     // Son bord de dehors, plus épais : c'est lui qu'on voit de loin.
     bord = max(bord, (1. - smoothstep(.16, .24, rayon - r)) * step(tourne, uArc.y));

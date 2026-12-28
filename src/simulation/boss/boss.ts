@@ -36,6 +36,9 @@ export interface CoupDeBoss {
   degats: number
   /** Il ne se pare pas, et ne se contre pas : il faut l'esquiver. */
   imparable?: boolean
+  /** Jusqu'où il porte, et de combien il s'élance au plus pour le donner, en mètres : sans rien, ceux de sa lame. */
+  allonge?: number
+  bond?: number
 }
 
 export class Boss extends Mannequin {
@@ -98,7 +101,7 @@ export class Boss extends Mannequin {
   }
 
   override get allonge(): number {
-    return ALLONGE
+    return this.coupEnCours.allonge ?? ALLONGE
   }
 
   override get degats(): number {
@@ -230,7 +233,7 @@ export class Boss extends Mannequin {
       if (this.perdu) return
       this.viser(perso, 10, dt)
       const loin = Math.hypot(perso.x - this.x, perso.z - this.z)
-      const avance = borner(loin - DE_PRES, 0, BOND)
+      const avance = borner(loin - DE_PRES, 0, this.coupEnCours.bond ?? BOND)
       this.versX = this.x + Math.sin(this.cap) * avance
       this.versZ = this.z + Math.cos(this.cap) * avance
     } else if (depuis < prepare) {

@@ -41,6 +41,8 @@ export interface Danger {
   readonly ecart: number
   /** Un cercle qui naît sous le perso, et non autour du boss. */
   readonly sous?: boolean
+  /** Elle vise où le perso sera dans ce temps-là s'il garde son allure, en secondes. */
+  readonly devance?: number
   /** De quel côté un arc balaie : 1 vers sa gauche, -1 vers sa droite. */
   readonly sens?: number
   /** Temps depuis qu'elle s'annonce. */
@@ -49,7 +51,7 @@ export interface Danger {
   passee: boolean
 }
 
-export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens'> & { ecart?: number }
+export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens' | 'devance'> & { ecart?: number }
 
 /** Jusqu'où elle est arrivée, en mètres. Négatif : elle n'est pas encore partie. */
 export const front = ({ age, annonce, vite }: Danger): number => (age - annonce) * vite

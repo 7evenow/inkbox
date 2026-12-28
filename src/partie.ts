@@ -153,6 +153,7 @@ export class Partie {
       adversaire.moule,
     )
     jeu.defier(adversaire.boss.combat)
+    this.indicateurs.border(adversaire.boss.combat.arene)
   }
 
   private quitterLeBoss(): void {

@@ -133,7 +133,8 @@ function choisir(jeu: Jeu, danger: Danger): Pick<GrandeEsquive, 'aDroite' | 'dx'
   const libre = (cote: number, loin: number): boolean => {
     const [x, z] = [corps.x + gx * cote * loin, corps.z + gz * cote * loin]
     if (x < x0 + 0.6 || x > x1 - 0.6 || z < z0 + 0.6 || z > z1 - 0.6) return false
-    if (combat.dangers.some((autre) => !autre.passee && dansLaBande(autre, x, z, 0.35) !== null)) return false
+    // Un balayage couvre tout le toit : il n'y a nulle part où lui échapper.
+    if (combat.dangers.some((autre) => autre.genre !== 'arc' && !autre.passee && dansLaBande(autre, x, z, 0.35) !== null)) return false
     return terrain.rayon(corps.x, corps.y + 0.8, corps.z, gx * cote, 0, gz * cote, loin + 0.4) === null
   }
   let choix = { cote: voulu, loin: LOINS[1] as number }

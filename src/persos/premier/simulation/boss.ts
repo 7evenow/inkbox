@@ -19,6 +19,9 @@ const [PRES, LOIN] = [4.6, 10]
 const SOUFFLE = [0.55, 1.1] as const
 /** À découvert, il le reste ce temps-là, en secondes : de quoi le rejoindre et le punir. */
 const [OUVERT_DE_LOIN, OUVERT_DE_PRES] = [2.6, 2.3]
+/** À la seconde phase, il se reprend plus vite et souffle à peine. */
+const OUVERT_AUX_TENTACULES = 2
+const PETIT_SOUFFLE = [0.15, 0.4] as const
 /** Son cercle de pics : son rayon, en mètres. */
 const CERCLE = 5.2
 /** Fondu dans son encre, il reparaît au bout de ce temps-là, en secondes. */
@@ -29,6 +32,8 @@ const FIGE_APRES = 0.3
 const JUCHE_SOUS = 0.5
 /** Sa course, sa marche, et son pas de côté quand il lui tourne autour, en m/s. */
 const [COURT, MARCHE, TOURNE] = [6.2, 2.4, 1.7]
+/** À la seconde phase, il court plus vite. */
+const FILE = 7.5
 /** Il reste à cette distance en lui tournant autour. */
 const A_DISTANCE = 4
 /** Sa ruée dépasse le perso de cette longueur, et s'arrête à cette distance d'un obstacle, en mètres. */
@@ -62,14 +67,18 @@ function* rodeur(combat: CombatDeBoss, jeu: Jeu, duree: number, jusqua = 0): Scr
     if (boss.desarconne > 0) return
     const loin = combat.loin(jeu)
     if (loin < jusqua) return
-    boss.viser(jeu.corps, 7, dt)
-    const [dx, dz] = [Math.sin(boss.cap), Math.cos(boss.cap)]
-    const vers = loin > LOIN || jusqua > 0 ? COURT : loin > A_DISTANCE + 1.5 ? MARCHE : 0
-    const cote = vers > 0 ? 0 : TOURNE * sens
-    const recule = vers === 0 && loin < A_DISTANCE - 1.5 ? -1.2 : 0
-    boss.vx = dx * (vers + recule) + dz * cote
-    boss.vz = dz * (vers + recule) - dx * cote
-    boss.montrer(vers === COURT ? (combat.phase > 0 ? 'Tentacules en course' : 'Lame en course') : vers > 0 || cote !== 0 ? 'Marche' : garde(combat), 0)
+    const [ex, ez] = [(jeu.corps.x - boss.x) / (loin || 1), (jeu.corps.z - boss.z) / (loin || 1)]
+    const course = combat.phase > 0 ? FILE : COURT
+    const vers = loin > LOIN || jusqua > 0 ? course : loin > A_DISTANCE + 1.5 ? MARCHE : 0
+    // À bonne distance, il lui tourne autour ; serré de près, il s'écarte en tournant.
+    const recule = vers === 0 && loin < A_DISTANCE - 1.5 ? 0.7 : 0
+    const [mx, mz] = vers > 0 ? [ex, ez] : [ez * sens - ex * recule, -ex * sens - ez * recule]
+    // Il marche toujours dans le sens où il est tourné : de côté ou à reculons, ses pieds glisseraient.
+    boss.viser({ x: boss.x + mx, z: boss.z + mz }, 9, dt)
+    const allure = (vers || TOURNE) * Math.max(0, (Math.sin(boss.cap) * mx + Math.cos(boss.cap) * mz) / Math.hypot(mx, mz))
+    boss.vx = Math.sin(boss.cap) * allure
+    boss.vz = Math.cos(boss.cap) * allure
+    boss.montrer(vers === course ? (combat.phase > 0 ? 'Tentacules en course' : 'Lame en course') : 'Marche', 0)
   }
 }
 
@@ -124,16 +133,19 @@ interface Coup {
   readonly prepare: number
   readonly degats: number
   readonly imparable?: boolean
+  readonly allonge?: number
+  readonly bond?: number
 }
 
 /** Il la rejoint, puis enchaîne ces coups. `chaque` : à chaque pas d'un coup, où il en est. */
-function* enchainer(combat: CombatDeBoss, jeu: Jeu, coups: readonly Coup[], chaque?: (coup: Coup, place: number) => void): Script {
+function* enchainer(combat: CombatDeBoss, jeu: Jeu, coups: readonly Coup[], chaque?: (coup: Coup, place: number) => void, approche = 3.2): Script {
   const { boss } = combat
-  yield* rodeur(combat, jeu, 2.4, 3.2)
+  yield* rodeur(combat, jeu, 2.4, approche)
   for (const coup of coups) {
     if (boss.desarconne > 0 || combat.loin(jeu) > 6.5) break
     boss.vx = boss.vz = 0
-    combat.entailler(jeu, { prepare: coup.prepare, degats: coup.degats, imparable: coup.imparable === true })
+    const { prepare, degats, imparable, allonge, bond } = coup
+    combat.entailler(jeu, { prepare, degats, imparable: imparable === true, ...(allonge !== undefined && { allonge }), ...(bond !== undefined && { bond }) })
     while (boss.etat === 'attaque') {
       yield
       const { depuis, prepare } = boss
@@ -232,7 +244,7 @@ function* cercle(combat: CombatDeBoss, jeu: Jeu): Script {
 function* suite(combat: CombatDeBoss, geste: string, place: number): Script {
   // Ce qu'il a lancé court encore : on attend de savoir si elle l'a évité.
   for (let t = 0; t < 0.5; t += yield) combat.boss.montrer(geste, place)
-  if (combat.parfaite) yield* punissable(combat, null, geste, place, OUVERT_DE_LOIN)
+  if (combat.parfaite) yield* punissable(combat, null, geste, place, combat.phase > 0 ? OUVERT_AUX_TENTACULES : OUVERT_DE_LOIN)
   else yield* tenir(combat, geste, 0.35, place, 1)
 }
 
@@ -263,20 +275,24 @@ function* repli(combat: CombatDeBoss, jeu: Jeu): Script {
   yield* tenir(combat, garde(combat), 0.35, 0, 1, (dt) => boss.viser(jeu.corps, 8, dt))
 }
 
-/** De près, à la phase 2 : le fouet, son revers, puis les deux bras qui s'abattent, qu'on ne pare pas. `bras` : le gauche, le droit. */
-const FOUETS: readonly (Coup & { bras: readonly [boolean, boolean] })[] = [
-  { geste: 'Fouette', touche: 0.31, prepare: 0.62, degats: 9, bras: [false, true] },
-  { geste: 'Fouette revers', touche: 0.3, prepare: 0.46, degats: 9, bras: [true, false] },
-  { geste: 'Claque', touche: 0.38, prepare: 0.84, degats: 16, imparable: true, bras: [true, true] },
-]
-/** Son balayage : il la dépasse de cette longueur, avec un rayon entre ces deux-là, en mètres, et il tourne d'autant, en radians. */
-const [PLUS_LOIN_QU_ELLE, RAYONS_DE_L_ARC, ENVERGURE] = [2.5, [8, 14], 3.6] as const
-/** Les pieux qui sortent sous elle : le rayon du cercle, en mètres, et le temps d'un cercle au suivant, en secondes. */
-const [SOUS_ELLE, L_UN_PUIS_L_AUTRE] = [2.4, 1.15]
+/** De près, à la phase 2 : quatre coups de fouet, puis les deux bras qui s'abattent, qu'on ne pare pas. Ses bras sont longs : il n'a pas à s'élancer. */
+const [PORTEE, APPROCHE] = [4.6, 4.2]
+const coupDeFouet = (geste: 'Fouette' | 'Fouette revers' | 'Claque', prepare: number) => ({
+  geste,
+  prepare,
+  allonge: PORTEE,
+  bond: 0,
+  ...(geste === 'Claque' ? { touche: 0.38, degats: 24, imparable: true, bras: [true, true] as const } : geste === 'Fouette' ? { touche: 0.31, degats: 14, bras: [false, true] as const } : { touche: 0.3, degats: 14, bras: [true, false] as const }),
+})
+const FOUETS = [coupDeFouet('Fouette', 0.62), coupDeFouet('Fouette revers', 0.42), coupDeFouet('Fouette', 0.46), coupDeFouet('Fouette revers', 0.42), coupDeFouet('Claque', 0.8)]
+/** Son balayage fait tout le tour, à cette vitesse, en radians par seconde. */
+const [TOUT_LE_TOUR, BALAIE] = [2 * Math.PI, 6.5]
+/** Les pieux qui la chassent : le rayon du cercle, en mètres, le temps d'un cercle au suivant, et l'avance qu'un sur deux prend sur elle, en secondes. */
+const [SOUS_ELLE, L_UN_PUIS_L_AUTRE, DEVANT_ELLE] = [2.4, 0.45, 0.7]
 /** Juché sur ses tentacules : à quelle hauteur, en mètres, combien de vagues de pics, et la vie qu'il faut lui prendre là-haut pour le faire tomber. */
-const [ECHASSES_HAUT, VAGUES, A_FAIRE_TOMBER] = [2, 4, 1.4]
+const [ECHASSES_HAUT, VAGUES, A_FAIRE_TOMBER] = [2, 5, 1.4]
 /** Sa saisie retournée : ce qu'il y perd, et le temps qu'il en reste sonné. */
-const [RETOURNE, SONNE] = [14, 2.8]
+const [RETOURNE, SONNE] = [14, 2.2]
 
 interface Point {
   x: number
@@ -288,6 +304,8 @@ interface Point {
 const bras = (geste: string, place: number, gauche: Point | null, droit: Point | null): BrasDeBoss => ({ geste, place, vers: [gauche, droit] })
 /** Sa poitrine à elle. */
 const elle = ({ corps }: Jeu): Point => ({ x: corps.x, y: corps.y + 1.05, z: corps.z })
+/** À bout de forces pour cette phase, il en rajoute à chaque attaque. */
+const acharne = ({ boss }: CombatDeBoss) => boss.pv <= boss.pvMax * JUCHE_SOUS
 
 /** Ses tentacules percent ses bras : il se couvre, se fond dans son encre, et reparaît au loin, changé. Rien ne l'atteint. */
 function* transformation(combat: CombatDeBoss, jeu: Jeu): Script {
@@ -301,80 +319,83 @@ function* transformation(combat: CombatDeBoss, jeu: Jeu): Script {
   for (let t = 0; t < AILLEURS; t += yield) boss.montrer('Garde tentacules', 0)
   auLoin(combat, jeu)
   boss.fondu = false
-  // Ils jaillissent, puis se déploient très haut de chaque côté, pour qu'on les voie bien.
-  yield* tenir(combat, 'Tentacules poussent', 1.9, 0, 1, (dt, part) => {
-    boss.viser(jeu.corps, 6, dt)
-    if (part < 0.4) return
-    const [cx, cz] = [Math.cos(boss.cap), -Math.sin(boss.cap)]
-    const haut = (cote: number): Point => ({ x: boss.x + cx * cote * 3.2, y: boss.y + 4.2, z: boss.z + cz * cote * 3.2 })
-    combat.bras = bras('Boss echasses', 0, haut(1), haut(-1))
-  })
-  combat.bras = null
+  // Ils crèvent ses bras, se tressent, claquent au sol et se rétractent : son geste les mène tout seul.
+  yield* tenir(combat, 'Tentacules poussent', 1.9, 0, 1, (dt) => boss.viser(jeu.corps, 6, dt))
   boss.hors = false
   combat.occupe = false
 }
 
-/** De près : trois coups de tentacules. */
+/** De près : cinq coups de tentacules. */
 function* fouets(combat: CombatDeBoss, jeu: Jeu): Script {
-  yield* enchainer(combat, jeu, FOUETS, (coup, place) => {
+  const montrer = (coup: Coup, place: number) => {
     const [gauche, droit] = FOUETS.find((un) => un.geste === coup.geste)!.bras
     const vers = elle(jeu)
     combat.bras = bras(coup.geste, place, gauche ? vers : null, droit ? vers : null)
-  })
-  yield* tenir(combat, 'Garde tentacules', 0.4, 0, 1)
+  }
+  yield* enchainer(combat, jeu, FOUETS, montrer, APPROCHE)
+  yield* tenir(combat, 'Garde tentacules', 0.25, 0, 1)
 }
 
-/** Un bras s'allonge et balaie le toit à hauteur de hanche : on le saute, ou on vrille au dernier moment. */
+/** Un bras s'allonge jusqu'au bord et fait tout le tour, puis l'autre revient en sens inverse : on les saute, ou on vrille au dernier moment. */
 function* balayage(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  // Vers sa gauche avec le droit, ou l'inverse.
-  const sens = combat.tirage() < 0.5 ? 1 : -1
-  const [geste, arme] = sens === 1 ? (['Fouette', 'Boss tendu D'] as const) : (['Fouette revers', 'Boss tendu G'] as const)
-  const annonce = 1.2
-  const rayon = borner(combat.loin(jeu) + PLUS_LOIN_QU_ELLE, ...RAYONS_DE_L_ARC)
-  const danger = combat.annoncer(jeu, { genre: 'arc', large: rayon, haut: 1.15, degats: 16, force: 1.6, annonce, fige: annonce - FIGE_APRES, vite: 5.5, sens }, ENVERGURE)
-  const angle = (tourne: number) => Math.atan2(danger.dx, danger.dz) + sens * tourne
-  const tendre = (tourne: number) => {
-    const bout = { x: boss.x + Math.sin(angle(tourne)) * rayon, y: boss.y + 0.7, z: boss.z + Math.cos(angle(tourne)) * rayon }
-    combat.bras = bras(arme, 0, sens === 1 ? null : bout, sens === 1 ? bout : null)
-  }
-  yield* tenir(combat, geste, annonce, 0, 0.16, (dt) => {
-    const milieu = angle(danger.long / 2)
-    boss.viser({ x: boss.x + Math.sin(milieu), z: boss.z + Math.cos(milieu) }, 10, dt)
-    tendre(0)
-  })
-  while (!estFinie(danger) && boss.desarconne <= 0) {
-    yield
-    const fait = borner(front(danger), 0, danger.long)
-    tendre(fait)
-    boss.montrer(geste, 0.16 + 0.34 * (fait / danger.long))
+  const combien = acharne(combat) ? 3 : 2
+  let sens = combat.tirage() < 0.5 ? 1 : -1
+  let geste = 'Fouette'
+  for (let n = 0; n < combien && boss.desarconne <= 0; n++, sens = -sens) {
+    // Vers sa gauche avec le droit, ou l'inverse.
+    const [coup, arme] = sens === 1 ? (['Fouette', 'Boss tendu D'] as const) : (['Fouette revers', 'Boss tendu G'] as const)
+    geste = coup
+    const annonce = n === 0 ? 1.1 : 0.55
+    const rayon = combat.jusquAuCoin()
+    if (n === combien - 1) combat.parfaite = false
+    const danger = combat.annoncer(jeu, { genre: 'arc', large: rayon, haut: 1.15, degats: 22, force: 1.6, annonce, fige: annonce - FIGE_APRES, vite: BALAIE + n * 0.6, sens }, TOUT_LE_TOUR)
+    const angle = (tourne: number) => Math.atan2(danger.dx, danger.dz) + danger.sens! * tourne
+    const tendre = (tourne: number) => {
+      const bout = { x: boss.x + Math.sin(angle(tourne)) * rayon, y: boss.y + 0.7, z: boss.z + Math.cos(angle(tourne)) * rayon }
+      combat.bras = bras(arme, 0, danger.sens === 1 ? null : bout, danger.sens === 1 ? bout : null)
+    }
+    yield* tenir(combat, coup, annonce, 0, 0.16, (dt) => {
+      boss.viser(jeu.corps, 10, dt)
+      tendre(0)
+    })
+    while (!estFinie(danger) && boss.desarconne <= 0) {
+      yield
+      const fait = borner(front(danger), 0, danger.long)
+      tendre(fait)
+      boss.montrer(coup, 0.16 + 0.34 * (fait / danger.long))
+    }
   }
   combat.bras = null
   yield* suite(combat, geste, 0.6)
 }
 
-/** Ses bras plongent dans le sol, et des pieux crèvent sous elle, trois fois de suite. Il faut bouger sans cesse. */
+/** Ses bras plongent dans le sol, et des pieux crèvent après elle, l'un sur elle, le suivant devant elle. Chacun reste où il est né : il faut bouger, et changer de route. */
 function* sousElle(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  for (let n = 0; n < 3 && boss.desarconne <= 0; n++) {
-    combat.annoncer(jeu, { genre: 'cercle', sous: true, large: 0, haut: 2.6, degats: 12, force: 1.3, annonce: 1.15, fige: 0.55, vite: 45 }, SOUS_ELLE)
+  const combien = acharne(combat) ? 9 : 6
+  for (let n = 0; n < combien && boss.desarconne <= 0; n++) {
+    if (n === combien - 1) combat.parfaite = false
+    combat.annoncer(jeu, { genre: 'cercle', sous: true, devance: n % 2 === 0 ? 0 : DEVANT_ELLE, large: 0, haut: 2.6, degats: 16, force: 1.3, annonce: 0.9, fige: 0.9, vite: 45 }, SOUS_ELLE)
     yield* tenir(combat, 'Pieux', L_UN_PUIS_L_AUTRE, n === 0 ? 0 : 0.2, 0.36, (dt) => boss.viser(jeu.corps, 8, dt))
   }
   yield* tenir(combat, 'Pieux', 0.55, 0.36, 0.55)
   yield* suite(combat, 'Pieux', 0.6)
 }
 
-/** Il lance ses bras de loin, l'un après l'autre, raides comme des javelots : on fait un pas de côté. */
+/** Il lance ses bras de loin, l'un après l'autre, raides comme des javelots, et de plus en plus vite. Un sur deux vise où elle court. */
 function* javelots(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  for (let n = 0; n < 3 && boss.desarconne <= 0; n++) {
-    const annonce = n === 0 ? 1.05 : 0.8
-    const danger = combat.annoncer(jeu, { genre: 'javelot', large: 1.3, haut: 2.4, degats: 12, force: 1.2, annonce, fige: annonce - FIGE_APRES, vite: 34 }, 60)
+  const combien = acharne(combat) ? 7 : 5
+  for (let n = 0; n < combien && boss.desarconne <= 0; n++) {
+    const annonce = n === 0 ? 0.95 : 0.6
+    if (n === combien - 1) combat.parfaite = false
+    const danger = combat.annoncer(jeu, { genre: 'javelot', devance: n % 2 === 0 ? 0 : 0.55, large: 1.5, haut: 2.4, degats: 18, force: 1.2, annonce, fige: annonce - FIGE_APRES, vite: 40 }, 60)
     const suivre = () => {
-      boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 12, 1 / 60)
+      boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 14, 1 / 60)
       danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
     }
     suivre()
@@ -401,8 +422,8 @@ function* lancerUnBras(combat: CombatDeBoss, danger: Danger, droit: boolean, cha
 function* saisie(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const annonce = 1.2
-  const danger = combat.annoncer(jeu, { genre: 'saisie', large: 1.3, haut: 2.2, degats: 18, force: 1.9, annonce, fige: annonce - FIGE_APRES, vite: 30 }, 60)
+  const annonce = 1
+  const danger = combat.annoncer(jeu, { genre: 'saisie', large: 1.5, haut: 2.2, degats: 24, force: 1.9, annonce, fige: annonce - FIGE_APRES, vite: 36 }, 60)
   const suivre = (dt: number) => {
     boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 12, dt)
     danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
@@ -436,7 +457,7 @@ function* retournee(combat: CombatDeBoss, jeu: Jeu, { x, z, dx, dz, long }: Dang
 function* couronne(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const danger = combat.annoncer(jeu, { genre: 'cercle', large: 0, haut: 2.6, degats: 14, force: 2, annonce: 0.85, fige: 0.85, vite: 45 }, CERCLE)
+  const danger = combat.annoncer(jeu, { genre: 'cercle', large: 0, haut: 2.6, degats: 22, force: 2, annonce: 0.75, fige: 0.75, vite: 45 }, CERCLE)
   yield* tenir(combat, 'Couronne', danger.annonce, 0, 0.4, (dt) => boss.viser(jeu.corps, 6, dt))
   yield* tenir(combat, 'Couronne', 0.45, 0.4, 0.7)
   yield* suite(combat, 'Couronne', 0.7)
@@ -465,17 +486,17 @@ function* echasses(combat: CombatDeBoss, jeu: Jeu): Script {
   const tombe = () => pris >= A_FAIRE_TOMBER * A_DECOUVERT * 0.66
   const { x: [x0, x1], z: [z0, z1] } = combat.definition.arene
   for (let n = 0; n < VAGUES && !tombe(); n++) {
-    combat.annoncer(jeu, { genre: 'cercle', sous: true, large: 0, haut: 2.6, degats: 12, force: 1.3, annonce: 1.05, fige: 0.6, vite: 45 }, SOUS_ELLE)
+    combat.annoncer(jeu, { genre: 'cercle', sous: true, devance: n % 2 === 0 ? 0 : DEVANT_ELLE, large: 0, haut: 2.6, degats: 16, force: 1.3, annonce: 0.95, fige: 0.95, vite: 45 }, SOUS_ELLE)
     // Et deux autres autour, là où elle irait.
     const premier = combat.tirage() * Math.PI * 2
     for (let autre = 0; autre < 2; autre++) {
-      const danger = combat.annoncer(jeu, { genre: 'cercle', sous: true, large: 0, haut: 2.6, degats: 12, force: 1.3, annonce: 1.3, fige: 1.3, vite: 45 }, SOUS_ELLE * 0.85)
+      const danger = combat.annoncer(jeu, { genre: 'cercle', sous: true, large: 0, haut: 2.6, degats: 16, force: 1.3, annonce: 1.2, fige: 1.2, vite: 45 }, SOUS_ELLE * 0.85)
       const angle = premier + autre * 2.3
       const loin = SOUS_ELLE + 1.6 + combat.tirage() * 1.5
       danger.x = borner(jeu.corps.x + Math.sin(angle) * loin, x0 + 1, x1 - 1)
       danger.z = borner(jeu.corps.z + Math.cos(angle) * loin, z0 + 1, z1 - 1)
     }
-    for (let t = 0; t < 1.45 && !tombe(); ) {
+    for (let t = 0; t < 1.3 && !tombe(); ) {
       const dt = yield
       t += dt
       boss.viser(jeu.corps, 3, dt)
@@ -502,7 +523,7 @@ function* echasses(combat: CombatDeBoss, jeu: Jeu): Script {
     return
   }
   // Personne ne l'a fait tomber : il se laisse tomber lui-même.
-  const danger = combat.annoncer(jeu, { genre: 'cercle', large: 0, haut: 2.6, degats: 18, force: 2, annonce: 0.95, fige: 0.95, vite: 45 }, CERCLE * 0.8)
+  const danger = combat.annoncer(jeu, { genre: 'cercle', large: 0, haut: 2.6, degats: 24, force: 2, annonce: 0.95, fige: 0.95, vite: 45 }, CERCLE * 0.8)
   for (let t = 0; t < danger.annonce; t += yield) {
     const part = borner((t - danger.annonce + 0.3) / 0.3, 0, 1)
     boss.y = sol + ECHASSES_HAUT * (1 - part * part)
@@ -524,7 +545,7 @@ const ENVIES_AUX_TENTACULES: readonly Readonly<Partial<Record<AttaqueAuxTentacul
   { sousElle: 2, javelots: 1.8, saisie: 1.4 },
 ]
 
-/** La seconde phase : les tentacules. Jamais plus de deux grosses attaques de suite : ensuite il vient au contact. */
+/** La seconde phase : les tentacules. Jamais plus de trois grosses attaques de suite : ensuite il vient au contact. */
 function* tentacules(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   const { boss } = combat
   if (!riposte) yield* transformation(combat, jeu)
@@ -537,12 +558,12 @@ function* tentacules(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
     combat.bras = null
     boss.ouvert = false
     yield* tituber(combat)
-    yield* rodeur(combat, jeu, SOUFFLE[0] + (SOUFFLE[1] - SOUFFLE[0]) * combat.tirage())
+    yield* rodeur(combat, jeu, PETIT_SOUFFLE[0] + (PETIT_SOUFFLE[1] - PETIT_SOUFFLE[0]) * combat.tirage())
     yield* tituber(combat)
     grosses = attaque === 'fouets' ? 0 : grosses + 1
     // Il les montre toutes : la saisie tôt, et à mi-vie il monte sur ses échasses.
     if (!combat.dejaFait.has('echasses') && boss.pv <= boss.pvMax * JUCHE_SOUS) attaque = 'echasses'
-    else if (grosses >= 2) attaque = 'fouets'
+    else if (grosses >= 3) attaque = 'fouets'
     else if (!combat.dejaFait.has('saisie')) attaque = 'saisie'
     else attaque = piocher(combat, jeu, ENVIES_AUX_TENTACULES, attaque)
   }

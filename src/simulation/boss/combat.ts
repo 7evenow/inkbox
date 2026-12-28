@@ -63,6 +63,8 @@ export const RIPOSTE_APRES = 5
 export const AVANT_LE_RETOUR = 0.55
 /** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
 const BORD = 0.3
+/** Une attaque qui la devance ne la croit jamais plus rapide que ça, en m/s. */
+const AU_PLUS_VITE = 6.5
 
 export class CombatDeBoss {
   readonly boss: Boss
@@ -124,7 +126,9 @@ export class CombatDeBoss {
 
   /** Annonce une grosse attaque, de lui vers le perso, sur cette longueur. */
   annoncer(jeu: Jeu, nouveau: NouveauDanger, long: number): Danger {
-    const { x, y, z } = this.boss
+    const { x, z } = this.boss
+    // Ce qui est au sol est au sol, même quand lui n'y est pas.
+    const { y } = this.definition.arene
     const danger: Danger = { ecart: 0, ...nouveau, x, y, z, dx: 0, dz: 1, long, age: 0, passee: false }
     this.parfaite &&= this.dangers.length > 0
     this.pointer(jeu, danger)
@@ -247,18 +251,29 @@ export class CombatDeBoss {
 
   private pointer({ corps }: Jeu, danger: Danger): void {
     const { boss } = this
+    // Où elle est, ou là où son allure la mène, sans sortir du toit.
+    const { x: [x0, x1], z: [z0, z1] } = this.definition.arene
+    const allure = Math.hypot(corps.vx, corps.vz)
+    const devant = (danger.devance ?? 0) * (allure > AU_PLUS_VITE ? AU_PLUS_VITE / allure : 1)
+    const ou = { x: borner(corps.x + corps.vx * devant, x0, x1), z: borner(corps.z + corps.vz * devant, z0, z1) }
     if (danger.sous) {
-      danger.x = corps.x
-      danger.z = corps.z
+      danger.x = ou.x
+      danger.z = ou.z
       return
     }
     danger.x = boss.x
     danger.z = boss.z
     // Un arc commence à côté d'elle, et la traverse.
     const depart = danger.genre === 'arc' ? (-(danger.sens ?? 1) * danger.long) / 2 : 0
-    const angle = Math.atan2(corps.x - boss.x, corps.z - boss.z) + danger.ecart + depart
+    const angle = Math.atan2(ou.x - boss.x, ou.z - boss.z) + danger.ecart + depart
     danger.dx = Math.sin(angle)
     danger.dz = Math.cos(angle)
+  }
+
+  /** La distance de lui au coin le plus loin du toit : jusque-là, un balayage n'épargne personne. */
+  jusquAuCoin(): number {
+    const { x: [x0, x1], z: [z0, z1] } = this.definition.arene
+    return Math.hypot(Math.max(this.boss.x - x0, x1 - this.boss.x), Math.max(this.boss.z - z0, z1 - this.boss.z))
   }
 
   private frapperLePerso(jeu: Jeu, { dx, dz, degats, force }: Danger): void {

@@ -20,6 +20,12 @@ const ADOUCIE = 0.4
 /** Elle se fond dans l'image, sans trait autour, et ne cache rien. */
 const LUEUR = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
 
+/** D'un bord à l'autre du toit, en x et en z. */
+interface Bords {
+  readonly x: readonly [number, number]
+  readonly z: readonly [number, number]
+}
+
 /** Une bande au sol : par où une grosse attaque va passer. */
 class Bande {
   private readonly forme = new THREE.BufferGeometry()
@@ -29,6 +35,9 @@ class Bande {
     uForme: { value: 0 },
     /** D'un arc : d'où il part, en radians, de combien il tourne, et de quel côté. */
     uArc: { value: new THREE.Vector3(0, 0, 1) },
+    /** D'un rond ou d'un arc : son milieu, et les bords du toit, d'où il ne déborde pas. */
+    uCentre: { value: new THREE.Vector2() },
+    uBords: { value: new THREE.Vector4(-1e5, 1e5, -1e5, 1e5) },
     uTemps: { value: 0 },
     /** Sa longueur et sa largeur, en mètres. */
     uTaille: { value: new THREE.Vector2(1, 1) },
@@ -54,7 +63,7 @@ class Bande {
 
   /** `vivant` : son attaque est toujours en route. */
   avancer(vivant: boolean, dt: number): void {
-    const { uForme, uTemps, uTaille, uLa, uPrete, uFront, uArc } = this.uniformes
+    const { uForme, uTemps, uTaille, uLa, uPrete, uFront, uArc, uCentre } = this.uniformes
     const { danger } = this
     if (!danger) return
     uLa.value = approcher(uLa.value, vivant ? 1 : 0, dt / (vivant ? PARAIT : S_EFFACE))
@@ -66,6 +75,7 @@ class Bande {
       const rayon = genre === 'cercle' ? long : genre === 'arc' ? large : null
       if (rayon === null) this.poser(x, y, z, dx, dz, large, long)
       else this.poser(x - rayon, y, z, 1, 0, rayon * 2, rayon * 2)
+      uCentre.value.set(x, z)
       uForme.value = genre === 'arc' ? 3 : rayon === null ? 0 : 1
       uTaille.value.set(rayon === null ? long : rayon * 2, large)
       uArc.value.set(Math.atan2(dx, dz), long, sens)
@@ -96,6 +106,10 @@ class Bande {
       x + cx, y + AU_RAS, z + cz,
     ])
     this.forme.getAttribute('position').needsUpdate = true
+  }
+
+  border({ x: [x0, x1], z: [z0, z1] }: Bords): void {
+    this.uniformes.uBords.value.set(x0, x1, z0, z1)
   }
 
   prendre(danger: Danger): void {
@@ -130,6 +144,11 @@ export class Indicateurs {
       this.bandes.find((bande) => bande.danger === null)?.prendre(danger)
     }
     for (const bande of this.bandes) bande.avancer(bande.danger !== null && dangers.includes(bande.danger), dt)
+  }
+
+  /** Là où l'on se bat : un grand rond ne se dessine pas dans le vide. */
+  border(bords: Bords): void {
+    for (const bande of this.bandes) bande.border(bords)
   }
 
   effacer(): void {

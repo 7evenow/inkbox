@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { TRAITRE } from '../src/persos/premier/simulation/boss'
+import type { Danger } from '../src/simulation/boss/dangers'
 import type { Signal } from '../src/simulation/evenements'
 import { PAS } from '../src/simulation/horloge'
 import { salleEssai } from '../src/ville/salle-essai'
@@ -200,6 +201,33 @@ describe('la phase 2 : les tentacules', () => {
     expect([...gestes]).toContain('Echasses')
     // Redescendu de ses échasses.
     expect(boss.y).toBeLessThan(TRAITRE.arene.y + 3.1)
+  })
+
+  it('ce qui est au sol reste au sol et où c’est né, le balayage couvre tout le toit, et ses pieds ne glissent pas', () => {
+    const robot = enPhase2()
+    const { boss } = combat(robot)
+    const { x: [x0, x1], z: [z0, z1], y } = TRAITRE.arene
+    const naissances = new Map<Danger, [number, number]>()
+    const fautes = new Set<string>()
+    let juche = false
+    jouer(robot, 90, () => {
+      robot.jeu.vie.revenir()
+      // Il court après elle, qui fuit en rond.
+      robot.jeu.diriger(Math.sin(robot.jeu.temps * 0.6), Math.cos(robot.jeu.temps * 0.6))
+      if (!boss.hors) boss.pv = 115
+      juche ||= boss.y > y + 1
+      for (const danger of combat(robot).dangers) {
+        if (danger.y !== y) fautes.add(`${danger.genre} en l’air`)
+        const [ax, az] = naissances.get(danger) ?? naissances.set(danger, [danger.x, danger.z]).get(danger)!
+        if (danger.genre === 'cercle' && Math.hypot(danger.x - ax, danger.z - az) > 0.01) fautes.add('un rond qui glisse')
+        const coin = Math.hypot(Math.max(danger.x - x0, x1 - danger.x), Math.max(danger.z - z0, z1 - danger.z))
+        if (danger.genre === 'arc' && danger.age === 0 && danger.large < coin - 0.5) fautes.add('un balayage trop court')
+      }
+      const marche = ['Marche', 'Tentacules en course'].includes(boss.geste) && !boss.hors && boss.desarconne <= 0 && boss.sursaut <= 0
+      if (marche && Math.hypot(boss.vx, boss.vz) > 0.5 && (boss.vx * Math.sin(boss.cap) + boss.vz * Math.cos(boss.cap)) / Math.hypot(boss.vx, boss.vz) < 0.9) fautes.add('il marche de travers')
+    })
+    expect(juche).toBe(true)
+    expect([...fautes]).toEqual([])
   })
 
   it('qui ne se trompe jamais n’y prend aucun dégât, et finit par le mettre à un tiers', () => {
