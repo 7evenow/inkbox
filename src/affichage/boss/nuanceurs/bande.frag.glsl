@@ -3,7 +3,8 @@
 
 in vec2 vCoin;
 
-uniform float uForme;  // 0 : une bande ; 1 : un disque ; 2 : l'anneau doré
+uniform float uForme;  // 0 : une bande ; 1 : un disque ; 2 : l'anneau doré ; 3 : un arc
+uniform vec3 uArc;  // d'où il part, de combien il tourne, de quel côté
 uniform float uTemps;
 uniform vec2 uTaille;  // longueur, largeur
 uniform float uLa;
@@ -17,6 +18,27 @@ void main() {
   float imminent = smoothstep(.62, .8, uPrete);
   float bat = .5 + .5 * sin(uTemps * 7. + imminent * uTemps * 9.);
   float loin, travers, part, avant;
+  if (uForme > 2.5) {
+    // Ce qu'il va balayer : un secteur, qu'on lit par l'angle depuis son départ. Du sol sous lui jusqu'au bout.
+    vec2 ou = vec2(vCoin.x * 2. - 1., -vCoin.y) * uTaille.x * .5;  // en x et en z, depuis lui
+    float r = length(ou);
+    float tourne = mod(uArc.z * (atan(ou.x, ou.y) - uArc.x), 6.2831853);
+    float rayon = uTaille.x * .5;
+    if (r > rayon || r < 1. || tourne > uArc.y) discard;
+    float bord = 1. - smoothstep(.04, .11, min(min(rayon - r, r - 1.), min(tourne, uArc.y - tourne) * r));
+    // Son bord de dehors, plus épais : c'est lui qu'on voit de loin.
+    bord = max(bord, (1. - smoothstep(.16, .24, rayon - r)) * step(tourne, uArc.y));
+    float voile = .15 + .05 * bat;
+    float rempli = (1. - smoothstep(uPrete - .015, uPrete, tourne / uArc.y)) * .14;
+    // Des chevrons qui filent dans le sens du balayage.
+    float chevron = fract((tourne * 6. - abs(r - rayon * .6) * .35) / 1.6 - uTemps * 1.6);
+    float trait = smoothstep(.0, .05, chevron) * (1. - smoothstep(.12, .17, chevron)) * .12;
+    float force = max(bord * (.55 + .2 * bat + .2 * imminent), voile + rempli + trait + .08 * imminent);
+    force *= smoothstep(uFront - .3, uFront + .05, tourne) * .72 + .28 * step(uFront, 0.);
+    vec3 teinte = mix(vec3(.93, .2, .36), vec3(1., .34, .26), imminent);
+    couleur = vec4(mix(teinte, vec3(1.), bord * .22 * bat), clamp(force, 0., .92) * uLa);
+    return;
+  }
   if (uForme < .5) {
     loin = vCoin.x * uTaille.x;
     travers = (1. - abs(vCoin.y)) * uTaille.y * .5;  // en mètres depuis le bord le plus proche

@@ -20,6 +20,19 @@ export interface PhaseDeBoss {
   riposte?(combat: CombatDeBoss, jeu: Jeu): Script
 }
 
+/** Ses bras, quand une attaque les envoie loin : le geste qu'ils font, où il en est, et où va le bout de chacun, le gauche puis le droit. Null : ce bras-là reste en garde. */
+export interface BrasDeBoss {
+  readonly geste: string
+  readonly place: number
+  readonly vers: readonly [Point | null, Point | null]
+}
+
+interface Point {
+  readonly x: number
+  readonly y: number
+  readonly z: number
+}
+
 export interface DefinitionDeBoss {
   readonly nom: string
   readonly vie: number
@@ -46,6 +59,8 @@ const GRACE = 0.9
 export const DEPART = 3.2
 /** Tant de coups pris en garde, et il riposte. Un coup ordinaire compte pour un. */
 export const RIPOSTE_APRES = 5
+/** Un bras saisi, l'explosion met ce temps-là à partir, en secondes : le boss reste tendu jusque-là. */
+export const AVANT_LE_RETOUR = 0.55
 /** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
 const BORD = 0.3
 
@@ -64,6 +79,12 @@ export class CombatDeBoss {
   /** Elle a esquivé parfaitement depuis le début de son attaque : c'est ce qui le mettra à découvert. */
   parfaite = false
   private etaitOuvert = false
+  /** Pour l'image : ses bras, ou null. */
+  bras: BrasDeBoss | null = null
+  /** Juché, ou pris dans un moment qu'on ne coupe pas : il ne riposte pas. */
+  occupe = false
+  /** Ce qu'il n'a plus à faire avant la fin de sa phase : ses scripts l'y notent. */
+  readonly dejaFait = new Set<string>()
 
   constructor(readonly definition: DefinitionDeBoss) {
     const { x, y, z, cap } = definition.boss
@@ -81,6 +102,8 @@ export class CombatDeBoss {
     this.temps = this.grace = 0
     this.depuisLaFin = null
     this.parfaite = this.etaitOuvert = false
+    this.lacher()
+    this.dejaFait.clear()
     this.boss.revenir()
   }
 
@@ -105,6 +128,7 @@ export class CombatDeBoss {
     const danger: Danger = { ecart: 0, ...nouveau, x, y, z, dx: 0, dz: 1, long, age: 0, passee: false }
     this.parfaite &&= this.dangers.length > 0
     this.pointer(jeu, danger)
+    // Sous le perso : même figé d'emblée, c'est là qu'il naît.
     this.dangers.push(danger)
     jeu.signaler({ nom: 'boss annonce', genre: danger.genre, x, y, z })
     return danger
@@ -152,9 +176,10 @@ export class CombatDeBoss {
     if (jeu.vie.aTerre !== null) return
     const phase = phases[this.phase]!
     // Assez tapé comme ça : il lâche ce qu'il faisait, et riposte. Pas au milieu d'une grosse attaque.
-    if (phase.riposte && boss.encaisse >= RIPOSTE_APRES && !boss.ouvert && boss.debout && boss.desarconne <= 0 && this.dangers.length === 0) {
+    if (phase.riposte && boss.encaisse >= RIPOSTE_APRES && !boss.ouvert && boss.debout && boss.desarconne <= 0 && this.dangers.length === 0 && !this.occupe) {
       boss.encaisse = 0
       jeu.adversaires.menace.renoncer()
+      this.lacher()
       this.script = phase.riposte(this, jeu)
       this.script.next()
     }
@@ -171,6 +196,7 @@ export class CombatDeBoss {
   private finirLaPhase(jeu: Jeu): void {
     const { boss } = this
     this.dangers = []
+    this.lacher()
     jeu.adversaires.menace.renoncer()
     jeu.adversaires.menace.revenir()
     boss.pv = boss.pvMax * this.definition.phases[this.phase]!.jusqua
@@ -179,6 +205,7 @@ export class CombatDeBoss {
     if (suivante) {
       this.phase++
       boss.pvDebut = boss.pv
+      this.dejaFait.clear()
       this.script = null
       this.temps = 0
       return
@@ -190,6 +217,14 @@ export class CombatDeBoss {
     boss.vx = boss.vz = 0
     this.script = partir(boss)
     this.script.next()
+  }
+
+  /** Ce qu'il tenait est lâché : ses bras rentrent, et il redescend. */
+  private lacher(): void {
+    this.bras = null
+    this.occupe = false
+    this.boss.y = this.definition.boss.y
+    this.boss.hors = this.boss.fondu = false
   }
 
   private avancerLesDangers(jeu: Jeu, dt: number): void {
@@ -212,9 +247,16 @@ export class CombatDeBoss {
 
   private pointer({ corps }: Jeu, danger: Danger): void {
     const { boss } = this
+    if (danger.sous) {
+      danger.x = corps.x
+      danger.z = corps.z
+      return
+    }
     danger.x = boss.x
     danger.z = boss.z
-    const angle = Math.atan2(corps.x - boss.x, corps.z - boss.z) + danger.ecart
+    // Un arc commence à côté d'elle, et la traverse.
+    const depart = danger.genre === 'arc' ? (-(danger.sens ?? 1) * danger.long) / 2 : 0
+    const angle = Math.atan2(corps.x - boss.x, corps.z - boss.z) + danger.ecart + depart
     danger.dx = Math.sin(angle)
     danger.dz = Math.cos(angle)
   }
@@ -228,6 +270,7 @@ export class CombatDeBoss {
     jeu.signaler({ nom: 'à terre' })
     jeu.adversaires.menace.renoncer()
     this.script = null
+    this.lacher()
   }
 
   /** Des murs qu'on ne voit pas, tout autour, et un plafond. */

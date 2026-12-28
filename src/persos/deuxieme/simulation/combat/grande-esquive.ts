@@ -23,6 +23,8 @@ const LOINS = [3.6, 4.6, 5.6] as const
 const ARRIVEE = 0.72
 /** Sa seconde explosion la relance à ce moment-là de son geste. */
 const RELANCE = 0.3
+/** À moins de ça du milieu d'un cercle, elle n'a pas de côté par où il serait plus court. En mètres. */
+const AU_MILIEU = 0.4
 /** La grosse attaque la menace à cette distance de sa bande près, en mètres. */
 const PRES = 0.6
 /** S'il pousse de côté d'au moins ça, c'est lui qui choisit. */
@@ -121,9 +123,11 @@ function choisir(jeu: Jeu, danger: Danger): Pick<GrandeEsquive, 'aDroite' | 'dx'
   const { corps, ordres, terrain } = jeu
   const combat = jeu.boss!
   const { x: [x0, x1], z: [z0, z1] } = combat.definition.arene
-  // La gauche de l'attaque. D'un cercle, on sort en s'éloignant de son milieu.
-  const rayon = Math.hypot(corps.x - danger.x, corps.z - danger.z) || 1
-  const [gx, gz] = danger.genre === 'cercle' ? [(corps.x - danger.x) / rayon, (corps.z - danger.z) / rayon] : [danger.dz, -danger.dx]
+  // La gauche de l'attaque. D'un cercle ou d'un arc, on sort en s'éloignant de son milieu. En plein milieu, par le côté, face à lui.
+  const rayon = Math.hypot(corps.x - danger.x, corps.z - danger.z)
+  const rond = danger.genre === 'cercle' || danger.genre === 'arc'
+  const face = Math.atan2(combat.boss.x - corps.x, combat.boss.z - corps.z)
+  const [gx, gz] = !rond ? [danger.dz, -danger.dx] : rayon > AU_MILIEU ? [(corps.x - danger.x) / rayon, (corps.z - danger.z) / rayon] : [Math.cos(face), -Math.sin(face)]
   const pousse = ordres.force > 0.3 ? ordres.x * gx + ordres.z * gz : 0
   const voulu = Math.abs(pousse) > IL_CHOISIT ? Math.sign(pousse) : Math.sign((corps.x - danger.x) * gx + (corps.z - danger.z) * gz) || 1
   const libre = (cote: number, loin: number): boolean => {

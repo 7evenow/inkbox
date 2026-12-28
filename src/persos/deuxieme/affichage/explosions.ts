@@ -12,6 +12,7 @@ import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { Disparition } from './disparition'
+import { AVANT_LE_RETOUR } from '../../../simulation/boss/combat'
 import { A_BOUT_PORTANT, AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
@@ -21,6 +22,7 @@ type Explosion = Extract<Evenement, { nom: 'explosion' }>
 type Laissee = Extract<Evenement, { nom: 'laissée' }>
 type Tir = Extract<Evenement, { nom: 'tir' }>
 type Eclat = Extract<Evenement, { nom: 'tir éclate' }>
+type Remontee = Extract<Evenement, { nom: 'saisie retournée éclate' }>
 
 /** La lumière d'une explosion. */
 const COULEUR = [1, 0.56, 0.16] as const
@@ -63,7 +65,9 @@ export class Explosions {
   private readonly cyclone: Cyclone
   private readonly fronde: Fronde
   private readonly disparition: Disparition
-  private readonly attente: (Explosion | Laissee | Tir | Eclat)[] = []
+  private readonly attente: (Explosion | Laissee | Tir | Eclat | Remontee)[] = []
+  /** Le long d'un bras qu'elle retourne, celles qui éclateront encore : dans combien de temps, et où. */
+  private readonly chaine: { dans: number; ou: THREE.Vector3; souffle: THREE.Vector3; taille: number }[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private tenue = false
@@ -99,7 +103,7 @@ export class Explosions {
       this.fronde.oublier()
       this.disparition.oublier()
       this.bouquet.oublier()
-      this.attente.length = this.lueurs.length = 0
+      this.attente.length = this.lueurs.length = this.chaine.length = 0
       this.crepite = this.lueurDesMains = 0
       this.seconde = null
     }
@@ -115,6 +119,10 @@ export class Explosions {
     if (evenement.nom === 'tir éclate') {
       this.attente.push(evenement)
       camera.secouer(evenement.gros ? 0.9 + 0.5 * evenement.charge : 0.2)
+    }
+    if (evenement.nom === 'saisie retournée éclate') {
+      this.attente.push(evenement)
+      camera.secouer(1.9)
     }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
@@ -138,6 +146,7 @@ export class Explosions {
       if (une.nom === 'laissée') this.laisser(une, vue)
       else if (une.nom === 'tir') this.jeter(une)
       else if (une.nom === 'tir éclate') this.eclaterAuLoin(une)
+      else if (une.nom === 'saisie retournée éclate') this.remonter(une)
       else this.eclater(une, vue)
     }
     this.attente.length = 0
@@ -158,6 +167,8 @@ export class Explosions {
     this.disparition.avancer(vue, dt)
     this.armer(vue, dt)
     this.charger(vue, dt)
+    this.tenir(vue, dt)
+    this.enchainerLeLong(dt)
     this.filerAuLoin(vue, dt)
     this.eclairer(vue, dt)
   }
@@ -187,6 +198,48 @@ export class Explosions {
     }
     this.gerbes.frapper(OU, BAS, taille * 1.2, gros ? 24 : 8)
     this.luire(OU, gros ? 14 : 7, gros ? 1.1 : 0.8, gros ? 0.5 : 0.28)
+  }
+
+  /** Sa paume sur le bras : tout y revient, comme avant son coup de grâce. */
+  private tenir({ retour }: VueDuDeuxieme, dt: number): void {
+    if (!retour || retour.age >= AVANT_LE_RETOUR) return
+    const main = retour.aGauche ? 1 : -1
+    const amasse = retour.age / AVANT_LE_RETOUR
+    this.bouquet.recueillir([main], amasse, dt, 0.6 + 0.4 * amasse)
+    this.gerbes.etoiles.naitre(this.paumes.trouver(main, OU), SUR_PLACE, (0.35 + 0.7 * amasse) * this.entre(0.85, 1.15), 0.045, { penche: this.entre(-0.25, 0.25), large: 0.9, creux: 0.46 }, { elan: ELAN.set(0, 0, 0) })
+  }
+
+  /** L'explosion remonte le long du bras, l'une après l'autre, et finit sur lui, énorme. */
+  private remonter({ x, y, z, vx, vy, vz }: Remontee): void {
+    OU.set(x, y, z)
+    const vers = new THREE.Vector3(vx - x, vy - y, vz - z)
+    const long = vers.length()
+    vers.normalize()
+    const combien = Math.max(1, Math.ceil(long / ENTRE_DEUX_MAILLONS))
+    for (let i = 0; i < combien; i++) this.chaine.push({ dans: i * UN_MAILLON, ou: OU.clone().addScaledVector(vers, (long * i) / combien), souffle: vers, taille: 0.55 + (0.5 * i) / combien })
+    this.chaine.push({ dans: combien * UN_MAILLON, ou: new THREE.Vector3(vx, vy, vz), souffle: vers, taille: 0 })
+  }
+
+  private enchainerLeLong(dt: number): void {
+    for (let i = 0; i < this.chaine.length; i++) {
+      const maillon = this.chaine[i]!
+      if ((maillon.dans -= dt) > 0) continue
+      this.chaine.splice(i--, 1)
+      const { ou, souffle, taille } = maillon
+      SOUFFLE.copy(souffle)
+      if (taille > 0) {
+        this.gerbes.jaillir(PETITE, ou, SOUFFLE, taille * 2)
+        this.gerbes.etoiles.cercler(ou, SOUFFLE, taille * 1.4, 0.24)
+        this.luire(ou, 7, 0.7, 0.22)
+        continue
+      }
+      // Sur lui : tout ce qu'elle y a mis.
+      this.gerbes.jaillir(GRANDE, ou, SOUFFLE, 2.1)
+      this.gerbes.jaillir(A_BOUT_PORTANT, ou, SOUFFLE, 0.75)
+      this.gerbes.jaillir(AU_RAS, LA.set(ou.x, ou.y - 1, ou.z), HAUT, 2.2)
+      this.gerbes.frapper(ou, BAS, 2.6, 30)
+      this.luire(ou, 18, 1.15, 0.55)
+    }
   }
 
   /** En route : une flamme effilée et son étoile, et derrière elle des flammes, des traits, des lambeaux et de la fumée. */
@@ -510,6 +563,8 @@ export class Explosions {
 }
 
 const vecteur = () => new THREE.Vector3()
+/** Le long d'un bras retourné : une explosion tous les tant de mètres, chacune ce temps-là après la précédente, en secondes. */
+const [ENTRE_DEUX_MAILLONS, UN_MAILLON] = [1.3, 0.028]
 /** La grosse, c'est de sa droite. */
 const SA_DROITE = [-1]
 /** Chargée à fond, un anneau tous les tant, en secondes. */

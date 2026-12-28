@@ -145,7 +145,7 @@ describe('un combat de boss', () => {
     expect(suite.some((vu) => vu.nom === 'attaque' && (vu as unknown as { touche: boolean }).touche)).toBe(true)
   })
 
-  it('bien jouée, on ne prend aucun coup, et sa vie descend jusqu’à la phase suivante, puis il s’en va', () => {
+  it('bien jouée, on ne prend aucun coup, et sa vie descend d’une phase à l’autre, puis il s’en va', () => {
     const robot = defier()
     const touches: string[] = []
     const attaques = new Set<string>()
@@ -166,8 +166,47 @@ describe('un combat de boss', () => {
     expect(nombre(vus, 'boss ouvert')).toBeGreaterThan(3)
     expect(grandes).toBeGreaterThan(3)
     expect(nombre(vus, 'menace')).toBeGreaterThan(0)
-    expect(nombre(vus, 'boss phase')).toBe(1)
+    expect(nombre(vus, 'boss phase')).toBe(2)
     expect(nombre(vus, 'boss parti')).toBe(1)
     expect(robot.jeu.boss).toBeNull()
+  })
+})
+
+describe('la phase 2 : les tentacules', () => {
+  /** Lui, au début de la seconde phase. */
+  function enPhase2(): Robot {
+    const robot = defier()
+    jouer(robot, 1, () => robot.jeu.vie.revenir())
+    combat(robot).boss.pv = 160
+    jouer(robot, 1 / 30, () => {})
+    expect(combat(robot).phase).toBe(1)
+    return robot
+  }
+
+  it('il se change sans que rien ne l’atteigne, puis montre ses grandes attaques', () => {
+    const robot = enPhase2()
+    const { boss } = combat(robot)
+    jouer(robot, 1, () => robot.jeu.vie.revenir())
+    expect(boss.debout).toBe(false)
+    const genres = new Set<string>()
+    const gestes = new Set<string>()
+    jouer(robot, 90, () => {
+      robot.jeu.vie.revenir()
+      if (boss.pv > 130 && !boss.hors) boss.pv = 119
+      for (const danger of combat(robot).dangers) genres.add(danger.genre)
+      gestes.add(boss.geste)
+    })
+    expect([...genres].sort()).toEqual(expect.arrayContaining(['arc', 'cercle', 'saisie']))
+    expect([...gestes]).toContain('Echasses')
+    // Redescendu de ses échasses.
+    expect(boss.y).toBeLessThan(TRAITRE.arene.y + 3.1)
+  })
+
+  it('qui ne se trompe jamais n’y prend aucun dégât, et finit par le mettre à un tiers', () => {
+    const robot = enPhase2()
+    const vus = jouer(robot, 400, () => sansFaute(robot), () => combat(robot).depuisLaFin !== null)
+    expect(nombre(vus, 'saisie retournée')).toBeGreaterThan(0)
+    expect(vus.filter((vu) => vu.nom === 'attaque' && (vu as unknown as { touche: boolean }).touche)).toEqual([])
+    expect(combat(robot).depuisLaFin).not.toBeNull()
   })
 })

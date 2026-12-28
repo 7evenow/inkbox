@@ -41,8 +41,16 @@ const MECHE: Partial<Geste> = { long: 0, atteint: 1, raide: 60, plie: 0, crochet
 /** Le dernier coup de la rafale, des deux bras. Comme dans animations_tentacules.py et coups-formes.ts. */
 const DERNIERE = 0.6
 
+/** En boss, un bras jeté au bout du toit, raide jusqu'à ce qu'il vise ; l'autre reste armé derrière lui. */
+const AU_LOIN: Partial<Geste> = { long: 0, atteint: 1, raide: 46, plie: 0, crochet: 0, poids: 0, front: 1, vrille: 0.35 }
+
 export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> = {
   'Garde tentacules': { G: [{ quand: 0 }], D: [{ quand: 0 }] },
+  // Le boss les tient à leur première pose : la fin ne sert qu'à les ranger.
+  'Boss tendu D': { D: [{ quand: 0, ...AU_LOIN }, { quand: 1 }], G: [{ quand: 0, ...ARME }, { quand: 1 }] },
+  'Boss tendu G': { G: [{ quand: 0, ...AU_LOIN }, { quand: 1 }], D: [{ quand: 0, ...ARME }, { quand: 1 }] },
+  // Juché : les deux plantés de chaque côté, ils le portent.
+  'Boss echasses': deuxBras([{ quand: 0, ...TENDUES, accroche: 1 }, { quand: 1 }]),
 
   // Il se couvre derrière elles. Un coup les tasse contre lui, serrées, puis elles se redéploient.
   'Garde haute tentacules': deuxBras([{ quand: 0, ...BOUCLIER }]),

@@ -94,6 +94,8 @@ export class VueDuDeuxieme extends Vue {
   visee: { readonly charge: number; readonly lachee: number | null } | null = null
   /** Sa grande vrille : vers quel côté, et où en est son geste, de 0 à 1. Null : elle n'en fait pas. */
   vrille: { readonly aDroite: boolean; readonly place: number } | null = null
+  /** Elle retourne un bras de boss : depuis quand, et s'il est à sa gauche. La main qui le tient, c'est celle de ce côté. */
+  retour: { readonly age: number; readonly aGauche: boolean } | null = null
   /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
   esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle arrête une voiture : laquelle, quel geste, et où il en est, de 0 à 1. */
@@ -136,6 +138,7 @@ export class VueDuDeuxieme extends Vue {
     const { garde, esquive } = combat
     this.esquive = esquive && { ...esquive }
     this.vrille = combat.vrille && { ...combat.vrille }
+    this.retour = combat.retour && { age: combat.retour.age, aGauche: combat.retour.aGauche }
     const { visee, volants, jet, main } = pouvoirs.tirs
     this.tirs = volants
     this.jet = jet && { place: Math.min(1, jet.age / GESTE), aGauche: main === 1 }

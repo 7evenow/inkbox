@@ -29,6 +29,11 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'finisher prêt') return this.gresiller()
     if (evenement.nom === 'finisher refusé') return this.refuser()
     if (evenement.nom === 'tir') return this.grande(evenement.gros ? 0.9 + 0.5 * evenement.charge : 0.45)
+    if (evenement.nom === 'saisie retournée') return this.grande(0.4)
+    if (evenement.nom === 'saisie retournée éclate') {
+      this.grande(1.6)
+      return this.gronder(1, 0.6)
+    }
     if (evenement.nom === 'tir éclate') {
       if (!evenement.gros) return this.grande(0.35)
       this.grande(1.1 + 0.4 * evenement.charge)

@@ -1,3 +1,5 @@
+import type { GenreDeDanger } from './boss/dangers'
+
 /** `super` : il s'est ramassé à l'arrêt, et saute bien plus haut. */
 export type GenreDeSaut = 'simple' | 'super'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
@@ -54,7 +56,7 @@ export type Evenement =
   | { nom: 'libéré'; x: number; z: number; combien: number; total: number }
   /** Un boss : le combat commence, il annonce une grosse attaque de là, il perd de la vie, sa phase finit, ou le combat s'arrête. */
   | { nom: 'boss commence' }
-  | { nom: 'boss annonce'; genre: 'vague' | 'pieux' | 'ruee' | 'cercle'; x: number; y: number; z: number }
+  | { nom: 'boss annonce'; genre: GenreDeDanger; x: number; y: number; z: number }
   | { nom: 'boss ouvert'; x: number; y: number; z: number }
   | { nom: 'boss touché'; x: number; y: number; z: number; combien: number; ouvert: boolean }
   | { nom: 'boss phase'; phase: number; derniere: boolean; x: number; y: number; z: number }

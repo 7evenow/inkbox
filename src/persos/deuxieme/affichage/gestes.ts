@@ -7,7 +7,9 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { TOUS_LES_COUPS } from '../simulation/combat/coups-de-situation'
 import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
+import { AVANT_LE_RETOUR } from '../../../simulation/boss/combat'
 import { GRANDE_VRILLE } from '../simulation/combat/grande-esquive'
+import { S_EN_REMET, Y_VA } from '../simulation/combat/saisie'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
@@ -354,9 +356,9 @@ export class GestesDuDeuxieme extends Gestes {
    * Campée, elle charge la grosse puis la jette : la première moitié de son geste suit ce qu'elle a chargé.
    * Et à l'arrêt, la petite a tout son corps derrière elle. En courant, seuls son buste et ses bras la jettent : voir `jeter`.
    */
-  private tirer({ visee, jet, auSol, vitesse }: VueDuDeuxieme): boolean {
+  private tirer({ visee, jet, retour, auSol, vitesse }: VueDuDeuxieme): boolean {
     const avant = this.tirait
-    const entier = visee !== null || (jet !== null && auSol && vitesse < A_L_ARRET)
+    const entier = visee !== null || retour !== null || (jet !== null && auSol && vitesse < A_L_ARRET)
     this.tirait = entier
     if (!entier) {
       if (avant) this.animations.couper(SE_REMET)
@@ -366,7 +368,9 @@ export class GestesDuDeuxieme extends Gestes {
     this.geste = this.plongeon = this.dosAuVol = null
     this.lancee = this.plane = false
     // Elle se ramasse vite, puis de moins en moins.
-    if (visee) this.faire('Tir charge', visee.lachee === null ? 0.5 * (1 - (1 - visee.charge) ** 3) : 0.5 + 0.5 * visee.lachee)
+    // Un bras saisi : la paume posée dessus, puis tout son corps suit l'explosion qui part.
+    if (retour) this.faire(cote('Tir', retour.aGauche), retour.age < AVANT_LE_RETOUR ? Math.min(0.5, (retour.age / Y_VA) * 0.5) : 0.5 + 0.5 * Math.min(1, (retour.age - AVANT_LE_RETOUR) / S_EN_REMET))
+    else if (visee) this.faire('Tir charge', visee.lachee === null ? 0.5 * (1 - (1 - visee.charge) ** 3) : 0.5 + 0.5 * visee.lachee)
     else this.faire(cote('Tir', jet!.aGauche), jet!.place)
     return true
   }

@@ -159,6 +159,16 @@ export class Boss extends Mannequin {
     this.passer('garde')
   }
 
+  /** Un coup qu'il ne peut ni parer ni éviter : il perd de la vie, et titube ce temps-là. */
+  foudroyer(combien: number, duree: number, dx: number, dz: number): void {
+    this.blesser(combien)
+    this.sursaut = SURSAUTE
+    this.vx = dx * 3
+    this.vz = dz * 3
+    this.desarconne = duree
+    this.passer('garde')
+  }
+
   private blesser(combien: number): void {
     this.pv = Math.max(0, this.pv - combien)
     this.touche = { combien: combien + (this.touche?.combien ?? 0), ouvert: this.ouvert }

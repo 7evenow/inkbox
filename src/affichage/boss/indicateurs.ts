@@ -25,8 +25,10 @@ class Bande {
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array(12)
   private readonly uniformes = {
-    /** 0 : une bande ; 1 : un disque ; 2 : l'anneau d'un boss à découvert. */
+    /** 0 : une bande ; 1 : un disque ; 2 : l'anneau d'un boss à découvert ; 3 : un arc. */
     uForme: { value: 0 },
+    /** D'un arc : d'où il part, en radians, de combien il tourne, et de quel côté. */
+    uArc: { value: new THREE.Vector3(0, 0, 1) },
     uTemps: { value: 0 },
     /** Sa longueur et sa largeur, en mètres. */
     uTaille: { value: new THREE.Vector2(1, 1) },
@@ -52,19 +54,21 @@ class Bande {
 
   /** `vivant` : son attaque est toujours en route. */
   avancer(vivant: boolean, dt: number): void {
-    const { uForme, uTemps, uTaille, uLa, uPrete, uFront } = this.uniformes
+    const { uForme, uTemps, uTaille, uLa, uPrete, uFront, uArc } = this.uniformes
     const { danger } = this
     if (!danger) return
     uLa.value = approcher(uLa.value, vivant ? 1 : 0, dt / (vivant ? PARAIT : S_EFFACE))
     if (!vivant && uLa.value === 0) return this.effacer()
     uTemps.value += dt
     if (vivant) {
-      const { genre, x, y, z, dx, dz, large, long } = danger
-      const rond = genre === 'cercle'
-      if (rond) this.poser(x - long, y, z, 1, 0, long * 2, long * 2)
-      else this.poser(x, y, z, dx, dz, large, long)
-      uForme.value = rond ? 1 : 0
-      uTaille.value.set(rond ? long * 2 : long, large)
+      const { genre, x, y, z, dx, dz, large, long, sens = 1 } = danger
+      // Un arc et un cercle se lisent dans le carré qui les contient.
+      const rayon = genre === 'cercle' ? long : genre === 'arc' ? large : null
+      if (rayon === null) this.poser(x, y, z, dx, dz, large, long)
+      else this.poser(x - rayon, y, z, 1, 0, rayon * 2, rayon * 2)
+      uForme.value = genre === 'arc' ? 3 : rayon === null ? 0 : 1
+      uTaille.value.set(rayon === null ? long : rayon * 2, large)
+      uArc.value.set(Math.atan2(dx, dz), long, sens)
       uPrete.value = borner(danger.age / danger.annonce, 0, 1)
       uFront.value = front(danger)
     }

@@ -12,17 +12,26 @@ import { EffetsDeSceneDuPremier } from './cinema'
 import { CorpsDuPremier } from './corps'
 import { Croissant } from './formes/croissant'
 import { Geyser } from './formes/geyser'
+import { Pieux } from './formes/pieux'
 
 /** Ses gestes en boss : tous sont dans son modèle. */
-const GESTES = ['Repos', 'Marche', 'Lame en course', 'Garde lame', 'Encaisse', 'Lame taille', 'Lame revers', 'Lame fendoir', 'Charge croissant', 'Lame croissant', 'Charge geyser', 'Lame geyser', 'Charge guillotine', 'Lame ruee']
+const GESTES = ['Repos', 'Marche', 'Lame en course', 'Garde lame', 'Encaisse', 'Lame taille', 'Lame revers', 'Lame fendoir', 'Charge croissant', 'Lame croissant', 'Charge geyser', 'Lame geyser', 'Charge guillotine', 'Lame ruee', 'Garde tentacules', 'Tentacules en course', 'Tentacules poussent', 'Fouette', 'Fouette revers', 'Claque', 'Pieux', 'Mitraille', 'Harpon', 'Couronne', 'Echasses']
 /** Ceux-là tournent en boucle : leur moment est le sien, à l'image. */
-const EN_BOUCLE = ['Repos', 'Marche', 'Lame en course', 'Garde lame']
+const EN_BOUCLE = ['Repos', 'Marche', 'Lame en course', 'Garde lame', 'Garde tentacules', 'Tentacules en course']
 /** Il passe d'un geste au suivant en ce temps, en secondes. Un coup reçu le secoue pendant celui-ci. */
 const [FONDU, SURSAUT] = [0.11, 0.26]
 /** Sa lame de boss est plus grande que la sienne : de cette part de ce qu'elle peut grandir. Et ses pieux, de tant de fois. */
 const [GRANDE_LAME, GRANDS_PIEUX] = [0.7, 1.3]
-/** Les rayons de son cercle de pics. */
-const RAYONS = 9
+/** Sous ses petits cercles, ils restent bas : il y en a plusieurs à la fois, ils ne doivent pas boucher la vue. */
+const PETITS_PIEUX = 0.65
+/** Les rayons de son cercle de pics : le grand, puis les petits, sous ce rayon en mètres. */
+const [RAYONS, PETITS_RAYONS, PETIT] = [9, 6, 3.5]
+/** Ses tentacules, en boss, sont tant de fois plus épaisses que les siennes. */
+const GROS_BRAS = 2.3
+/** Ce que claque chaque attaque aux tentacules en partant. */
+const BRUITS = { arc: 'Fouette', javelot: 'Harpon', saisie: 'Harpon' } as const
+/** Le bout d'un bras qui balaie lâche de l'encre tous les tant, en secondes. */
+const UNE_GICLEE = 0.04
 /** La longueur d'une rangée de pieux d'un seul tenant, en mètres : au-delà, une autre la prolonge. */
 const RANGEE = 11
 /** Parti, son encre se referme sur lui à ce moment, puis on ne le voit plus, en secondes. */
@@ -46,8 +55,15 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private readonly croissants: Croissant[]
   private readonly rangees: Geyser[]
   private suivies: Suivie[] = []
+  /** Un bouquet de pieux au milieu de chaque petit cercle. */
+  private readonly bouquets: Pieux[]
+  private prochainBouquet = 0
+  private enTentacules = false
+  private giclee = 0
   private geste = ''
   private phase = 0
+  /** La hauteur du toit. */
+  private sol = 0
   private avalee = false
   private sursaut = 0
   private fondu = false
@@ -62,19 +78,23 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.effets = new EffetsDeSceneDuPremier(outils, this.acteur.figurant.corps as CorpsDuPremier)
     this.effets.enForme('lame')
     this.croissants = [0, 1, 2].map(() => new Croissant(loge))
-    this.rangees = Array.from({ length: 18 }, () => new Geyser(loge))
+    this.rangees = Array.from({ length: 48 }, () => new Geyser(loge))
+    this.bouquets = [0, 1, 2, 3].map(() => new Pieux(loge))
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
   }
 
   avancer(combat: CombatDeBoss, lui: VueDeMannequin, oeil: THREE.PerspectiveCamera, dt: number): void {
     const { definition: { arene }, boss, depuisLaFin } = combat
+    this.sol = arene.y
     if (depuisLaFin !== null) this.partir(depuisLaFin, lui)
     else if (this.avalee) {
       this.avalee = false
       this.acteur.visible = true
     }
     this.jouer(combat, lui, dt)
+    for (const bouquet of this.bouquets) bouquet.avancer(dt)
+    this.changer(combat, lui)
     this.seFondre(boss.fondu, lui)
     // Un coup l'atteint : son encre gicle.
     if (boss.sursaut > this.sursaut + 0.05) this.effets.signal('gicle', { ou: new THREE.Vector3(lui.x, lui.y + 1.15, lui.z), vers: new THREE.Vector3(-Math.sin(lui.cap), 0.4, -Math.cos(lui.cap)), force: boss.ouvert ? 0.55 : 0.3 })
@@ -82,7 +102,30 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     const { anim, place } = this.moment(boss.sursaut, lui, dt)
     const charge = anim.startsWith('Charge') ? place : 0
     this.effets.gorger(charge, GRANDE_LAME + (anim.startsWith('Charge') ? place : anim === 'Lame croissant' || anim === 'Lame geyser' ? borner(1 - 2 * place, 0, 1) : 0))
-    if (this.acteur.visible) this.effets.avancer({ anim, place, bras: null, cible: null, sol: arene.y, oeil, dt })
+    if (!this.acteur.visible) return
+    const { bras } = combat
+    const [gauche, droit] = (bras?.vers ?? []).map((vers) => vers && { vise: new THREE.Vector3(vers.x, vers.y, vers.z), debout: HAUT })
+    this.effets.avancer({ anim, place, bras: bras && { anim: bras.geste, place: bras.place }, cible: null, sol: arene.y, oeil, dt }, bras ? [gauche ?? null, droit ?? null] : undefined)
+    this.gicler(combat, dt)
+  }
+
+  /** À la seconde phase, sa lame rentre et ses tentacules percent. */
+  private changer(combat: CombatDeBoss, lui: VueDeMannequin): void {
+    if (this.enTentacules || combat.phase === 0 || (lui.geste !== 'Tentacules poussent' && combat.boss.hors)) return
+    this.enTentacules = true
+    this.effets.signal('forme', { genre: 'tentacules' })
+    this.effets.grossir(GROS_BRAS)
+    this.effets.signal('mare', { ou: new THREE.Vector3(lui.x, lui.y, lui.z), force: 1.8, nombre: 4 })
+    this.effets.signal('pieux', { ou: new THREE.Vector3(lui.x, lui.y, lui.z), genre: 'couronne' })
+    this.effets.signal('eclair', { ou: new THREE.Vector3(lui.x, lui.y + 1.2, lui.z), vers: HAUT, force: 2 })
+    this.outils.secouer(0.9)
+  }
+
+  /** Le bras qui balaie sème de l'encre à son bout. */
+  private gicler({ dangers, bras }: CombatDeBoss, dt: number): void {
+    if ((this.giclee -= dt) > 0 || !bras || !dangers.some((danger) => danger.genre === 'arc' && front(danger) > 0)) return
+    this.giclee = UNE_GICLEE
+    for (const vers of bras.vers) if (vers) this.effets.signal('gouttes', { ou: new THREE.Vector3(vers.x, vers.y, vers.z), vers: HAUT, force: 0.6, nombre: 6 })
   }
 
   fermer(): void {
@@ -105,11 +148,13 @@ export class ImagesDuTraitre implements ImagesDeBoss {
       place = this.phase
     }
     const corps = this.acteur.figurant.corps
+    // Juché, ses pieds ne cherchent pas le sol.
+    const juche = lui.y > this.sol + 0.3
     corps.place.position.set(lui.x, lui.y, lui.z)
     corps.place.rotation.y = lui.cap
     const fondu = this.geste === '' ? 0 : FONDU
     this.geste = anim
-    this.acteur.jouer({ anim, place, fondu }, null, null, dt, anim === 'Lame ruee' ? null : lui.y)
+    this.acteur.jouer({ anim, place, fondu }, null, null, dt, anim === 'Lame ruee' || juche ? null : lui.y)
     return { anim, place }
   }
 
@@ -138,9 +183,9 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private jouer(combat: CombatDeBoss, lui: VueDeMannequin, dt: number): void {
     for (const danger of combat.dangers) {
       if (this.suivies.some((suivie) => suivie.danger === danger)) continue
-      const pieux = danger.genre === 'pieux' || danger.genre === 'cercle'
+      const enCroissant = danger.genre === 'vague' || danger.genre === 'ruee'
       const libre = this.croissants.find((croissant) => !this.suivies.some((suivie) => suivie.croissant === croissant))
-      this.suivies.push({ danger, croissant: pieux ? null : (libre ?? this.croissants[0]!), rangees: [], partie: false, close: false })
+      this.suivies.push({ danger, croissant: enCroissant ? (libre ?? this.croissants[0]!) : null, rangees: [], partie: false, close: false })
     }
     this.suivies = this.suivies.filter((suivie) => {
       const { danger } = suivie
@@ -166,19 +211,30 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private lancer(suivie: Suivie, lui: VueDeMannequin): void {
     suivie.partie = true
     const { genre, x, y, z, dx, dz, long, large } = suivie.danger
-    const semer = (ax: number, az: number, travers: number) => {
+    const semer = (ax: number, az: number, travers: number, taille = GRANDS_PIEUX) => {
       for (let de = 0; de < long; de += RANGEE) {
         const rangee = this.rangees.find((libre) => libre.onde === null && !this.suivies.some((autre) => autre.rangees.includes(libre)))
         if (!rangee) break
-        rangee.partir({ x, y, z, dx: ax, dz: az, large: travers, fait: Math.max(0.6, de), loin: Math.min(long, de + RANGEE), pleine: true, taille: GRANDS_PIEUX })
+        rangee.partir({ x, y, z, dx: ax, dz: az, large: travers, fait: Math.max(0.6, de), loin: Math.min(long, de + RANGEE), pleine: true, taille })
         suivie.rangees.push(rangee)
       }
     }
+    // Ses bras, eux, sont déjà à l'image : il ne reste que le claquement.
+    if (genre === 'arc' || genre === 'javelot' || genre === 'saisie') {
+      this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: BRUITS[genre] } })
+      this.outils.secouer(genre === 'arc' ? 0.6 : 0.35)
+      return
+    }
     if (genre === 'cercle') {
-      for (let i = 0; i < RAYONS; i++) semer(Math.sin((i / RAYONS) * 2 * Math.PI), Math.cos((i / RAYONS) * 2 * Math.PI), 1.6)
-      this.effets.signal('mare', { ou: new THREE.Vector3(x, y, z), force: 1.6, nombre: 3 })
+      const petit = long < PETIT
+      const rayons = petit ? PETITS_RAYONS : RAYONS
+      // D'un petit au suivant, ils ne sortent pas tous du même côté.
+      const tourne = petit ? this.prochainBouquet * 0.4 : 0
+      for (let i = 0; i < rayons; i++) semer(Math.sin((i / rayons) * 2 * Math.PI + tourne), Math.cos((i / rayons) * 2 * Math.PI + tourne), petit ? 1.2 : 1.6, petit ? PETITS_PIEUX : GRANDS_PIEUX)
+      if (petit) this.bouquets[this.prochainBouquet++ % this.bouquets.length]!.enBouquet(new THREE.Vector3(x, y, z))
+      this.effets.signal('mare', { ou: new THREE.Vector3(x, y, z), force: petit ? 0.7 : 1.6, nombre: petit ? 2 : 3 })
       this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: 'Lame geyser' } })
-      this.outils.secouer(0.7)
+      this.outils.secouer(petit ? 0.35 : 0.7)
       return
     }
     if (genre === 'pieux') {

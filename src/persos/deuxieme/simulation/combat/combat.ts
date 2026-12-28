@@ -10,6 +10,7 @@ import { enHaut } from './en-l-air'
 import type { Esquive } from './esquive'
 import type { Garde } from './garde'
 import type { GrandeEsquive } from './grande-esquive'
+import type { Retour } from './saisie'
 import { Jauge } from './jauge'
 import { pourFinir, selonSaPlace } from './situation'
 
@@ -94,6 +95,8 @@ export class Combat {
   esquive: Esquive | null = null
   /** Sa grande vrille, face à un boss. Null : elle n'en fait pas. */
   vrille: GrandeEsquive | null = null
+  /** Le bras de boss qu'elle est en train de retourner. */
+  retour: Retour | null = null
   /** Ce qu'elle a gagné en se battant, et le coup de grâce que ça lui donne. */
   readonly jauge = new Jauge()
 

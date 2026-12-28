@@ -10,7 +10,7 @@ import { Eclat } from './eclat'
 import { Flash } from './flash'
 import { Lame } from './formes/lame'
 import { Pieux } from './formes/pieux'
-import { Tentacules } from './formes/tentacules'
+import { type Cible, Tentacules } from './formes/tentacules'
 import { Manches } from './manches'
 import { Nappes } from './nappes'
 
@@ -78,6 +78,11 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.lame.grande = grande
   }
 
+  /** Ses tentacules grossissent : tant de fois plus épaisses. */
+  grossir(combien: number): void {
+    for (const tentacule of this.tentacules) tentacule.epaisseur = combien
+  }
+
   signal(nom: string, { ou, vers = HAUT, force = 1, nombre, genre = '', son }: Signe): void {
     if (son) this.bruits.reagir(son as unknown as Evenement)
     if (nom === 'forme') {
@@ -112,7 +117,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     }
   }
 
-  avancer({ anim, place, bras, cible, sol, oeil, dt }: Instant): void {
+  /** `chacun` : ce que vise le bras gauche, puis le droit, quand ils ne visent pas la même chose. */
+  avancer({ anim, place, bras, cible, sol, oeil, dt }: Instant, chacun?: readonly [Cible | null, Cible | null]): void {
     this.sol = sol
     OEIL.copy(oeil.position)
     // L'ancienne forme rentre d'abord, la suivante pousse ensuite.
@@ -139,7 +145,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.lueur += dt * LUEUR.vite
     this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
     const geste = bras ?? { anim, place }
-    if (this.montree === 'tentacules') this.tentacules.forEach((tentacule) => tentacule.avancer(geste.anim, geste.place, cible, sol, Math.max(0, this.pousse), dt))
+    if (this.montree === 'tentacules') this.tentacules.forEach((tentacule, i) => tentacule.avancer(geste.anim, geste.place, chacun ? chacun[i]! : cible, sol, Math.max(0, this.pousse), dt))
     const [gauche, droit] = this.tentacules.map(({ sorties }) => (sorties > SORTIES ? SANS_LE_BRAS : SANS_ENCRE)) as [number, number]
     this.corps.uniformes.uSansBras.value.set(gauche, droit)
     this.manches.avancer(dt)

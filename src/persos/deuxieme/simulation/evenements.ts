@@ -46,6 +46,9 @@ export type EvenementDuDeuxieme =
   | { nom: 'tir éclate'; gros: boolean; charge: number; touche: boolean; x: number; y: number; z: number; dx: number; dy: number; dz: number }
   /** Elle vrille hors d'une grosse attaque. `parfaite` : au dernier moment. */
   | { nom: 'grande esquive'; parfaite: boolean; x: number; y: number; z: number }
+  /** Elle saisit le bras d'un boss, là. Puis son explosion le remonte jusqu'à lui, en `vx`, `vy`, `vz`. */
+  | { nom: 'saisie retournée'; x: number; y: number; z: number }
+  | { nom: 'saisie retournée éclate'; x: number; y: number; z: number; vx: number; vy: number; vz: number }
   /** Sa jauge est pleine. Elle commence un coup de grâce sur celui qui est dans cette direction : le combientième des poings, ou des pieds, et si c'est en miroir. Au milieu, le temps se suspend. Puis il est fini. */
   | { nom: 'finisher prêt' }
   | { nom: 'finisher'; avec: Attaque; laquelle: number; miroir: boolean; dx: number; dz: number }

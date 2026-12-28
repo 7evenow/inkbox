@@ -1,6 +1,8 @@
+import { angleCourt } from '../../commun/maths'
+
 /**
- * Les grosses attaques d'un boss : des bandes au sol, qui s'annoncent, puis partent d'un bout vers l'autre.
- * Tant qu'elle n'est pas figée, une bande suit le perso. Ce qui est dessiné au sol, c'est exactement ce qui touche.
+ * Les grosses attaques d'un boss : des bandes, des disques ou des arcs au sol, qui s'annoncent, puis partent d'un bout vers l'autre.
+ * Tant qu'elle n'est pas figée, une attaque suit le perso. Ce qui est dessiné au sol, c'est exactement ce qui touche.
  */
 
 /** La moitié de la largeur du perso : il en faut autant pour être hors d'une bande. En mètres. */
@@ -8,8 +10,12 @@ export const RAYON_DU_PERSO = 0.28
 /** Derrière lui, la bande porte encore sur cette longueur, en mètres. */
 const DERRIERE = 0.6
 
-/** `cercle` : tout autour de lui d'un coup, sur un rayon de `long`. Les autres sont des bandes. */
-export type GenreDeDanger = 'vague' | 'pieux' | 'ruee' | 'cercle'
+/**
+ * `cercle` : tout d'un coup autour d'un point, sur un rayon de `long` : autour de lui, ou sous le perso (`sous`).
+ * `arc` : un balayage autour de lui. Son rayon est `large`, en mètres ; il part de la direction `dx`, `dz` et tourne de `long` radians, du côté de `sens` ; `vite` en radians par seconde.
+ * Les autres sont des bandes droites.
+ */
+export type GenreDeDanger = 'vague' | 'pieux' | 'ruee' | 'cercle' | 'arc' | 'javelot' | 'saisie'
 
 export interface Danger {
   readonly genre: GenreDeDanger
@@ -33,13 +39,17 @@ export interface Danger {
   readonly vite: number
   /** Elle vise à cet angle à côté du perso, en radians. */
   readonly ecart: number
+  /** Un cercle qui naît sous le perso, et non autour du boss. */
+  readonly sous?: boolean
+  /** De quel côté un arc balaie : 1 vers sa gauche, -1 vers sa droite. */
+  readonly sens?: number
   /** Temps depuis qu'elle s'annonce. */
   age: number
   /** Elle a déjà eu son mot à dire : touché, ou évité. */
   passee: boolean
 }
 
-export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite'> & { ecart?: number }
+export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens'> & { ecart?: number }
 
 /** Jusqu'où elle est arrivée, en mètres. Négatif : elle n'est pas encore partie. */
 export const front = ({ age, annonce, vite }: Danger): number => (age - annonce) * vite
@@ -50,9 +60,17 @@ export const estFigee = ({ age, annonce, fige }: Danger): boolean => age >= anno
 /** Elle est arrivée au bout. */
 export const estFinie = (danger: Danger): boolean => front(danger) > danger.long
 
-/** À quelle distance du départ est ce point, s'il est dans la bande. Null sinon. `marge` : ce qu'il faut de plus de chaque côté. */
-export function dansLaBande({ genre, x, z, dx, dz, large, long }: Danger, px: number, pz: number, marge = RAYON_DU_PERSO): number | null {
+/** À quelle distance du départ est ce point, s'il est dans la bande. Null sinon. `marge` : ce qu'il faut de plus de chaque côté. D'un arc, c'est l'angle depuis son départ. */
+export function dansLaBande({ genre, x, z, dx, dz, large, long, sens = 1 }: Danger, px: number, pz: number, marge = RAYON_DU_PERSO): number | null {
   const [ex, ez] = [px - x, pz - z]
+  if (genre === 'arc') {
+    const rayon = Math.hypot(ex, ez)
+    if (rayon > large + marge) return null
+    const jeu = marge / Math.max(1, rayon)
+    let tourne = sens * angleCourt(Math.atan2(ex, ez) - Math.atan2(dx, dz))
+    if (tourne < -jeu) tourne += 2 * Math.PI
+    return tourne > long + jeu ? null : Math.max(0, tourne)
+  }
   if (genre === 'cercle') {
     const rayon = Math.hypot(ex, ez)
     return rayon > long + marge ? null : rayon

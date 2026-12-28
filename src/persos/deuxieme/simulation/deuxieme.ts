@@ -15,6 +15,7 @@ import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
 import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
+import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
@@ -63,7 +64,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -415,6 +416,17 @@ export class Deuxieme extends Pouvoirs {
     if (this.eviteLesGrosses(jeu)) return true
     const { frappe } = this.combat
     return frappe?.coup.contre !== undefined && !frappe.touche
+  }
+
+  /** Elle attend que sa vrille la rende, et ne le saisit pas si un coup l'a prise. */
+  override retourner(jeu: Jeu, bras: Parameters<typeof preparerLeRetour>[1]): boolean {
+    const { mouvement } = jeu
+    const vrille = this.combat.vrille
+    if (mouvement === grandeEsquive.nom && vrille && vrille.place * GRANDE_VRILLE.duree < GRANDE_VRILLE.libre) return false
+    if (mouvement === encaisser.nom || mouvement === finisher.nom || jeu.vie.aTerre !== null) return false
+    this.combat.retour = preparerLeRetour(jeu, bras)
+    jeu.lancer(saisieRetournee.nom)
+    return true
   }
 
   override eviteLesGrosses({ mouvement, depuisDebut }: Jeu): boolean {

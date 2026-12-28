@@ -32,7 +32,7 @@ const [DE_TRAVERS, HORS_DU_REGARD] = [20, 0.35]
 /** Campée, sa vitesse s'éteint à cette vivacité. */
 const SE_PLANTE = 16
 /** Ce qui l'occupe trop pour en jeter une. */
-const PRISE_AILLEURS = ['finisher', 'encaisser', 'éclipse', 'arrêt du moteur', 'arrêt de face', 'arrêt par derrière', 'arrêt par le flanc', 'coup']
+const PRISE_AILLEURS = ['saisie retournée', 'finisher', 'encaisser', 'éclipse', 'arrêt du moteur', 'arrêt de face', 'arrêt par derrière', 'arrêt par le flanc', 'coup']
 
 /** Une de ses explosions, en route. */
 export interface Projectile {
