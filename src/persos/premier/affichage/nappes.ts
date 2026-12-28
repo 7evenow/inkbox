@@ -3,7 +3,7 @@ import { attributVif, materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Loge } from '../../../affichage/loge'
 import { angleCourt, hasard, palier } from '../../../commun/maths'
-import ENCRE_DE_FLAQUE from './nuanceurs/flaque-encre.frag.glsl?raw'
+import ENCRE_DE_NAPPE from './nuanceurs/nappe-encre.frag.glsl?raw'
 import TRAIT from './nuanceurs/flaque.glsl?raw'
 import SOMMETS from './nuanceurs/flaque.vert.glsl?raw'
 import LIQUIDE from './nuanceurs/liquide.glsl?raw'
@@ -176,6 +176,6 @@ function creer(loge: Loge, bords: Float32Array, triangles: number[]): Nappe {
   forme.setIndex(triangles)
   forme.setDrawRange(0, 0)
   const options = { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 }
-  loge.ajouter({ aplats: materiau(SOMMETS, [LIQUIDE, TRAIT, COULEURS], siens, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_FLAQUE], siens, options) })(forme)
+  loge.ajouter({ aplats: materiau(SOMMETS, [LIQUIDE, TRAIT, COULEURS], siens, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_NAPPE], siens, options) })(forme)
   return { forme, positions, uniformes: siens, age: 0, duree: 0, contour: Array<number>(TOUR).fill(1), rayon: 0, milieu: new THREE.Vector3(), source: null, suit: 0, chemin: [] }
 }
