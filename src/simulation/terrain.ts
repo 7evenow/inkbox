@@ -99,6 +99,22 @@ export class Terrain {
     })
   }
 
+  /** Enlève un solide du terrain, ou le remet : un mur qu'on a fait sauter. */
+  oter(element: Element, ote: boolean): void {
+    const rang = this.solides.findIndex((solide) => solide.element === element)
+    const solide = this.solides[rang]
+    if (!solide) return
+    for (const cases of [this.cases, this.grandesCases]) {
+      for (const liste of cases.values() as Iterable<(Solide | Vise)[]>) {
+        const i = liste.findIndex((range) => ('solide' in range ? range.solide : range) === solide)
+        if (i >= 0) liste.splice(i, 1)
+      }
+    }
+    if (ote) return
+    this.ranger(this.cases, CASE, MARGE, solide, solide)
+    this.ranger(this.grandesCases, GRANDE_CASE, 0.01, solide, { solide, rang, vu: 0 })
+  }
+
   /** Les solides assez proches de ce point pour gêner un corps. */
   voisins(x: number, z: number): readonly Solide[] {
     const fixes = this.cases.get(cleDeCase(Math.floor(x / CASE), Math.floor(z / CASE))) ?? AUCUN
