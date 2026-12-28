@@ -21,6 +21,8 @@ const SOUPLE = /^(meche|aile)/
 
 /** Jusqu'où sa tête se tourne vers ce qu'il regarde, de côté et en hauteur, en radians. */
 const [DE_COTE, EN_HAUT] = [1.05, 0.42]
+/** Et jusqu'où son menton se relève ou se baisse pour regarder droit, quand l'animation le penche. */
+const DU_MENTON = 0.75
 
 export interface Jeu {
   /** L'animation qu'il joue, et où il en est, de 0 à 1. */
@@ -28,6 +30,12 @@ export interface Jeu {
   place: number
   /** Le temps que met ce changement d'animation, en secondes. 0 : d'un coup. */
   fondu: number
+}
+
+export interface Regard {
+  point: THREE.Vector3
+  part: number
+  droit?: boolean
 }
 
 export interface Geste {
@@ -54,6 +62,8 @@ export class Acteur {
   private lacet = 0
   private hauteur = 0
   private attention = 0
+  /** Sa tête au repos, vue de son corps : de quoi savoir où elle pointe pendant une animation. */
+  private readonly droitDevant = new THREE.Quaternion()
   /** Combien ses mains restent dans ses poches, de 0 à 1. */
   poche = 1
 
@@ -63,6 +73,9 @@ export class Acteur {
     this.cacher = loge.habiter(this.figurant.corps)
     this.appuis = new Appuis(this.figurant.corps)
     this.poches = mainsDansLesPoches ? new Poches(this.figurant.corps) : null
+    const { place } = this.figurant.corps
+    place.updateMatrixWorld(true)
+    this.figurant.corps.os('tete').getWorldQuaternion(this.droitDevant).premultiply(place.getWorldQuaternion(PARENT).invert()).invert()
     const connus = noms.filter((nom) => this.moule.animations.has(nom))
     this.animations = new Animations(this.figurant.corps, connus, {})
     if (this.moule.animations.has('Repos') && this.figurant.corps.a('meche1')) this.meches = new Calque(this.figurant.corps, 'Repos', (os) => SOUPLE.test(os))
@@ -97,8 +110,11 @@ export class Acteur {
     this.figurant.oublier?.()
   }
 
-  /** Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. `sol` : sa hauteur, quand il est sur ses pieds. */
-  jouer({ anim, place, fondu }: Jeu, geste: Geste | null, regarde: { point: THREE.Vector3; part: number } | null, dt: number, sol: number | null): void {
+  /**
+   * Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. `droit` : ses yeux
+   * s'y posent, même si l'animation lui penche ou lui tourne la tête. `sol` : sa hauteur, quand il est sur ses pieds.
+   */
+  jouer({ anim, place, fondu }: Jeu, geste: Geste | null, regarde: Regard | null, dt: number, sol: number | null): void {
     const { corps } = this.figurant
     const animations = this.animations
     if (fondu === 0) animations.couper(0)
@@ -131,17 +147,24 @@ export class Acteur {
   }
 
   /** La tête et le cou se partagent le regard. */
-  private tourner(regarde: { point: THREE.Vector3; part: number } | null, vite: number): void {
+  private tourner(regarde: Regard | null, vite: number): void {
     const { corps } = this.figurant
     let [lacet, hauteur] = [0, 0]
     if (regarde) {
       corps.os('tete').getWorldPosition(TETE_ICI)
       VERS.subVectors(regarde.point, TETE_ICI)
-      const ecart = angleCourt(Math.atan2(VERS.x, VERS.z) - corps.place.rotation.y)
+      let ecart = angleCourt(Math.atan2(VERS.x, VERS.z) - corps.place.rotation.y)
       // Ce qui est dans son dos, il ne se démonte pas le cou pour le voir.
       const devant = borner((2.4 - Math.abs(ecart)) / 0.8, 0, 1)
       lacet = borner(ecart, -DE_COTE, DE_COTE) * devant
       hauteur = borner(Math.atan2(VERS.y, Math.hypot(VERS.x, VERS.z)), -EN_HAUT, EN_HAUT) * devant
+      if (regarde.droit) {
+        // Ce qui manque à sa tête, là où l'animation la met, pour pointer dessus.
+        FACE.set(0, 0, 1).applyQuaternion(this.droitDevant).applyQuaternion(corps.os('tete').getWorldQuaternion(PARENT))
+        ecart = angleCourt(Math.atan2(VERS.x, VERS.z) - Math.atan2(FACE.x, FACE.z))
+        lacet = borner(ecart, -DE_COTE, DE_COTE) * devant
+        hauteur = borner(Math.atan2(VERS.y, Math.hypot(VERS.x, VERS.z)) - Math.atan2(FACE.y, Math.hypot(FACE.x, FACE.z)), -DU_MENTON, DU_MENTON) * devant
+      }
     }
     this.lacet += (lacet - this.lacet) * vite
     this.hauteur += (hauteur - this.hauteur) * vite
@@ -169,3 +192,4 @@ const VERS = new THREE.Vector3()
 const TOUR = new THREE.Quaternion()
 const PENCHE = new THREE.Quaternion()
 const PARENT = new THREE.Quaternion()
+const FACE = new THREE.Vector3()

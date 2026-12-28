@@ -39,6 +39,7 @@ Le premier perso a trahi leur bande, le deuxième vient le chercher. Ils se parl
 | `scene.ts` | ce qu'une cinématique doit à la partie, commun aux deux |
 
 - **Leurs pouvoirs** sont dans leurs dossiers (`affichage/cinema.ts` de chacun), avec les effets du combat : la scène leur dit seulement `forme`, `explosion`, `trainee`… (`affichage/scene-effets.ts`). Rien n'est inventé pour elle.
+- **Son encre liquide** (`persos/premier/affichage/`) : `coulees.ts`, les giclées et les filets qui coulent de ses mains (`gicler`, `verser`, et `paroi` pour ne pas traverser une tôle) ; `nappes.ts`, les flaques et les traînées au sol (`etaler`, `glisser`). Faites pour resservir en combat.
 - **Elle se monte d'avance**, un morceau par image (`Duel.monter`), puis ses nuanceurs se compilent sans arrêter l'image (`Rendu.preparer`) : à la touche, plus rien à fabriquer. Sans ça, l'image s'arrêtait une demi-seconde à l'appui, et encore à l'arrivée du deuxième.
 - **Tout passe par le temps de l'action.** Au ralenti (`RALENTIS`), les animations, les effets et les débris ralentissent ensemble. `sauter(t)` rejoue la scène jusque-là sans rien dessiner, pour la regarder image par image.
 - **Pour changer un moment** : sa ligne dans `CHEMINS` (la place), `JEUX` (l'animation), `SIGNAUX` (l'effet) et `PLANS` (la caméra), au même temps.
