@@ -1,3 +1,4 @@
+import { Duel } from './affichage/duel'
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
@@ -68,6 +69,7 @@ async function lancer(): Promise<void> {
   const reglages = base.valeurs
   const partie = new Partie({ toile, page: trouver('#hud') }, salleEssai(), reglages, { perso, mannequin, ennemi, pnj, chat }, { legere: tactile, calme })
   const { camera, jeu, mesures, son, carte } = partie
+  const duel = new Duel(partie, ennemi, calme)
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
   const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
@@ -95,11 +97,23 @@ async function lancer(): Promise<void> {
   )
 
   const commandes = new Commandes({ scene: toile, boutonSaut: trouver('#sauter'), boutonGlisse: trouver('#glisser'), manche: trouver('#manche') }, agir)
+  function interagir(): void {
+    if (!enJeu || panneau.ouvert || carte?.ouverte || duel.commande.hidden) return
+    commandes.oublier()
+    if (duel.actif) duel.finir()
+    else duel.commencer()
+    duel.commande.blur()
+  }
+  duel.commande.addEventListener('click', interagir)
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) interagir()
+  })
   trouver('#ouvrir').addEventListener('click', () => panneau.ouvrir())
   // Échap libère d'abord la souris, et certains navigateurs ne disent rien d'autre : c'est là que le panneau s'ouvre.
   let perdue = -Infinity
   commandes.quandPerdue = () => {
     if (!enJeu) return
+    if (duel.actif) duel.finir()
     perdue = performance.now()
     panneau.ouvrir()
   }
@@ -139,6 +153,10 @@ async function lancer(): Promise<void> {
   }
 
   function agir(action: string): boolean {
+    if (duel.actif) {
+      if (action === 'menu') duel.finir()
+      return true
+    }
     if (action === 'perso') {
       void choisir(QUI[(QUI.indexOf(voulu) + 1) % QUI.length]!)
       return true
@@ -200,6 +218,12 @@ async function lancer(): Promise<void> {
 
     if (!enJeu) accueil.lire(dt)
     const demande = commandes.lire(dt, reglages.camera.souris)
+    if (duel.actif) {
+      duel.filmer(dt)
+      partie.dessiner()
+      return
+    }
+    if (carte?.ouverte) duel.commande.hidden = true
     if (carte?.ouverte) return carte.dessiner(partie.vue, dt)
     if (!enJeu) {
       Object.assign(demande, { x: 0, y: 0, gardees: new Set() } satisfies Partial<Demande>)
@@ -211,6 +235,7 @@ async function lancer(): Promise<void> {
       }
     }
     partie.avancer(dt, demande)
+    if (enJeu) duel.attendre(dt, !panneau.ouvert)
     if (panneau.ouvert) {
       trace.montrer(mesures.dernier)
       releve.montrer(partie.vue.vitesse, mesures.dernier, dtReel)
