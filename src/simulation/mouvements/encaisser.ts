@@ -1,5 +1,6 @@
 import { angleCourt, borner } from '../../commun/maths'
 import type { Jeu } from '../jeu'
+import type { Solide } from '../terrain'
 import { suivreLeSol } from './au-sol'
 import type { Mouvement } from './contrat'
 
@@ -25,6 +26,13 @@ const RACLE = 16
 export const [ETOURDI, ETENDU, RELEVE, REPART] = [0.2, 0.45, 0.55, 0.34]
 /** Parti dans le vide ce temps-là, si loin du sol, il se rattrape : c'est une chute. En secondes et en mètres. */
 const [PERDU, HAUT] = [0.9, 3]
+/** Projeté vers un mur, il tombe au moins à cette distance de lui : plus près, la caméra n'a plus de place derrière et le perd. En mètres. */
+const GARDE = 2.4
+/** À cette hauteur, ce qu'il rencontre est un mur, pas une voiture par-dessus laquelle on voit encore. Et l'écart des deux rayons de côté. En mètres. */
+const [A_HAUTEUR, DE_CHAQUE_COTE] = [1.8, 0.6]
+
+/** Ce qui arrête aussi la caméra : ni un poteau mince, ni un mur qu'on ne voit pas. */
+const estUnMur = ({ element: { fin, role, masque } }: Solide): boolean => !fin && (role !== 'invisible' || masque === true) && role !== 'limite'
 
 export class Encaissement {
   sorte: SorteDeChoc = 'coup'
@@ -71,7 +79,7 @@ export class Encaissement {
     const { corps } = jeu
     this.depuis = 0
     this.debout = debout
-    corps.filer(this.direction, this.vitesse)
+    corps.filer(this.direction, this.sorte === 'coup' ? this.vitesse : this.avantLeMur(jeu))
     if (this.sorte === 'coup') {
       this.phase = 'debout'
     } else {
@@ -112,6 +120,23 @@ export class Encaissement {
       return null
     }
     return this.depuis >= RELEVE || (demande && this.depuis >= REPART) ? 'course' : null
+  }
+
+  /** La vitesse à plat d'un envol, bridée quand un mur est sur son chemin : il part aussi haut, mais moins loin. */
+  private avantLeMur({ corps, terrain, reglages }: Jeu): number {
+    const v = this.vitesse
+    if (this.sorte === 'coup') return v
+    // Sa portée : le temps en l'air, puis la glissade au sol, qui garde 70 % de l'élan.
+    const air = (2 * ENVOLS[this.sorte][1]) / reglages.saut.chute
+    const racle = 0.7 ** 2 / (2 * RACLE)
+    const portee = v * air + racle * v * v
+    const [x, z] = [Math.sin(this.direction), Math.cos(this.direction)]
+    let libre = portee
+    for (const cote of [0, DE_CHAQUE_COTE, -DE_CHAQUE_COTE]) {
+      const mur = terrain.rayon(corps.x + z * cote, corps.y + A_HAUTEUR, corps.z - x * cote, x, 0, z, portee + GARDE, estUnMur)
+      if (mur) libre = Math.min(libre, Math.max(0, mur.distance - GARDE))
+    }
+    return libre < portee ? (Math.sqrt(air * air + 4 * racle * libre) - air) / (2 * racle) : v
   }
 
   private passer(phase: PhaseDuChoc): void {

@@ -102,12 +102,12 @@ def en_l_air(style, G):
 def a_terre(style, G):
     """Il tape du dos, rebondit mollement, puis il repart : lui s'appuie sur un bras et passe par un genou, elle se jette sur ses pieds."""
     elle = style == "elle"
-    plat = pose(LIBRE, **AU_SOL, bassin=[-88, 0, 0], dos=[-2, 0, 0], torse=[-4, 0, 0], tete=[10, 0, 0], poing=.15, brasG=[-6, 62, 0], coudeG=26, brasD=[-18, 70, 0], coudeD=40,
+    plat = pose(LIBRE, **AU_SOL, bassin=[-88, 0, 0], dos=[-2, 0, 0], torse=[-4, 0, 0], tete=[24, 0, 0], poing=.15, brasG=[-6, 62, 0], coudeG=26, brasD=[-18, 70, 0], coudeD=40,
                 cuisseG=[-12, 14, 0], genouG=26, cuisseD=[-4, 16, 0], genouD=10, pied=[34])
     choc = [
         (0, pose(plat, dos=[12, 0, 0], torse=[16, 0, 0], tete=[34, 0, 0], brasG=[-66, 58, 0], brasD=[-58, 66, 0], cuisseG=[-62, 16, 0], genouG=40, cuisseD=[-44, 18, 0], genouD=30)),
         (.2, plat),
-        (.4, pose(plat, depl=[0, 0, -372], sol=0, bassin=[-86, 0, 0], tete=[22, 0, 0], brasG=[-30, 56, 0], brasD=[-36, 62, 0], cuisseG=[-30, 14, 0], genouG=44, cuisseD=[-18, 16, 0], genouD=22)),
+        (.4, pose(plat, bassin=[-86, 0, 0], tete=[34, 0, 0], brasG=[-30, 56, 0], brasD=[-36, 62, 0], cuisseG=[-30, 14, 0], genouG=44, cuisseD=[-18, 16, 0], genouD=22)),
         (.66, plat),
         (1, pose(plat, tete=[20, -16, 0], brasG=[-4, 58, 0], coudeG=40, cuisseG=[-44, 14, 0], genouG=82, pied=[16]))]
     depart = choc[-1][1]
@@ -115,10 +115,10 @@ def a_terre(style, G):
         # Les genoux à la poitrine, elle roule sur les épaules, puis claque des jambes et se retrouve debout.
         releve = [
             (0, depart),
-            (.24, pose(LIBRE, depl=[0, -20, -318], bassin=[-112, 0, 0], dos=[10, 0, 0], torse=[14, 0, 0], tete=[36, 0, 0], poing=.2, brasG=[-160, 30, 0], coudeG=96, brasD=[-160, 30, 0], coudeD=96,
+            (.24, pose(LIBRE, depl=[0, -20, -318], sol=1, bassin=[-112, 0, 0], dos=[10, 0, 0], torse=[14, 0, 0], tete=[40, 0, 0], poing=.2, brasG=[-62, 30, 0], coudeG=104, brasD=[-62, 30, 0], coudeD=104,
                        cuisseG=[-118, 12, 0], genouG=96, cuisseD=[-108, 14, 0], genouD=88, pied=[30])),
             (.45, pose(LIBRE, depl=[0, 30, -150], bassin=[-52, 0, 0], dos=[-14, 0, 0], torse=[-16, 0, 0], tete=[10, 0, 0], poing=.6, brasG=[-84, 46, 0], coudeG=50, brasD=[-70, 52, 0], coudeD=44,
-                       cuisseG=[-30, 14, 0], genouG=58, cuisseD=[-14, 18, 0], genouD=80, pied=[20])),
+                       cuisseG=[-30, 14, 0], genouG=58, cuisseD=[-22, 18, 0], genouD=86, pied=[4])),
             (.66, pose(G, depl=[0, 20, -196], bassin=[34, 0, -10], dos=[18, 0, 0], torse=[20, 0, -6], tete=[-30, 0, 16], brasG=[-70, 40, 0], coudeG=70, brasD=[-20, 56, 0], coudeD=50,
                        **pieds((116, 76, 68), (118, -82, 68)))),
             (1, G)]
@@ -128,8 +128,11 @@ def a_terre(style, G):
             (0, depart),
             (.26, pose(LIBRE, depl=[0, 0, -356], sol=1, bassin=[-42, -10, -16], dos=[10, 0, 0], torse=[16, -10, -16], tete=[18, 0, 14], poing=.3, brasD=[52, 40, 0], coudeD=18, brasG=[-52, 22, 0], coudeG=70,
                        cuisseG=[-112, 12, 0], genouG=116, cuisseD=[-44, 22, 0], genouD=18, pied=[10])),
-            (.5, pose(G, depl=[0, -10, -262], bassin=[26, 0, -10], dos=[16, 0, 0], torse=[20, 0, -8], tete=[-18, 0, 12], brasG=[-34, 34, 0], coudeG=80, brasD=[-6, 44, 0], coudeD=30,
-                      poing=.4, **pieds((92, 74, 68), (92, -190, 112), td=(46, 14, 0)))),
+            (.38, pose(LIBRE, depl=[0, -6, -286], sol=1, bassin=[0, -8, -14], dos=[12, 0, 0], torse=[18, -6, -12], tete=[0, 0, 12], poing=.3, brasD=[34, 42, 0], coudeD=30, brasG=[-44, 28, 0], coudeG=76,
+                       cuisseG=[-104, 14, 0], genouG=110, cuisseD=[-42, 18, 0], genouD=118, pied=[-6])),
+            (.5, pose(G, depl=[0, -10, -262], sol=1, bassin=[26, 0, -10], dos=[16, 0, 0], torse=[20, 0, -8], tete=[-18, 0, 12], brasG=[-34, 34, 0], coudeG=80, brasD=[-6, 44, 0], coudeD=30,
+                      poing=.4, **pieds((92, 74, 68), (92, -190, 134), td=(46, 14, 0)))),
+            (.66, pose(G, depl=[0, -4, -196], bassin=[24, 0, -11], torse=[16, 0, -8], **pieds((86, 84, 68), (92, -150, 128), td=(28, 24, 0)))),
             (.74, pose(G, depl=[0, 0, -150], bassin=[22, 0, -12], torse=[14, 0, -8])),
             (1, G)]
     return choc, releve
