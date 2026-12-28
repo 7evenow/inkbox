@@ -21,7 +21,7 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
 const SIENNES = [...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -161,6 +161,8 @@ export class GestesDuDeuxieme extends Gestes {
   private eclipsee = false
   /** Elle arrête une voiture. */
   private aLaVoiture = false
+  /** Elle charge une explosion. */
+  private tirait = false
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
@@ -187,6 +189,8 @@ export class GestesDuDeuxieme extends Gestes {
       this.bras.oublier()
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.geste = null
+    // La petite ne l'arrête pas : seul son bras part vers là.
+    if (evenement.nom === 'tir' && !evenement.gros) this.bras.viser(evenement.main, { x: evenement.dx, y: evenement.dy, z: evenement.dz })
     if (evenement.nom !== 'explosion') return
     const { genre, dx, dy, dz, force, tour } = evenement
     if (genre === 'super saut') {
@@ -250,7 +254,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (!this.tranquille) this.attentes.oublier()
     this.tranquille = false
     this.suivreSaRoute(vue, dt)
-    if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue)) return
+    if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.geste !== null || file || (this.lancee && enLAir))
@@ -331,6 +335,23 @@ export class GestesDuDeuxieme extends Gestes {
     this.geste = this.plongeon = this.dosAuVol = null
     this.lancee = this.plane = false
     this.faire(prise.geste, prise.place)
+    return true
+  }
+
+  /** Campée, elle charge la grosse entre ses paumes, puis la jette : la première moitié de son geste suit ce qu'elle a chargé. */
+  private tirer({ visee }: VueDuDeuxieme): boolean {
+    const avant = this.tirait
+    this.tirait = visee !== null
+    if (!visee) {
+      if (avant) this.animations.couper(SE_REMET)
+      return false
+    }
+    if (!avant) this.animations.couper(SE_BAT)
+    this.geste = this.plongeon = this.dosAuVol = null
+    this.lancee = this.plane = false
+    const { charge, lachee } = visee
+    // Elle se ramasse vite, puis de moins en moins.
+    this.faire('Tir charge', lachee === null ? 0.5 * (1 - (1 - charge) ** 3) : 0.5 + 0.5 * lachee)
     return true
   }
 

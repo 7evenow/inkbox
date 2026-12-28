@@ -251,8 +251,8 @@ function* lame(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   const { boss } = combat
   // Il la toise d'abord : elle a le temps de se mettre en place.
   if (!riposte) yield* tenir(combat, 'Garde lame', 1.4, 0, 1, (dt) => boss.viser(jeu.corps, 6, dt))
-  // La première est toujours la même : on la voit venir de loin, et on apprend à lire le sol. Tapé, il riposte d'abord.
-  let attaque: Attaque = riposte ? 'cercle' : 'vague'
+  // La première est toujours la même : on la voit venir de loin, et on apprend à lire le sol. Tapé, il riposte d'abord : de près, ses pics tout autour ; de loin, des croissants qui vont la chercher.
+  let attaque: Attaque = riposte && combat.loin(jeu) < CERCLE ? 'cercle' : 'vague'
   for (;;) {
     combat.parfaite = false
     yield* ATTAQUES[attaque](combat, jeu)

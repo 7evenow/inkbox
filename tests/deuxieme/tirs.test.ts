@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import { TRAITRE } from '../../src/persos/premier/simulation/boss'
+import { salleEssai } from '../../src/ville/salle-essai'
+import { Robot } from './robots'
+
+/** Elle, face à lui, à huit mètres. Il la toise encore : rien ne la presse. */
+function defier(): Robot {
+  const robot = new Robot(salleEssai())
+  robot.jeu.defier(TRAITRE)
+  robot.jeu.relever()
+  viser(robot)
+  robot.jouer(0.3)
+  robot.relever()
+  return robot
+}
+
+function viser({ jeu, corps }: Robot): void {
+  const { boss } = jeu.boss!
+  jeu.regarder(Math.atan2(boss.x - corps.x, boss.z - corps.z), 0)
+}
+
+const part = (robot: Robot): number => robot.jeu.pouvoirs.resteDeVol / robot.jeu.pouvoirs.reglages.vol.duree
+const perdu = (robot: Robot): number => robot.jeu.boss!.boss.pvMax - robot.jeu.boss!.boss.pv
+
+function toucher(robot: Robot): void {
+  robot.jeu.presser('tir')
+  robot.jeu.garder('tir', true)
+  robot.jouer(0.05)
+  robot.jeu.garder('tir', false)
+}
+
+describe('ses explosions à distance', () => {
+  it('un appui bref en jette une petite, sans la camper, et ça se paie sur sa réserve de vol', () => {
+    const robot = defier()
+    toucher(robot)
+    robot.pas()
+    expect(robot.jeu.mouvement).not.toBe('tir')
+    expect(part(robot)).toBeCloseTo(0.8, 1)
+    robot.jouer(0.4)
+    expect(robot.relever().some((vu) => vu.nom === 'tir éclate' && vu.touche)).toBe(true)
+    // Moins qu'un coup au corps à corps sur sa garde.
+    expect(perdu(robot)).toBeCloseTo(0.5)
+  })
+
+  it('gardée, elle la campe, et la grosse part quand elle lâche', () => {
+    const robot = defier()
+    robot.jeu.presser('tir')
+    robot.jeu.garder('tir', true)
+    robot.jeu.diriger(1, 0)
+    robot.jouer(0.4)
+    expect(robot.jeu.mouvement).toBe('tir')
+    const { x, z } = robot.corps
+    robot.jouer(0.8)
+    expect(Math.hypot(robot.corps.x - x, robot.corps.z - z)).toBeLessThan(0.1)
+    expect(perdu(robot)).toBe(0)
+    robot.jeu.garder('tir', false)
+    robot.jeu.diriger(0, 0)
+    robot.jouer(0.6)
+    expect(perdu(robot)).toBeCloseTo(1.5)
+    expect(part(robot)).toBeLessThan(0.55)
+    expect(robot.jeu.mouvement).not.toBe('tir')
+  })
+
+  it('après un tir, sa réserve revient bien moins vite : on ne mitraille pas de loin', () => {
+    const robot = defier()
+    for (let i = 0; i < 4; i++) {
+      viser(robot)
+      toucher(robot)
+      robot.jouer(0.25)
+    }
+    expect(part(robot)).toBeLessThan(0.4)
+    robot.jeu.vie.revenir()
+    let attente = 0
+    for (; part(robot) < 1 && attente < 20; attente += 0.5) {
+      robot.jeu.vie.revenir()
+      robot.jouer(0.5)
+    }
+    expect(attente).toBeGreaterThan(3)
+    expect(attente).toBeLessThan(10)
+  })
+
+  it('la réserve vide, plus rien ne part', () => {
+    const robot = defier()
+    robot.jeu.pouvoirs.resteDeVol = 0
+    // En l'air, le sol ne lui rend rien avant l'appui.
+    robot.corps.quitterLeSol()
+    robot.corps.y += 3
+    robot.jeu.presser('tir')
+    robot.pas()
+    expect(robot.relever().map((vu) => vu.nom)).toContain('rien à exploser')
+    expect(robot.jeu.pouvoirs.tirs.volants).toHaveLength(0)
+  })
+})

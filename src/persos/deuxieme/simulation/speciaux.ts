@@ -9,6 +9,8 @@ const ENSEMBLE = 0.12
 const PATIENCE = 0.2
 /** Il lui faut au moins cette part de sa réserve de vol, et ça la vide. Au sol, elle la retrouve en ce temps-là, en secondes. */
 const [IL_FAUT, REVIENT] = [0.35, 1.1]
+/** Après un tir, sa réserve ne revient qu'au sol, au bout d'un instant, et bien moins vite : on ne mitraille pas de loin. En secondes, pour l'instant puis pour toute la réserve. */
+const [SOUFFLE_APRES_UN_TIR, REVIENT_APRES_UN_TIR] = [0.6, 6]
 
 /** L1 gardé, et R2 : ses explosions à fond. Ça se paie avec toute sa réserve de vol. */
 export class Speciaux {
@@ -19,8 +21,11 @@ export class Speciaux {
   eclipse: Eclipse | null = null
   /** Elle a tout dépensé : le sol ne lui rend sa réserve que peu à peu. */
   private videe = false
+  /** Depuis son dernier tir, en secondes. Null : sa réserve est revenue depuis. */
+  private depuisTir: number | null = null
 
   oublier(): void {
+    this.depuisTir = null
     this.demande = false
     this.eclipse = null
     this.patience = 0
@@ -73,9 +78,15 @@ export class Speciaux {
     pouvoirs.resteDeVol = 0
   }
 
+  /** Elle vient de jeter une explosion au loin. */
+  depenser(): void {
+    this.depuisTir = 0
+  }
+
   /** Un mur, ou une prise, lui rend tout d'un coup. */
   rendre({ pouvoirs }: Jeu): void {
     this.videe = false
+    this.depuisTir = null
     pouvoirs.resteDeVol = pouvoirs.reglages.vol.duree
   }
 
@@ -83,12 +94,16 @@ export class Speciaux {
   rendreAuSol(jeu: Jeu): void {
     const { pouvoirs } = jeu
     const { duree } = pouvoirs.reglages.vol
-    if (!this.videe || pouvoirs.resteDeVol + (duree * PAS) / REVIENT >= duree) return this.rendre(jeu)
-    pouvoirs.resteDeVol += (duree * PAS) / REVIENT
+    const { depuisTir } = this
+    if (depuisTir !== null && depuisTir < SOUFFLE_APRES_UN_TIR) return
+    const revient = depuisTir !== null ? REVIENT_APRES_UN_TIR : this.videe ? REVIENT : 0
+    if (revient === 0 || pouvoirs.resteDeVol + (duree * PAS) / revient >= duree) return this.rendre(jeu)
+    pouvoirs.resteDeVol += (duree * PAS) / revient
   }
 
   avancer(dt: number): void {
     this.depuisL1 += dt
+    if (this.depuisTir !== null) this.depuisTir += dt
     this.patience -= dt
     if (this.patience <= 0) this.demande = false
   }

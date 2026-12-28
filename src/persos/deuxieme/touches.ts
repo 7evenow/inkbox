@@ -2,6 +2,7 @@ import type { Touche } from '../../commandes/touches'
 
 const SAUTER = 'Sauter en lâchant. Gardé au sol, même en courant : super saut. Encore une fois en l’air : second saut'
 const SE_PROPULSER = 'Propulsion : une explosion l’envoie sur le bord que tu regardes, et sauter au bon moment l’en fait repartir. Sans bord, une seule en l’air'
+const TIRER = 'Une petite explosion part de sa main vers ce que tu regardes. Gardé : elle se campe et en charge une grosse, qui part quand tu lâches. Ça se paie sur la réserve de vol, qui revient alors moins vite'
 const CHARGER = 'Gardé : elle fonce au ras du sol, et droit vers le haut des murs. En l’air, elle vole là où tu regardes : plonger donne de la vitesse, monter en use, le sol et les murs lui rendent ses forces'
 
 const POINGS = 'Poings et coudes, sur l’adversaire le plus proche. Le cinquième coup d’un enchaînement le finit. Gardé un peu plus longtemps : un coup lourd l’envoie en l’air, et le coup suivant l’y rejoint. Là-haut, un coup lourd le renvoie au sol'
@@ -32,6 +33,7 @@ export const TOUCHES: readonly Touche[] = [
     aide: { clavier: ['[E]', SE_PROPULSER], manette: ['[RB][R1]', SE_PROPULSER] },
   },
   { aide: { clavier: ['[E] vers quelqu’un', SUR_QUELQU_UN], manette: ['[RB][R1] vers quelqu’un', SUR_QUELQU_UN] } },
+  { action: 'tir', clavier: ['KeyQ'], manette: [6], aide: { clavier: ['[A]', TIRER], manette: ['[LT][L2]', TIRER] } },
   { action: 'arreter', clavier: ['KeyF'], aide: { clavier: ['[F] près d’une voiture volée', VOITURE], manette: ['[Y][△] près d’une voiture volée', VOITURE] } },
   {
     action: 'charge',

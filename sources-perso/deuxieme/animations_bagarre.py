@@ -14,12 +14,13 @@ from entre_deux_coups import entre_deux
 from esquives import esquives
 from garde_et_contres import garde_et_contres
 from speciaux import speciaux
+from tirs import tirs
 from voitures import voitures
 
 
 def clips(corps, seulement=None):
     """`seulement` : pour un essai rapide, le nom de ceux qu'on veut."""
     atelier = Atelier(corps, seulement)
-    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux, voitures, attentes):
+    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux, voitures, attentes, tirs):
         ranger(atelier)
     return atelier.faits

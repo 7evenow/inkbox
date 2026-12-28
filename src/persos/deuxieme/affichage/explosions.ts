@@ -12,13 +12,15 @@ import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { Disparition } from './disparition'
-import { AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
+import { AU_RAS, D_UNE_MAIN, DU_CHAPELET, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
 
 type Explosion = Extract<Evenement, { nom: 'explosion' }>
 type Laissee = Extract<Evenement, { nom: 'laissée' }>
+type Tir = Extract<Evenement, { nom: 'tir' }>
+type Eclat = Extract<Evenement, { nom: 'tir éclate' }>
 
 /** La lumière d'une explosion. */
 const COULEUR = [1, 0.56, 0.16] as const
@@ -28,6 +30,8 @@ const VACILLE = 12
 const [TRAINE, TRAINE_DE_FUSEE] = [0.24, 0.55]
 /** Quand elle arme son saut, ses paumes crépitent à cette cadence, en secondes. */
 const CREPITE = 0.06
+/** Une explosion lancée au loin laisse une étoile tous les tant de mètres. La petite, puis la grosse à peine chargée et à fond. */
+const [TOUS_LES_METRES, BALLE, GROSSE_BALLE] = [0.75, 0.4, [0.75, 1.3]] as const
 /** Là où ses mains la portent sans arrêt, une seule lumière la suit, de cette force : dix qui se relaient clignoteraient. */
 const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.42 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
@@ -56,7 +60,7 @@ export class Explosions {
   private readonly cyclone: Cyclone
   private readonly fronde: Fronde
   private readonly disparition: Disparition
-  private readonly attente: (Explosion | Laissee)[] = []
+  private readonly attente: (Explosion | Laissee | Tir | Eclat)[] = []
   private readonly lueurs: Lueur[] = []
   private readonly tirage = hasard(47)
   private tenue = false
@@ -65,6 +69,8 @@ export class Explosions {
   private seconde: { main: number; dans: number; taille: number; souffle: THREE.Vector3 } | null = null
   private crepite = 0
   private lueurDesMains = 0
+  /** Jusqu'où chacune de ses explosions en route a déjà semé ses étoiles, en mètres. */
+  private readonly semees = new WeakMap<object, number>()
   private temps = 0
   private revient = false
 
@@ -99,6 +105,14 @@ export class Explosions {
       camera.secouer(0.9)
     }
     if (evenement.nom === 'revoilà') this.revient = true
+    if (evenement.nom === 'tir') {
+      this.attente.push(evenement)
+      camera.secouer(evenement.gros ? 0.8 + 0.7 * evenement.charge : 0.15)
+    }
+    if (evenement.nom === 'tir éclate') {
+      this.attente.push(evenement)
+      camera.secouer(evenement.gros ? 0.9 + 0.5 * evenement.charge : 0.2)
+    }
     if (evenement.nom !== 'explosion') return
     this.attente.push(evenement)
     if (evenement.genre === 'éclipse') camera.secouer(1.4)
@@ -119,6 +133,8 @@ export class Explosions {
     this.gerbes.avancer(dt)
     for (const une of this.attente) {
       if (une.nom === 'laissée') this.laisser(une, vue)
+      else if (une.nom === 'tir') this.jeter(une)
+      else if (une.nom === 'tir éclate') this.eclaterAuLoin(une)
       else this.eclater(une, vue)
     }
     this.attente.length = 0
@@ -138,7 +154,62 @@ export class Explosions {
     this.revient = false
     this.disparition.avancer(vue, dt)
     this.armer(vue, dt)
+    this.charger(vue, dt)
+    this.filerAuLoin(vue, dt)
     this.eclairer(vue, dt)
+  }
+
+  /** Elle part de sa paume : d'une main pour la petite, des deux pour la grosse. */
+  private jeter({ gros, charge, main, dx, dy, dz }: Tir): void {
+    SOUFFLE.set(dx, dy, dz)
+    if (!gros) return this.deSaMain(main, 0.55)
+    this.deSaMain(main, 0.6 + 0.3 * charge)
+    this.seconde = { main: -main, dans: 0, taille: 0.55 + 0.25 * charge, souffle: SOUFFLE.clone() }
+  }
+
+  /** Là où elle arrive, elle éclate : le souffle revient vers d'où elle est partie, et le sol en dessous en prend sa part. */
+  private eclaterAuLoin({ gros, charge, x, y, z, dx, dy, dz }: Eclat): void {
+    OU.set(x, y, z)
+    SOUFFLE.set(-dx, -dy, -dz)
+    const taille = gros ? 1.3 + 0.9 * charge : 0.75
+    this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
+    this.gerbes.frapper(OU, BAS, taille * 1.2, gros ? 24 : 8)
+    if (gros) this.gerbes.jaillir(AU_RAS, LA.set(x, y - 0.9, z), HAUT, taille)
+    this.luire(OU, gros ? 14 : 7, gros ? 1.1 : 0.8, gros ? 0.5 : 0.28)
+  }
+
+  /** En route : une traînée d'étoiles, et sa lumière avec elle. */
+  private filerAuLoin(vue: VueDuDeuxieme, dt: number): void {
+    for (const tir of vue.tirs) {
+      const { x, y, z, dx, dy, dz, gros, charge, loin } = tir
+      const taille = gros ? GROSSE_BALLE[0] + (GROSSE_BALLE[1] - GROSSE_BALLE[0]) * charge : BALLE
+      SOUFFLE.set(dx, dy, dz)
+      // Le temps suspendu, elle ne laisse rien de plus.
+      let deja = this.semees.get(tir) ?? 0
+      for (; dt > 0 && deja <= loin; deja += TOUS_LES_METRES) {
+        const avant = loin - deja
+        this.gerbes.jaillir(DU_CHAPELET, OU.set(x - dx * avant, y - dy * avant, z - dz * avant), SOUFFLE, taille)
+      }
+      this.semees.set(tir, deja)
+      // Sa tête : une étoile nette, là où elle en est.
+      this.gerbes.etoiles.naitre(OU.set(x, y, z), SUR_PLACE, taille * 1.5, 0.05, { penche: this.entre(-0.6, 0.6), large: 0.9, creux: 0.5 }, { elan: ELAN.set(0, 0, 0) })
+      this.allumer(OU, gros ? 10 : 6, gros ? 1 : 0.65)
+    }
+  }
+
+  /** Campée : entre ses paumes, une étoile grossit, et crépite de plus en plus. */
+  private charger(vue: VueDuDeuxieme, dt: number): void {
+    const { visee } = vue
+    if (!visee || visee.lachee !== null) return
+    this.paumes.trouver(1, MILIEU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
+    const { charge } = visee
+    this.allumer(MILIEU, 4 + 5 * charge, 0.35 + 0.6 * charge)
+    this.crepite -= dt
+    if (this.crepite > 0) return
+    this.crepite = CREPITE
+    ELAN.set(0, 0, 0)
+    this.gerbes.etoiles.naitre(MILIEU, SUR_PLACE, (0.22 + 0.6 * charge) * this.entre(0.8, 1.2), 0.1, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.46 }, { elan: ELAN })
+    for (let i = 0; i < 1 + 2 * charge; i++) this.etinceler(MILIEU, 0.35 + 0.7 * charge, 0.3, ELAN)
   }
 
   private eclater(explosion: Explosion, vue: VueDuDeuxieme): void {
