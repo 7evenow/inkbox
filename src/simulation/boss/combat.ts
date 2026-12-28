@@ -63,6 +63,8 @@ export const RIPOSTE_APRES = 5
 export const AVANT_LE_RETOUR = 0.55
 /** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
 const BORD = 0.3
+/** Et ce qu'il lui faut à lui, plus large qu'elle. */
+const BORD_DU_BOSS = 0.8
 /** Une attaque qui la devance ne la croit jamais plus rapide que ça, en m/s. */
 const AU_PLUS_VITE = 6.5
 
@@ -288,7 +290,7 @@ export class CombatDeBoss {
     this.lacher()
   }
 
-  /** Des murs qu'on ne voit pas, tout autour, et un plafond. */
+  /** Des murs qu'on ne voit pas, tout autour, un plafond, et un sol : ni elle ni lui ne quittent le toit. */
   private enfermer({ corps }: Jeu): void {
     const { x: [x0, x1], z: [z0, z1], y, haut } = this.definition.arene
     const [x, z] = [borner(corps.x, x0 + BORD, x1 - BORD), borner(corps.z, z0 + BORD, z1 - BORD)]
@@ -300,6 +302,17 @@ export class CombatDeBoss {
       corps.y = y + haut
       corps.vy = Math.min(corps.vy, 0)
     }
+    // Un piqué contre un mur invisible pouvait passer à travers la dalle.
+    if (corps.y < y) {
+      corps.y = y
+      corps.vy = Math.max(corps.vy, 0)
+    }
+    const { boss } = this
+    const [bx, bz] = [borner(boss.x, x0 + BORD_DU_BOSS, x1 - BORD_DU_BOSS), borner(boss.z, z0 + BORD_DU_BOSS, z1 - BORD_DU_BOSS)]
+    if (bx !== boss.x) boss.vx = 0
+    if (bz !== boss.z) boss.vz = 0
+    boss.x = bx
+    boss.z = bz
   }
 }
 

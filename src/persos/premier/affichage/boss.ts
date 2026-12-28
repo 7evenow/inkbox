@@ -13,6 +13,7 @@ import { CorpsDuPremier } from './corps'
 import { Croissant } from './formes/croissant'
 import { Geyser } from './formes/geyser'
 import { Pieux } from './formes/pieux'
+import { Surgissement } from './formes/surgissement'
 
 /** Ses gestes en boss : tous sont dans son modèle. */
 const GESTES = ['Repos', 'Marche', 'Lame en course', 'Garde lame', 'Encaisse', 'Lame taille', 'Lame revers', 'Lame fendoir', 'Charge croissant', 'Lame croissant', 'Charge geyser', 'Lame geyser', 'Charge guillotine', 'Lame ruee', 'Garde tentacules', 'Tentacules en course', 'Tentacules poussent', 'Fouette', 'Fouette revers', 'Claque', 'Pieux', 'Mitraille', 'Harpon', 'Couronne', 'Echasses']
@@ -34,6 +35,8 @@ const BRUITS = { arc: 'Fouette', javelot: 'Harpon', saisie: 'Harpon' } as const
 const UNE_GICLEE = 0.04
 /** La longueur d'une rangée de pieux d'un seul tenant, en mètres : au-delà, une autre la prolonge. */
 const RANGEE = 11
+/** Sous le sol, son encre laisse une flaque tous les tant de mètres. */
+const UNE_FLAQUE = 0.45
 /** Parti, son encre se referme sur lui à ce moment, puis on ne le voit plus, en secondes. */
 const [AVALE, DISPARU] = [1.1, 1.3]
 const HAUT = new THREE.Vector3(0, 1, 0)
@@ -58,6 +61,11 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   /** Un bouquet de pieux au milieu de chaque petit cercle. */
   private readonly bouquets: Pieux[]
   private prochainBouquet = 0
+  /** Les grands tentacules qui jaillissent du sol. */
+  private readonly surgis: Surgissement[]
+  private prochainSurgi = 0
+  /** La dernière flaque de sa traînée. */
+  private readonly trace = new THREE.Vector3()
   private enTentacules = false
   private giclee = 0
   private geste = ''
@@ -80,6 +88,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.croissants = [0, 1, 2].map(() => new Croissant(loge))
     this.rangees = Array.from({ length: 48 }, () => new Geyser(loge))
     this.bouquets = [0, 1, 2, 3].map(() => new Pieux(loge))
+    this.surgis = Array.from({ length: 6 }, () => new Surgissement(loge))
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
   }
@@ -94,6 +103,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     }
     this.jouer(combat, lui, dt)
     for (const bouquet of this.bouquets) bouquet.avancer(dt)
+    for (const surgi of this.surgis) surgi.avancer(dt)
     this.changer(combat, lui)
     this.seFondre(boss.fondu, lui)
     // Un coup l'atteint : son encre gicle.
@@ -102,7 +112,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     const { anim, place } = this.moment(boss.sursaut, lui, dt)
     const charge = anim.startsWith('Charge') ? place : 0
     this.effets.gorger(charge, GRANDE_LAME + (anim.startsWith('Charge') ? place : anim === 'Lame croissant' || anim === 'Lame geyser' ? borner(1 - 2 * place, 0, 1) : 0))
-    if (!this.acteur.visible) return
+    if (!this.acteur.visible) return this.effets.absent(oeil, arene.y, dt)
     const { bras } = combat
     const [gauche, droit] = (bras?.vers ?? []).map((vers) => vers && { vise: new THREE.Vector3(vers.x, vers.y, vers.z), debout: HAUT })
     this.effets.avancer({ anim, place, bras: bras && { anim: bras.geste, place: bras.place }, cible: null, sol: arene.y, oeil, dt }, bras ? [gauche ?? null, droit ?? null] : undefined)
@@ -158,15 +168,21 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     return { anim, place }
   }
 
-  /** Il se fond dans son encre, ou en ressort : une gerbe de pics et une flaque, là où il est. */
+  /** Il entre dans le sol, ou en ressort : une gerbe d'encre. Entre les deux, sa traînée dit par où il passe. */
   private seFondre(fondu: boolean, lui: VueDeMannequin): void {
-    if (fondu === this.fondu) return
-    this.fondu = fondu
-    // Caché, il est encore là où il était ; reparu, déjà là où il va.
-    const ou = new THREE.Vector3(lui.x, lui.y, lui.z)
-    this.effets.signal('pieux', { ou })
-    this.effets.signal('mare', { ou, force: 1.2, nombre: 2 })
-    this.acteur.visible = !fondu
+    const ou = new THREE.Vector3(lui.x, this.sol, lui.z)
+    if (fondu !== this.fondu) {
+      this.fondu = fondu
+      this.effets.signal('mare', { ou, force: 1.6, nombre: 4 })
+      this.effets.signal('gouttes', { ou, vers: HAUT, force: 1.4, nombre: 24 })
+      this.acteur.visible = !fondu
+      this.trace.copy(ou)
+      return
+    }
+    if (!fondu || ou.distanceTo(this.trace) < UNE_FLAQUE) return
+    this.trace.copy(ou)
+    this.effets.signal('mare', { ou, force: 1.05, nombre: 3 })
+    this.effets.signal('gouttes', { ou, vers: HAUT, force: 0.7, nombre: 9 })
   }
 
   /** Il s'en va : son encre jaillit en pieux autour de lui, et se referme. */
@@ -223,6 +239,14 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     if (genre === 'arc' || genre === 'javelot' || genre === 'saisie') {
       this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: BRUITS[genre] } })
       this.outils.secouer(genre === 'arc' ? 0.6 : 0.35)
+      return
+    }
+    if (genre === 'cercle' && suivie.danger.surgit) {
+      const ou = new THREE.Vector3(x, y, z)
+      this.surgis[this.prochainSurgi++ % this.surgis.length]!.jaillir(ou)
+      this.effets.signal('mare', { ou, force: 0.8, nombre: 2 })
+      this.effets.signal('bruit', { son: { nom: 'lâché', plein: true, coup: 'Fouette' } })
+      this.outils.secouer(0.35)
       return
     }
     if (genre === 'cercle') {

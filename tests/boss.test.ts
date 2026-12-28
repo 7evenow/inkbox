@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { REPOS_DE_VRILLE } from '../src/persos/deuxieme/simulation/combat/grande-esquive'
 import { TRAITRE } from '../src/persos/premier/simulation/boss'
-import type { Danger } from '../src/simulation/boss/dangers'
+import { borner } from '../src/commun/maths'
+import { type Danger, dansLaBande, estFigee } from '../src/simulation/boss/dangers'
 import type { Signal } from '../src/simulation/evenements'
 import { PAS } from '../src/simulation/horloge'
+import { CAGE, TOIT } from '../src/ville/grand-quartier/toit-du-parking'
 import { salleEssai } from '../src/ville/salle-essai'
 import { Robot } from './deuxieme/robots'
 
@@ -23,20 +26,62 @@ function regarder(robot: Robot): void {
   jeu.regarder(Math.atan2(boss.x - corps.x, boss.z - corps.z), 0)
 }
 
-/** Une joueuse qui ne se trompe jamais : elle esquive au dernier moment, et ne frappe que quand il est à découvert. */
+/**
+ * Une joueuse qui ne se trompe jamais : elle court en travers de lui, change de route quand le sol l'annonce, vrille au dernier moment
+ * ce qui ne s'évite pas à pied, et ne frappe que quand il est à découvert.
+ */
 function sansFaute(robot: Robot): void {
   const { jeu, corps } = robot
-  const { boss } = combat(robot)
+  const { boss, dangers, definition } = combat(robot)
   const { menace } = jeu.adversaires
   regarder(robot)
   jeu.diriger(0, 0)
-  const grosse = combat(robot).menaceSur(corps.x, corps.z)
-  if (grosse && grosse.temps < 0.3) return jeu.presser('glisse') as unknown as void
   if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
-  if (!boss.ouvert || grosse) return
-  const [x, z] = [boss.x - corps.x, boss.z - corps.z]
-  if (Math.hypot(x, z) > 1.6) jeu.diriger(x, z)
-  jeu.presser(Math.floor(jeu.temps * 3) % 2 === 0 ? 'poings' : 'pieds')
+  if (boss.ouvert && !combat(robot).menaceSur(corps.x, corps.z)) {
+    const [x, z] = [boss.x - corps.x, boss.z - corps.z]
+    if (Math.hypot(x, z) > 1.6) jeu.diriger(x, z)
+    jeu.presser(Math.floor(jeu.temps * 3) % 2 === 0 ? 'poings' : 'pieds')
+    return
+  }
+  // Devant sa lame, elle reste en place et vrille au dernier moment : ses grandes attaques partent une à une.
+  if (combat(robot).phase === 0) {
+    const grosse = combat(robot).menaceSur(corps.x, corps.z)
+    if (grosse && grosse.temps < 0.3) jeu.presser('glisse')
+    return
+  }
+  const { x: [x0, x1], z: [z0, z1] } = definition.arene
+  const milieu = [(x0 + x1) / 2 - corps.x, (z0 + z1) / 2 - corps.z] as const
+  /** La cage d'escalier : courir dedans, c'est rester sur place. */
+  const bouche = (dx: number, dz: number) => [1, 2, 3].some((loin) => Math.abs(corps.x + dx * loin - TOIT.x - CAGE.a) < CAGE.large / 2 + 0.6 && Math.abs(corps.z + dz * loin - TOIT.z - CAGE.b) < CAGE.long / 2 + 0.6)
+  /** Ce qui l'attend si elle part par là : d'autant plus que c'est proche. */
+  const risque = (dx: number, dz: number): number =>
+    dangers.reduce((total, danger) => {
+      if (danger.passee || danger.genre === 'arc' || !estFigee(danger)) return total
+      const dans = Math.max(0, danger.annonce - danger.age) + (danger.genre === 'cercle' ? 0 : Math.hypot(corps.x - danger.x, corps.z - danger.z) / danger.vite)
+      // Elle ne tourne pas sur place : son élan l'emporte encore un instant.
+      const [elan, ensuite] = [Math.min(dans, 0.12), 5.5 * Math.max(0, dans - 0.12)]
+      const [x, z] = [borner(corps.x + corps.vx * elan + dx * ensuite, x0 + 0.4, x1 - 0.4), borner(corps.z + corps.vz * elan + dz * ensuite, z0 + 0.4, z1 - 0.4)]
+      return dansLaBande(danger, x, z, 0.35) === null ? total : total + 10 / (0.2 + dans)
+    }, bouche(dx, dz) ? 1 : 0)
+  // En travers de lui, en faisant demi-tour avant le bord. Rien à l'horizon : elle reste là.
+  let route: readonly [number, number] = [0, 0]
+  if (dangers.length) {
+    const travers = Math.atan2(corps.x - boss.x, corps.z - boss.z) + Math.PI / 2
+    route = [Math.sin(travers), Math.cos(travers)]
+    // Du côté du milieu du toit : elle ne se laisse pas coincer.
+    if (bouche(...route) || route[0] * milieu[0] + route[1] * milieu[1] < -3) route = [-route[0], -route[1]]
+  }
+  // Son bras tendu pour l'attraper, elle l'attend : vrillé au dernier moment, elle le saisira.
+  const saisie = dangers.some((danger) => danger.genre === 'saisie' && !danger.passee)
+  if (saisie) route = [0, 0]
+  if (!saisie && risque(...route) > 0) {
+    const autres = Array.from({ length: 16 }, (_, i) => [Math.sin((i / 16) * Math.PI * 2), Math.cos((i / 16) * Math.PI * 2)] as const)
+    route = [route, [0, 0] as const, ...autres].reduce((mieux, autre) => (risque(...autre) < risque(...mieux) ? autre : mieux))
+  }
+  jeu.diriger(...route)
+  const grosse = combat(robot).menaceSur(corps.x, corps.z)
+  const prete = jeu.mouvement !== 'grande esquive' && (jeu.pouvoirs as unknown as { depuisLaVrille: number }).depuisLaVrille >= REPOS_DE_VRILLE
+  if (prete && grosse && grosse.temps < 0.25 && (grosse.danger.genre === 'arc' || grosse.danger.genre === 'saisie' || risque(...route) > 0)) jeu.presser('glisse')
 }
 
 /** Joue jusque-là, et rend tout ce qui est arrivé. */

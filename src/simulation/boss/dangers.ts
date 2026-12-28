@@ -43,6 +43,8 @@ export interface Danger {
   readonly sous?: boolean
   /** Elle vise où le perso sera dans ce temps-là s'il garde son allure, en secondes. */
   readonly devance?: number
+  /** Ce qui crève le sol là est un de ses grands tentacules, et non des pics. Pour l'image. */
+  readonly surgit?: boolean
   /** De quel côté un arc balaie : 1 vers sa gauche, -1 vers sa droite. */
   readonly sens?: number
   /** Temps depuis qu'elle s'annonce. */
@@ -51,7 +53,7 @@ export interface Danger {
   passee: boolean
 }
 
-export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens' | 'devance'> & { ecart?: number }
+export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens' | 'devance' | 'surgit'> & { ecart?: number }
 
 /** Jusqu'où elle est arrivée, en mètres. Négatif : elle n'est pas encore partie. */
 export const front = ({ age, annonce, vite }: Danger): number => (age - annonce) * vite

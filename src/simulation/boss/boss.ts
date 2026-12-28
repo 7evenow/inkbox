@@ -39,6 +39,8 @@ export interface CoupDeBoss {
   /** Jusqu'où il porte, et de combien il s'élance au plus pour le donner, en mètres : sans rien, ceux de sa lame. */
   allonge?: number
   bond?: number
+  /** Le temps qu'il met à se reprendre après, en secondes. */
+  reprise?: number
 }
 
 export class Boss extends Mannequin {
@@ -248,7 +250,7 @@ export class Boss extends Mannequin {
       if (this.trompe && depuis >= prepare + 0.12) {
         this.desarconne = TROMPE
         this.passer('garde')
-      } else if (depuis >= prepare + SE_REPREND) this.passer('garde')
+      } else if (depuis >= prepare + (this.coupEnCours.reprise ?? SE_REPREND)) this.passer('garde')
     }
   }
 

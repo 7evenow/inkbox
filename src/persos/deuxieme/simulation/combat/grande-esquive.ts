@@ -9,6 +9,7 @@ import { bond } from './bond'
 /**
  * Sa grande vrille : face à la grosse attaque d'un boss, ses deux paumes explosent et la vrillent loin sur le côté.
  * Les esquives ordinaires n'y suffisent pas. Faite au dernier moment, le temps ralentit.
+ * Face à un balayage, il n'y a pas de côté : elles la font vriller vers le haut, par-dessus.
  */
 
 /** Son geste, le temps pendant lequel rien ne la touche, et à partir de quand elle peut repartir. En secondes. */
@@ -17,6 +18,10 @@ export const GRANDE_VRILLE = { nom: 'Grande vrille', duree: 0.82, intouchable: 0
 export const PARFAITE = 0.5
 /** Après elle, un instant avant de pouvoir recommencer. Sans ça, la touche suffirait à tout éviter. En secondes. */
 export const REPOS_DE_VRILLE = 0.3
+/** Jusqu'où elle monte par-dessus un balayage, en mètres, et la part de son geste au bout de laquelle elle est retombée. */
+const [MONTE, RETOMBEE] = [2.8, 0.92]
+/** Là-haut, elle garde un peu la main sur sa route, en m/s. */
+const DERIVE = 3
 /** La distance qu'elle franchit : la première qui la sort de tout. En mètres. */
 const LOINS = [3.6, 4.6, 5.6] as const
 /** Elle en a fait presque tout à cette part de son geste. */
@@ -40,6 +45,8 @@ export interface GrandeEsquive {
   readonly dz: number
   readonly loin: number
   readonly parfaite: boolean
+  /** Par-dessus, et non de côté : d'où elle est partie, en hauteur. Null : de côté. */
+  readonly dEnBas: number | null
   /** Où en est son geste, de 0 à 1. */
   place: number
   relancee: boolean
@@ -57,7 +64,10 @@ export const grandeEsquive: Mouvement = {
     const { corps, vie, pouvoirs, pouvoirs: { combat } } = jeu
     const { danger, temps } = jeu.boss!.menaceSur(corps.x, corps.z, PRES)!
     const parfaite = temps <= PARFAITE
-    combat.vrille = { ...choisir(jeu, danger), parfaite, place: 0, relancee: false }
+    const dEnBas = danger.genre === 'arc' ? corps.y : null
+    const route = dEnBas === null ? choisir(jeu, danger) : { dx: 0, dz: 0, loin: 0, aDroite: danger.sens === 1 }
+    combat.vrille = { ...route, parfaite, dEnBas, place: 0, relancee: false }
+    if (dEnBas !== null) corps.quitterLeSol()
     combat.tenirLaSuite()
     combat.aGauche = !combat.vrille.aDroite
     pouvoirs.neRienCharger()
@@ -71,7 +81,7 @@ export const grandeEsquive: Mouvement = {
     }
     const { dx, dz, aDroite } = combat.vrille
     jeu.signaler({ nom: 'grande esquive', parfaite, x: corps.x, y: corps.y + POITRINE, z: corps.z })
-    jeu.signaler({ nom: 'explosion', genre: 'esquive', dx, dy: 0, dz, force: 1, tour: 0, mains: [aDroite ? 1 : -1] })
+    jeu.signaler({ nom: 'explosion', genre: 'esquive', dx, dy: dEnBas === null ? 0 : 1, dz, force: 1, tour: 0, mains: dEnBas === null ? [aDroite ? 1 : -1] : [1, -1] })
   },
 
   finir({ pouvoirs }) {
@@ -98,7 +108,12 @@ export const grandeEsquive: Mouvement = {
     // Elle ne le quitte pas des yeux.
     const { x, z } = jeu.boss?.boss ?? corps
     jeu.tournerVers(x - corps.x, z - corps.z, dt * 2.4)
-    if (corps.auSol) {
+    if (elle.dEnBas !== null) {
+      const haut = elle.dEnBas + MONTE * Math.sin(Math.PI * Math.min(1, elle.place / RETOMBEE)) ** 0.75
+      const pousse = DERIVE * ordres.force
+      corps.porter(corps.x + ordres.x * pousse * dt, haut, corps.z + ordres.z * pousse * dt, dt)
+      corps.sortirDesMurs(jeu.terrain)
+    } else if (corps.auSol) {
       const tombe = suivreLeSol(jeu, dt)
       if (tombe) return tombe
     } else {

@@ -155,6 +155,18 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
       this.main = this.main === 'G' ? 'D' : 'G'
       this.verser(this.main, 0.3)
     }
+    this.retomber(oeil, dt)
+  }
+
+  /** Lui n'est plus là : ses bras et sa lame disparaissent, et ce qu'il a lancé finit de retomber. */
+  absent(oeil: THREE.PerspectiveCamera, sol: number, dt: number): void {
+    this.sol = sol
+    this.lame.effacer()
+    for (const tentacule of this.tentacules) tentacule.effacer()
+    this.retomber(oeil, dt)
+  }
+
+  private retomber(oeil: THREE.PerspectiveCamera, dt: number): void {
     this.pieux.avancer(dt)
     for (const { eclat, ou } of this.eclats) eclat.avancer(ou.x, ou.y, ou.z, dt)
     this.flash.avancer(oeil, dt)
