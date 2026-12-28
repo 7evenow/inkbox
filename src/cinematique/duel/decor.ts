@@ -49,7 +49,7 @@ const RUINE: readonly Reste[] = [
   // Les gravats.
   ...Array.from({ length: 34 }, (_, i): Reste => {
     const [u, v, w] = [(i * 0.618) % 1, (i * 0.755 + 0.3) % 1, (i * 0.569 + 0.1) % 1]
-    return [10.2 + 5.6 * u * u, (v - 0.5) * (3 + 2.6 * u), 0, [0.1 + 0.28 * w, 0.05 + 0.09 * v, 0.1 + 0.2 * u], 'beton', 180 * w]
+    return [12.3 + 3.6 * u * u, (v - 0.5) * (3 + 2.6 * u), 0, [0.1 + 0.28 * w, 0.05 + 0.09 * v, 0.1 + 0.2 * u], 'beton', 180 * w]
   }),
   // Le verre de la camionnette.
   ...Array.from({ length: 16 }, (_, i): Reste => [-10.2 - 1.5 * ((i * 0.618) % 1), 3 * ((i * 0.755) % 1) - 1.5, 0, [0.05 + 0.1 * ((i * 0.569) % 1), 0.015, 0.07], 'verreAuto', i * 47]),
