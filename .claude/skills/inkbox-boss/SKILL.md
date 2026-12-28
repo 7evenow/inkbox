@@ -86,7 +86,7 @@ Pour une version d'essai seulement, sans le committer : dans `principal.ts`, dé
    - Il jette des **voitures, vite** ; renvoyées, elles lui coûtent cher.
    - Serré de près, il **rompt** : éclat d'encre, puis échasses ou retraite dans son encre d'où il frappe avant de ressortir dans son dos.
    - Au deuxième tiers : ciel noir, pluie d'encre, éclairs. Au dernier : **trois doubles** (`clone.ts`), seul l'éclair montre ses cheveux blancs ; trois touches.
-   - Puis le **final** (`final.ts`, filmé par `affichage/boss/plan-final.ts`) : trois voitures renvoyées en l'air. Une seule fois ; raté, il reste 9 de vie et on finit à la main.
+   - Puis le **final** (`final.ts`, filmé par `affichage/boss/plan-final.ts`) : trois voitures renvoyées en l'air. Une seule fois ; raté, il reste 9 de vie et on finit à la main. Découpage validé par Théo : il lève les trois voitures (plan bas dans son dos), pied retourné, poing, puis frappe à deux mains au ralenti, l'image se fige presque à chaque frappe avec la touche en grand, elle se propulse d'une voiture à l'autre par ses explosions (jamais en courant dessus), et retombe face à lui. Ses gestes sont dans `sources-perso/deuxieme/coups_du_final.py`, frappe au milieu exact du geste.
    - Il s'enfuit en encre par la cage d'escalier (provisoire : la mèche blanche et sa voix sont pour la cinématique).
 5. **À faire** : son avis sur tout ça ; un geste à elle pour le renvoi (aujourd'hui « Bond de rue » puis « Detonation »).
 
