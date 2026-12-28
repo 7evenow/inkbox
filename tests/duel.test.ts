@@ -1,0 +1,88 @@
+// @vitest-environment happy-dom
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { ARENE, CHEMINS, FIN, JEUX, PLANS, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
+import { ouvrir, type Page, SCENES } from './page'
+
+vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
+
+const QUI = ['lui', 'elle'] as const
+
+describe('la partition du toit', () => {
+  it('les répliques se suivent sans se couvrir, et finissent avec la scène', () => {
+    REPLIQUES.forEach(({ a, duree }, i) => expect(a + duree).toBeLessThanOrEqual(REPLIQUES[i + 1]?.a ?? FIN))
+  })
+
+  it('les places, les jeux et les plans sont dans l’ordre du temps', () => {
+    const ordre = (instants: readonly number[]) => expect(instants).toEqual([...instants].sort((a, b) => a - b))
+    for (const qui of QUI) {
+      ordre(CHEMINS[qui].map(({ t }) => t))
+      ordre(JEUX[qui].map(({ t }) => t))
+    }
+    ordre(PLANS.map(({ de }) => de))
+    for (const { t } of SIGNAUX) expect(t).toBeLessThan(FIN)
+  })
+})
+
+describe('en jeu', () => {
+  let page: Page
+  const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
+  /** Sur le toit du parking, au milieu, arrêté. */
+  const monter = () => {
+    page.partie.jeu.corps.placer(ARENE.x + 2, ARENE.y + 0.05, ARENE.z + 3, 0)
+    page.jouer(1.5)
+  }
+  const acteurs = () => page.partie.scene as unknown as { temps: number; acteurs: Record<(typeof QUI)[number], { position: { x: number; y: number; z: number } }> }
+
+  beforeAll(async () => {
+    page = await ouvrir()
+    document.querySelector<HTMLElement>('#jouer')!.click()
+    // La scène se charge après le départ.
+    await vi.waitUntil(() => (page.partie as unknown as { duel: unknown }).duel !== null, { timeout: 30_000, interval: 50 })
+  }, 90_000)
+
+  it('elle se joue jusqu’au bout, sans que personne ne passe sous le toit ni n’en sorte, puis le jeu reprend là où il était', () => {
+    const { partie } = page
+    const la = () => [partie.jeu.corps.x, partie.jeu.corps.z]
+    monter()
+    const avant = la()
+    presser('KeyF')
+    expect(partie.scene).not.toBeNull()
+    const dehors: string[] = []
+    while (partie.scene) {
+      page.jouer(0.25)
+      if (!partie.scene?.tourne) continue
+      for (const qui of QUI) {
+        const { x, y, z } = acteurs().acteurs[qui].position
+        if (y < ARENE.y - 0.01 || Math.abs(x - ARENE.x) > 16 || Math.abs(z - ARENE.z) > 6) dehors.push(`${qui} à ${acteurs().temps.toFixed(1)} s`)
+      }
+    }
+    expect(dehors).toEqual([])
+    expect(la()).toEqual(avant)
+    expect(document.querySelector('#cinema')).toBeNull()
+    page.touche('KeyW', true)
+    page.jouer(0.5)
+    page.touche('KeyW', false)
+    expect(la()).not.toEqual(avant)
+  }, 180_000)
+
+  it('la touche du menu la passe, et elle ne laisse rien dans l’image', () => {
+    const { partie } = page
+    const objets = () => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)
+    monter()
+    const avant = objets()
+    presser('KeyF')
+    expect(partie.scene).not.toBeNull()
+    page.jouer(30)
+    presser('Tab')
+    page.jouer(2)
+    expect(partie.scene).toBeNull()
+    expect(objets()).toBe(avant)
+  }, 90_000)
+
+  it('loin du toit, la touche ne lance rien', () => {
+    page.partie.jeu.corps.placer(ARENE.x, 0.2, ARENE.z + 60, 0)
+    page.jouer(1.5)
+    presser('KeyF')
+    expect(page.partie.scene).toBeNull()
+  })
+})

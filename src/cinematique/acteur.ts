@@ -54,6 +54,8 @@ export class Acteur {
   private lacet = 0
   private hauteur = 0
   private attention = 0
+  /** Combien ses mains restent dans ses poches, de 0 à 1. */
+  poche = 1
 
   constructor(loge: Loge, role: Role, gestes: Mouvements, noms: readonly string[], mainsDansLesPoches = false) {
     this.moule = role.moule.avecMouvements(gestes)
@@ -113,7 +115,7 @@ export class Acteur {
     if (sol !== null) {
       this.appuis.tenir(sol, dt)
       // Debout, ses mains restent dans ses poches, sauf celle qu'un geste en sort.
-      for (const main of MAINS) this.poches?.tenir(main, geste && (geste.main ?? main) === main ? 1 - geste.part : 1)
+      for (const main of MAINS) this.poches?.tenir(main, this.poche * (geste && (geste.main ?? main) === main ? 1 - geste.part : 1))
       corps.place.updateMatrixWorld(true)
     } else for (const main of MAINS) this.poches?.tenir(main, 0)
     if (fondu === 0) this.figurant.oublier?.()

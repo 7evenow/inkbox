@@ -5,6 +5,7 @@ import type { Mouvements } from '../affichage/moule'
 import { Acteur, type Geste, type Role } from './acteur'
 import { ASSIS_EN, type Etat, FIN, FONDUS, GESTES, LA_RUE, LAMPES, LE_TOIT, PLANS, placer, type Qui, REBORD, REPLIQUES } from './balade'
 import { Habillage } from './habillage'
+import type { Scene } from './scene'
 
 /** Avant la première image de la scène, le jeu s'éteint. Après la dernière, il revient. En secondes. */
 const [PART, REVIENT] = [0.5, 0.7]
@@ -24,7 +25,7 @@ export interface Distribution {
 }
 
 /** Joue la scène : les deux acteurs, la caméra, les sous-titres. La partie, elle, attend. */
-export class Cinematique {
+export class Cinematique implements Scene {
   private readonly acteurs: Record<Qui, Acteur>
   private readonly habillage = new Habillage()
   /** Le temps de la scène : négatif pendant que le jeu s'éteint, au-delà de la fin pendant qu'il revient. */

@@ -1,0 +1,337 @@
+import * as THREE from 'three'
+import type { Loge } from '../../affichage/loge'
+import type { Mouvements } from '../../affichage/moule'
+import { type Eclair, sansEclair } from '../../affichage/rendu'
+import type { EffetsDeScene, OutilsDeScene, Signe } from '../../affichage/scene-effets'
+import { angleCourt, borner } from '../../commun/maths'
+import type { Terrain } from '../../simulation/terrain'
+import type { Bruits } from '../../son/bruits'
+import type { Son } from '../../son/son'
+import { Acteur, type Role } from '../acteur'
+import { Habillage } from '../habillage'
+import type { Scene } from '../scene'
+import { DecorDuDuel } from './decor'
+import * as P from './partition'
+
+/** Avant la première image de la scène, le jeu s'éteint. Après la dernière, il revient. En secondes. */
+const [PART, REVIENT] = [0.5, 0.7]
+/** Le plus long pas de l'action : au-delà, une image se découpe, pour que rien ne saute un instant de la partition. */
+const PAS = 1 / 30
+const QUI: readonly P.Qui[] = ['lui', 'elle']
+
+export interface Distribution {
+  lui: Role
+  elle: Role
+}
+
+/** Les mouvements de la scène, sans ceux que le rôle a déjà sous le même nom : les siens passent avant. */
+function ajoutes(role: Role, gestes: Mouvements): Mouvements {
+  return { animations: new Map([...gestes.animations].filter(([nom]) => !role.moule.animations.has(nom))), infos: Object.fromEntries(Object.entries(gestes.infos).filter(([nom]) => !role.moule.animations.has(nom))) }
+}
+
+/** Joue la partition : les deux acteurs et leurs pouvoirs, le décor qui casse, la caméra, les sous-titres. La partie, elle, attend. */
+export class Duel implements Scene {
+  private readonly acteurs: Record<P.Qui, Acteur>
+  private readonly effets: Record<P.Qui, EffetsDeScene | null>
+  private readonly decor: DecorDuDuel
+  private readonly habillage = new Habillage()
+  private readonly outils: OutilsDeScene
+  /** Le temps de l'action : négatif pendant que le jeu s'éteint, au-delà de la fin pendant qu'il revient. */
+  private temps = -PART
+  private secousse = 0
+  private plan = -1
+  private monte = 0
+  private readonly regards: Record<P.Qui, number> = { lui: 0, elle: 0 }
+  readonly milieu = new THREE.Vector3(P.ARENE.x, P.ARENE.y, P.ARENE.z)
+  readonly eclair: Eclair = sansEclair()
+  /** Ce que la caméra regarde. */
+  private readonly vise = new THREE.Vector3()
+
+  constructor(
+    private readonly loge: Loge,
+    distribution: Distribution,
+    gestes: Mouvements,
+    terrain: Terrain,
+    son: Son,
+    private readonly bruits: Bruits,
+  ) {
+    bruits.mouille = true
+    this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
+    const animations = (qui: P.Qui): string[] => [...new Set(P.JEUX[qui].map(({ anim }) => anim)), 'Repos', 'Cine hausse']
+    this.acteurs = {
+      lui: new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true),
+      elle: new Acteur(loge, distribution.elle, ajoutes(distribution.elle, gestes), animations('elle')),
+    }
+    this.effets = { lui: null, elle: null }
+    for (const qui of QUI) {
+      const { figurant } = this.acteurs[qui]
+      this.effets[qui] = figurant.effets?.(this.outils, figurant.corps) ?? null
+      this.acteurs[qui].visible = false
+    }
+    this.decor = new DecorDuDuel(loge)
+  }
+
+  get tourne(): boolean {
+    return this.temps >= 0 && this.temps < P.FIN
+  }
+
+  get commencee(): boolean {
+    return this.temps >= 0
+  }
+
+  get finie(): boolean {
+    return this.temps >= P.FIN + REVIENT
+  }
+
+  passer(): void {
+    if (this.temps < P.FIN) this.temps = P.FIN
+  }
+
+  /** La scène se rejoue depuis son début jusque-là, sans rien dessiner : les effets et la casse y sont tels qu'on les aurait vus. */
+  sauter(temps: number): void {
+    const oeil = new THREE.PerspectiveCamera()
+    while (this.temps < temps - 1e-6) this.pas(Math.min(PAS, temps - this.temps), oeil)
+  }
+
+  avancer(dt: number, oeil: THREE.PerspectiveCamera): void {
+    // Au ralenti, l'action avance moins vite que la montre : on compte ce qu'elle parcourt pendant cette image.
+    let action = 0
+    for (let reste = dt; reste > 1e-6; reste -= PAS / 4) {
+      const t = this.temps + action
+      action += Math.min(reste, PAS / 4) * (P.RALENTIS.find(([de, a]) => t >= de && t < a)?.[2] ?? 1)
+    }
+    this.pas(action, oeil)
+  }
+
+  fermer(): void {
+    for (const qui of QUI) this.effets[qui]?.fermer()
+    this.bruits.fermer()
+    this.loge.fermer()
+    this.habillage.fermer()
+  }
+
+  private pas(dt: number, oeil: THREE.PerspectiveCamera): void {
+    const avant = this.temps
+    this.temps += dt
+    const t = this.temps
+    const tourne = this.tourne
+    for (const qui of QUI) {
+      const la = tourne && t >= P.ENTREES[qui]
+      if (this.acteurs[qui].visible !== la) this.acteurs[qui].visible = la
+    }
+    if (tourne) this.jouer(Math.max(0, t), Math.max(0, avant), dt, oeil)
+    this.montrer(t, tourne)
+  }
+
+  private jouer(t: number, avant: number, dt: number, oeil: THREE.PerspectiveCamera): void {
+    const places: Record<P.Qui, THREE.Vector3> = { lui: this.acteurs.lui.position, elle: this.acteurs.elle.position }
+    const caps = { lui: placer('lui', t, places.lui), elle: placer('elle', t, places.elle) }
+    for (const qui of QUI) this.acteurs[qui].figurant.corps.place.rotation.y = caps[qui]
+    this.acteurs.lui.poche = suivre(P.POCHES, t)
+    for (const qui of QUI) this.animer(qui, t, avant, dt)
+    this.milieu.addVectors(places.lui, places.elle).multiplyScalar(0.5)
+    this.milieu.y = P.ARENE.y
+
+    this.filmer(t, dt, oeil)
+    // Ses armes d'abord, puis ce que la partition déclenche : un effet naît sur la pose de cette image.
+    for (const signal of P.SIGNAUX) if (signal.t > avant && signal.t <= t) this.effets[signal.qui]?.signal(signal.nom, this.signe(signal))
+    for (const qui of QUI) this.donnerLeurs(qui, t, dt, oeil)
+
+    for (const { t: quand, nom, ou, vers, force } of P.CASSE) {
+      if (quand <= avant || quand > t) continue
+      if (nom === 'cage') this.decor.eclater(monde(ou), direction(vers), force)
+      else this.decor.bosser(monde(ou), direction(vers), 0.55 * force)
+    }
+    this.decor.avancer(dt)
+    for (const [quand, force] of P.SECOUSSES) if (quand > avant && quand <= t) this.outils.secouer(force)
+    for (const quand of P.HEURTS) if (quand > avant && quand <= t) this.bruits.reagir({ nom: 'mannequin heurté', net: false } as never)
+    this.eclairer(t, oeil)
+  }
+
+  private animer(qui: P.Qui, t: number, avant: number, dt: number): void {
+    const acteur = this.acteurs[qui]
+    const jeux = P.JEUX[qui]
+    const jeu = jeux[dernier(jeux, (j) => j.t <= t)]!
+    const { duree, vitesse } = acteur.allure(jeu.anim)
+    const depuis = t - jeu.t
+    const long = jeu.duree ?? duree
+    let place = (jeu.de ?? 0) + depuis / long
+    if (jeu.anim === 'Marche') place = acteur.position.x / (vitesse * duree || 1.4)
+    place = jeu.boucle ? ((place % 1) + 1) % 1 : Math.min(jeu.a ?? 0.999, place)
+    // Il regarde l'autre tant qu'ils se parlent.
+    const vise = P.REGARDS.some(([de, a]) => t >= de && t < a) ? 0.8 : 0
+    this.regards[qui] = vise
+    const autre = this.acteurs[qui === 'lui' ? 'elle' : 'lui']
+    autre.figurant.corps.os('tete').getWorldPosition(REGARD)
+    const geste = P.GESTES.find((g) => g.qui === qui && t >= g.a && t < g.a + g.duree)
+    const part = geste ? Math.min(1, (t - geste.a) / 0.3, (geste.a + geste.duree - t) / 0.45) : 0
+    if (jeu.anim === 'Marche' && Math.floor(place * 2) !== this.monte) {
+      this.monte = Math.floor(place * 2)
+      this.bruits.poserUnPied(vitesse)
+    }
+    const pieds = jeu.pieds && acteur.position.y - P.ARENE.y < 0.05
+    acteur.jouer(
+      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14) },
+      geste && part > 0 ? { nom: geste.nom, place: (t - geste.a) / geste.duree, part, buste: false } : null,
+      vise > 0 ? { point: REGARD, part: vise } : null,
+      dt,
+      pieds ? P.ARENE.y : null,
+    )
+  }
+
+  private donnerLeurs(qui: P.Qui, t: number, dt: number, oeil: THREE.PerspectiveCamera): void {
+    const effets = this.effets[qui]
+    if (!effets) return
+    const acteur = this.acteurs[qui]
+    const jeu = P.JEUX[qui][dernier(P.JEUX[qui], (j) => j.t <= t)]!
+    const place = Math.min(0.999, (t - jeu.t) / (jeu.duree ?? acteur.allure(jeu.anim).duree))
+    let bras: { anim: string; place: number } | null = null
+    let cible: { vise: THREE.Vector3; debout: THREE.Vector3 } | null = null
+    if (qui === 'lui') {
+      const tenu = P.BRAS.find((b) => t >= b.t && t < b.fin)
+      if (tenu) bras = { anim: tenu.anim, place: Math.min(tenu.a, tenu.de + ((tenu.a - tenu.de) * (t - tenu.t)) / tenu.duree) }
+      const visee = P.VISEES.find(({ de, a }) => t >= de && t < a)
+      if (visee) {
+        const vise = this.lieu(visee.ou)
+        const debout = Array.isArray(visee.ou) ? HAUT : this.lieu({ qui: (visee.ou as { qui: P.Qui }).qui, os: 'tete' }).sub(vise).normalize()
+        cible = { vise, debout }
+      }
+    }
+    effets.avancer({ anim: jeu.anim, place, bras, cible, sol: P.ARENE.y, oeil, dt })
+  }
+
+  /** Ce que dit un signal, avec ses places dans la ville. */
+  private signe({ genre, force, nombre, ou, vers, son }: P.Signal): Signe {
+    return {
+      ...(genre !== undefined && { genre }),
+      ...(force !== undefined && { force }),
+      ...(nombre !== undefined && { nombre }),
+      ...(son !== undefined && { son }),
+      ...(ou !== undefined && { ou: this.lieu(ou) }),
+      ...(vers !== undefined && { vers: direction(vers).normalize() }),
+    }
+  }
+
+  private lieu(ou: P.Lieu): THREE.Vector3 {
+    if (Array.isArray(ou)) return monde(ou as P.Place)
+    const { qui, os, plus = [0, 0, 0] } = ou as Exclude<P.Lieu, P.Place>
+    const corps = this.acteurs[qui].figurant.corps
+    corps.place.updateMatrixWorld(true)
+    const ici = os ? corps.os(os).getWorldPosition(new THREE.Vector3()) : corps.place.position.clone()
+    return ici.add(direction(plus))
+  }
+
+  private eclairer(t: number, oeil: THREE.PerspectiveCamera): void {
+    // Une lumière entre la caméra et ce qu'elle regarde : sous la pluie et la nuit, on les voit toujours.
+    const face = FACE.copy(oeil.position).sub(this.vise)
+    face.setY(0).clampLength(0, 3.5).add(this.vise)
+    this.loge.luire({ x: face.x, y: P.ARENE.y + 3, z: face.z, portee: 12, couleur: [1, 0.87, 0.72], force: 0.6 })
+    for (const { en, portee, couleur, force } of P.LAMPES) {
+      const { x, y, z } = monde(en)
+      this.loge.luire({ x, y, z, portee, couleur, force })
+    }
+    const [de, a] = P.ALARME
+    if (t >= de && t < a && Math.floor((t - de) * 3) % 2 === 0) {
+      const { x, y, z } = this.decor.feux
+      this.loge.luire({ x: x + 1.4, y, z, portee: 6, couleur: [1, 0.6, 0.15], force: 0.55 })
+    }
+  }
+
+  private filmer(t: number, dt: number, oeil: THREE.PerspectiveCamera): void {
+    const rang = dernier(P.PLANS, (p) => p.de <= t)
+    const plan = P.PLANS[rang]!
+    const fin = P.PLANS[rang + 1]?.de ?? P.FIN
+    const u = borner((t - plan.de) / (fin - plan.de), 0, 1)
+    const doux = u * u * (3 - 2 * u)
+    const ou = { lui: dansLeToit(this.acteurs.lui.position), elle: dansLeToit(this.acteurs.elle.position) }
+    const lire = (vise: P.Plan['vise']): P.Place => (typeof vise === 'function' ? vise(ou) : vise)
+    const depuis = monde(lire(plan.oeil))
+    if (plan.puis) depuis.lerp(monde(lire(plan.puis)), doux)
+    const vise = this.vise.copy(monde(lire(plan.vise)))
+    // Un souffle de caméra à l'épaule, et les coups qui la secouent.
+    this.secousse = Math.max(0, this.secousse - dt * 2.2)
+    const choc = this.secousse ** 2 * 0.22
+    depuis.x += Math.sin(t * 0.83) * 0.012 + Math.sin(t * 61) * choc
+    depuis.y += Math.sin(t * 1.31 + 1) * 0.008 + Math.sin(t * 47 + 1) * choc
+    depuis.z += Math.sin(t * 0.67 + 2) * 0.012
+    oeil.position.copy(depuis)
+    oeil.lookAt(vise)
+    if (oeil.view?.enabled) oeil.clearViewOffset()
+    if (oeil.fov !== plan.champ || rang !== this.plan) {
+      oeil.fov = plan.champ
+      oeil.updateProjectionMatrix()
+    }
+    this.plan = rang
+    oeil.updateMatrixWorld(true)
+
+    const image = P.IMAGES_DE_CHOC.find(({ de, a }) => t >= de && t < a)
+    this.eclair.force = image ? 1 : 0
+    this.eclair.ombre = suivre(P.OMBRES, t)
+    if (image) {
+      const ecran = monde(image.ou).project(oeil)
+      this.eclair.x = 0.5 + ecran.x / 2
+      this.eclair.y = 0.5 + ecran.y / 2
+      this.eclair.dessin = Math.floor(((t - image.de) / (image.a - image.de)) * 3)
+    }
+  }
+
+  private montrer(t: number, tourne: boolean): void {
+    const replique = tourne ? (P.REPLIQUES.find(({ a, duree }) => t >= a && t < a + duree) ?? null) : null
+    let noir = 0
+    if (t < 0) noir = 1 + t / PART
+    else if (t >= P.FIN) noir = 1 - (t - P.FIN) / REVIENT
+    else for (const [de, a, noirDe, noirA] of P.FONDUS) if (t >= de && t <= a) noir = noirDe + ((noirA - noirDe) * (t - de)) / (a - de)
+    const carton = tourne && t >= P.CARTON.de && t < P.CARTON.a ? P.CARTON.titre : ''
+    this.habillage.montrer({ replique, noir: borner(noir, 0, 1), bandes: tourne, invite: t > 0.8 && t < 5, carton })
+  }
+}
+
+const monde = ([a, h, b]: P.Place): THREE.Vector3 => new THREE.Vector3(P.ARENE.x + a, P.ARENE.y + h, P.ARENE.z + b)
+const direction = ([a, h, b]: P.Place): THREE.Vector3 => new THREE.Vector3(a, h, b)
+const dansLeToit = ({ x, y, z }: THREE.Vector3): P.Place => [x - P.ARENE.x, y - P.ARENE.y, z - P.ARENE.z]
+
+/** La valeur d'une suite d'instants à `t`, d'un pas égal de l'un à l'autre. */
+function suivre(points: readonly (readonly [number, number])[], t: number): number {
+  const apres = points.findIndex(([quand]) => quand > t)
+  if (apres === 0) return points[0]![1]
+  if (apres < 0) return points[points.length - 1]![1]
+  const [[de, a], [puis, b]] = [points[apres - 1]!, points[apres]!]
+  return a + ((b - a) * (t - de)) / (puis - de)
+}
+
+/** Met quelqu'un à sa place à cet instant, et dit vers où il est tourné. */
+function placer(qui: P.Qui, t: number, ou: THREE.Vector3): number {
+  const chemin = P.CHEMINS[qui]
+  let [a, h, b, cap] = [chemin[0]!.a, chemin[0]!.h ?? 0, chemin[0]!.b ?? 0, chemin[0]!.cap ?? 0]
+  let tDepuis = chemin[0]!.t
+  for (const pas of chemin.slice(1)) {
+    const [na, nh, nb, ncap] = [pas.a, pas.h ?? 0, pas.b ?? b, pas.cap ?? cap]
+    if (t < pas.t) {
+      let u = borner((t - tDepuis) / (pas.t - tDepuis), 0, 1)
+      const bosse = 4 * u * (1 - u) * (pas.bosse ?? 0)
+      const courbe = pas.courbe ?? 'doux'
+      if (courbe === 'doux') u = u * u * (3 - 2 * u)
+      else if (courbe === 'file') u = 1 - (1 - u) ** 2.6
+      else if (courbe === 'tombe') u = u ** 2.2
+      a += (na - a) * u
+      h += (nh - h) * u + bosse
+      b += (nb - b) * u
+      cap += angleCourt(ncap - cap) * u
+      break
+    }
+    ;[a, h, b, cap, tDepuis] = [na, nh, nb, ncap, pas.t]
+  }
+  ou.set(P.ARENE.x + a, P.ARENE.y + h, P.ARENE.z + b)
+  return cap
+}
+
+const REGARD = new THREE.Vector3()
+const FACE = new THREE.Vector3()
+const HAUT = new THREE.Vector3(0, 1, 0)
+
+/** Le rang du dernier qui convient, ou le premier si aucun ne convient encore. */
+function dernier<T>(liste: readonly T[], convient: (element: T) => boolean): number {
+  let rang = 0
+  liste.forEach((element, i) => convient(element) && (rang = i))
+  return rang
+}
