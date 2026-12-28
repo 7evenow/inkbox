@@ -144,6 +144,7 @@ src/
     premier/      son modèle, ses pouvoirs, son combat, ses effets, ses sons, son HUD, ses touches, ses réglages
     deuxieme/     son modèle, ses étoffes et ses mèches
   incarnation.ts  le perso en jeu, monté d'après sa fiche
+  cinematique/    les scènes jouées par le jeu : lire cinematique/LISEZMOI.md
   partie.ts       relie les commandes, le jeu et l'image
   principal.ts    la page, et le choix du perso
   reglages.ts     les valeurs que tous partagent, nommées

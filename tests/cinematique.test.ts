@@ -1,0 +1,98 @@
+// @vitest-environment happy-dom
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { FIN, GESTES, LA_RUE, LE_TOIT, PLANS, placer, RENDEZ, REPLIQUES } from '../src/cinematique/balade'
+import { ouvrir, type Page, SCENES } from './page'
+
+vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
+
+describe('le scénario', () => {
+  it('les répliques se suivent sans se couvrir, et finissent avec la scène', () => {
+    REPLIQUES.forEach(({ a, duree }, i) => expect(a + duree).toBeLessThanOrEqual(REPLIQUES[i + 1]?.a ?? FIN))
+  })
+
+  it('personne ne fait deux gestes à la fois', () => {
+    for (const qui of ['lui', 'elle'] as const) {
+      const siens = GESTES.filter((geste) => geste.qui === qui)
+      siens.forEach(({ a, duree }, i) => expect(a + duree).toBeLessThanOrEqual(siens[i + 1]?.a ?? FIN))
+    }
+  })
+
+  it('les plans se suivent, et chaque changement de décor en ouvre un', () => {
+    const debuts = PLANS.map(({ de }) => de)
+    expect(debuts).toEqual([...debuts].sort((a, b) => a - b))
+    expect(debuts).toContain(LA_RUE)
+    expect(debuts).toContain(LE_TOIT)
+  })
+
+  it('dans un même décor, personne ne saute d’un endroit à un autre', () => {
+    for (const [de, a] of [[0, LA_RUE], [LA_RUE, LE_TOIT], [LE_TOIT, FIN]] as const) {
+      let avant = placer(de, 1)
+      for (let t = de + 1 / 60; t < a; t += 1 / 60) {
+        const apres = placer(t, 1)
+        for (const qui of ['lui', 'elle'] as const) expect(Math.hypot(apres[qui].x - avant[qui].x, apres[qui].z - avant[qui].z), `${qui} à ${t.toFixed(2)} s`).toBeLessThan(0.03)
+        avant = apres
+      }
+    }
+  })
+})
+
+describe('en jeu', () => {
+  let page: Page
+  const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
+  const venir = () => page.partie.jeu.corps.placer(RENDEZ.x + 1.5, RENDEZ.y, RENDEZ.z, -Math.PI / 2)
+
+  beforeAll(async () => {
+    page = await ouvrir()
+    document.querySelector<HTMLElement>('#jouer')!.click()
+    await page.choisir('#panneau [data-qui="deuxieme"]', 'deuxieme')
+    venir()
+    // Celui qui attend arrive après le départ : on lui parle dès qu'il est là.
+    await vi.waitUntil(() => (page.jouer(0.2), presser('KeyF'), page.partie.scene !== null), { timeout: 20_000, interval: 50 })
+  }, 60_000)
+
+  it('la scène se joue jusqu’au bout, puis le jeu reprend là où il était', () => {
+    const { partie } = page
+    const la = () => [partie.jeu.corps.x, partie.jeu.corps.z]
+    const avant = la()
+    page.jouer(2)
+    expect(document.documentElement.classList.contains('en-cinema')).toBe(true)
+    // Ses touches ne font rien pendant qu'on regarde.
+    page.touche('KeyW', true)
+    presser('KeyP')
+    page.jouer(10)
+    expect(partie.perso.pret.qui).toBe('deuxieme')
+    expect(la()).toEqual(avant)
+    page.touche('KeyW', false)
+    page.jouer(FIN)
+    expect(partie.scene).toBeNull()
+    expect(document.documentElement.classList.contains('en-cinema')).toBe(false)
+    expect(document.querySelector('#cinema')).toBeNull()
+    page.touche('KeyW', true)
+    page.jouer(0.5)
+    page.touche('KeyW', false)
+    expect(la()).not.toEqual(avant)
+  }, 60_000)
+
+  it('la touche du menu la passe, et elle ne laisse rien dans l’image', () => {
+    const { partie } = page
+    const objets = () => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)
+    venir()
+    page.jouer(1)
+    const avant = objets()
+    presser('KeyF')
+    expect(partie.scene).not.toBeNull()
+    page.jouer(3)
+    presser('Tab')
+    page.jouer(2)
+    expect(partie.scene).toBeNull()
+    expect(objets()).toBe(avant)
+  }, 60_000)
+
+  it('l’autre perso n’a personne à qui parler', async () => {
+    await page.choisir('#panneau [data-qui="premier"]', 'premier')
+    venir()
+    page.jouer(1)
+    presser('KeyF')
+    expect(page.partie.scene).toBeNull()
+  })
+})

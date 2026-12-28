@@ -13,8 +13,9 @@ import { DECOR, ouvrir, type Page, RENDUS, SCENES } from './page'
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
 // Le perso d'essai entre dans le jeu comme n'importe quel nouveau : une ligne de plus au registre.
 vi.mock('../src/persos/tous', async (vrai) => {
-  const PERSOS = { ...(await vrai<typeof import('../src/persos/tous')>()).PERSOS, essai: (await import('./perso-d-essai')).essai }
-  return { PERSOS, QUI: Object.keys(PERSOS) }
+  const registre = await vrai<typeof import('../src/persos/tous')>()
+  const PERSOS = { ...registre.PERSOS, essai: (await import('./perso-d-essai')).essai }
+  return { ...registre, PERSOS, QUI: Object.keys(PERSOS) }
 })
 
 /**

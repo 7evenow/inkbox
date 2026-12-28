@@ -70,6 +70,15 @@ export class Rue {
     for (const passant of this.passants.tous) passant.porte = null
   }
 
+  /** La rue continue de vivre pendant que le jeu attend, le temps d'une scène : rien de nouveau n'y arrive. */
+  animer({ corps }: Jeu, dt: number): void {
+    if (!this.eveillee) return
+    for (const feux of this.feux) feux.avancer(dt)
+    this.passants.avancer(corps, this, [], dt)
+    this.voitures.avancer(corps, this.passants.tous.flatMap(surSaRoute), this.feux, dt)
+    this.terrain.mobiles = this.voitures.solides
+  }
+
   avancer(jeu: Jeu, dt: number): void {
     const { corps } = jeu
     const { x: [x1, x2], z: [z1, z2] } = this.lieu.zone

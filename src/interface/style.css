@@ -1409,3 +1409,85 @@ kbd {
     animation: none;
   }
 }
+
+/* Une cinématique : le jeu s'efface, deux bandes noires, et ce qu'ils disent en bas. */
+.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #a-terre, #annonce, #repere, #a-presser) {
+  visibility: hidden;
+}
+
+.en-cinema #toile {
+  cursor: none;
+}
+
+#cinema {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  --bande: 10.5vh;
+}
+
+#cinema > i,
+#cinema .noir {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #050408;
+}
+
+#cinema > i {
+  height: 0;
+}
+
+#cinema > .haut {
+  top: 0;
+}
+
+#cinema > .bas {
+  bottom: 0;
+}
+
+#cinema.bandes > i {
+  height: var(--bande);
+}
+
+#cinema .noir {
+  top: 0;
+  bottom: 0;
+  opacity: 0;
+}
+
+/* Les sous-titres et l'invite restent lisibles par-dessus le noir. */
+#cinema .replique,
+#cinema .passer {
+  position: absolute;
+  z-index: 1;
+  text-shadow: 0 1px 2px #000, 0 0 12px #000a;
+}
+
+#cinema .replique {
+  left: 8vw;
+  right: 8vw;
+  bottom: calc(var(--bande) + 2.2vh);
+  text-align: center;
+  font-size: clamp(16px, 2.9vh, 30px);
+  line-height: 1.35;
+  color: #fffdf6;
+}
+
+#cinema .replique[data-qui='elle'] {
+  color: #ffd9a8;
+}
+
+#cinema .passer {
+  right: var(--bord);
+  top: calc(var(--bande) / 2 - 0.7em);
+  color: #fffdf6;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+#cinema .passer.visible {
+  opacity: 0.6;
+}

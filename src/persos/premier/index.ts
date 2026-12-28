@@ -1,4 +1,5 @@
 import type { FicheDePerso } from '../contrat'
+import { CorpsDuPremier } from './affichage/corps'
 import { PresenceDuPremier } from './affichage/presence'
 import { HudDuPremier } from './interface/hud'
 import { FICHES_DU_PREMIER } from './reglages'
@@ -12,6 +13,7 @@ export const premier: FicheDePerso<Jeu, PresenceDuPremier, typeof FICHES_DU_PREM
   nom: 'Le premier',
   resume: 'L’encre : dash, fouet, rail, lame et tentacules.',
   apparence: { modele: () => import('./premier.glb?inline'), teintes: TEINTES },
+  figurant: (moule) => ({ corps: new CorpsDuPremier(moule) }),
   reglages: FICHES_DU_PREMIER,
   touches: TOUCHES,
   pouvoirs: (reglages) => new Premier(reglages),

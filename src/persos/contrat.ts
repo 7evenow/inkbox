@@ -1,4 +1,5 @@
-import type { Apparence } from '../affichage/moule'
+import type { Figurant } from '../affichage/figurant'
+import type { Apparence, Moule } from '../affichage/moule'
 import type { Outils, Presence } from '../affichage/presence'
 import type { Touche } from '../commandes/touches'
 import type { Hud } from '../interface/hud'
@@ -19,6 +20,8 @@ export interface FicheDePerso<J extends Jeu = Jeu, S extends Presence = Presence
   readonly resume?: string
   /** Son modèle, ses animations, ses couleurs. */
   readonly apparence: Apparence
+  /** Son corps quand une cinématique le fait jouer, avec ce qui ballotte sur lui. Sans rien, un corps de base. */
+  figurant?(moule: Moule): Figurant
   /** Ses réglages, en plus de ceux de tout le monde. */
   readonly reglages?: G
   /** Ses touches, en plus de courir, regarder, sauter et glisser. */
