@@ -249,6 +249,7 @@ export class Partie {
     poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
+    camera.auLarge = jeu.boss !== null
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)

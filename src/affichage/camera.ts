@@ -72,6 +72,8 @@ export interface Cadrage {
   y: number
 }
 export const CADRAGE_DE_JEU: Readonly<Cadrage> = { tour: 0, hausse: 0, zoom: 1, x: 0, y: 0 }
+/** Face à un boss, elle recule de cette part, monte d'autant de mètres et plonge d'autant de radians : on le voit par-dessus le perso, et le sol avec ses bandes. */
+const [AU_LARGE, PLUS_HAUT, PLUS_PLONGEE] = [0.32, 0.75, 0.08]
 /** Vitesse à laquelle un nouveau cadrage se met en place. */
 const REACTION_CADRAGE = 7
 
@@ -147,6 +149,9 @@ export class Camera {
   private biais = 0
   /** De 0 à 1 : ce qui la fait encore trembler. */
   private secousse = 0
+  /** Face à un boss. Elle s'y met en douceur, de 0 à 1. */
+  auLarge = false
+  private large = 0
   private temps = 0
   private cadre: Cadrage = { ...CADRAGE_DE_JEU }
   private readonly cible = new THREE.Vector3()
@@ -228,6 +233,7 @@ export class Camera {
   /** `consignes` : ce que le perso en cours lui demande en plus. */
   avancer(lui: Vue, reglages: Reglages, consignes: Consignes, dt: number): void {
     const regles = reglages.camera
+    this.large = lisser(this.large, this.auLarge ? 1 : 0, 2, dt)
     this.revenirDerriere(lui, reglages, consignes.tientLeRegard, dt)
     consignes.donner(lui, this, dt)
     const vue = consignes.suivre(lui, dt)
@@ -246,7 +252,7 @@ export class Camera {
     const chute = vue.auSol ? 0 : (consignes.emporte ?? palier(9, 16, -vue.vy))
     this.grand = lisser(this.grand, consignes.grand ? 1 : 0, 4, dt)
     this.hauteur = lisser(this.hauteur, melanger(regles.hauteur, regles.hauteurBasse, vue.bas), 9, dt)
-    this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur, regles.suiviHauteur * (1 + 0.45 * chute) * Math.max(1, consignes.colle), dt, vue.vy * chute)
+    this.y.avancer(melanger(vue.y, this.barre.y, this.fixe) + this.hauteur + PLUS_HAUT * this.large, regles.suiviHauteur * (1 + 0.45 * chute) * Math.max(1, consignes.colle), dt, vue.vy * chute)
     this.retenirLaCible(vue, this.hauteur, dt)
     this.cible.y += LEVE_LES_YEUX * this.grand
     // Ce qui est si grand a besoin de toute la place : elle ne s'en approche pas.
@@ -261,7 +267,7 @@ export class Camera {
 
     if (facade && this.versLeHaut < 0.1) this.cote = Math.sin(this.lacet - Math.atan2(-vue.appui.nx, -vue.appui.nz)) < 0 ? -1 : 1
     const lacet = this.lacet + this.cadre.tour + this.profil.valeur + this.biais * pres + DE_COTE * this.cote * Math.max(0, this.versLeHaut)
-    const incline = (coince: number) => borner(this.tangage + this.cadre.hausse + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
+    const incline = (coince: number) => borner(this.tangage + this.cadre.hausse + PLUS_PLONGEE * this.large + PLONGEE * coince - PASSE_DESSOUS * this.versLeHaut, -1.2, 1.5)
     // La place se mesure d'abord là où elle serait sans passer par-dessus son épaule. La mesurer là où elle est déjà passée
     // lui ferait croire qu'il y a de la place : elle redescendrait, remonterait, et tremblerait sans fin.
     const base = incline(0)
@@ -307,7 +313,7 @@ export class Camera {
   }
 
   private reculVoulu({ camera }: Reglages, vitesse: number): number {
-    return (camera.distance * (this.portrait ? 1.33 : 1) + Math.min(3, camera.recul * vitesse)) * this.cadre.zoom
+    return (camera.distance * (this.portrait ? 1.33 : 1) + Math.min(3, camera.recul * vitesse)) * this.cadre.zoom * (1 + AU_LARGE * this.large)
   }
 
   /** Sans regard du joueur, la caméra se replace doucement derrière la course. */
