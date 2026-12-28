@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-sys.path[:0] = [str(ICI), str(ICI.parent / "rue"), str(ICI.parent / "ennemis"), str(ICI.parent / "pnj"), str(ICI.parent)]
+sys.path[:0] = [str(ICI), str(ICI.parent / "rue"), str(ICI.parent / "ennemis"), str(ICI.parent / "pnj"), str(ICI.parent / "combat"), str(ICI.parent)]
 import construire_pnj  # noqa: E402
 
 # Un corps ne sert qu'à caler les pieds : il n'entre pas dans le jeu.

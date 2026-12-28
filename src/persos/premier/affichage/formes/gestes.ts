@@ -44,6 +44,11 @@ const DERNIERE = 0.6
 /** En boss, un bras jeté au bout du toit, raide jusqu'à ce qu'il vise ; l'autre reste armé derrière lui. */
 const AU_LOIN: Partial<Geste> = { long: 0, atteint: 1, raide: 80, plie: 0, crochet: 0, poids: 0, front: 1, vrille: 0.35 }
 
+/** Couchés au sol de tout leur poids. */
+const ETALE: Partial<Geste> = { long: 1.75, raide: 12, plie: 0.5, crochet: 0.5, poids: 1 }
+/** Les deux bouts dans le sol, tendus. */
+const PLANTE: Partial<Geste> = { long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1, vrille: 0.7 }
+
 export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> = {
   'Garde tentacules': { G: [{ quand: 0 }], D: [{ quand: 0 }] },
   // Le boss les tient à leur première pose : la fin ne sert qu'à les ranger.
@@ -222,6 +227,25 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
   Pieux: plongent(0.3, 0.52),
   Couronne: plongent(0.4, 0.62),
   'Flaque tentacules': plongent(0.32, 0.56),
+  // La mue. À bout : ils pendent de tout leur poids et traînent au sol.
+  'Mue vacille': deuxBras([{ quand: 0, long: 1.65, raide: 9, plie: 0.4, crochet: 0.9, poids: 1 }]),
+  // Il se redresse : ils montent avec sa poitrine, grands ouverts, puis reprennent leur garde.
+  'Mue dresse': deuxBras([
+    { quand: 0 },
+    { quand: 0.3, long: 1.35, raide: 18, plie: 0, crochet: 2 },
+    { quand: 0.52, long: 1.7, raide: 30, plie: -1.1, crochet: 0.8, poids: 0 },
+    { quand: 0.68, long: 1.6, raide: 26, plie: -0.9, crochet: 1.6, poids: 0.1 },
+    { quand: 1 },
+  ]),
+  // Levés sans hâte, puis abattus de chaque côté ; ils restent couchés là et fondent dans l'encre qui monte.
+  'Mue plie': deuxBras([
+    { quand: 0 },
+    { quand: 0.3, long: 1.5, raide: 24, plie: -0.6, crochet: 1.2, poids: 0 },
+    { quand: 0.46, long: 1.6, raide: 24, plie: -0.9, crochet: 0.6, poids: 0 },
+    { quand: 0.66, ...ETALE, raide: 34 },
+    { quand: 1, ...ETALE },
+  ]),
+  'Mue couve': deuxBras([{ quand: 0, ...ETALE }, { quand: 0.08, ...ETALE }, { quand: 0.36, ...ETALE, long: 0.9, pousse: 0 }, { quand: 1, ...ETALE, long: 0.9, pousse: 0 }]),
   // Le droit part comme un harpon, s'enroule, et le ramène d'un coup sec. Il le lâche juste avant la ruade.
   Harpon: {
     D: [
@@ -346,7 +370,7 @@ function enMiroir(poses: readonly Pose[]): { G: readonly Pose[]; D: readonly Pos
 
 /** Les deux bras au ciel, puis dans le sol à `touche`. Ils y restent plantés, et s'en arrachent à `sort`. */
 function plongent(touche: number, sort: number): { G: readonly Pose[]; D: readonly Pose[] } {
-  const plante: Partial<Geste> = { long: 0, atteint: 1, raide: 44, plie: 0, crochet: 0, poids: 0, front: 1, accroche: 1, vrille: 0.7 }
+  const plante = PLANTE
   return deuxBras([
     { quand: 0 },
     { quand: touche - 0.12, long: 1.9, raide: 26, plie: 0, crochet: 0.2, poids: 0, vrille: 0.4 },

@@ -10,7 +10,7 @@ import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/p
 import { ARENE } from '../duel/partition'
 
 export { ARENE }
-export const FIN: number = 29
+export const FIN: number = 34.5
 
 const EST = Math.PI / 2
 const OUEST = -Math.PI / 2
@@ -40,12 +40,16 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 2.3, anim: 'Encaisse ventre', duree: 0.65, fondu: 0.04 },
     { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.08 },
     { t: 4.6, anim: 'Mue vacille', boucle: true, pieds: true, fondu: 0.5 },
-    { t: 9.4, anim: 'Mue plie', duree: 3.4, fondu: 0.3 },
-    { t: 12.8, anim: 'Mue couve', boucle: true, fondu: 0.25 },
-    { t: 16.3, anim: 'Mue eclate', duree: 2.2, fondu: 0.05 },
-    { t: 18.5, anim: 'Mue bete', boucle: true, fondu: 0.25 },
-    { t: 20.2, anim: 'Mue dresse', duree: 2.6, fondu: 0.3 },
-    { t: 22.8, anim: 'Mue maitre', boucle: true, pieds: true, fondu: 0.35 },
+    // Ses gestes à lui : il plante ses deux tentacules, l'encre monte de là ; dedans, ils reprennent et la font voler.
+    { t: 9.4, anim: 'Mue plie', duree: 2.2, fondu: 0.35 },
+    { t: 11.55, anim: 'Mue couve', duree: 4.2, fondu: 0.15 },
+    { t: 15.6, anim: 'Tentacules poussent', duree: 2.2, fondu: 0.2 },
+    { t: 17.8, anim: 'Mue dresse', duree: 2.95, fondu: 0.3 },
+    { t: 20.7, anim: 'Lame pousse', duree: 1.9, fondu: 0.25 },
+    { t: 22.6, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.35 },
+    // Un seul tour, la pointe de sa lame au sol : il trace le rond du dernier combat.
+    { t: 25.7, anim: 'Mue trace', duree: 3.6, fondu: 0.3 },
+    { t: 29.3, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.3 },
   ],
   elle: [
     { t: 0, anim: 'Esquive cote', duree: 0.55 },
@@ -60,8 +64,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 16.35, anim: 'Air cambre', duree: 0.6, fondu: 0.08 },
     { t: 16.8, anim: 'Duel glisse', duree: 1.7, fondu: 0.15 },
     { t: 18.6, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.5 },
-    { t: 25.7, anim: 'Se charge', duree: 0.8, pieds: true, fondu: 0.2 },
-    { t: 26.5, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.3 },
+    { t: 30.3, anim: 'Se charge', duree: 0.8, pieds: true, fondu: 0.2 },
+    { t: 31.1, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.3 },
   ],
 }
 
@@ -70,7 +74,8 @@ export const POCHES: Partition['POCHES'] = [[0, 0]]
 export const REGARDS: Partition['REGARDS'] = [
   [4.4, 9.4],
   [10, 16],
-  [22.6, FIN],
+  [22.6, 25.6],
+  [29.4, FIN],
 ]
 
 export const REPLIQUES: readonly Replique[] = [
@@ -92,12 +97,15 @@ const touche = (t: number, h: number, force: number): Signal[] => [
   lui(t, 'gouttes', { ou: { qui: 'lui', plus: [0, h, 0] }, vers: [-1, 0.5, 0], force: 0.8, nombre: 14 }),
 ]
 
+/** Le milieu du rond sec : celui du combat qui suit. */
+const MILIEU_DU_ROND = [0, 0, 1.5] as const
+
 /** Là où il se replie. */
 const LA = [-4, 0, 0] as const
 
 export const SIGNAUX: readonly Signal[] = [
-  // Il est déjà en forme : ses deux bras sont des tentacules, gros comme le combat les a laissés.
-  lui(0.001, 'deja', { genre: 'tentacules', force: 2.3 }),
+  // Il est déjà en forme : ses deux bras sont des tentacules, un peu moins gros qu'au combat pour qu'on voie son corps.
+  lui(0.001, 'deja', { genre: 'tentacules', force: 1.6 }),
   lui(0.4, 'bruit', { son: { nom: 'coup', coup: 'Claque' } }),
   lui(0.45, 'gouttes', { ou: [0.4, 0.2, 0.6], vers: [0, 1, 0], force: 1, nombre: 24 }),
   ...touche(1.0, 1.35, 0.8),
@@ -113,16 +121,12 @@ export const SIGNAUX: readonly Signal[] = [
   lui(3, 'gouttes', { ou: [-0.6, 1.3, 0], vers: [-0.5, 1, 0], force: 1.5, nombre: 44 }),
   lui(3.05, 'glisse', { force: 1.3 }),
   ...[3.15, 3.4, 3.7].map((t, i) => elle(t, 'marque', { ou: { qui: 'elle', plus: [0, 0.3, 0] }, vers: [0, -1, 0], force: 0.7 - 0.12 * i })),
-  lui(4.6, 'coule', { genre: 'G', force: 2 }),
-  lui(4.9, 'coule', { genre: 'D', force: 1.8 }),
-  // Il se replie : ses bras rentrent, son encre s'étale puis remonte sur lui.
-  lui(10, 'mare', { ou: LA, force: 1.3, nombre: 7 }),
-  lui(10.4, 'forme', { genre: 'normale' }),
-  lui(10.5, 'tenue', { genre: 'noir' }),
-  lui(10.6, 'aspire', { ou: LA, nombre: 5.4 }),
-  lui(10.7, 'bruit', { son: { nom: 'sol fendu' } }),
+  // Il se replie : ses deux tentacules plongent, l'encre s'étale de là et remonte sur lui.
+  lui(10.8, 'mare', { ou: LA, force: 1.6, nombre: 8 }),
+  lui(10.8, 'bruit', { son: { nom: 'sol fendu' } }),
+  lui(10.8, 'tenue', { genre: 'noir' }),
   lui(11.2, 'mare', { ou: LA, force: 2.4, nombre: 7 }),
-  lui(11.3, 'cocon', { genre: 'monte', ou: LA, nombre: 3.2 }),
+  lui(11.3, 'cocon', { genre: 'monte', ou: LA, nombre: 2.8 }),
   elle(13.2, 'crepite', { force: 0.4 }),
   // Son cœur bat dedans, de plus en plus vite.
   lui(14.3, 'cocon', { genre: 'bat' }),
@@ -134,36 +138,33 @@ export const SIGNAUX: readonly Signal[] = [
   // Et ça vole en éclats.
   lui(16.4, 'cocon', { genre: 'eclate' }),
   lui(16.4, 'eclair', { ou: [-4, 1.1, 0], vers: [0, 1, 0], force: 4 }),
-  lui(16.4, 'pieux', { genre: 'couronne', ou: LA, vers: [-1, 0, 0], force: 2.2 }),
   lui(16.4, 'mare', { ou: LA, force: 3.4, nombre: 12 }),
   lui(16.4, 'gouttes', { ou: [-4, 1, 0], vers: [0, 1, 0], force: 2.4, nombre: 90 }),
   lui(16.4, 'gicle', { ou: [-4, 1.2, 0], vers: [1, 0.5, 0.3], force: 2.6 }),
   lui(16.42, 'gicle', { ou: [-4, 1.2, 0], vers: [-0.4, 0.6, -1], force: 2.4 }),
   lui(16.4, 'bruit', { son: { nom: 'sol écrasé' } }),
   lui(16.4, 'bruit', { son: { nom: 'coup', coup: 'Lame geyser' } }),
-  lui(16.45, 'surgit', { ou: [-5.6, 0, -1.7] }),
-  lui(16.5, 'surgit', { ou: [-2.7, 0, -2.2] }),
-  lui(16.55, 'surgit', { ou: [-5.9, 0, 1.4] }),
-  lui(16.6, 'surgit', { ou: [-2.4, 0, 1.9] }),
   // Elle encaisse le souffle et recule.
   elle(16.75, 'explosion', { genre: 'ras', ou: { qui: 'elle', plus: [0, 0.1, 0] }, vers: [-1, 0.3, 0], force: 0.5 }),
-  lui(19, 'coule', { genre: 'G', force: 1.4 }),
-  lui(19.2, 'coule', { genre: 'D', force: 1.4 }),
-  // Debout : la lame pousse d'un côté, le tentacule de l'autre.
-  lui(21.9, 'forme', { genre: 'mixte' }),
-  lui(21.95, 'mare', { ou: LA, force: 2, nombre: 9 }),
-  lui(21.95, 'bruit', { son: { nom: 'sol fendu' } }),
-  elle(25.8, 'crepite', { force: 0.5 }),
-  elle(26.4, 'crepite', { force: 1 }),
-  lui(26.3, 'pieux', { genre: 'couronne', ou: LA, vers: [-1, 0, 0], force: 1.6 }),
-  lui(26.3, 'bruit', { son: { nom: 'sol fendu' } }),
+  // Debout : il jette son bras droit sur le côté, la lame en jaillit. Le tentacule reste à gauche.
+  lui(21.4, 'forme', { genre: 'mixte' }),
+  lui(21.5, 'mare', { ou: LA, force: 2, nombre: 9 }),
+  lui(21.5, 'bruit', { son: { nom: 'sol fendu' } }),
+  // Le trait, un silence, puis tout ce qui est dehors disparaît sous l'encre.
+  lui(26.65, 'cercle', { genre: 'trace', ou: MILIEU_DU_ROND, force: 13 }),
+  lui(26.7, 'bruit', { son: { nom: 'coup', coup: 'Lame geyser' } }),
+  lui(29.85, 'cercle', { genre: 'deborde' }),
+  lui(29.85, 'bruit', { son: { nom: 'sol écrasé' } }),
+  lui(29.95, 'bruit', { son: { nom: 'sol fendu' } }),
+  elle(30.3, 'crepite', { force: 0.6 }),
+  elle(31, 'crepite', { force: 1 }),
 ]
 
 export const BRAS: Partition['BRAS'] = []
 export const VISEES: Partition['VISEES'] = [{ de: 0, a: 0.9, ou: [0.6, 0.15, 0.7] }]
 
 export const SECOUSSES: Partition['SECOUSSES'] = [
-  [0.4, 0.5], [1.0, 0.4], [1.65, 0.45], [2.34, 0.55], [3, 1], [14.3, 0.25], [15.05, 0.35], [15.6, 0.45], [15.95, 0.55], [16.4, 1], [21.95, 0.45], [26.3, 0.5],
+  [0.4, 0.5], [1.0, 0.4], [1.65, 0.45], [2.34, 0.55], [3, 1], [14.3, 0.25], [15.05, 0.35], [15.6, 0.45], [15.95, 0.55], [16.4, 1], [21.5, 0.45], [29.85, 1], [30.3, 0.5],
 ]
 
 export const HEURTS: Partition['HEURTS'] = [1.0, 1.65, 2.34, 3]
@@ -180,17 +181,17 @@ export const IMAGES_DE_CHOC: Partition['IMAGES_DE_CHOC'] = [
   { de: 16.4, a: 16.45, ou: [-4, 1.2, 0] },
 ]
 
-export const OMBRES: Partition['OMBRES'] = [[9.4, 0], [12, 0.45], [16, 0.75], [16.4, 0.35], [21, 0.45], [28, 0.45]]
+export const OMBRES: Partition['OMBRES'] = [[9.4, 0], [12, 0.45], [16, 0.75], [16.4, 0.35], [21, 0.45], [33, 0.45]]
 
 export const FONDUS: Partition['FONDUS'] = [
   [0, 0.25, 1, 0],
-  [28.2, 28.7, 0, 1],
-  [28.7, FIN, 1, 1],
+  [33.7, 34.2, 0, 1],
+  [34.2, FIN, 1, 1],
 ]
 /** Sa barre se remplit sous les yeux : de quand à quand. */
 export const BARRE = [22, 25.4] as const
 
-export const CARTON = { de: 26.3, a: 28.2, titre: 'Plus de retenue' }
+export const CARTON = { de: 31.8, a: 33.7, titre: 'Plus de retenue' }
 
 export const LAMPES: Partition['LAMPES'] = [
   { en: [-9, 3.2, -4], portee: 17, couleur: [0.45, 0.8, 1], force: 0.55 },
@@ -206,20 +207,31 @@ export const PLANS: readonly Plan[] = [
   // L'explosion les sépare, vue de loin.
   { de: 2.95, champ: 48, oeil: [-0.4, 1.7, 8.6], puis: [-0.6, 1.5, 7.8], vise: [-0.6, 0.9, 0] },
   { de: 4.9, champ: 32, oeil: [-4.9, 1.75, -1.3], puis: [-4.7, 1.7, -1.1], vise: [2.9, 1.25, 0] },
-  { de: 7.7, champ: 32, oeil: [-2.1, 1.05, 1.5], puis: [-2.4, 1.1, 1.25], vise: [-4, 1.3, 0] },
+  { de: 7.7, champ: 34, oeil: [-1.7, 0.85, 1.6], puis: [-2.0, 0.9, 1.35], vise: [-4, 0.95, 0] },
   // Il se replie.
   { de: 9.4, champ: 40, oeil: [-1.4, 0.55, 2.3], puis: [-1.9, 1.15, 3.1], vise: [-4, 0.85, 0] },
   { de: 12.5, champ: 36, oeil: [4.6, 1.7, 1.1], puis: [4.3, 1.65, 0.9], vise: [-4, 0.9, 0] },
-  { de: 14.1, champ: 42, oeil: [-0.9, 0.5, 2.9], puis: [-2.1, 0.7, 2.1], vise: [-4, 0.9, 0] },
+  { de: 14.1, champ: 42, oeil: [-0.5, 0.55, 3.6], puis: [-1.4, 0.75, 3.1], vise: [-4, 1.0, 0] },
   // Il éclate.
   { de: 16.15, champ: 52, oeil: [-1.5, 1.5, 8.5], puis: [-1.8, 1.6, 9.4], vise: [-3.4, 1.2, 0] },
-  { de: 17.6, champ: 44, oeil: [4.2, 0.6, 3.4], puis: [3.6, 0.7, 2.8], vise: [-4, 0.8, 0] },
+  // Ses tentacules ressortent, montent et s'abattent.
+  { de: 16.8, champ: 44, oeil: [-0.7, 0.55, 3.4], puis: [-1.1, 0.65, 3.0], vise: [-4, 1.15, 0] },
+  { de: 17.8, champ: 44, oeil: [4.2, 0.6, 3.4], puis: [3.6, 0.7, 2.8], vise: [-4, 0.8, 0] },
   // Sa dernière forme, de près.
-  { de: 18.8, champ: 34, oeil: [-1.7, 0.45, 2.0], puis: [-2.4, 0.55, 1.5], vise: [-4, 0.75, 0] },
-  { de: 20.4, champ: 40, oeil: [-1.2, 0.5, -2.2], puis: [-1.5, 1.2, -1.8], vise: [-4, 1.15, 0] },
-  { de: 21.8, champ: 42, oeil: [-0.9, 1.1, 2.8], puis: [-1.4, 1.2, 2.4], vise: [-4, 1.1, 0] },
-  { de: 23.2, champ: 28, oeil: [-2.3, 1.35, 0.55], puis: [-2.65, 1.4, 0.4], vise: [-4, 1.5, 0] },
-  // Elle, et lui au fond.
-  { de: 25.5, champ: 40, oeil: [6.6, 1.5, 1.5], puis: [6.2, 1.45, 1.3], vise: [-4, 1.1, 0] },
-  { de: 26.3, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.5, 0] },
+  { de: 18.8, champ: 44, oeil: [-0.9, 0.55, 3.0], puis: [-1.5, 0.75, 2.6], vise: [-4, 1.2, 0] },
+  { de: 20.6, champ: 46, oeil: [-0.7, 0.65, 2.5], puis: [-0.9, 0.7, 2.3], vise: [-4, 1.2, 0.2] },
+  { de: 21.9, champ: 42, oeil: [-0.8, 0.55, 1.6], puis: [-1.3, 0.6, 1.3], vise: [-4, 1.15, 0] },
+  { de: 23.2, champ: 30, oeil: [-2.2, 0.85, 0.6], puis: [-2.55, 0.9, 0.45], vise: [-4, 1.3, 0] },
+  // Il se ramasse et pose sa pointe.
+  { de: 25.6, champ: 42, oeil: [0.2, 0.9, 3.6], puis: [-0.4, 0.8, 3.4], vise: [-4, 0.75, 0] },
+  // Le tour, de près : sa tête, ses épaules, puis la lame qui traîne.
+  { de: 26.55, champ: 44, oeil: [-1.3, 1.5, 3.1], puis: [-0.7, 2.1, 3.9], vise: [-4, 0.65, 0] },
+  // On monte : le trait se ferme autour d'eux.
+  { de: 28.15, champ: 54, oeil: [2.5, 7, 12], puis: [4, 15, 18], vise: [-1.5, 0.2, 0.8] },
+  // Un silence : elle, au milieu.
+  { de: 29.2, champ: 36, oeil: [-1.6, 1.5, -1.3], puis: [-1.2, 1.5, -1.1], vise: [4.6, 1.0, 0] },
+  // La vague noie le toit, vue d'en haut.
+  { de: 29.85, champ: 58, oeil: [3, 12, 21], puis: [4, 19, 26], vise: [0, 0, 2.5] },
+  // Lui, et plus rien de sec derrière eux.
+  { de: 31.6, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.3, 0] },
 ]
