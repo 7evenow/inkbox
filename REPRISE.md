@@ -16,6 +16,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
+| `claude/project-thread-cdbfr9` | La scène du toit part toute seule en entrant dans la boîte au-dessus du parking (jusqu’à 15 m), même en vol | Version d’essai « Inkbox, essai arrivée sur le toit », son avis attendu |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
