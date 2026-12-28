@@ -16,6 +16,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
 | `claude/project-thread-gqqlbz` | La cage d'escalier et la camionnette restent cassées après la scène du toit ; le boss ne part plus au bord en s'échappant | À essayer par Théo |
+| `claude/project-thread-m0kfxy` | La phase 3 du boss, première étape (dernière forme, encre qui gagne le toit, voitures à renvoyer). Contient gqqlbz et la mue (9uqecz) | Essai envoyé à Théo le 28 décembre, avis attendu. La suite : la fiche `inkbox-boss` |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
