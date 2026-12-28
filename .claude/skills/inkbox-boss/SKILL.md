@@ -30,6 +30,18 @@ Le code est sur `claude/project-thread-rv3g4u` tant qu'il n'est pas fusionné (v
 - Barre de vie en haut ; chaque phase arrive toujours au même niveau de vie ; à terre, on reprend au début de la phase.
 - Rien ne glisse (les pieds du boss suivent sa marche).
 
+## Ce que la phase 2 a appris
+
+Ses retours en jouant, à appliquer d'emblée à la phase suivante et aux prochains boss :
+
+- **Une phase plus avancée doit être nettement plus difficile.** La première version, trop facile, a été refusée : un balayage à petite portée s'esquive sans y penser.
+- **Des attaques vives, en série, qui le suivent.** Une tentacule seule qui part tout droit, c'est lent : en envoyer plusieurs d'affilée, chacune revisant le joueur.
+- **L'esquive a la forme de l'attaque** : un balayage s'esquive vers le haut.
+- **Le boss ne glisse pas et ne se téléporte pas.** Ses déplacements se voient : il s'enfonce dans le sol et une traînée d'encre court jusqu'où il ressort.
+- **Rien ne sort en l'air ni ne traîne** : les pics naissent au niveau du sol (vérifier aussi quand le boss est sur ses échasses), les ronds ne glissent pas pour suivre, pas de grande forme figée en l'air avant la première attaque.
+- **Les murs invisibles se vérifient des deux côtés** : le boss est passé derrière les murets du haut et le joueur est tombé à l'étage d'en dessous, sans pouvoir remonter ni l'un ni l'autre.
+- Piège déjà rencontré : boss exactement à la place du joueur, une division par une distance nulle donne `NaN` et casse le combat.
+
 ## Le code
 
 | Rôle | Où |
@@ -52,12 +64,12 @@ Le code est sur `claude/project-thread-rv3g4u` tant qu'il n'est pas fusionné (v
 
 ## Essayer sans refaire la cinématique
 
-Pour une version d'essai seulement, sans le committer : dans `principal.ts`, départ sur le toit (`x: -148.5, y: 13.65, z: -79, cap: -90`), et une touche (2) qui fait `boss.pv = pvMax * seuils[0]` pour aller à la phase 2. En test : F, puis Tab pour passer la scène.
+Pour une version d'essai seulement, sans le committer : dans `principal.ts`, départ sur le toit (`x: -148.5, y: 13.65, z: -79, cap: -90`), et une touche (2, et les deux sticks enfoncés à la manette) qui fait `boss.pv = pvMax * seuils[0]` pour aller à la phase 2. Sur AZERTY, prévoir aussi la touche ² et vérifier que la touche répond : « 2 » seul n'a pas marché chez lui. En test : F, puis Tab pour passer la scène.
 
 ## Le plan du Traître
 
 1. **La lame** (validée : « vraiment génial ») : coups de lame au corps à corps (parables, sauf le grand), croissants qui traversent le toit, lignes de pics, grand dash, cercle de pics.
-2. **Les tentacules** (construite puis durcie, à valider) : fouets, balayages qui font le tour du toit, pics sous les pieds, lancers, saisie retournée (on esquive le bras tendu, on l'attrape, l'explosion remonte jusqu'à lui), échasses à mi-phase avec des pics qui sortent du sol. Jamais plus de trois grosses attaques de suite.
+2. **Les tentacules** (construite puis durcie, à valider) : fouets, balayages qui font le tour du toit, pics sous les pieds, lancers en rafale, tentacules qui jaillissent du sol en chaîne derrière le joueur, fuite en traînée d'encre, saisie retournée (on esquive le bras tendu, on l'attrape, l'explosion remonte jusqu'à lui), échasses à mi-phase avec des pics qui sortent du sol. Jamais plus de trois grosses attaques de suite.
 3. **Transition** (à faire) : petite cinématique au corps à corps, une explosion la fait glisser en arrière, il se transforme.
 4. **« Plus de retenue »** (à faire) : forme complète (crinière, griffes), lame à un bras et tentacule à l'autre, flaques d'encre annoncées qui rétrécissent le toit (on s'y englue), il plonge dans l'encre et ressurgit dans le dos (des ronds disent où), les attaques d'avant enchaînées plus vite, une lame géante qui balaie le toit.
 5. **La fin** (à faire) : une énorme attaque d'encre, esquivée de justesse ; il disparaît dans son encre en disant qu'il reviendra.
