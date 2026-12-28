@@ -1,0 +1,223 @@
+import { borner, hasard } from '../../commun/maths'
+import type { Place } from '../../ville/elements'
+import type { Jeu } from '../jeu'
+import { Boss, type CoupDeBoss } from './boss'
+import { type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
+
+/**
+ * Un combat de boss : lui, sa vie, ses phases, ses grosses attaques, et le toit d'où l'on ne sort pas.
+ * Tout ce qui suit sert à n'importe quel boss. Ce qu'un boss fait, lui, est dans son dossier : un `script` par phase.
+ */
+
+/** Ses attaques, écrites comme on les raconte : chaque `yield` attend le pas suivant, et reçoit sa durée en secondes. */
+export type Script = Generator<void, void, number>
+
+export interface PhaseDeBoss {
+  /** Elle finit quand il ne lui reste plus que cette part de sa vie. */
+  readonly jusqua: number
+  script(combat: CombatDeBoss, jeu: Jeu): Script
+}
+
+export interface DefinitionDeBoss {
+  readonly nom: string
+  readonly vie: number
+  /** Là où l'on se bat : d'un bord à l'autre, la hauteur du sol, et jusqu'où l'on peut monter au-dessus. En mètres. */
+  readonly arene: { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly y: number; readonly haut: number }
+  /** Là où ils commencent. `cap` en degrés. */
+  readonly heros: Place
+  readonly boss: Place
+  /** À ces parts de sa vie, il change. Sa barre les montre, même celles des phases qui ne sont pas encore écrites. */
+  readonly seuils: readonly number[]
+  readonly phases: readonly PhaseDeBoss[]
+}
+
+/** Après un coup reçu d'une grosse attaque, les autres passent au travers ce temps-là, en secondes. */
+const GRACE = 0.9
+/** Une fois vaincu, le toit reste fermé ce temps-là, le temps qu'il s'en aille. En secondes. */
+export const DEPART = 3.2
+/** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
+const BORD = 0.3
+
+export class CombatDeBoss {
+  readonly boss: Boss
+  dangers: Danger[] = []
+  /** Le rang de la phase en cours. */
+  phase = 0
+  /** Temps depuis le début de cette phase, et depuis qu'il a perdu. */
+  temps = 0
+  depuisLaFin: number | null = null
+  /** De quoi varier ses attaques, sans les tirer au sort pour de vrai : deux combats identiques se ressemblent. */
+  readonly tirage = hasard(97)
+  private script: Script | null = null
+  private grace = 0
+
+  constructor(readonly definition: DefinitionDeBoss) {
+    const { x, y, z, cap } = definition.boss
+    this.boss = new Boss(definition.vie, { x, y, z, cap })
+  }
+
+  get fini(): boolean {
+    return this.depuisLaFin !== null && this.depuisLaFin >= DEPART
+  }
+
+  /** La phase reprend depuis son début : chacun à sa place. */
+  recommencer(): void {
+    this.dangers = []
+    this.script = null
+    this.temps = this.grace = 0
+    this.depuisLaFin = null
+    this.boss.revenir()
+  }
+
+  /** La grosse attaque qui arrive le plus tôt sur ce point, et dans combien de temps. Null : aucune ne l'attend là. */
+  menaceSur(x: number, z: number, marge?: number): { danger: Danger; temps: number } | null {
+    let choix: { danger: Danger; temps: number } | null = null
+    for (const danger of this.dangers) {
+      const temps = tempsAvant(danger, x, z, marge)
+      if (temps < (choix?.temps ?? Infinity)) choix = { danger, temps }
+    }
+    return choix
+  }
+
+  /** Annonce une grosse attaque, de lui vers le perso, sur cette longueur. */
+  annoncer(jeu: Jeu, nouveau: NouveauDanger, long: number): Danger {
+    const { x, y, z } = this.boss
+    const danger: Danger = { ecart: 0, ...nouveau, x, y, z, dx: 0, dz: 1, long, age: 0, passee: false }
+    this.pointer(jeu, danger)
+    this.dangers.push(danger)
+    jeu.signaler({ nom: 'boss annonce', genre: danger.genre, x, y, z })
+    return danger
+  }
+
+  /** Un coup de lame au corps à corps : il se pare, se contre et s'esquive comme ceux de la bande. */
+  entailler(jeu: Jeu, coup: CoupDeBoss): void {
+    jeu.adversaires.menace.attaquant = this.boss
+    this.boss.entailler(coup)
+    jeu.signaler({ nom: 'menace', imparable: this.boss.imparable })
+  }
+
+  /** La distance du perso, à plat, en mètres. */
+  loin({ corps }: Jeu): number {
+    return Math.hypot(corps.x - this.boss.x, corps.z - this.boss.z)
+  }
+
+  /** Jusqu'où va une bande partie de là, dans cette direction, avant le bord du toit. */
+  jusquAuBord(x: number, z: number, dx: number, dz: number): number {
+    const { x: [x0, x1], z: [z0, z1] } = this.definition.arene
+    const enX = dx > 0 ? (x1 - x) / dx : dx < 0 ? (x0 - x) / dx : Infinity
+    const enZ = dz > 0 ? (z1 - z) / dz : dz < 0 ? (z0 - z) / dz : Infinity
+    return Math.max(1, Math.min(enX, enZ))
+  }
+
+  /** À appeler une fois que tout le monde a bougé. */
+  avancer(jeu: Jeu, dt: number): void {
+    this.enfermer(jeu)
+    this.temps += dt
+    this.grace -= dt
+    const { boss } = this
+    if (boss.touche) {
+      jeu.signaler({ nom: 'boss touché', x: boss.x, y: boss.y + 1.3, z: boss.z, ...boss.touche })
+      boss.touche = null
+    }
+    if (this.depuisLaFin !== null) {
+      this.depuisLaFin += dt
+      this.script?.next(dt)
+      return
+    }
+    const { phases } = this.definition
+    if (boss.pv <= boss.pvMax * phases[this.phase]!.jusqua + 1e-6) return this.finirLaPhase(jeu)
+    jeu.adversaires.menace.reveiller(jeu)
+    this.avancerLesDangers(jeu, dt)
+    if (jeu.vie.aTerre !== null) return
+    if (this.script === null) {
+      this.script = phases[this.phase]!.script(this, jeu)
+      this.script.next()
+    }
+    this.script.next(dt)
+  }
+
+  private finirLaPhase(jeu: Jeu): void {
+    const { boss } = this
+    this.dangers = []
+    jeu.adversaires.menace.renoncer()
+    jeu.adversaires.menace.revenir()
+    boss.pv = boss.pvMax * this.definition.phases[this.phase]!.jusqua
+    const suivante = this.definition.phases[this.phase + 1]
+    jeu.signaler({ nom: 'boss phase', phase: this.phase + 1, derniere: !suivante, x: boss.x, y: boss.y, z: boss.z })
+    if (suivante) {
+      this.phase++
+      boss.pvDebut = boss.pv
+      this.script = null
+      this.temps = 0
+      return
+    }
+    // Il n'y a rien après, ou pas encore : il s'en va.
+    this.depuisLaFin = 0
+    boss.hors = true
+    boss.ouvert = false
+    boss.vx = boss.vz = 0
+    this.script = partir(boss)
+    this.script.next()
+  }
+
+  private avancerLesDangers(jeu: Jeu, dt: number): void {
+    const { corps } = jeu
+    for (const danger of this.dangers) {
+      // Son départ est là où il en est : il suit le perso tant qu'il n'est pas figé.
+      if (!estFigee(danger)) this.pointer(jeu, danger)
+      const avant = front(danger)
+      danger.age += dt
+      if (danger.passee || front(danger) < 0) continue
+      const loin = (corps.x - danger.x) * danger.dx + (corps.z - danger.z) * danger.dz
+      // Elle arrive sur lui à ce pas.
+      if (front(danger) < loin || avant > loin + 0.01) continue
+      if (tempsAvant({ ...danger, age: danger.annonce }, corps.x, corps.z) === Infinity || corps.y > danger.y + danger.haut) continue
+      danger.passee = true
+      if (this.grace > 0 || jeu.pouvoirs.eviteLesGrosses(jeu)) continue
+      this.frapperLePerso(jeu, danger)
+    }
+    this.dangers = this.dangers.filter((danger) => !estFinie(danger))
+  }
+
+  private pointer({ corps }: Jeu, danger: Danger): void {
+    const { boss } = this
+    danger.x = boss.x
+    danger.z = boss.z
+    const angle = Math.atan2(corps.x - boss.x, corps.z - boss.z) + danger.ecart
+    danger.dx = Math.sin(angle)
+    danger.dz = Math.cos(angle)
+  }
+
+  private frapperLePerso(jeu: Jeu, { dx, dz, degats, force }: Danger): void {
+    this.grace = GRACE
+    jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
+    jeu.vie.perdre((degats * jeu.reglages.adversaires.degats) / 100)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, force)
+    if (jeu.vie.aTerre === null) return
+    jeu.signaler({ nom: 'à terre' })
+    jeu.adversaires.menace.renoncer()
+    this.script = null
+  }
+
+  /** Des murs qu'on ne voit pas, tout autour, et un plafond. */
+  private enfermer({ corps }: Jeu): void {
+    const { x: [x0, x1], z: [z0, z1], y, haut } = this.definition.arene
+    const [x, z] = [borner(corps.x, x0 + BORD, x1 - BORD), borner(corps.z, z0 + BORD, z1 - BORD)]
+    if (x !== corps.x) corps.vx = 0
+    if (z !== corps.z) corps.vz = 0
+    corps.x = x
+    corps.z = z
+    if (corps.y > y + haut) {
+      corps.y = y + haut
+      corps.vy = Math.min(corps.vy, 0)
+    }
+  }
+}
+
+/** Vaincu pour cette fois : il recule, et se laisse avaler par son encre. */
+function* partir(boss: Boss): Script {
+  for (let t = 0; ; ) {
+    t += yield
+    boss.montrer(t < 1 ? 'Encaisse' : 'Repos', t < 1 ? t : 0)
+  }
+}

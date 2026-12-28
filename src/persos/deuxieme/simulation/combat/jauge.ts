@@ -100,7 +100,7 @@ export class Jauge {
   /** Celui qu'elle frappait, ou le plus proche là où il pousse. Celui qu'un contre vient de coucher compte aussi, s'il n'y a personne debout. */
   private victime(jeu: Jeu): Mannequin | null {
     const { corps, adversaires, pouvoirs: { combat } } = jeu
-    const aPortee = (lui: Mannequin): boolean => Math.abs(lui.y - corps.y) < HAUTEUR && Math.hypot(lui.x - corps.x, lui.z - corps.z) < PORTEE
+    const aPortee = (lui: Mannequin): boolean => !lui.estUnBoss && Math.abs(lui.y - corps.y) < HAUTEUR && Math.hypot(lui.x - corps.x, lui.z - corps.z) < PORTEE
     const vise = combat.viser(jeu, PORTEE)
     if (vise?.surSesPieds && aPortee(vise)) return vise
     return adversaires.mannequins.find((lui) => (lui.auTapis || lui.surSesPieds) && aPortee(lui)) ?? null

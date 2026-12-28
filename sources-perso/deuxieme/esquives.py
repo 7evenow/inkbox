@@ -4,7 +4,7 @@ Chacune est écrite vers sa gauche ; le jeu a les miroirs. C'est lui qui la dép
 """
 from bagarre import LIBRES, P, finit, pieds, pivote
 
-DUREE = dict(cote=.42, recul=.42, tour=.5, avant=.4, parfaite=.78, dessus=.84)
+DUREE = dict(cote=.42, recul=.42, tour=.5, avant=.4, parfaite=.78, dessus=.84, grande=.82)
 
 
 def bras(haut, g, d, cg, cd):
@@ -87,3 +87,20 @@ def esquives(a):
         (.75, P((0, 20, -286), 58, 0, 20, menton=-6, bosse=14, g=(320, -110, 560), d=(-180, 320, 30), cg=(320, -30, 540), cd=(-270, 200, 220), poingD=0, mainD=[-64, 0, 0], poingG=.3, **pieds((140, 170, 70), (150, -170, 92), (0, 26, 0), (30, 36, 0)))),
         (.9, finit(0, -30)),
         (1, finit())], vent=10)
+
+    # ================================================================ face à la grosse attaque d'un boss
+    # La grande vrille : sa paume droite explose contre le sol, et elle part très loin sur sa gauche, la tête devant. Elle monte, se serre pour tourner plus vite,
+    # s'ouvre en étoile au bout de son deuxième tour, et retombe en raclant le sol, face à lui. La durée est celle de `grande-esquive.ts`.
+    serre = dict(menton=-12, poingG=.9, poingD=.9, bosse=16, **LIBRES)
+    a.ajout("Grande vrille", DUREE["grande"], [
+        (0, P((-30, 10, -286), 48, 20, -26, menton=0, bosse=22, g=(330, 250, 400), d=(-300, 60, 26), cg=(310, 80, 470), cd=(-320, -10, 250), poingD=0, mainD=[-70, 0, 0], poingG=.3, **pieds((170, 120, 72), (190, -100, 92), (0, 22, 0), (24, 42, 0)))),
+        (.08, pivote(P((60, 0, -30), 8, 0, 0, menton=-10, g=(170, 110, 920), d=(-260, -130, 480), cg=(240, 60, 780), cd=(-300, -80, 620), poing=.1, main=[-40, 0, 0], cuisseG=[-58, 10, 0], genouG=82, piedG=[40], cuisseD=[14, 18, 0], genouD=24, piedD=[58], bosse=18, **LIBRES), 40, 54, -36)),
+        (.2, pivote(P((30, 0, 250), 4, 0, 0, menton=-12, g=(150, 130, 1000), d=(-140, 140, 990), cg=(230, 40, 880), cd=(-220, 50, 880), poing=.4, cuisseG=[-14, 8, 0], genouG=36, piedG=[58], cuisseD=[10, 8, 0], genouD=20, piedD=[60], bosse=10, **LIBRES), 76, 90, 100)),
+        (.32, pivote(P((0, 0, 350), 14, 0, 0, g=(30, 170, 1000), d=(-30, 190, 990), cg=(230, 90, 900), cd=(-230, 90, 900), cuisseG=[-52, 6, 0], genouG=96, piedG=[50], cuisseD=[-24, 6, 0], genouD=70, piedD=[54], **serre), 90, 92, 290)),
+        (.44, pivote(P((0, 0, 360), 12, 0, 0, g=(30, 180, 1000), d=(-30, 190, 1000), cg=(230, 90, 910), cd=(-230, 90, 910), cuisseG=[-38, 6, 0], genouG=80, piedG=[52], cuisseD=[-6, 6, 0], genouD=44, piedD=[58], **serre), 92, 92, 500)),
+        (.56, pivote(P((0, 0, 230), -6, 0, 0, menton=-16, g=(440, 40, 990), d=(-440, 60, 970), cg=(300, 20, 880), cd=(-300, 30, 870), poing=0, main=[-34, 0, 0], cuisseG=[4, 26, 0], genouG=22, piedG=[60], cuisseD=[-12, 26, 0], genouD=40, piedD=[58], bosse=6, **LIBRES), 76, 92, 640)),
+        (.66, pivote(P((-10, 0, 30), 18, 0, 0, menton=-8, g=(300, 180, 700), d=(-300, -40, 620), cg=(310, 80, 660), cd=(-320, -60, 640), poing=.2, cuisseG=[-52, 14, 0], genouG=62, piedG=[36], cuisseD=[-12, 16, 0], genouD=38, piedD=[44], bosse=12, **LIBRES), 44, 56, 710)),
+        (.75, pivote(P((14, 0, -300), 40, 58, 4, menton=-4, bosse=14, g=(420, 180, 20), d=(-250, -190, 680), cg=(390, 60, 220), cd=(-200, -180, 480), poingG=0, mainG=[-66, 0, 0], poingD=.2, **pieds((120, 100, 72), (450, -10, 78), (0, 32, 0), (6, 56, 0))), 0, 0, 720)),
+        (.86, pivote(P((-8, 40, -274), 46, 32, 26, menton=2, bosse=16, g=(330, 250, 56), d=(-290, 10, 480), cg=(350, 90, 280), cd=(-300, -70, 560), poingG=.1, mainG=[-50, 0, 0], poingD=.8, **pieds((118, 170, 68), (330, -90, 84), (0, 20, 0), (24, 46, 0))), 0, 0, 720)),
+        (.95, pivote(finit(-10, -22), 0, 0, 720)),
+        (1, pivote(finit(), 0, 0, 720))], vent=10)

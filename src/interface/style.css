@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #a-terre, #annonce, #repere, #a-presser) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser) {
   visibility: hidden;
 }
 
@@ -344,6 +344,72 @@ kbd {
 
 #carte .fermer-la-carte {
   margin-top: auto;
+}
+
+/* La vie d'un boss, en haut au milieu. */
+#boss {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  width: min(560px, calc(100% - 2 * var(--bord)));
+  margin: 0 auto;
+  transform: translateY(-12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+#boss.visible {
+  opacity: 1;
+  transform: none;
+}
+
+#boss > b {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--papier);
+  font: 19px/1 var(--titre);
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-shadow: 0 2px 0 var(--encre), 2px 0 0 var(--encre), -2px 0 0 var(--encre), 0 -2px 0 var(--encre);
+}
+
+#boss > div {
+  position: relative;
+  height: 18px;
+  overflow: hidden;
+  border: var(--trait) solid var(--encre);
+  border-radius: 9px;
+  background: rgb(23 20 31 / 0.72);
+}
+
+#boss > div > :is(u, i) {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+}
+
+#boss > div > u {
+  background: var(--papier);
+}
+
+#boss > div > i {
+  background: #7b4fd6;
+}
+
+/* À découvert, elle le dit. */
+#boss.ouvert > div > i {
+  background: var(--corail);
+}
+
+#boss s {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--papier);
 }
 
 /* Sa vie, la même barre pour tous les persos. */
@@ -1411,7 +1477,7 @@ kbd {
 }
 
 /* Une cinématique : le jeu s'efface, deux bandes noires, et ce qu'ils disent en bas. */
-.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #a-terre, #annonce, #repere, #a-presser) {
+.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser) {
   visibility: hidden;
 }
 

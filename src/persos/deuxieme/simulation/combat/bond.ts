@@ -2,6 +2,7 @@ import { angleCourt, borner, palier } from '../../../../commun/maths'
 import { libre } from '../../../../simulation/adversaires/adversaires'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON_PIEDS } from '../../../../simulation/corps'
+import { chercherUnBord } from '../bord'
 import type { Jeu, Mouvement } from '../jeu'
 import { versLui } from './approche'
 import { enHaut } from './en-l-air'
@@ -18,6 +19,8 @@ const [MEME_BAS, LA_HAUT, D_ABORD] = [0.25, 10, 4]
 const [PLANE, ELLE_AUSSI] = [0.55, 3.6]
 /** Rattrapé pendant qu'il montait, il monte encore de ce qu'il aurait fait en ce temps-là, en secondes. Trop bas, elle l'emmène au moins à cette hauteur, en mètres. */
 const [MONTE_ENCORE, ASSEZ_HAUT] = [0.12, 1.3]
+/** Face à un boss : jusqu'où R1 la jette sur lui, en mètres, et à partir de quel écart du regard une voiture passe avant, en radians. */
+const [PORTEE_DEVANT_UN_BOSS, REGARDE_AILLEURS] = [32, 0.45]
 /** Un radian d'écart compte autant que ces mètres-là. */
 const DE_TRAVERS = 9
 /** Elle s'arrête à cette distance de lui, le poing armé. En mètres. */
@@ -42,6 +45,7 @@ export interface Bond {
 /** Celui sur qui R1 la jetterait : celui qu'il regarde, ou vers qui il pousse. Celui qui vole passe avant tous. Null : personne, et R1 vise la ville. */
 export function chercherQuelquUn(jeu: Jeu): Mannequin | null {
   const { corps, ordres, adversaires, pouvoirs: { reglages } } = jeu
+  if (jeu.boss) return leBoss(jeu)
   const versUnToit = ordres.hausse > VERS_UN_TOIT
   const sens = [ordres.regard ?? corps.cap, ...(ordres.force > 0.2 ? [Math.atan2(ordres.x, ordres.z)] : [])]
   let choix: Mannequin | null = null
@@ -59,6 +63,17 @@ export function chercherQuelquUn(jeu: Jeu): Mannequin | null {
     meilleure = note
   }
   return choix
+}
+
+/** Face à un boss, R1 ne vise que lui, où qu'on regarde. Sauf si l'on regarde une voiture, et pas lui. */
+function leBoss(jeu: Jeu): Mannequin | null {
+  const { corps, ordres } = jeu
+  const lui = jeu.boss!.boss
+  const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
+  const loin = Math.hypot(ex, ez)
+  if (lui.hors || loin < TROP_PRES || loin > PORTEE_DEVANT_UN_BOSS || ey > LA_HAUT || !libre(jeu, lui)) return null
+  const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - (ordres.regard ?? corps.cap)))
+  return angle > REGARDE_AILLEURS && chercherUnBord(jeu) !== null ? null : lui
 }
 
 /** R1 vers quelqu'un : une seule main explose dans son dos, et la jette contre lui, ramassée, l'autre poing déjà armé. S'il vole, elle le rattrape en l'air. */

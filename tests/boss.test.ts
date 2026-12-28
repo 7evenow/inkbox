@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest'
+import { TRAITRE } from '../src/persos/premier/simulation/boss'
+import type { Signal } from '../src/simulation/evenements'
+import { PAS } from '../src/simulation/horloge'
+import { salleEssai } from '../src/ville/salle-essai'
+import { Robot } from './deuxieme/robots'
+
+/** Elle, face à lui, sur le toit du parking. */
+function defier(): Robot {
+  const robot = new Robot(salleEssai())
+  robot.jeu.defier(TRAITRE)
+  robot.jeu.relever()
+  return robot
+}
+
+const combat = (robot: Robot) => robot.jeu.boss!
+
+/** Vers lui. */
+function regarder(robot: Robot): void {
+  const { jeu, corps } = robot
+  const { boss } = combat(robot)
+  jeu.regarder(Math.atan2(boss.x - corps.x, boss.z - corps.z), 0)
+}
+
+/** Une joueuse qui ne se trompe jamais : elle esquive au dernier moment, et ne frappe que quand il est à découvert. */
+function sansFaute(robot: Robot): void {
+  const { jeu, corps } = robot
+  const { boss } = combat(robot)
+  const { menace } = jeu.adversaires
+  regarder(robot)
+  jeu.diriger(0, 0)
+  const grosse = combat(robot).menaceSur(corps.x, corps.z, 0.05)
+  if (grosse && grosse.temps < 0.3) return jeu.presser('glisse') as unknown as void
+  if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
+  if (!boss.ouvert || grosse) return
+  const [x, z] = [boss.x - corps.x, boss.z - corps.z]
+  if (Math.hypot(x, z) > 1.6) jeu.diriger(x, z)
+  jeu.presser(Math.floor(jeu.temps * 3) % 2 === 0 ? 'poings' : 'pieds')
+}
+
+/** Joue jusque-là, et rend tout ce qui est arrivé. */
+function jouer(robot: Robot, duree: number, ordres: () => void, fini: () => boolean = () => false): Signal[] {
+  const vus: Signal[] = []
+  for (let t = 0; t < duree && !fini(); t += PAS) {
+    ordres()
+    robot.pas()
+    vus.push(...robot.jeu.relever())
+  }
+  return vus
+}
+
+const nombre = (vus: readonly Signal[], nom: string) => vus.filter((vu) => vu.nom === nom).length
+
+describe('un combat de boss', () => {
+  it('met chacun à sa place, lui avec toute sa vie, et la sienne ne remonte plus seule', () => {
+    const robot = defier()
+    const { boss, definition } = combat(robot)
+    expect(robot.corps.x).toBeCloseTo(definition.heros.x)
+    expect([boss.pv, boss.pvMax]).toEqual([240, 240])
+    expect(robot.jeu.adversaires.mannequins).toContain(boss)
+    expect(robot.jeu.vie.remonte).toBe(false)
+    robot.jeu.quitterLeBoss()
+    expect(robot.jeu.adversaires.mannequins).not.toContain(boss)
+    expect(robot.jeu.vie.remonte).toBe(true)
+  })
+
+  it('on ne sort pas du toit, même en courant droit dehors', () => {
+    const robot = defier()
+    const { x: [x0, x1], z: [z0, z1], y, haut } = TRAITRE.arene
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      robot.jeu.vie.revenir()
+      jouer(robot, 5, () => {
+        robot.jeu.vie.revenir()
+        robot.jeu.diriger(x, z)
+        robot.jeu.presser('saut')
+      })
+      const { corps } = robot
+      expect(corps.x).toBeGreaterThanOrEqual(x0)
+      expect(corps.x).toBeLessThanOrEqual(x1)
+      expect(corps.z).toBeGreaterThanOrEqual(z0)
+      expect(corps.z).toBeLessThanOrEqual(z1)
+      expect(corps.y).toBeLessThanOrEqual(y + haut + 0.01)
+      expect(corps.y).toBeGreaterThan(y - 1)
+    }
+  })
+
+  it('sans bouger, on finit à terre, et le combat reprend avec toute sa vie à lui', () => {
+    const robot = defier()
+    combat(robot).boss.pv = 200
+    const vus = jouer(robot, 60, () => {}, () => robot.jeu.vie.aTerre !== null)
+    expect(nombre(vus, 'à terre')).toBe(1)
+    jouer(robot, 6, () => {}, () => robot.jeu.vie.aTerre === null)
+    expect(combat(robot).boss.pv).toBe(240)
+    expect(combat(robot).dangers).toEqual([])
+    expect(robot.corps.x).toBeCloseTo(TRAITRE.heros.x)
+  })
+
+  it('bien jouée, on ne prend aucun coup, et sa vie descend jusqu’à la phase suivante, puis il s’en va', () => {
+    const robot = defier()
+    const touches: string[] = []
+    const attaques = new Set<string>()
+    let grandes = 0
+    const vus = jouer(
+      robot,
+      300,
+      () => sansFaute(robot),
+      () => robot.jeu.boss === null,
+    )
+    for (const vu of vus) {
+      if (vu.nom === 'attaque' && (vu as { touche: boolean }).touche) touches.push(vu.nom)
+      if (vu.nom === 'boss annonce') attaques.add((vu as unknown as { genre: string }).genre)
+      if (vu.nom === 'grande esquive') grandes++
+    }
+    expect(touches).toEqual([])
+    expect([...attaques].sort()).toEqual(['pieux', 'ruee', 'vague'])
+    expect(grandes).toBeGreaterThan(3)
+    expect(nombre(vus, 'menace')).toBeGreaterThan(0)
+    expect(nombre(vus, 'boss phase')).toBe(1)
+    expect(nombre(vus, 'boss parti')).toBe(1)
+    expect(robot.jeu.boss).toBeNull()
+  })
+})

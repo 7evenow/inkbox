@@ -7,6 +7,7 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { TOUS_LES_COUPS } from '../simulation/combat/coups-de-situation'
 import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
+import { GRANDE_VRILLE } from '../simulation/combat/grande-esquive'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
@@ -20,7 +21,7 @@ import type { VueDuDeuxieme } from './vue'
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
 const SIENNES = [...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -335,16 +336,16 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Un coup, une esquive, un bond, un coup reçu, ou sa garde. Vrai si elle se bat. */
   private seBattre(vue: VueDuDeuxieme, dt: number): boolean {
-    const { coup, bond, sonnee, esquive } = vue
+    const { coup, bond, sonnee, esquive, vrille } = vue
     const avant = this.combat
     // Chaque coup finit armé de l'autre côté : sa garde aussi.
-    const [nom, aGauche, place] = coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['Sonnee', this.gardeAGauche, sonnee ?? 0]
+    const [nom, aGauche, place] = vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['Sonnee', this.gardeAGauche, sonnee ?? 0]
     const encore = esquive !== null && esquive.place < this.evite
     this.evite = esquive?.place ?? 1
-    if (coup || esquive || bond || sonnee !== null) {
+    if (vrille || coup || esquive || bond || sonnee !== null) {
       this.combat = cote(nom, aGauche)
-      if (this.combat !== avant || encore) this.animations.couper(esquive ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
-      if (coup || esquive) this.gardeAGauche = !aGauche
+      if (this.combat !== avant || encore) this.animations.couper(esquive || vrille ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
+      if (coup || esquive || vrille) this.gardeAGauche = !aGauche
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.plane = false
       this.faire(this.combat, place)

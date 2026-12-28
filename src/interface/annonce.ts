@@ -17,6 +17,7 @@ export class Annonce {
   }
 
   reagir(evenement: Evenement): void {
+    if (evenement.nom === 'boss phase' && evenement.derniere) return this.dire('Il se replie', 'La phase 2 arrive bientôt')
     if (evenement.nom !== 'libéré') return
     const { combien, total } = evenement
     this.dire('Coin de rue libéré', combien === total ? 'Ils ne tiennent plus rien ici' : `${combien} sur ${total}`)

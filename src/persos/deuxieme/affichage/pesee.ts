@@ -11,6 +11,8 @@ const [UN, DERNIER, CONTRE, ESQUIVE] = [
   { lent: 0.4, tient: 0.03, revient: 0.1, pres: 0.4 },
   { lent: 0.28, tient: 0.13, revient: 0.14, pres: 0.4 },
 ]
+/** Sa grande vrille faite au dernier moment : le temps ralentit un peu plus longtemps, on la voit tourner. */
+const VRILLE = { lent: 0.3, tient: 0.22, revient: 0.2, pres: 0.35 }
 /** L'instant où elle se jette dans un coup de grâce, et celui où elle l'achève. La scène a sa caméra : celle du jeu ne s'approche pas. Et tout éclate d'abord à pleine vitesse, ce temps-là, en secondes : le ralenti vient quand il est déjà parti. */
 const [SE_JETTE, ACHEVE] = [
   { lent: 0.34, tient: 0.1, revient: 0.12, pres: 0 },
@@ -57,6 +59,7 @@ export class Pesee {
       if (this.enScene) this.claque = 0
     } else if (evenement.nom === 'contre') this.ralentir(CONTRE, SE_FIGE, evenement)
     else if (evenement.nom === 'esquive' && evenement.parfaite) this.ralentir(ESQUIVE, S_ENVOLE, evenement)
+    else if (evenement.nom === 'grande esquive' && evenement.parfaite) this.ralentir(VRILLE, S_ENVOLE, evenement)
     else if (REPART.includes(evenement.nom) && !(evenement.nom === 'explosion' && (this.enScene || evenement.genre === 'esquive'))) this.depuis = Infinity
   }
 

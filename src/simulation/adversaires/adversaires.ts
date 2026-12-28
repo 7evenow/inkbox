@@ -23,7 +23,7 @@ const DISPARU = 2
 
 /** Les adversaires de la ville, les mêmes pour tous les persos : ils attendent, encaissent, volent et se défendent. Ce qui leur arrive vient du perso qu'on joue. */
 export class Adversaires {
-  readonly mannequins: readonly Mannequin[]
+  readonly mannequins: Mannequin[]
   readonly menace = new Menace()
   /** Ceux qui ont une arme vivent en bandes. */
   readonly bandes: Bandes
@@ -33,6 +33,17 @@ export class Adversaires {
   constructor(places: readonly Place[] = []) {
     this.mannequins = places.map((place) => new Mannequin(place))
     this.bandes = new Bandes(this.mannequins)
+  }
+
+  /** Un de plus, venu d'ailleurs, le temps d'un combat. Il passe après les autres : leurs rangs ne changent pas. */
+  inviter(lui: Mannequin): void {
+    this.mannequins.push(lui)
+  }
+
+  congedier(lui: Mannequin): void {
+    const rang = this.mannequins.indexOf(lui)
+    if (rang >= 0) this.mannequins.splice(rang, 1)
+    this.menace.revenir()
   }
 
   /** Chacun est à sa place, comme neuf, et personne n'est en colère. */

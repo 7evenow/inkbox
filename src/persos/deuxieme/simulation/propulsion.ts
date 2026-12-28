@@ -23,7 +23,8 @@ export const propulsion: Mouvement = {
   coupe: true,
   vol: true,
 
-  peutCommencer: (jeu) => jeu.pouvoirs.boosts > 0 && jeu.pouvoirs.peutExploser(jeu) && chercherUnBord(jeu) === null,
+  // Face à un boss, pas d'explosion sans but : R1 la mène à lui, ou sur une voiture.
+  peutCommencer: (jeu) => jeu.boss === null && jeu.pouvoirs.boosts > 0 && jeu.pouvoirs.peutExploser(jeu) && chercherUnBord(jeu) === null,
 
   commencer(jeu) {
     const { pouvoirs } = jeu

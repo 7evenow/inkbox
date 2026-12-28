@@ -35,6 +35,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly bruits: BruitsDuPremier
   private readonly tirage = hasard(61)
   private prochain = 0
+  /** Tout en encre, il goutte : un combat s'en passe. */
+  private goutte = true
   private voulue = 'normale'
   private montree = 'normale'
   private pousse = 0
@@ -57,6 +59,21 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.eclats = [0, 1, 2, 3].map(() => ({ eclat: new Eclat(loge), ou: new THREE.Vector3() }))
     this.bruits = new BruitsDuPremier(son)
     this.bruits.mouille = true
+  }
+
+  /** Déjà en forme, sans la voir sortir : pour un combat qui commence là où une scène l'a laissé. Il n'en goutte pas. */
+  enForme(genre: 'lame' | 'tentacules'): void {
+    this.voulue = this.montree = genre
+    this.pousse = 1
+    this.lueur = 2
+    this.goutte = false
+    this.corps.habiller({ noir: true })
+  }
+
+  /** Sa lame se gorge d'encre : `charge` de 0 à 1, et elle grandit de `grande`. */
+  gorger(charge: number, grande: number): void {
+    this.lame.charge = charge
+    this.lame.grande = grande
   }
 
   signal(nom: string, { ou, vers = HAUT, force = 1, nombre = 12, genre = '', son }: Signe): void {
@@ -115,7 +132,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.corps.uniformes.uSansBras.value.set(gauche, droit)
     this.manches.avancer(dt)
     // Tant qu'il est tout en encre, elle goutte de lui.
-    if (this.corps.tenue.noir && (this.fuite -= dt) <= 0) {
+    if (this.goutte && this.corps.tenue.noir && (this.fuite -= dt) <= 0) {
       this.fuite = 0.07
       const ici = OU.setFromMatrixPosition(this.corps.os(this.tirage() < 0.5 ? 'mainG' : 'mainD').matrixWorld)
       this.gouttes.semer([ici.x, ici.y, ici.z], [0, -0.5, 0], sol)

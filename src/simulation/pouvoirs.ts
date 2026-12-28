@@ -145,6 +145,11 @@ export class Pouvoirs {
     return false
   }
 
+  /** La grosse attaque d'un boss, qui ne s'esquive pas comme un coup, ne le trouve pas. */
+  eviteLesGrosses(_jeu: Jeu): boolean {
+    return false
+  }
+
   /** Il arrête le coup qui arrive dans cette direction. Vrai si c'est fait. */
   pare(_jeu: Jeu, _dx: number, _dz: number): boolean {
     return false

@@ -176,7 +176,9 @@ export class Mannequins {
   }
 
   /** `cache` : une scène peut effacer ceux qui boucheraient son image. */
-  avancer({ x, z, mannequins }: Vue, cache: (n: number) => boolean, dt: number): void {
+  avancer({ x, z, mannequins: tous }: Vue, cache: (n: number) => boolean, dt: number): void {
+    // Un boss s'ajoute à la fin de la liste : il a son image à lui.
+    const mannequins = tous.length > this.corps.length ? tous.slice(0, this.corps.length) : tous
     this.entoure = false
     if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) for (const moities of this.moities.values()) moities.effacer()
     this.corps.forEach((corps, n) => {

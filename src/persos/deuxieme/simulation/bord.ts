@@ -45,6 +45,9 @@ export interface Bord {
 /** Plus court que ça, glisser le long ne vaut pas la peine, en mètres. Et s'il pousse presque en travers du bord, ce n'est pas le long. */
 const [UN_PEU, LE_LONG] = [0.7, 0.4]
 
+/** Face à un boss, elle ne vise qu'un bord qu'on regarde de près, dans l'arène, et au-dessus du sol : le toit d'une voiture. */
+const [CONE_DEVANT_UN_BOSS, UNE_VOITURE] = [0.62, 0.5]
+
 /** Le bord que regarde le joueur, ou null s'il n'y en a pas à portée. */
 export function chercherUnBord(jeu: Jeu): Bord | null {
   const { corps, prises, ordres } = jeu
@@ -54,6 +57,7 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
   const [ox, oy, oz] = [corps.x, corps.y + YEUX, corps.z]
   const [fx, fz] = [Math.sin(cap), Math.cos(cap)]
   const trouves: { bord: Bord; note: number }[] = []
+  const arene = jeu.boss?.definition.arene
 
   const proposer = (genre: Bord['genre'], x: number, y: number, z: number, nx: number, nz: number, axe: Bord['axe'] = null): void => {
     const [ex, ey, ez] = [x - ox, y - oy, z - oz]
@@ -63,7 +67,8 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
     const cote = angleCourt(Math.atan2(ex, ez) - cap) * Math.cos(pente)
     const haut = Math.max(hausse + SOUS - pente, pente - hausse - SUR, 0)
     const ecart = Math.hypot(cote, haut) / CONE
-    if (ecart > 1) return
+    if (ecart > (arene ? CONE_DEVANT_UN_BOSS : 1)) return
+    if (arene && (y < arene.y + UNE_VOITURE || x < arene.x[0] || x > arene.x[1] || z < arene.z[0] || z > arene.z[1])) return
     const pieds =
       genre === 'bord'
         ? { piedsX: x + nx * DEVANT, piedsY: y + AU_DESSUS, piedsZ: z + nz * DEVANT }

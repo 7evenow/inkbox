@@ -12,6 +12,8 @@ export class Vie {
   /** Temps depuis le dernier coup reçu, et depuis qu'il est à terre. En secondes. */
   depuis = Infinity
   aTerre: number | null = null
+  /** Elle remonte d'elle-même quand on le laisse tranquille. Face à un boss, non. */
+  remonte = true
 
   revenir(): void {
     this.points = PLEINE
@@ -34,7 +36,7 @@ export class Vie {
   avancer(dt: number): boolean {
     if (this.aTerre !== null) return (this.aTerre += dt) >= A_TERRE
     this.depuis += dt
-    if (this.depuis > CALME) this.gagner(REMONTE * dt)
+    if (this.remonte && this.depuis > CALME) this.gagner(REMONTE * dt)
     return false
   }
 }

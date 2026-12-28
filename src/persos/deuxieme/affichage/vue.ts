@@ -87,6 +87,8 @@ export class VueDuDeuxieme extends Vue {
   /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
   bond: { readonly place: number; readonly aGauche: boolean } | null = null
   sonnee: number | null = null
+  /** Sa grande vrille : vers quel côté, et où en est son geste, de 0 à 1. Null : elle n'en fait pas. */
+  vrille: { readonly aDroite: boolean; readonly place: number } | null = null
   /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
   esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle arrête une voiture : laquelle, quel geste, et où il en est, de 0 à 1. */
@@ -128,6 +130,7 @@ export class VueDuDeuxieme extends Vue {
     this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
     const { garde, esquive } = combat
     this.esquive = esquive && { ...esquive }
+    this.vrille = combat.vrille && { ...combat.vrille }
     this.garde = garde && { pas: garde.pas, avance: Math.min(1, this.vitesse / AVANCE), choc: garde.depuisLeChoc < ENCAISSE ? garde.depuisLeChoc / ENCAISSE : null, aGauche: garde.aGauche }
     this.enGarde = combat.depuisTouche < EN_GARDE || jeu.adversaires.menace.enCombat(jeu)
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1

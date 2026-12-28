@@ -52,6 +52,12 @@ export type Evenement =
   | { nom: 'crissement'; x: number; z: number }
   /** Un coin de rue n'est plus à la bande. Combien le sont, sur combien. */
   | { nom: 'libéré'; x: number; z: number; combien: number; total: number }
+  /** Un boss : le combat commence, il annonce une grosse attaque de là, il perd de la vie, sa phase finit, ou le combat s'arrête. */
+  | { nom: 'boss commence' }
+  | { nom: 'boss annonce'; genre: 'vague' | 'pieux' | 'ruee'; x: number; y: number; z: number }
+  | { nom: 'boss touché'; x: number; y: number; z: number; combien: number; ouvert: boolean }
+  | { nom: 'boss phase'; phase: number; derniere: boolean; x: number; y: number; z: number }
+  | { nom: 'boss parti' }
   /** On arrache le sac d'un passant ; un chat perdu miaule ; il vient d'attraper l'un ou l'autre. */
   | { nom: 'vol' | 'miaou' | 'attrapé'; x: number; z: number }
 
@@ -84,6 +90,11 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   vol: true,
   miaou: true,
   attrapé: true,
+  'boss commence': true,
+  'boss annonce': true,
+  'boss touché': true,
+  'boss phase': true,
+  'boss parti': true,
 }
 
 /** Vrai si la base le connaît. Les autres sont à un perso : elle les laisse passer. */

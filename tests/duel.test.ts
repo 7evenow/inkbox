@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Loge } from '../src/affichage/loge'
 import { ARENE, CHEMINS, FIN, JEUX, PLANS, type Place, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
 import { SANS_ENCRE } from '../src/persos/premier/affichage/corps'
+import { RENDEZ_VOUS } from '../src/persos/tous'
 import { Fibres } from '../src/persos/premier/affichage/formes/fibres'
 import { Pieux } from '../src/persos/premier/affichage/formes/pieux'
 import { MODELES } from '../src/simulation/rue/modeles'
@@ -67,8 +68,11 @@ describe('ses pics sur le toit', () => {
 describe('en jeu', () => {
   let page: Page
   const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
+  const leCombat = () => vi.waitUntil(() => page.partie.jeu.boss !== null, { timeout: 30_000, interval: 20 })
   /** Sur le toit du parking, au milieu, arrêté. */
   const monter = () => {
+    // La scène jouée mène à son combat : on le quitte avant de la rejouer.
+    page.partie.jeu.quitterLeBoss()
     page.partie.jeu.corps.placer(ARENE.x + 2, ARENE.y + 0.05, ARENE.z + 3, 0)
     page.jouer(1.5)
   }
@@ -83,7 +87,7 @@ describe('en jeu', () => {
     page.jouer(0.5)
   }, 90_000)
 
-  it('elle se joue jusqu’au bout, sans que personne ne passe sous le toit ni n’en sorte, puis le jeu reprend là où il était', () => {
+  it('elle se joue jusqu’au bout, sans que personne ne passe sous le toit ni n’en sorte, puis son combat commence', async () => {
     const { partie } = page
     const la = () => [partie.jeu.corps.x, partie.jeu.corps.z]
     monter()
@@ -105,13 +109,18 @@ describe('en jeu', () => {
     expect(dehors).toEqual([])
     expect(la()).toEqual(avant)
     expect(document.querySelector('#cinema')).toBeNull()
+    await leCombat()
+    expect(partie.perso.pret.qui).toBe(RENDEZ_VOUS.rejoint)
+    page.jouer(0.2)
+    expect(document.querySelector('#boss')!.classList.contains('visible')).toBe(true)
+    const depart = la()
     page.touche('KeyW', true)
     page.jouer(0.5)
     page.touche('KeyW', false)
-    expect(la()).not.toEqual(avant)
+    expect(la()).not.toEqual(depart)
   }, 180_000)
 
-  it('la touche du menu la passe, et elle ne laisse rien dans l’image', () => {
+  it('la touche du menu la passe, et ni elle ni son combat ne laissent rien dans l’image', async () => {
     const { partie } = page
     const objets = () => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)
     monter()
@@ -122,6 +131,11 @@ describe('en jeu', () => {
     presser('Tab')
     page.jouer(2)
     expect(partie.scene).toBeNull()
+    await leCombat()
+    page.jouer(1)
+    expect(objets()).toBeGreaterThan(avant)
+    partie.jeu.quitterLeBoss()
+    page.jouer(0.1)
     expect(objets()).toBe(avant)
   }, 90_000)
 

@@ -14,6 +14,7 @@ import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
+import { GRANDE_VRILLE, grandeEsquive } from './combat/grande-esquive'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
@@ -61,7 +62,7 @@ export interface Frappe {
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -81,6 +82,8 @@ export class Deuxieme extends Pouvoirs {
   boosts = 0
   /** Son vol vers un bord. Null : rien ne l'y emmène. */
   elan: Elan | null = null
+  /** Temps depuis sa dernière grande vrille. */
+  depuisLaVrille = Infinity
   /** Temps depuis qu'une explosion l'a posée sur un bord, et lequel. */
   depuisLeBord = Infinity
   bordTouche: Bord | null = null
@@ -315,7 +318,7 @@ export class Deuxieme extends Pouvoirs {
     this.speciaux.oublier()
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
-    this.depuisPropulsion = this.depuisLeBord = Infinity
+    this.depuisPropulsion = this.depuisLeBord = this.depuisLaVrille = Infinity
     this.sansDirection = this.appui = this.avantUnCoup = 0
     this.derape = this.volNeuf = this.portee = false
     this.detour = null
@@ -332,6 +335,7 @@ export class Deuxieme extends Pouvoirs {
     this.arretDemande -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
+    this.depuisLaVrille += dt
     this.combat.avancer(dt)
     this.speciaux.avancer(dt)
     this.devier(jeu, dt)
@@ -389,10 +393,15 @@ export class Deuxieme extends Pouvoirs {
     return this.reglages.combat.parfaite
   }
 
-  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
-  override intouchable(): boolean {
+  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. Et au début de sa grande vrille. */
+  override intouchable(jeu: Jeu): boolean {
+    if (this.eviteLesGrosses(jeu)) return true
     const { frappe } = this.combat
     return frappe?.coup.contre !== undefined && !frappe.touche
+  }
+
+  override eviteLesGrosses({ mouvement, depuisDebut }: Jeu): boolean {
+    return mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable
   }
 
   override pare(jeu: Jeu, dx: number, dz: number): boolean {

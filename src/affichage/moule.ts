@@ -24,6 +24,8 @@ export interface Teinte {
 /** Tout ce qu'il faut pour dessiner quelqu'un. */
 export interface Apparence {
   modele: Fichier
+  /** Des gestes en plus, rangés à part : son modèle reste tel quel. */
+  gestes?: Fichier
   /** Ses couleurs : une par matière de son modèle, au même nom. */
   teintes: Readonly<Record<string, Teinte>>
   /** Le trait de ses pièces. Noir, si rien n'est dit. */

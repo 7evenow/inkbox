@@ -200,7 +200,7 @@ export class Explosions {
         break
       case 'esquive':
         // La main du côté qu'elle quitte, ou les deux.
-        for (const main of vue.esquive?.geste.deux ? DES_DEUX : [vue.esquive?.aDroite ? 1 : -1]) this.deSaMain(main, explosion.force)
+        for (const main of explosion.mains ?? (vue.esquive?.geste.deux ? DES_DEUX : [vue.esquive?.aDroite ? 1 : -1])) this.deSaMain(main, explosion.force)
         this.sillage.lancer(TRAINE, explosion.force)
         break
       case 'crâne':
