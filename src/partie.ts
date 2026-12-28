@@ -7,6 +7,7 @@ import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
 import { Cinematique, type Distribution } from './cinematique/cinematique'
 import { defier } from './cinematique/duel/defi'
+import { DecorDuDuel } from './cinematique/duel/decor'
 import { Duel } from './cinematique/duel/duel'
 import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
@@ -68,7 +69,7 @@ export class Partie {
   private invite: { rendezVous: RendezVous; distribution: Distribution; gestes: Mouvements } | null = null
   private enCours: Scene | null = null
   /** La scène du toit, une fois ses mouvements chargés, et la touche à montrer quand on peut la lancer. */
-  private duel: { distribution: Distribution; gestes: Mouvements } | null = null
+  private duel: { distribution: Distribution; gestes: Mouvements; decor: DecorDuDuel } | null = null
   private defi: AFaire | null = null
   /** La scène du toit, montée d'avance : un morceau par image tant qu'elle n'est pas prête. */
   private prochain: { scene: Duel; prete: boolean } | null = null
@@ -122,15 +123,15 @@ export class Partie {
   }
 
   donnerDuel(distribution: Distribution, gestes: Mouvements): void {
-    this.duel = { distribution, gestes }
+    this.duel = { distribution, gestes, decor: new DecorDuDuel(this.rendu.ouvrir()) }
     this.prevoirLeDuel()
   }
 
   /** La prochaine fois qu'on la lancera, tout sera déjà là. */
   private prevoirLeDuel(): void {
     if (!this.duel) return
-    const { distribution, gestes } = this.duel
-    this.prochain = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son)), prete: false }
+    const { distribution, gestes, decor } = this.duel
+    this.prochain = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), decor), prete: false }
   }
 
   /** Un morceau de plus. Au dernier, la carte graphique compile ses nuanceurs sans arrêter l'image, puis reçoit le reste. */

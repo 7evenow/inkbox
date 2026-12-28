@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { ARENE, CHEMINS, FIN, JEUX, PLANS, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
+import { SANS_ENCRE } from '../src/persos/premier/affichage/corps'
 import { arrondir } from '../src/son/atelier'
 import { ouvrir, type Page, SCENES } from './page'
 
@@ -94,6 +95,22 @@ describe('en jeu', () => {
     page.jouer(2)
     expect(partie.scene).toBeNull()
     expect(objets()).toBe(avant)
+  }, 90_000)
+
+  it('il a ses bras tant que ses tentacules ne sont pas sorties', () => {
+    const { partie } = page
+    monter()
+    presser('KeyF')
+    const bras = () => (partie.scene as unknown as { acteurs: { lui: { figurant: { corps: { uniformes: { uSansBras: { value: { x: number; y: number } } } } } } } }).acteurs.lui.figurant.corps.uniformes.uSansBras.value
+    const jusqua = (temps: number) => (partie.scene as unknown as { sauter(t: number): void }).sauter(temps)
+    jusqua(10)
+    expect([bras().x, bras().y]).toEqual([SANS_ENCRE, SANS_ENCRE])
+    jusqua(27)
+    expect(bras().x).toBeGreaterThan(SANS_ENCRE)
+    expect(bras().y).toBeGreaterThan(SANS_ENCRE)
+    presser('Tab')
+    page.jouer(2)
+    expect(partie.scene).toBeNull()
   }, 90_000)
 
   it('loin du toit, la touche ne lance rien', () => {

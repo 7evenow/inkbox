@@ -10,7 +10,7 @@ import type { Son } from '../../son/son'
 import { Acteur, type Role } from '../acteur'
 import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
-import { DecorDuDuel } from './decor'
+import type { DecorDuDuel } from './decor'
 import * as P from './partition'
 
 /** Avant la première image de la scène, le jeu s'éteint. Après la dernière, il revient. En secondes. */
@@ -36,7 +36,6 @@ function ajoutes(role: Role, gestes: Mouvements): Mouvements {
 export class Duel implements Scene {
   private acteurs!: Record<P.Qui, Acteur>
   private readonly effets: Record<P.Qui, EffetsDeScene | null> = { lui: null, elle: null }
-  private decor!: DecorDuDuel
   /** Les bandes et les sous-titres : seulement une fois la scène lancée. */
   private habillage: Habillage | null = null
   private readonly outils: OutilsDeScene
@@ -60,6 +59,8 @@ export class Duel implements Scene {
     terrain: Terrain,
     son: Son,
     private readonly bruits: Bruits,
+    /** Ce qui est sur le toit : il est là avant la scène, et y reste après. */
+    private readonly decor: DecorDuDuel,
   ) {
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
@@ -86,15 +87,14 @@ export class Duel implements Scene {
       this.effets[qui] = figurant.effets?.(this.outils, figurant.corps) ?? null
     }
     yield
-    this.decor = new DecorDuDuel(loge)
-    this.decor.montrer(false)
+    yield* this.decor.monter()
   }
 
   /** La partie la lance : ce qui n'est pas encore monté l'est tout de suite. */
   commencer(): void {
     while (!this.monter());
     this.habillage = new Habillage()
-    this.decor.montrer(true)
+    this.decor.reparer()
   }
 
   get tourne(): boolean {
@@ -147,6 +147,8 @@ export class Duel implements Scene {
       if (this.acteurs[qui].visible !== la) this.acteurs[qui].visible = la
     }
     if (tourne) this.jouer(Math.max(0, t), Math.max(0, avant), dt, oeil)
+    // La scène finie, l'image est noire : le toit se répare sans qu'on le voie.
+    if (t >= P.FIN) this.decor.reparer()
     this.montrer(t, tourne)
   }
 

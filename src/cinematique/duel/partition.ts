@@ -6,11 +6,13 @@
  * Les places se comptent depuis le milieu du toit : `a` vers l'est, `h` au-dessus de la dalle, `b` vers le sud.
  */
 
+import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
+
 export type Qui = 'lui' | 'elle'
 export type Place = readonly [a: number, h: number, b: number]
 
 /** Le milieu de l'arène, dans la ville : le dessus du quatrième étage du parking. */
-export const ARENE = { x: -150.5, y: 13.6, z: -82 }
+export const ARENE = TOIT
 export const FIN = 57
 
 /** Vers où l'on se tourne : la direction qu'on regarde. */

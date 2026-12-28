@@ -32,7 +32,8 @@ Le premier perso a trahi leur bande, le deuxième vient le chercher. Ils se parl
 | --- | --- |
 | `duel/partition.ts` | la partition : où chacun est, ce qu'il joue et dit, les coups, les effets, la casse, les ralentis, les plans |
 | `duel/duel.ts` | joue la partition |
-| `duel/decor.ts` | la camionnette qui plie, la cage d'escalier qui vole, la petite voiture |
+| `duel/decor.ts` | les voitures garées et la cage d’escalier, là même hors de la scène ; la camionnette plie, la cage vole, puis tout se répare derrière le noir |
+| `../ville/grand-quartier/toit-du-parking.ts` | qui est garé où, les places peintes, et de quoi s’y cogner |
 | `duel/defi.ts` | où l'on peut la lancer, et les mouvements qu'elle charge |
 | `duel/gestes.glb` | ses animations : `sources-perso/duel/animations_duel.py` |
 | `scene.ts` | ce qu'une cinématique doit à la partie, commun aux deux |

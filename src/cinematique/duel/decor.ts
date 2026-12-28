@@ -4,15 +4,17 @@ import type { Loge } from '../../affichage/loge'
 import { hasard } from '../../commun/maths'
 import { boite } from '../../ville/formes'
 import type { Element, Matiere } from '../../ville/elements'
+import { CAGE, CAMIONNETTE, GAREES, type Garee } from '../../ville/grand-quartier/toit-du-parking'
 import { batir, peindre } from '../../voitures/garage'
 import { ARENE } from './partition'
 
-/** Ce que la scène pose sur le toit, et qui se casse : une camionnette, une cage d'escalier en parpaings, et une petite voiture restée là. */
-const CAMIONNETTE = { a: -11, b: 0, cap: 0 }
-const VOITURE = { a: -4.5, b: -9.5, cap: 1.25 }
-/** La cage : son milieu, et ce qu'elle mesure. Sa face regarde l'ouest, vers eux. */
-const CAGE = { a: 11, b: 0, large: 2.4, haut: 2.64, long: 3.6 }
+/**
+ * Ce qu'il y a sur le dernier étage du parking : les voitures garées et la cage d'escalier. Toujours là, scène ou pas.
+ * La camionnette et la cage se cassent pendant le combat, puis se réparent derrière le fondu au noir.
+ */
 const PESANTEUR = 22
+/** Les débris préparés d'avance : des éclats de verre et des bouts de béton. */
+const [VERRE, BETON] = [26, 44]
 
 interface Morceau {
   readonly images: readonly THREE.Mesh[]
@@ -23,32 +25,72 @@ interface Morceau {
   /** La moitié de sa hauteur : il repose là. */
   readonly assise: number
   libre: boolean
-  age: number
 }
 
 export class DecorDuDuel {
   private readonly morceaux: Morceau[] = []
-  /** Ses images, pour le cacher tant que la scène n'est pas lancée. */
-  private readonly posees: THREE.Mesh[] = []
-  private readonly camionnette: THREE.Mesh[]
-  private readonly tole: THREE.BufferGeometry
+  /** Où chacun repose tant que rien n'est cassé. */
+  private readonly debuts = new Map<Morceau, THREE.Vector3>()
+  private readonly debris: { verre: Morceau[]; beton: Morceau[] } = { verre: [], beton: [] }
+  private readonly pris = { verre: 0, beton: 0 }
+  /** La face de la cage, d'un seul tenant : ses parpaings ne la remplacent qu'au premier choc. */
+  private face!: Morceau
+  private porte!: Morceau
+  private readonly parpaings: Morceau[] = []
+  private camionnette!: THREE.Mesh[]
+  private tole!: THREE.BufferGeometry
+  /** La tôle telle qu'elle sort de l'usine. */
+  private neuve!: Float32Array
   private readonly tirage = hasard(73)
-  private numero = 26000
+  private numero = 40000
+  private monte = false
+  private casse = false
 
-  constructor(private readonly loge: Loge) {
-    this.tole = this.auRepere(peindre(batir('van').entiere, 'grisAuto', 25000))
+  constructor(private readonly loge: Loge) {}
+
+  /** Fabrique le décor, un morceau par image. Ne fait rien la fois suivante. */
+  *monter(): Generator<void> {
+    if (this.monte) return
+    this.tole = this.auRepere(peindre(batir(CAMIONNETTE.modele).entiere, CAMIONNETTE.peinture, 25000))
+    this.neuve = Float32Array.from({ length: this.tole.getAttribute('position').count * 3 }, (_, i) => this.tole.getAttribute('position').getComponent(Math.floor(i / 3), i % 3))
     this.camionnette = this.porter(this.tole)
-    for (const image of this.camionnette) this.poser(image, CAMIONNETTE)
-    for (const image of this.porter(this.auRepere(peindre(batir('citadine').entiere, 'verreAuto', 25500)))) this.poser(image, VOITURE)
+    for (const image of this.camionnette) this.garer(image, CAMIONNETTE)
+    for (const [i, voiture] of GAREES.entries()) {
+      yield
+      const forme = this.auRepere(peindre(batir(voiture.modele).entiere, voiture.peinture, 25500 + i * 400))
+      for (const image of this.porter(forme)) this.garer(image, voiture)
+    }
+    yield
     this.batirLaCage()
+    for (let i = 0; i < VERRE; i++) this.debris.verre.push(this.debrisDe([0.05 + 0.13 * this.tirage(), 0.02, 0.04 + 0.09 * this.tirage()], 'verreAuto'))
+    yield
+    for (let i = 0; i < BETON; i++) this.debris.beton.push(this.debrisDe([0.08 + 0.14 * this.tirage(), 0.08, 0.1 + 0.12 * this.tirage()], 'beton'))
+    this.monte = true
   }
 
-  montrer(visible: boolean): void {
-    for (const image of this.posees) image.visible = visible
+  /** Tout revient à sa place, comme avant le combat. */
+  reparer(): void {
+    if (!this.casse) return
+    this.casse = false
+    for (const [morceau, debut] of this.debuts) {
+      morceau.libre = false
+      morceau.vitesse.set(0, 0, 0)
+      morceau.toupie.set(0, 0, 0)
+      morceau.tour.set(0, 0, 0)
+      morceau.place.copy(debut)
+      this.placer(morceau)
+    }
+    this.pris.verre = this.pris.beton = 0
+    for (const morceau of [...this.debris.verre, ...this.debris.beton, ...this.parpaings]) this.montrer(morceau, false)
+    this.montrer(this.face, true)
+    const positions = this.tole.getAttribute('position')
+    for (let i = 0; i < positions.count; i++) positions.setXYZ(i, this.neuve[3 * i]!, this.neuve[3 * i + 1]!, this.neuve[3 * i + 2]!)
+    positions.needsUpdate = true
   }
 
   /** La tôle plie sous un choc : ses sommets s'enfoncent autour du point, dans le sens du coup, et des éclats de verre volent. */
   bosser(ou: THREE.Vector3, vers: THREE.Vector3, force: number): void {
+    this.casse = true
     const image = this.camionnette[0]!
     image.updateMatrixWorld(true)
     const ici = image.worldToLocal(ou.clone())
@@ -66,25 +108,24 @@ export class DecorDuDuel {
       positions.setXYZ(i, SOMMET.x, SOMMET.y, SOMMET.z)
     }
     positions.needsUpdate = true
-    for (let i = 0; i < 26; i++) {
-      this.lancer(this.morceau([0.05 + 0.13 * this.tirage(), 0.02, 0.04 + 0.09 * this.tirage()], ou, 'verreAuto'), vers.clone().negate(), 3 + 4 * this.tirage(), 3)
-    }
+    for (let i = 0; i < 26; i++) this.jeter('verre', ou, vers.clone().negate(), 3 + 4 * this.tirage(), 3)
   }
 
   /** Les parpaings pris dans le souffle s'envolent. */
   eclater(ou: THREE.Vector3, vers: THREE.Vector3, force: number): void {
+    this.casse = true
+    this.montrer(this.face, false)
+    for (const parpaing of this.parpaings) this.montrer(parpaing, true)
     for (const morceau of this.morceaux) {
       const loin = morceau.place.distanceTo(ou)
-      if (loin > 1.5 + force * 0.9) continue
+      if (morceau === this.face || loin > 1.5 + force * 0.9) continue
       this.lancer(morceau, vers, force * (3 + 6 * (1 - loin / (1.5 + force * 0.9))), 4)
     }
-    for (let i = 0; i < 18 * force; i++) {
-      this.lancer(this.morceau([0.08 + 0.14 * this.tirage(), 0.08, 0.1 + 0.12 * this.tirage()], ou, 'beton'), vers, 2 + 6 * this.tirage(), 4)
-    }
+    for (let i = 0; i < 18 * force; i++) this.jeter('beton', ou, vers, 2 + 6 * this.tirage(), 4)
   }
 
   avancer(dt: number): void {
-    for (const morceau of this.morceaux) {
+    for (const morceau of [...this.morceaux, ...this.debris.verre, ...this.debris.beton]) {
       if (!morceau.libre) continue
       const { place, vitesse, toupie, tour, assise } = morceau
       vitesse.y -= PESANTEUR * dt
@@ -106,10 +147,7 @@ export class DecorDuDuel {
           morceau.libre = false
         }
       }
-      for (const image of morceau.images) {
-        image.position.copy(place)
-        image.rotation.copy(tour)
-      }
+      this.placer(morceau)
     }
   }
 
@@ -120,38 +158,109 @@ export class DecorDuDuel {
 
   private porter(forme: THREE.BufferGeometry): THREE.Mesh[] {
     const images = this.loge.porter(forme)
-    this.posees.push(...images)
+    // Il est toujours là : hors du champ, il ne se dessine pas.
+    for (const image of images) image.frustumCulled = true
     return images
   }
 
   private batirLaCage(): void {
     const { a, b, large, haut, long } = CAGE
+    const [x, y, z] = [ARENE.x + a, ARENE.y, ARENE.z + b]
+    const face = x - large / 2 + 0.14
+    const sud = z + long / 2
+    // Sa face, d'un seul tenant : la porte de l'escalier sous sa sortie de secours, le bandeau jaune du parking et le numéro de l'étage.
+    const devant = x - large / 2
+    const plaque = (dessus: number, cote: number, tall: number, wide: number, matiere: Matiere, saillie: number): Element => boite([devant - saillie, y + dessus, z + cote], [0.02, tall, wide], matiere)
+    const porteDeFace = (): Element[] => [plaque(0, 0.55, 2.16, 1.16, 'encre', 0.012), plaque(0, 0.55, 2.08, 1, 'bleuAuto', 0.028), plaque(1.3, 0.55, 0.45, 0.3, 'vitreAuto', 0.044), plaque(1, 0.2, 0.05, 0.16, 'metal', 0.06)]
+    this.face = this.morceau(new THREE.Vector3(face, y + haut / 2, z), [
+      boite([face, y, z], [0.28, haut, long], 'beton'),
+      plaque(0.3, -0.98, 0.2, 1.62, 'jaune', 0.006),
+      plaque(0.3, 1.47, 0.2, 0.64, 'jaune', 0.006),
+      ...porteDeFace(),
+      plaque(2.28, 0.55, 0.18, 0.55, 'neonVert', 0.05),
+      plaque(1.05, -0.95, 1.1, 0.9, 'bleuAuto', 0.012),
+      // Un 4 : sa barre de gauche, celle du milieu, et la grande.
+      plaque(1.56, -1.19, 0.43, 0.11, 'mur', 0.028),
+      plaque(1.52, -0.93, 0.11, 0.62, 'mur', 0.028),
+      plaque(1.2, -0.84, 0.82, 0.13, 'mur', 0.04),
+    ])
+    // Sa porte, à part : quand le mur cède, elle part en premier.
+    this.porte = this.morceau(new THREE.Vector3(devant - 0.02, y + 1.08, z + 0.55), porteDeFace())
+    this.montrer(this.porte, false)
+    this.parpaings.push(this.porte)
+    // Les mêmes, en parpaings : cachés tant que rien ne les a frappés.
     const [rangs, colonnes] = [4, 4]
     const [h, l] = [haut / rangs, long / colonnes]
-    const piece = (x: number, y: number, z: number, taille: [number, number, number], matiere: Matiere = 'beton'): void => {
-      const ou = new THREE.Vector3(ARENE.x + x, ARENE.y + y, ARENE.z + z)
-      this.morceau(taille, ou, matiere)
-    }
-    // Sa face : des parpaings posés en quinconce.
     for (let rang = 0; rang < rangs; rang++) {
-      for (let i = 0; i < colonnes; i++) piece(a - large / 2 + 0.14, h * (rang + 0.5), b - long / 2 + l * (i + 0.5), [0.28, h - 0.02, l - 0.02], (rang + i) % 5 === 0 ? 'crepi' : 'beton')
+      for (let i = 0; i < colonnes; i++) {
+        const ou = new THREE.Vector3(face, y + h * (rang + 0.5), z - long / 2 + l * (i + 0.5))
+        const parpaing = this.morceau(ou, [boite([ou.x, ou.y - h / 2, ou.z], [0.28, h - 0.02, l - 0.02], 'beton')])
+        this.montrer(parpaing, false)
+        this.parpaings.push(parpaing)
+      }
     }
-    // Le dos, les côtés et le toit.
-    piece(a + large / 2 - 0.14, haut / 2, b, [0.28, haut, long])
-    for (const cote of [-1, 1]) piece(a, haut / 2, b + cote * (long / 2 - 0.14), [large - 0.56, haut, 0.28])
-    for (const cote of [-1, 1]) piece(a, haut + 0.09, b + (cote * long) / 4, [large + 0.3, 0.18, long / 2 + 0.1], 'briqueSombre')
+    // Le dos.
+    this.morceau(new THREE.Vector3(x + large / 2 - 0.14, y + haut / 2, z), [boite([x + large / 2 - 0.14, y, z], [0.28, haut, long], 'beton')])
+    // Les côtés : au sud, une descente d'eau et une grille d'aération.
+    this.morceau(new THREE.Vector3(x, y + haut / 2, z - long / 2 + 0.14), [boite([x, y, z - long / 2 + 0.14], [large - 0.56, haut, 0.28], 'beton')])
+    this.morceau(new THREE.Vector3(x, y + haut / 2, sud - 0.14), [
+      boite([x, y, sud - 0.14], [large - 0.56, haut, 0.28], 'beton'),
+      boite([x + 0.55, y, sud + 0.07], [0.1, haut, 0.1], 'metal'),
+      ...[0, 1, 2, 3].map((i) => boite([x - 0.3, y + 1.75 + 0.11 * i, sud + 0.01], [0.6, 0.06, 0.03], 'encre')),
+    ])
+    // La dalle du toit, en deux, qui déborde à peine ; une bouche d'aération et un tuyau dessus.
+    for (const cote of [-1, 1]) {
+      const milieu = z + (cote * long) / 4
+      this.morceau(new THREE.Vector3(x, y + haut + 0.09, milieu), [
+        boite([x, y + haut, milieu], [large + 0.16, 0.18, long / 2 + 0.08], 'beton'),
+        cote < 0 ? boite([x + 0.3, y + haut + 0.18, milieu], [0.8, 0.42, 0.7], 'metal') : boite([x + 0.6, y + haut + 0.18, milieu + 0.2], [0.14, 0.7, 0.14], 'metal'),
+      ])
+    }
   }
 
-  /** Une boîte qui peut voler, à sa place. */
-  private morceau([large, haut, long]: readonly [number, number, number], ou: THREE.Vector3, matiere: Matiere): Morceau {
-    const element: Element = boite([ou.x, ou.y - haut / 2, ou.z], [large, haut, long], matiere)
-    const forme = construireDecor([element], this.numero++)
+  /** Un bloc qui peut voler, à sa place. `ou` : son milieu, autour duquel il tourne. */
+  private morceau(ou: THREE.Vector3, elements: readonly Element[]): Morceau {
+    const forme = construireDecor(elements, this.numero)
+    this.numero += elements.length
     forme.translate(-ou.x, -ou.y, -ou.z)
+    forme.computeBoundingSphere()
     const images = this.porter(forme)
     for (const image of images) image.position.copy(ou)
-    const morceau: Morceau = { images, place: ou.clone(), tour: new THREE.Euler(), vitesse: new THREE.Vector3(), toupie: new THREE.Vector3(), assise: Math.min(large, haut, long) / 2, libre: false, age: 0 }
+    forme.computeBoundingBox()
+    const taille = forme.boundingBox!.getSize(new THREE.Vector3())
+    const morceau: Morceau = { images, place: ou.clone(), tour: new THREE.Euler(), vitesse: new THREE.Vector3(), toupie: new THREE.Vector3(), assise: Math.min(taille.x, taille.y, taille.z) / 2, libre: false }
     this.morceaux.push(morceau)
+    this.debuts.set(morceau, ou.clone())
     return morceau
+  }
+
+  private debrisDe([large, haut, long]: readonly [number, number, number], matiere: Matiere): Morceau {
+    const morceau = this.morceau(new THREE.Vector3(ARENE.x, ARENE.y + haut / 2, ARENE.z), [boite([ARENE.x, ARENE.y, ARENE.z], [large, haut, long], matiere)])
+    // Il n'est pas à repérer : il ne se montre qu'une fois jeté.
+    this.morceaux.pop()
+    this.debuts.delete(morceau)
+    this.montrer(morceau, false)
+    return morceau
+  }
+
+  /** Sort un débris de la réserve, et le jette depuis `ou`. */
+  private jeter(sorte: 'verre' | 'beton', ou: THREE.Vector3, vers: THREE.Vector3, vite: number, gerbe: number): void {
+    const morceau = this.debris[sorte][this.pris[sorte]++ % this.debris[sorte].length]!
+    morceau.place.copy(ou)
+    this.placer(morceau)
+    this.montrer(morceau, true)
+    this.lancer(morceau, vers, vite, gerbe)
+  }
+
+  private montrer({ images }: Morceau, visible: boolean): void {
+    for (const image of images) image.visible = visible
+  }
+
+  private placer({ images, place, tour }: Morceau): void {
+    for (const image of images) {
+      image.position.copy(place)
+      image.rotation.copy(tour)
+    }
   }
 
   private lancer(morceau: Morceau, vers: THREE.Vector3, vite: number, gerbe: number): void {
@@ -176,8 +285,8 @@ export class DecorDuDuel {
     return copie
   }
 
-  private poser(image: THREE.Mesh, { a, b, cap }: { a: number; b: number; cap: number }): void {
+  private garer(image: THREE.Mesh, { a, b, cap }: Garee): void {
     image.position.set(ARENE.x + a, ARENE.y, ARENE.z + b)
-    image.rotation.y = cap
+    image.rotation.y = (cap * Math.PI) / 180
   }
 }
