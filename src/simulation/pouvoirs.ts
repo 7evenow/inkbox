@@ -154,6 +154,12 @@ export class Pouvoirs {
   /** Le boss lui jette quelque chose de là-bas : le temps peut ralentir, pour le voir venir. */
   voirVenir(_jeu: Jeu, _ou: Readonly<Record<'x' | 'y' | 'z', number>>): void {}
 
+  /** La fin d'un combat de boss se joue : le perso se laisse mener par la scène. */
+  jouerLeFinal(_jeu: Jeu): void {}
+
+  /** Une explosion du perso là, qui emporte ce qu'elle frappe vers là-bas. */
+  eclater(_jeu: Jeu, _de: { x: number; y: number; z: number }, _vers: { x: number; y: number; z: number }): void {}
+
   /** Libéré de l'encre qui le tenait, il part vers cet angle. */
   sArracher(_jeu: Jeu, _angle: number): void {}
 

@@ -5,7 +5,9 @@ import type { SorteDeChoc } from '../mouvements/encaisser'
 import type { Terrain } from '../terrain'
 import { Boss, type CoupDeBoss } from './boss'
 import { dansLaBande, type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
-import { Encre } from './encre'
+import { Clone } from './clone'
+import { Encre, type Point2 } from './encre'
+import { Final, VIE_APRES_L_ECHEC } from './final'
 import { HAUTEUR, RESERVE, VOL, VoitureLancee } from './voiture-lancee'
 
 /**
@@ -21,8 +23,10 @@ export interface PhaseDeBoss {
   readonly jusqua: number
   /** Sa barre repart pleine, avec cette vie-là. Sans rien, il garde ce qui lui reste. */
   readonly vie?: number
-  /** L'encre gagne le toit : de combien, en mètres depuis chaque bord, selon ce qui lui reste : tout, deux tiers, un tiers. */
-  readonly encre?: readonly [number, number, number]
+  /** L'encre couvre le toit, sauf un rond : son milieu, et son rayon selon ce qui lui reste : tout, deux tiers, un tiers. */
+  readonly encre?: { readonly centre: Point2; readonly rayons: readonly [number, number, number] }
+  /** Tant de coups pris en garde, et il riposte : moins que d'habitude. */
+  readonly riposteApres?: number
   script(combat: CombatDeBoss, jeu: Jeu): Script
   /** Ce qu'il fait quand on l'a assez tapé sans qu'il soit à découvert, à la place de ce qu'il faisait. Puis son combat reprend. */
   riposte?(combat: CombatDeBoss, jeu: Jeu): Script
@@ -62,6 +66,8 @@ export interface DefinitionDeBoss {
     /** Les voitures qu'il peut jeter : où chacune est garée, et ce qu'on y cogne. */
     readonly voitures?: readonly VoitureGaree[]
   }
+  /** Vaincu, c'est par là qu'il s'enfuit, fondu dans son encre. */
+  readonly fuite?: Point2
   /** Là où ils commencent. `cap` en degrés. */
   readonly heros: Place
   readonly boss: Place
@@ -85,7 +91,7 @@ const BORD = 0.3
 /** Et ce qu'il lui faut à lui, plus large qu'elle. */
 const BORD_DU_BOSS = 0.8
 /** Sa voiture en plein vol : le rond où elle tombe, ce qu'elle coûte, au perso puis à lui renvoyée, et le temps qu'il en reste sonné. */
-const [ECRASE, DEGATS_D_UNE_VOITURE, COUP_DE_VOITURE, ECRASE_LUI] = [2.6, 30, 18, 2.8]
+const [ECRASE, DEGATS_D_UNE_VOITURE, COUP_DE_VOITURE, ECRASE_LUI] = [2.8, 42, 13, 2.4]
 /** Ce que coûte le tentacule qui frappe celui que l'encre tient. */
 const DEGATS_DANS_L_ENCRE = 28
 /** Renvoyé au sec, il y revient à cette distance au moins du bord de l'encre, en mètres. */
@@ -121,6 +127,18 @@ export class CombatDeBoss {
   readonly jetees = new Set<number>()
   /** Le rond où sa voiture tombe. */
   cercleDeLaVoiture: Danger | null = null
+  /** La fin mise en scène, pendant qu'elle se joue. */
+  final: Final | null = null
+  /** Ses doubles. */
+  clones: Clone[] = []
+  /** Où il en est de sa dernière barre : 0, plus des deux tiers ; 1 ; 2, moins d'un tiers. */
+  palier = 0
+  /** Le ciel s'est couvert, et depuis quand le dernier éclair est tombé, en secondes. */
+  orage = false
+  foudre = Infinity
+  private prochaineFoudre = 1
+  /** Combien de fois il a rompu le corps à corps. */
+  ruptures?: number
   /** La scène de sa dernière forme est déjà passée. */
   mue = false
 
@@ -145,6 +163,9 @@ export class CombatDeBoss {
     this.lacher()
     this.dejaFait.clear()
     this.boss.revenir()
+    this.final = null
+    this.palier = 0
+    this.orage = false
   }
 
   /** Une scène vient de le montrer changer : le combat reprend de là, lui à cette place. */
@@ -163,6 +184,60 @@ export class CombatDeBoss {
     this.voiture = this.cercleDeLaVoiture = null
   }
 
+  /** Ses doubles s'en vont tous. */
+  chasserLesClones(jeu: Jeu): void {
+    for (const clone of this.clones) jeu.adversaires.congedier(clone)
+    this.clones = []
+  }
+
+  /** Un double de plus, là. */
+  dedoubler(jeu: Jeu, x: number, z: number): Clone {
+    const clone = new Clone({ x, y: this.definition.arene.y, z, cap: 0 })
+    jeu.adversaires.inviter(clone)
+    this.clones.push(clone)
+    jeu.signaler({ nom: 'boss clone', quoi: 'paraît', x, y: this.definition.arene.y, z })
+    return clone
+  }
+
+  /** La fin : trois voitures, ou ce qu'il en reste. */
+  lancerLeFinal(jeu: Jeu): boolean {
+    const voitures = this.definition.arene.voitures ?? []
+    const rangs = [...voitures.keys()]
+      .filter((rang) => !this.jetees.has(rang))
+      .sort((a, b) => Math.hypot(voitures[a]!.x - this.boss.x, voitures[a]!.z - this.boss.z) - Math.hypot(voitures[b]!.x - this.boss.x, voitures[b]!.z - this.boss.z))
+      .slice(0, RESERVE)
+    if (!rangs.length) return false
+    this.dangers = []
+    this.voiture = this.cercleDeLaVoiture = null
+    jeu.adversaires.menace.renoncer()
+    this.encre?.lacher()
+    this.final = new Final(this, jeu, rangs)
+    this.boss.plancher = this.boss.pv
+    jeu.signaler({ nom: 'boss final', quoi: 'commence' })
+    jeu.pouvoirs.jouerLeFinal(jeu)
+    return true
+  }
+
+  /** Il arrache cette voiture de sa place, sans la jeter encore. */
+  arracherUneVoiture(jeu: Jeu, rang: number): VoitureLancee {
+    const garee = this.definition.arene.voitures![rang]!
+    this.jetees.add(rang)
+    for (const solide of garee.solides) jeu.terrain.oter(solide, true)
+    jeu.signaler({ nom: 'boss voiture', quoi: 'soulevée', x: garee.x, y: garee.y + HAUTEUR, z: garee.z })
+    return new VoitureLancee(rang, garee)
+  }
+
+  /** Celle-là s'est écrasée : on ne la montre plus. */
+  oublierLaVoiture(voiture: VoitureLancee): void {
+    voiture.finie = true
+  }
+
+  /** Toutes celles qui sont en l'air. */
+  get enLAir(): VoitureLancee[] {
+    const toutes = this.final ? this.final.voitures.filter((voiture) => !voiture.finie) : []
+    return this.voiture ? [this.voiture, ...toutes] : toutes
+  }
+
   /** La voiture qu'il prendrait : la plus proche de lui, tant qu'il en reste plus que celles de la fin. -1 : aucune. */
   prochaineVoiture(): number {
     const voitures = this.definition.arene.voitures ?? []
@@ -177,12 +252,7 @@ export class CombatDeBoss {
 
   /** Il soulève cette voiture de sa place. */
   soulever(jeu: Jeu, rang: number): VoitureLancee {
-    const garee = this.definition.arene.voitures![rang]!
-    this.jetees.add(rang)
-    for (const solide of garee.solides) jeu.terrain.oter(solide, true)
-    this.voiture = new VoitureLancee(rang, garee)
-    jeu.signaler({ nom: 'boss voiture', quoi: 'soulevée', x: garee.x, y: garee.y + HAUTEUR, z: garee.z })
-    return this.voiture
+    return (this.voiture = this.arracherUneVoiture(jeu, rang))
   }
 
   /** Il la jette : un rond dit où elle tombe. */
@@ -197,6 +267,7 @@ export class CombatDeBoss {
 
   /** Il la lui renvoie, si elle est à portée de touche. */
   renvoyer(jeu: Jeu): boolean {
+    if (this.final) return this.final.presser(jeu)
     const { voiture, boss } = this
     if (!voiture?.aPresser || !boss.debout) return false
     this.dangers = this.dangers.filter((danger) => danger !== this.cercleDeLaVoiture)
@@ -227,12 +298,15 @@ export class CombatDeBoss {
   }
 
   private avancerLEncre(jeu: Jeu, dt: number): void {
-    const marges = this.definition.phases[this.phase]!.encre
-    if (!marges) return
-    this.encre ??= new Encre(this.definition.arene)
+    const phase = this.definition.phases[this.phase]!
+    if (!phase.encre) return
+    this.encre ??= new Encre(this.definition.arene, phase.encre.centre)
     const { encre, boss } = this
     const reste = boss.pv / boss.pvMax
-    encre.voulue = marges[reste > 2 / 3 ? 0 : reste > 1 / 3 ? 1 : 2]
+    this.palier = Math.max(this.palier, reste > 2 / 3 ? 0 : reste > 1 / 3 ? 1 : 2)
+    encre.voulu = phase.encre.rayons[this.palier]!
+    // À partir du deuxième tiers, le ciel noircit et il pleut de l'encre.
+    this.orage = this.palier > 0
     const { corps } = jeu
     const dit = encre.avancer(corps, jeu.vie.aTerre === null && !jeu.pouvoirs.eviteLesGrosses(jeu), dt)
     if (dit === 'agrippe') jeu.signaler({ nom: 'boss encre', quoi: 'agrippe', x: corps.x, y: corps.y, z: corps.z })
@@ -316,21 +390,32 @@ export class CombatDeBoss {
       jeu.signaler({ nom: 'boss touché', x: boss.x, y: boss.y + 1.3, z: boss.z, ...boss.touche })
       boss.touche = null
     }
+    if (this.orage) {
+      this.foudre += dt
+      if ((this.prochaineFoudre -= dt) <= 0) {
+        this.foudre = 0
+        this.prochaineFoudre = this.clones.length ? 2.4 : 3.5 + this.tirage() * 3
+        jeu.signaler({ nom: 'boss foudre', x: boss.x, y: boss.y, z: boss.z })
+      }
+    }
     if (this.depuisLaFin !== null) {
       this.depuisLaFin += dt
+      // Son encre reflue avec lui.
+      this.encre?.avancer(jeu.corps, false, dt)
       this.script?.next(dt)
       return
     }
     const { phases } = this.definition
     if (boss.pv <= boss.pvMax * phases[this.phase]!.jusqua + 1e-6) return this.finirLaPhase(jeu)
     jeu.adversaires.menace.reveiller(jeu)
+    if (this.final) return this.avancerLeFinal(jeu, dt)
     this.avancerLEncre(jeu, dt)
     this.avancerLaVoiture(jeu, dt)
     this.avancerLesDangers(jeu, dt)
     if (jeu.vie.aTerre !== null) return
     const phase = phases[this.phase]!
     // Assez tapé comme ça : il lâche ce qu'il faisait, et riposte. Pas au milieu d'une grosse attaque.
-    if (phase.riposte && boss.encaisse >= RIPOSTE_APRES && !boss.ouvert && boss.debout && boss.desarconne <= 0 && this.dangers.length === 0 && !this.occupe) {
+    if (phase.riposte && boss.encaisse >= (phase.riposteApres ?? RIPOSTE_APRES) && !boss.ouvert && boss.debout && boss.desarconne <= 0 && this.dangers.length === 0 && !this.occupe) {
       boss.encaisse = 0
       jeu.adversaires.menace.renoncer()
       this.lacher()
@@ -347,11 +432,28 @@ export class CombatDeBoss {
     this.etaitOuvert = boss.ouvert
   }
 
+  private avancerLeFinal(jeu: Jeu, dt: number): void {
+    const { boss } = this
+    const final = this.final!
+    boss.montrer(final.temps === 'leve' ? 'Couronne' : final.temps === 'retour' ? 'Claque' : 'Harpon', final.temps === 'leve' ? Math.min(0.7, final.age / 1.3) : 0.25)
+    boss.viser(final.elle, 6, dt)
+    this.bras = null
+    if (!final.avancer(jeu, dt)) return
+    this.final = null
+    boss.plancher = 0
+    this.script = null
+    jeu.signaler({ nom: 'boss final', quoi: final.reussi ? 'réussi' : 'raté' })
+    if (final.reussi) boss.foudroyer(boss.pv, 2, 0, 0)
+    // Manquée : il ne lui reste presque rien, à elle. Le combat se finit à la main.
+    else jeu.vie.perdre(Math.max(0, jeu.vie.points - VIE_APRES_L_ECHEC))
+  }
+
   private finirLaPhase(jeu: Jeu): void {
     const { boss } = this
     this.encre?.lacher()
     this.dangers = []
     this.lacher()
+    this.chasserLesClones(jeu)
     jeu.adversaires.menace.renoncer()
     jeu.adversaires.menace.revenir()
     boss.pv = boss.pvMax * this.definition.phases[this.phase]!.jusqua
@@ -372,7 +474,9 @@ export class CombatDeBoss {
     boss.hors = true
     boss.ouvert = false
     boss.vx = boss.vz = 0
-    this.script = partir(boss)
+    if (this.encre) this.encre.voulu = 40
+    this.orage = false
+    this.script = partir(boss, this.definition.fuite, this.definition.arene.y)
     this.script.next()
   }
 
@@ -403,7 +507,7 @@ export class CombatDeBoss {
   }
 
   private pointer({ corps }: Jeu, danger: Danger): void {
-    const { boss } = this
+    const source = danger.de ?? this.boss
     // Où elle est, ou là où son allure la mène, sans sortir du toit.
     const { x: [x0, x1], z: [z0, z1] } = this.definition.arene
     const allure = Math.hypot(corps.vx, corps.vz)
@@ -414,11 +518,11 @@ export class CombatDeBoss {
       danger.z = ou.z
       return
     }
-    danger.x = boss.x
-    danger.z = boss.z
+    danger.x = source.x
+    danger.z = source.z
     // Un arc commence à côté d'elle, et la traverse.
     const depart = danger.genre === 'arc' ? (-(danger.sens ?? 1) * danger.long) / 2 : 0
-    const angle = Math.atan2(ou.x - boss.x, ou.z - boss.z) + danger.ecart + depart
+    const angle = Math.atan2(ou.x - source.x, ou.z - source.z) + danger.ecart + depart
     danger.dx = Math.sin(angle)
     danger.dz = Math.cos(angle)
   }
@@ -446,6 +550,7 @@ export class CombatDeBoss {
     jeu.adversaires.menace.renoncer()
     this.script = null
     this.lacher()
+    this.chasserLesClones(jeu)
   }
 
   /** Des murs qu'on ne voit pas, tout autour, un plafond, et un sol : ni elle ni lui ne quittent le toit. */
@@ -464,6 +569,10 @@ export class CombatDeBoss {
     if (corps.y < y) {
       corps.y = y
       corps.vy = Math.max(corps.vy, 0)
+    }
+    for (const clone of this.clones) {
+      clone.x = borner(clone.x, x0 + BORD_DU_BOSS, x1 - BORD_DU_BOSS)
+      clone.z = borner(clone.z, z0 + BORD_DU_BOSS, z1 - BORD_DU_BOSS)
     }
     const { boss } = this
     const [bx, bz] = [borner(boss.x, x0 + BORD_DU_BOSS, x1 - BORD_DU_BOSS), borner(boss.z, z0 + BORD_DU_BOSS, z1 - BORD_DU_BOSS)]
@@ -492,10 +601,17 @@ function lancerEnLAir({ corps }: Jeu, { genre, x, z, dx, dz, sens = 1 }: Danger)
   return { dx, dz, sorte: genre === 'pieux' ? 'envol' : 'bascule' }
 }
 
-/** Vaincu pour cette fois : il recule, et se laisse avaler par son encre. */
-function* partir(boss: Boss): Script {
+/** Vaincu pour cette fois : il recule, et se laisse avaler par son encre. Elle l'emporte vers sa sortie. */
+function* partir(boss: Boss, fuite: Point2 | undefined, sol: number): Script {
+  const { x, z } = boss
   for (let t = 0; ; ) {
     t += yield
     boss.montrer(t < 1 ? 'Encaisse' : 'Repos', t < 1 ? t : 0)
+    if (!fuite || t < 1) continue
+    const part = Math.min(1, (t - 1) / 1.8)
+    boss.fondu = true
+    boss.x = x + (fuite.x - x) * part * part
+    boss.z = z + (fuite.z - z) * part * part
+    boss.y = sol - 1.9
   }
 }

@@ -37,10 +37,11 @@ function sansFaute(robot: Robot): void {
   regarder(robot)
   jeu.diriger(0, 0)
   const { voiture, encre } = combat(robot)
-  if (voiture?.aPresser || encre?.prise) jeu.presser('pieds')
+  if (voiture?.aPresser || encre?.prise || combat(robot).final?.aPresser) jeu.presser('pieds')
+  if (jeu.mouvement === 'vol du final') return
   if (jeu.mouvement === 'renvoi de voiture') return
   if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
-  if (boss.ouvert && !combat(robot).menaceSur(corps.x, corps.z)) {
+  if ((boss.ouvert || (combat(robot).clones.length > 0 && boss.debout)) && !combat(robot).menaceSur(corps.x, corps.z)) {
     const [x, z] = [boss.x - corps.x, boss.z - corps.z]
     if (Math.hypot(x, z) > 1.6) jeu.diriger(x, z)
     jeu.presser(Math.floor(jeu.temps * 3) % 2 === 0 ? 'poings' : 'pieds')
@@ -52,7 +53,8 @@ function sansFaute(robot: Robot): void {
     if (grosse && grosse.temps < 0.3) jeu.presser('glisse')
     return
   }
-  const { x: [x0, x1], z: [z0, z1] } = encre?.sec ?? definition.arene
+  const carre = encre && { x: [encre.centre.x - encre.rayon * 0.7, encre.centre.x + encre.rayon * 0.7], z: [encre.centre.z - encre.rayon * 0.7, encre.centre.z + encre.rayon * 0.7] }
+  const { x: [x0, x1], z: [z0, z1] } = (carre ?? definition.arene) as { x: readonly [number, number]; z: readonly [number, number] }
   const milieu = [(x0 + x1) / 2 - corps.x, (z0 + z1) / 2 - corps.z] as const
   /** La cage d'escalier : courir dedans, c'est rester sur place. */
   const bouche = (dx: number, dz: number) => (encre !== null && encre.contient(corps.x + dx * 1.6, corps.z + dz * 1.6)) || [1, 2, 3].some((loin) => Math.abs(corps.x + dx * loin - TOIT.x - CAGE.a) < CAGE.large / 2 + 0.6 && Math.abs(corps.z + dz * loin - TOIT.z - CAGE.b) < CAGE.long / 2 + 0.6)
@@ -86,7 +88,7 @@ function sansFaute(robot: Robot): void {
   jeu.diriger(...route)
   const grosse = combat(robot).menaceSur(corps.x, corps.z)
   const prete = jeu.mouvement !== 'grande esquive' && (jeu.pouvoirs as unknown as { depuisLaVrille: number }).depuisLaVrille >= REPOS_DE_VRILLE
-  if (prete && grosse && grosse.temps < 0.25 && (grosse.danger.genre === 'arc' || grosse.danger.genre === 'saisie' || (combat(robot).phase === 2 && grosse.danger.genre === 'vague') || risque(...route) > 0)) jeu.presser('glisse')
+  if (prete && grosse && grosse.temps < 0.25 && (grosse.danger.genre === 'arc' || grosse.danger.genre === 'saisie' || (combat(robot).phase === 2 && (grosse.danger.genre === 'vague' || grosse.danger.genre === 'ruee')) || risque(...route) > 0)) jeu.presser('glisse')
 }
 
 /** Joue jusque-là, et rend tout ce qui est arrivé. */
@@ -336,10 +338,11 @@ describe('la phase 3 : sa dernière forme', () => {
     const robot = enPhase3()
     expect([combat(robot).boss.pv, combat(robot).boss.pvMax]).toEqual([100, 100])
     jouer(robot, 10, () => robot.jeu.vie.revenir())
-    expect(combat(robot).encre!.marge).toBeCloseTo(5, 1)
+    expect(combat(robot).encre!.rayon).toBeCloseTo(13, 1)
     combat(robot).boss.pv = 30
+    combat(robot).dejaFait.add('clones')
     jouer(robot, 12, () => robot.jeu.vie.revenir())
-    expect(combat(robot).encre!.marge).toBeCloseTo(11, 1)
+    expect(combat(robot).encre!.rayon).toBeCloseTo(8, 1)
   })
 
   it('renvoyée, sa voiture lui coûte cher, la sonne, et elle retombe au sec sans rien prendre', () => {
@@ -350,7 +353,7 @@ describe('la phase 3 : sa dernière forme', () => {
     robot.jeu.vie.revenir()
     robot.jeu.presser('pieds')
     const vus = jouer(robot, 2, () => {}, () => boss.desarconne > 0)
-    expect(avant - boss.pv).toBe(18)
+    expect(avant - boss.pv).toBe(13)
     expect(vus.some((vu) => vu.nom === 'attaque')).toBe(false)
     jouer(robot, 0.6, () => {})
     expect(combat(robot).encre!.contient(robot.corps.x, robot.corps.z)).toBe(false)
@@ -393,5 +396,62 @@ describe('la phase 3 : sa dernière forme', () => {
     const vus = jouer(lente, 1.3, () => {}, () => combat(lente).encre!.prise === null)
     expect(vus.some((vu) => vu.nom === 'boss encre' && (vu as unknown as { quoi: string }).quoi === 'frappe')).toBe(true)
     expect(lente.jeu.vie.points).toBeLessThan(100)
+  })
+
+  /** Au dernier tiers : il se dédouble. */
+  function chezLesClones(): Robot {
+    const robot = enPhase3()
+    jouer(robot, 1, () => robot.jeu.vie.revenir())
+    combat(robot).boss.pv = 34
+    jouer(robot, 60, () => robot.jeu.vie.revenir(), () => combat(robot).clones.length > 0)
+    expect(combat(robot).clones.length).toBe(3)
+    return robot
+  }
+
+  /** Le touche, lui, comme le ferait un coup. */
+  const toucher = (robot: Robot) => combat(robot).boss.foudroyer(1, 0, 0, 0)
+
+  /** Jusqu’à la fin mise en scène. */
+  function jusquAuFinal(): Robot {
+    const robot = chezLesClones()
+    for (let n = 0; n < 3; n++) {
+      jouer(robot, 30, () => robot.jeu.vie.revenir(), () => !combat(robot).boss.hors && combat(robot).clones.length === 3)
+      jouer(robot, 0.5, () => robot.jeu.vie.revenir())
+      toucher(robot)
+      jouer(robot, 0.2, () => robot.jeu.vie.revenir())
+    }
+    jouer(robot, 5, () => robot.jeu.vie.revenir(), () => combat(robot).final !== null)
+    expect(combat(robot).final).not.toBeNull()
+    expect(combat(robot).clones).toEqual([])
+    return robot
+  }
+
+  it('au dernier tiers, les coups ne suffisent pas : il se dédouble, et un double touché se défait puis revient', () => {
+    const robot = chezLesClones()
+    const clone = combat(robot).clones[0]!
+    clone.recevoir(null as never, 0, 0, 0)
+    expect(clone.debout).toBe(false)
+    jouer(robot, 8, () => robot.jeu.vie.revenir(), () => clone.creve === null)
+    expect(clone.creve).toBeNull()
+    combat(robot).boss.foudroyer(1000, 0, 0, 0)
+    expect(combat(robot).boss.pv).toBeCloseTo(15, 5)
+  })
+
+  it('le final : trois voitures renvoyées, sa barre est vide, et il s’enfuit', () => {
+    const robot = jusquAuFinal()
+    const vus = jouer(robot, 20, () => {
+      if (combat(robot).final?.aPresser) robot.jeu.presser('pieds')
+    }, () => combat(robot).depuisLaFin !== null)
+    expect(vus.filter((vu) => vu.nom === 'boss voiture' && (vu as unknown as { quoi: string }).quoi === 'encaissée')).toHaveLength(3)
+    expect(combat(robot).boss.pv).toBe(0)
+    expect(combat(robot).depuisLaFin).not.toBeNull()
+  })
+
+  it('le final manqué : il ne lui reste presque rien, et on le finit à la main', () => {
+    const robot = jusquAuFinal()
+    jouer(robot, 20, () => {}, () => combat(robot).final === null)
+    expect(robot.jeu.vie.points).toBe(9)
+    expect(combat(robot).boss.pv).toBeCloseTo(15, 5)
+    expect(combat(robot).boss.plancher).toBe(0)
   })
 })

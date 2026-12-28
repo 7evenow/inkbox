@@ -4,13 +4,13 @@
  */
 
 /** Il la soulève en ce temps, à cette hauteur, puis elle vole ce temps-là. En secondes et en mètres. */
-export const [LEVEE, HAUTEUR, VOL] = [1.1, 3.2, 1.5]
+export const [LEVEE, HAUTEUR, VOL] = [0.45, 3, 0.75]
 /** La touche compte à partir de ce temps de vol, en secondes. */
-export const A_PRESSER_DES = 0.45
+export const A_PRESSER_DES = 0.08
 /** En plein vol, elle passe de tant au-dessus de la droite, en mètres. */
-const CLOCHE = 2.2
+const CLOCHE = 0.8
 /** Renvoyée, elle attend ce temps-là que l'explosion parte, puis met celui-ci à l'atteindre. En secondes. */
-export const [ATTEND, RETOUR] = [0.3, 0.45]
+export const [ATTEND, RETOUR] = [0.2, 0.3]
 /** Il reste au moins autant de voitures : celles de la fin. */
 export const RESERVE = 3
 
@@ -22,6 +22,8 @@ interface Point {
 
 export class VoitureLancee {
   etat: 'levee' | 'vole' | 'renvoyee' = 'levee'
+  /** Elle s'est écrasée : on ne la montre plus. */
+  finie = false
   /** Depuis quand elle en est là, en secondes. */
   age = 0
   /** Où elle est, et de combien elle a tourné sur elle-même, en radians. */
@@ -72,7 +74,7 @@ export class VoitureLancee {
     ou.x = depuis.x + (vers.x - depuis.x) * va
     ou.y = depuis.y + (vers.y - depuis.y) * va + (etat === 'vole' ? CLOCHE * 4 * part * (1 - part) : 0)
     ou.z = depuis.z + (vers.z - depuis.z) * va
-    this.tour += dt * (etat === 'levee' ? 0.4 : etat === 'vole' ? 3.5 : 9)
+    this.tour += dt * (etat === 'levee' ? 1.5 : etat === 'vole' ? 9 : 14)
     return part >= 1
   }
 }

@@ -2,30 +2,30 @@ import * as THREE from 'three'
 import type { Loge } from '../../../affichage/loge'
 import { attributVif, materiau } from '../../../affichage/materiau'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
-import type { Encre } from '../../../simulation/boss/encre'
+import type { Bords, Encre } from '../../../simulation/boss/encre'
 import ENCRE_DE_NAPPE from './nuanceurs/nappe-encre.frag.glsl?raw'
 import TRAIT from './nuanceurs/flaque.glsl?raw'
 import SOMMETS from './nuanceurs/flaque.vert.glsl?raw'
 import LIQUIDE from './nuanceurs/liquide.glsl?raw'
 import COULEURS from './nuanceurs/nappe.frag.glsl?raw'
 
-/** L'encre qui gagne le toit par les bords : la même que ses flaques, avec son bord de coup de pinceau du côté du sec. */
+/** L'encre qui couvre le toit autour du rond resté sec : la même que ses flaques, avec son bord de coup de pinceau du côté du sec. */
 
-/** Les points d'un côté, et ce que le bord ondule, en mètres. Ses poils dépassent d'autant sur le sec. */
-const [PAR_COTE, ONDULE, DEPASSE] = [96, 0.28, 0.12]
-/** En dessous de ça, rien n'a encore paru, en mètres. */
-const RIEN_AVANT = 0.15
+/** Les points du tour, et ce que le bord ondule, en mètres. Ses poils dépassent d'autant sur le sec. */
+const [AU_TOUR, ONDULE, DEPASSE] = [320, 0.28, 0.12]
 /** La largeur de son liseré, depuis le sec, en mètres. */
 const LISERE = 1.6
 
 export class EncreDuToit {
   private readonly forme = new THREE.BufferGeometry()
-  private readonly positions = new Float32Array(PAR_COTE * 4 * 3 * 3)
+  private readonly positions = new Float32Array((AU_TOUR + 4) * 3 * 3)
   private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() } }
   private age = 0
+  /** Ses directions, les quatre coins du toit compris : sans eux, ils resteraient secs. */
+  private angles: number[] = []
 
   constructor(loge: Loge) {
-    const tour = PAR_COTE * 4
+    const tour = AU_TOUR + 4
     // Trois contours, du bord du toit au bord du sec.
     const bords = new Float32Array(tour * 3).map((_, i) => [0, 0.55, 1.08][i % 3]!)
     const triangles: number[] = []
@@ -41,34 +41,27 @@ export class EncreDuToit {
     loge.ajouter({ aplats: materiau(SOMMETS, [LIQUIDE, TRAIT, COULEURS], this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_NAPPE], this.uniformes, options) })(this.forme)
   }
 
-  avancer(encre: Encre | null, { x: [x0, x1], z: [z0, z1], y }: { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly y: number }, dt: number): void {
-    if (!encre || encre.marge < RIEN_AVANT) return void this.forme.setDrawRange(0, 0)
+  avancer(encre: Encre | null, { x: [x0, x1], z: [z0, z1], y }: Bords, dt: number): void {
+    if (!encre) return void this.forme.setDrawRange(0, 0)
     this.age += dt
     const { uTemps, uImage, uMilieu } = this.uniformes
     uTemps.value = this.age
     uImage.value = Math.floor(this.age * 12)
-    uMilieu.value.set((x0 + x1) / 2, y, (z0 + z1) / 2)
-    const sec = encre.sec
-    const coins = (x: readonly [number, number], z: readonly [number, number]) => [[x[0], z[0]], [x[1], z[0]], [x[1], z[1]], [x[0], z[1]]] as const
-    const dehors = coins([x0, x1], [z0, z1])
-    const dedans = coins(sec.x, sec.z)
-    const [mx, mz] = [(x0 + x1) / 2, (z0 + z1) / 2]
-    for (let cote = 0; cote < 4; cote++) {
-      for (let n = 0; n < PAR_COTE; n++) {
-        const part = n / PAR_COTE
-        const entre = (c: readonly (readonly [number, number])[]) => [c[cote]![0] + (c[(cote + 1) % 4]![0] - c[cote]![0]) * part, c[cote]![1] + (c[(cote + 1) % 4]![1] - c[cote]![1]) * part] as const
-        const [ax, az] = entre(dehors)
-        const [bx, bz] = entre(dedans)
-        // Il ondule, et respire lentement.
-        const s = cote * PAR_COTE + n
-        const vague = ONDULE * (Math.sin(s * 0.33 + this.age * 0.9) + 0.6 * Math.sin(s * 0.79 - this.age * 1.3)) * 0.6
-        const vers = Math.hypot(mx - bx, mz - bz) || 1
-        const avance = DEPASSE + vague
-        const [cx, cz] = [bx + ((mx - bx) / vers) * avance, bz + ((mz - bz) / vers) * avance]
-        const large = Math.hypot(ax - cx, az - cz) || 1
-        const milieu = Math.min(1, LISERE / large)
-        this.positions.set([ax, y + 0.02, az, cx + (ax - cx) * milieu, y + 0.021, cz + (az - cz) * milieu, cx, y + 0.022, cz], s * 9)
-      }
+    const { x: mx, z: mz } = encre.centre
+    uMilieu.value.set(mx, y, mz)
+    if (!this.angles.length) {
+      const coins = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => (Math.atan2(x! - mx, z! - mz) + 2 * Math.PI) % (2 * Math.PI))
+      this.angles = [...Array.from({ length: AU_TOUR }, (_, i) => (i / AU_TOUR) * 2 * Math.PI), ...coins].sort((a, b) => a - b)
+    }
+    for (const [s, angle] of this.angles.entries()) {
+      const [dx, dz] = [Math.sin(angle), Math.cos(angle)]
+      // Jusqu'au bord du toit, dans cette direction.
+      const loin = Math.min(dx > 0 ? (x1 - mx) / dx : dx < 0 ? (x0 - mx) / dx : Infinity, dz > 0 ? (z1 - mz) / dz : dz < 0 ? (z0 - mz) / dz : Infinity)
+      // Il ondule, et respire lentement.
+      const vague = ONDULE * (Math.sin(angle * 17 + this.age * 0.9) + 0.6 * Math.sin(angle * 41 - this.age * 1.3)) * 0.6
+      const bord = Math.min(loin, Math.max(0.3, encre.rayon - DEPASSE - vague))
+      const liseré = Math.min(loin, bord + LISERE)
+      this.positions.set([mx + dx * loin, y + 0.02, mz + dz * loin, mx + dx * liseré, y + 0.021, mz + dz * liseré, mx + dx * bord, y + 0.022, mz + dz * bord], s * 9)
     }
     this.forme.getAttribute('position').needsUpdate = true
     this.forme.setDrawRange(0, Infinity)
