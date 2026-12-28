@@ -7,16 +7,16 @@ description: Filmer une scène ou des animations d'Inkbox sur le PC de Théo, av
 
 Les vidéos se filment **sur son PC, avec sa carte graphique** (AMD), jamais en rendu logiciel dans le cloud : il l'a demandé, et c'est là qu'on voit les vraies couleurs, le son et les blocages. Il faut le dossier `Documents\jeu` relié au projet et une session qui tourne sur son PC (Remote Control).
 
+**Les scripts sont prêts, ne pas les réécrire : `outils/tournage/`, et son `LISEZMOI.md` à lire en entier** (installation, image par image, son, mesure de la fluidité, pièges). Une copie peut se trouver sur son PC dans `Documents\jeu\tournage\` : celle du dépôt fait foi. Leurs paquets (`playwright-core`, `mediabunny`) s'installent dans leur dossier et ne vont pas dans ceux du jeu.
+
 ## La méthode
 
-1. Dans une **copie à part du dépôt**, sur la branche à filmer : `npm ci`, puis `npx vite --port 4200` (le mode dev donne `window.inkbox`).
-2. Lancer un Chrome piloté par Playwright **sans les options `swiftshader`** (sinon rendu sur le processeur). Vérifier que la carte est bien utilisée (le nom du rendu WebGL), et que Windows la montre au travail.
-3. **Image par image** : bloquer `requestAnimationFrame`, avancer avec `partie.avancer(1/60, demande)` ou `scene.sauter(t)`, dessiner avec `partie.dessiner()`, lire `#toile` en JPEG, puis assembler avec ffmpeg (absent du système de son PC : utiliser un ffmpeg fourni par un paquet, sans rien installer dans Windows sans demander).
-4. Exporter la belle version (1080p, 60 images par seconde) dans `Documents\jeu\`, et une version allégée (720p, 30 images par seconde) à lui envoyer dans la conversation.
-5. **Regarder la vidéo** et dire ce qui ne va pas, avec les instants, avant qu'il la voie.
-6. Mesurer la fluidité à part, à la taille de son écran (3440 × 1440), premier lancement compris.
-7. Fermer ce qu'on a lancé. Ne pas toucher à ses réglages ni à ses autres programmes. Ne pas filmer pendant que le générateur d'images calcule.
+1. Dans une **copie à part du dépôt**, sur la version à filmer : `npm ci`, puis `npm install` dans `outils/tournage/`. Pas de serveur à lancer, les scripts le font.
+2. `node sonde.mjs` d'abord : « sans fenêtre » doit nommer la carte graphique, pas `SwiftShader`.
+3. `filmer-duel.mjs`, `filmer-balade.mjs` ou `filmer-coups.mjs`. Pour une nouvelle scène, partir du plus proche. Essai rapide de 5 secondes avant le film entier.
+4. **Regarder les planches de `planches/` et la vidéo**, et dire ce qui ne va pas, avec les instants, avant qu'il la voie.
+5. La version 1080p à 60 images par seconde dans `Documents\jeu\` ; `alleger.mjs` pour la version à lui envoyer (20 Mio au plus), puis `verifier.mjs`.
+6. Mesurer la fluidité à part (`fluidite-*.mjs`), à la taille de son écran (3440 × 1440), premier lancement compris. La vidéo image par image ne montre pas les saccades.
+7. Fermer ce qu'on a lancé. Ne pas toucher à ses réglages ni à ses autres programmes. Ne pas filmer ni mesurer pendant que le générateur d'images calcule.
 
-Exemple de mise en scène image par image : `outils/tournage/coups-recus.cjs` (à adapter : retirer `swiftshader`, changer la police de `drawtext`).
-
-Repères mesurés le 28 décembre : environ 230 à 240 images par seconde sur les cinématiques ; une image sort en 12 ms. Sa machine est puissante : cela ne garantit rien pour un PC modeste.
+Aucun ffmpeg n'est nécessaire, et il n'y en a pas sur son système : ne rien installer dans Windows sans demander.

@@ -10,8 +10,8 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`. *
 | --- | --- | --- |
 | `main` | Ville, deux persos, combat, première cinématique (PR 22) | En ligne |
 | `claude/project-thread-caov0p` (PR 23) | Cinématique du duel sur le toit du parking | Faite et filmée. Attend son accord |
-| `claude/project-thread-rv3g4u` | Combat de boss. Contient la PR 23 et les animations de coups reçus | Phase 1 validée. Phase 2 à valider. Phase 3 et fin à faire |
-| `claude/project-thread-hwsl78` (PR 24, dans la branche du boss) | Animations quand on encaisse un coup | « C'est pas mal, on garde pour l'instant ». Le dernier correctif (`cc92abb`, chute au pied d'un mur) n'était pas encore dans la branche du boss le 28 à 19 h 50 UTC : la fusionner dedans. Reste à la jouer à la manette, et la caméra se cache encore si on recule soi-même dos à la cage d'escalier |
+| `claude/project-thread-rv3g4u` | Combat de boss. Contient la PR 23 et les animations de coups reçus | Phase 1 validée. Phase 2 retravaillée et mise en version d'essai, **pas encore validée**. Phase 3 et fin à faire |
+| `claude/project-thread-hwsl78` (PR 24) | Animations quand on encaisse un coup | « C'est pas mal, on garde pour l'instant ». La PR 24 s'affiche « fusionnée » parce que son travail est entré dans la branche du boss, **pas dans `main`**. Le dernier correctif (`cc92abb`, caméra près de la cage d'escalier et relevé qui traversait le sol) n'était pas encore dans la branche du boss le 28 à 20 h UTC : la fusionner dedans. Reste à la jouer à la manette, et la caméra se cache encore si on recule soi-même dos à la cage d'escalier |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Mise de côté, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
@@ -31,7 +31,7 @@ En attente de sa réponse aussi : la mise en ligne de la scène du toit, ses ré
 
 ## Versions d'essai
 
-Théo joue sur des pages privées publiées depuis le compte Claude : elles ne passent pas au nouveau compte. Pour en refaire une : `npm run build` sur la branche à essayer, puis publier tout `dist/` comme page privée (un artifact) et lui donner le lien. Pour le boss, voir « Essayer sans refaire la cinématique » dans sa fiche.
+Théo joue sur des pages privées publiées depuis le compte Claude : elles ne passent pas au nouveau compte. Pour en refaire une : `npm run build` sur la branche à essayer, puis publier tout `dist/` comme page privée (un artifact) et lui donner le lien. Pour le boss, voir « Essayer sans refaire la cinématique » dans sa fiche. Dans la version d'essai de la phase 2, la touche 2 (ou ²), ou les deux sticks enfoncés à la manette, sautent à la phase 2.
 
 ## Son PC
 
@@ -41,4 +41,4 @@ Les vidéos pour lui se filment **avec sa carte graphique**, pas en rendu logici
 
 ## Ce qui a été sauvé du dossier partagé
 
-`outils/essai/` (planches d'images, comparaisons, contrôle de la version construite ; les chemins supposent une copie dans `/tmp/essai`) et `outils/tournage/`.
+`outils/essai/` (planches d'images, comparaisons, contrôle de la version construite ; les chemins supposent une copie dans `/tmp/essai`) et `outils/tournage/` (filmer et mesurer sur son PC, avec son `LISEZMOI.md`).
