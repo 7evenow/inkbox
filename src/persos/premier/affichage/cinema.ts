@@ -24,6 +24,8 @@ const [RAIDEUR, FREIN, RENTRE] = [420, 24, 0.1]
 const [TOUT_LE_BRAS, GRIMPE, RESTE] = [0.7, 4.2, 0.45]
 const [SANS_LE_BRAS, SORTIES] = [0.62, 0.25]
 const LUEUR = { depart: -0.6, vite: 2.6 }
+/** En combien de temps sa lame sort à côté de son tentacule, en secondes. */
+const SORT_LA_LAME = 0.18
 /** L'encre qui tombe de lui quand il apparaît dans sa dernière forme, en secondes. */
 const DECOUVRE = 1.3
 
@@ -48,6 +50,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private voulue = 'normale'
   private montree = 'normale'
   private pousse = 0
+  /** Sa lame, quand elle sort à côté d'un tentacule déjà là : de 0 à 1. */
+  private lameSortie = 1
   private elan = 0
   private lueur = 2
   private sol = 0
@@ -155,6 +159,17 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   avancer({ anim, place, bras, cible, sol, oeil, dt }: Instant, chacun?: readonly [Cible | null, Cible | null]): void {
     this.sol = sol
     OEIL.copy(oeil.position)
+    // De ses deux tentacules à sa dernière forme : le gauche reste, seul le droit cède sa place à la lame.
+    if (this.montree === 'tentacules' && this.voulue === 'mixte') {
+      this.montree = 'mixte'
+      this.lameSortie = 0
+      this.lueur = LUEUR.depart
+      this.tentacules[1]!.effacer()
+      const ici = OU.setFromMatrixPosition(this.corps.os('mainD').matrixWorld)
+      SENS.set(-1, 0.2, 0).applyAxisAngle(HAUT, this.corps.place.rotation.y)
+      this.coulees.gicler(ici, SENS, 0.7, 7, sol)
+    }
+    this.lameSortie = Math.min(1, this.lameSortie + dt / SORT_LA_LAME)
     // L'ancienne forme rentre d'abord, la suivante pousse ensuite.
     if (this.montree === this.voulue && this.montree !== 'normale') this.jaillir(dt)
     else this.pousse = approcher(this.pousse, 0, dt / RENTRE)
@@ -177,7 +192,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
       if (this.montree !== 'lame') this.manches.couvrir('G', this.pousse < 0.9 ? TOUT_LE_BRAS : RESTE, GRIMPE)
     }
     this.lueur += dt * LUEUR.vite
-    this.lame.avancer(this.montree === 'lame' || this.montree === 'mixte' ? this.pousse : 0, this.lueur, dt)
+    this.lame.avancer(this.montree === 'lame' ? this.pousse : this.montree === 'mixte' ? this.pousse * (1 - (1 - this.lameSortie) ** 3) : 0, this.lueur, dt)
     const geste = bras ?? { anim, place }
     // Dans sa dernière forme, seul le bras gauche est un tentacule : l'autre porte la lame.
     const tendus = this.montree === 'tentacules' ? this.tentacules : this.montree === 'mixte' ? this.tentacules.slice(0, 1) : []

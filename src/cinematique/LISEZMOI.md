@@ -15,7 +15,13 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 
 ## La mue
 
-À la fin de la seconde phase du boss, la mue se joue sur le toit (`mue/partition.ts`, gestes `sources-perso/duel/animations_mue.py`). Elle est écrite comme le duel et jouée par le même lecteur (`duel/duel.ts`, à qui on passe la partition). Elle ne touche pas au décor : la casse du duel reste. Il n'y a pas encore de troisième phase : après la scène, le combat s'arrête.
+À la fin de la seconde phase du boss, la mue se joue sur le toit (`mue/partition.ts`). Elle est écrite comme le duel et jouée par le même lecteur (`duel/duel.ts`, à qui on passe la partition). Elle ne touche pas au décor : la casse du duel reste. Il n'y a pas encore de troisième phase : après la scène, le combat s'arrête.
+
+Demandes de Théo (28 décembre) : ses bras et ses tentacules sont ceux qui existent, on peut leur créer des mouvements, et rien ne doit rentrer dans le corps.
+
+- **Ses gestes** : ceux du premier perso (`Tentacules poussent`, `Garde tentacules`, `Lame pousse`, `Garde lame`) et trois à la scène (`Mue vacille`, `Mue plie`, `Mue couve`, dans `sources-perso/duel/animations_mue.py`, tirés des siens).
+- **Ses tentacules** suivent le nom du geste : leur chorégraphie est dans `persos/premier/affichage/formes/gestes.ts`. Un geste sans ligne là garde la garde.
+- **Le cocon** (`formes/cocon.ts`, `nuanceurs/cocon*`) est une seule peau d'encre : elle monte en langues, se ferme en goutte, se fend à chaque battement, puis s'ouvre en pans.
 
 ## Ce qu'il faut savoir
 
