@@ -7,7 +7,7 @@ description: Concevoir et construire un combat de boss dans Inkbox (phases, atta
 
 Théo veut que ce système resserve pour les prochains boss. Le premier : **« Le traître »**, le premier perso, sur le toit du parking, affronté avec le deuxième juste après la cinématique du duel.
 
-Le code est sur `claude/project-thread-rv3g4u` tant qu'il n'est pas fusionné (voir `REPRISE.md`).
+Les phases 1 et 2 sont sur `main`, en ligne. La suite reste à faire (voir `REPRISE.md`).
 
 ## Concevoir avec Théo, avant de coder
 
@@ -78,7 +78,7 @@ Pour une version d'essai seulement, sans le committer : dans `principal.ts`, dé
 ## Le plan du Traître
 
 1. **La lame** (validée : « vraiment génial ») : coups de lame au corps à corps (parables, sauf le grand), croissants qui traversent le toit, lignes de pics, grand dash, cercle de pics.
-2. **Les tentacules** (construite puis durcie, à valider) : fouets, balayages qui font le tour du toit, pics sous les pieds, lancers en rafale, tentacules qui jaillissent du sol en chaîne derrière le joueur, fuite en traînée d'encre, saisie retournée (on esquive le bras tendu, on l'attrape, l'explosion remonte jusqu'à lui), échasses à mi-phase avec des pics qui sortent du sol. Jamais plus de trois grosses attaques de suite.
+2. **Les tentacules** (en ligne, à valider) : fouets, balayages qui font le tour du toit, pics sous les pieds, lancers en rafale, tentacules qui jaillissent du sol en chaîne derrière le joueur, fuite en traînée d'encre, saisie retournée (on esquive le bras tendu, on l'attrape, l'explosion remonte jusqu'à lui), échasses à mi-phase avec des pics qui sortent du sol. Jamais plus de trois grosses attaques de suite.
 3. **Transition** (à faire) : petite cinématique au corps à corps, une explosion la fait glisser en arrière, il se transforme.
 4. **« Plus de retenue »** (à faire) : forme complète (crinière, griffes), lame à un bras et tentacule à l'autre, flaques d'encre annoncées qui rétrécissent le toit (on s'y englue), il plonge dans l'encre et ressurgit dans le dos (des ronds disent où), les attaques d'avant enchaînées plus vite, une lame géante qui balaie le toit.
 5. **La fin** (à faire) : une énorme attaque d'encre, esquivée de justesse ; il disparaît dans son encre en disant qu'il reviendra.
