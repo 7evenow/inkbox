@@ -8,7 +8,8 @@ export const RAYON_DU_PERSO = 0.28
 /** Derrière lui, la bande porte encore sur cette longueur, en mètres. */
 const DERRIERE = 0.6
 
-export type GenreDeDanger = 'vague' | 'pieux' | 'ruee'
+/** `cercle` : tout autour de lui d'un coup, sur un rayon de `long`. Les autres sont des bandes. */
+export type GenreDeDanger = 'vague' | 'pieux' | 'ruee' | 'cercle'
 
 export interface Danger {
   readonly genre: GenreDeDanger
@@ -50,8 +51,12 @@ export const estFigee = ({ age, annonce, fige }: Danger): boolean => age >= anno
 export const estFinie = (danger: Danger): boolean => front(danger) > danger.long
 
 /** À quelle distance du départ est ce point, s'il est dans la bande. Null sinon. `marge` : ce qu'il faut de plus de chaque côté. */
-export function dansLaBande({ x, z, dx, dz, large, long }: Danger, px: number, pz: number, marge = RAYON_DU_PERSO): number | null {
+export function dansLaBande({ genre, x, z, dx, dz, large, long }: Danger, px: number, pz: number, marge = RAYON_DU_PERSO): number | null {
   const [ex, ez] = [px - x, pz - z]
+  if (genre === 'cercle') {
+    const rayon = Math.hypot(ex, ez)
+    return rayon > long + marge ? null : rayon
+  }
   const loin = ex * dx + ez * dz
   const cote = ex * dz - ez * dx
   return loin < -DERRIERE || loin > long + marge || Math.abs(cote) > large / 2 + marge ? null : loin

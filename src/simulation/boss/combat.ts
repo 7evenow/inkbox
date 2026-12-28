@@ -2,7 +2,7 @@ import { borner, hasard } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
 import { Boss, type CoupDeBoss } from './boss'
-import { type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
+import { dansLaBande, type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
 
 /**
  * Un combat de boss : lui, sa vie, ses phases, ses grosses attaques, et le toit d'où l'on ne sort pas.
@@ -16,6 +16,8 @@ export interface PhaseDeBoss {
   /** Elle finit quand il ne lui reste plus que cette part de sa vie. */
   readonly jusqua: number
   script(combat: CombatDeBoss, jeu: Jeu): Script
+  /** Ce qu'il fait quand on l'a assez tapé sans qu'il soit à découvert, à la place de ce qu'il faisait. Puis son combat reprend. */
+  riposte?(combat: CombatDeBoss, jeu: Jeu): Script
 }
 
 export interface DefinitionDeBoss {
@@ -42,6 +44,8 @@ export interface DefinitionDeBoss {
 const GRACE = 0.9
 /** Une fois vaincu, le toit reste fermé ce temps-là, le temps qu'il s'en aille. En secondes. */
 export const DEPART = 3.2
+/** Tant de coups pris en garde, et il riposte. Un coup ordinaire compte pour un. */
+export const RIPOSTE_APRES = 5
 /** Autour du perso, dans le toit : ce qu'il lui faut avant le bord, en mètres. */
 const BORD = 0.3
 
@@ -57,6 +61,9 @@ export class CombatDeBoss {
   readonly tirage = hasard(97)
   private script: Script | null = null
   private grace = 0
+  /** Elle a esquivé parfaitement depuis le début de son attaque : c'est ce qui le mettra à découvert. */
+  parfaite = false
+  private etaitOuvert = false
 
   constructor(readonly definition: DefinitionDeBoss) {
     const { x, y, z, cap } = definition.boss
@@ -73,6 +80,7 @@ export class CombatDeBoss {
     this.script = null
     this.temps = this.grace = 0
     this.depuisLaFin = null
+    this.parfaite = this.etaitOuvert = false
     this.boss.revenir()
   }
 
@@ -86,10 +94,16 @@ export class CombatDeBoss {
     return choix
   }
 
+  /** Elle vient d'esquiver une grosse attaque au dernier moment. */
+  saluer(): void {
+    this.parfaite = true
+  }
+
   /** Annonce une grosse attaque, de lui vers le perso, sur cette longueur. */
   annoncer(jeu: Jeu, nouveau: NouveauDanger, long: number): Danger {
     const { x, y, z } = this.boss
     const danger: Danger = { ecart: 0, ...nouveau, x, y, z, dx: 0, dz: 1, long, age: 0, passee: false }
+    this.parfaite &&= this.dangers.length > 0
     this.pointer(jeu, danger)
     this.dangers.push(danger)
     jeu.signaler({ nom: 'boss annonce', genre: danger.genre, x, y, z })
@@ -136,11 +150,22 @@ export class CombatDeBoss {
     jeu.adversaires.menace.reveiller(jeu)
     this.avancerLesDangers(jeu, dt)
     if (jeu.vie.aTerre !== null) return
+    const phase = phases[this.phase]!
+    // Assez tapé comme ça : il lâche ce qu'il faisait, et riposte. Pas au milieu d'une grosse attaque.
+    if (phase.riposte && boss.encaisse >= RIPOSTE_APRES && !boss.ouvert && boss.debout && boss.desarconne <= 0 && this.dangers.length === 0) {
+      boss.encaisse = 0
+      jeu.adversaires.menace.renoncer()
+      this.script = phase.riposte(this, jeu)
+      this.script.next()
+    }
     if (this.script === null) {
-      this.script = phases[this.phase]!.script(this, jeu)
+      this.script = phase.script(this, jeu)
       this.script.next()
     }
     this.script.next(dt)
+    if (boss.ouvert && !this.etaitOuvert) jeu.signaler({ nom: 'boss ouvert', x: boss.x, y: boss.y + 1.3, z: boss.z })
+    if (boss.ouvert) boss.encaisse = 0
+    this.etaitOuvert = boss.ouvert
   }
 
   private finirLaPhase(jeu: Jeu): void {
@@ -175,10 +200,9 @@ export class CombatDeBoss {
       const avant = front(danger)
       danger.age += dt
       if (danger.passee || front(danger) < 0) continue
-      const loin = (corps.x - danger.x) * danger.dx + (corps.z - danger.z) * danger.dz
+      const loin = dansLaBande(danger, corps.x, corps.z)
       // Elle arrive sur lui à ce pas.
-      if (front(danger) < loin || avant > loin + 0.01) continue
-      if (tempsAvant({ ...danger, age: danger.annonce }, corps.x, corps.z) === Infinity || corps.y > danger.y + danger.haut) continue
+      if (loin === null || front(danger) < loin || avant > loin + 0.01 || corps.y > danger.y + danger.haut) continue
       danger.passee = true
       if (this.grace > 0 || jeu.pouvoirs.eviteLesGrosses(jeu)) continue
       this.frapperLePerso(jeu, danger)

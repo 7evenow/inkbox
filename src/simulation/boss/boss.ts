@@ -25,6 +25,8 @@ export const [A_DECOUVERT, EN_GARDE] = [1.5, 0.5]
 const AU_PLUS = 3
 /** Un contre lui coûte autant. */
 const UN_CONTRE = 3
+/** Sans un coup pendant ce temps, il ne compte plus les précédents, en secondes. */
+const OUBLIE = 3.5
 /** Il recule à peine sous un coup, et son corps le montre ce temps-là. En m/s et en secondes. */
 const [RECULE, SURSAUTE] = [0.7, 0.26]
 
@@ -51,6 +53,11 @@ export class Boss extends Mannequin {
   touche: { combien: number; ouvert: boolean } | null = null
   /** Entre deux phases, ou vaincu : plus rien ne l'atteint. */
   hors = false
+  /** Fondu dans son encre, le temps d'aller ailleurs : on ne le voit pas, et rien ne l'atteint. */
+  fondu = false
+  /** Ce qu'il a pris en garde depuis sa dernière riposte, et le temps depuis le dernier coup. */
+  encaisse = 0
+  private depuisTouche = 0
   /** Le coup qu'il donne. */
   private coupEnCours: CoupDeBoss = { prepare: 0, degats: 0 }
   private versX = 0
@@ -71,11 +78,11 @@ export class Boss extends Mannequin {
 
   /** Il est là, et on peut le frapper. */
   override get debout(): boolean {
-    return !this.hors
+    return !this.hors && !this.fondu
   }
 
   override get surSesPieds(): boolean {
-    return !this.hors
+    return this.debout
   }
 
   override get sansDefense(): boolean {
@@ -129,8 +136,10 @@ export class Boss extends Mannequin {
   }
 
   override recevoir(coup: Effet, dx: number, dz: number, arret: number): void {
-    if (this.hors) return
+    if (!this.debout) return
     const brut = Math.min(AU_PLUS, cout(coup))
+    if (!this.ouvert) this.encaisse += brut
+    this.depuisTouche = 0
     this.blesser(brut * (this.ouvert ? A_DECOUVERT : EN_GARDE))
     this.arret = Math.min(arret, 0.05)
     if (!this.ouvert && this.etat === 'attaque') return
@@ -174,8 +183,8 @@ export class Boss extends Mannequin {
     // Appelé une première fois avant que ses champs n'existent.
     if (this.pvDebut === undefined) return
     this.pv = this.pvDebut
-    this.ouvert = this.hors = false
-    this.desarconne = this.sursaut = 0
+    this.ouvert = this.hors = this.fondu = false
+    this.desarconne = this.sursaut = this.encaisse = 0
     this.touche = null
     this.humeur = 'traine'
     this.montrer('Repos', 0)
@@ -194,6 +203,8 @@ export class Boss extends Mannequin {
     this.depuisPare += dt
     this.sursaut -= dt
     this.desarconne -= dt
+    // Laissé tranquille, il oublie.
+    if ((this.depuisTouche += dt) > OUBLIE) this.encaisse = 0
     if (this.etat === 'attaque') this.porterSonCoup(perso, dt)
     this.glisser(terrain, dt)
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)

@@ -29,7 +29,7 @@ function sansFaute(robot: Robot): void {
   const { menace } = jeu.adversaires
   regarder(robot)
   jeu.diriger(0, 0)
-  const grosse = combat(robot).menaceSur(corps.x, corps.z, 0.05)
+  const grosse = combat(robot).menaceSur(corps.x, corps.z)
   if (grosse && grosse.temps < 0.3) return jeu.presser('glisse') as unknown as void
   if (menace.attaquant === boss && menace.reste < 0.16 && menace.reste > 0) return jeu.presser('glisse') as unknown as void
   if (!boss.ouvert || grosse) return
@@ -124,6 +124,27 @@ describe('un combat de boss', () => {
     expect(robot.corps.x).toBeCloseTo(TRAITRE.heros.x)
   })
 
+  it('collé à lui à le marteler, il riposte par un cercle de pics, sans s’être mis à découvert', () => {
+    const robot = defier()
+    const { boss } = combat(robot)
+    const marteler = () => {
+      const { jeu, corps } = robot
+      jeu.vie.revenir()
+      regarder(robot)
+      const [x, z] = [boss.x - corps.x, boss.z - corps.z]
+      jeu.diriger(Math.hypot(x, z) > 1.5 ? x : 0, Math.hypot(x, z) > 1.5 ? z : 0)
+      jeu.presser('poings')
+    }
+    const vus = jouer(robot, 30, marteler, () => combat(robot).dangers.some(({ genre }) => genre === 'cercle'))
+    expect(combat(robot).dangers.map(({ genre }) => genre)).toContain('cercle')
+    // En garde, ses coups ne coûtent que la moitié : il n'a presque rien perdu.
+    expect(boss.pvMax - boss.pv).toBeLessThan(8)
+    expect(nombre(vus, 'boss ouvert')).toBe(0)
+    // Elle reste à marteler : le cercle la touche.
+    const suite = jouer(robot, 1.5, marteler)
+    expect(suite.some((vu) => vu.nom === 'attaque' && (vu as unknown as { touche: boolean }).touche)).toBe(true)
+  })
+
   it('bien jouée, on ne prend aucun coup, et sa vie descend jusqu’à la phase suivante, puis il s’en va', () => {
     const robot = defier()
     const touches: string[] = []
@@ -141,7 +162,8 @@ describe('un combat de boss', () => {
       if (vu.nom === 'grande esquive') grandes++
     }
     expect(touches).toEqual([])
-    expect([...attaques].sort()).toEqual(['pieux', 'ruee', 'vague'])
+    expect(attaques.size).toBeGreaterThanOrEqual(3)
+    expect(nombre(vus, 'boss ouvert')).toBeGreaterThan(3)
     expect(grandes).toBeGreaterThan(3)
     expect(nombre(vus, 'menace')).toBeGreaterThan(0)
     expect(nombre(vus, 'boss phase')).toBe(1)

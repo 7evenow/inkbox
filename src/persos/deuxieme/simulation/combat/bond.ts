@@ -71,7 +71,7 @@ function leBoss(jeu: Jeu): Mannequin | null {
   const lui = jeu.boss!.boss
   const [ex, ey, ez] = [lui.x - corps.x, lui.y - corps.y, lui.z - corps.z]
   const loin = Math.hypot(ex, ez)
-  if (lui.hors || loin < TROP_PRES || loin > PORTEE_DEVANT_UN_BOSS || ey > LA_HAUT || !libre(jeu, lui)) return null
+  if (!lui.debout || loin < TROP_PRES || loin > PORTEE_DEVANT_UN_BOSS || ey > LA_HAUT || !libre(jeu, lui)) return null
   const regard = ordres.regard ?? corps.cap
   const angle = Math.abs(angleCourt(Math.atan2(ex, ez) - regard))
   if (angle > VERS_LUI) return null

@@ -6,6 +6,8 @@ import { attributVif, materiau } from '../materiau'
 import COULEURS from './nuanceurs/bande.frag.glsl?raw'
 import SOMMETS from './nuanceurs/bande.vert.glsl?raw'
 
+/** Le rayon de l'anneau d'un boss à découvert, en mètres. */
+const RAYON_DE_L_ANNEAU = 1.7
 /** Autant de bandes à la fois, au plus. */
 const BANDES = 10
 /** Elle paraît en ce temps, et s'efface en celui-ci une fois passée, en secondes. */
@@ -21,6 +23,8 @@ class Bande {
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array(12)
   private readonly uniformes = {
+    /** 0 : une bande ; 1 : un disque ; 2 : l'anneau d'un boss à découvert. */
+    uForme: { value: 0 },
     uTemps: { value: 0 },
     /** Sa longueur et sa largeur, en mètres. */
     uTaille: { value: new THREE.Vector2(1, 1) },
@@ -46,27 +50,46 @@ class Bande {
 
   /** `vivant` : son attaque est toujours en route. */
   avancer(vivant: boolean, dt: number): void {
-    const { uTemps, uTaille, uLa, uPrete, uFront } = this.uniformes
+    const { uForme, uTemps, uTaille, uLa, uPrete, uFront } = this.uniformes
     const { danger } = this
     if (!danger) return
     uLa.value = approcher(uLa.value, vivant ? 1 : 0, dt / (vivant ? PARAIT : S_EFFACE))
     if (!vivant && uLa.value === 0) return this.effacer()
     uTemps.value += dt
     if (vivant) {
-      const { x, y, z, dx, dz, large, long } = danger
-      const [cx, cz] = [(dz * large) / 2, (-dx * large) / 2]
-      this.positions.set([
-        x - cx, y + AU_RAS, z - cz,
-        x + dx * long - cx, y + AU_RAS, z + dz * long - cz,
-        x + dx * long + cx, y + AU_RAS, z + dz * long + cz,
-        x + cx, y + AU_RAS, z + cz,
-      ])
-      this.forme.getAttribute('position').needsUpdate = true
-      uTaille.value.set(long, large)
+      const { genre, x, y, z, dx, dz, large, long } = danger
+      const rond = genre === 'cercle'
+      if (rond) this.poser(x - long, y, z, 1, 0, long * 2, long * 2)
+      else this.poser(x, y, z, dx, dz, large, long)
+      uForme.value = rond ? 1 : 0
+      uTaille.value.set(rond ? long * 2 : long, large)
       uPrete.value = borner(danger.age / danger.annonce, 0, 1)
       uFront.value = front(danger)
     }
     this.forme.setDrawRange(0, 6)
+  }
+
+  /** L'anneau d'un boss à découvert, autour de ce point. `la` : de 0 à 1. */
+  entourer({ x, y, z }: Readonly<Record<'x' | 'y' | 'z', number>>, rayon: number, la: boolean, dt: number): void {
+    const { uForme, uTemps, uTaille, uLa } = this.uniformes
+    uLa.value = approcher(uLa.value, la ? 1 : 0, dt / (la ? PARAIT : S_EFFACE))
+    if (uLa.value === 0) return void this.forme.setDrawRange(0, 0)
+    uTemps.value += dt
+    uForme.value = 2
+    uTaille.value.set(rayon * 2, rayon * 2)
+    this.poser(x - rayon, y, z, 1, 0, rayon * 2, rayon * 2)
+    this.forme.setDrawRange(0, 6)
+  }
+
+  private poser(x: number, y: number, z: number, dx: number, dz: number, large: number, long: number): void {
+    const [cx, cz] = [(dz * large) / 2, (-dx * large) / 2]
+    this.positions.set([
+      x - cx, y + AU_RAS, z - cz,
+      x + dx * long - cx, y + AU_RAS, z + dz * long - cz,
+      x + dx * long + cx, y + AU_RAS, z + dz * long + cz,
+      x + cx, y + AU_RAS, z + cz,
+    ])
+    this.forme.getAttribute('position').needsUpdate = true
   }
 
   prendre(danger: Danger): void {
@@ -84,12 +107,18 @@ class Bande {
 /** Ce qui est dessiné au sol, c'est ce qui touche : une bande par grosse attaque, qui clignote doucement et se remplit. */
 export class Indicateurs {
   private readonly bandes: readonly Bande[]
+  private readonly anneau: Bande
+  private readonly ou = { x: 0, y: 0, z: 0 }
 
   constructor(loge: Loge) {
     this.bandes = Array.from({ length: BANDES }, () => new Bande(loge))
+    this.anneau = new Bande(loge)
   }
 
-  avancer(dangers: readonly Danger[], dt: number): void {
+  /** `ouvert` : où il se tient, à découvert. Null : il ne l'est pas. */
+  avancer(dangers: readonly Danger[], ouvert: Readonly<Record<'x' | 'y' | 'z', number>> | null, dt: number): void {
+    if (ouvert) Object.assign(this.ou, { x: ouvert.x, y: ouvert.y, z: ouvert.z })
+    this.anneau.entourer(this.ou, RAYON_DE_L_ANNEAU, ouvert !== null, dt)
     for (const danger of dangers) {
       if (this.bandes.some((bande) => bande.danger === danger)) continue
       this.bandes.find((bande) => bande.danger === null)?.prendre(danger)
@@ -99,5 +128,6 @@ export class Indicateurs {
 
   effacer(): void {
     for (const bande of this.bandes) bande.effacer()
+    this.anneau.effacer()
   }
 }

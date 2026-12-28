@@ -15,6 +15,12 @@ import { CAMIONNETTE, GAREES, TOIT } from '../../../ville/grand-quartier/toit-du
 const [PRES, LOIN] = [4.6, 10]
 /** Entre deux attaques, il souffle entre ces deux temps, en secondes. */
 const SOUFFLE = [0.55, 1.1] as const
+/** À découvert, il le reste ce temps-là, en secondes : de quoi le rejoindre et le punir. */
+const [OUVERT_DE_LOIN, OUVERT_DE_PRES] = [2.6, 2.3]
+/** Son cercle de pics : son rayon, en mètres. */
+const CERCLE = 5.2
+/** Fondu dans son encre, il reparaît au bout de ce temps-là, en secondes. */
+const AILLEURS = 0.55
 /** La direction d'une grosse attaque se fige ce temps-là après son annonce, en secondes : la ligne au sol ne ment pas. */
 const FIGE_APRES = 0.3
 /** Sa course, sa marche, et son pas de côté quand il lui tourne autour, en m/s. */
@@ -31,12 +37,12 @@ const ENCHAINEMENT = [
   { geste: 'Lame fendoir', touche: 0.5, prepare: 0.82, degats: 16, imparable: true },
 ] as const
 
-type Attaque = 'entaille' | 'vague' | 'pieux' | 'ruee'
+type Attaque = 'entaille' | 'vague' | 'pieux' | 'ruee' | 'cercle'
 /** Ce qu'il préfère faire, de près, de plus loin, et de très loin. */
 const ENVIES: readonly Readonly<Record<Attaque, number>>[] = [
-  { entaille: 4, vague: 0.6, pieux: 1, ruee: 0.6 },
-  { entaille: 1.4, vague: 1.6, pieux: 2, ruee: 1.6 },
-  { entaille: 0, vague: 2, pieux: 1.2, ruee: 2 },
+  { entaille: 4, vague: 0.4, pieux: 0.8, ruee: 0.6, cercle: 1.6 },
+  { entaille: 1.4, vague: 1.6, pieux: 2, ruee: 1.6, cercle: 0 },
+  { entaille: 0, vague: 2, pieux: 1.2, ruee: 2, cercle: 0 },
 ]
 
 /** Il attend son moment : il revient vers lui, ou lui tourne autour, la lame basse. */
@@ -114,17 +120,20 @@ function* entaille(combat: CombatDeBoss, jeu: Jeu): Script {
     }
   }
   boss.vx = boss.vz = 0
-  yield* aDecouvert(combat, 'Lame fendoir', 0.9, 0.95)
+  // Contré ou trompé, il titube : c'est là qu'il est à découvert. Sinon il se reprend.
+  yield* tituber(combat)
+  yield* tenir(combat, 'Lame fendoir', 0.45, 0.95, 1)
 }
 
-/** De loin : sa lame se gorge d'encre, puis lance un croissant qui traverse tout le toit. Parfois un second juste derrière. */
+/** Sa lame se gorge d'encre, puis lance un croissant qui traverse tout le toit. Deux à la suite, parfois trois. */
 function* vague(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
-  const combien = boss.pv < boss.pvMax * 0.85 && combat.tirage() < 0.6 ? 2 : 1
+  const combien = boss.pv < boss.pvMax * 0.85 && combat.tirage() < 0.5 ? 3 : 2
   boss.vx = boss.vz = 0
   for (let n = 0; n < combien; n++) {
-    const annonce = n === 0 ? 1.15 : 0.75
-    const danger = combat.annoncer(jeu, { genre: 'vague', large: 2, haut: 1.9, degats: 16, force: 1.3, annonce, fige: annonce - FIGE_APRES, vite: 24 }, 60)
+    // Les suivants laissent juste le temps d'une autre esquive.
+    const annonce = n === 0 ? 1.15 : 0.9
+    const danger = combat.annoncer(jeu, { genre: 'vague', large: 3, haut: 2.4, degats: 14, force: 1.3, annonce, fige: annonce - FIGE_APRES, vite: 24 }, 60)
     const suivre = () => {
       boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 12, 1 / 60)
       danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
@@ -134,31 +143,34 @@ function* vague(combat: CombatDeBoss, jeu: Jeu): Script {
     yield* tenir(combat, 'Charge croissant', annonce - 0.18, 0, 1, suivre)
     yield* tenir(combat, 'Lame croissant', 0.32, 0, 0.36, suivre)
   }
-  yield* aDecouvert(combat, 'Lame croissant', 1, 0.36)
+  yield* suite(combat, 'Lame croissant', 0.36)
 }
 
-/** Sa lame plantée dans le sol : trois rangées de pieux d'encre courent en éventail jusqu'au bord. */
+/** Sa lame plantée dans le sol : trois rangées de pieux d'encre en éventail, puis deux autres entre les premières. */
 function* pieux(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const dangers = [-0.38, 0, 0.38].map((ecart) => combat.annoncer(jeu, { genre: 'pieux', large: 1.3, haut: 2.3, degats: 18, force: 1.2, annonce: 1.25, fige: 1.25 - FIGE_APRES, vite: 21, ecart }, 60))
-  const suivre = (dt: number) => {
-    // Ses yeux suivent la rangée du milieu : figée, il ne se retourne plus.
-    const milieu = dangers[1]!
-    boss.viser({ x: boss.x + milieu.dx, z: boss.z + milieu.dz }, 8, dt)
-    for (const danger of dangers) danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
+  for (const [n, ecarts] of [[-0.42, 0, 0.42], [-0.21, 0.21]].entries()) {
+    const annonce = n === 0 ? 1.25 : 1
+    const dangers = ecarts.map((ecart) => combat.annoncer(jeu, { genre: 'pieux', large: 1.8, haut: 2.8, degats: 16, force: 1.2, annonce, fige: annonce - FIGE_APRES, vite: 21, ecart }, 60))
+    // Ses yeux suivent sa visée : figée, il ne se retourne plus.
+    const [a, b] = [dangers[0]!, dangers.at(-1)!]
+    const suivre = (dt: number) => {
+      boss.viser({ x: boss.x + a.dx + b.dx, z: boss.z + a.dz + b.dz }, 8, dt)
+      for (const danger of dangers) danger.long = combat.jusquAuBord(danger.x, danger.z, danger.dx, danger.dz)
+    }
+    suivre(1 / 60)
+    yield* tenir(combat, 'Charge geyser', annonce - 0.2, 0, 1, suivre)
+    yield* tenir(combat, 'Lame geyser', 0.35, 0, 0.42, suivre)
   }
-  suivre(1 / 60)
-  yield* tenir(combat, 'Charge geyser', 1.05, 0, 1, suivre)
-  yield* tenir(combat, 'Lame geyser', 0.4, 0, 0.42, suivre)
-  yield* aDecouvert(combat, 'Lame geyser', 1.6, 0.42)
+  yield* suite(combat, 'Lame geyser', 0.42)
 }
 
 /** Ramassé, puis il traverse le toit d'un trait, et tranche tout sur son passage. */
 function* ruee(combat: CombatDeBoss, jeu: Jeu): Script {
   const { boss } = combat
   boss.vx = boss.vz = 0
-  const danger = combat.annoncer(jeu, { genre: 'ruee', large: 2.2, haut: 2, degats: 22, force: 1.7, annonce: 1.05, fige: 1.05 - FIGE_APRES, vite: 32 }, 1)
+  const danger = combat.annoncer(jeu, { genre: 'ruee', large: 3, haut: 2.4, degats: 20, force: 1.7, annonce: 1.05, fige: 1.05 - FIGE_APRES, vite: 32 }, 1)
   const suivre = (dt: number) => {
     boss.viser({ x: boss.x + danger.dx, z: boss.z + danger.dz }, 14, dt)
     // Jusqu'au premier obstacle, et pas plus loin que le bord.
@@ -179,10 +191,52 @@ function* ruee(combat: CombatDeBoss, jeu: Jeu): Script {
   }
   boss.vx = dx * 5
   boss.vz = dz * 5
-  yield* aDecouvert(combat, 'Lame ruee', 1.25, 0.55)
+  yield* suite(combat, 'Lame ruee', 0.55)
 }
 
-const ATTAQUES: Readonly<Record<Attaque, (combat: CombatDeBoss, jeu: Jeu) => Script>> = { entaille, vague, pieux, ruee }
+/** Sa riposte : il ramasse son encre, puis des pics jaillissent tout autour de lui. Il faut en sortir. */
+function* cercle(combat: CombatDeBoss, jeu: Jeu): Script {
+  const { boss } = combat
+  boss.vx = boss.vz = 0
+  const danger = combat.annoncer(jeu, { genre: 'cercle', large: 0, haut: 2.6, degats: 14, force: 2, annonce: 0.85, fige: 0.85, vite: 45 }, CERCLE)
+  yield* tenir(combat, 'Charge geyser', danger.annonce - 0.18, 0, 1, (dt) => boss.viser(jeu.corps, 6, dt))
+  yield* tenir(combat, 'Lame geyser', 0.4, 0, 0.42)
+  if (combat.parfaite) yield* punissable(combat, jeu, 'Lame geyser', 0.42, OUVERT_DE_PRES)
+  else yield* repli(combat, jeu)
+}
+
+/** Après une grosse attaque : esquivée au dernier moment, il est à découvert. Sinon il se reprend vite. */
+function* suite(combat: CombatDeBoss, geste: string, place: number): Script {
+  // Ce qu'il a lancé court encore : on attend de savoir si elle l'a évité.
+  for (let t = 0; t < 0.5; t += yield) combat.boss.montrer(geste, place)
+  if (combat.parfaite) yield* punissable(combat, null, geste, place, OUVERT_DE_LOIN)
+  else yield* tenir(combat, geste, 0.35, place, 1)
+}
+
+/** À découvert. S'il y a pris des coups, il se fond dans son encre ensuite, et repart à l'autre bout du toit. */
+function* punissable(combat: CombatDeBoss, jeu: Jeu | null, geste: string, place: number, duree: number): Script {
+  const avant = combat.boss.pv
+  yield* aDecouvert(combat, geste, duree, place)
+  combat.parfaite = false
+  if (jeu && combat.boss.pv < avant) yield* repli(combat, jeu)
+}
+
+/** Il se fond dans son encre, et reparaît au plus loin d'elle. */
+function* repli(combat: CombatDeBoss, jeu: Jeu): Script {
+  const { boss } = combat
+  boss.vx = boss.vz = 0
+  boss.ouvert = false
+  boss.fondu = true
+  for (let t = 0; t < AILLEURS; t += yield) boss.montrer('Garde lame', 0)
+  const { corps } = jeu
+  const loin = (p: { x: number; z: number }) => Math.hypot(p.x - corps.x, p.z - corps.z)
+  const { x, z } = [...REPLIS].sort((a, b) => loin(b) - loin(a))[0]!
+  Object.assign(boss, { x, z, cap: Math.atan2(corps.x - x, corps.z - z), encaisse: 0 })
+  boss.fondu = false
+  yield* tenir(combat, 'Garde lame', 0.35, 0, 1, (dt) => boss.viser(jeu.corps, 8, dt))
+}
+
+const ATTAQUES: Readonly<Record<Attaque, (combat: CombatDeBoss, jeu: Jeu) => Script>> = { entaille, vague, pieux, ruee, cercle }
 
 /** Selon la distance, mais jamais deux fois la même de suite. */
 function choisir(combat: CombatDeBoss, jeu: Jeu, derniere: Attaque | null): Attaque {
@@ -193,13 +247,14 @@ function choisir(combat: CombatDeBoss, jeu: Jeu, derniere: Attaque | null): Atta
 }
 
 /** La première phase : la lame. */
-function* lame(combat: CombatDeBoss, jeu: Jeu): Script {
+function* lame(combat: CombatDeBoss, jeu: Jeu, riposte = false): Script {
   const { boss } = combat
   // Il la toise d'abord : elle a le temps de se mettre en place.
-  yield* tenir(combat, 'Garde lame', 1.4, 0, 1, (dt) => boss.viser(jeu.corps, 6, dt))
-  // La première est toujours la même : on la voit venir de loin, et on apprend à lire le sol.
-  let attaque: Attaque = 'vague'
+  if (!riposte) yield* tenir(combat, 'Garde lame', 1.4, 0, 1, (dt) => boss.viser(jeu.corps, 6, dt))
+  // La première est toujours la même : on la voit venir de loin, et on apprend à lire le sol. Tapé, il riposte d'abord.
+  let attaque: Attaque = riposte ? 'cercle' : 'vague'
   for (;;) {
+    combat.parfaite = false
     yield* ATTAQUES[attaque](combat, jeu)
     boss.ouvert = false
     yield* tituber(combat)
@@ -208,6 +263,9 @@ function* lame(combat: CombatDeBoss, jeu: Jeu): Script {
     attaque = choisir(combat, jeu, attaque)
   }
 }
+
+/** Là où il reparaît après s'être fondu : des coins dégagés du toit. */
+const REPLIS = [[-9, -7], [-9, 8], [6, -7], [6, 8], [-2, 11], [-2, -9]].map(([a, b]) => ({ x: TOIT.x + a!, z: TOIT.z + b! }))
 
 /** Le milieu du toit de chaque voiture garée là-haut. */
 const PERCHOIRS = [CAMIONNETTE, ...GAREES].map(({ modele, a, b, cap }) => {
@@ -223,5 +281,5 @@ export const TRAITRE: DefinitionDeBoss = {
   heros: { x: TOIT.x + 3, y: TOIT.y, z: TOIT.z, cap: -90 },
   boss: { x: TOIT.x - 5, y: TOIT.y, z: TOIT.z, cap: 90 },
   seuils: [2 / 3, 1 / 3],
-  phases: [{ jusqua: 2 / 3, script: lame }],
+  phases: [{ jusqua: 2 / 3, script: lame, riposte: (combat, jeu) => lame(combat, jeu, true) }],
 }

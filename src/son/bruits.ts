@@ -123,6 +123,11 @@ export class Bruits {
         atelier.note({ de: evenement.ouvert ? 220 : 120, vers: 60, duree: 0.1, force: evenement.ouvert ? 0.3 : 0.14 })
         if (evenement.ouvert) atelier.souffle({ de: 2600, vers: 700, duree: 0.1, force: 0.45, finesse: 0.8 })
         break
+      case 'boss ouvert':
+        // Une cloche claire : c'est le moment.
+        atelier.note({ de: 880, vers: 880, duree: 0.28, force: 0.16, onde: 'triangle' })
+        atelier.note({ de: 1320, vers: 1320, duree: 0.34, force: 0.14, onde: 'triangle', retard: 0.09 })
+        break
       case 'boss phase':
         atelier.note({ de: 180, vers: 30, duree: 0.9, force: 0.55 })
         atelier.souffle({ de: 3200, vers: 160, duree: 0.8, force: 0.8, finesse: 0.6 })

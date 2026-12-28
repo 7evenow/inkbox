@@ -63,6 +63,7 @@ export const grandeEsquive: Mouvement = {
     pouvoirs.depuisLaVrille = 0
     jeu.glisseDemandee = jeu.verrou = 0
     if (parfaite) {
+      jeu.boss!.saluer()
       vie.gagner(BIEN_JOUE)
       combat.jauge.gagner(jeu, 'parfaite')
     }
@@ -120,8 +121,9 @@ function choisir(jeu: Jeu, danger: Danger): Pick<GrandeEsquive, 'aDroite' | 'dx'
   const { corps, ordres, terrain } = jeu
   const combat = jeu.boss!
   const { x: [x0, x1], z: [z0, z1] } = combat.definition.arene
-  // La gauche de l'attaque.
-  const [gx, gz] = [danger.dz, -danger.dx]
+  // La gauche de l'attaque. D'un cercle, on sort en s'éloignant de son milieu.
+  const rayon = Math.hypot(corps.x - danger.x, corps.z - danger.z) || 1
+  const [gx, gz] = danger.genre === 'cercle' ? [(corps.x - danger.x) / rayon, (corps.z - danger.z) / rayon] : [danger.dz, -danger.dx]
   const pousse = ordres.force > 0.3 ? ordres.x * gx + ordres.z * gz : 0
   const voulu = Math.abs(pousse) > IL_CHOISIT ? Math.sign(pousse) : Math.sign((corps.x - danger.x) * gx + (corps.z - danger.z) * gz) || 1
   const libre = (cote: number, loin: number): boolean => {

@@ -54,7 +54,8 @@ export type Evenement =
   | { nom: 'libéré'; x: number; z: number; combien: number; total: number }
   /** Un boss : le combat commence, il annonce une grosse attaque de là, il perd de la vie, sa phase finit, ou le combat s'arrête. */
   | { nom: 'boss commence' }
-  | { nom: 'boss annonce'; genre: 'vague' | 'pieux' | 'ruee'; x: number; y: number; z: number }
+  | { nom: 'boss annonce'; genre: 'vague' | 'pieux' | 'ruee' | 'cercle'; x: number; y: number; z: number }
+  | { nom: 'boss ouvert'; x: number; y: number; z: number }
   | { nom: 'boss touché'; x: number; y: number; z: number; combien: number; ouvert: boolean }
   | { nom: 'boss phase'; phase: number; derniere: boolean; x: number; y: number; z: number }
   | { nom: 'boss parti' }
@@ -93,6 +94,7 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   'boss commence': true,
   'boss annonce': true,
   'boss touché': true,
+  'boss ouvert': true,
   'boss phase': true,
   'boss parti': true,
 }

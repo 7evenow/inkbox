@@ -286,7 +286,8 @@ export class Partie {
     }
     const lui = this.vue.mannequins[adversaires.mannequins.indexOf(combat.boss)]
     if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu)
-    this.indicateurs.avancer(combat.dangers, dtJeu)
+    const { boss } = combat
+    this.indicateurs.avancer(combat.dangers, boss.ouvert && boss.debout ? boss : null, dtJeu)
   }
 
   /** Fait vivre une image de la scène. Faux quand le jeu reprend. */
