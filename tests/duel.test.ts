@@ -1,8 +1,14 @@
 // @vitest-environment happy-dom
+import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { ARENE, CHEMINS, FIN, JEUX, PLANS, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
+import type { Loge } from '../src/affichage/loge'
+import { ARENE, CHEMINS, FIN, JEUX, PLANS, type Place, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
 import { SANS_ENCRE } from '../src/persos/premier/affichage/corps'
+import { Fibres } from '../src/persos/premier/affichage/formes/fibres'
+import { Pieux } from '../src/persos/premier/affichage/formes/pieux'
+import { MODELES } from '../src/simulation/rue/modeles'
 import { arrondir } from '../src/son/atelier'
+import { CAMIONNETTE } from '../src/ville/grand-quartier/toit-du-parking'
 import { ouvrir, type Page, SCENES } from './page'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
@@ -33,6 +39,28 @@ describe('le son de ses impacts', () => {
       expect(arrondir(force)).toBeLessThan(1)
       expect(arrondir(-force)).toBe(-arrondir(force))
     }
+  })
+})
+
+describe('ses pics sur le toit', () => {
+  it('ne traversent pas la camionnette', () => {
+    const points: THREE.Vector3[] = []
+    const espion = vi.spyOn(Fibres.prototype, 'poser').mockImplementation((_, chemin) => void points.push(...chemin.map((point) => point.clone())))
+    vi.spyOn(Fibres.prototype, 'montrer').mockImplementation(() => {})
+    const pieux = new Pieux({ ajouter: () => () => {} } as unknown as Loge)
+    const { long, large, toit } = MODELES[CAMIONNETTE.modele]
+    for (const { nom, genre, ou, vers, force } of SIGNAUX) {
+      if (nom !== 'pieux') continue
+      const [a, h, b] = ou as Place
+      const centre = new THREE.Vector3(a, h, b)
+      if (genre === 'couronne') pieux.enCouronne(centre, new THREE.Vector3(-4.9, 1.1, 3.4), vers && { vers: new THREE.Vector3(...vers), a: force! })
+      else pieux.enBouquet(centre)
+      for (let t = 0; t < 0.6; t += 1 / 60) pieux.avancer(1 / 60)
+    }
+    expect(espion).toHaveBeenCalled()
+    const dedans = points.filter(({ x, y, z }) => Math.abs(x - CAMIONNETTE.a) < large / 2 && y > 0 && y < toit && Math.abs(z - CAMIONNETTE.b) < long / 2)
+    expect(dedans).toEqual([])
+    vi.restoreAllMocks()
   })
 })
 

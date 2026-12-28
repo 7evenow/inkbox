@@ -340,7 +340,8 @@ export const SIGNAUX: readonly Signal[] = [
   lui(46.85, 'gicle', { ou: { qui: 'lui', plus: [0, 1.1, 0] }, vers: [0, 1, 0], force: 2.4 }),
   lui(46.85, 'gouttes', { ou: { qui: 'lui', plus: [0, 1.2, 0] }, vers: [0, 1, 0], force: 1.2, nombre: 50 }),
   lui(46.9, 'mare', { ou: [-8.9, 0, 0], force: 2.6, nombre: 90 }),
-  lui(47, 'pieux', { genre: 'couronne', ou: [-8.9, 0, 0] }),
+  // La camionnette est à 1,15 m de lui, à l'ouest.
+  lui(47, 'pieux', { genre: 'couronne', ou: [-8.9, 0, 0], vers: [-1, 0, 0], force: 1.15 }),
   lui(47, 'bruit', { son: { nom: 'sol fendu' } }),
   lui(47.55, 'forme', { genre: 'lame' }),
   elle(48.4, 'crepite', { force: 1 }),
@@ -359,7 +360,8 @@ export const SIGNAUX: readonly Signal[] = [
   lui(50.1, 'mare', { ou: [-3.3, 0, 0], force: 2.2, nombre: 50 }),
   elle(50.3, 'trainee', { genre: 'non' }),
   elle(52.2, 'crepite', { force: 0.8 }),
-  lui(52.6, 'pieux', { genre: 'bouquet', ou: [-10.6, 0, -0.9] }),
+  // Derrière lui, au bout de la camionnette.
+  lui(52.6, 'pieux', { genre: 'bouquet', ou: [-8.6, 0, -3.3] }),
   elle(55.4, 'trainee', { genre: 'oui' }),
   elle(55.4, 'explosion', { genre: 'grande', ou: { qui: 'elle', plus: [0.7, 0.7, 0] }, vers: [1, 0.1, 0], force: 1.2 }),
   lui(55.4, 'gicle', { ou: { qui: 'lui', plus: [-0.5, 0.4, 0] }, vers: [-1, 0.3, 0], force: 2 }),

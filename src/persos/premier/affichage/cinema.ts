@@ -77,7 +77,8 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
         this.gouttes.marquer([ou.x + Math.sin(angle) * loin, ou.y + 0.012 + 0.0005 * i, ou.z + Math.cos(angle) * loin], [0, 1, 0], 0.12 + 0.3 * this.tirage(), 14)
       }
     } else if (nom === 'pieux') {
-      if (genre === 'couronne') this.pieux.enCouronne(ou, OEIL)
+      // `vers` et `force`, s'ils sont donnés : une paroi de ce côté-là, à cette distance.
+      if (genre === 'couronne') this.pieux.enCouronne(ou, OEIL, vers === HAUT ? undefined : { vers, a: force })
       else this.pieux.enBouquet(ou)
       this.gouttes.tacher([ou.x, ou.y, ou.z], [0, 1, 0], 18, 8)
     } else if (nom === 'eclair') this.flash.jaillir(ou, vers, force)
