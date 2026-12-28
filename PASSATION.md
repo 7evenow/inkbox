@@ -2,6 +2,8 @@
 
 À lire en entier avant de toucher au code. Le `README.md` donne le détail des touches, des pouvoirs et des dossiers.
 
+Pour l’état du travail à ce jour et les méthodes, commencer par `REPRISE.md`.
+
 ## Où reprendre
 
 - **La première cinématique** (28 décembre), à juger par Théo : sur la branche `claude/project-thread-wz5h0u`, pas fusionnée sur `main`. Le mode d'emploi et le scénario : `src/cinematique/LISEZMOI.md`. En jouant le deuxième perso, aller au bout du pont et presser F (△ ou Y) devant le premier. Les répliques sont écrites par Claude et pas encore validées. Ce qu'il peut vouloir changer : le texte (`REPLIQUES`), les plans (`PLANS`), la durée.

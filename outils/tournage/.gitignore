@@ -1,0 +1,8 @@
+node_modules/
+package-lock.json
+planches/
+*.mp4
+*.mp4.*
+*.jpg
+*.png
+scene-duel.json
