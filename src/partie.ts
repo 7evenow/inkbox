@@ -9,7 +9,7 @@ import { Rames } from './affichage/rames'
 import { RueAnimee } from './affichage/rue/rue'
 import type { Vue } from './affichage/vue'
 import { Cinematique, type Distribution } from './cinematique/cinematique'
-import { defier } from './cinematique/duel/defi'
+import { Arrivee, defier } from './cinematique/duel/defi'
 import { DecorDuDuel } from './cinematique/duel/decor'
 import { Duel } from './cinematique/duel/duel'
 import { RendezVous } from './cinematique/rendez-vous'
@@ -85,6 +85,7 @@ export class Partie {
   /** La scène du toit, une fois ses mouvements chargés, et la touche à montrer quand on peut la lancer. */
   private duel: { distribution: Distribution; gestes: Mouvements; decor: DecorDuDuel } | null = null
   private defi: AFaire | null = null
+  private readonly arrivee = new Arrivee()
   /** La scène du toit, montée d'avance : un morceau par image tant qu'elle n'est pas prête. */
   private prochain: { scene: Duel; prete: boolean } | null = null
   /** Elle vient d'être montée : la carte graphique doit tout recevoir avant qu'on la lance. */
@@ -188,16 +189,21 @@ export class Partie {
     return this.enCours
   }
 
+  private lancerLeDuel(): void {
+    if (!this.prochain) return
+    this.prochain.scene.commencer()
+    this.enCours = this.prochain.scene
+    this.prochain = null
+    this.aPresser.montrer(null, this.camera.oeil, 'clavier')
+  }
+
   /** Il est devant celui qui l'attend et lui parle, ou sur le toit du parking : la scène commence. Faux s'il n'y a rien à lancer. */
   parler(): boolean {
     const { invite, defi, prochain } = this
     if (this.enCours) return false
     if (invite?.rendezVous.proche) this.enCours = new Cinematique(this.rendu.ouvrir(), invite.distribution, invite.gestes, new Bruits(this.son))
-    else if (prochain && defi) {
-      prochain.scene.commencer()
-      this.enCours = prochain.scene
-      this.prochain = null
-    } else return false
+    else if (prochain && defi) this.lancerLeDuel()
+    else return false
     this.aPresser.montrer(null, this.camera.oeil, 'clavier')
     return true
   }
@@ -271,6 +277,10 @@ export class Partie {
     this.monterLeDuel()
     this.defi = jeu.boss ? null : this.prochain && defier(vue)
     this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu) ?? rendezVous?.aPresser ?? this.defi, camera.oeil, demande.enMain ?? 'clavier')
+    // Entré dans la boîte du toit, en vol ou à pied : la scène part toute seule.
+    const arene = this.adversaire?.boss.combat.arene
+    if (jeu.boss && jeu.boss.depuisLaFin !== null) this.arrivee.vaincu()
+    if (this.prochain && arene && this.arrivee.franchie(jeu.corps, arene) && !jeu.boss) this.lancerLeDuel()
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position

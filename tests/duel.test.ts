@@ -69,12 +69,18 @@ describe('en jeu', () => {
   let page: Page
   const presser = (code: string) => [true, false].forEach((bas) => page.touche(code, bas))
   const leCombat = () => vi.waitUntil(() => page.partie.jeu.boss !== null, { timeout: 30_000, interval: 20 })
-  /** Sur le toit du parking, au milieu, arrêté. */
-  const monter = () => {
+  /** Dans la rue, au sud du parking : hors de la boîte du toit. */
+  const descendre = () => {
     // La scène jouée mène à son combat : on le quitte avant de la rejouer.
     page.partie.jeu.quitterLeBoss()
+    page.partie.jeu.corps.placer(ARENE.x, 0.2, ARENE.z + 60, 0)
+    page.jouer(0.2)
+  }
+  /** Depuis la rue jusque sur le toit du parking, au milieu : la scène part. */
+  const monter = () => {
+    descendre()
     page.partie.jeu.corps.placer(ARENE.x + 2, ARENE.y + 0.05, ARENE.z + 3, 0)
-    page.jouer(1.5)
+    page.jouer(0.1)
   }
   const acteurs = () => page.partie.scene as unknown as { temps: number; acteurs: Record<(typeof QUI)[number], { position: { x: number; y: number; z: number } }> }
 
@@ -90,12 +96,12 @@ describe('en jeu', () => {
   it('elle se joue jusqu’au bout, sans que personne ne passe sous le toit ni n’en sorte, puis son combat commence', async () => {
     const { partie } = page
     const la = () => [partie.jeu.corps.x, partie.jeu.corps.z]
-    monter()
-    const avant = la()
-    // Tout est monté avant qu'on presse : la touche n'a rien à fabriquer.
+    descendre()
+    // Tout est monté d'avance : arriver sur le toit n'a rien à fabriquer.
     const prete = (partie as unknown as { prochain: { scene: unknown; prete: boolean } }).prochain
     expect(prete.prete).toBe(true)
-    presser('KeyF')
+    monter()
+    const avant = la()
     expect(partie.scene).toBe(prete.scene)
     const dehors: string[] = []
     while (partie.scene) {
@@ -123,9 +129,9 @@ describe('en jeu', () => {
   it('la touche du menu la passe, et ni elle ni son combat ne laissent rien dans l’image', async () => {
     const { partie } = page
     const objets = () => Object.values(SCENES).reduce((somme, { children }) => somme + children.length, 0)
-    monter()
+    descendre()
     const avant = objets()
-    presser('KeyF')
+    monter()
     expect(partie.scene).not.toBeNull()
     page.jouer(30)
     presser('Tab')
@@ -142,7 +148,6 @@ describe('en jeu', () => {
   it('il a ses bras tant que ses tentacules ne sont pas sorties', () => {
     const { partie } = page
     monter()
-    presser('KeyF')
     const bras = () => (partie.scene as unknown as { acteurs: { lui: { figurant: { corps: { uniformes: { uSansBras: { value: { x: number; y: number } } } } } } } }).acteurs.lui.figurant.corps.uniformes.uSansBras.value
     const jusqua = (temps: number) => (partie.scene as unknown as { sauter(t: number): void }).sauter(temps)
     jusqua(10)
@@ -156,6 +161,42 @@ describe('en jeu', () => {
     // Même passée, la scène a fait sauter la cage : plus rien n'arrête à sa place.
     expect(partie.jeu.terrain.mur(ARENE.x + 9.8, ARENE.z, 0.4, ARENE.y + 0.4, ARENE.y + 1.8)).toBeNull()
   }, 90_000)
+
+  it('entrer en vol dans la boîte au-dessus du toit suffit à la lancer', () => {
+    const { partie } = page
+    descendre()
+    // Trop haut : rien encore.
+    partie.jeu.corps.placer(ARENE.x, ARENE.y + 30, ARENE.z, 0)
+    page.jouer(0.05)
+    expect(partie.scene).toBeNull()
+    partie.jeu.corps.placer(ARENE.x - 8, ARENE.y + 10, ARENE.z + 6, 0)
+    page.jouer(0.05)
+    expect(partie.scene).not.toBeNull()
+    presser('Tab')
+    page.jouer(2)
+  }, 90_000)
+
+  it('resté sur le toit après le combat quitté, elle ne repart pas, mais la touche la rejoue', async () => {
+    const { partie } = page
+    await leCombat()
+    partie.jeu.quitterLeBoss()
+    partie.jeu.corps.placer(ARENE.x + 2, ARENE.y + 0.05, ARENE.z + 3, 0)
+    page.jouer(1.5)
+    expect(partie.scene).toBeNull()
+    presser('KeyF')
+    expect(partie.scene).not.toBeNull()
+    presser('Tab')
+    page.jouer(2)
+    await leCombat()
+  }, 90_000)
+
+  it('le traître battu, revenir sur le toit ne la relance plus', () => {
+    const { partie } = page
+    partie.jeu.boss!.depuisLaFin = 0
+    page.jouer(0.1)
+    monter()
+    expect(partie.scene).toBeNull()
+  })
 
   it('loin du toit, la touche ne lance rien', () => {
     page.partie.jeu.corps.placer(ARENE.x, 0.2, ARENE.z + 60, 0)
