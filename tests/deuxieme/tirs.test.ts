@@ -33,7 +33,7 @@ describe('ses explosions à distance', () => {
   it('un appui bref en jette une petite, sans la camper, et ça se paie sur sa réserve de vol', () => {
     const robot = defier()
     toucher(robot)
-    robot.pas()
+    robot.jouer(0.15)
     expect(robot.jeu.mouvement).not.toBe('tir')
     expect(part(robot)).toBeCloseTo(0.8, 1)
     robot.jouer(0.4)
@@ -59,6 +59,26 @@ describe('ses explosions à distance', () => {
     expect(perdu(robot)).toBeCloseTo(1.5)
     expect(part(robot)).toBeLessThan(0.55)
     expect(robot.jeu.mouvement).not.toBe('tir')
+  })
+
+  it('vise d’elle-même qui est en face, même si la caméra regarde un peu à côté', () => {
+    const robot = defier()
+    const { boss } = robot.jeu.boss!
+    robot.jeu.regarder(Math.atan2(boss.x - robot.corps.x, boss.z - robot.corps.z) + 1, 0)
+    toucher(robot)
+    robot.jouer(0.6)
+    expect(robot.relever().some((vu) => vu.nom === 'tir éclate' && vu.touche)).toBe(true)
+  })
+
+  it('dans son dos et hors du regard, personne n’est visé : elle part droit devant', () => {
+    const robot = defier()
+    const { boss } = robot.jeu.boss!
+    const dos = Math.atan2(boss.x - robot.corps.x, boss.z - robot.corps.z) + Math.PI
+    robot.jeu.regarder(dos, 0)
+    robot.corps.cap = dos
+    toucher(robot)
+    robot.jouer(1)
+    expect(robot.relever().some((vu) => vu.nom === 'tir éclate' && vu.touche)).toBe(false)
   })
 
   it('après un tir, sa réserve revient bien moins vite : on ne mitraille pas de loin', () => {

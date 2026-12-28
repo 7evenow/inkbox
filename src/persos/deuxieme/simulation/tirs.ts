@@ -11,8 +11,10 @@ import type { Jeu, Mouvement } from './jeu'
  * Gardé : elle se campe, et elle en part une grosse. Tout se paie sur sa réserve de vol.
  */
 
-/** Gardée plus longtemps que ça, la touche la campe. Elle a tout chargé après cet autre temps, et se remet de son tir en ce troisième. En secondes. */
-export const [SE_CAMPE, A_FOND, SE_REMET] = [0.18, 0.75, 0.3]
+/** Gardée plus longtemps que ça, la touche la campe. Elle a tout chargé après cet autre temps, et garde la pose de son tir ce troisième. En secondes. */
+export const [SE_CAMPE, A_FOND, SE_REMET] = [0.18, 0.75, 0.45]
+/** La petite : son geste dure ça. Et l'explosion, petite ou grosse, ne part qu'une fois le bras tendu, après ce temps. En secondes. */
+export const [GESTE, DETENTE] = [0.42, 0.08]
 /** Ce qu'elles lui coûtent, en parts de sa réserve de vol : la petite, et la grosse à peine chargée puis à fond. */
 export const [PETITE, GROSSE, TOUTE] = [0.2, 0.3, 0.55]
 /** Un appui pendant un coup attend ce temps-là au plus. Et elle n'en jette pas deux plus vite que ça. En secondes. */
@@ -23,8 +25,10 @@ const [VITE, PORTEE] = [42, 34]
 const [PRES, POITRINE] = [0.75, 1.1]
 /** Sa main : à cette hauteur, devant elle et de côté, en mètres. */
 const [HAUTEUR, DEVANT, DE_COTE] = [1.15, 0.45, 0.22]
-/** Elle vise qui elle regarde à cet angle près, en radians : un boss, ou quelqu'un de la bande. Et jusqu'à cette distance, en mètres. */
-const [SUR_UN_BOSS, SUR_QUELQU_UN, JUSQUE_LA] = [0.6, 0.4, 32]
+/** Elle vise d'elle-même qui est en face : à cet angle au plus de son regard ou du sien, en radians, et jusqu'à cette distance, en mètres. */
+const [EN_FACE, JUSQUE_LA] = [1.25, 32]
+/** Entre deux qui sont en face, un radian d'écart compte autant que ces mètres-là, et celui qui n'est que devant elle, hors du regard, autant de radians de plus. */
+const [DE_TRAVERS, HORS_DU_REGARD] = [20, 0.35]
 /** Campée, sa vitesse s'éteint à cette vivacité. */
 const SE_PLANTE = 16
 /** Ce qui l'occupe trop pour en jeter une. */
@@ -46,10 +50,17 @@ export interface Projectile {
   readonly cible: Mannequin | null
 }
 
-/** Campée pour la grosse : ce qu'elle a chargé, de 0 à 1, et le temps depuis qu'elle a lâché. Null : elle vise encore. */
+/** Campée pour la grosse : ce qu'elle a chargé, de 0 à 1, le temps depuis qu'elle a lâché, ou null tant qu'elle vise encore, et si c'est parti. */
 export interface Visee {
   charge: number
   lachee: number | null
+  partie: boolean
+}
+
+/** La petite : le temps depuis le début de son geste, et si c'est parti. */
+export interface Jet {
+  age: number
+  parti: boolean
 }
 
 export class Tirs {
@@ -58,13 +69,14 @@ export class Tirs {
   /** La touche est encore enfoncée. */
   gardee = false
   visee: Visee | null = null
+  jet: Jet | null = null
   volants: Projectile[] = []
   private depuis = Infinity
-  /** La main qui a jeté la dernière : 1 la gauche, -1 la droite. */
+  /** La main qui jette, ou a jeté la dernière : 1 la gauche, -1 la droite. */
   main = -1
 
   oublier(): void {
-    this.attente = this.visee = null
+    this.attente = this.visee = this.jet = null
     this.volants = []
     this.depuis = Infinity
   }
@@ -86,6 +98,7 @@ export class Tirs {
   /** À chaque pas : un appui bref part tout de suite, sans rien arrêter. En l'air, gardée ou non, il n'y a pas de quoi se camper. */
   avancer(jeu: Jeu, dt: number): void {
     this.depuis += dt
+    this.suivreLeJet(jeu, dt)
     if (this.attente === null) return
     this.attente += dt
     const enLAir = !jeu.corps.auSol && this.attente >= SE_CAMPE
@@ -99,7 +112,31 @@ export class Tirs {
       return
     }
     this.attente = null
-    this.lancer(jeu, null)
+    this.main = choisirLaMain(jeu, this.main)
+    this.jet = { age: 0, parti: false }
+    this.depuis = 0
+  }
+
+  /** Son bras part devant : l'explosion naît quand il est tendu. À l'arrêt, elle se tourne vers qui elle vise. */
+  private suivreLeJet(jeu: Jeu, dt: number): void {
+    const { jet } = this
+    if (!jet) return
+    // Un coup la prend avant : rien ne part, et rien n'est dépensé.
+    if (!jet.parti && PRISE_AILLEURS.includes(jeu.mouvement)) {
+      this.jet = null
+      return
+    }
+    jet.age += dt
+    const { corps, ordres } = jeu
+    if (corps.auSol && ordres.force < 0.2) {
+      const { cible, dx, dz } = viser(jeu)
+      jeu.tournerVers(cible ? cible.x - corps.x : dx, cible ? cible.z - corps.z : dz, dt)
+    }
+    if (!jet.parti && jet.age >= DETENTE) {
+      jet.parti = true
+      this.lancer(jeu, null)
+    }
+    if (jet.age >= GESTE) this.jet = null
   }
 
   /** La voilà partie de sa main. `charge` : de 0 à 1 pour la grosse, null pour la petite. */
@@ -116,9 +153,8 @@ export class Tirs {
     this.depuis = 0
 
     const { cible, dx: ax, dz: az } = viser(jeu)
-    // La main du côté où elle vise. Droit devant, une fois l'une, une fois l'autre.
-    const cote = angleCourt(Math.atan2(ax, az) - corps.cap)
-    this.main = Math.abs(cote) > 0.35 ? Math.sign(cote) : -this.main
+    // La grosse part toujours de sa droite : c'est elle qui la charge.
+    if (gros) this.main = -1
     const x = corps.x + Math.sin(corps.cap) * DEVANT + Math.cos(corps.cap) * DE_COTE * this.main
     const z = corps.z + Math.cos(corps.cap) * DEVANT - Math.sin(corps.cap) * DE_COTE * this.main
     const y = corps.y + HAUTEUR
@@ -143,22 +179,29 @@ function assez({ pouvoirs: { resteDeVol, reglages: { vol } } }: Jeu, part: numbe
   return resteDeVol >= vol.duree * part - 1e-6
 }
 
-/** Qui elle regarde, et la direction de son regard à plat. */
+/** La main du côté où elle vise. Droit devant, une fois l'une, une fois l'autre. */
+function choisirLaMain(jeu: Jeu, avant: number): number {
+  const { cible, dx, dz } = viser(jeu)
+  const { corps } = jeu
+  const cote = angleCourt((cible ? Math.atan2(cible.x - corps.x, cible.z - corps.z) : Math.atan2(dx, dz)) - corps.cap)
+  return Math.abs(cote) > 0.35 ? Math.sign(cote) : -avant
+}
+
+/** Qui elle vise : l'ennemi en face d'elle, le plus près de son regard. Et la direction de ce regard à plat. */
 export function viser(jeu: Jeu): { cible: Mannequin | null; dx: number; dz: number } {
   const { corps, ordres, adversaires } = jeu
   const regard = ordres.regard ?? corps.cap
   const [dx, dz] = [Math.sin(regard), Math.cos(regard)]
   const lui = jeu.boss?.boss
-  const candidats = lui ? [lui] : adversaires.mannequins
-  const ouverture = lui ? SUR_UN_BOSS : SUR_QUELQU_UN
   let cible: Mannequin | null = null
   let meilleure = Infinity
-  for (const un of candidats) {
+  for (const un of lui ? [lui] : adversaires.mannequins) {
     const loin = Math.hypot(un.x - corps.x, un.z - corps.z)
     if (!un.debout || loin < 0.8 || loin > JUSQUE_LA) continue
-    const angle = Math.abs(angleCourt(Math.atan2(un.x - corps.x, un.z - corps.z) - regard))
-    const note = loin + angle * 30
-    if (angle > ouverture || note >= meilleure || !libre(jeu, un)) continue
+    const vers = Math.atan2(un.x - corps.x, un.z - corps.z)
+    const angle = Math.min(Math.abs(angleCourt(vers - regard)), Math.abs(angleCourt(vers - corps.cap)) + HORS_DU_REGARD)
+    const note = loin + angle * DE_TRAVERS
+    if (angle > EN_FACE || note >= meilleure || !libre(jeu, un)) continue
     cible = un
     meilleure = note
   }
@@ -226,7 +269,8 @@ export const tirer: Mouvement = {
     pouvoirs.neRienCharger()
     jeu.verrou = 0
     tirs.attente = null
-    tirs.visee = { charge: 0, lachee: null }
+    tirs.jet = null
+    tirs.visee = { charge: 0, lachee: null, partie: false }
   },
 
   finir({ pouvoirs: { tirs } }) {
@@ -243,6 +287,10 @@ export const tirer: Mouvement = {
     if (tombe) return tombe
     if (visee.lachee !== null) {
       visee.lachee += dt
+      if (!visee.partie && visee.lachee >= DETENTE) {
+        visee.partie = true
+        tirs.lancer(jeu, visee.charge)
+      }
       return visee.lachee < SE_REMET ? null : 'course'
     }
     // Elle renonce : un saut ou une glissade, et rien n'est dépensé.
@@ -250,9 +298,7 @@ export const tirer: Mouvement = {
     const { cible, dx, dz } = viser(jeu)
     jeu.tournerVers(cible ? cible.x - corps.x : dx, cible ? cible.z - corps.z : dz, dt)
     visee.charge = Math.min(1, visee.charge + dt / A_FOND)
-    if (tirs.gardee) return null
-    tirs.lancer(jeu, visee.charge)
-    visee.lachee = 0
+    if (!tirs.gardee) visee.lachee = 0
     return null
   },
 }

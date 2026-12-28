@@ -36,24 +36,24 @@ export class Bouquet {
     private readonly allumer: (ou: THREE.Vector3, portee: number, force: number) => void,
   ) {}
 
-  /** À bout portant, tout part de là, droit devant : une étoile immense, des anneaux qui filent, et le sol qui brûle dessous. */
-  tirer(la: THREE.Vector3, souffle: THREE.Vector3): void {
+  /** À bout portant, tout part de là, droit devant : une étoile immense, des anneaux qui filent, et le sol qui brûle dessous. `echelle` : 1 pour son coup de grâce, moins pour le même en plus petit. */
+  tirer(la: THREE.Vector3, souffle: THREE.Vector3, echelle = 1): void {
     const { gerbes } = this
-    OU.copy(la).addScaledVector(souffle, 0.3)
-    gerbes.jaillir(A_BOUT_PORTANT, OU, souffle, 1.25)
-    ANNEAUX.forEach(([loin, rayon], i) => gerbes.etoiles.cercler(LA.copy(OU).addScaledVector(souffle, loin), souffle, rayon, 0.3, { retard: i * L_UN_APRES_L_AUTRE }))
+    OU.copy(la).addScaledVector(souffle, 0.3 * echelle)
+    gerbes.jaillir(A_BOUT_PORTANT, OU, souffle, 1.25 * echelle)
+    ANNEAUX.forEach(([loin, rayon], i) => gerbes.etoiles.cercler(LA.copy(OU).addScaledVector(souffle, loin * echelle), souffle, rayon * echelle, 0.3, { retard: i * L_UN_APRES_L_AUTRE }))
     COTE.set(souffle.z, 0, -souffle.x)
     if (COTE.lengthSq() < 0.01) COTE.set(1, 0, 0)
     COTE.normalize()
     TRAVERS.crossVectors(souffle, COTE)
     for (let i = 0; i < TRAITS; i++) {
-      const [angle, loin] = [(i / TRAITS) * Math.PI * 2, this.entre(0.35, 1.5)]
-      LA.copy(OU).addScaledVector(COTE, Math.cos(angle) * loin).addScaledVector(TRAVERS, Math.sin(angle) * loin).addScaledVector(souffle, this.entre(0, 2.5))
-      gerbes.rayons.naitre(LA, VERS.copy(souffle).multiplyScalar(this.entre(4, 9)), this.entre(0.16, 0.3), this.entre(0.03, 0.08))
+      const [angle, loin] = [(i / TRAITS) * Math.PI * 2, this.entre(0.35, 1.5) * echelle]
+      LA.copy(OU).addScaledVector(COTE, Math.cos(angle) * loin).addScaledVector(TRAVERS, Math.sin(angle) * loin).addScaledVector(souffle, this.entre(0, 2.5) * echelle)
+      gerbes.rayons.naitre(LA, VERS.copy(souffle).multiplyScalar(this.entre(4, 9) * echelle), this.entre(0.16, 0.3), this.entre(0.03, 0.08) * echelle)
     }
-    if (souffle.y > -0.7) for (const loin of BRULE) gerbes.frapper(LA.copy(OU).addScaledVector(souffle, loin), BAS, 1.7, 12)
-    gerbes.frapper(OU, souffle, 2, 18)
-    this.luire(LA.copy(OU).addScaledVector(souffle, 0.8), 20, 1.15, 0.6)
+    if (souffle.y > -0.7) for (const loin of BRULE) gerbes.frapper(LA.copy(OU).addScaledVector(souffle, loin * echelle), BAS, 1.7 * echelle, 12)
+    gerbes.frapper(OU, souffle, 2 * echelle, 18)
+    this.luire(LA.copy(OU).addScaledVector(souffle, 0.8), 20 * echelle, 1.15, 0.6)
   }
 
   /** Là où il s'écrase, le sol s'ouvre. */
@@ -112,24 +112,24 @@ export class Bouquet {
     return ou.set(this.entre(-1, 1), this.entre(-1, 1), this.entre(-1, 1)).normalize()
   }
 
-  /** Avant de lâcher tout, tout revient dans ses paumes : des étincelles y tombent de partout, et l'étoile y grandit. */
+  /** Avant de lâcher tout, tout revient dans ses paumes. */
   private amasser({ scene }: VueDuDeuxieme, dt: number): void {
-    if (!scene || scene.amasse <= 0) {
-      this.avantUne = 0
-      return
-    }
-    const { amasse, mains } = scene
-    this.avantUne -= dt
+    if (scene && scene.amasse > 0) this.recueillir(scene.mains, scene.amasse, dt)
+  }
+
+  /** Des étincelles tombent de partout dans ces paumes, et l'étoile y grandit. `amasse` : de 0 à 1. `grandeur` : 1 pour son coup de grâce. */
+  recueillir(mains: readonly number[], amasse: number, dt: number, grandeur = 1): void {
+    this.avantUne = Math.max(this.avantUne, -0.05) - dt
     while (this.avantUne <= 0) {
       this.avantUne += melanger(...UNE_TOUTES_LES, amasse)
       for (const main of mains) {
         this.paumes.trouver(main, OU)
-        VERS.set(this.entre(-1, 1), this.entre(-0.8, 1), this.entre(-1, 1)).normalize().multiplyScalar(this.entre(...DE_LOIN))
-        this.gerbes.etoiles.naitre(LA.copy(OU).add(VERS), VERS.negate(), this.entre(0.1, 0.32), this.entre(...REVIENT), { penche: this.entre(-0.22, 0.22), large: 0.7, creux: 0.45 })
-        if (this.tirage() < 0.34) this.gerbes.etoiles.naitre(OU, SUR_PLACE, melanger(...DANS_SA_PAUME, amasse) * this.entre(0.75, 1.2), 0.035, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.45 })
+        VERS.set(this.entre(-1, 1), this.entre(-0.8, 1), this.entre(-1, 1)).normalize().multiplyScalar(this.entre(...DE_LOIN) * grandeur)
+        this.gerbes.etoiles.naitre(LA.copy(OU).add(VERS), VERS.negate(), this.entre(0.1, 0.32) * grandeur, this.entre(...REVIENT), { penche: this.entre(-0.22, 0.22), large: 0.7, creux: 0.45 })
+        if (this.tirage() < 0.34) this.gerbes.etoiles.naitre(OU, SUR_PLACE, melanger(...DANS_SA_PAUME, amasse) * grandeur * this.entre(0.75, 1.2), 0.035, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.45 })
       }
     }
-    for (const main of mains) this.allumer(this.paumes.trouver(main, OU), 7, (0.35 + 0.6 * amasse) / mains.length)
+    for (const main of mains) this.allumer(this.paumes.trouver(main, OU), 7 * grandeur, (0.35 + 0.6 * amasse) / mains.length)
   }
 
   private entre(a: number, b: number): number {

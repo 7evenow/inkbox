@@ -186,8 +186,9 @@ export class Calque {
   private readonly courbes: { os: THREE.Object3D; lecture: ReturnType<typeof lecteur> }[]
 
   constructor(perso: Perso, nom: string, choisir: (os: string) => boolean) {
-    const animation = perso.moule.animations.get(nom)
-    if (!animation) throw new Error(`Animation introuvable : ${nom}`)
+    const modele = perso.moule.animations.get(nom.replace(MIROIR, ''))
+    if (!modele) throw new Error(`Animation introuvable : ${nom}`)
+    const animation = nom.endsWith(MIROIR) ? enMiroir(modele, nom) : modele
     this.duree = animation.duration
     this.courbes = animation.tracks.flatMap((trace) => {
       const [os = '', propriete] = trace.name.split('.')

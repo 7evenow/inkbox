@@ -12,7 +12,7 @@ import { Fronde } from './fronde'
 import { Bouquet } from './bouquet'
 import { Cyclone } from './cyclone'
 import { Disparition } from './disparition'
-import { AU_RAS, D_UNE_MAIN, DU_CHAPELET, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
+import { A_BOUT_PORTANT, AU_RAS, D_UNE_MAIN, Gerbes, GRANDE, PETITE, DUREE_DE_L_ONDE } from './gerbes'
 import { Paumes } from './paumes'
 import { Sillage } from './sillage'
 import type { VueDuDeuxieme } from './vue'
@@ -31,7 +31,10 @@ const [TRAINE, TRAINE_DE_FUSEE] = [0.24, 0.55]
 /** Quand elle arme son saut, ses paumes crépitent à cette cadence, en secondes. */
 const CREPITE = 0.06
 /** Une explosion lancée au loin laisse une étoile tous les tant de mètres. La petite, puis la grosse à peine chargée et à fond. */
-const [TOUS_LES_METRES, BALLE, GROSSE_BALLE] = [0.75, 0.4, [0.75, 1.3]] as const
+/** Ses explosions à distance : le rayon de la flamme qui file, petite, puis grosse selon ce qu'elle a chargé, en mètres. Et ce qu'elle arrache derrière elle, tous les tant de mètres. */
+const [BALLE, GROSSE_BALLE, TOUS_LES_METRES] = [0.34, [0.55, 0.95], 1.1] as const
+/** La grosse part comme son coup de grâce, à cette échelle, de la moins chargée à la plus chargée. */
+const COMME_A_BOUT_PORTANT = [0.34, 0.52] as const
 /** Là où ses mains la portent sans arrêt, une seule lumière la suit, de cette force : dix qui se relaient clignoteraient. */
 const ECLAIREE: Partial<Record<string, number>> = { charge: 0.42, 'charge murale': 0.42, vol: 0.42 }
 /** À quelle hauteur sont ses mains quand l'explosion la prend, et de combien elle est derrière elle. */
@@ -159,57 +162,77 @@ export class Explosions {
     this.eclairer(vue, dt)
   }
 
-  /** Elle part de sa paume : d'une main pour la petite, des deux pour la grosse. */
+  /** Elle part de sa paume, un anneau d'air devant : la petite claque, la grosse part comme son coup de grâce. */
   private jeter({ gros, charge, main, dx, dy, dz }: Tir): void {
     SOUFFLE.set(dx, dy, dz)
-    if (!gros) return this.deSaMain(main, 0.55)
-    this.deSaMain(main, 0.6 + 0.3 * charge)
-    this.seconde = { main: -main, dans: 0, taille: 0.55 + 0.25 * charge, souffle: SOUFFLE.clone() }
+    if (gros) {
+      const [petite, grande] = COMME_A_BOUT_PORTANT
+      this.bouquet.tirer(this.paumes.trouver(main, MILIEU), SOUFFLE, petite + (grande - petite) * charge)
+      return
+    }
+    this.deSaMain(main, 0.6)
+    this.gerbes.etoiles.cercler(this.paumes.trouver(main, OU).addScaledVector(SOUFFLE, 0.6), SOUFFLE, 0.7, 0.24)
   }
 
-  /** Là où elle arrive, elle éclate : le souffle revient vers d'où elle est partie, et le sol en dessous en prend sa part. */
-  private eclaterAuLoin({ gros, charge, x, y, z, dx, dy, dz }: Eclat): void {
+  /** Là où elle arrive, elle éclate. Sur quelqu'un, le souffle le traverse ; contre un mur, il revient. Le sol en dessous en prend sa part. */
+  private eclaterAuLoin({ gros, charge, touche, x, y, z, dx, dy, dz }: Eclat): void {
     OU.set(x, y, z)
-    SOUFFLE.set(-dx, -dy, -dz)
-    const taille = gros ? 1.3 + 0.9 * charge : 0.75
+    SOUFFLE.set(dx, dy, dz).multiplyScalar(touche ? 1 : -1)
+    const taille = gros ? 1.3 + 0.9 * charge : 0.8
     this.gerbes.jaillir(GRANDE, OU, SOUFFLE, taille)
+    this.gerbes.etoiles.cercler(OU, SOUFFLE, taille * 1.7, 0.3, { retard: 0.04 })
+    if (gros) {
+      this.gerbes.jaillir(A_BOUT_PORTANT, OU, SOUFFLE, taille * 0.28)
+      this.gerbes.jaillir(AU_RAS, LA.set(x, y - 0.9, z), HAUT, taille)
+    }
     this.gerbes.frapper(OU, BAS, taille * 1.2, gros ? 24 : 8)
-    if (gros) this.gerbes.jaillir(AU_RAS, LA.set(x, y - 0.9, z), HAUT, taille)
     this.luire(OU, gros ? 14 : 7, gros ? 1.1 : 0.8, gros ? 0.5 : 0.28)
   }
 
-  /** En route : une traînée d'étoiles, et sa lumière avec elle. */
+  /** En route : une flamme effilée et son étoile, et derrière elle des flammes, des traits, des lambeaux et de la fumée. */
   private filerAuLoin(vue: VueDuDeuxieme, dt: number): void {
+    const { etoiles } = this.gerbes
     for (const tir of vue.tirs) {
       const { x, y, z, dx, dy, dz, gros, charge, loin } = tir
-      const taille = gros ? GROSSE_BALLE[0] + (GROSSE_BALLE[1] - GROSSE_BALLE[0]) * charge : BALLE
+      const rayon = gros ? GROSSE_BALLE[0] + (GROSSE_BALLE[1] - GROSSE_BALLE[0]) * charge : BALLE
       SOUFFLE.set(dx, dy, dz)
       // Le temps suspendu, elle ne laisse rien de plus.
-      let deja = this.semees.get(tir) ?? 0
-      for (; dt > 0 && deja <= loin; deja += TOUS_LES_METRES) {
-        const avant = loin - deja
-        this.gerbes.jaillir(DU_CHAPELET, OU.set(x - dx * avant, y - dy * avant, z - dz * avant), SOUFFLE, taille)
+      if (dt > 0) {
+        let deja = this.semees.get(tir) ?? 0
+        for (; deja <= loin; deja += TOUS_LES_METRES) {
+          const avant = loin - deja
+          OU.set(x - dx * avant, y - dy * avant, z - dz * avant)
+          const rang = Math.round(deja / TOUS_LES_METRES)
+          etoiles.bouler(OU, SOUFFLE, rayon * 0.7, 0.2)
+          LA.set(this.entre(-1, 1), this.entre(-1, 1), this.entre(-1, 1)).normalize().addScaledVector(SOUFFLE, -1.6).multiplyScalar(rayon * 2.2)
+          etoiles.trait(OU, LA, rayon * 0.08, this.entre(0.14, 0.24))
+          if (rang % 2 === 0) etoiles.dechirer(OU, LA, rayon * 0.4, this.entre(0.22, 0.32))
+          // La première reste à sa main : la fumée ne la cache pas.
+          if (rang % 3 === 2) etoiles.panache(OU, LA.copy(SOUFFLE).multiplyScalar(-rayon * 3.4), this.entre(0.4, 0.6))
+          if (this.tirage() < 0.5) this.etinceler(OU, rayon, 0.3, ELAN.set(0, 0, 0))
+        }
+        this.semees.set(tir, deja)
+        // Sa tête : la flamme étirée vers où elle va, et une étoile à quatre branches dedans.
+        OU.set(x, y, z)
+        etoiles.bouler(OU, SOUFFLE, rayon, 0.09)
+        etoiles.naitre(OU, SUR_PLACE, rayon * 2.1, 0.045, { penche: this.entre(-0.6, 0.6), large: 0.9, creux: 0.5 }, { elan: ELAN.set(0, 0, 0) })
       }
-      this.semees.set(tir, deja)
-      // Sa tête : une étoile nette, là où elle en est.
-      this.gerbes.etoiles.naitre(OU.set(x, y, z), SUR_PLACE, taille * 1.5, 0.05, { penche: this.entre(-0.6, 0.6), large: 0.9, creux: 0.5 }, { elan: ELAN.set(0, 0, 0) })
-      this.allumer(OU, gros ? 10 : 6, gros ? 1 : 0.65)
+      this.allumer(OU.set(x, y, z), gros ? 10 : 6, gros ? 1 : 0.65)
     }
   }
 
-  /** Campée : entre ses paumes, une étoile grossit, et crépite de plus en plus. */
+  /** Campée : tout revient dans sa main armée, comme avant son coup de grâce. Pleine, des anneaux la disent prête. */
   private charger(vue: VueDuDeuxieme, dt: number): void {
     const { visee } = vue
     if (!visee || visee.lachee !== null) return
-    this.paumes.trouver(1, MILIEU).add(this.paumes.trouver(-1, LA)).multiplyScalar(0.5)
     const { charge } = visee
-    this.allumer(MILIEU, 4 + 5 * charge, 0.35 + 0.6 * charge)
+    this.bouquet.recueillir(SA_DROITE, charge, dt, 0.55 + 0.35 * charge)
+    // Et dans la paume, une étoile qui ne s'éteint pas tant qu'elle la tient.
+    this.gerbes.etoiles.naitre(this.paumes.trouver(-1, OU), SUR_PLACE, (0.3 + 0.55 * charge) * this.entre(0.85, 1.15), 0.045, { penche: this.entre(-0.25, 0.25), large: 0.9, creux: 0.46 }, { elan: ELAN.set(0, 0, 0) })
     this.crepite -= dt
-    if (this.crepite > 0) return
-    this.crepite = CREPITE
-    ELAN.set(0, 0, 0)
-    this.gerbes.etoiles.naitre(MILIEU, SUR_PLACE, (0.22 + 0.6 * charge) * this.entre(0.8, 1.2), 0.1, { penche: this.entre(-0.3, 0.3), large: 0.85, creux: 0.46 }, { elan: ELAN })
-    for (let i = 0; i < 1 + 2 * charge; i++) this.etinceler(MILIEU, 0.35 + 0.7 * charge, 0.3, ELAN)
+    if (charge < 1 || this.crepite > 0) return
+    this.crepite = PRETE
+    this.gerbes.etoiles.cercler(this.paumes.trouver(-1, OU), HAUT, 0.9, 0.3)
   }
 
   private eclater(explosion: Explosion, vue: VueDuDeuxieme): void {
@@ -487,6 +510,10 @@ export class Explosions {
 }
 
 const vecteur = () => new THREE.Vector3()
+/** La grosse, c'est de sa droite. */
+const SA_DROITE = [-1]
+/** Chargée à fond, un anneau tous les tant, en secondes. */
+const PRETE = 0.28
 const [SOUFFLE, OU, LA, ELAN, MILIEU] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
 const SUR_PLACE = new THREE.Vector3()
 const HAUT = new THREE.Vector3(0, 1, 0)

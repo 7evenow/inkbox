@@ -1,5 +1,5 @@
 // Ce qui se lit au sol face à un boss. La bande ou le disque d'une grosse attaque : un voile léger et des bords fins, qui clignotent
-// doucement et se remplissent à mesure qu'elle se prépare ; sur le point de partir, ils pressent. Et sous lui quand il est à découvert, un anneau doré.
+// doucement et se remplissent à mesure qu'elle se prépare ; sur le point de partir, ils pressent. Et sous lui quand il est à découvert, un anneau doré, discret.
 
 in vec2 vCoin;
 
@@ -31,13 +31,10 @@ void main() {
     avant = loin;
   }
   if (uForme > 1.5) {
-    // L'anneau doré bat vite, et des ondes s'y resserrent vers lui : c'est là qu'il faut frapper.
-    float onde = fract(loin / .55 + uTemps * 2.2);
-    // Un bord épais, cerné de sombre pour se lire sur un sol clair, et un voile dedans.
-    float bord = (1. - smoothstep(.24, .34, travers)) * (.82 + .18 * sin(uTemps * 11.));
-    float cerne = 1. - smoothstep(.05, .07, travers);
-    float force = max(bord, .2 + smoothstep(.0, .3, onde) * (1. - smoothstep(.3, .45, onde)) * .34 * smoothstep(.25, .7, part));
-    couleur = vec4(mix(vec3(1., .66, .04), vec3(.14, .07, .02), cerne), clamp(force, 0., .95) * uLa);
+    // Un anneau doré fin, cerné de sombre pour se lire sur un sol clair, qui respire : assez pour dire que c'est le moment, sans remplir le sol.
+    float bord = (1. - smoothstep(.09, .14, travers)) * (.6 + .12 * sin(uTemps * 7.));
+    float cerne = 1. - smoothstep(.025, .045, travers);
+    couleur = vec4(mix(vec3(1., .66, .04), vec3(.14, .07, .02), cerne), bord * uLa);
     return;
   }
   float bord = 1. - smoothstep(.04, .11, travers);
