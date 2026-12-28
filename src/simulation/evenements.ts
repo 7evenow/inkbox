@@ -1,4 +1,5 @@
 import type { GenreDeDanger } from './boss/dangers'
+import type { SorteDeChoc } from './mouvements/encaisser'
 
 /** `super` : il s'est ramassé à l'arrêt, et saute bien plus haut. */
 export type GenreDeSaut = 'simple' | 'super'
@@ -33,6 +34,8 @@ export type Evenement =
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
   | { nom: 'menace'; /** Il ne se pare pas. */ imparable: boolean }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
+  /** Un coup le fait reculer ou le met en l'air, puis il tape le sol, et se relève. `dx`, `dz` : là où il est poussé. */
+  | { nom: 'choc'; moment: 'coup' | 'sol' | 'releve'; sorte: SorteDeChoc; x: number; y: number; z: number; dx: number; dz: number }
   /** Le coup de trop : il est à terre. */
   | { nom: 'à terre' }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
@@ -78,6 +81,7 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   retour: true,
   menace: true,
   attaque: true,
+  choc: true,
   'à terre': true,
   'mannequin écrasé': true,
   'mannequin heurté': true,

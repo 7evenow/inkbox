@@ -1,7 +1,7 @@
 import { melanger } from '../../../commun/maths'
+import { type ChocAVoir, chocAVoir } from '../../../affichage/encaisses'
 import { Vue } from '../../../affichage/vue'
 import { type Bord, chercherUnBord } from '../simulation/bord'
-import { SONNEE } from '../simulation/combat/encaisser'
 import type { Coup } from '../simulation/combat/coups'
 import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
@@ -87,7 +87,8 @@ export class VueDuDeuxieme extends Vue {
   victime = -1
   /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
   bond: { readonly place: number; readonly aGauche: boolean } | null = null
-  sonnee: number | null = null
+  /** Ce qu'elle montre du coup qu'elle encaisse. Null : aucun. */
+  choc: ChocAVoir | null = null
   /** Ses explosions à distance en route. La petite qu'elle jette : où en est son geste, de 0 à 1, et de quelle main. La grosse qu'elle charge : de 0 à 1, puis depuis combien elle l'a lâchée, de 0 à 1, ou null. */
   tirs: readonly Projectile[] = []
   jet: { readonly place: number; readonly aGauche: boolean } | null = null
@@ -134,7 +135,7 @@ export class VueDuDeuxieme extends Vue {
     if (scene) this.coup = { geste: scene.geste, aGauche: scene.miroir, place: sonMoment(scene.partition, scene.temps < 0 ? -scene.partition.arrive * (scene.temps / -scene.elan) : scene.temps), touche: scene.temps >= 0, lui: scene.lui }
     else this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
     this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
-    this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
+    this.choc = jeu.mouvement === 'encaisser' ? chocAVoir(pouvoirs.encaissement, jeu.corps.vy) : null
     const { garde, esquive } = combat
     this.esquive = esquive && { ...esquive }
     this.vrille = combat.vrille && { ...combat.vrille }

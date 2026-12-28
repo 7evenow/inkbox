@@ -1,4 +1,5 @@
 import { type FaceDeMur, Vue, type VueDeMannequin } from '../../../affichage/vue'
+import { type ChocAVoir, chocAVoir } from '../../../affichage/encaisses'
 import { melanger } from '../../../commun/maths'
 import { chercherQuelquUn } from '../simulation/combat/attraper'
 import { type Contre, sansContre } from '../simulation/combat/contre'
@@ -85,8 +86,12 @@ export class VueDuPremier extends Vue {
   private avantPlaceDuContre = 1
   private avantFrappe: Jeu['pouvoirs']['combat']['frappe'] | null = null
 
+  /** Ce qu'il montre du coup qu'il encaisse. Null : aucun. */
+  choc: ChocAVoir | null = null
+
   override retenir(jeu: Jeu): void {
     super.retenir(jeu)
+    this.choc = jeu.mouvement === 'encaisser' ? chocAVoir(jeu.pouvoirs.encaissement, jeu.corps.vy) : null
     const { trait, combat } = jeu.pouvoirs
     this.avantTrait = trait
     this.avantFaitDuTrait = trait.fait

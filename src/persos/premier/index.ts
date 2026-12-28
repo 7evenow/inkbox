@@ -15,7 +15,7 @@ import { TOUCHES } from './touches'
 export const premier: FicheDePerso<Jeu, PresenceDuPremier, typeof FICHES_DU_PREMIER> = {
   nom: 'Le premier',
   resume: 'L’encre : dash, fouet, rail, lame et tentacules.',
-  apparence: { modele: () => import('./premier.glb?inline'), teintes: TEINTES },
+  apparence: { modele: () => import('./premier.glb?inline'), gestes: [() => import('./encaisses.glb?inline')], teintes: TEINTES },
   figurant(moule) {
     const corps = new CorpsDuPremier(moule)
     return { corps, effets: (outils) => new EffetsDeSceneDuPremier(outils, corps) }

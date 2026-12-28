@@ -1,4 +1,5 @@
 import type { Mannequin } from '../../../simulation/adversaires/mannequin'
+import { Encaissement, type SorteDeChoc } from '../../../simulation/mouvements/encaisser'
 import { PAS } from '../../../simulation/horloge'
 import { Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuPremier } from '../reglages'
@@ -25,6 +26,8 @@ const MONTEE_EN_ENCRE = 20
 
 /** Tout ce qu'il a de plus que la base : son encre, son dash, son fouet, son rail, ses jets, et sa façon de se battre. */
 export class Premier extends Pouvoirs {
+  /** Ce qui lui arrive quand un coup le touche. */
+  readonly encaissement = new Encaissement()
   override readonly mouvements = MOUVEMENTS
   /** Ses touches encore enfoncées. */
   readonly gardes = { fouet: false, encre: false, rail: false, frappe: false, arme: false, contre: false }
@@ -184,11 +187,10 @@ export class Premier extends Pouvoirs {
     this.combat.finisher.gagner(jeu, 'acheve')
   }
 
-  /** Il fait face au coup, et recule. */
-  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
-    jeu.corps.cap = Math.atan2(-dx, -dz)
+  /** Il recule, bascule, s'envole ou est fauché, selon le coup. */
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1, sorte?: SorteDeChoc): void {
+    this.encaissement.preparer(jeu, dx, dz, force, sorte)
     jeu.lancer('encaisser')
-    jeu.corps.filer(jeu.corps.direction, jeu.corps.vitesse * force)
   }
 
   // Ce qu'il change aux mouvements de la base.

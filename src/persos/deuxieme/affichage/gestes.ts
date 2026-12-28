@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FonduDesChocs, GESTES_DE_CHOC } from '../../../affichage/encaisses'
 import { Calque, cote } from '../../../affichage/animations'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
@@ -22,8 +23,8 @@ import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
-const SIENNES = [...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
+const SIENNES = [...GESTES_DE_CHOC, ...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -169,6 +170,7 @@ export class GestesDuDeuxieme extends Gestes {
   /** Elle charge une explosion, ou la jette de tout son corps. */
   private tirait = false
   /** Le geste de la petite, posé sur sa course : d'une main, puis de l'autre. Et à quel point il y est. */
+  private readonly chocs = new FonduDesChocs()
   private readonly jets: readonly Calque[]
   private dernierJet: VueDuDeuxieme['jet'] = null
   private partDuJet = 0
@@ -195,6 +197,7 @@ export class GestesDuDeuxieme extends Gestes {
       this.attentes.oublier()
       for (const ou of PARTOUT) this.vie[ou] = 0
       this.souple.oublier()
+      this.chocs.oublier()
       this.filee.oublier()
       this.assiette.oublier()
       this.bras.oublier()
@@ -268,6 +271,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (!this.tranquille) this.attentes.oublier()
     this.tranquille = false
     this.suivreSaRoute(vue, dt)
+    if (this.prendreUnChoc(vue)) return
     if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
@@ -385,15 +389,26 @@ export class GestesDuDeuxieme extends Gestes {
     this.jets[dernierJet.aGauche ? 1 : 0]!.poser(dernierJet.place, this.partDuJet)
   }
 
-  /** Un coup, une esquive, un bond, un coup reçu, ou sa garde. Vrai si elle se bat. */
+  /** Un coup l'a prise : tout ce qu'elle faisait s'arrête là. */
+  private prendreUnChoc({ choc }: VueDuDeuxieme): boolean {
+    this.chocs.passer(this.animations, choc?.nom ?? null)
+    if (!choc) return false
+    this.combat = this.geste = this.plongeon = this.dosAuVol = null
+    this.lancee = this.plane = this.filait = false
+    this.assiette.oublier()
+    this.faire(choc.nom, choc.place)
+    return true
+  }
+
+  /** Un coup, une esquive, un bond, ou sa garde. Vrai si elle se bat. */
   private seBattre(vue: VueDuDeuxieme, dt: number): boolean {
-    const { coup, bond, sonnee, esquive, vrille } = vue
+    const { coup, bond, esquive, vrille } = vue
     const avant = this.combat
     // Chaque coup finit armé de l'autre côté : sa garde aussi.
-    const [nom, aGauche, place] = vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['Sonnee', this.gardeAGauche, sonnee ?? 0]
+    const [nom, aGauche, place] = vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
     const encore = esquive !== null && esquive.place < this.evite
     this.evite = esquive?.place ?? 1
-    if (vrille || coup || esquive || bond || sonnee !== null) {
+    if (vrille || coup || esquive || bond) {
       this.combat = cote(nom, aGauche)
       if (this.combat !== avant || encore) this.animations.couper(esquive || vrille ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
       if (coup || esquive || vrille) this.gardeAGauche = !aGauche
@@ -565,7 +580,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Lancée, c'est `Assiette` qui la penche. */
   protected override estTenu(vue: VueDuDeuxieme): boolean {
-    return super.estTenu(vue) || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
+    return super.estTenu(vue) || vue.choc !== null || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
   }
 
   /** Quand elle arme son saut, son corps reste ferme : la force se voit dans ses mains. */
