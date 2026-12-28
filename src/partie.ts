@@ -333,12 +333,12 @@ export class Partie {
   /** La pluie d'encre et les éclairs de son dernier combat. */
   private couvrirLeCiel(dt: number): void {
     const combat = this.jeu.boss
-    const { orage } = this.rendu
-    orage.force = lisser(orage.force, combat?.orage ? 1 : 0, 1.5, dt)
-    if (orage.force < 0.01) orage.force = 0
+    const { rendu } = this
+    const orage = lisser(rendu.orage || 0, combat?.orage ? 1 : 0, 1.5, dt)
+    rendu.orage = orage < 0.01 ? 0 : orage
     const t = combat?.orage ? combat.foudre : Infinity
     // Deux battements, puis il s'éteint.
-    orage.eclair = t < 0.08 ? 1 : t < 0.14 ? 0.15 : t < 0.4 ? 0.8 * (1 - (t - 0.14) / 0.26) : 0
+    rendu.eclair = t < 0.08 ? 1 : t < 0.14 ? 0.15 : t < 0.4 ? 0.8 * (1 - (t - 0.14) / 0.26) : 0
   }
 
   /** Le boss, ses grandes attaques au sol et sa vie. Le combat quitté, tout s'en va avec. */
@@ -373,7 +373,7 @@ export class Partie {
         // La scène a ses propres acteurs : le boss du combat et ses marques s'en vont.
         this.quitterLeBoss()
         document.documentElement.classList.remove('final')
-        this.rendu.orage.force = this.rendu.orage.eclair = 0
+        this.rendu.orage = this.rendu.eclair = 0
       }
       // Le jeu attend, la ville non.
       const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
