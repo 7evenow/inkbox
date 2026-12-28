@@ -1,10 +1,10 @@
 import type { Touche } from '../../commandes/touches'
 
 const PLANER = 'Gardé en l’air : planer. Gardé à l’arrêt : super saut'
-const ESQUIVER = 'Glisser, ou lâcher prise. En combat : esquiver là où tu pousses. Quand les traits autour de sa tête sont jaunes, l’adversaire en reste sonné'
+const ESQUIVER = 'Glisser, ou lâcher prise. En combat : esquiver là où tu pousses. Quand le signe au-dessus de sa tête est jaune, l’adversaire en reste sonné'
 const FRAPPER = 'Coups rapides sur l’adversaire le plus proche : trois, puis un quatrième qui le finit. Gardé : l’envoyer en l’air, ou ouvrir sa garde s’il se couvre'
 const ARMER = 'Attaque de l’arme, à mélanger avec les coups rapides. Gardé : un coup lourd, qui se charge et part quand tu lâches'
-const DEVIER = 'pile quand les traits autour de sa tête sont jaunes : il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas'
+const DEVIER = 'pile quand le signe au-dessus de sa tête est jaune : il dévie le coup et couche l’adversaire, sonné, même en plein enchaînement. Marteler ne marche pas'
 const OUVRIR = 'il ouvre son territoire, une grande flaque où tout le monde s’englue, contre deux gouttes d’encre. Dedans,'
 const SURGIR = 'sa lame ou ses tentacules sortent sous celui que tu vises.'
 const PLONGER = 'il plonge et surgit derrière lui'

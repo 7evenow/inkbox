@@ -1,11 +1,11 @@
 import { hasard } from '../../commun/maths'
-import type { Element, Matiere } from '../elements'
+import type { Element, Lampe, Matiere } from '../elements'
 import { boite, cloture, cylindre, pente } from '../formes'
 import { grue } from '../grue'
 import { arbre, banc, escalier, rebuts } from '../pieces'
 import { antenne, applique, assembler, devant, type Facade, facade, lampadaire, type Morceau, morceau } from '../rue'
 import { CHANTIER, facadeEst, IMMEUBLES, PARC, PARKING } from './immeubles'
-import { PLACES_PEINTES, SOLIDES_DU_TOIT } from './toit-du-parking'
+import { CAGE, PLACES_PEINTES, SOLIDES_DU_TOIT, TOIT } from './toit-du-parking'
 import { BORDS, DECROCHE, enX, enZ, GRANDE, MOYENNE, TROTTOIR } from './plan'
 
 /** Les endroits qui ne ressemblent à aucun autre : ce sont eux qui disent où l'on est. */
@@ -151,7 +151,7 @@ function parc(): Morceau[] {
 }
 
 /** Le parking : quatre dalles ouvertes à tous les vents, et des rampes de l'une à l'autre. */
-function parking(): Morceau {
+function parking(): Morceau[] {
   const [u1, u2, v1, v2] = [PARKING.u[0] + 3, PARKING.u[1] - 4, PARKING.v[0] + 5, PARKING.v[1] - 1.5]
   const [pas, rampe, large] = [3.4, 17, 5.4]
   const elements: Element[] = []
@@ -181,11 +181,27 @@ function parking(): Morceau {
   }
   for (let u = u1 + 0.5; u < interieur + 0.5; u += (interieur - u1 - 0.8) / 4) for (let v = v1 + 0.5; v < v2; v += (v2 - v1 - 1) / 6) elements.push(pose([u - 0.25, u + 0.25], [v - 0.25, v + 0.25], 0, 4 * pas - 0.35, 'beton', { fin: true }))
   const facadeDuParking: Facade = { x: enX((u1 + u2) / 2), z: enZ(v2), cap: 0, largeur: u2 - u1 }
-  return morceau({
+  const ouvrage = morceau({
     elements: [...elements, ...SOLIDES_DU_TOIT, boite(devant(facadeDuParking, -8, 4 * pas + 1.4, 0), [12, 2.6, 0.4], 'encre', { fin: true }), ...[-13, -3].map((cote) => boite(devant(facadeDuParking, cote, 4 * pas, 0), [0.2, 1.5, 0.2], 'encre', DECOR))],
     peintures: [{ motif: 'texte', texte: 'PARKING', x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 0.21, taille: 1.6, cap: 0, matiere: 'neonJaune' }, ...PLACES_PEINTES],
     lampes: [...lampes, { x: devant(facadeDuParking, -8, 0, 0)[0], y: 4 * pas + 2.7, z: enZ(v2) + 1, matiere: 'neonJaune', force: 1.2, portee: 20, cap: 0, penche: 40 }],
   })
+  return [ouvrage, ...eclairageDuToit()]
+}
+
+/** Le dernier étage est à ciel ouvert : des lampadaires derrière les voitures, et un projecteur sur la cage d'escalier. On s'y bat de nuit. */
+function eclairageDuToit(): Morceau[] {
+  const rangees = [{ b: -17.4, cap: 0 }, { b: 21, cap: 180 }]
+  const lampadaires = rangees.flatMap(({ b, cap }) =>
+    [-14, -1, 12].map((a) => {
+      const { elements, lampes } = lampadaire(TOIT.x + a, TOIT.z + b, cap, TOIT.y)
+      // Plus forts que ceux des rues : ils doivent porter jusqu'au milieu du toit.
+      return morceau({ elements, lampes: lampes.map((lampe) => ({ ...lampe, force: 1.5, portee: 24, penche: 62 })) })
+    }),
+  )
+  const projecteur: Lampe = { x: TOIT.x + CAGE.a - CAGE.large / 2 - 0.35, y: TOIT.y + CAGE.haut + 0.5, z: TOIT.z + CAGE.b, matiere: 'neonJaune', force: 1.1, portee: 22, cap: -90, penche: 28 }
+  // Le projecteur, lui, est déjà dessiné sur la cage.
+  return [...lampadaires, morceau({ lampes: [projecteur] })]
 }
 
 /** Le chantier : un immeuble dont il n'y a que les dalles et les poteaux, sa grue, et ce qu'il reste à monter. */
@@ -303,5 +319,5 @@ export function alentours(): Element[] {
   return elements
 }
 
-export const lieux = (): Morceau => assembler(...place(), ...tour(), ...parc(), parking(), ...chantier(), ...cours(), ...quai(), passerelle())
+export const lieux = (): Morceau => assembler(...place(), ...tour(), ...parc(), ...parking(), ...chantier(), ...cours(), ...quai(), passerelle())
 

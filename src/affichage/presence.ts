@@ -1,4 +1,4 @@
-import type { Signal } from '../simulation/evenements'
+import { deLaBase, type Signal } from '../simulation/evenements'
 import type { Jeu } from '../simulation/jeu'
 import { Bruits } from '../son/bruits'
 import type { Son } from '../son/son'
@@ -90,6 +90,8 @@ export class Presence<T extends Parties = Parties, J extends Jeu = Jeu> {
   reagir(evenement: Signal): void {
     const { vue, gestes, poussiere, bruits, consignes } = this.parties
     if (evenement.nom === 'retour') consignes.oublier()
+    // Il tape le sol : l'image le sent.
+    if (deLaBase(evenement) && evenement.nom === 'choc' && evenement.moment === 'sol') this.outils.camera.secouer(0.8)
     gestes.reagir(evenement, vue)
     poussiere.reagir(evenement, vue)
     bruits.reagir(evenement)

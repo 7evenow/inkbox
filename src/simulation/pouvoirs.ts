@@ -1,6 +1,7 @@
 import type { Mannequin } from './adversaires/mannequin'
 import type { Jeu } from './jeu'
 import type { Mouvement } from './mouvements/contrat'
+import type { SorteDeChoc } from './mouvements/encaisser'
 import { MOUVEMENTS_COMMUNS } from './mouvements/table'
 import { MONTEE_MAX } from './trajet'
 
@@ -68,8 +69,8 @@ export class Pouvoirs {
   /** Il vient d'achever un adversaire. */
   aAcheve(_jeu: Jeu): void {}
 
-  /** Un coup le touche. `dx`, `dz` : sa direction. `force` : 1 pour un coup de poing, plus pour une batte. */
-  encaisser(_jeu: Jeu, _dx: number, _dz: number, _force: number): void {}
+  /** Un coup le touche. `dx`, `dz` : sa direction. `force` : 1 pour un coup de poing, plus pour une batte. `sorte` : ce qu'il lui fait, s'il ne fait pas que le bousculer. */
+  encaisser(_jeu: Jeu, _dx: number, _dz: number, _force: number, _sorte?: SorteDeChoc): void {}
 
   // Ce qu'il change aux mouvements de la base.
 
@@ -120,6 +121,11 @@ export class Pouvoirs {
     return 0
   }
 
+  /** De même face à la grosse attaque d'un boss : le temps avant qu'elle l'atteigne. */
+  get parfaiteDeLoin(): number {
+    return 0
+  }
+
   /** Il sait se battre : la rue peut avoir besoin de lui. */
   get seBat(): boolean {
     return false
@@ -142,6 +148,16 @@ export class Pouvoirs {
 
   /** Les coups lui passent au travers, ou à côté. */
   intouchable(_jeu: Jeu): boolean {
+    return false
+  }
+
+  /** Un bras de boss, esquivé au dernier moment, est resté tendu le long de ce segment : il peut le saisir, et le lui retourner. Faux : il n'en fait rien. */
+  retourner(_jeu: Jeu, _bras: { x: number; y: number; z: number; dx: number; dz: number; long: number }): boolean {
+    return false
+  }
+
+  /** La grosse attaque d'un boss, qui ne s'esquive pas comme un coup, ne le trouve pas. */
+  eviteLesGrosses(_jeu: Jeu): boolean {
     return false
   }
 

@@ -1,12 +1,13 @@
 import { melanger } from '../../../commun/maths'
+import { type ChocAVoir, chocAVoir } from '../../../affichage/encaisses'
 import { Vue } from '../../../affichage/vue'
 import { type Bord, chercherUnBord } from '../simulation/bord'
-import { SONNEE } from '../simulation/combat/encaisser'
 import type { Coup } from '../simulation/combat/coups'
 import type { GesteDEsquive } from '../simulation/combat/esquive'
 import { AVANCE, ENCAISSE } from '../simulation/combat/garde'
 import { couvre, lesMains, sonMoment } from '../simulation/combat/partition'
 import type { Scene } from '../simulation/combat/scene'
+import { GESTE, type Projectile, SE_REMET } from '../simulation/tirs'
 import type { Prise } from '../simulation/voiture'
 import { type Eclipse, S_CLAQUE } from '../simulation/eclipse'
 import type { Jeu } from '../simulation/jeu'
@@ -86,7 +87,16 @@ export class VueDuDeuxieme extends Vue {
   victime = -1
   /** Son bond vers quelqu'un, et le coup qu'elle prend : où elle en est, de 0 à 1. Null : non. */
   bond: { readonly place: number; readonly aGauche: boolean } | null = null
-  sonnee: number | null = null
+  /** Ce qu'elle montre du coup qu'elle encaisse. Null : aucun. */
+  choc: ChocAVoir | null = null
+  /** Ses explosions à distance en route. La petite qu'elle jette : où en est son geste, de 0 à 1, et de quelle main. La grosse qu'elle charge : de 0 à 1, puis depuis combien elle l'a lâchée, de 0 à 1, ou null. */
+  tirs: readonly Projectile[] = []
+  jet: { readonly place: number; readonly aGauche: boolean } | null = null
+  visee: { readonly charge: number; readonly lachee: number | null } | null = null
+  /** Sa grande vrille : vers quel côté, et où en est son geste, de 0 à 1. Null : elle n'en fait pas. */
+  vrille: { readonly aDroite: boolean; readonly place: number } | null = null
+  /** Elle retourne un bras de boss : depuis quand, et s'il est à sa gauche. La main qui le tient, c'est celle de ce côté. */
+  retour: { readonly age: number; readonly aGauche: boolean } | null = null
   /** Son esquive, vers quel côté, où en est son geste, de 0 à 1, et celui qu'elle évite. `demiTour` : voir `Esquive`. Null : elle n'esquive pas. */
   esquive: { readonly geste: GesteDEsquive; readonly aDroite: boolean; readonly place: number; readonly parfaite: boolean; readonly demiTour: number | null; readonly lui: Readonly<Record<'x' | 'z', number>> } | null = null
   /** Elle arrête une voiture : laquelle, quel geste, et où il en est, de 0 à 1. */
@@ -125,9 +135,15 @@ export class VueDuDeuxieme extends Vue {
     if (scene) this.coup = { geste: scene.geste, aGauche: scene.miroir, place: sonMoment(scene.partition, scene.temps < 0 ? -scene.partition.arrive * (scene.temps / -scene.elan) : scene.temps), touche: scene.temps >= 0, lui: scene.lui }
     else this.coup = combat.frappe && { geste: combat.frappe.coup, aGauche: combat.frappe.aGauche, place: combat.frappe.place, touche: combat.frappe.touche, lui: combat.frappe.cible }
     this.bond = bond && { place: Math.min(1, bond.age / bond.duree), aGauche: bond.aGauche }
-    this.sonnee = jeu.mouvement === 'encaisser' ? Math.min(1, jeu.depuisDebut / SONNEE) : null
+    this.choc = jeu.mouvement === 'encaisser' ? chocAVoir(pouvoirs.encaissement, jeu.corps.vy) : null
     const { garde, esquive } = combat
     this.esquive = esquive && { ...esquive }
+    this.vrille = combat.vrille && { ...combat.vrille }
+    this.retour = combat.retour && { age: combat.retour.age, aGauche: combat.retour.aGauche }
+    const { visee, volants, jet, main } = pouvoirs.tirs
+    this.tirs = volants
+    this.jet = jet && { place: Math.min(1, jet.age / GESTE), aGauche: main === 1 }
+    this.visee = visee && { charge: visee.charge, lachee: visee.lachee === null ? null : Math.min(1, visee.lachee / SE_REMET) }
     this.garde = garde && { pas: garde.pas, avance: Math.min(1, this.vitesse / AVANCE), choc: garde.depuisLeChoc < ENCAISSE ? garde.depuisLeChoc / ENCAISSE : null, aGauche: garde.aGauche }
     this.enGarde = combat.depuisTouche < EN_GARDE || jeu.adversaires.menace.enCombat(jeu)
     this.vol = vol.duree > 0 ? Math.max(0, pouvoirs.resteDeVol / vol.duree) : 1

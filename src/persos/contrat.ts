@@ -1,9 +1,11 @@
+import type { FaireImagesDeBoss } from '../affichage/boss/images'
 import type { Figurant } from '../affichage/figurant'
 import type { Apparence, Moule } from '../affichage/moule'
 import type { Outils, Presence } from '../affichage/presence'
 import type { Touche } from '../commandes/touches'
 import type { Hud } from '../interface/hud'
 import type { Groupes, ValeursDe } from '../reglages'
+import type { DefinitionDeBoss } from '../simulation/boss/combat'
 import type { Jeu } from '../simulation/jeu'
 
 /**
@@ -22,6 +24,8 @@ export interface FicheDePerso<J extends Jeu = Jeu, S extends Presence = Presence
   readonly apparence: Apparence
   /** Son corps quand une cinématique le fait jouer, avec ce qui ballotte sur lui. Sans rien, un corps de base. */
   figurant?(moule: Moule): Figurant
+  /** En boss, quand c'est lui qu'on affronte : son combat, et de quoi le montrer. */
+  readonly boss?: { readonly combat: DefinitionDeBoss; readonly images: FaireImagesDeBoss }
   /** Ses réglages, en plus de ceux de tout le monde. */
   readonly reglages?: G
   /** Ses touches, en plus de courir, regarder, sauter et glisser. */

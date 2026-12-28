@@ -1,3 +1,6 @@
+import type { ImagesDeBoss } from './affichage/boss/images'
+import { Alertes } from './affichage/alertes'
+import { Indicateurs } from './affichage/boss/indicateurs'
 import { Camera } from './affichage/camera'
 import { Mannequins } from './affichage/mannequins'
 import type { Moule, Mouvements } from './affichage/moule'
@@ -15,11 +18,13 @@ import type { Demande } from './commandes/commandes'
 import { lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
 import { Annonce } from './interface/annonce'
+import { BarreDeBoss } from './interface/barre-de-boss'
 import { Carte } from './interface/carte'
 import { Repere } from './interface/repere'
 import { ToucheAFaire } from './interface/touche'
 import { BarreDeVie } from './interface/barre-de-vie'
 import { RENDEZ_VOUS } from './persos/tous'
+import type { FicheDePerso } from './persos/contrat'
 import type { Pret } from './persos/troupe'
 import type { Reglages } from './reglages'
 import { deLaBase } from './simulation/evenements'
@@ -56,6 +61,14 @@ export class Partie {
   private readonly bruitsDeRue = new BruitsDeRue(this.son)
   private readonly barreDeVie: BarreDeVie
   private readonly annonce: Annonce
+  private readonly barreDeBoss: BarreDeBoss
+  private readonly indicateurs: Indicateurs
+  /** L'indicateur d'esquive au-dessus du perso joué. */
+  private readonly sonAlerte: Alertes
+  /** Le boss qui attend après la scène du toit, et comment se mettre dans la peau de celui qui l'affronte. Null tant qu'on ne les a pas reçus. */
+  private adversaire: { boss: NonNullable<FicheDePerso['boss']>; moule: Moule; incarnerLeHeros: () => Promise<void> } | null = null
+  /** Le boss à l'image, pendant son combat. */
+  private images: ImagesDeBoss | null = null
   private readonly repere: Repere
   private readonly aPresser: ToucheAFaire
   /** Le plan du quartier, à ouvrir. Null dans une ville qui n'a pas de rues. */
@@ -96,6 +109,9 @@ export class Partie {
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.barreDeVie = new BarreDeVie(page)
     this.annonce = new Annonce(page)
+    this.barreDeBoss = new BarreDeBoss(page)
+    this.indicateurs = new Indicateurs(this.rendu.ouvrir())
+    this.sonAlerte = new Alertes(this.rendu.ouvrir())
     this.repere = new Repere(page)
     this.aPresser = new ToucheAFaire(page)
     this.carte = this.jeu.rue && new Carte(page, this.jeu.rue)
@@ -120,6 +136,30 @@ export class Partie {
 
   donnerRendezVous(distribution: Distribution, gestes: Mouvements): void {
     this.invite = { rendezVous: new RendezVous(this.rendu.ouvrir(), distribution.lui, gestes), distribution, gestes }
+  }
+
+  donnerBoss(boss: NonNullable<FicheDePerso['boss']>, moule: Moule, incarnerLeHeros: () => Promise<void>): void {
+    this.adversaire = { boss, moule, incarnerLeHeros }
+  }
+
+  /** La scène finie, on l'affronte : dans la peau de celui qui lui tient tête, sur le toit fermé. */
+  async affronter(): Promise<void> {
+    const { adversaire, jeu } = this
+    if (!adversaire) return
+    await adversaire.incarnerLeHeros()
+    this.quitterLeBoss()
+    this.images = adversaire.boss.images(
+      { loge: this.rendu.ouvrir(), terrain: jeu.terrain, son: this.son, secouer: (force) => this.camera.secouer(force) },
+      adversaire.moule,
+    )
+    jeu.defier(adversaire.boss.combat)
+    this.indicateurs.border(adversaire.boss.combat.arene)
+  }
+
+  private quitterLeBoss(): void {
+    this.images?.fermer()
+    this.images = null
+    this.indicateurs.effacer()
   }
 
   donnerDuel(distribution: Distribution, gestes: Mouvements): void {
@@ -194,11 +234,13 @@ export class Partie {
         camera.poser(vue, reglages)
         mesures.oublier()
         mannequins.effacer()
+        this.sonAlerte.effacer()
       }
       presence.reagir(evenement)
       if (deLaBase(evenement)) {
         this.bruitsDeRue.reagir(evenement, camera.oeil)
         this.annonce.reagir(evenement)
+        this.barreDeBoss.reagir(evenement)
       }
       hud?.reagir(evenement)
     }
@@ -206,12 +248,15 @@ export class Partie {
     this.rendu.eclats.eteindre()
     presence.bouger(dtJeu)
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
+    this.montrerLeBoss(dt, dtJeu)
+    this.sonAlerte.avancer([vue.alerte], () => presence.parties.corps.os('tete'), dtJeu)
     this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dtJeu)
     this.rames?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
     poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
+    camera.auLarge = jeu.boss !== null
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
     hud?.montrer(dt)
@@ -223,13 +268,27 @@ export class Partie {
       rendezVous.avancer(vue, camera.oeil.position, dtJeu)
     }
     this.monterLeDuel()
-    this.defi = this.prochain && defier(vue)
+    this.defi = jeu.boss ? null : this.prochain && defier(vue)
     this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu) ?? rendezVous?.aPresser ?? this.defi, camera.oeil, demande.enMain ?? 'clavier')
     if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position
     this.rendu.abri = lisser(this.rendu.abri, this.jeu.terrain.plafond(x, z, 0, y) < y + TOIT ? 1 : 0, 6, dt)
     this.temps += dtJeu
+  }
+
+  /** Le boss, ses grandes attaques au sol et sa vie. Le combat quitté, tout s'en va avec. */
+  private montrerLeBoss(dt: number, dtJeu: number): void {
+    const { boss: combat, adversaires } = this.jeu
+    this.barreDeBoss.montrer(combat, dt)
+    if (!combat) {
+      if (this.images) this.quitterLeBoss()
+      return
+    }
+    const lui = this.vue.mannequins[adversaires.mannequins.indexOf(combat.boss)]
+    if (lui) this.images?.avancer(combat, lui, this.camera.oeil, dtJeu)
+    const { boss } = combat
+    this.indicateurs.avancer(combat.dangers, boss.ouvert && boss.debout ? boss : null, dtJeu)
   }
 
   /** Fait vivre une image de la scène. Faux quand le jeu reprend. */
@@ -244,6 +303,7 @@ export class Partie {
         presence.reagir({ nom: 'retour' })
         presence.montrer(false)
         this.invite?.rendezVous.cacher()
+        this.sonAlerte.effacer()
         this.repere.montrer(null, camera.oeil, vue)
       }
       // Le jeu attend, la ville non.
@@ -263,7 +323,10 @@ export class Partie {
     if (!scene.finie) return !scene.commencee
     scene.fermer()
     this.enCours = null
-    if (scene instanceof Duel) this.prevoirLeDuel()
+    if (scene instanceof Duel) {
+      this.prevoirLeDuel()
+      void this.affronter()
+    }
     return false
   }
 

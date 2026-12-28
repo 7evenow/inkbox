@@ -18,7 +18,7 @@ const [LARGE, EPAIS, COURBE] = [0.3, 0.05, 0.42]
 const FENTE = { ecart: 0.72, bords: [0.5, 0.95], haut: 1.9 } as const
 
 /** D'où elles partent, vers où, et jusqu'à quelle distance. */
-export type Depart = Pick<Onde, 'x' | 'y' | 'z' | 'dx' | 'dz' | 'loin' | 'large' | 'pleine' | 'fait'>
+export type Depart = Pick<Onde, 'x' | 'y' | 'z' | 'dx' | 'dz' | 'loin' | 'large' | 'pleine' | 'fait'> & { readonly taille?: number }
 
 interface Lame {
   /** À quelle distance du départ elle sort, et de combien sur le côté, en mètres. */
@@ -54,7 +54,7 @@ export class Geyser {
       return {
         loin: melanger(depart, onde.loin, (n + 0.6) / nombre),
         cote: cote * onde.large * this.entre(0.05, 0.42),
-        haut: melanger(PETITE, GRANDE, (n / nombre) ** 0.8) * this.entre(0.85, 1.15) * (onde.pleine ? 1 + A_FOND : 1),
+        haut: melanger(PETITE, GRANDE, (n / nombre) ** 0.8) * this.entre(0.85, 1.15) * (onde.pleine ? 1 + A_FOND : 1) * (onde.taille ?? 1),
         tourne: this.entre(-0.35, 0.35),
         penche: cote * this.entre(0.12, 0.42),
         sol: onde.y,

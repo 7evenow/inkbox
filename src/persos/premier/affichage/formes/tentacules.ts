@@ -32,6 +32,8 @@ export class Tentacules {
   readonly bout = new THREE.Vector3()
   /** De 0 à 1 : l'encre que son coup lourd y a ramassée. */
   gorgee = 0
+  /** Tant de fois plus épaisses : en boss, elles doivent se lire d'un bout à l'autre d'un toit. */
+  epaisseur = 1
   private readonly fibres: Fibres
   private readonly brins: { angle: number; loin: number; fin: number; onde: number; gros: number; crochet: number; tard: number; ouvre: number }[]
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
@@ -135,7 +137,7 @@ export class Tentacules {
     const folle = n >= FIBRES - FOLLES
     const etage = ((n * 7) % FIBRES) / (FIBRES - 1) - 0.5
     // Elles ne poussent pas toutes ensemble : quelques-unes crèvent le bras d'abord, les autres les rattrapent.
-    const mince = melanger(1, Math.sqrt(NATUREL / Math.max(NATUREL, long)), 0.35) * (1 + GROSSIT * this.gorgee)
+    const mince = melanger(1, Math.sqrt(NATUREL / Math.max(NATUREL, long)), 0.35) * (1 + GROSSIT * this.gorgee) * this.epaisseur
     const poussee = borner(pousse * 1.45 - 0.45 * tard, 0, 1)
     this.points.forEach((point, a) => {
       const s = a / (ANNEAUX - 1)

@@ -2,7 +2,7 @@ import { angleCourt, borner, enRadians } from '../../commun/maths'
 import type { Mannequin as SaPlace } from '../../ville/elements'
 import { MARCHE, MARCHE_EN_LAIR, RAYON, RAYON_PIEDS } from '../corps'
 import type { Mur, Terrain } from '../terrain'
-import { IMPARABLES, PORTEE } from '../ennemis/armes'
+import { DEGATS, DEGATS_D_ENCRE, IMPARABLES, PLUS_FORT, PORTEE, REPOUSSE } from '../ennemis/armes'
 import { A_DECOUVERT, cout, estUneFin, VIE } from '../ennemis/vie'
 import type { Effet, Reaction, Vol } from './effets'
 
@@ -87,6 +87,8 @@ const COLLE = 0.12
 const [SUIT, PIVOT] = [3, 14]
 /** Il ne s'occupe du perso que s'il est à cette distance. */
 const ATTENTIF = 14
+/** Un coup à mains nues porte à cette distance, avant ce qu'ajoute une arme. En mètres. */
+const ATTEINT = 1.75
 /** Le perso ne lui passe pas au travers : il le pousse. */
 const LARGEUR = 0.55
 const HAUTEUR = 1.6
@@ -154,6 +156,27 @@ export class Mannequin {
   /** Le coup qu'il donne ne s'arrête pas : il faut l'esquiver. */
   get imparable(): boolean {
     return this.etat === 'attaque' && frappeFort(this.depart.arme, this.attaque)
+  }
+
+  /** Un boss : on ne le saisit pas, on ne le jette pas, on ne l'achève pas d'un coup. */
+  get estUnBoss(): boolean {
+    return false
+  }
+
+  /** Jusqu'où porte son coup, en mètres. */
+  get allonge(): number {
+    return ATTEINT + PORTEE[this.depart.arme ?? 'poings']
+  }
+
+  /** Ce que coûte son coup, et de combien il repousse, en nombre de fois l'ordinaire. */
+  get degats(): number {
+    const { arme } = this.depart
+    return (arme ? DEGATS[arme] : DEGATS_D_ENCRE) * (this.imparable ? PLUS_FORT : 1)
+  }
+
+  get repousse(): number {
+    const { arme } = this.depart
+    return (arme ? REPOUSSE[arme] : 1) * (this.imparable ? PLUS_FORT : 1)
   }
 
   /** Et le prochain ? */
@@ -657,7 +680,7 @@ export class Mannequin {
     this.passer('projeté')
   }
 
-  private passer(etat: EtatDeMannequin): void {
+  protected passer(etat: EtatDeMannequin): void {
     this.etat = etat
     // Défait, il garde ce qu'il avait : écrasé au sol, ou éclaté contre un mur.
     if (etat !== 'défait') this.auSol = !this.enLAir
@@ -770,7 +793,7 @@ export class Mannequin {
   }
 
   /** Avance à plat, et sort des murs. Renvoie celui qu'il a touché. */
-  private glisser(terrain: Terrain, dt: number): Mur | null {
+  protected glisser(terrain: Terrain, dt: number): Mur | null {
     this.x += this.vx * dt
     this.z += this.vz * dt
     const mur = terrain.mur(this.x, this.z, RAYON, this.y + MARCHE, this.y + HAUTEUR)
@@ -780,7 +803,7 @@ export class Mannequin {
     return mur
   }
 
-  private suivreLeSol(terrain: Terrain): void {
+  protected suivreLeSol(terrain: Terrain): void {
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)
     if (sol && sol.hauteur > this.y - MARCHE) this.y = sol.hauteur
     else {

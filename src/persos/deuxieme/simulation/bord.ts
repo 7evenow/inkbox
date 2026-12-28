@@ -26,7 +26,8 @@ const ESSAIS = 14
 
 /** Un endroit où une explosion peut la porter. */
 export interface Bord {
-  readonly genre: 'bord' | 'barre' | 'poteau'
+  /** `dessus` : le toit d'une voiture, où elle se pose. */
+  readonly genre: 'bord' | 'barre' | 'poteau' | 'dessus'
   /** Sa marque à l’écran. */
   readonly x: number
   readonly y: number
@@ -45,6 +46,7 @@ export interface Bord {
 /** Plus court que ça, glisser le long ne vaut pas la peine, en mètres. Et s'il pousse presque en travers du bord, ce n'est pas le long. */
 const [UN_PEU, LE_LONG] = [0.7, 0.4]
 
+
 /** Le bord que regarde le joueur, ou null s'il n'y en a pas à portée. */
 export function chercherUnBord(jeu: Jeu): Bord | null {
   const { corps, prises, ordres } = jeu
@@ -54,6 +56,7 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
   const [ox, oy, oz] = [corps.x, corps.y + YEUX, corps.z]
   const [fx, fz] = [Math.sin(cap), Math.cos(cap)]
   const trouves: { bord: Bord; note: number }[] = []
+  const arene = jeu.boss?.definition.arene
 
   const proposer = (genre: Bord['genre'], x: number, y: number, z: number, nx: number, nz: number, axe: Bord['axe'] = null): void => {
     const [ex, ey, ez] = [x - ox, y - oy, z - oz]
@@ -65,7 +68,9 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
     const ecart = Math.hypot(cote, haut) / CONE
     if (ecart > 1) return
     const pieds =
-      genre === 'bord'
+      genre === 'dessus'
+        ? { piedsX: x, piedsY: y + AU_DESSUS, piedsZ: z }
+        : genre === 'bord'
         ? { piedsX: x + nx * DEVANT, piedsY: y + AU_DESSUS, piedsZ: z + nz * DEVANT }
         : { piedsX: x, piedsY: y - MAINS_LEVEES + 0.3, piedsZ: z }
     trouves.push({ bord: { genre, x, y, z, nx, nz, axe, ...pieds }, note: ecart + (LOINTAIN * distance) / portee })
@@ -87,18 +92,24 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
     }
   }
 
-  for (const { x, y, z, axeX, axeZ, demi, nx, nz } of prises.aretes) {
+  // Face à un boss, R1 ne connaît de la ville que ses voitures.
+  for (const { x, y, z } of arene?.perchoirs ?? []) {
+    const loin = Math.hypot(ox - x, oz - z) || 1
+    proposer('dessus', x, y, z, (ox - x) / loin, (oz - z) / loin)
+  }
+
+  for (const { x, y, z, axeX, axeZ, demi, nx, nz } of arene ? [] : prises.aretes) {
     // Seuls les bords tournés vers lui : les autres sont de l'autre côté du toit.
     if ((ox - x) * nx + (oz - z) * nz > 0.3) longer('bord', x, y, z, axeX, axeZ, demi, nx, nz)
   }
-  for (const { x, y, z, rayon } of prises.ronds) {
+  for (const { x, y, z, rayon } of arene ? [] : prises.ronds) {
     const loin = Math.hypot(ox - x, oz - z)
     if (loin < rayon + 0.3) continue
     const [nx, nz] = [(ox - x) / loin, (oz - z) / loin]
     proposer('bord', x + nx * rayon, y, z + nz * rayon, nx, nz)
   }
-  for (const { x, y, z, axeX, axeZ, demi } of prises.barres) longer('barre', x, y, z, axeX, axeZ, demi, 0, 0)
-  for (const { x, z, bas, haut } of prises.poteaux) proposer('poteau', x, Math.max(bas + 1, Math.min(haut - 0.2, oy + 2)), z, 0, 0)
+  for (const { x, y, z, axeX, axeZ, demi } of arene ? [] : prises.barres) longer('barre', x, y, z, axeX, axeZ, demi, 0, 0)
+  for (const { x, z, bas, haut } of arene ? [] : prises.poteaux) proposer('poteau', x, Math.max(bas + 1, Math.min(haut - 0.2, oy + 2)), z, 0, 0)
 
   trouves.sort((a, b) => a.note - b.note)
   return trouves.slice(0, ESSAIS).find(({ bord }) => convient(jeu, bord))?.bord ?? null
@@ -126,8 +137,9 @@ function convient({ corps, terrain }: Jeu, { genre, x, y, z, nx, nz, piedsX, pie
     if (dessous && dessous.hauteur > y - VIDE) return false
     if (!degage(terrain, x - nx * DERRIERE, z - nz * DERRIERE, y, PLACE) || !degage(terrain, piedsX, piedsZ, piedsY, PLACE)) return false
   }
-  // Rien entre lui et le bord.
-  const [ex, ey, ez] = [x + nx * 0.12 - ox, y + 0.1 - oy, z + nz * 0.12 - oz]
+  if (genre === 'dessus' && !degage(terrain, piedsX, piedsZ, piedsY, PLACE)) return false
+  // Rien entre lui et le bord. Un toit de voiture se vise de plus haut : de côté, sa propre caisse le cacherait.
+  const [ex, ey, ez] = [x + nx * 0.12 - ox, y + (genre === 'dessus' ? 0.5 : 0.1) - oy, z + nz * 0.12 - oz]
   const distance = Math.hypot(ex, ey, ez)
   const marge = genre === 'poteau' ? 0.6 : 0.05
   return terrain.rayon(ox, oy, oz, ex / distance, ey / distance, ez / distance, distance - marge) === null

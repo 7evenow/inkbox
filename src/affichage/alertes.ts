@@ -4,11 +4,10 @@ import { type Loge, ORDRE } from './loge'
 import { materiau } from './materiau'
 import COULEURS from './nuanceurs/alerte.frag.glsl?raw'
 import SOMMETS from './nuanceurs/alerte.vert.glsl?raw'
-import HASARD from './nuanceurs/hasard.glsl?raw'
 import type { GenreDAlerte } from './vue'
 
 /** La moitié de sa largeur, et de combien elle est au-dessus du cou, en mètres. */
-const [TAILLE, TETE] = [0.94, 0.17]
+const [TAILLE, TETE] = [0.44, 0.66]
 /** Elle jaillit en ce temps, et s'éteint en celui-ci, en secondes. */
 const [JAILLIT, RENTRE] = [0.14, 0.18]
 /** Au bon moment, un anneau s'en échappe en ce temps, en secondes. */
@@ -40,6 +39,7 @@ class Alerte {
     uSorti: { value: 0 },
     uPresse: { value: 0 },
     uTeinte: { value: new THREE.Color() },
+    uMaintenant: { value: TEINTES.maintenant },
   }
 
   constructor(loge: Loge) {
@@ -47,8 +47,8 @@ class Alerte {
     this.forme.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2))
     this.forme.setIndex([0, 1, 2, 0, 2, 3])
     loge.ajouter({
-      aplats: materiau(SOMMETS, [HASARD, COULEURS], this.uniformes, LUEUR),
-      encre: materiau(SOMMETS, [HASARD, COULEURS], this.uniformes, { visible: false }),
+      aplats: materiau(SOMMETS, COULEURS, this.uniformes, LUEUR),
+      encre: materiau(SOMMETS, COULEURS, this.uniformes, { visible: false }),
       ordre: ORDRE.lueur,
     })(this.forme)
     this.forme.setDrawRange(0, 0)
@@ -66,6 +66,8 @@ class Alerte {
     uTemps.value += dt
     if (presse || uOnde.value > 0) uOnde.value = Math.min(1, uOnde.value + dt / S_OUVRE)
     uPresse.value = lisser(uPresse.value, presse ? 1 : 0, GRANDIT, dt)
+    // Sa pose vient d'être choisie : sans ça, elle traînerait d'une image derrière lui.
+    tete.updateWorldMatrix(true, false)
     uOu.value.setFromMatrixPosition(tete.matrixWorld).y += TETE
     if (genre) uTeinte.value.copy(TEINTES[genre])
   }
@@ -77,7 +79,7 @@ class Alerte {
   }
 }
 
-/** Ceux qui vont frapper le disent eux-mêmes : une aura autour de la tête, la même pour tous les persos. */
+/** L'indicateur d'esquive, au-dessus de la tête du perso visé. Le même pour tous les persos, et rien sur ceux qui frappent. */
 export class Alertes {
   /** Deux frappent au plus, et le précédent finit de s'éteindre. */
   private readonly toutes: readonly Alerte[]

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FonduDesChocs, GESTES_DE_CHOC } from '../../../affichage/encaisses'
 import { Calque, cote } from '../../../affichage/animations'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
@@ -7,6 +8,9 @@ import type { Reglages } from '../../../reglages'
 import type { Evenement } from '../simulation/evenements'
 import { TOUS_LES_COUPS } from '../simulation/combat/coups-de-situation'
 import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
+import { AVANT_LE_RETOUR } from '../../../simulation/boss/combat'
+import { GRANDE_VRILLE } from '../simulation/combat/grande-esquive'
+import { S_EN_REMET, Y_VA } from '../simulation/combat/saisie'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
@@ -19,8 +23,8 @@ import type { VueDuDeuxieme } from './vue'
 
 /** Ce que sa route change à sa charge : lancée elle s'allonge, en virage une main descend vers le sol, et elle dérape pour repartir dans l'autre sens. */
 const EN_ROUTE = ['File a fond', 'File virage', cote('File virage', true)] as const
-const SIENNES = [...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
-const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Sonnee', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
+const SIENNES = [...GESTES_DE_CHOC, ...SES_ATTENTES, ...LES_FIGURES, 'File', ...EN_ROUTE, 'File derape', 'File au mur', 'Pied au mur', cote('Pied au mur', true), 'Passe', cote('Passe', true), 'Retombe', cote('Retombe', true)]
+const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
@@ -86,6 +90,9 @@ const [RETOURNEE, SE_TOURNE] = [0.4, 24]
 /** En vol, elle se penche en avant d'autant, en radians, et tout son corps suit la pente de sa route : de cette part en montant, et de celle-ci en plongeant, la tête la première. Et elle se couche plus encore dans ses virages : de tant par radian par seconde, et au plus de tant, en radians. */
 const [EN_AVANT, EN_MONTANT, EN_PLONGEANT, SE_COUCHE, COUCHEE] = [0.36, 0.95, 1.05, 0.17, 0.62]
 const DU_BRAS = /^(epaule|bras|deltoide|avantbras|main|doigts|bouts|pouce)/
+const DU_BUSTE = /^(dos|torse|epaule|bras|deltoide|avantbras|main|doigts|bouts|pouce)/
+/** Sous cette vitesse, en m/s, c'est tout son corps qui jette la petite. Elle y entre en ce temps-là, en secondes. */
+const [A_L_ARRET, SE_JETTE_UNE] = [1.5, 0.06]
 /** Quand elle se bat, sa tête, son dos et ses bras traînent, dépassent, et reviennent : de cette part, et tant de fois plus vite qu'en vol. Ce qui frappe traîne moins : il doit toucher juste. Ses jambes, elles, tiennent le sol. */
 const [SE_BALANCE, FRAPPE_JUSTE, PLUS_SEC] = [0.85, 0.35, 1.7]
 const PARTOUT: readonly Partout[] = ['tronc', 'brasG', 'brasD', 'jambeG', 'jambeD']
@@ -160,6 +167,13 @@ export class GestesDuDeuxieme extends Gestes {
   private eclipsee = false
   /** Elle arrête une voiture. */
   private aLaVoiture = false
+  /** Elle charge une explosion, ou la jette de tout son corps. */
+  private tirait = false
+  /** Le geste de la petite, posé sur sa course : d'une main, puis de l'autre. Et à quel point il y est. */
+  private readonly chocs = new FonduDesChocs()
+  private readonly jets: readonly Calque[]
+  private dernierJet: VueDuDeuxieme['jet'] = null
+  private partDuJet = 0
   /** De 0 à 1 : à quel point tout son corps vit autour de sa pose. Et sa vitesse à l'image d'avant. */
   private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
@@ -167,6 +181,7 @@ export class GestesDuDeuxieme extends Gestes {
   constructor(perso: Perso) {
     super(perso, [...SIENNES, ...DE_COMBAT])
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
+    this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
     this.souple = new CorpsSouple(perso)
     this.bras = new Bras(perso)
   }
@@ -176,16 +191,23 @@ export class GestesDuDeuxieme extends Gestes {
     if (evenement.nom === 'retour') {
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.filait = this.plane = false
-      this.derapait = null
+      this.derapait = this.dernierJet = null
+      this.partDuJet = 0
       this.arme = this.face = this.hisse = this.pivot = 0
       this.attentes.oublier()
       for (const ou of PARTOUT) this.vie[ou] = 0
       this.souple.oublier()
+      this.chocs.oublier()
       this.filee.oublier()
       this.assiette.oublier()
       this.bras.oublier()
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.geste = null
+    // Celui qu'elle vise est de côté : son bras se tend vers lui, où que regarde son corps.
+    if (evenement.nom === 'tir' && !evenement.gros) {
+      const ecart = Math.abs(angleCourt(Math.atan2(evenement.dx, evenement.dz) - vue.cap))
+      if (ecart > 0.35) this.bras.viser(evenement.main, { x: evenement.dx, y: evenement.dy, z: evenement.dz })
+    }
     if (evenement.nom !== 'explosion') return
     const { genre, dx, dy, dz, force, tour } = evenement
     if (genre === 'super saut') {
@@ -249,7 +271,8 @@ export class GestesDuDeuxieme extends Gestes {
     if (!this.tranquille) this.attentes.oublier()
     this.tranquille = false
     this.suivreSaRoute(vue, dt)
-    if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue)) return
+    if (this.prendreUnChoc(vue)) return
+    if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.geste !== null || file || (this.lancee && enLAir))
@@ -333,18 +356,62 @@ export class GestesDuDeuxieme extends Gestes {
     return true
   }
 
-  /** Un coup, une esquive, un bond, un coup reçu, ou sa garde. Vrai si elle se bat. */
+  /**
+   * Campée, elle charge la grosse puis la jette : la première moitié de son geste suit ce qu'elle a chargé.
+   * Et à l'arrêt, la petite a tout son corps derrière elle. En courant, seuls son buste et ses bras la jettent : voir `jeter`.
+   */
+  private tirer({ visee, jet, retour, auSol, vitesse }: VueDuDeuxieme): boolean {
+    const avant = this.tirait
+    const entier = visee !== null || retour !== null || (jet !== null && auSol && vitesse < A_L_ARRET)
+    this.tirait = entier
+    if (!entier) {
+      if (avant) this.animations.couper(SE_REMET)
+      return false
+    }
+    if (!avant) this.animations.couper(visee ? SE_BAT : SE_JETTE_UNE)
+    this.geste = this.plongeon = this.dosAuVol = null
+    this.lancee = this.plane = false
+    // Elle se ramasse vite, puis de moins en moins.
+    // Un bras saisi : la paume posée dessus, puis tout son corps suit l'explosion qui part.
+    if (retour) this.faire(cote('Tir', retour.aGauche), retour.age < AVANT_LE_RETOUR ? Math.min(0.5, (retour.age / Y_VA) * 0.5) : 0.5 + 0.5 * Math.min(1, (retour.age - AVANT_LE_RETOUR) / S_EN_REMET))
+    else if (visee) this.faire('Tir charge', visee.lachee === null ? 0.5 * (1 - (1 - visee.charge) ** 3) : 0.5 + 0.5 * visee.lachee)
+    else this.faire(cote('Tir', jet!.aGauche), jet!.place)
+    return true
+  }
+
+  /** Lancée, elle jette la petite par-dessus sa course, ou son saut : le buste et les bras seulement. */
+  private jeter({ jet, visee }: VueDuDeuxieme, dt: number): void {
+    const par_dessus = jet !== null && visee === null && !this.tirait
+    if (jet && par_dessus) this.dernierJet = jet
+    this.partDuJet = lisser(this.partDuJet, par_dessus ? 1 : 0, par_dessus ? 30 : 12, dt)
+    const { dernierJet } = this
+    if (!dernierJet || this.partDuJet < 0.02) return
+    this.jets[dernierJet.aGauche ? 1 : 0]!.poser(dernierJet.place, this.partDuJet)
+  }
+
+  /** Un coup l'a prise : tout ce qu'elle faisait s'arrête là. */
+  private prendreUnChoc({ choc }: VueDuDeuxieme): boolean {
+    this.chocs.passer(this.animations, choc?.nom ?? null)
+    if (!choc) return false
+    this.combat = this.geste = this.plongeon = this.dosAuVol = null
+    this.lancee = this.plane = this.filait = false
+    this.assiette.oublier()
+    this.faire(choc.nom, choc.place)
+    return true
+  }
+
+  /** Un coup, une esquive, un bond, ou sa garde. Vrai si elle se bat. */
   private seBattre(vue: VueDuDeuxieme, dt: number): boolean {
-    const { coup, bond, sonnee, esquive } = vue
+    const { coup, bond, esquive, vrille } = vue
     const avant = this.combat
     // Chaque coup finit armé de l'autre côté : sa garde aussi.
-    const [nom, aGauche, place] = coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['Sonnee', this.gardeAGauche, sonnee ?? 0]
+    const [nom, aGauche, place] = vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
     const encore = esquive !== null && esquive.place < this.evite
     this.evite = esquive?.place ?? 1
-    if (coup || esquive || bond || sonnee !== null) {
+    if (vrille || coup || esquive || bond) {
       this.combat = cote(nom, aGauche)
-      if (this.combat !== avant || encore) this.animations.couper(esquive ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
-      if (coup || esquive) this.gardeAGauche = !aGauche
+      if (this.combat !== avant || encore) this.animations.couper(esquive || vrille ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
+      if (coup || esquive || vrille) this.gardeAGauche = !aGauche
       this.geste = this.plongeon = this.dosAuVol = null
       this.lancee = this.plane = false
       this.faire(this.combat, place)
@@ -513,7 +580,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Lancée, c'est `Assiette` qui la penche. */
   protected override estTenu(vue: VueDuDeuxieme): boolean {
-    return super.estTenu(vue) || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
+    return super.estTenu(vue) || vue.choc !== null || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
   }
 
   /** Quand elle arme son saut, son corps reste ferme : la force se voit dans ses mains. */
@@ -525,6 +592,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override completer(vue: VueDuDeuxieme, dt: number): void {
     this.arme = lisser(this.arme, vue.auSol ? palier(0.12, 0.45, vue.arme) : 0, 16, dt)
     if (this.arme > 0.01) this.armer.poser(1, this.arme * 0.92)
+    this.jeter(vue, dt)
     const vit = this.geste !== null || vue.bond !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'
     for (const ou of PARTOUT) {
       const but = vit ? 1 : this.combat !== null ? this.auCombat(ou, vue) : 0

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FonduDesChocs, GESTES_DE_CHOC } from '../../../affichage/encaisses'
 import { Calque, cote } from '../../../affichage/animations'
 import { ETIREMENT, Gestes, SAUTS } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
@@ -11,7 +12,6 @@ import { TOUS_ELANCES } from '../simulation/combat/coups-elances'
 import { TOUS_DE_LA_FLAQUE } from '../simulation/combat/coups-flaque'
 import { TOUS_A_LA_LAME, TOUS_AUX_TENTACULES } from '../simulation/combat/coups-formes'
 import { CHARGES } from '../simulation/combat/coups-lourds'
-import { SONNE } from '../simulation/combat/encaisser'
 import type { GenreDEsquive } from '../simulation/combat/esquive'
 import { SCENES } from '../simulation/combat/finisher'
 import type { Forme } from '../simulation/combat/formes'
@@ -41,7 +41,6 @@ const ESQUIVES: Record<GenreDEsquive, readonly [string, string]> = {
   avant: ['Esquive avant', 'Parfaite avant'],
 }
 const quelleEsquive = ({ genre, miroir, parfaite }: VueDuPremier['esquive']): string => cote(ESQUIVES[genre][parfaite ? 1 : 0], miroir)
-const TOUCHE = 'Encaisse'
 /** Il dévie un coup, avec ce qu'il a en main : à chaque riposte sa façon de l'armer. */
 const CONTRES: Partial<Record<NomDeCoup, string>> = {
   'Riposte coude': 'Contre poing',
@@ -88,7 +87,7 @@ const LES_SIENNES = [
   ...Object.values(FORMES).flatMap(({ pousse, garde }) => [pousse, garde]),
   ...Object.values(ESQUIVES).flat().flatMap((nom) => [nom, cote(nom, true)]),
   ...Object.values(CONTRES), ...Object.values(GARDES).flat(),
-  TOUCHE, cote(TOUCHE, true), EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true),
+  ...GESTES_DE_CHOC, EN_PLANANT, EN_ENCRE.nom, SUR_LE_RAIL, cote(SUR_LE_RAIL, true),
   ...AU_FOUET,
 ]
 
@@ -103,6 +102,7 @@ export class GestesDuPremier extends Gestes {
   private occupees = false
   private geste = { nom: 'Repos', place: 0 }
   /** Temps depuis la sortie d'un dash. */
+  private readonly chocs = new FonduDesChocs()
   private depuisDash = Infinity
   /** Temps depuis son dernier coup, et s'il vient d'en lancer un autre. */
   private depuisCoup = Infinity
@@ -111,7 +111,6 @@ export class GestesDuPremier extends Gestes {
   /** Le pied droit devant, sur le rail : il change à chaque fois. */
   private droitier = false
   /** Le côté où sa tête part quand un coup le touche : il change à chaque fois. */
-  private sonne = false
   /** De combien il s'enfonce dans la flaque de ses jambes, en mètres, et de 0 à 1 à quel point elles manquent. */
   private enfonce = 0
   private brisees = 0
@@ -180,7 +179,6 @@ export class GestesDuPremier extends Gestes {
         break
       case 'attaque':
         if (!evenement.touche) break
-        this.sonne = !this.sonne
         this.nouveauCoup = true
         break
       case 'retour':
@@ -195,7 +193,9 @@ export class GestesDuPremier extends Gestes {
     this.depuisDash = vue.mouvement === 'dash' ? 0 : this.depuisDash + dt
     this.enchainer(vue)
     this.depuisCoup = vue.seBat ? 0 : this.depuisCoup + dt
-    if (!this.faireLeSien(vue, reglages, dt)) super.choisir(vue, reglages, dt)
+    this.chocs.passer(this.animations, vue.choc?.nom ?? null)
+    if (vue.choc) this.faire(vue.choc.nom, vue.choc.place)
+    else if (!this.faireLeSien(vue, reglages, dt)) super.choisir(vue, reglages, dt)
     if (!this.enParkour) this.sortirDuDash(dt)
   }
 
@@ -209,7 +209,6 @@ export class GestesDuPremier extends Gestes {
     else if (mouvement === 'esquive') this.faire(quelleEsquive(vue.esquive), vue.placeDEsquive)
     else if (mouvement === 'contre') this.faire(CONTRES[vue.contre.riposte!.nom]!, vue.placeDuContre)
     else if (mouvement === 'garde') this.seCouvrir(vue, dt)
-    else if (mouvement === 'encaisser') this.faire(cote(TOUCHE, this.sonne), Math.min(1, vue.depuisDebut / SONNE))
     else if (mouvement === 'rail') this.tenir(cote(SUR_LE_RAIL, this.droitier), 0.6, dt)
     else if (mouvement === 'planer') this.tenir(EN_PLANANT, 0.1, dt)
     else if (!this.enParkour && vue.liquide && (vue.auSol || vue.surUnMur) && mouvement !== 'glissade') this.couler(vue, reglages, dt)
@@ -218,7 +217,8 @@ export class GestesDuPremier extends Gestes {
   }
 
   protected override estTenu(vue: VueDuPremier): boolean {
-    return super.estTenu(vue) || vue.seBat || vue.mouvement === 'mur d’encre'
+    // Un coup qui l'emporte n'est pas un élan à lui : il ne s'y penche pas.
+    return super.estTenu(vue) || vue.choc !== null || vue.seBat || vue.mouvement === 'mur d’encre'
   }
 
   /** Il tremble aussi quand il tend son fouet de toutes ses forces. */

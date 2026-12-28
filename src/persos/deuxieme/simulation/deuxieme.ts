@@ -1,4 +1,5 @@
 import { angleCourt, borner, hasard, melanger, palier } from '../../../commun/maths'
+import { Encaissement, type SorteDeChoc } from '../../../simulation/mouvements/encaisser'
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
@@ -14,6 +15,8 @@ import { coup } from './combat/coup'
 import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
+import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
+import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
@@ -23,6 +26,7 @@ import { propulsion } from './propulsion'
 import { eclipse } from './eclipse'
 import { arc, rebond } from './rebond'
 import { Speciaux } from './speciaux'
+import { tirer, Tirs } from './tirs'
 import { sautLache, superSaut } from './super-saut'
 import { aPresser, arretDeFace, arretDuMoteur, arretParDerriere, arretParLeFlanc, demanderLArret, maniere, type Prise } from './voiture'
 import { veutVoler, vol } from './vol'
@@ -60,8 +64,10 @@ export interface Frappe {
 
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
+  /** Ce qui lui arrive quand un coup la touche. */
+  readonly encaissement = new Encaissement()
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, esquive, bond, coup, rebond, versUnBord, propulsion, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -75,12 +81,16 @@ export class Deuxieme extends Pouvoirs {
   arretDemande = 0
   /** Ce que L1 ajoute à R2. */
   readonly speciaux = new Speciaux()
+  /** Ses explosions à distance. */
+  readonly tirs = new Tirs()
   /** Ses touches encore enfoncées. */
   readonly gardes = { charge: false, contre: false }
   /** Les explosions sans cible qu'il lui reste. Le sol et chaque prise les rendent. */
   boosts = 0
   /** Son vol vers un bord. Null : rien ne l'y emmène. */
   elan: Elan | null = null
+  /** Temps depuis sa dernière grande vrille. */
+  depuisLaVrille = Infinity
   /** Temps depuis qu'une explosion l'a posée sur un bord, et lequel. */
   depuisLeBord = Infinity
   bordTouche: Bord | null = null
@@ -180,6 +190,9 @@ export class Deuxieme extends Pouvoirs {
         this.volNeuf = true
         this.speciaux.surR2(jeu)
         return true
+      case 'tir':
+        this.tirs.demander(jeu)
+        return true
       case 'saut':
         return this.seRamasser(jeu)
     }
@@ -194,6 +207,7 @@ export class Deuxieme extends Pouvoirs {
   override garder(action: string, oui: boolean): void {
     if (action === 'poings' || action === 'pieds') return this.combat.garder(action, oui)
     if (action === 'contre') this.gardes.contre = oui
+    if (action === 'tir') this.tirs.gardee = oui
     if (action !== 'charge') return
     this.gardes.charge = oui
     if (!oui) this.volNeuf = false
@@ -313,9 +327,10 @@ export class Deuxieme extends Pouvoirs {
     this.boosts = this.reglages.propulsion.nombre
     this.elan = this.frappe = this.bordTouche = null
     this.speciaux.oublier()
+    this.tirs.oublier()
     this.resteDeVol = this.reglages.vol.duree
     this.propulsionDemandee = 0
-    this.depuisPropulsion = this.depuisLeBord = Infinity
+    this.depuisPropulsion = this.depuisLeBord = this.depuisLaVrille = Infinity
     this.sansDirection = this.appui = this.avantUnCoup = 0
     this.derape = this.volNeuf = this.portee = false
     this.detour = null
@@ -332,12 +347,18 @@ export class Deuxieme extends Pouvoirs {
     this.arretDemande -= dt
     this.depuisPropulsion += dt
     this.depuisLeBord += dt
+    this.depuisLaVrille += dt
     this.combat.avancer(dt)
     this.speciaux.avancer(dt)
+    this.tirs.avancer(jeu, dt)
     this.devier(jeu, dt)
     if (this.ramassee === null || OBSTACLES.includes(jeu.mouvement)) return
     if (jeu.tient || (!corps.auSol && jeu.tempsDepuisLeBord > saut.tolApres)) this.neRienCharger()
     else if (ordres.sautGarde) this.ramassee += dt
+  }
+
+  override atteindre(jeu: Jeu, dt: number): void {
+    this.tirs.atteindre(jeu, dt)
   }
 
   override toucherLeSol(jeu: Jeu): void {
@@ -389,10 +410,30 @@ export class Deuxieme extends Pouvoirs {
     return this.reglages.combat.parfaite
   }
 
-  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. */
-  override intouchable(): boolean {
+  override get parfaiteDeLoin(): number {
+    return PARFAITE
+  }
+
+  /** Quand elle contre, rien ne l'arrête avant qu'elle n'ait frappé. Et au début de sa grande vrille. */
+  override intouchable(jeu: Jeu): boolean {
+    if (this.eviteLesGrosses(jeu)) return true
     const { frappe } = this.combat
     return frappe?.coup.contre !== undefined && !frappe.touche
+  }
+
+  /** Elle attend que sa vrille la rende, et ne le saisit pas si un coup l'a prise. */
+  override retourner(jeu: Jeu, bras: Parameters<typeof preparerLeRetour>[1]): boolean {
+    const { mouvement } = jeu
+    const vrille = this.combat.vrille
+    if (mouvement === grandeEsquive.nom && vrille && vrille.place * GRANDE_VRILLE.duree < GRANDE_VRILLE.libre) return false
+    if (mouvement === encaisser.nom || mouvement === finisher.nom || jeu.vie.aTerre !== null) return false
+    this.combat.retour = preparerLeRetour(jeu, bras)
+    jeu.lancer(saisieRetournee.nom)
+    return true
+  }
+
+  override eviteLesGrosses({ mouvement, depuisDebut }: Jeu): boolean {
+    return mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable
   }
 
   override pare(jeu: Jeu, dx: number, dz: number): boolean {
@@ -401,10 +442,9 @@ export class Deuxieme extends Pouvoirs {
     return true
   }
 
-  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
-    const { corps } = jeu
-    corps.cap = Math.atan2(-dx, -dz)
+  /** Elle recule, bascule, s'envole ou est fauchée, selon le coup. */
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1, sorte?: SorteDeChoc): void {
+    this.encaissement.preparer(jeu, dx, dz, force, sorte)
     jeu.lancer(encaisser.nom)
-    corps.filer(corps.direction, corps.vitesse * force)
   }
 }

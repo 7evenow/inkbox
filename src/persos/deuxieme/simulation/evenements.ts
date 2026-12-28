@@ -40,6 +40,15 @@ export type EvenementDuDeuxieme =
   /** Elle esquive, de là. Et au tout dernier moment, le coup ne trouve que l'explosion qu'elle a laissée, là. `dx`, `dz` : là où il allait. */
   | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
   | { nom: 'laissée'; x: number; y: number; z: number; dx: number; dz: number }
+  /** Une explosion part de sa main, de là, dans cette direction. `gros` : la grosse, chargée de 0 à 1. `main` : 1 la gauche, -1 la droite. */
+  | { nom: 'tir'; gros: boolean; charge: number; main: number; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  /** Elle éclate, là. `touche` : sur quelqu'un. */
+  | { nom: 'tir éclate'; gros: boolean; charge: number; touche: boolean; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  /** Elle vrille hors d'une grosse attaque. `parfaite` : au dernier moment. */
+  | { nom: 'grande esquive'; parfaite: boolean; x: number; y: number; z: number }
+  /** Elle saisit le bras d'un boss, là. Puis son explosion le remonte jusqu'à lui, en `vx`, `vy`, `vz`. */
+  | { nom: 'saisie retournée'; x: number; y: number; z: number }
+  | { nom: 'saisie retournée éclate'; x: number; y: number; z: number; vx: number; vy: number; vz: number }
   /** Sa jauge est pleine. Elle commence un coup de grâce sur celui qui est dans cette direction : le combientième des poings, ou des pieds, et si c'est en miroir. Au milieu, le temps se suspend. Puis il est fini. */
   | { nom: 'finisher prêt' }
   | { nom: 'finisher'; avec: Attaque; laquelle: number; miroir: boolean; dx: number; dz: number }

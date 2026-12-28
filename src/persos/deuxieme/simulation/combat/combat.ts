@@ -9,6 +9,8 @@ import { AU_SOL, LE_TRAVAILLE, VA_LE_CHERCHER } from './coups-en-l-air'
 import { enHaut } from './en-l-air'
 import type { Esquive } from './esquive'
 import type { Garde } from './garde'
+import type { GrandeEsquive } from './grande-esquive'
+import type { Retour } from './saisie'
 import { Jauge } from './jauge'
 import { pourFinir, selonSaPlace } from './situation'
 
@@ -91,6 +93,10 @@ export class Combat {
   garde: Garde | null = null
   /** Son esquive. Null : elle n'esquive pas. */
   esquive: Esquive | null = null
+  /** Sa grande vrille, face à un boss. Null : elle n'en fait pas. */
+  vrille: GrandeEsquive | null = null
+  /** Le bras de boss qu'elle est en train de retourner. */
+  retour: Retour | null = null
   /** Ce qu'elle a gagné en se battant, et le coup de grâce que ça lui donne. */
   readonly jauge = new Jauge()
 
@@ -138,7 +144,7 @@ export class Combat {
     this.tenu = null
     this.depuis = this.depuisTouche = this.depuisLaGarde = Infinity
     this.contrera = this.seCouvre = false
-    this.garde = this.esquive = this.jauge.scene = null
+    this.garde = this.esquive = this.vrille = this.jauge.scene = null
     this.haut = 0
     this.recommencer()
   }

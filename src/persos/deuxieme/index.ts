@@ -14,7 +14,7 @@ import { TOUCHES } from './touches'
 export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DEUXIEME> = {
   nom: 'Le nouveau',
   resume: 'Les explosions : propulsion, vol, poings et pieds.',
-  apparence: { modele: () => import('./deuxieme.glb?inline'), teintes: TEINTES, trait: 'sur sombre' },
+  apparence: { modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre' },
   figurant(moule) {
     const corps = new Perso(moule)
     const souplesse = new Souplesse(corps)

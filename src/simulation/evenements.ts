@@ -1,3 +1,6 @@
+import type { GenreDeDanger } from './boss/dangers'
+import type { SorteDeChoc } from './mouvements/encaisser'
+
 /** `super` : il s'est ramassé à l'arrêt, et saute bien plus haut. */
 export type GenreDeSaut = 'simple' | 'super'
 export type GenreDePrise = 'mur' | 'rebord' | 'barre' | 'poteau' | 'gouttiere'
@@ -31,6 +34,8 @@ export type Evenement =
   /** Un adversaire se prépare à frapper, puis son coup part, dans cette direction. */
   | { nom: 'menace'; /** Il ne se pare pas. */ imparable: boolean }
   | { nom: 'attaque'; touche: boolean; dx: number; dz: number }
+  /** Un coup le fait reculer ou le met en l'air, puis il tape le sol, et se relève. `dx`, `dz` : là où il est poussé. */
+  | { nom: 'choc'; moment: 'coup' | 'sol' | 'releve'; sorte: SorteDeChoc; x: number; y: number; z: number; dx: number; dz: number }
   /** Le coup de trop : il est à terre. */
   | { nom: 'à terre' }
   /** Un mannequin s'écrase au sol à cette vitesse, ou contre un mur. Il est tourné vers `cap`. */
@@ -52,6 +57,13 @@ export type Evenement =
   | { nom: 'crissement'; x: number; z: number }
   /** Un coin de rue n'est plus à la bande. Combien le sont, sur combien. */
   | { nom: 'libéré'; x: number; z: number; combien: number; total: number }
+  /** Un boss : le combat commence, il annonce une grosse attaque de là, il perd de la vie, sa phase finit, ou le combat s'arrête. */
+  | { nom: 'boss commence' }
+  | { nom: 'boss annonce'; genre: GenreDeDanger; x: number; y: number; z: number }
+  | { nom: 'boss ouvert'; x: number; y: number; z: number }
+  | { nom: 'boss touché'; x: number; y: number; z: number; combien: number; ouvert: boolean }
+  | { nom: 'boss phase'; phase: number; derniere: boolean; x: number; y: number; z: number }
+  | { nom: 'boss parti' }
   /** On arrache le sac d'un passant ; un chat perdu miaule ; il vient d'attraper l'un ou l'autre. */
   | { nom: 'vol' | 'miaou' | 'attrapé'; x: number; z: number }
 
@@ -69,6 +81,7 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   retour: true,
   menace: true,
   attaque: true,
+  choc: true,
   'à terre': true,
   'mannequin écrasé': true,
   'mannequin heurté': true,
@@ -84,6 +97,12 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   vol: true,
   miaou: true,
   attrapé: true,
+  'boss commence': true,
+  'boss annonce': true,
+  'boss touché': true,
+  'boss ouvert': true,
+  'boss phase': true,
+  'boss parti': true,
 }
 
 /** Vrai si la base le connaît. Les autres sont à un perso : elle les laisse passer. */

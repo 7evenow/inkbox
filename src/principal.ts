@@ -256,7 +256,12 @@ async function lancer(): Promise<void> {
     .catch((erreur: unknown) => console.error(erreur))
   // La scène du toit du parking : les mêmes, avec ce qu'ils y jouent en plus.
   Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesGestesDuDuel()])
-    .then(([attend, rejoint, gestes]) => partie.donnerDuel({ lui: role(attend), elle: role(rejoint) }, gestes))
+    .then(([attend, rejoint, gestes]) => {
+      partie.donnerDuel({ lui: role(attend), elle: role(rejoint) }, gestes)
+      // Après la scène, celui qui attendait devient le boss, et on joue celui qui le rejoint.
+      const { boss } = attend.fiche as FicheDePerso
+      if (boss) partie.donnerBoss(boss, attend.moule, () => choisir(RENDEZ_VOUS.rejoint))
+    })
     .catch((erreur: unknown) => console.error(erreur))
 
   accueil.proposerLesPersos(aLAccueil.racine, resumes)

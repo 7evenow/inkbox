@@ -3,6 +3,7 @@ import type { Reglages } from '../reglages'
 import type { Place, Ville } from '../ville/elements'
 import { hauteurLibre } from './abords'
 import { Adversaires } from './adversaires/adversaires'
+import { CombatDeBoss, type DefinitionDeBoss } from './boss/combat'
 import { Corps } from './corps'
 import { deLaBase, type Evenement, type Signal } from './evenements'
 import { PAS } from './horloge'
@@ -53,6 +54,8 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   /** Ce qu'il lui reste avant d'être à terre. */
   readonly vie = new Vie()
   readonly ordres: Ordres = { x: 0, z: 0, force: 0, regard: null, hausse: 0, sautGarde: false, glisseGarde: false }
+  /** Le combat de boss en cours, s'il y en a un. */
+  boss: CombatDeBoss | null = null
   temps = 0
   /** Temps depuis le début du mouvement en cours. */
   depuisDebut = 0
@@ -184,7 +187,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
 
   /** Avance d'un pas de 1/120 s : lui d'abord, puis les adversaires, puis ce qu'ils se font. */
   pas(): void {
-    if (this.vie.avancer(PAS)) this.reprendre(this.abri)
+    if (this.vie.avancer(PAS)) this.reprendre(this.boss?.definition.heros ?? this.abri)
     if (this.vie.aTerre !== null) this.ordres.force = this.sautDemande = this.glisseDemandee = 0
     this.prises.suivre(this.corps.x, this.corps.z)
     this.rue?.avancer(this, PAS)
@@ -204,6 +207,13 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.adversaires.bouger(this, PAS)
     this.pouvoirs.atteindre(this, PAS)
     this.adversaires.repondre(this, PAS)
+    if (this.boss) {
+      this.boss.avancer(this, PAS)
+      if (this.boss.fini) {
+        this.quitterLeBoss()
+        this.signaler({ nom: 'boss parti' })
+      }
+    }
     this.temps += PAS
     this.depuisDebut += PAS
     this.depuisReception += PAS
@@ -262,8 +272,29 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.pouvoirs.rendreLesSauts(this)
   }
 
+  /** Un combat de boss commence : chacun à sa place, et plus moyen de partir. */
+  defier(definition: DefinitionDeBoss): CombatDeBoss {
+    this.quitterLeBoss()
+    const combat = new CombatDeBoss(definition)
+    this.adversaires.inviter(combat.boss)
+    this.boss = combat
+    this.vie.remonte = false
+    this.reprendre(definition.heros)
+    this.signaler({ nom: 'boss commence' })
+    return combat
+  }
+
+  /** Le combat s'arrête là, gagné ou non. */
+  quitterLeBoss(): void {
+    if (!this.boss) return
+    this.adversaires.congedier(this.boss.boss)
+    this.boss = null
+    this.vie.remonte = true
+  }
+
   /** Remet le perso au départ, ou à celui du terrain où il est. */
   revenir(): void {
+    this.quitterLeBoss()
     this.reprise = this.ville.departs?.find(({ zone: { x, z } }) => this.corps.x > x[0] && this.corps.x < x[1] && this.corps.z > z[0] && this.corps.z < z[1]) ?? this.ville.depart
     this.reprendre(this.reprise)
   }
@@ -273,6 +304,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.vie.revenir()
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
+    this.boss?.recommencer()
     this.rue?.oublier()
     this.poser(ou)
   }
@@ -290,6 +322,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     }
     // Ce que l'autre vient de signaler ne veut rien dire pour lui.
     this.evenements = this.evenements.filter(deLaBase)
+    this.quitterLeBoss()
     this.adversaires.revenir()
     this.rue?.oublier()
     this.lesSiens = pouvoirs

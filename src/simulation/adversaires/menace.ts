@@ -1,5 +1,5 @@
 import { angleCourt, hasard } from '../../commun/maths'
-import { DEGATS, DEGATS_D_ENCRE, PLUS_FORT, PLUS_LONG, PORTEE, PREPARE, REPOUSSE } from '../ennemis/armes'
+import { PLUS_LONG, PREPARE } from '../ennemis/armes'
 import type { Jeu } from '../jeu'
 import { libre } from './adversaires'
 import type { Mannequin } from './mannequin'
@@ -8,8 +8,8 @@ import type { Mannequin } from './mannequin'
 const COLERE = 9
 /** Ils n'attaquent que s'il est à cette distance, et à peu près à leur hauteur. En mètres. */
 const [LOIN, A_SA_HAUTEUR] = [6, 1]
-/** Leur coup porte à cette distance, dans cet angle devant eux, et passe sous lui s'il est plus haut que ça. */
-const [ATTEINT, DEVANT, PAR_DESSOUS] = [1.75, 0.9, 1.1]
+/** Leur coup porte dans cet angle devant eux, et passe sous lui s'il est plus haut que ça. */
+const [DEVANT, PAR_DESSOUS] = [0.9, 1.1]
 /** Un temps mort qui varie de cette part : on ne peut pas compter dans sa tête. */
 const VARIE = 0.35
 /** Celui qui a paré tant de coups de suite riposte. */
@@ -155,17 +155,18 @@ export class Menace {
   private porter(jeu: Jeu, attaquant: Mannequin): void {
     const { corps } = jeu
     const { arme } = attaquant.depart
+    const { degats, repousse } = attaquant
     const [dx, dz] = [Math.sin(attaquant.cap), Math.cos(attaquant.cap)]
     const vers = Math.atan2(corps.x - attaquant.x, corps.z - attaquant.z)
-    const touche = this.aPortee(jeu, attaquant, ATTEINT + PORTEE[arme ?? 'poings'], PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
+    const touche = this.aPortee(jeu, attaquant, attaquant.allonge, PAR_DESSOUS) && Math.abs(angleCourt(vers - attaquant.cap)) < DEVANT
     // Trompé, il est resté figé un instant : son coup part après la fin de l'esquive, mais il ne porte plus.
     if (!touche || jeu.intouchable || attaquant.trompe) return jeu.signaler({ nom: 'attaque', touche: false, dx, dz })
     this.attendre(Math.max(this.attente, arme ? SOUFFLE : REPIT))
     const { imparable } = attaquant
     if (!imparable && jeu.pouvoirs.pare(jeu, dx, dz)) return
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
-    jeu.vie.perdre(((arme ? DEGATS[arme] : DEGATS_D_ENCRE) * (imparable ? PLUS_FORT : 1) * jeu.reglages.adversaires.degats) / 100)
-    jeu.pouvoirs.encaisser(jeu, dx, dz, (arme ? REPOUSSE[arme] : 1) * (imparable ? PLUS_FORT : 1))
+    jeu.vie.perdre((degats * jeu.reglages.adversaires.degats) / 100)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, repousse, imparable ? 'bascule' : 'coup')
     if (jeu.vie.aTerre === null) return
     jeu.signaler({ nom: 'à terre' })
     this.renoncer()

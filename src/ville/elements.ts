@@ -57,6 +57,8 @@ interface Commun {
    * `limite` : le bord du terrain, invisible lui aussi. On ne peut ni y courir, ni y grimper, ni s'y tenir.
    */
   role?: 'decor' | 'invisible' | 'limite'
+  /** Invisible ici, mais dessiné par quelqu'un d'autre, et haut : la caméra ne passe pas au travers. */
+  masque?: boolean
   /** Trop mince pour gêner la caméra, qui passe au travers. */
   fin?: boolean
 }

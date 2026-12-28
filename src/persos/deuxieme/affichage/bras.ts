@@ -40,6 +40,13 @@ export class Bras {
     }
   }
 
+  /** Cette main-là se tend vers là, de longueur 1 : elle vient d'y jeter une explosion. */
+  viser(cote: number, { x, y, z }: { x: number; y: number; z: number }): void {
+    const main = this.mains[cote > 0 ? 'G' : 'D']
+    main.sens.set(x, y, z).normalize()
+    main.age = 0
+  }
+
   /** Une fois sa pose écrite. */
   avancer(dt: number): void {
     for (const main of [this.mains.G, this.mains.D]) {

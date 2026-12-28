@@ -59,7 +59,7 @@ function solide({ modele, a, b, cap }: Garee): Element[] {
 
 export const SOLIDES_DU_TOIT: Element[] = [
   ...[CAMIONNETTE, ...GAREES].flatMap(solide),
-  boite([TOIT.x + CAGE.a, TOIT.y, TOIT.z + CAGE.b], [CAGE.large, CAGE.haut + 0.18, CAGE.long], 'beton', { role: 'invisible' }),
+  boite([TOIT.x + CAGE.a, TOIT.y, TOIT.z + CAGE.b], [CAGE.large, CAGE.haut + 0.18, CAGE.long], 'beton', { role: 'invisible', masque: true }),
 ]
 
 /** Les traits blancs entre les places, camionnette comprise. */
