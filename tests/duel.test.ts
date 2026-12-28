@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Loge } from '../src/affichage/loge'
 import { ARENE, CHEMINS, FIN, JEUX, PLANS, type Place, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
+import * as MUE from '../src/cinematique/mue/partition'
 import { SANS_ENCRE } from '../src/persos/premier/affichage/corps'
 import { RENDEZ_VOUS } from '../src/persos/tous'
 import { Fibres } from '../src/persos/premier/affichage/formes/fibres'
@@ -29,6 +30,19 @@ describe('la partition du toit', () => {
     }
     ordre(PLANS.map(({ de }) => de))
     for (const { t } of SIGNAUX) expect(t).toBeLessThan(FIN)
+  })
+})
+
+describe('la partition de la mue', () => {
+  it('se suit dans le temps, et ses répliques ne se couvrent pas', () => {
+    const ordre = (instants: readonly number[]) => expect(instants).toEqual([...instants].sort((a, b) => a - b))
+    for (const qui of QUI) {
+      ordre(MUE.CHEMINS[qui].map(({ t }) => t))
+      ordre(MUE.JEUX[qui].map(({ t }) => t))
+    }
+    ordre(MUE.PLANS.map(({ de }) => de))
+    MUE.REPLIQUES.forEach(({ a, duree }, i) => expect(a + duree).toBeLessThanOrEqual(MUE.REPLIQUES[i + 1]?.a ?? MUE.FIN))
+    for (const { t } of MUE.SIGNAUX) expect(t).toBeLessThan(MUE.FIN)
   })
 })
 

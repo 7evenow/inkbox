@@ -13,7 +13,7 @@ export type Place = readonly [a: number, h: number, b: number]
 
 /** Le milieu de l'arène, dans la ville : le dessus du quatrième étage du parking. */
 export const ARENE = TOIT
-export const FIN = 57
+export const FIN: number = 57
 
 /** Vers où l'on se tourne : la direction qu'on regarde. */
 const EST = Math.PI / 2
@@ -267,6 +267,9 @@ export interface Signal {
   son?: { nom: string } & Record<string, unknown>
 }
 
+/** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
+export type Partition = typeof import('./partition')
+
 const lui = (t: number, nom: string, plus: Partial<Signal> = {}): Signal => ({ t, qui: 'lui', nom, ...plus })
 const elle = (t: number, nom: string, plus: Partial<Signal> = {}): Signal => ({ t, qui: 'elle', nom, ...plus })
 const encaisse = (t: number, force: number): Signal[] => [
@@ -417,7 +420,7 @@ export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers:
   { t: 43.18, nom: 'tole', ou: [-10.05, 1.25, 0], vers: [-1, -0.2, 0], force: 1 },
 ]
 /** L'alarme de la camionnette, de quand à quand. */
-export const ALARME = [43.4, 47] as const
+export const ALARME: readonly [number, number] = [43.4, 47]
 
 /** Au ralenti : de quand à quand, et à quelle vitesse. */
 export const RALENTIS: readonly (readonly [de: number, a: number, vitesse: number])[] = [
