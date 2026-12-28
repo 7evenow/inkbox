@@ -42,6 +42,15 @@ Ses retours en jouant, à appliquer d'emblée à la phase suivante et aux procha
 - **Les murs invisibles se vérifient des deux côtés** : le boss est passé derrière les murets du haut et le joueur est tombé à l'étage d'en dessous, sans pouvoir remonter ni l'un ni l'autre.
 - Piège déjà rencontré : boss exactement à la place du joueur, une division par une distance nulle donne `NaN` et casse le combat.
 
+Règles de construction qui en sortent, pour tout boss :
+
+- Un rond est fixé à sa naissance. Un danger au sol se pose à la hauteur du sol de l'arène, jamais à celle du boss.
+- L'arène enferme aussi le boss, avec un sol. Il marche dans le sens où il regarde.
+- Ne rien faire naître sous le joueur pendant sa vrille. Reprendre `parfaite` avant le dernier coup d'un enchaînement.
+- Une attaque qui couvre tout le toit exige une esquive verticale.
+- Pour les images : les effets continuent de vivre quand le corps du boss est caché.
+- Vérifier « sans dégât » avec un robot qui court et vrille, et la difficulté avec des robots naïfs.
+
 ## Le code
 
 | Rôle | Où |
