@@ -230,6 +230,16 @@ describe('la phase 2 : les tentacules', () => {
     expect([...fautes]).toEqual([])
   })
 
+  it('exactement à la même place qu’elle, il ne se perd pas', () => {
+    const robot = enPhase2()
+    const { boss } = combat(robot)
+    jouer(robot, 20, () => {
+      robot.jeu.vie.revenir()
+      if (!boss.hors) Object.assign(boss, { x: robot.corps.x, z: robot.corps.z })
+    })
+    expect([boss.x, boss.z, boss.cap].every(Number.isFinite)).toBe(true)
+  })
+
   it('qui ne se trompe jamais n’y prend aucun dégât, et finit par le mettre à un tiers', () => {
     const robot = enPhase2()
     const vus = jouer(robot, 400, () => sansFaute(robot), () => combat(robot).depuisLaFin !== null)

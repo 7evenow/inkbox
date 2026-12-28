@@ -75,7 +75,7 @@ function* rodeur(combat: CombatDeBoss, jeu: Jeu, duree: number, jusqua = 0): Scr
     const [mx, mz] = vers > 0 ? [ex, ez] : [ez * sens - ex * recule, -ex * sens - ez * recule]
     // Il marche toujours dans le sens où il est tourné : de côté ou à reculons, ses pieds glisseraient.
     boss.viser({ x: boss.x + mx, z: boss.z + mz }, 9, dt)
-    const allure = (vers || TOURNE) * Math.max(0, (Math.sin(boss.cap) * mx + Math.cos(boss.cap) * mz) / Math.hypot(mx, mz))
+    const allure = (vers || TOURNE) * Math.max(0, (Math.sin(boss.cap) * mx + Math.cos(boss.cap) * mz) / (Math.hypot(mx, mz) || 1))
     boss.vx = Math.sin(boss.cap) * allure
     boss.vz = Math.cos(boss.cap) * allure
     boss.montrer(vers === course ? (combat.phase > 0 ? 'Tentacules en course' : 'Lame en course') : 'Marche', 0)
