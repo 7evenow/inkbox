@@ -3,6 +3,8 @@ import type { Perso } from '../affichage/perso'
 
 /** La cheville d'un pied à plat est à cette hauteur : plus bas, il est posé. En mètres. */
 const POSE = 0.135
+/** Et à celle-ci, sa semelle touche juste le sol. */
+const SEMELLE = 0.125
 /** Plus loin que ça de là où il s'est posé, il suit le pas : la jambe ne s'étire pas indéfiniment. En mètres. */
 const LACHE = 0.3
 /** À quelle vitesse un pied levé rejoint le pas de l'animation, par seconde. */
@@ -45,6 +47,19 @@ export class Appuis {
       if (jambe.pris) jambe.ecart.set(jambe.pris.x - F.x, jambe.pris.y - F.z)
       else jambe.ecart.multiplyScalar(Math.exp(-REJOINT * dt))
       if (jambe.ecart.lengthSq() > 4e-6) this.plier(jambe, VISE.set(F.x + jambe.ecart.x, F.y, F.z + jambe.ecart.y))
+    }
+  }
+
+  /**
+   * Accroupi, un squelette aux jambes plus courtes que celles des mouvements garde ses deux pieds en l'air : ses jambes se
+   * déplient jusqu'à ce que le plus bas touche le sol. L'autre garde sa hauteur au-dessus de lui.
+   */
+  coller(sol: number): void {
+    const trop = Math.min(...this.jambes.map((jambe) => this.corps.os(jambe.os[2]).getWorldPosition(F).y)) - sol - SEMELLE
+    if (trop < 0.005) return
+    for (const jambe of this.jambes) {
+      this.corps.os(jambe.os[2]).getWorldPosition(F)
+      this.plier(jambe, VISE.set(F.x, F.y - trop, F.z))
     }
   }
 

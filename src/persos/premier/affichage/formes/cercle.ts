@@ -3,15 +3,14 @@ import { attributVif, materiau } from '../../../../affichage/materiau'
 import ENCRE from '../../../../affichage/nuanceurs/encre.glsl?raw'
 import type { Loge } from '../../../../affichage/loge'
 import { borner, melanger, palier } from '../../../../commun/maths'
-import ENCRE_DE_COCON from '../nuanceurs/cocon-encre.frag.glsl?raw'
 import COULEURS from '../nuanceurs/nappe.frag.glsl?raw'
 import VAGUE from '../nuanceurs/cocon.frag.glsl?raw'
 import PEAU from '../nuanceurs/cocon.vert.glsl?raw'
 import TRAIT from '../nuanceurs/flaque.glsl?raw'
 import SOMMETS from '../nuanceurs/flaque.vert.glsl?raw'
 import LIQUIDE from '../nuanceurs/liquide.glsl?raw'
+import ENCRE_DE_VAGUE from '../nuanceurs/maree-encre.frag.glsl?raw'
 import ENCRE_DE_NAPPE from '../nuanceurs/nappe-encre.frag.glsl?raw'
-import { Fibres } from './fibres'
 
 /** Le toit autour du milieu du cercle, en mètres : les bords de l'arène du combat. */
 const TOIT = { x: [-19.9, 17], z: [-18, 18.5] } as const
@@ -23,27 +22,27 @@ const LARGE = 1.05
 const [ONDULE, DEPASSE, LISERE] = [0.28, 0.12, 1.6]
 /** La vague : sa hauteur, le temps qu'elle met à atteindre les bords, et ses rangées. */
 const [HAUT_DE_VAGUE, DEFERLE, RANGEES] = [1.35, 1.5, 9]
-/** Le fouet d'encre qui court de sa lame au trait : ses brins et leurs points. */
-const [BRINS, ANNEAUX] = [3, 40]
+/** La coulée d'encre qui file au sol de sa lame jusqu'au trait : ses points. */
+const PAS_DE_COULEE = 60
 
 /**
- * Le cercle de la dernière phase : la pointe de sa lame le trace d'un seul tour, un fouet d'encre le porte au loin, puis
+ * Le cercle de la dernière phase : la pointe de sa lame le trace d'un seul tour, une coulée d'encre file au sol jusqu'au trait, puis
  * une vague se lève du trait et noie tout le toit autour.
  */
 export class Cercle {
   private readonly trait = new THREE.BufferGeometry()
+  private readonly coulee = new THREE.BufferGeometry()
   private readonly lac = new THREE.BufferGeometry()
   private readonly vague = new THREE.BufferGeometry()
   private readonly points = {
     trait: new Float32Array((AU_TOUR + 1) * 5 * 3),
+    coulee: new Float32Array((PAS_DE_COULEE + 1) * 5 * 3),
     lac: new Float32Array(AU_TOUR * 3 * 3),
     vague: new Float32Array(AU_TOUR * RANGEES * 3),
     peau: new Float32Array(AU_TOUR * RANGEES * 3),
   }
   private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() } }
   private readonly liquide = { uTemps: { value: 0 }, uFissure: { value: 0 }, uBat: { value: 0 } }
-  private readonly fouet: Fibres
-  private readonly brin = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
   private readonly milieu = new THREE.Vector3()
   /** Le bout du trait, là où il s'écrit. Null : il ne s'écrit pas. */
   readonly tete = new THREE.Vector3()
@@ -73,6 +72,7 @@ export class Cercle {
       loge.ajouter(sol())(forme)
     }
     nappe(this.trait, this.points.trait, AU_TOUR + 1, 5, [1.08, 0.55, 0, 0.55, 1.08], false)
+    nappe(this.coulee, this.points.coulee, PAS_DE_COULEE + 1, 5, [1.08, 0.55, 0, 0.55, 1.08], false)
     nappe(this.lac, this.points.lac, AU_TOUR, 3, [0, 0.55, 1.08], true)
     const triangles: number[] = []
     for (let n = 0; n < AU_TOUR; n++)
@@ -85,16 +85,14 @@ export class Cercle {
     this.vague.setIndex(triangles)
     this.vague.computeVertexNormals()
     this.vague.setDrawRange(0, 0)
-    loge.ajouter({ aplats: materiau(PEAU, VAGUE, this.liquide, { side: THREE.DoubleSide }), encre: materiau(PEAU, [ENCRE, ENCRE_DE_COCON], {}, { side: THREE.DoubleSide }), ombre: true })(this.vague)
-    this.fouet = new Fibres(loge, BRINS, ANNEAUX, (n) => n === 1)
+    loge.ajouter({ aplats: materiau(PEAU, VAGUE, this.liquide, { side: THREE.DoubleSide }), encre: materiau(PEAU, [ENCRE, ENCRE_DE_VAGUE], {}, { side: THREE.DoubleSide }), ombre: true })(this.vague)
   }
 
   effacer(): void {
     this.rayon = 0
     this.ecrit = false
     this.deferle = -1
-    for (const forme of [this.trait, this.lac, this.vague]) forme.setDrawRange(0, 0)
-    this.fouet.montrer(false)
+    for (const forme of [this.trait, this.coulee, this.lac, this.vague]) forme.setDrawRange(0, 0)
   }
 
   /** Autour de `centre`, au sol : le trait commence là où pointe sa lame. */
@@ -122,7 +120,7 @@ export class Cercle {
     this.uniformes.uTemps.value = this.liquide.uTemps.value = this.temps
     this.uniformes.uImage.value = Math.floor(this.temps * 12)
     if (this.ecrit && pointe) this.ecrire(pointe, lui)
-    else this.fouet.montrer(false)
+    else this.coulee.setDrawRange(0, 0)
     this.peindre()
     if (this.deferle >= 0) this.noyer(dt)
   }
@@ -146,24 +144,34 @@ export class Cercle {
     this.tete.set(this.milieu.x + Math.sin(bout) * this.rayon, this.milieu.y + 0.1, this.milieu.z + Math.cos(bout) * this.rayon)
     if (this.fait >= 2 * Math.PI + RECOUVRE) {
       this.ecrit = false
-      return this.fouet.montrer(false)
+      return void this.coulee.setDrawRange(0, 0)
     }
-    // Le fouet part de la pointe, traîne en arrière, et vient frapper le bout du trait.
+    this.couler(pointe, bout)
+  }
+
+  /** La coulée part sous la pointe, traîne en arrière comme un coup de pinceau, et s'épaissit jusqu'au bout du trait. */
+  private couler(pointe: THREE.Vector3, bout: number): void {
+    const { coulee } = this.points
     const [tx, tz] = [Math.cos(bout), -Math.sin(bout)]
     const recul = Math.min(5, 0.35 * this.rayon)
-    for (let n = 0; n < BRINS; n++) {
-      this.brin.forEach((point, a) => {
-        const s = a / (ANNEAUX - 1)
-        point.lerpVectors(pointe, this.tete, s)
-        const ventre = Math.sin(Math.PI * s)
-        const onde = Math.sin(s * 14 - this.temps * 17 + n * 2.1) * 0.12 * ventre
-        point.x += tx * (onde - recul * ventre * s)
-        point.z += tz * (onde - recul * ventre * s)
-        point.y = Math.max(this.milieu.y + 0.08, point.y + ventre * (0.5 + 0.12 * n))
-      })
-      this.fouet.poser(n, this.brin, (s) => (n === 1 ? 0.05 : 0.085) * (0.45 + 0.55 * Math.sin(Math.PI * Math.min(1, s * 0.9 + 0.08))) * (1 + 0.8 * palier(0.9, 1, s)))
+    const [de, a] = [new THREE.Vector2(pointe.x, pointe.z), new THREE.Vector2(this.tete.x, this.tete.z)]
+    const place = (s: number) => {
+      const ventre = Math.sin(Math.PI * s)
+      const ecart = Math.sin(s * 14 - this.temps * 17) * 0.14 * ventre - recul * ventre * s
+      return new THREE.Vector2().lerpVectors(de, a, s).add(new THREE.Vector2(tx, tz).multiplyScalar(ecart))
     }
-    this.fouet.montrer(true)
+    for (let n = 0; n <= PAS_DE_COULEE; n++) {
+      const s = n / PAS_DE_COULEE
+      const ici = place(s)
+      const sens = place(Math.min(1, s + 0.01)).sub(place(Math.max(0, s - 0.01))).normalize()
+      const large = melanger(0.14, LARGE * 0.8, s ** 1.6) * (1 + 0.22 * Math.sin(s * 23 - this.temps * 11)) * (0.4 + 0.6 * palier(0, 0.06, s))
+      for (let k = 0; k < 5; k++) {
+        const r = (k / 4 - 0.5) * large
+        coulee.set([ici.x - sens.y * r, this.milieu.y + 0.032, ici.y + sens.x * r], (n * 5 + k) * 3)
+      }
+    }
+    this.coulee.getAttribute('position').needsUpdate = true
+    this.coulee.setDrawRange(0, Infinity)
   }
 
   /** Le trait au sol : épais à l'attaque, plus sec à la fin. */

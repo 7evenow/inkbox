@@ -39,16 +39,16 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 1.6, anim: 'Encaisse tour', duree: 0.6, fondu: 0.04 },
     { t: 2.3, anim: 'Encaisse ventre', duree: 0.65, fondu: 0.04 },
     { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.08 },
-    { t: 4.6, anim: 'Mue vacille', boucle: true, pieds: true, fondu: 0.5 },
+    { t: 4.6, anim: 'Mue vacille', boucle: true, pieds: true, colle: true, fondu: 0.5 },
     // Ses gestes à lui : il plante ses deux tentacules, l'encre monte de là ; dedans, ils reprennent et la font voler.
-    { t: 9.4, anim: 'Mue plie', duree: 2.2, fondu: 0.35 },
-    { t: 11.55, anim: 'Mue couve', duree: 4.2, fondu: 0.15 },
+    { t: 9.4, anim: 'Mue plie', duree: 2.2, colle: true, fondu: 0.35 },
+    { t: 11.55, anim: 'Mue couve', duree: 4.2, colle: true, fondu: 0.15 },
     { t: 15.6, anim: 'Tentacules poussent', duree: 2.2, fondu: 0.2 },
-    { t: 17.8, anim: 'Mue dresse', duree: 2.95, fondu: 0.3 },
+    { t: 17.8, anim: 'Mue dresse', duree: 2.95, colle: true, fondu: 0.3 },
     { t: 20.7, anim: 'Lame pousse', duree: 1.9, fondu: 0.25 },
     { t: 22.6, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.35 },
     // Un seul tour, la pointe de sa lame au sol : il trace le rond du dernier combat.
-    { t: 25.7, anim: 'Mue trace', duree: 3.6, fondu: 0.3 },
+    { t: 25.7, anim: 'Mue trace', duree: 3.6, colle: true, fondu: 0.3 },
     { t: 29.3, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.3 },
   ],
   elle: [

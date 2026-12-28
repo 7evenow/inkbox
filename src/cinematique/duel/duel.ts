@@ -211,7 +211,7 @@ export class Duel implements Scene {
     }
     const pieds = jeu.pieds && acteur.position.y - this.P.ARENE.y < 0.05
     acteur.jouer(
-      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14) },
+      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14), colle: jeu.colle ? this.P.ARENE.y : undefined },
       geste && part > 0 ? { nom: geste.nom, place: (t - geste.a) / geste.duree, part, buste: false } : null,
       vise > 0 ? { point: REGARD, part: vise, droit: true } : null,
       dt,

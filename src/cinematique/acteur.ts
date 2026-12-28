@@ -30,6 +30,8 @@ export interface Jeu {
   place: number
   /** Le temps que met ce changement d'animation, en secondes. 0 : d'un coup. */
   fondu: number
+  /** La hauteur du sol où ses semelles doivent toucher, pour un geste accroupi. Absente : la pose reste telle quelle. */
+  colle?: number
 }
 
 export interface Regard {
@@ -114,7 +116,7 @@ export class Acteur {
    * Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. `droit` : ses yeux
    * s'y posent, même si l'animation lui penche ou lui tourne la tête. `sol` : sa hauteur, quand il est sur ses pieds.
    */
-  jouer({ anim, place, fondu }: Jeu, geste: Geste | null, regarde: Regard | null, dt: number, sol: number | null): void {
+  jouer({ anim, place, fondu, colle }: Jeu, geste: Geste | null, regarde: Regard | null, dt: number, sol: number | null): void {
     const { corps } = this.figurant
     const animations = this.animations
     if (fondu === 0) animations.couper(0)
@@ -134,6 +136,10 @@ export class Acteur {
       for (const main of MAINS) this.poches?.tenir(main, this.poche * (geste && (geste.main ?? main) === main ? 1 - geste.part : 1))
       corps.place.updateMatrixWorld(true)
     } else for (const main of MAINS) this.poches?.tenir(main, 0)
+    if (colle !== undefined) {
+      this.appuis.coller(colle)
+      corps.place.updateMatrixWorld(true)
+    }
     if (fondu === 0) this.figurant.oublier?.()
     this.figurant.apres?.(dt)
     corps.place.updateMatrixWorld(true)
