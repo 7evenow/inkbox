@@ -24,6 +24,10 @@ Demandes de Théo (28 décembre) : ses bras et ses tentacules sont ceux qui exis
 - **Le cocon** (`formes/cocon.ts`, `nuanceurs/cocon*`) est une seule peau d'encre : elle monte en langues, se ferme en goutte, se fend à chaque battement, puis s'ouvre en pans.
 - **La fin** amène le rond de la troisième phase (idée choisie par Théo : « le cercle tracé », sans qu'il « tourne de manière chelou »). Il pivote d'un seul tour, bas, la pointe de la lame au sol (`Mue trace`), le trait court au loin, puis l'encre déborde et noie le toit dehors (`formes/cercle.ts`, signal `cercle`). Le rond a la place, la taille et l'encre de celui du combat (13 m autour de `TOIT.x`, `TOIT.z + 1,5`) : si l'un change, l'autre aussi.
 
+## Le final du boss (`final/`)
+
+Une cinématique où l'on appuie : même moteur que les autres. `PORTES` dit quand la scène ralentit et attend la touche, et quelle partition se joue si on la manque (`manquee`). `voitures.ts` donne la route de chaque voiture et commande les tentacules qui les portent (signal `porte`). Gestes : `sources-perso/duel/animations_final.py`, puis `construire_final.py` et `npm run alleger-gestes`.
+
 ## Ce qu'il faut savoir
 
 - **Qui joue** est dit ailleurs : `RENDEZ_VOUS` dans `persos/tous.ts`. Ici on ne connaît que `lui` (celui qui attend) et `elle`. Comment construire leur corps : `figurant` dans leur fiche.
