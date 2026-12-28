@@ -4,34 +4,39 @@
 
 ## Où est le code
 
-Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`. **Rien ci-dessous n'est fusionné tant que Théo ne l'a pas demandé.**
+Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, qui contient tout ce qui a été mis en ligne au 28 décembre :
 
-| Branche | Contenu | Où on en est |
+- la ville, les deux persos et leur combat ;
+- la cinématique de la balade (PR 22) ;
+- la cinématique du duel sur le toit du parking (PR 23) ;
+- le combat de boss, phases 1 et 2, avec les animations de coups reçus (PR 26, qui reprend la PR 24).
+
+**Rien d'autre n'est fusionné tant que Théo ne l'a pas demandé.** Pour un nouveau travail, partir de `main`.
+
+| Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
-| `main` | Ville, deux persos, combat, première cinématique (PR 22) | En ligne |
-| `claude/project-thread-caov0p` (PR 23) | Cinématique du duel sur le toit du parking | Faite et filmée. Attend son accord |
-| `claude/project-thread-rv3g4u` | Combat de boss. Contient la PR 23 et les animations de coups reçus | Phase 1 validée. Phase 2 retravaillée et mise en version d'essai, **pas encore validée**. Phase 3 et fin à faire |
-| `claude/project-thread-hwsl78` (PR 24) | Animations quand on encaisse un coup | « C'est pas mal, on garde pour l'instant ». La PR 24 s'affiche « fusionnée » parce que son travail est entré dans la branche du boss, **pas dans `main`**. Son dernier correctif (`cc92abb`, caméra près de la cage d'escalier et relevé qui traversait le sol) est dans la branche du boss. Reste à la jouer à la manette, et la caméra se cache encore si on recule soi-même dos à la cage d'escalier |
-| `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Mise de côté, son avis attendu |
+| `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
-Pour voir ce qui manque entre deux branches : `git log --oneline A..B`.
+## En ligne, mais encore à juger
 
-**Fusionner.** La branche du boss contient la PR 23 : la fusionner met en ligne la scène et le combat. Fusionner la seule PR 23 met en ligne la scène sans le combat. `PASSATION.md` peut entrer en conflit : garder les deux paragraphes.
+- **Phase 2 du boss** : mise en ligne à sa demande, sans retour détaillé après les derniers changements.
+- **Animations de coups reçus** : « C'est pas mal, on garde pour l'instant ». La caméra se cache encore si on recule soi-même dos à la cage d'escalier.
+- **Scène du toit** : les répliques (écrites par Claude) et le mélange du son.
+- **Pas vérifié sur le boss** : le rendu sur une vraie carte graphique, le son, le ressenti à la manette.
 
 ## La suite, dans l'ordre
 
 1. Recueillir les retours de Théo sur la phase 2 du boss, et corriger.
-2. La transition vers la phase 3, la phase 3, la fin (plan dans `.claude/skills/inkbox-boss/SKILL.md`).
-3. Refaire les animations du tir à distance.
+2. La scène de transition vers la phase 3, la phase 3 et la fin : rien n'est commencé, à la fin de la phase 2 le boss se replie (plan dans `.claude/skills/inkbox-boss/SKILL.md`).
+3. Refaire les animations du tir à distance (L2).
 4. Une fois le boss validé, compléter la fiche `inkbox-boss` avec ce qu'on aura appris : il veut des skills pour faire les suivants.
-5. Mettre en ligne ce qu'il accepte.
 
-En attente de sa réponse aussi : la mise en ligne de la scène du toit, ses répliques et le mélange du son ; la zone Rapier. Les autres idées en attente sont dans `CONSIGNES.md`.
+Les autres idées en attente sont dans `CONSIGNES.md`.
 
 ## Versions d'essai
 
-Théo joue sur des pages privées publiées depuis le compte Claude : elles ne passent pas au nouveau compte. Pour en refaire une : `npm run build` sur la branche à essayer, puis publier tout `dist/` comme page privée (un artifact) et lui donner le lien. Pour le boss, voir « Essayer sans refaire la cinématique » dans sa fiche. Dans la version d'essai de la phase 2, la touche 2 (ou ²), ou les deux sticks enfoncés à la manette, sautent à la phase 2.
+Théo joue sur des pages privées publiées depuis le compte Claude : elles ne passent pas au nouveau compte. Pour en refaire une : `npm run build` sur la branche à essayer, puis publier tout `dist/` comme page privée (un artifact) et lui donner le lien. Pour le boss, voir « Essayer sans refaire la cinématique » dans sa fiche. Le raccourci vers la phase 2 (touche 2 ou ², ou les deux sticks enfoncés) n'existait que dans la version d'essai : il n'est pas sur `main`.
 
 ## Son PC
 

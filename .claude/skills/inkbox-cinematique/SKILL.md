@@ -17,7 +17,6 @@ Lire `src/cinematique/LISEZMOI.md`, puis le code de celle qui ressemble à la de
 | Ce qui la joue | `cinematique.ts`, `acteur.ts`, `poches.ts`, `appuis.ts` | `duel/duel.ts`, `duel/decor.ts` (décor qui casse puis se répare) |
 | Animations | `sources-perso/cine/` → `src/cinematique/gestes.glb` | `sources-perso/duel/` → `src/cinematique/duel/gestes.glb` |
 | Se lance | en parlant à un perso (`rendez-vous.ts`, `RENDEZ_VOUS` dans `persos/tous.ts`) | à un endroit (`duel/defi.ts`) |
-| Branche au 28/12/2026 | `main` | `claude/project-thread-caov0p` (voir `REPRISE.md`) |
 
 Les deux respectent `cinematique/scene.ts`. Pendant la scène, le jeu attend (`Partie.jouerLaScene`).
 

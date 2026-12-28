@@ -31,7 +31,7 @@ Ce qui lui plaît : enchaînements où chaque coup part de la fin du précédent
 
 ## Les coups reçus
 
-Les règles (recul, bascule, envol, balayage, relevé) sont dans `src/simulation/mouvements/encaisser.ts`, communes à tous les persos ; `lancerEnLAir` (`boss/combat.ts`) dit ce que fait chaque attaque de boss. Les gestes : `sources-perso/encaisses.py`, construits par `construire_encaisses.py lui|elle`, puis `npm run alleger-gestes` vers `src/persos/*/encaisses.glb`. Théo garde la force des chutes. Sur `claude/project-thread-hwsl78` tant que ce n'est pas fusionné (puce « Encaisser » de `PASSATION.md`).
+Les règles (recul, bascule, envol, balayage, relevé) sont dans `src/simulation/mouvements/encaisser.ts`, communes à tous les persos ; `lancerEnLAir` (`boss/combat.ts`) dit ce que fait chaque attaque de boss. Les gestes : `sources-perso/encaisses.py`, construits par `construire_encaisses.py lui|elle`, puis `npm run alleger-gestes` vers `src/persos/*/encaisses.glb`. Théo garde la force des chutes. Le détail est à la puce « Encaisser » de `PASSATION.md`.
 
 ## Construire
 
