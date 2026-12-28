@@ -153,13 +153,19 @@ export class Partie {
     if (!adversaire) return
     await adversaire.incarnerLeHeros()
     this.quitterLeBoss()
+    jeu.defier(adversaire.boss.combat)
+    this.montrerSesImages()
+    this.prevoirLaMue()
+  }
+
+  private montrerSesImages(): void {
+    const { adversaire, jeu } = this
+    if (!adversaire) return
     this.images = adversaire.boss.images(
       { loge: this.rendu.ouvrir(), terrain: jeu.terrain, son: this.son, secouer: (force) => this.camera.secouer(force) },
       adversaire.moule,
     )
-    jeu.defier(adversaire.boss.combat)
     this.indicateurs.border(adversaire.boss.combat.arene)
-    this.prevoirLaMue()
   }
 
   private prevoirLaMue(): void {
@@ -260,7 +266,7 @@ export class Partie {
       }
       presence.reagir(evenement)
       // La seconde phase finie, il mue : l'annonce attendra la fin de la scène.
-      const mue = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.derniere && this.muer()
+      const mue = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.phase === 2 && this.muer()
       if (mue) this.apresLaMue = evenement
       if (deLaBase(evenement)) {
         this.bruitsDeRue.reagir(evenement, camera.oeil)
@@ -340,6 +346,7 @@ export class Partie {
       if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
       this.rendu.abri = lisser(this.rendu.abri, 0, 6, dt)
       this.temps += dt
+      if (scene === this.mue?.scene) this.remplirSaBarre(this.mue.scene.instant)
       return true
     }
     if (this.cachee) {
@@ -358,11 +365,21 @@ export class Partie {
     return false
   }
 
+  /** Il reprend toutes ses forces : sa barre remonte pendant qu'il se dresse. */
+  private remplirSaBarre(t: number): void {
+    const [de, a] = MUE.BARRE
+    const u = Math.min(1, Math.max(0, (t - de) / (a - de)))
+    this.barreDeBoss.remplir(t < de || t >= MUE.CARTON.de ? null : u * u * (3 - 2 * u), this.jeu.boss?.definition.nom ?? '')
+  }
+
   /** Après la mue, il n'y a pas encore de troisième phase : le combat s'arrête, elle reste là où la scène l'a laissée. */
   private finirLaMue(): void {
     const { jeu, camera, vue, reglages } = this
     this.mue = null
-    jeu.quitterLeBoss()
+    this.barreDeBoss.remplir(null, '')
+    // S'il n'a pas de phase après celle-ci, il est en train de partir.
+    if (jeu.boss && jeu.boss.depuisLaFin === null) this.montrerSesImages()
+    else jeu.quitterLeBoss()
     jeu.corps.placer(MUE.ARENE.x + 4.6, MUE.ARENE.y, MUE.ARENE.z, -90)
     vue.retenir(jeu)
     vue.placer(jeu, 1)

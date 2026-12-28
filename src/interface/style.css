@@ -1477,12 +1477,18 @@ kbd {
 }
 
 /* Une cinématique : le jeu s'efface, deux bandes noires, et ce qu'ils disent en bas. */
-.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser) {
+.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss:not(.remplit), #a-terre, #annonce, #repere, #a-presser) {
   visibility: hidden;
 }
 
 .en-cinema #toile {
   cursor: none;
+}
+
+/* Sa barre qui se remplit, sous la bande noire du haut. */
+.en-cinema #boss.remplit {
+  top: 12vh;
+  z-index: 60;
 }
 
 #cinema {

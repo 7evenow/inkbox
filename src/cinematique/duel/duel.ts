@@ -107,6 +107,11 @@ export class Duel implements Scene {
     return this.temps >= 0 && this.temps < this.P.FIN
   }
 
+  /** Où en est la scène, en secondes de son temps à elle. */
+  get instant(): number {
+    return this.temps
+  }
+
   get commencee(): boolean {
     return this.temps >= 0
   }

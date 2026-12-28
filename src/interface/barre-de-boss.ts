@@ -31,6 +31,18 @@ export class BarreDeBoss {
     this.jauge.animate([{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 260 })
   }
 
+  /** Dans une scène : elle se remplit sous les yeux, à cette part. Null : la scène ne la montre pas. */
+  remplir(part: number | null, nom: string): void {
+    this.racine.classList.toggle('remplit', part !== null)
+    if (part === null) return
+    this.combat = null
+    this.nom.textContent = nom
+    this.crans.replaceChildren()
+    this.racine.classList.add('visible')
+    this.racine.classList.remove('ouvert')
+    this.reste.style.transform = this.perdu.style.transform = `scaleX(${part.toFixed(3)})`
+  }
+
   /** À chaque image. `combat` : null hors d'un combat. `dt` : le temps du joueur, en secondes. */
   montrer(combat: CombatDeBoss | null, dt: number): void {
     if (combat !== this.combat) {

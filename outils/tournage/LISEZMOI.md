@@ -31,6 +31,7 @@ Travailler dans une copie à part du dépôt, sur le commit à filmer (avec `JEU
 | `sonde.mjs` | dit si Chrome dessine avec la carte graphique, en WebGL et en WebGPU |
 | `filmer-balade.mjs [secondes] [sortie.mp4]` | la première cinématique, du pont au toit |
 | `filmer-duel.mjs [secondes] [sortie.mp4]` | la scène du toit du parking, avec ses vérifications |
+| `filmer-mue.mjs [sortie.mp4] [secondes]` | la mue, entre la phase 2 et la phase 3 du boss ; refuse de filmer sans carte graphique |
 | `filmer-coups.mjs [sortie.mp4] [essai]` | les réactions aux coups, puis un vrai passage du combat de boss en phase 2 |
 | `alleger.mjs film.mp4 [leger.mp4]` | une version 720p sous 20 Mio |
 | `verifier.mjs film.mp4` | lit la vidéo : durée, images, son |

@@ -187,6 +187,9 @@ export const FONDUS: Partition['FONDUS'] = [
   [28.2, 28.7, 0, 1],
   [28.7, FIN, 1, 1],
 ]
+/** Sa barre se remplit sous les yeux : de quand à quand. */
+export const BARRE = [22, 25.4] as const
+
 export const CARTON = { de: 26.3, a: 28.2, titre: 'Plus de retenue' }
 
 export const LAMPES: Partition['LAMPES'] = [
