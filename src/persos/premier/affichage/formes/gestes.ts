@@ -229,6 +229,14 @@ export const GESTES: Record<string, { G: readonly Pose[]; D: readonly Pose[] }> 
   'Flaque tentacules': plongent(0.32, 0.56),
   // La mue. À bout : ils pendent de tout leur poids et traînent au sol.
   'Mue vacille': deuxBras([{ quand: 0, long: 1.65, raide: 9, plie: 0.4, crochet: 0.9, poids: 1 }]),
+  // Il se redresse : ils montent avec sa poitrine, grands ouverts, puis reprennent leur garde.
+  'Mue dresse': deuxBras([
+    { quand: 0 },
+    { quand: 0.3, long: 1.35, raide: 18, plie: 0, crochet: 2 },
+    { quand: 0.52, long: 1.7, raide: 30, plie: -1.1, crochet: 0.8, poids: 0 },
+    { quand: 0.68, long: 1.6, raide: 26, plie: -0.9, crochet: 1.6, poids: 0.1 },
+    { quand: 1 },
+  ]),
   // Levés sans hâte, puis abattus de chaque côté ; ils restent couchés là et fondent dans l'encre qui monte.
   'Mue plie': deuxBras([
     { quand: 0 },

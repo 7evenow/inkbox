@@ -55,6 +55,7 @@ export class Cocon {
   private dure = 1
   private battement = 0
   private fissure = 0
+  private coups = 0
   private eclats = Infinity
   private la = false
 
@@ -92,7 +93,7 @@ export class Cocon {
   monter(ou: THREE.Vector3, duree: number): void {
     this.ou.copy(ou)
     this.dure = duree
-    this.monte = this.temps = this.battement = this.fissure = 0
+    this.monte = this.temps = this.battement = this.fissure = this.coups = 0
     this.eclats = Infinity
     this.la = true
   }
@@ -100,6 +101,7 @@ export class Cocon {
   /** Un coup de cœur : il gonfle, retombe, et se fend un peu plus. */
   battre(): void {
     this.battement = 1
+    this.coups++
     this.fissure = Math.min(1, this.fissure + 0.27)
   }
 
@@ -162,6 +164,10 @@ export class Cocon {
     const ventre = Math.sin(Math.PI * borner(s, 0, 1))
     // Des plis qui coulent, un bourrelet au bord de la vague, et le cœur qui la gonfle.
     rayon *= 1 + (0.085 * Math.sin(5 * a + 2.1 * Math.sin(s * 5 + t * 1.7) + s * 4) + 0.035 * Math.sin(11 * a - s * 9 + t * 3)) * palier(0.05, 0.3, s) * (1 - palier(0.8, 1, s))
+    // Des bosses inégales qui glissent, et de l'intérieur, à chaque coup, quelque chose qui la pousse.
+    rayon *= 1 + (0.09 * Math.sin(2 * a + 1.3) * Math.sin(s * 7 + t * 0.9) + 0.06 * Math.sin(3 * a - 2 + t * 0.7) * Math.sin(s * 12 - t * 1.4)) * ventre
+    const pousse = Math.max(0, Math.cos(a - this.coups * 2.4)) ** 12 * Math.exp(-(((s - 0.42 - 0.13 * (this.coups % 3)) / 0.11) ** 2))
+    rayon += 0.3 * pousse * Math.sin(Math.PI * this.battement)
     rayon += 0.1 * Math.exp(-(((1 - h) / 0.07) ** 2)) * (1 - palier(0.82, 1, this.monte)) * palier(0, 0.1, this.monte)
     rayon *= 1 + 0.12 * Math.sin(Math.PI * this.battement) * ventre
     haut *= 1 + 0.05 * Math.sin(Math.PI * this.battement) * s

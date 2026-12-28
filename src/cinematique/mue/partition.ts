@@ -44,7 +44,7 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 9.4, anim: 'Mue plie', duree: 2.2, fondu: 0.35 },
     { t: 11.55, anim: 'Mue couve', duree: 4.2, fondu: 0.15 },
     { t: 15.6, anim: 'Tentacules poussent', duree: 2.2, fondu: 0.2 },
-    { t: 17.8, anim: 'Garde tentacules', boucle: true, pieds: true, fondu: 0.3 },
+    { t: 17.8, anim: 'Mue dresse', duree: 2.95, fondu: 0.3 },
     { t: 20.7, anim: 'Lame pousse', duree: 1.9, fondu: 0.25 },
     { t: 22.6, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.35 },
   ],
@@ -97,8 +97,8 @@ const touche = (t: number, h: number, force: number): Signal[] => [
 const LA = [-4, 0, 0] as const
 
 export const SIGNAUX: readonly Signal[] = [
-  // Il est déjà en forme : ses deux bras sont des tentacules, gros comme le combat les a laissés.
-  lui(0.001, 'deja', { genre: 'tentacules', force: 2.3 }),
+  // Il est déjà en forme : ses deux bras sont des tentacules, un peu moins gros qu'au combat pour qu'on voie son corps.
+  lui(0.001, 'deja', { genre: 'tentacules', force: 1.6 }),
   lui(0.4, 'bruit', { son: { nom: 'coup', coup: 'Claque' } }),
   lui(0.45, 'gouttes', { ou: [0.4, 0.2, 0.6], vers: [0, 1, 0], force: 1, nombre: 24 }),
   ...touche(1.0, 1.35, 0.8),
@@ -131,7 +131,6 @@ export const SIGNAUX: readonly Signal[] = [
   // Et ça vole en éclats.
   lui(16.4, 'cocon', { genre: 'eclate' }),
   lui(16.4, 'eclair', { ou: [-4, 1.1, 0], vers: [0, 1, 0], force: 4 }),
-  lui(16.4, 'pieux', { genre: 'couronne', ou: LA, vers: [-1, 0, 0], force: 2.2 }),
   lui(16.4, 'mare', { ou: LA, force: 3.4, nombre: 12 }),
   lui(16.4, 'gouttes', { ou: [-4, 1, 0], vers: [0, 1, 0], force: 2.4, nombre: 90 }),
   lui(16.4, 'gicle', { ou: [-4, 1.2, 0], vers: [1, 0.5, 0.3], force: 2.6 }),
@@ -197,21 +196,21 @@ export const PLANS: readonly Plan[] = [
   // L'explosion les sépare, vue de loin.
   { de: 2.95, champ: 48, oeil: [-0.4, 1.7, 8.6], puis: [-0.6, 1.5, 7.8], vise: [-0.6, 0.9, 0] },
   { de: 4.9, champ: 32, oeil: [-4.9, 1.75, -1.3], puis: [-4.7, 1.7, -1.1], vise: [2.9, 1.25, 0] },
-  { de: 7.7, champ: 32, oeil: [-2.1, 1.05, 1.5], puis: [-2.4, 1.1, 1.25], vise: [-4, 1.3, 0] },
+  { de: 7.7, champ: 34, oeil: [-1.7, 0.85, 1.6], puis: [-2.0, 0.9, 1.35], vise: [-4, 0.95, 0] },
   // Il se replie.
   { de: 9.4, champ: 40, oeil: [-1.4, 0.55, 2.3], puis: [-1.9, 1.15, 3.1], vise: [-4, 0.85, 0] },
   { de: 12.5, champ: 36, oeil: [4.6, 1.7, 1.1], puis: [4.3, 1.65, 0.9], vise: [-4, 0.9, 0] },
-  { de: 14.1, champ: 42, oeil: [-0.9, 0.5, 2.9], puis: [-2.1, 0.7, 2.1], vise: [-4, 0.9, 0] },
+  { de: 14.1, champ: 42, oeil: [-0.5, 0.55, 3.6], puis: [-1.4, 0.75, 3.1], vise: [-4, 1.0, 0] },
   // Il éclate.
   { de: 16.15, champ: 52, oeil: [-1.5, 1.5, 8.5], puis: [-1.8, 1.6, 9.4], vise: [-3.4, 1.2, 0] },
   // Ses tentacules ressortent, montent et s'abattent.
   { de: 16.8, champ: 44, oeil: [-0.7, 0.55, 3.4], puis: [-1.1, 0.65, 3.0], vise: [-4, 1.15, 0] },
   { de: 17.8, champ: 44, oeil: [4.2, 0.6, 3.4], puis: [3.6, 0.7, 2.8], vise: [-4, 0.8, 0] },
   // Sa dernière forme, de près.
-  { de: 18.8, champ: 34, oeil: [-1.7, 0.45, 2.0], puis: [-2.4, 0.55, 1.5], vise: [-4, 0.75, 0] },
-  { de: 20.4, champ: 40, oeil: [-1.2, 0.5, -2.2], puis: [-1.5, 1.2, -1.8], vise: [-4, 1.15, 0] },
-  { de: 21.8, champ: 42, oeil: [-0.9, 1.1, 2.8], puis: [-1.4, 1.2, 2.4], vise: [-4, 1.1, 0] },
-  { de: 23.2, champ: 28, oeil: [-2.3, 1.35, 0.55], puis: [-2.65, 1.4, 0.4], vise: [-4, 1.5, 0] },
+  { de: 18.8, champ: 44, oeil: [-0.9, 0.55, 3.0], puis: [-1.5, 0.75, 2.6], vise: [-4, 1.2, 0] },
+  { de: 20.6, champ: 46, oeil: [-0.7, 0.65, 2.5], puis: [-0.9, 0.7, 2.3], vise: [-4, 1.2, 0.2] },
+  { de: 21.9, champ: 42, oeil: [-0.8, 0.55, 1.6], puis: [-1.3, 0.6, 1.3], vise: [-4, 1.15, 0] },
+  { de: 23.2, champ: 30, oeil: [-2.2, 0.85, 0.6], puis: [-2.55, 0.9, 0.45], vise: [-4, 1.3, 0] },
   // Elle, et lui au fond.
   { de: 25.5, champ: 40, oeil: [6.6, 1.5, 1.5], puis: [6.2, 1.45, 1.3], vise: [-4, 1.1, 0] },
   { de: 26.3, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.5, 0] },
