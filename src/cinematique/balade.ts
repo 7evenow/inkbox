@@ -41,9 +41,8 @@ export const REPLIQUES: readonly Replique[] = [
 
 /** Les gestes de la parole : quand, qui, lequel, et combien de temps. `buste` : le torse suit aussi. */
 export const GESTES: readonly { a: number; qui: Qui; nom: string; duree: number; buste?: boolean }[] = [
-  { a: 5, qui: 'elle', nom: 'Cine salut', duree: 1.6 },
-  { a: 8.4, qui: 'elle', nom: 'Cine hausse', duree: 1.9, buste: true },
-  { a: 11.4, qui: 'lui', nom: 'Cine pointe', duree: 2.2 },
+  { a: 7.5, qui: 'elle', nom: 'Cine salut', duree: 1.6 },
+  { a: 9.2, qui: 'elle', nom: 'Cine hausse', duree: 1.9, buste: true },
   { a: 14.6, qui: 'elle', nom: 'Cine insiste', duree: 2.2 },
   { a: 17.6, qui: 'lui', nom: 'Cine explique', duree: 2.6 },
   { a: 20.3, qui: 'lui', nom: 'Cine insiste', duree: 1.8 },
@@ -78,10 +77,18 @@ export const REBORD = { y: 13, z: 63.42 }
 /** Là où chacun s'assoit, le long du muret. */
 export const ASSIS_EN: Readonly<Record<Qui, number>> = { lui: -145.15, elle: -146.2 }
 
-/** Où il l'attend, au bout du pont, tourné vers ceux qui arrivent. */
-export const RENDEZ = { x: -76.2, y: TROTTOIR, z: 57, cap: Math.PI / 2 }
-/** D'où elle vient, et là où elle s'arrête devant lui. */
-const [VIENT_DE, DEVANT_LUI] = [[-67.6, 55.4], [-75, 56.4]] as const
+/** De combien chacun se tourne vers l'autre, à côté de la direction où ils vont partir. En radians. */
+const TOURNE_VERS = 0.55
+/** La ville est par là : vers les x qui descendent. */
+const VILLE = -Math.PI / 2
+/** Où il l'attend, au bout du pont : tourné vers la ville, un peu vers le côté d'où elle arrivera. On ne se retourne pas pour l'accueillir. */
+export const RENDEZ = { x: -76.2, y: TROTTOIR, z: 54.65, cap: VILLE + TOURNE_VERS }
+/** Là où elle s'arrête, à côté de lui, et la longueur du chemin qu'elle fait pour y venir. */
+const [PRES_DE_LUI, APPROCHE] = [[-76, 56.35] as const, 8]
+/** La longueur sur laquelle un pas tourne : on change de cap en marchant, jamais sur place. */
+const VIRAGE = 1.2
+/** Quand ils se mettent en route. */
+const PART = 12.4
 
 /** La promenade : où elle commence, et la place de chacun. Elle va devant, d'un rien. */
 const PROMENADE = { x: -84, lui: { x: 0, z: 54.9 }, elle: { x: -0.42, z: 56.05 } }
@@ -106,9 +113,6 @@ const doux = (t: number): number => {
   const u = borne(t)
   return u * u * (3 - 2 * u)
 }
-/** D'un cap à un autre, par le plus court. */
-const tourne = (de: number, a: number, t: number): number => de + Math.atan2(Math.sin(a - de), Math.cos(a - de)) * doux(t)
-const vers = (dx: number, dz: number): number => Math.atan2(dx, dz)
 
 /** La distance couverte à `vitesse`, en partant et en s'arrêtant en douceur. */
 function parcours(t: number, duree: number, vitesse: number, mise = 0.5): number {
@@ -127,28 +131,41 @@ export function placer(t: number, vitesse: number): Record<Qui, Etat> {
     const de = (qui: Qui): Etat => ({ x: PROMENADE.x + PROMENADE[qui].x - fait, y: TROTTOIR, z: PROMENADE[qui].z, cap: -Math.PI / 2, posture: 'marche', chemin: fait + (qui === 'elle' ? 0.31 : 0) })
     return { lui: de('lui'), elle: de('elle') }
   }
-  // Au bout du pont : elle arrive, ils se font face, puis se tournent vers la ville et partent.
-  const [dx, dz] = [DEVANT_LUI[0] - VIENT_DE[0], DEVANT_LUI[1] - VIENT_DE[1]]
-  const long = Math.hypot(dx, dz)
-  const duree = long / vitesse + 0.5
+  // Au bout du pont : elle arrive derrière lui, s'arrête à son côté, puis ils partent droit devant eux.
+  const duree = APPROCHE / vitesse + 0.5
   const fait = parcours(t, duree, vitesse)
-  const elle: Etat = { x: VIENT_DE[0] + (dx * fait) / long, y: TROTTOIR, z: VIENT_DE[1] + (dz * fait) / long, cap: vers(dx, dz), posture: t < duree - 0.2 ? 'marche' : 'debout', chemin: fait }
-  const versElle = vers(elle.x - RENDEZ.x, elle.z - RENDEZ.z)
-  const lui: Etat = { x: RENDEZ.x, y: RENDEZ.y, z: RENDEZ.z, cap: tourne(RENDEZ.cap, versElle, (t - 4.6) / 1.1), posture: t < 4.8 ? 'attend' : 'debout', chemin: 0 }
-  elle.cap = tourne(elle.cap, vers(lui.x - elle.x, lui.z - elle.z), (t - duree + 0.7) / 0.9)
-  const PART = 12.2
-  if (t > PART) {
-    const ville = -Math.PI / 2
-    lui.cap = tourne(lui.cap, ville, (t - PART) / 0.9)
-    elle.cap = tourne(elle.cap, ville, (t - PART - 0.15) / 0.9)
-    for (const [qui, etat] of [['lui', lui], ['elle', elle]] as const) {
-      const pas = parcours(t - PART - (qui === 'lui' ? 0.35 : 0.55), 20, vitesse, 0.7)
-      etat.x -= pas
-      etat.chemin = pas + (qui === 'elle' ? fait : 0)
-      if (pas > 0) etat.posture = 'marche'
-    }
+  // Elle vient tout droit, et ne se tourne vers lui que sur ses derniers pas.
+  const capElle = (s: number): number => VILLE - TOURNE_VERS * doux((s - APPROCHE + VIRAGE) / VIRAGE)
+  const [ax, az] = chemin(APPROCHE, capElle)
+  const [bx, bz] = chemin(fait, capElle)
+  const elle: Etat = { x: PRES_DE_LUI[0] - ax + bx, y: TROTTOIR, z: PRES_DE_LUI[1] - az + bz, cap: capElle(fait), posture: t < duree - 0.15 ? 'marche' : 'debout', chemin: fait }
+  const lui: Etat = { x: RENDEZ.x, y: RENDEZ.y, z: RENDEZ.z, cap: RENDEZ.cap, posture: t < 4.8 ? 'attend' : 'debout', chemin: 0 }
+  for (const [qui, etat, retard] of [['lui', lui, 0], ['elle', elle, 0.3]] as const) {
+    const pas = parcours(t - PART - retard, 20, vitesse, 0.8)
+    if (pas <= 0) continue
+    // Chacun revient dans l'axe en faisant ses premiers pas.
+    const ecart = qui === 'lui' ? TOURNE_VERS : -TOURNE_VERS
+    const cap = (s: number): number => VILLE + ecart * (1 - doux(s / VIRAGE))
+    const [dx, dz] = chemin(pas, cap)
+    etat.x += dx
+    etat.z += dz
+    etat.cap = cap(pas)
+    etat.chemin = pas + (qui === 'elle' ? fait : 0)
+    etat.posture = 'marche'
   }
   return { lui, elle }
+}
+
+/** Le déplacement de quelqu'un qui marche `long` mètres en suivant ce cap, qui change au fil du chemin. */
+function chemin(long: number, cap: (s: number) => number): readonly [number, number] {
+  const n = Math.max(1, Math.ceil(long / 0.1))
+  let [x, z] = [0, 0]
+  for (let i = 0; i < n; i++) {
+    const vers = cap(((i + 0.5) * long) / n)
+    x += (Math.sin(vers) * long) / n
+    z += (Math.cos(vers) * long) / n
+  }
+  return [x, z]
 }
 
 function assis(qui: Qui, t: number): Etat {
@@ -160,6 +177,7 @@ function assis(qui: Qui, t: number): Etat {
 
 /** Sur le toit, ils sont à contre-jour : une lueur venue des néons d'en bas leur rend un visage. */
 export const LAMPES: readonly { de: number; a: number; en: Point; portee: number; couleur: Point; force: number }[] = [
+  { de: 0, a: LA_RUE, en: [-77.3, 1.75, 55.6], portee: 4.2, couleur: [0.95, 0.8, 1], force: 0.95 },
   { de: LE_TOIT, a: FIN, en: [-145.7, 14.15, 61.9], portee: 4, couleur: [1, 0.62, 0.66], force: 0.55 },
 ]
 
@@ -185,19 +203,19 @@ const pieds = ({ x, y, z }: Etat): Point => [x, y, z]
 const TETE_ASSISE = 0.72
 
 export const PLANS: readonly Plan[] = [
-  // Au bout du pont. Large et bas : l'arche, la ville, lui qui attend, et elle qui entre dans l'image.
-  { de: 0, vue: (u) => ({ oeil: entre([-65.2, 1.25, 53.2], [-68.2, 1.15, 53.9], doux(u)), vise: entre([-76, 2.2, 56.6], [-76, 1.3, 56.4], doux(u)), champ: 44 }) },
-  // Par-dessus son épaule à elle.
-  { de: 5.2, vue: (u, { lui, elle }) => ({ oeil: de(pieds(elle), 1.45 - 0.25 * u, 1.5, -0.95), vise: de(pieds(lui), 0, 1.3, 0), champ: 32 }) },
-  // Et l'inverse.
-  { de: 8, vue: (u, { lui, elle }) => ({ oeil: de(pieds(lui), -1.64 + 0.2 * u, 1.58, 0.02), vise: de(pieds(elle), -0.15, 1.3, 0.12), champ: 32 }) },
-  // Tous les deux de côté, et ils partent.
-  { de: 11.2, vue: (u, ou) => ({ oeil: de(milieu(ou), 0.4, 1.25, -3.9 - 0.3 * u), vise: de(milieu(ou), -0.3 * u, 1.05, 0), champ: 36 }) },
+  // Au bout du pont. Large et bas : l'arche, la ville, lui de dos qui attend, et elle qui entre dans l'image.
+  { de: 0, vue: (u) => ({ oeil: entre([-65.2, 1.25, 52.8], [-68.2, 1.15, 53.3], doux(u)), vise: entre([-76, 2.2, 55.3], [-76, 1.3, 55.3], doux(u)), champ: 44 }) },
+  // De devant lui : il ne se retourne pas, elle approche dans son dos.
+  { de: 5.2, vue: (u, { lui }) => ({ oeil: de(pieds(lui), -2.05 + 0.3 * u, 1.45, -0.45), vise: de(pieds(lui), 0, 1.34, 0.3), champ: 34 }) },
+  // Elle, arrivée à son côté.
+  { de: 8, vue: (u, { elle }) => ({ oeil: de(pieds(elle), -1.75 + 0.2 * u, 1.46, -0.35), vise: de(pieds(elle), 0, 1.33, -0.05), champ: 30 }) },
+  // Tous les deux de face, et ils partent vers nous.
+  { de: 11.2, vue: (u, ou) => ({ oeil: de(milieu(ou), -3.7 - 0.3 * u, 1.2, 0.1), vise: de(milieu(ou), 0, 1.02, 0), champ: 38 }) },
 
   // La rue. De face, la caméra recule avec eux.
   { de: LA_RUE, vue: (u, ou) => ({ oeil: de(milieu(ou), -4.6 + 0.9 * doux(u), 1.6 - 0.25 * u, 0.5 - 0.7 * u), vise: de(milieu(ou), 0, 1.08, 0), champ: 36 }) },
   // De profil, le long des vitrines.
-  { de: 21.8, vue: (u, ou) => ({ oeil: de(milieu(ou), -0.9 + 1.5 * u, 1.05, -4.3 + 0.5 * u), vise: de(milieu(ou), 0, 1.02, 0), champ: 34 }) },
+  { de: 21.8, vue: (u, ou) => ({ oeil: de(milieu(ou), -2.7 + 1.1 * u, 1.05, -3.7 + 0.3 * u), vise: de(milieu(ou), 0, 1.02, 0), champ: 34 }) },
   // Elle, de près.
   { de: 27.8, vue: (u, { elle }) => ({ oeil: de(pieds(elle), -1.85 + 0.25 * u, 1.46, 0.95), vise: de(pieds(elle), 0, 1.34, -0.14), champ: 29 }) },
   // Lui, de près.
@@ -216,7 +234,7 @@ export const PLANS: readonly Plan[] = [
   // Lui, de face.
   { de: 63.2, vue: (u) => ({ oeil: [-143.7 - 0.25 * u, 13 + TETE_ASSISE + 0.02, 61.2], vise: [ASSIS_EN.lui - 0.1, 13 + TETE_ASSISE - 0.12, 63.3], champ: 32 }) },
   // De côté, le long du muret.
-  { de: 68.4, vue: (u) => ({ oeil: [-150 + 0.4 * u, 13.85, 61.9 + 0.3 * u], vise: [-145.5, 13.4, 63.3], champ: 32 }) },
+  { de: 68.4, vue: (u) => ({ oeil: [-148 + 0.3 * u, 13.85, 60.4 + 0.3 * u], vise: [-145.6, 13.4, 63.3], champ: 34 }) },
   // On les laisse là, et on recule au-dessus de la rue.
   { de: 75.8, vue: (u) => ({ oeil: entre([-145, 13.9, 59.2], [-137, 20.5, 52.5], doux(u)), vise: entre([-145.7, 13.45, 63.4], [-150, 13, 66], doux(u)), champ: 36 }) },
 ]

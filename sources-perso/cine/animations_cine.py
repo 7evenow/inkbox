@@ -17,8 +17,8 @@ ECH = 1.70 / 948
 
 # Debout, détendu : le repos d'où partent tous les gestes de la parole, et où ils reviennent.
 I = pose(depl=[0, 0, -10], bassin=[0, 0, 0], dos=[2], torse=[2], tete=[0], bras=[0, 8, 0], coude=14, pas=[86, 0, 68], plante=[0, 10, 0], poing=.35)
-# Les mains dans la poche de son sweat.
-POCHE = mains(I, g=(.07, .17, .88), d=(-.07, .17, .88))
+# Les mains dans les poches de son jean : les poignets au bord de la poche, les doigts cachés dedans, les coudes un peu au large.
+POCHE = mains(pose(I, poing=.8), g=(.128, .045, .725), d=(-.128, .045, .725))
 BRAS = ("brasG", "brasD", "coudeG", "coudeD", "mainG", "mainD", "poingG", "poingD", "epauleG", "epauleD")
 
 
@@ -50,7 +50,7 @@ def balade(longueur, tenue, duree, corps, bras):
 
 
 def marches():
-    # Lui : les mains dans la poche, les épaules qui roulent à peine, la tête qui reste droite.
+    # Lui : les mains dans les poches, les épaules qui roulent à peine, la tête qui reste droite.
     def corps_lui(u):
         c, s = math.cos(TAU * (u + .03)), math.sin(TAU * u)
         w = math.cos(2 * TAU * (u - .06))
@@ -130,7 +130,7 @@ def parole():
 
 # ------------------------------------------------------------------ attendre
 def attente():
-    """Lui, au bout du pont : sur une jambe, les mains dans la poche, il guette, regarde sa ville, revient au pont."""
+    """Lui, au bout du pont : sur une jambe, les mains dans les poches, il guette, regarde sa ville, revient au pont."""
     base = pose(POCHE, depl=[-22, 0, -16], bassin=[0, -4, 6], dos=[2, 3, -2], torse=[0, 3, -5], tete=[2, -4, 2], pasG=[100, 34, 68], planteG=[0, 24, 0], pasD=[76, -8, 68], planteD=[0, 10, 0])
     ajout("Cine attend", 8.0, [
         (0, base),

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { FIN, GESTES, LA_RUE, LE_TOIT, PLANS, placer, RENDEZ, REPLIQUES } from '../src/cinematique/balade'
 import { ouvrir, type Page, SCENES } from './page'
@@ -72,6 +73,41 @@ describe('en jeu', () => {
     page.touche('KeyW', false)
     expect(la()).not.toEqual(avant)
   }, 60_000)
+
+  it('dans un plan, rien ne saute d’une image à l’autre, et un pied posé ne glisse pas', () => {
+    const { partie } = page
+    venir()
+    page.jouer(1)
+    presser('KeyF')
+    const avant = new Map<string, THREE.Vector3>()
+    const glisse = new Map<string, number>()
+    const sauts: string[] = []
+    let plan = -1
+    while (partie.scene) {
+      page.jouer(1 / 60)
+      const scene = partie.scene as unknown as { temps: number; tourne: boolean; acteurs: Record<'lui' | 'elle', { figurant: { corps: { os(nom: string): THREE.Object3D } } }> } | null
+      if (!scene?.tourne) continue
+      const t = scene.temps
+      const rang = PLANS.filter(({ de }) => t >= de).length - 1
+      for (const qui of ['lui', 'elle'] as const) {
+        for (const nom of ['bassin', 'tete', 'mainG', 'mainD', 'piedG', 'piedD']) {
+          const ici = scene.acteurs[qui].figurant.corps.os(nom).getWorldPosition(new THREE.Vector3())
+          const la = avant.get(qui + nom)
+          avant.set(qui + nom, ici)
+          if (!la || rang !== plan) continue
+          if (ici.distanceTo(la) > 0.11) sauts.push(`${qui} ${nom} à ${t.toFixed(2)} s`)
+          // Une cheville à plat est à 12 cm du sol.
+          if (nom.startsWith('pied') && t < LE_TOIT && Math.max(ici.y, la.y) < 0.15 + 0.135) {
+            const seconde = `${qui} à ${Math.floor(t)} s`
+            glisse.set(seconde, (glisse.get(seconde) ?? 0) + Math.hypot(ici.x - la.x, ici.z - la.z))
+          }
+        }
+      }
+      plan = rang
+    }
+    expect(sauts).toEqual([])
+    expect([...glisse].filter(([, metres]) => metres > 0.12)).toEqual([])
+  }, 90_000)
 
   it('la touche du menu la passe, et elle ne laisse rien dans l’image', () => {
     const { partie } = page

@@ -31,8 +31,8 @@ export class Cinematique {
   private temps = -PART
   private plan = -1
   private decor = -1
-  /** Où sont les hanches de chacun quand il est assis, vues de sa place : mesuré sur sa pose. */
-  private readonly hanches = new Map<string, THREE.Vector3>()
+  /** Où sont les hanches de chacun, vues de sa place : mesuré sur sa pose à l'image d'avant. */
+  private readonly hanches: Record<Qui, THREE.Vector3> = { lui: new THREE.Vector3(), elle: new THREE.Vector3() }
   /** Le milieu d'eux deux, pour l'éclairage et les ombres. */
   readonly milieu = new THREE.Vector3()
 
@@ -100,7 +100,7 @@ export class Cinematique {
     const decor = t >= LE_TOIT ? 2 : t >= LA_RUE ? 1 : 0
     const neuf = decor !== this.decor
     this.decor = decor
-    for (const qui of QUI) this.poser(qui, ou[qui], neuf)
+    for (const qui of QUI) this.poser(qui, ou[qui])
     const rang = PLANS.filter((plan) => t >= plan.de).length - 1
     const coupe = rang !== this.plan
     this.plan = rang
@@ -114,7 +114,8 @@ export class Cinematique {
       const part = !replique ? (etat.posture === 'attend' ? 0 : 0.15) : replique.qui === qui ? 0.6 : 0.85
       autre.figurant.corps.os('tete').getWorldPosition(REGARD)
       if (etat.posture === 'marche') this.marcher(qui, etat.chemin, neuf)
-      acteur.jouer(this.jeu(qui, etat, t, neuf), this.geste(qui, t, etat), part > 0 ? { point: REGARD, part } : null, neuf ? 0 : dt)
+      acteur.jouer(this.jeu(qui, etat, t, neuf), this.geste(qui, t, etat), part > 0 ? { point: REGARD, part } : null, neuf ? 0 : dt, etat.posture === 'assis' ? null : etat.y)
+      if (etat.posture === 'assis') this.asseoir(qui, etat)
     }
     this.milieu.addVectors(lui.position, elle.position).multiplyScalar(0.5)
 
@@ -163,40 +164,28 @@ export class Cinematique {
     return { nom: geste.nom, place: depuis / geste.duree, part: part * part * (3 - 2 * part), buste: geste.buste === true && etat.posture !== 'assis' }
   }
 
-  private poser(qui: Qui, etat: Etat, neuf: boolean): void {
-    const acteur = this.acteurs[qui]
-    const { place } = acteur.figurant.corps
+  private poser(qui: Qui, etat: Etat): void {
+    const { place } = this.acteurs[qui].figurant.corps
     place.rotation.y = etat.cap
-    if (etat.posture !== 'assis') {
-      place.position.set(etat.x, etat.y, etat.z)
-      return
-    }
-    // Assis, ce sont ses hanches qu'on pose sur le rebord, pas ses pieds.
-    const hanches = this.assise(qui, etat.assise!, neuf)
-    const [s, c] = [Math.sin(etat.cap), Math.cos(etat.cap)]
-    place.position.set(
-      ASSIS_EN[qui] - (hanches.x * c + hanches.z * s) - s * EN_ARRIERE,
-      REBORD.y + AU_DESSUS - hanches.y,
-      REBORD.z - (hanches.z * c - hanches.x * s) - c * EN_ARRIERE,
-    )
+    if (etat.posture === 'assis') this.surLeRebord(qui, etat)
+    else place.position.set(etat.x, etat.y, etat.z)
   }
 
-  private assise(qui: Qui, anim: string, neuf: boolean): THREE.Vector3 {
-    const cle = `${qui} ${anim}`
-    let mesure = this.hanches.get(cle)
-    if (mesure && !neuf) return mesure
-    const acteur = this.acteurs[qui]
-    const { corps } = acteur.figurant
-    const cap = corps.place.rotation.y
-    corps.place.position.set(0, 0, 0)
-    corps.place.rotation.y = 0
-    acteur.jouer({ anim, place: 0, fondu: 0 }, null, null, 0)
-    mesure = corps.os('cuisseG').getWorldPosition(new THREE.Vector3())
-    mesure.add(corps.os('cuisseD').getWorldPosition(REGARD)).multiplyScalar(0.5)
-    corps.place.rotation.y = cap
-    this.hanches.set(cle, mesure)
-    return mesure
+  /** Assis, ce sont ses hanches qu'on pose sur le rebord, pas ses pieds : d'une assise à l'autre, elles n'en bougent pas. */
+  private surLeRebord(qui: Qui, etat: Etat): void {
+    const hanches = this.hanches[qui]
+    const [s, c] = [Math.sin(etat.cap), Math.cos(etat.cap)]
+    this.acteurs[qui].figurant.corps.place.position.set(ASSIS_EN[qui] - hanches.x - s * EN_ARRIERE, REBORD.y + AU_DESSUS - hanches.y, REBORD.z - hanches.z - c * EN_ARRIERE)
+  }
+
+  /** Sa pose est faite : on mesure ses hanches, et on le remet d'aplomb. */
+  private asseoir(qui: Qui, etat: Etat): void {
+    const { corps } = this.acteurs[qui].figurant
+    this.hanches[qui].copy(corps.os('cuisseG').getWorldPosition(REGARD)).add(corps.os('cuisseD').getWorldPosition(HANCHE)).multiplyScalar(0.5).sub(corps.place.position)
+    this.surLeRebord(qui, etat)
+    corps.place.updateMatrixWorld(true)
   }
 }
 
 const REGARD = new THREE.Vector3()
+const HANCHE = new THREE.Vector3()

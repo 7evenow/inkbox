@@ -48,7 +48,7 @@ export class RendezVous {
     this.temps += dt
     const { duree } = this.acteur.allure('Cine attend')
     const regarde = distance < REMARQUER ? { point: this.yeux.set(lui.x, lui.y + 1.35, lui.z), part: 1 } : null
-    this.acteur.jouer({ anim: 'Cine attend', place: (this.temps / duree) % 1, fondu: this.neuf ? 0 : 0.3 }, null, regarde, this.neuf ? 0 : dt)
+    this.acteur.jouer({ anim: 'Cine attend', place: (this.temps / duree) % 1, fondu: this.neuf ? 0 : 0.3 }, null, regarde, this.neuf ? 0 : dt, RENDEZ.y)
     this.neuf = false
   }
 

@@ -4,6 +4,7 @@ import type { Figurant } from '../affichage/figurant'
 import type { Loge } from '../affichage/loge'
 import type { Moule, Mouvements } from '../affichage/moule'
 import { angleCourt, borner, lisser } from '../commun/maths'
+import { Appuis } from './appuis'
 
 /** Un perso comme une scène le reçoit : son modèle, et de quoi en faire quelqu'un qui joue. */
 export interface Role {
@@ -45,6 +46,7 @@ export class Acteur {
   private readonly calques = new Map<string, Calque>()
   private readonly cacher: (visible: boolean) => void
   private meches: Calque | null = null
+  private readonly appuis: Appuis
   private lacet = 0
   private hauteur = 0
   private attention = 0
@@ -53,6 +55,7 @@ export class Acteur {
     this.moule = role.moule.avecMouvements(gestes)
     this.figurant = role.figurant(this.moule)
     this.cacher = loge.habiter(this.figurant.corps)
+    this.appuis = new Appuis(this.figurant.corps)
     const connus = noms.filter((nom) => this.moule.animations.has(nom))
     this.animations = new Animations(this.figurant.corps, connus, {})
     if (this.moule.animations.has('Repos') && this.figurant.corps.a('meche1')) this.meches = new Calque(this.figurant.corps, 'Repos', (os) => SOUPLE.test(os))
@@ -83,11 +86,12 @@ export class Acteur {
   /** Il change d'endroit d'un coup. */
   oublier(): void {
     this.lacet = this.hauteur = this.attention = 0
+    this.appuis.oublier()
     this.figurant.oublier?.()
   }
 
-  /** Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. */
-  jouer({ anim, place, fondu }: Jeu, geste: Geste | null, regarde: { point: THREE.Vector3; part: number } | null, dt: number): void {
+  /** Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. `sol` : sa hauteur, quand il est sur ses pieds. */
+  jouer({ anim, place, fondu }: Jeu, geste: Geste | null, regarde: { point: THREE.Vector3; part: number } | null, dt: number, sol: number | null): void {
     const { corps } = this.figurant
     const animations = this.animations
     if (fondu === 0) animations.couper(0)
@@ -101,6 +105,10 @@ export class Acteur {
     corps.place.updateMatrixWorld(true)
     this.tourner(regarde, fondu === 0 ? 1 : 1 - Math.exp(-6 * dt))
     corps.place.updateMatrixWorld(true)
+    if (sol !== null) {
+      this.appuis.tenir(sol, dt)
+      corps.place.updateMatrixWorld(true)
+    }
     if (fondu === 0) this.figurant.oublier?.()
     this.figurant.apres?.(dt)
     corps.place.updateMatrixWorld(true)
