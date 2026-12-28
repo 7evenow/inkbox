@@ -75,9 +75,9 @@ vec3 orage(vec3 teinte, float ciel, float perso) {
     float sort = fract(sin(colonne * (12.9898 + plan) + plan * 4.1) * 43758.5453);
     float chute = fract(gl_FragCoord.y * uPixel.y * (1.3 + plan * .5) + temps * (1.7 + plan * .6) + sort * 9.);
     float large = 1. - smoothstep(.16, .34, abs(fract(x) - .5));
-    goutte = max(goutte, step(.8, sort) * step(chute, .13) * large * (.55 + .2 * plan));
+    goutte = max(goutte, step(.91, sort) * step(chute, .09) * large * (.55 + .2 * plan));
   }
-  teinte = mix(teinte, ENCRE * .25, goutte * force);
+  teinte = mix(teinte, ENCRE * .25, goutte * force * .38);
   // L'éclair : tout blanchit d'un coup, et une ligne brisée fend le ciel.
   float ligne = .3 + .4 * fract(floor(temps * .7) * .37);
   float brise = ligne + .14 * (abs(fract(vEcran.y * 5.3 + temps) - .5) - .25) + .05 * (abs(fract(vEcran.y * 17.7) - .5) - .25);

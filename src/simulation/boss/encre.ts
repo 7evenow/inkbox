@@ -40,8 +40,9 @@ export class Encre {
   constructor(
     private readonly arene: Bords,
     readonly centre: Point2,
+    dalle: Pick<Bords, 'x' | 'z'> = arene,
   ) {
-    const { x, z } = arene
+    const { x, z } = dalle
     // Elle part des coins les plus loin : rien n'est encore pris.
     this.rayon = this.voulu = Math.max(...x.flatMap((bx) => z.map((bz) => Math.hypot(bx - centre.x, bz - centre.z))))
   }

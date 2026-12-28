@@ -1618,3 +1618,59 @@ html.final::after {
 html.final #boss {
   visibility: hidden;
 }
+
+/* Il y a urgence : la touche en grand, un anneau qui se referme sur elle, et ce qu'il faut faire. */
+#a-presser > span,
+#a-presser > i {
+  display: none;
+}
+
+#a-presser.urgent {
+  z-index: 4;
+}
+
+#a-presser.urgent > b {
+  width: 74px;
+  height: 74px;
+  font-size: 34px;
+  background: #ffd21f;
+  color: #14101f;
+  border: 4px solid #14101f;
+  box-shadow: 0 0 0 4px #fffdf5, 0 0 30px 8px rgb(255 190 30 / 0.7);
+}
+
+#a-presser.urgent > span {
+  display: block;
+  position: absolute;
+  width: 86px;
+  height: 86px;
+  border: 6px solid #ffd21f;
+  border-radius: 50%;
+  translate: -50% -50%;
+  scale: calc(1 + var(--reste) * 1.7);
+}
+
+#a-presser.urgent > i {
+  display: block;
+  position: absolute;
+  top: 52px;
+  translate: -50% 0;
+  white-space: nowrap;
+  font: 400 26px 'Dela Gothic One', sans-serif;
+  color: #ffd21f;
+  -webkit-text-stroke: 6px #14101f;
+  paint-order: stroke fill;
+}
+
+#a-presser.attend > b {
+  background: #fffdf5;
+  box-shadow: 0 0 0 4px #ff5a36, 0 0 24px 6px rgb(255 90 54 / 0.6);
+}
+
+#a-presser.attend > span {
+  display: none;
+}
+
+#a-presser.attend > i {
+  color: #ff5a36;
+}

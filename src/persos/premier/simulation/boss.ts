@@ -978,6 +978,12 @@ export const TRAITRE: DefinitionDeBoss = {
     y: TOIT.y,
     haut: 9,
     perchoirs: PERCHOIRS,
+    // Jusqu'aux parapets du parking (voir `parking` dans `lieux.ts`), et la trémie de la rampe à l'est.
+    dalle: {
+      x: [TOIT.x - 20.25, TOIT.x + 22.25],
+      z: [TOIT.z - 31.75, TOIT.z + 24.25],
+      trou: { x: [TOIT.x + 17.1, TOIT.x + 22.5], z: [TOIT.z - 0.75, TOIT.z + 16.25] },
+    },
     voitures: GAREES.map(({ a, b }, i) => ({ x: TOIT.x + a, y: TOIT.y, z: TOIT.z + b, solides: SOLIDES_DES_GAREES[i]! })),
   },
   heros: { x: TOIT.x + 3, y: TOIT.y, z: TOIT.z, cap: -90 },

@@ -65,6 +65,8 @@ export interface DefinitionDeBoss {
     readonly perchoirs?: readonly { readonly x: number; readonly y: number; readonly z: number }[]
     /** Les voitures qu'il peut jeter : où chacune est garée, et ce qu'on y cogne. */
     readonly voitures?: readonly VoitureGaree[]
+    /** Le toit entier, plus grand que là où l'on se bat : son encre le couvre jusqu'à ses bords. `trou` : ce qui n'a pas de dalle. */
+    readonly dalle?: { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly trou?: { readonly x: readonly [number, number]; readonly z: readonly [number, number] } }
   }
   /** Vaincu, c'est par là qu'il s'enfuit, fondu dans son encre. */
   readonly fuite?: Point2
@@ -303,7 +305,7 @@ export class CombatDeBoss {
     const phase = this.definition.phases[this.phase]!
     if (!phase.encre) return
     if (!this.encre) {
-      this.encre = new Encre(this.definition.arene, phase.encre.centre)
+      this.encre = new Encre(this.definition.arene, phase.encre.centre, this.definition.arene.dalle)
       // Sa scène finie, le cercle est déjà tracé : le combat commence avec.
       if (this.mue) this.encre.rayon = this.encre.voulu = phase.encre.rayons[0]
     }

@@ -17,6 +17,9 @@ import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
 import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
 import { renvoiDeVoiture, volDuFinal } from './combat/renvoi'
+import { FRAPPE_APRES } from '../../../simulation/boss/encre'
+import { FENETRE } from '../../../simulation/boss/final'
+import { VOL } from '../../../simulation/boss/voiture-lancee'
 import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
@@ -225,7 +228,7 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override voirVenir(jeu: Jeu): void {
-    jeu.signaler({ nom: 'ralenti', lent: 0.6, tient: 0.45, revient: 0.15 })
+    jeu.signaler({ nom: 'ralenti', lent: 0.45, tient: 0.55, revient: 0.15 })
   }
 
   override sArracher(jeu: Jeu, angle: number): void {
@@ -236,9 +239,13 @@ export class Deuxieme extends Pouvoirs {
   override aPresser(jeu: Jeu): AFaire | null {
     const { boss, corps } = jeu
     const boutons = { manette: 3, clavier: 'F' }
-    if (boss?.final?.aPresser) return { ...boss.final.voiture.ou, y: boss.final.voiture.ou.y + 1.2, ...boutons }
-    if (boss?.encre?.prise) return { x: corps.x, y: corps.y + 2.1, z: corps.z, ...boutons }
-    if (boss?.voiture?.aPresser) return { ...boss.voiture.ou, y: boss.voiture.ou.y + 1.8, ...boutons }
+    const final = boss?.final
+    if (final?.aPresser) return { ...final.voiture.ou, ...boutons, reste: 1 - final.age / FENETRE, cri: 'FRAPPE !' }
+    const prise = boss?.encre?.prise
+    if (prise) return { x: corps.x, y: corps.y + 2.1, z: corps.z, ...boutons, reste: 1 - prise.depuis / FRAPPE_APRES, cri: 'ARRACHE-TOI !' }
+    const voiture = boss?.voiture
+    // Levée, elle prévient ; en l'air, c'est le moment.
+    if (voiture && voiture.etat !== 'renvoyee') return { ...voiture.ou, ...boutons, reste: voiture.aPresser ? 1 - voiture.age / VOL : 1, cri: voiture.aPresser ? 'FRAPPE !' : 'ATTENTION' }
     const ou = aPresser(jeu)
     return ou && { ...ou, manette: 3, clavier: 'F' }
   }

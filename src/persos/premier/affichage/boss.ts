@@ -266,7 +266,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   /** Sa pluie d'encre frappe le toit autour d'elle. */
   private pleuvoir(combat: CombatDeBoss, oeil: THREE.PerspectiveCamera, dt: number): void {
     if (!combat.orage) return
-    for (this.pluie += dt; this.pluie > 0.09; this.pluie -= 0.09) {
+    for (this.pluie += dt; this.pluie > 0.28; this.pluie -= 0.28) {
       const n = ++this.tirage
       const loin = 2 + (n * 7.31) % 11
       const angle = n * 2.399

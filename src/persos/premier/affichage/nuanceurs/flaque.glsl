@@ -5,6 +5,7 @@ in float vBord;
 
 uniform vec3 uMilieu;
 uniform float uTemps;
+uniform vec4 uTrou;            // là où il n'y a pas de sol : d'où à où, en x puis z. Tout à zéro : nulle part.
 
 /** Autour du milieu : le chemin sur le cercle, et la distance, hauteur comprise. Tout tourne lentement, en spirale. */
 vec3 enSpirale(float vite) {
@@ -16,6 +17,7 @@ vec3 enSpirale(float vite) {
 
 /** Son bord est celui d'un coup de pinceau : des poils secs qui dépassent, et des trous entre eux. */
 bool horsDuTrait() {
+  if (vPosition.x > uTrou.x && vPosition.x < uTrou.z && vPosition.z > uTrou.y && vPosition.z < uTrou.w) return true;
   vec3 s = enSpirale(0.);
   float poil = grain(vec3(s.xy * 14., s.z * .5)) * .6 + grain(vec3(s.xy * 40., s.z * .9)) * .4;
   return vBord > .9 + .19 * poil;

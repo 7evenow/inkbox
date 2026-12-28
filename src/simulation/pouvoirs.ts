@@ -7,6 +7,10 @@ import { MONTEE_MAX } from './trajet'
 
 /** Une touche qui ferait quelque chose à cet endroit : son bouton de manette, sa lettre au clavier. */
 export interface AFaire {
+  /** Il y a urgence : le temps qu'il reste, de 1 à 0. La touche s'affiche alors en grand, avec un anneau qui se referme. */
+  readonly reste?: number
+  /** Ce qu'elle crie alors. */
+  readonly cri?: string
   readonly x: number
   readonly y: number
   readonly z: number

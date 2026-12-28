@@ -19,7 +19,7 @@ const LISERE = 1.6
 export class EncreDuToit {
   private readonly forme = new THREE.BufferGeometry()
   private readonly positions = new Float32Array((AU_TOUR + 4) * 3 * 3)
-  private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() } }
+  private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() }, uTrou: { value: new THREE.Vector4() } }
   private age = 0
   /** Ses directions, les quatre coins du toit compris : sans eux, ils resteraient secs. */
   private angles: number[] = []
@@ -41,7 +41,14 @@ export class EncreDuToit {
     loge.ajouter({ aplats: materiau(SOMMETS, [LIQUIDE, TRAIT, COULEURS], this.uniformes, options), encre: materiau(SOMMETS, [ENCRE, LIQUIDE, TRAIT, ENCRE_DE_NAPPE], this.uniformes, options) })(this.forme)
   }
 
-  avancer(encre: Encre | null, { x: [x0, x1], z: [z0, z1], y }: Bords, dt: number): void {
+  avancer(encre: Encre | null, arene: Bords & { readonly dalle?: Pick<Bords, 'x' | 'z'> & { readonly trou?: Pick<Bords, 'x' | 'z'> } }, dt: number): void {
+    const { y } = arene
+    const {
+      x: [x0, x1],
+      z: [z0, z1],
+    } = arene.dalle ?? arene
+    const trou = arene.dalle?.trou
+    if (trou) this.uniformes.uTrou.value.set(trou.x[0], trou.z[0], trou.x[1], trou.z[1])
     if (!encre) return void this.forme.setDrawRange(0, 0)
     this.age += dt
     const { uTemps, uImage, uMilieu } = this.uniformes
