@@ -1,6 +1,7 @@
 import { borner, hasard } from '../../commun/maths'
 import type { Place } from '../../ville/elements'
 import type { Jeu } from '../jeu'
+import type { SorteDeChoc } from '../mouvements/encaisser'
 import { Boss, type CoupDeBoss } from './boss'
 import { dansLaBande, type Danger, estFigee, estFinie, front, type NouveauDanger, tempsAvant } from './dangers'
 
@@ -55,6 +56,8 @@ export interface DefinitionDeBoss {
 
 /** Après un coup reçu d'une grosse attaque, les autres passent au travers ce temps-là, en secondes. */
 const GRACE = 0.9
+/** Relevé, il lui reste ce temps-là avant qu'une grosse attaque le touche à nouveau, en secondes. */
+const REMIS = 0.35
 /** Une fois vaincu, le toit reste fermé ce temps-là, le temps qu'il s'en aille. En secondes. */
 export const DEPART = 3.2
 /** Tant de coups pris en garde, et il riposte. Un coup ordinaire compte pour un. */
@@ -163,6 +166,8 @@ export class CombatDeBoss {
   /** À appeler une fois que tout le monde a bougé. */
   avancer(jeu: Jeu, dt: number): void {
     this.enfermer(jeu)
+    // Tant qu'il est au tapis, et le temps de se remettre, les grosses attaques passent au travers.
+    if (jeu.mouvement === 'encaisser') this.grace = Math.max(this.grace, REMIS)
     this.temps += dt
     this.grace -= dt
     const { boss } = this
@@ -278,11 +283,13 @@ export class CombatDeBoss {
     return Math.hypot(Math.max(this.boss.x - x0, x1 - this.boss.x), Math.max(this.boss.z - z0, z1 - this.boss.z))
   }
 
-  private frapperLePerso(jeu: Jeu, { dx, dz, degats, force }: Danger): void {
+  private frapperLePerso(jeu: Jeu, danger: Danger): void {
+    const { degats, force } = danger
+    const { dx, dz, sorte } = lancerEnLAir(jeu, danger)
     this.grace = GRACE
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
     jeu.vie.perdre((degats * jeu.reglages.adversaires.degats) / 100)
-    jeu.pouvoirs.encaisser(jeu, dx, dz, force)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, force, sorte)
     if (jeu.vie.aTerre === null) return
     jeu.signaler({ nom: 'à terre' })
     jeu.adversaires.menace.renoncer()
@@ -314,6 +321,24 @@ export class CombatDeBoss {
     boss.x = bx
     boss.z = bz
   }
+}
+
+/**
+ * Ce qu'une grosse attaque fait à celui qu'elle touche, et vers où : les pics le soulèvent en l'écartant d'eux,
+ * un balayage le fauche dans son sens, le reste le jette sur le dos.
+ */
+function lancerEnLAir({ corps }: Jeu, { genre, x, z, dx, dz, sens = 1 }: Danger): { dx: number; dz: number; sorte: SorteDeChoc } {
+  if (genre === 'arc') {
+    const rayon = Math.atan2(corps.x - x, corps.z - z) + (sens * Math.PI) / 2
+    return { dx: Math.sin(rayon), dz: Math.cos(rayon), sorte: 'balayage' }
+  }
+  if (genre === 'cercle') {
+    const loin = Math.hypot(corps.x - x, corps.z - z)
+    // En plein sur la pointe : il repart en arrière.
+    if (loin < 0.3) return { dx: -Math.sin(corps.cap), dz: -Math.cos(corps.cap), sorte: 'envol' }
+    return { dx: (corps.x - x) / loin, dz: (corps.z - z) / loin, sorte: 'envol' }
+  }
+  return { dx, dz, sorte: genre === 'pieux' ? 'envol' : 'bascule' }
 }
 
 /** Vaincu pour cette fois : il recule, et se laisse avaler par son encre. */

@@ -1,6 +1,7 @@
 import type { Mannequin } from './adversaires/mannequin'
 import type { Jeu } from './jeu'
 import type { Mouvement } from './mouvements/contrat'
+import type { SorteDeChoc } from './mouvements/encaisser'
 import { MOUVEMENTS_COMMUNS } from './mouvements/table'
 import { MONTEE_MAX } from './trajet'
 
@@ -68,8 +69,8 @@ export class Pouvoirs {
   /** Il vient d'achever un adversaire. */
   aAcheve(_jeu: Jeu): void {}
 
-  /** Un coup le touche. `dx`, `dz` : sa direction. `force` : 1 pour un coup de poing, plus pour une batte. */
-  encaisser(_jeu: Jeu, _dx: number, _dz: number, _force: number): void {}
+  /** Un coup le touche. `dx`, `dz` : sa direction. `force` : 1 pour un coup de poing, plus pour une batte. `sorte` : ce qu'il lui fait, s'il ne fait pas que le bousculer. */
+  encaisser(_jeu: Jeu, _dx: number, _dz: number, _force: number, _sorte?: SorteDeChoc): void {}
 
   // Ce qu'il change aux mouvements de la base.
 

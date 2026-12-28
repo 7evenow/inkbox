@@ -50,6 +50,12 @@ export class Chocs {
       camera.secouer(melanger(...SECOUE, poids) * secousse)
       this.claquer({ ...evenement, pare: evenement.nom === 'bloqué' }, poids)
     }
+    // Elle aussi, quand elle en prend un : l'éclat sur elle, et l'image qui tremble.
+    if (evenement.nom === 'choc' && evenement.moment === 'coup') {
+      const poids = evenement.sorte === 'coup' ? 0.6 : 1
+      camera.secouer(melanger(...SECOUE, poids) * secousse)
+      this.claquer({ ...evenement, y: evenement.y + 1.15, pare: false }, poids)
+    }
     if (evenement.nom !== 'touché') return
     const poids = evenement.coup.poids * (evenement.pare ? PARE : 1) * (evenement.leger ? LEGER : 1)
     camera.secouer(melanger(...SECOUE, poids) * secousse)

@@ -166,7 +166,7 @@ export class Menace {
     if (!imparable && jeu.pouvoirs.pare(jeu, dx, dz)) return
     jeu.signaler({ nom: 'attaque', touche: true, dx, dz })
     jeu.vie.perdre((degats * jeu.reglages.adversaires.degats) / 100)
-    jeu.pouvoirs.encaisser(jeu, dx, dz, repousse)
+    jeu.pouvoirs.encaisser(jeu, dx, dz, repousse, imparable ? 'bascule' : 'coup')
     if (jeu.vie.aTerre === null) return
     jeu.signaler({ nom: 'à terre' })
     this.renoncer()

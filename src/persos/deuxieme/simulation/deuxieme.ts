@@ -1,4 +1,5 @@
 import { angleCourt, borner, hasard, melanger, palier } from '../../../commun/maths'
+import { Encaissement, type SorteDeChoc } from '../../../simulation/mouvements/encaisser'
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
@@ -63,6 +64,8 @@ export interface Frappe {
 
 /** Tout ce qu'elle a de plus que la base : ses explosions, ce qu'elles lui font faire, et ses poings. */
 export class Deuxieme extends Pouvoirs {
+  /** Ce qui lui arrive quand un coup la touche. */
+  readonly encaissement = new Encaissement()
   override readonly mouvements = composer({
     'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
     hisser: [chargeMurale],
@@ -439,10 +442,9 @@ export class Deuxieme extends Pouvoirs {
     return true
   }
 
-  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1): void {
-    const { corps } = jeu
-    corps.cap = Math.atan2(-dx, -dz)
+  /** Elle recule, bascule, s'envole ou est fauchée, selon le coup. */
+  override encaisser(jeu: Jeu, dx: number, dz: number, force = 1, sorte?: SorteDeChoc): void {
+    this.encaissement.preparer(jeu, dx, dz, force, sorte)
     jeu.lancer(encaisser.nom)
-    corps.filer(corps.direction, corps.vitesse * force)
   }
 }

@@ -138,6 +138,12 @@ export class Bruits {
         atelier.note({ de: 150, vers: 42, duree: 0.2, force: 0.5 })
         atelier.souffle({ de: 1900, vers: 420, duree: 0.14, force: 0.9, finesse: 0.7 })
         break
+      case 'choc':
+        // Le corps qui tape le sol : sourd, puis le raclement.
+        if (evenement.moment !== 'sol') break
+        atelier.note({ de: 130, vers: 38, duree: 0.2, force: 0.5 })
+        atelier.souffle({ de: 1100, vers: 220, duree: 0.24, force: 0.6, finesse: 0.6 })
+        break
       case 'à terre':
         // Tout s'éteint : une longue note qui descend.
         atelier.note({ de: 160, vers: 30, duree: 0.7, force: 0.6 })

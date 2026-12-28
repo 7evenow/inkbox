@@ -101,6 +101,10 @@ export class Poussiere {
         this.couronne(vue, 5 + Math.round(5 * force), 1 + 2.4 * force, 0.12 + 0.13 * force, 0.32 + 0.2 * force)
         break
       }
+      case 'choc':
+        if (evenement.moment === 'sol') this.couronne(vue, 7, 3.6, 0.1, 0.3)
+        else if (evenement.moment === 'coup' && evenement.sorte === 'coup') this.trainee(vue, 2, 0.12, 0.3)
+        break
       case 'second saut':
         this.couronne(vue, 6, 2.6, 0.13, 0.3)
         break
