@@ -33,6 +33,13 @@ export interface Pas {
   bosse?: number
 }
 
+/** Elle au bout de ses tentacules : presque deux tours, de 34,4 à 35,25 s, de plus en plus vite. */
+const RAYON_DU_TOURNOI = 2.7
+const tournoi = (pas: (t: number, angle: number, u: number) => Pas): Pas[] => Array.from({ length: 16 }, (_, i) => {
+  const u = (i + 1) / 16
+  return pas(34.4 + 0.85 * u, u ** 1.6 * 3.5 * Math.PI, u)
+})
+
 export const CHEMINS: Readonly<Record<Qui, readonly Pas[]>> = {
   lui: [
     { t: 0.9, a: -7.5, h: 3.6, cap: EST },
@@ -46,8 +53,11 @@ export const CHEMINS: Readonly<Record<Qui, readonly Pas[]>> = {
     { t: 33.0, a: -3.5 },
     { t: 33.25, a: -4.6, courbe: 'file' },
     { t: 33.58, a: -4.6 },
-    { t: 34.0, a: -7, courbe: 'file', bosse: 0.3 },
-    { t: 36.9, a: -7 },
+    { t: 34.0, a: -6.2, courbe: 'file', bosse: 0.3 },
+    { t: 34.4, a: -6.2 },
+    ...tournoi((t, angle) => ({ t, a: -6.2, cap: Math.atan2(Math.cos(angle), Math.sin(angle)), courbe: 'droit' })),
+    { t: 35.7, a: -6.2, cap: EST },
+    { t: 36.9, a: -6.2 },
     { t: 39.4, a: -2.8, courbe: 'droit' },
     { t: 41.88, a: -2.8 },
     // Elle le cueille, puis le renvoie dans la camionnette.
@@ -59,13 +69,14 @@ export const CHEMINS: Readonly<Record<Qui, readonly Pas[]>> = {
     { t: 49.5, a: -8.9 },
     { t: 50.0, a: -4.22, h: 0.25, courbe: 'tombe' },
     { t: 50.07, a: -4.22, h: 0.25 },
-    { t: 51.3, a: -9.4, courbe: 'file', bosse: 0.9 },
+    { t: 51.75, a: -9.4, courbe: 'file' },
     { t: 55.4, a: -9.4 },
     { t: 56.3, a: -4.3, courbe: 'droit' },
   ],
   elle: [
     { t: 3.4, a: 12, h: 9, b: -1.5, cap: OUEST },
-    { t: 4.1, a: 2.8, courbe: 'tombe' },
+    // Elle se pose bien en face de lui.
+    { t: 4.1, a: 2.8, b: 0, courbe: 'tombe' },
     { t: 28.2, a: 2.8 },
     { t: 28.52, a: -1.7, h: 0.25, courbe: 'tombe' },
     { t: 28.62, a: -1.7, h: 0.25 },
@@ -84,10 +95,10 @@ export const CHEMINS: Readonly<Record<Qui, readonly Pas[]>> = {
     { t: 33.3, a: -2.1 },
     { t: 33.55, a: -3.5, courbe: 'file' },
     { t: 34.3, a: -3.5 },
-    // Attrapée par la cheville, soulevée, lancée dans la cage d'escalier.
-    { t: 34.95, a: -3.8, h: 3.1, courbe: 'doux' },
-    { t: 35.17, a: -2, h: 4.1, courbe: 'droit' },
-    { t: 35.72, a: 9.35, h: 0.7, courbe: 'droit', bosse: 0.9 },
+    // Attrapée à la taille, elle fait presque deux tours autour de lui, de plus en plus vite, puis part dans la cage d'escalier.
+    { t: 34.4, a: -3.5, h: 0.5, courbe: 'doux' },
+    ...tournoi((t, angle, u) => ({ t, a: -6.2 + RAYON_DU_TOURNOI * Math.cos(angle), b: RAYON_DU_TOURNOI * Math.sin(angle), h: 0.5 + 1.1 * u, cap: Math.atan2(-Math.cos(angle), -Math.sin(angle)), courbe: 'droit' })),
+    { t: 35.72, a: 9.35, b: 0, h: 0.7, cap: OUEST, courbe: 'droit', bosse: 0.5 },
     { t: 36.05, a: 9.15, courbe: 'tombe' },
     { t: 41.45, a: 9.15 },
     { t: 41.9, a: -1.9, h: 0.3, courbe: 'tombe' },
@@ -100,7 +111,7 @@ export const CHEMINS: Readonly<Record<Qui, readonly Pas[]>> = {
     { t: 49.5, a: 0.8 },
     { t: 50.0, a: -2.28, h: 0.3, courbe: 'tombe' },
     { t: 50.07, a: -2.28, h: 0.3 },
-    { t: 51.3, a: 2.8, courbe: 'file', bosse: 0.9 },
+    { t: 51.75, a: 2.8, courbe: 'file' },
     { t: 55.4, a: 2.8 },
     { t: 56.3, a: -2.3, courbe: 'droit' },
   ],
@@ -145,7 +156,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 33.0, anim: 'Encaisse tour', duree: 0.55, fondu: 0.04 },
     { t: 33.58, anim: 'Encaisse ventre', duree: 0.5, fondu: 0.04 },
     { t: 34.0, anim: 'Attrape', duree: 1.4, a: 0.62, fondu: 0.1 },
-    { t: 34.9, anim: 'Fronde', duree: 0.95, fondu: 0.12 },
+    // Il la lâche d'un coup de fouet.
+    { t: 35.12, anim: 'Fouette revers', duree: 0.7, fondu: 0.1 },
     { t: 35.9, anim: 'Garde tentacules', boucle: true, pieds: true, fondu: 0.3 },
     { t: 36.9, anim: 'Marche', boucle: true, pieds: true, fondu: 0.3 },
     { t: 39.4, anim: 'Garde tentacules', boucle: true, pieds: true, fondu: 0.4 },
@@ -157,8 +169,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 47.5, anim: 'Lame pousse', duree: 0.9, pieds: true, fondu: 0.15 },
     { t: 48.4, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.3 },
     { t: 49.5, anim: 'Lame ruee', duree: 0.62, a: 0.6, fondu: 0.08 },
-    { t: 50.07, anim: 'Duel glisse', duree: 1.3, fondu: 0.1 },
-    { t: 51.6, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.4 },
+    { t: 50.07, anim: 'Duel glisse', duree: 1.75, fondu: 0.1 },
+    { t: 51.75, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.4 },
     { t: 55.4, anim: 'Lame ruee', duree: 1.4, fondu: 0.12 },
   ],
   elle: [
@@ -182,8 +194,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 32.7, anim: 'Coude retourne', duree: 0.55, fondu: 0.08 },
     { t: 33.28, anim: 'Semelle', duree: 0.6, fondu: 0.08 },
     { t: 33.9, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2 },
-    { t: 34.35, anim: 'Pendu', boucle: true, fondu: 0.1 },
-    { t: 35.17, anim: 'Air cambre', duree: 0.55, fondu: 0.12 },
+    { t: 34.35, anim: 'Emporte', boucle: true, fondu: 0.1 },
+    { t: 35.25, anim: 'Air cambre', duree: 0.47, fondu: 0.08 },
     { t: 35.72, anim: 'Duel ecrase', duree: 1.5, fondu: 0.04 },
     { t: 37.2, anim: 'Duel affale', boucle: true, fondu: 0.3 },
     { t: 38.4, anim: 'Duel debout', duree: 1.8, fondu: 0.3 },
@@ -195,8 +207,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 44.7, anim: 'Marche', boucle: true, pieds: true, fondu: 0.3 },
     { t: 46, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.4 },
     { t: 49.5, anim: 'Torpille', duree: 0.8, a: 0.55, fondu: 0.08 },
-    { t: 50.07, anim: 'Duel glisse', duree: 1.3, fondu: 0.1 },
-    { t: 51.5, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.4 },
+    { t: 50.07, anim: 'Duel glisse', duree: 1.75, fondu: 0.1 },
+    { t: 51.75, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.4 },
     { t: 55.4, anim: 'Torpille', duree: 1.4, fondu: 0.12 },
   ],
 }
@@ -262,9 +274,11 @@ const encaisse = (t: number, force: number): Signal[] => [
 ]
 
 export const SIGNAUX: readonly Signal[] = [
+  // La face de la camionnette : son encre s'y écrase au lieu de la traverser.
+  lui(0.1, 'paroi', { ou: [-10.03, 0, 0], vers: [1, 0, 0], force: 2.4 }),
   // Il arrive dans une giclée d'encre.
   lui(0.9, 'gicle', { ou: [-7.5, 4.6, 0], vers: [1, -0.5, 0], force: 2.2 }),
-  lui(1.5, 'mare', { ou: [-2.8, 0, 0], force: 1.5, nombre: 30 }),
+  lui(1.5, 'mare', { ou: [-2.8, 0, 0], force: 1.05, nombre: 7 }),
   lui(1.5, 'gouttes', { ou: [-2.8, 0.25, 0], vers: [0, 1, 0], force: 1.2, nombre: 36 }),
   lui(1.5, 'gicle', { ou: [-2.8, 0.3, 0], vers: [0, 1, 0], force: 1.8 }),
   lui(1.5, 'bruit', { son: { nom: 'sol écrasé' } }),
@@ -278,10 +292,10 @@ export const SIGNAUX: readonly Signal[] = [
   elle(4.2, 'trainee', { genre: 'non' }),
   // La colère monte dans ses paumes.
   elle(21.6, 'crepite', { force: 0.25 }),
-  lui(22.9, 'gouttes', { ou: { qui: 'lui', os: 'mainD' }, vers: [0, -1, 0], force: 0.3, nombre: 8 }),
-  lui(23.6, 'gouttes', { ou: { qui: 'lui', os: 'mainG' }, vers: [0, -1, 0], force: 0.3, nombre: 8 }),
+  lui(22.9, 'coule', { genre: 'D', force: 2.2 }),
+  lui(23.6, 'coule', { genre: 'G', force: 1.6 }),
   lui(25, 'forme', { genre: 'tentacules' }),
-  lui(25.3, 'mare', { ou: [-2.8, 0, 0], force: 1.1, nombre: 20 }),
+  lui(25.3, 'mare', { ou: [-2.8, 0, 0], force: 0.95, nombre: 6 }),
   // Elles claquent vers lui, devant elle : ni le souffle ni la fumée ne lui montent au visage.
   elle(26.2, 'explosion', { genre: 'main', ou: { qui: 'elle', os: 'mainD' }, vers: [-1, -0.25, 0.35], force: 0.3 }),
   elle(26.3, 'explosion', { genre: 'main', ou: { qui: 'elle', os: 'mainG' }, vers: [-1, -0.25, -0.35], force: 0.3 }),
@@ -295,14 +309,12 @@ export const SIGNAUX: readonly Signal[] = [
   elle(28.52, 'choc', { ou: [-2.3, 1.25, 0], vers: [-1, 0, 0], force: 1 }),
   lui(28.52, 'gicle', { ou: [-2.4, 1.3, 0.15], vers: [1, 0.3, 0.3], force: 1.7 }),
   lui(28.52, 'gouttes', { ou: [-2.4, 1.3, 0], vers: [-0.6, 0.6, 0], force: 1.4, nombre: 40 }),
-  lui(28.9, 'tache', { ou: [-3.7, 0, 0.1], nombre: 10 }),
-  lui(29.2, 'tache', { ou: [-4.9, 0, -0.1], nombre: 10 }),
-  lui(29.55, 'tache', { ou: [-5.9, 0, 0.05], nombre: 12 }),
+  lui(28.56, 'glisse', { force: 1.2 }),
   elle(29.2, 'trainee', { genre: 'non' }),
   // Deuxième : ses fouets claquent, elle passe entre.
   lui(30.14, 'bruit', { son: { nom: 'coup', coup: 'Fouette' } }),
   lui(30.86, 'bruit', { son: { nom: 'coup', coup: 'Fouette revers' } }),
-  lui(31.66, 'mare', { ou: [-0.3, 0, 0], force: 1.6, nombre: 34 }),
+  lui(31.66, 'mare', { ou: [-0.3, 0, 0], force: 1.3, nombre: 5 }),
   lui(31.66, 'gicle', { ou: [-0.3, 0.2, 0], vers: [0, 1, 0], force: 2 }),
   lui(31.66, 'gouttes', { ou: [-0.3, 0.2, 0], vers: [0.3, 1, 0], force: 1.4, nombre: 40 }),
   lui(31.66, 'bruit', { son: { nom: 'sol fendu' } }),
@@ -315,7 +327,9 @@ export const SIGNAUX: readonly Signal[] = [
   lui(33.58, 'gouttes', { ou: { qui: 'lui', plus: [0, 1.1, 0] }, vers: [-1, 0.6, 0], force: 1.2, nombre: 30 }),
   // Quatrième : il la cueille et la jette dans la cage d'escalier.
   lui(34.1, 'bruit', { son: { nom: 'coup', coup: 'Attrape' } }),
-  lui(35.0, 'bruit', { son: { nom: 'coup', coup: 'Fronde' } }),
+  lui(34.5, 'bruit', { son: { nom: 'coup', coup: 'Toupie' } }),
+  lui(34.95, 'bruit', { son: { nom: 'coup', coup: 'Toupie' } }),
+  lui(35.2, 'bruit', { son: { nom: 'coup', coup: 'Fronde' } }),
   elle(35.72, 'choc', { ou: [9.7, 1.2, 0], vers: [1, 0, 0], force: 1.4 }),
   elle(37.0, 'crepite', { force: 0.15 }),
   elle(39.8, 'crepite', { force: 0.9 }),
@@ -337,9 +351,10 @@ export const SIGNAUX: readonly Signal[] = [
   // Il se relève, et il n'est plus le même.
   elle(46.4, 'crepite', { force: 0.4 }),
   lui(46.85, 'tenue', { genre: 'noir' }),
-  lui(46.85, 'gicle', { ou: { qui: 'lui', plus: [0, 1.1, 0] }, vers: [0, 1, 0], force: 2.4 }),
-  lui(46.85, 'gouttes', { ou: { qui: 'lui', plus: [0, 1.2, 0] }, vers: [0, 1, 0], force: 1.2, nombre: 50 }),
-  lui(46.9, 'mare', { ou: [-8.9, 0, 0], force: 2.6, nombre: 90 }),
+  lui(46.86, 'coule', { genre: 'G', force: 0.9 }),
+  lui(46.86, 'coule', { genre: 'D', force: 0.9 }),
+  lui(46.85, 'gouttes', { ou: { qui: 'lui', plus: [0, 1.1, 0] }, vers: [0, 1, 0], force: 1.4, nombre: 54 }),
+  lui(46.9, 'mare', { ou: [-8.9, 0, 0], force: 1.9, nombre: 12 }),
   // La camionnette est à 1,15 m de lui, à l'ouest.
   lui(47, 'pieux', { genre: 'couronne', ou: [-8.9, 0, 0], vers: [-1, 0, 0], force: 1.15 }),
   lui(47, 'bruit', { son: { nom: 'sol fendu' } }),
@@ -357,7 +372,11 @@ export const SIGNAUX: readonly Signal[] = [
   lui(50.02, 'gicle', { ou: [-3.4, 1.3, 0.2], vers: [-1, 0.4, 0.4], force: 2.6 }),
   lui(50.02, 'gouttes', { ou: [-3.3, 1.3, 0], vers: [0, 1, 0.4], force: 2, nombre: 60 }),
   elle(50.05, 'marque', { ou: [-3.3, 0.5, 0], vers: [0, -1, 0], force: 2 }),
-  lui(50.1, 'mare', { ou: [-3.3, 0, 0], force: 2.2, nombre: 50 }),
+  lui(50.05, 'mare', { ou: [-3.3, 0, 0], force: 1.5, nombre: 7 }),
+  // Le choc les repousse, et ils glissent : lui dans sa traînée d'encre, elle en brûlant le sol.
+  lui(50.08, 'glisse', { force: 1.7 }),
+  elle(50.12, 'explosion', { genre: 'ras', ou: { qui: 'elle', plus: [0, 0.1, 0] }, vers: [-1, 0.3, 0], force: 0.45 }),
+  ...[50.2, 50.4, 50.65, 50.95].map((t, i) => elle(t, 'marque', { ou: { qui: 'elle', plus: [0, 0.3, 0] }, vers: [0, -1, 0], force: 0.75 - 0.1 * i })),
   elle(50.3, 'trainee', { genre: 'non' }),
   elle(52.2, 'crepite', { force: 0.8 }),
   // Derrière lui, au bout de la camionnette.
@@ -369,15 +388,16 @@ export const SIGNAUX: readonly Signal[] = [
 
 /** Ce que font ses tentacules quand ce n'est pas ce que dit son corps : ils tiennent sa cheville. De `de` à `a` dans le geste, en `duree` secondes. */
 export const BRAS: readonly { t: number; fin: number; anim: string; de: number; a: number; duree: number }[] = [
-  { t: 34, fin: 35.2, anim: 'Attrape', de: 0, a: 0.45, duree: 0.8 },
-  { t: 35.2, fin: 35.9, anim: 'Attrape', de: 0.68, a: 1, duree: 0.7 },
+  { t: 34, fin: 34.4, anim: 'Attrape', de: 0, a: 0.45, duree: 0.4 },
+  { t: 34.4, fin: 35.25, anim: 'Attrape', de: 0.45, a: 0.55, duree: 0.85 },
+  { t: 35.25, fin: 35.9, anim: 'Attrape', de: 0.68, a: 1, duree: 0.65 },
 ]
 /** Ce que visent ses tentacules, de quand à quand : un point du toit, ou un os de quelqu'un. */
 export const VISEES: readonly { de: number; a: number; ou: Place | { qui: Qui; os: string } }[] = [
   { de: 29.95, a: 30.66, ou: [-0.1, 1.05, 0] },
   { de: 30.66, a: 31.32, ou: [0.2, 1.1, 0.7] },
   { de: 31.32, a: 32.1, ou: [-0.3, 0.1, 0] },
-  { de: 34, a: 35.2, ou: { qui: 'elle', os: 'piedG' } },
+  { de: 34, a: 35.25, ou: { qui: 'elle', os: 'bassin' } },
 ]
 
 /** Les secousses de l'image, de 0 à 1. */
@@ -465,8 +485,8 @@ export const PLANS: readonly Plan[] = [
   { de: 29.9, champ: 50, oeil: [-1.2, 1.9, 7.8], puis: [-0.8, 1.7, 7.2], vise: entre(1.55) },
   { de: 31.35, champ: 52, oeil: [2.4, 0.45, 3.4], vise: [-0.9, 0.9, 0] },
   { de: 32.1, champ: 40, oeil: [-0.6, 1.5, 4.4], puis: [-4, 1.25, 3.6], vise: entre(1.15) },
-  { de: 34, champ: 60, oeil: [-3.2, 0.5, 7.4], puis: [-2.4, 0.6, 7.8], vise: [-4.2, 2.6, 0] },
-  { de: 35.17, champ: 46, oeil: [4.6, 1.5, 5.6], puis: [6, 1.3, 4.8], vise: sur('elle', 0.8) },
+  { de: 34, champ: 55, oeil: [-4.4, 2.6, 8], puis: [-3.4, 2.3, 8.4], vise: [-5.9, 1.1, 0] },
+  { de: 35.25, champ: 46, oeil: [4.6, 1.5, 5.6], puis: [6, 1.3, 4.8], vise: sur('elle', 0.8) },
   { de: 36.9, champ: 31, oeil: (ou) => [ou.lui[0] - 2.4, ou.lui[1] + 1.75, ou.lui[2] + 0.95], vise: [8.6, 0.8, 0] },
   { de: 38.45, champ: 38, oeil: [6.2, 0.85, 2.3], puis: [6.8, 1.1, 1.9], vise: sur('elle', 1.15) },
   { de: 41.42, champ: 46, oeil: [-0.8, 1.6, 9.5], vise: [-0.8, 1.9, 0] },
@@ -477,7 +497,7 @@ export const PLANS: readonly Plan[] = [
   { de: 48.3, champ: 36, oeil: [-7.0, 1.2, 1.25], puis: [-7.35, 1.35, 1.0], vise: sur('lui', 1.4) },
   { de: 49.45, champ: 46, oeil: [-3.3, 1.35, 8.2], vise: [-3.3, 1.2, 0] },
   { de: 50.0, champ: 42, oeil: [-2.2, 0.8, 4.6], puis: [-4.2, 1.6, 4.2], vise: [-3.3, 1.25, 0] },
-  { de: 50.07, champ: 46, oeil: [-3, 4.2, 10.5], puis: [-3, 3.4, 9.5], vise: [-3.3, 0.8, 0] },
+  { de: 50.07, champ: 46, oeil: [-3, 2.2, 10], puis: [-3, 1.7, 9.2], vise: [-3.3, 0.5, 0] },
   { de: 51.7, champ: 28, oeil: [5.4, 1.85, 1.3], puis: [4.9, 1.8, 1.1], vise: sur('lui', 1.2) },
   { de: 53, champ: 46, oeil: [-3.3, 0.9, 11.5], puis: [-3.3, 1.0, 10], vise: [-3.3, 2.1, 0] },
   { de: 55.4, champ: 48, oeil: [-3.3, 1.0, 11], puis: [-3.3, 1.1, 5.5], vise: [-3.3, 1.2, 0] },

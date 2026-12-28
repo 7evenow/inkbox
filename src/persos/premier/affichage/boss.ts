@@ -13,7 +13,6 @@ import { EffetsDeSceneDuPremier } from './cinema'
 import { CorpsDuPremier } from './corps'
 import { Croissant } from './formes/croissant'
 import { Geyser } from './formes/geyser'
-import { Pieux } from './formes/pieux'
 
 /** Ses gestes en boss : tous sont dans son modèle. */
 const GESTES = ['Repos', 'Marche', 'Lame en course', 'Garde lame', 'Encaisse', 'Lame taille', 'Lame revers', 'Lame fendoir', 'Charge croissant', 'Lame croissant', 'Charge geyser', 'Lame geyser', 'Charge guillotine', 'Lame ruee']
@@ -41,12 +40,12 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private readonly effets: EffetsDeSceneDuPremier
   private readonly croissants: Croissant[]
   private readonly rangees: Geyser[]
-  private readonly pieux: Pieux
   private readonly alertes: Alertes
   private suivies: Suivie[] = []
   private geste = ''
   private phase = 0
   private avalee = false
+  private sursaut = 0
   private readonly cacher: () => void
 
   constructor(
@@ -59,7 +58,6 @@ export class ImagesDuTraitre implements ImagesDeBoss {
     this.effets.enForme('lame')
     this.croissants = [0, 1, 2].map(() => new Croissant(loge))
     this.rangees = Array.from({ length: 12 }, () => new Geyser(loge))
-    this.pieux = new Pieux(loge)
     this.alertes = new Alertes(loge)
     this.cacher = () => (this.acteur.visible = false)
     this.acteur.visible = true
@@ -73,11 +71,13 @@ export class ImagesDuTraitre implements ImagesDeBoss {
       this.acteur.visible = true
     }
     this.jouer(combat, lui, dt)
+    // Un coup l'atteint : son encre gicle.
+    if (boss.sursaut > this.sursaut + 0.05) this.effets.signal('gicle', { ou: new THREE.Vector3(lui.x, lui.y + 1.15, lui.z), vers: new THREE.Vector3(-Math.sin(lui.cap), 0.4, -Math.cos(lui.cap)), force: boss.ouvert ? 0.55 : 0.3 })
+    this.sursaut = boss.sursaut
     const { anim, place } = this.moment(boss.sursaut, lui, dt)
     const charge = anim.startsWith('Charge') ? place : 0
     this.effets.gorger(charge, anim.startsWith('Charge') ? 0.7 * place : anim === 'Lame croissant' || anim === 'Lame geyser' ? 0.7 * borner(1 - 2 * place, 0, 1) : 0)
     if (this.acteur.visible) this.effets.avancer({ anim, place, bras: null, cible: null, sol: arene.y, oeil, dt })
-    this.pieux.avancer(dt)
     this.alertes.avancer([lui], () => this.acteur.figurant.corps.os('tete'), dt)
   }
 
@@ -113,7 +113,7 @@ export class ImagesDuTraitre implements ImagesDeBoss {
   private partir(depuis: number, lui: VueDeMannequin): void {
     if (depuis >= AVALE && !this.avalee) {
       this.avalee = true
-      this.pieux.enBouquet(new THREE.Vector3(lui.x, lui.y, lui.z))
+      this.effets.signal('pieux', { ou: new THREE.Vector3(lui.x, lui.y, lui.z) })
       this.effets.signal('eclair', { ou: new THREE.Vector3(lui.x, lui.y + 1, lui.z), vers: HAUT, force: 2.4 })
       this.outils.secouer(0.6)
     }
@@ -155,8 +155,11 @@ export class ImagesDuTraitre implements ImagesDeBoss {
         rangee.partir({ x, y, z, dx, dz, large, fait: Math.max(0.6, de), loin: Math.min(long, de + RANGEE), pleine: false })
         suivie.rangees.push(rangee)
       }
+      this.effets.signal('mare', { ou: new THREE.Vector3(lui.x + dx * 0.8, y, lui.z + dz * 0.8), force: 1.1, nombre: 3 })
       this.outils.secouer(0.5)
     } else {
+      // Sa ruée laisse sa trace d'encre derrière lui.
+      if (genre === 'ruee') this.effets.signal('glisse', { force: long / suivie.danger.vite + 0.1 })
       // La ruée n'a pas de croissant qui part : c'est lui, sa lame devant.
       suivie.croissant!.partir({ x, y: genre === 'ruee' ? y - 0.25 : y, z, dx, dz, large: large * 0.56, loin: long, pleine: true } as Onde)
       this.outils.secouer(genre === 'ruee' ? 0.65 : 0.4)

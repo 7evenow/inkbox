@@ -188,7 +188,7 @@ export class Duel implements Scene {
     if (jeu.anim === 'Marche') place = acteur.position.x / (vitesse * duree || 1.4)
     place = jeu.boucle ? ((place % 1) + 1) % 1 : Math.min(jeu.a ?? 0.999, place)
     // Il regarde l'autre tant qu'ils se parlent.
-    const vise = P.REGARDS.some(([de, a]) => t >= de && t < a) ? 0.8 : 0
+    const vise = P.REGARDS.some(([de, a]) => t >= de && t < a) ? 0.9 : 0
     this.regards[qui] = vise
     const autre = this.acteurs[qui === 'lui' ? 'elle' : 'lui']
     autre.figurant.corps.os('tete').getWorldPosition(REGARD)
@@ -202,7 +202,7 @@ export class Duel implements Scene {
     acteur.jouer(
       { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14) },
       geste && part > 0 ? { nom: geste.nom, place: (t - geste.a) / geste.duree, part, buste: false } : null,
-      vise > 0 ? { point: REGARD, part: vise } : null,
+      vise > 0 ? { point: REGARD, part: vise, droit: true } : null,
       dt,
       pieds ? P.ARENE.y : null,
     )

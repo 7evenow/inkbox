@@ -107,7 +107,7 @@ describe('un combat de boss', () => {
       () => robot.jeu.boss === null,
     )
     for (const vu of vus) {
-      if (vu.nom === 'attaque' && (vu as { touche: boolean }).touche) touches.push(vu.nom)
+      if (vu.nom === 'attaque' && (vu as unknown as { touche: boolean }).touche) touches.push(vu.nom)
       if (vu.nom === 'boss annonce') attaques.add((vu as unknown as { genre: string }).genre)
       if (vu.nom === 'grande esquive') grandes++
     }
