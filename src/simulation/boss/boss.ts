@@ -221,6 +221,8 @@ export class Boss extends Mannequin {
     // Laissé tranquille, il oublie.
     if ((this.depuisTouche += dt) > OUBLIE) this.encaisse = 0
     if (this.etat === 'attaque') this.porterSonCoup(perso, dt)
+    // Hors d'atteinte, il est à son combat. Enfoncé sous le toit, la dalle serait un mur pour lui et le chasserait vers le bord.
+    if (this.hors) return false
     this.glisser(terrain, dt)
     const sol = terrain.sol(this.x, this.z, RAYON_PIEDS, this.y + MARCHE)
     if (sol && Math.abs(sol.hauteur - this.y) <= MARCHE) this.y = sol.hauteur
