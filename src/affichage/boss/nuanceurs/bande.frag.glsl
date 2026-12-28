@@ -33,8 +33,11 @@ void main() {
   if (uForme > 1.5) {
     // L'anneau doré bat vite, et des ondes s'y resserrent vers lui : c'est là qu'il faut frapper.
     float onde = fract(loin / .55 + uTemps * 2.2);
-    float force = (1. - smoothstep(.08, .2, travers)) * (.7 + .25 * sin(uTemps * 11.)) + smoothstep(.0, .3, onde) * (1. - smoothstep(.3, .45, onde)) * .22 * smoothstep(.25, .7, part);
-    couleur = vec4(mix(vec3(1., .72, .12), vec3(1., .95, .7), .5 * step(travers, .06)), clamp(force, 0., .92) * uLa);
+    // Un bord épais, cerné de sombre pour se lire sur un sol clair, et un voile dedans.
+    float bord = (1. - smoothstep(.24, .34, travers)) * (.82 + .18 * sin(uTemps * 11.));
+    float cerne = 1. - smoothstep(.05, .07, travers);
+    float force = max(bord, .2 + smoothstep(.0, .3, onde) * (1. - smoothstep(.3, .45, onde)) * .34 * smoothstep(.25, .7, part));
+    couleur = vec4(mix(vec3(1., .66, .04), vec3(.14, .07, .02), cerne), clamp(force, 0., .95) * uLa);
     return;
   }
   float bord = 1. - smoothstep(.04, .11, travers);
