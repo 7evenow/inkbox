@@ -2,6 +2,8 @@
 
 À lire en entier avant de toucher au code. Le `README.md` donne le détail des touches, des pouvoirs et des dossiers.
 
+Pour l’état du travail à ce jour et les méthodes, commencer par `REPRISE.md`.
+
 ## Où reprendre
 
 - **Encaisser** (28 décembre), à juger manette en main. Avant, un coup ne se voyait presque pas. Maintenant, pour les deux persos : un coup ordinaire les fait reculer (0,38 s elle, 0,45 s lui), un imparable ou un gros coup les fait basculer sur le dos, les pics les envoient en l'air, un balayage ou un coup fort de côté les fauche. Après une chute ils restent 0,2 à 0,45 s au sol puis se relèvent (0,55 s) ; bouger ou sauter abrège. Au tapis et 0,35 s après, les grosses attaques du boss passent au travers. Projeté vers un mur, on tombe au moins à 2,4 m de lui (`GARDE`), sinon la caméra perd le perso. Théo a vu la vidéo du 28 et garde la force des chutes telle quelle (« c'est pas mal on garde pour l'instant »). La caméra, elle, se cache toujours si on recule soi-même dos à la cage d'escalier.
