@@ -22,7 +22,7 @@ Demandes de Théo (28 décembre) : ses bras et ses tentacules sont ceux qui exis
 - **Ses gestes** : ceux du premier perso (`Tentacules poussent`, `Garde tentacules`, `Lame pousse`, `Garde lame`) et trois à la scène (`Mue vacille`, `Mue plie`, `Mue couve`, dans `sources-perso/duel/animations_mue.py`, tirés des siens).
 - **Ses tentacules** suivent le nom du geste : leur chorégraphie est dans `persos/premier/affichage/formes/gestes.ts`. Un geste sans ligne là garde la garde.
 - **Le cocon** (`formes/cocon.ts`, `nuanceurs/cocon*`) est une seule peau d'encre : elle monte en langues, se ferme en goutte, se fend à chaque battement, puis s'ouvre en pans.
-- **La fin** amène le rond de la troisième phase (idée choisie par Théo : « le cercle tracé », sans qu'il « tourne de manière chelou »). Il pivote d'un seul tour, bas, la pointe de la lame au sol (`Mue trace`), le trait court au loin, puis l'encre déborde et noie le toit dehors (`formes/cercle.ts`, signal `cercle`). Le rond a la place, la taille et l'encre de celui du combat (13 m autour de `TOIT.x`, `TOIT.z + 1,5`) : si l'un change, l'autre aussi.
+- **La fin** amène le rond de la troisième phase (idée choisie par Théo : « le cercle tracé », sans qu'il « tourne de manière chelou »). Il pivote d'un seul tour, bas, la pointe de la lame au sol (`Mue trace`), le trait court au loin, puis l'encre déborde et noie le toit dehors (`formes/cercle.ts`, signal `cercle`). Le rond a la place, la taille et l'encre de celui du combat (13 m autour de `TOIT.x`, `TOIT.z + 1,5`), et noie le même sol, toute la dalle jusqu'aux parapets : si l'un change, l'autre aussi.
 
 ## Ce qu'il faut savoir
 

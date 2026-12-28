@@ -12,8 +12,19 @@ import LIQUIDE from '../nuanceurs/liquide.glsl?raw'
 import ENCRE_DE_VAGUE from '../nuanceurs/maree-encre.frag.glsl?raw'
 import ENCRE_DE_NAPPE from '../nuanceurs/nappe-encre.frag.glsl?raw'
 
-/** Le toit autour du milieu du cercle, en mètres : les bords de l'arène du combat. */
-const TOIT = { x: [-19.9, 17], z: [-18, 18.5] } as const
+/**
+ * Le sol du toit autour du milieu du cercle, en mètres, jusqu'aux parapets, et la trémie de la rampe où il n'y en a pas.
+ * Les mêmes que la `dalle` de l'arène du combat.
+ */
+const DALLE = { x: [-20.25, 22.25], z: [-33.25, 22.75] } as const
+const TREMIE = { x: [17.1, 22.5], z: [-2.25, 14.75] } as const
+/** Les directions de l'encre, les quatre coins du toit compris : sans eux, ils resteraient secs. */
+const ANGLES = [
+  ...Array.from({ length: 320 }, (_, i) => (i / 320) * 2 * Math.PI),
+  ...DALLE.x.flatMap((x) => DALLE.z.map((z) => (Math.atan2(x, z) + 2 * Math.PI) % (2 * Math.PI))),
+].sort((a, b) => a - b)
+/** De combien la vague doit avancer au-delà du rond pour atteindre le coin le plus loin, en mètres. */
+const COURSE = Math.max(...DALLE.x.flatMap((x) => DALLE.z.map((z) => Math.hypot(x, z)))) - 12
 /** Les points du tour, et de combien le trait se recouvre à la fin, en radians : un rond fait au pinceau. */
 const [AU_TOUR, RECOUVRE] = [300, 0.35]
 /** La largeur du trait, en mètres. */
@@ -21,7 +32,7 @@ const LARGE = 1.05
 /** Comme l'encre du combat (`encre-du-toit.ts`), pour que la scène lui laisse la place sans saut. */
 const [ONDULE, DEPASSE, LISERE] = [0.28, 0.12, 1.6]
 /** La vague : sa hauteur, le temps qu'elle met à atteindre les bords, et ses rangées. */
-const [HAUT_DE_VAGUE, DEFERLE, RANGEES] = [1.35, 1.5, 9]
+const [HAUT_DE_VAGUE, DEFERLE, RANGEES] = [1.35, 1.8, 9]
 /** La coulée d'encre qui file au sol de sa lame jusqu'au trait : ses points. */
 const PAS_DE_COULEE = 60
 
@@ -37,11 +48,11 @@ export class Cercle {
   private readonly points = {
     trait: new Float32Array((AU_TOUR + 1) * 5 * 3),
     coulee: new Float32Array((PAS_DE_COULEE + 1) * 5 * 3),
-    lac: new Float32Array(AU_TOUR * 3 * 3),
-    vague: new Float32Array(AU_TOUR * RANGEES * 3),
-    peau: new Float32Array(AU_TOUR * RANGEES * 3),
+    lac: new Float32Array(ANGLES.length * 3 * 3),
+    vague: new Float32Array(ANGLES.length * RANGEES * 3),
+    peau: new Float32Array(ANGLES.length * RANGEES * 3),
   }
-  private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() } }
+  private readonly uniformes = { uTemps: { value: 0 }, uImage: { value: 0 }, uMilieu: { value: new THREE.Vector3() }, uTrou: { value: new THREE.Vector4() } }
   private readonly liquide = { uTemps: { value: 0 }, uFissure: { value: 0 }, uBat: { value: 0 } }
   private readonly milieu = new THREE.Vector3()
   /** Le bout du trait, là où il s'écrit. Null : il ne s'écrit pas. */
@@ -73,11 +84,11 @@ export class Cercle {
     }
     nappe(this.trait, this.points.trait, AU_TOUR + 1, 5, [1.08, 0.55, 0, 0.55, 1.08], false)
     nappe(this.coulee, this.points.coulee, PAS_DE_COULEE + 1, 5, [1.08, 0.55, 0, 0.55, 1.08], false)
-    nappe(this.lac, this.points.lac, AU_TOUR, 3, [0, 0.55, 1.08], true)
+    nappe(this.lac, this.points.lac, ANGLES.length, 3, [0, 0.55, 1.08], true)
     const triangles: number[] = []
-    for (let n = 0; n < AU_TOUR; n++)
+    for (let n = 0; n < ANGLES.length; n++)
       for (let k = 0; k < RANGEES - 1; k++) {
-        const [i, j] = [n * RANGEES + k, ((n + 1) % AU_TOUR) * RANGEES + k]
+        const [i, j] = [n * RANGEES + k, ((n + 1) % ANGLES.length) * RANGEES + k]
         triangles.push(i, i + 1, j, j, i + 1, j + 1)
       }
     this.vague.setAttribute('position', attributVif(this.points.vague, 3))
@@ -100,6 +111,7 @@ export class Cercle {
     this.effacer()
     this.milieu.copy(centre)
     this.uniformes.uMilieu.value.copy(centre)
+    this.uniformes.uTrou.value.set(centre.x + TREMIE.x[0], centre.z + TREMIE.z[0], centre.x + TREMIE.x[1], centre.z + TREMIE.z[1])
     this.rayon = rayon
     this.depart = null
     this.avant = this.tourne = this.fait = this.temps = 0
@@ -200,12 +212,13 @@ export class Cercle {
     const u = borner(this.deferle / DEFERLE, 0, 1)
     // Elle se lève sur le trait, puis file vers les bords.
     const parti = borner((this.deferle - 0.22) / (DEFERLE - 0.22), 0, 1)
-    const front = this.rayon + 16 * (1 - (1 - parti) ** 2)
+    const front = this.rayon + COURSE * (1 - (1 - parti) ** 2)
+    // La vague partie, il n'y a plus de trait : rien que le lac, comme dans le combat.
+    if (parti > 0.15) this.trait.setDrawRange(0, 0)
     const { lac, vague, peau } = this.points
-    for (let n = 0; n < AU_TOUR; n++) {
-      const angle = (n / AU_TOUR) * 2 * Math.PI
+    for (const [n, angle] of ANGLES.entries()) {
       const [dx, dz] = [Math.sin(angle), Math.cos(angle)]
-      const loin = Math.min(dx > 0 ? TOIT.x[1] / dx : dx < 0 ? TOIT.x[0] / dx : Infinity, dz > 0 ? TOIT.z[1] / dz : dz < 0 ? TOIT.z[0] / dz : Infinity)
+      const loin = Math.min(dx > 0 ? DALLE.x[1] / dx : dx < 0 ? DALLE.x[0] / dx : Infinity, dz > 0 ? DALLE.z[1] / dz : dz < 0 ? DALLE.z[0] / dz : Infinity)
       const ondule = ONDULE * (Math.sin(angle * 17 + this.temps * 0.9) + 0.6 * Math.sin(angle * 41 - this.temps * 1.3)) * 0.6
       const bord = Math.min(loin, this.rayon - DEPASSE - ondule)
       const jusque = Math.min(loin, Math.max(bord, front))
