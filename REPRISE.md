@@ -11,7 +11,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`. *
 | `main` | Ville, deux persos, combat, première cinématique (PR 22) | En ligne |
 | `claude/project-thread-caov0p` (PR 23) | Cinématique du duel sur le toit du parking | Faite et filmée. Attend son accord |
 | `claude/project-thread-rv3g4u` | Combat de boss. Contient la PR 23 et les animations de coups reçus | Phase 1 validée. Phase 2 retravaillée et mise en version d'essai, **pas encore validée**. Phase 3 et fin à faire |
-| `claude/project-thread-hwsl78` (PR 24) | Animations quand on encaisse un coup | « C'est pas mal, on garde pour l'instant ». La PR 24 s'affiche « fusionnée » parce que son travail est entré dans la branche du boss, **pas dans `main`**. Le dernier correctif (`cc92abb`, caméra près de la cage d'escalier et relevé qui traversait le sol) n'était pas encore dans la branche du boss le 28 à 20 h UTC : la fusionner dedans. Reste à la jouer à la manette, et la caméra se cache encore si on recule soi-même dos à la cage d'escalier |
+| `claude/project-thread-hwsl78` (PR 24) | Animations quand on encaisse un coup | « C'est pas mal, on garde pour l'instant ». La PR 24 s'affiche « fusionnée » parce que son travail est entré dans la branche du boss, **pas dans `main`**. Le dernier correctif (`cc92abb`, caméra près de la cage d'escalier et relevé qui traversait le sol) n'était pas encore dans la branche du boss le 28 à 19 h 55 UTC : la fusionner dedans. Reste à la jouer à la manette, et la caméra se cache encore si on recule soi-même dos à la cage d'escalier |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Mise de côté, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
