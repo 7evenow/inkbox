@@ -14,6 +14,8 @@ export const OS: Readonly<Record<string, string>> = {
 }
 
 const DEG = 180 / Math.PI
+/** Un nombre comme les champs l'écrivent : avec une virgule. */
+const enClair = (v: number): string => String(arrondi(v)).replace('.', ',')
 
 export class Panneau {
   constructor(
@@ -50,11 +52,11 @@ export class Panneau {
   }
 
   private curseur(nom: string, valeur: number, [min, max, pas]: readonly [number, number, number], poser: (v: number, film: Film) => void, unite = ''): HTMLElement {
-    const montre = creer('output', {}, `${arrondi(valeur)}${unite}`)
+    const montre = creer('output', {}, `${enClair(valeur)}${unite}`)
     const champ = creer('input', { type: 'range', min: String(min), max: String(max), step: String(pas) })
     champ.value = String(valeur)
     champ.addEventListener('input', () => {
-      montre.textContent = `${arrondi(champ.valueAsNumber)}${unite}`
+      montre.textContent = `${enClair(champ.valueAsNumber)}${unite}`
       this.changer((film) => poser(champ.valueAsNumber, film))
     })
     return this.champ(nom, champ, montre)
@@ -310,6 +312,12 @@ export class Panneau {
     const os = c.os
     if (!os || !OS[os]) return
     const angles = r.os[os] ?? [0, 0, 0]
+    const actions = creer(
+      'div',
+      { class: 'actions' },
+      this.bouton('Remettre cet os', () => this.refaire(() => delete r.os[os])),
+      this.bouton('Tout remettre', () => this.refaire(() => (r.os = {}))),
+    )
     const noms = ['Bascule avant / arrière', 'Pivote sur lui-même', 'Penche de côté']
     this.boite.append(
       creer('h3', {}, OS[os]!),
@@ -319,13 +327,10 @@ export class Panneau {
           a[i] = v
         }, '°'),
       ),
-      creer(
-        'div',
-        { class: 'actions' },
-        this.bouton('Remettre cet os', () => this.refaire(() => delete r.os[os])),
-        this.bouton('Tout remettre', () => this.refaire(() => (r.os = {}))),
-      ),
+      actions,
     )
+    // Sur un écran peu haut, les curseurs de l'os tombent sous le bord du panneau.
+    actions.scrollIntoView({ block: 'nearest' })
   }
 
   /** La clé de ce canal à cet endroit du plan, faite de la vue libre. */
