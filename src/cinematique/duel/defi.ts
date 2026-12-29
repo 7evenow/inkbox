@@ -1,5 +1,7 @@
 import { lireLesMouvements, type Mouvements } from '../../affichage/moule'
+import CORRECTIONS_DU_MANNEQUIN from '../../affichage/mannequin.corrections.json'
 import type { AFaire } from '../../simulation/pouvoirs'
+import CORRECTIONS from '../corrections.json'
 import { TOUCHE } from '../rendez-vous'
 import { ARENE } from './partition'
 
@@ -9,13 +11,13 @@ const [PRES, LENT] = [12, 2]
 /** Tout ce qu'ils jouent sur le toit : les mouvements de la scène, ceux de la première cinématique, et ce que font les mannequins quand on les frappe. */
 export async function lireLesGestesDuDuel(): Promise<Mouvements> {
   const tous = await Promise.all([
-    lireLesMouvements(() => import('../../affichage/mannequin.glb?inline')),
-    lireLesMouvements(() => import('../gestes.glb?inline')),
-    lireLesMouvements(() => import('./gestes.glb?inline')),
+    lireLesMouvements(() => import('../../affichage/mannequin.glb?inline'), CORRECTIONS_DU_MANNEQUIN),
+    lireLesMouvements(() => import('../gestes.glb?inline'), CORRECTIONS),
+    lireLesMouvements(() => import('./gestes.glb?inline'), CORRECTIONS),
     // Ce qui se rejoue sur le même toit à la fin de la seconde phase : la mue.
-    lireLesMouvements(() => import('../mue/gestes.glb?inline')),
-    lireLesMouvements(() => import('../final/gestes.glb?inline')),
-    lireLesMouvements(() => import('../fuite/gestes.glb?inline')),
+    lireLesMouvements(() => import('../mue/gestes.glb?inline'), CORRECTIONS),
+    lireLesMouvements(() => import('../final/gestes.glb?inline'), CORRECTIONS),
+    lireLesMouvements(() => import('../fuite/gestes.glb?inline'), CORRECTIONS),
   ])
   return { animations: new Map(tous.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...tous.map(({ infos }) => infos)) }
 }

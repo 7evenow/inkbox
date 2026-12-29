@@ -9,6 +9,7 @@ import * as FUITE from '../../src/cinematique/fuite/partition'
 import * as MUE from '../../src/cinematique/mue/partition'
 import { GARDES, gestesDe as gestesDEnnemi } from '../../src/ennemis/gestes'
 import { DEMARCHES, gestesDe as gestesDePassant, type Manie } from '../../src/pnj/gestes'
+import { ranger } from './classement'
 
 export type Usager = 'elle' | 'lui' | 'ennemis' | 'passants' | 'mannequins'
 export const USAGERS: Readonly<Record<Usager, string>> = { elle: 'Elle', lui: 'Lui', ennemis: 'Ennemis', passants: 'Passants', mannequins: 'Mannequins' }
@@ -32,8 +33,12 @@ const enScene = (qui: 'lui' | 'elle', nom: string): boolean => PARTITIONS.some((
 export function quiSenSert(nom: string, source: Source): Usager[] {
   const persos = (['elle', 'lui'] as const).filter((qui) => enScene(qui, nom))
   if (source === 'mannequin') return [...persos, 'ennemis', 'mannequins']
-  // Aucune partition ne le nomme : c'est un geste de dialogue, qu'on donne à l'un comme à l'autre.
-  if (source === 'scene') return persos.length ? persos : ['elle', 'lui']
+  if (source === 'scene') {
+    if (persos.length) return persos
+    // Aucune partition ne le nomme : il est à qui son nom le dit, sinon on le donne à l'un comme à l'autre.
+    const { perso } = ranger(nom, null)
+    return perso === 'commun' ? ['elle', 'lui'] : [perso]
+  }
   const qui: Usager[] = PAS_EUX.has(nom) ? [] : ['elle', 'lui']
   if (PASSANTS.has(nom)) qui.push('passants')
   if (ENNEMIS.has(nom)) qui.push('ennemis')

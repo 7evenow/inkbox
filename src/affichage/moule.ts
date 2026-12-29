@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import { appliquer, type Corrections } from './corrections'
+import CORRECTIONS from './corrections.json'
 import { type Couleur, enUnites } from './palette'
 import { Repos } from './repos'
 
@@ -26,6 +28,8 @@ export interface Apparence {
   modele: Fichier
   /** Des gestes en plus, rangés à part : son modèle reste tel quel. */
   gestes?: readonly Fichier[]
+  /** Ce qu'on a corrigé de ses animations dans l'éditeur, à lui et à ses gestes en plus. */
+  corrections?: Corrections
   /** Ses couleurs : une par matière de son modèle, au même nom. */
   teintes: Readonly<Record<string, Teinte>>
   /** Le trait de ses pièces. Noir, si rien n'est dit. */
@@ -57,14 +61,14 @@ export interface Piece {
 const DEBUT_OMBRE = 0.06
 
 /** Les mouvements d'un fichier qui n'a qu'un squelette. */
-export async function lireLesMouvements(fichier: Fichier): Promise<Mouvements> {
-  const { animations, infos } = await lire(fichier)
+export async function lireLesMouvements(fichier: Fichier, corrections?: Corrections): Promise<Mouvements> {
+  const { animations, infos } = await lire(fichier, corrections)
   return { animations, infos }
 }
 
 let deBase: Promise<Mouvements> | null = null
 /** Les mouvements de base, que tous partagent : courir, sauter, s'agripper, et ce qu'on fait de ses mains dans la rue. Ils ne sont lus qu'une fois. */
-export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= Promise.all([lire(() => import('./mouvements.glb?inline')), lire(() => import('./rue/gestes.glb?inline'))]).then(([bouger, dansLaRue]) => marier(bouger, dansLaRue)))
+export const mouvementsDeBase = (): Promise<Mouvements> => (deBase ??= Promise.all([lire(() => import('./mouvements.glb?inline'), CORRECTIONS), lire(() => import('./rue/gestes.glb?inline'), CORRECTIONS)]).then(([bouger, dansLaRue]) => marier(bouger, dansLaRue)))
 
 /** Ce qu'il y a dans le modèle de quelqu'un. Il n'est lu qu'une fois, ne change jamais, et on en tire autant de corps qu'on veut : voir `Perso`. */
 export class Moule implements Mouvements {
@@ -91,7 +95,7 @@ export class Moule implements Mouvements {
 
   /** `communs` : les mouvements qu'il partage avec d'autres. */
   static async lire(apparence: Apparence, communs?: Mouvements): Promise<Moule> {
-    const { scene, maillages, ...siens } = await lire(apparence.modele)
+    const { scene, maillages, ...siens } = await lire(apparence.modele, apparence.corrections)
     if (maillages.length === 0) throw new Error('Ce modèle est vide')
     const { sommets, pieces } = reunir(maillages, apparence)
     const { skeleton } = maillages[0]!
@@ -144,7 +148,7 @@ export class Moule implements Mouvements {
  * Un modèle voyage en texte, rangé dans le code du jeu : certains hébergeurs refusent de servir
  * un fichier .glb, et un texte est compressé en route. Il arrive deux fois plus vite.
  */
-async function lire(fichier: Fichier): Promise<Mouvements & { scene: THREE.Group; maillages: THREE.SkinnedMesh[] }> {
+async function lire(fichier: Fichier, corrections: Corrections = {}): Promise<Mouvements & { scene: THREE.Group; maillages: THREE.SkinnedMesh[] }> {
   const { default: adresse } = await fichier()
   const octets = atob(adresse.slice(adresse.indexOf(',') + 1))
   const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(octets, (octet) => octet.charCodeAt(0)).buffer, '')
@@ -154,7 +158,9 @@ async function lire(fichier: Fichier): Promise<Mouvements & { scene: THREE.Group
     if ((objet as THREE.SkinnedMesh).isSkinnedMesh) maillages.push(objet as THREE.SkinnedMesh)
     if (typeof objet.userData.animations === 'string') infos = JSON.parse(objet.userData.animations)
   })
-  return { scene, maillages, infos, animations: new Map(animations.map((animation) => [animation.name, animation])) }
+  const parNom = new Map(animations.map((animation) => [animation.name, animation]))
+  appliquer(parNom, (nom) => infos[nom]?.boucle ?? false, scene, corrections)
+  return { scene, maillages, infos, animations: parNom }
 }
 
 /**

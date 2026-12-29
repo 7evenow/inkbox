@@ -1,3 +1,4 @@
+import CORRECTIONS from './mannequin.corrections.json'
 import * as THREE from 'three'
 import type { Apparence, Moule, Piece } from './moule'
 import DEFAIT from './nuanceurs/defait.glsl?raw'
@@ -9,6 +10,7 @@ import { avecTriangles, type Nuanceurs, Perso, remplir } from './perso'
 
 /** Tout en encre, sauf ses yeux. */
 export const MANNEQUIN: Apparence = {
+  corrections: CORRECTIONS,
   modele: () => import('./mannequin.glb?inline'),
   teintes: { Noir: { clair: [22, 18, 29], ombre: [5, 4, 8] }, Blanc: { clair: [255, 255, 255], ombre: [255, 255, 255] } },
 }
