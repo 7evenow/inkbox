@@ -12,7 +12,7 @@ import animations_bagarre  # noqa: E402
 import animations_explosions  # noqa: E402
 import construire_deuxieme  # noqa: E402
 
-GESTES = {"Grande vrille", "Tir", "Tir charge", "Final pied", "Final poing", "Final mains", "Final propulsion", "Final retombee"}
+GESTES = {"Grande vrille", "Tir", "Tir charge", "Final pied", "Final poing", "Final mains", "Final propulsion", "Final retombee", "Final envol", "Final jet D", "Final jet G", "Final dash", "Final frein"}
 
 if __name__ == "__main__":
     tous = animations_bagarre.clips

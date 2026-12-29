@@ -138,6 +138,13 @@ export class Duel implements Scene {
     return this.temps
   }
 
+  /** Où quelqu'un finit la scène, dans la ville : le jeu l'y reprend. */
+  fin(qui: Qui): THREE.Vector3 {
+    const ou = new THREE.Vector3()
+    placer(this.P.ARENE, this.P.CHEMINS[qui], this.P.FIN, ou)
+    return ou
+  }
+
   get commencee(): boolean {
     return this.temps >= 0
   }

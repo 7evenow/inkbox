@@ -1,8 +1,11 @@
-"""Les gestes du final du boss : trois coups en l'air contre trois voitures, la propulsion de l'une à l'autre, et la retombée face à lui.
+"""Les gestes du final du boss : trois coups en l'air contre trois voitures, ses poussées d'une place à l'autre, et la retombée face à lui.
 
-Tous frappent au milieu exact du geste (0,5) : le jeu fige la scène juste avant, puis lâche le coup.
+Les coups frappent au milieu exact du geste (0,5) : le jeu fige la scène juste avant, puis lâche le coup.
+
+Elle ne bouge en l'air que par ses explosions (Théo, 29 décembre : « on la voit pas trop utiliser ses explosions pour se déplacer »). Chaque poussée
+a donc son geste : les paumes partent d'un coup à l'opposé de sa route, le jeu y fait claquer l'explosion, et le reste du corps suit.
 """
-from bagarre import EN_VOL, LIBRES, P, finit_en_vol, pieds, pivote
+from bagarre import EN_VOL, LIBRES, P, finit_en_vol, pieds, pivote, retourne
 
 
 def du_final(a):
@@ -59,3 +62,50 @@ def du_final(a):
         (.66, P((0, 16, -205), 34, 0, -16, menton=-20, bosse=14, g=(300, 0, 400), d=(-120, 240, 110), cg=(300, -10, 450), cd=(-240, 140, 250), poingG=.8, poingD=0, **sol)),
         (.84, P((0, 20, -90), 18, 0, -26, menton=-6, bosse=10, g=(150, 280, 560), d=(-250, 60, 430), cg=(250, 150, 520), cd=(-290, 0, 530), **sol)),
         (1, P((0, 20, -60), 12, 0, -30, menton=2, bosse=10, g="garde", d=(-230, 80, 520), cd=(-280, -10, 580), **sol))], vent=9)
+    poussees(a)
+
+
+def poussees(a):
+    """Le bras, ou les deux, jeté d'un coup et tenu verrouillé : c'est là que le jeu met l'explosion, à 0,3 du geste (0,36 pour le frein)."""
+    souffle = dict(poing=0, main=[60, 0, 0])
+
+    # Le décollage : elle se ramasse, les mains à la poitrine, puis les abat le long des cuisses, paumes au sol, et monte tendue.
+    bas = dict(g=(230, -50, 395), d=(-230, -50, 395), cg=(200, -40, 540), cd=(-200, -40, 540), **souffle)
+    a.ajout("Final envol", 1.0, [
+        (0, EN_VOL),
+        (.18, P((0, 0, -30), 30, 0, 0, menton=-4, bosse=18, g=(140, 160, 660), d=(-140, 160, 660), cg=(270, 30, 640), cd=(-270, 30, 640), cuisse=[-92, 10, 0], genou=118, pied=[20], **LIBRES)),
+        (.3, P((0, 0, 20), -8, 0, 0, menton=-14, bosse=4, **bas, cuisse=[-6, 6, 0], genou=14, pied=[58], **LIBRES)),
+        (.55, P((0, 0, 20), -12, 0, 0, menton=-20, bosse=4, **bas, cuisseG=[-40, 8, 0], genouG=62, piedG=[50], cuisseD=[2, 8, 0], genouD=30, piedD=[60], **LIBRES)),
+        (.8, P((0, 0, 10), 4, 0, 0, menton=-10, bosse=8, g=(300, -20, 500), d=(-300, -20, 500), cuisseG=[-84, 10, 0], genouG=104, piedG=[34], cuisseD=[-6, 10, 0], genouD=70, piedD=[52], **LIBRES)),
+        (1, finit_en_vol())], vent=12)
+
+    # De côté : le bras droit part à l'horizontale vers sa droite, et l'explosion la jette à gauche, la tête la première, les jambes à la traîne.
+    loin = dict(d=(-440, -20, 705), cd=(-290, -10, 710), poingD=0, mainD=[-70, 0, 0])
+    plie = dict(g=(30, 190, 640), cg=(240, 70, 570), poingG=1)
+    cote = [
+        (0, EN_VOL),
+        (.18, P((-30, 0, 0), 14, -12, -16, regarde=30, menton=2, bosse=16, d=(-90, 150, 660), cd=(-290, 40, 610), **plie, cuisseG=[-80, 8, 0], genouG=104, piedG=[30], cuisseD=[-56, 10, 0], genouD=110, piedD=[36], **LIBRES)),
+        (.3, pivote(P((40, 0, 0), 8, 26, 14, regarde=52, menton=0, bosse=8, **loin, **plie, cuisseG=[-46, 4, 0], genouG=80, piedG=[46], cuisseD=[-4, 24, 0], genouD=24, piedD=[58], **LIBRES), roule=16)),
+        (.62, pivote(P((50, 0, 0), 6, 30, 18, regarde=54, menton=0, bosse=8, **loin, **plie, cuisseG=[-30, 4, 0], genouG=66, piedG=[50], cuisseD=[8, 28, 0], genouD=36, piedD=[60], **LIBRES), roule=24)),
+        (.84, P((20, 0, 0), 14, 10, -20, regarde=20, menton=4, bosse=10, g="garde", d=(-330, -40, 600), cuisseG=[-80, 10, 0], genouG=96, piedG=[30], cuisseD=[0, 14, 0], genouD=80, piedD=[52], **LIBRES)),
+        (1, finit_en_vol())]
+    a.ajout("Final jet D", .9, cote, vent=12)
+    a.ajout("Final jet G", .9, [(0, EN_VOL)] + [(u, retourne(q)) for u, q in cote[1:-1]] + [(1, finit_en_vol())], vent=12)
+
+    # La ruée : les deux paumes claquent derrière les hanches, et elle part la poitrine en avant, les jambes tendues derrière.
+    arriere = dict(g=(180, -270, 545), d=(-180, -270, 545), cg=(200, -140, 640), cd=(-200, -140, 640), **souffle)
+    a.ajout("Final dash", 1.0, [
+        (0, EN_VOL),
+        (.18, P((0, -30, 0), -4, 0, 0, menton=6, bosse=18, g=(110, 190, 660), d=(-110, 190, 660), cg=(270, 40, 630), cd=(-270, 40, 630), cuisse=[-96, 10, 0], genou=120, pied=[24], **LIBRES)),
+        (.3, P((0, 60, 0), 52, 0, 0, menton=-30, bosse=16, **arriere, cuisseG=[-6, 8, 0], genouG=44, piedG=[56], cuisseD=[22, 8, 0], genouD=26, piedD=[64], **LIBRES)),
+        (.68, P((0, 70, 0), 58, 0, 0, menton=-36, bosse=16, **arriere, cuisseG=[4, 8, 0], genouG=30, piedG=[60], cuisseD=[30, 8, 0], genouD=50, piedD=[62], **LIBRES)),
+        (1, finit_en_vol(30))], vent=14)
+
+    # Le frein : projetée le dos devant, les bras qui battent ; elle les ramène, puis les plante derrière elle, cambrée, et ses jambes partent devant.
+    derriere = dict(g=(250, -255, 525), d=(-250, -255, 525), cg=(230, -130, 640), cd=(-230, -130, 640), **souffle)
+    a.ajout("Final frein", 1.2, [
+        (0, P((0, -20, 20), -24, 8, 20, menton=20, bosse=4, g=(350, 60, 900), d=(-300, -120, 760), poing=.2, cuisseG=[-62, 24, 0], genouG=60, piedG=[30], cuisseD=[-10, 20, 0], genouD=44, piedD=[40], **LIBRES)),
+        (.2, P((0, -10, 0), 26, 0, 0, menton=4, bosse=18, g=(130, 140, 640), d=(-130, 140, 640), cg=(290, 30, 620), cd=(-290, 30, 620), cuisse=[-100, 10, 0], genou=122, pied=[20], **LIBRES)),
+        (.36, P((0, 50, 0), -24, 0, 0, menton=26, bosse=10, **derriere, cuisseG=[-88, 14, 0], genouG=50, piedG=[6], cuisseD=[-64, 14, 0], genouD=36, piedD=[18], **LIBRES)),
+        (.66, P((0, 40, 0), -18, 0, 0, menton=22, bosse=10, **derriere, cuisseG=[-70, 14, 0], genouG=68, piedG=[14], cuisseD=[-46, 14, 0], genouD=58, piedD=[26], **LIBRES)),
+        (1, finit_en_vol())], vent=14)

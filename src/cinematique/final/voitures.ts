@@ -14,7 +14,7 @@ import type { DecorDuDuel, Moitie } from '../duel/decor'
 import { type Cadre, placer, type Supplement } from '../duel/duel'
 import type { Partition, Place, Qui } from '../duel/partition'
 import { Camera } from './camera'
-import { ARENE, CHEMINS, CONTACTS, COUPS, DECALE, PORTES } from './partition'
+import { ARENE, CHEMINS, CONTACTS, COUPS, DECALE, ESQUIVE, PORTES } from './partition'
 
 const EST = Math.PI / 2
 /** Le milieu d'une voiture garée, au-dessus de la dalle. */
@@ -59,10 +59,10 @@ function lire(route: readonly Point[], t: number, sortie: number[]): void {
 const PRISES = [
   { arrache: 1.6, lache: 4.9 },
   { arrache: 2.3, lache: 9.1 },
-  { arrache: 2.5, lache: 15.3 },
+  { arrache: 2.5, lache: 14 },
 ] as const
 /** Quand sa lame tranche la deuxième, et quand tout saute. */
-const [COUPE, SAUTENT] = [11.5, 16.85]
+const [COUPE, SAUTENT] = [11.5, 15.85]
 
 /** La route de la voiture `i`, partie de sa place. */
 function route(i: number, rang: number): Point[] {
@@ -93,11 +93,11 @@ function route(i: number, rang: number): Point[] {
       point(6.2, [0.9, 1.55, 0], EST, -0.02, 0, 'choc'),
       // Son coup de pied par-dessous la renvoie en l'air, cul par-dessus tête.
       point(6.75, [1.5, 4.4, 0], EST + 0.4, -1.7, 0.3),
-      point(7.35, [-1.6, 4, -0.2], EST + 1, -3.9, 0.8),
-      point(7.9, [-5.4, 0.95, 0], EST + 1.5, -6.28, 1.57, 'choc'),
-      point(8.7, [-8.6, 0.95, -0.7], EST + 2.3, -6.28, 1.57, 'arret'),
-      point(16.5, [-8.6, 0.95, -0.7], EST + 2.3, -6.28, 1.57, 'arret'),
-      point(17, [-9.6, 1.6, -1.2], EST + 2.6, -6.6, 1.3),
+      point(7.35, [-1.6, 4, -1.2], EST + 1, -3.9, 0.8),
+      point(7.9, [-4.8, 0.95, -3.8], EST + 1.5, -6.28, 1.57, 'choc'),
+      point(8.7, [-7.2, 0.95, -5.3], EST + 2.3, -6.28, 1.57, 'arret'),
+      point(15.5, [-7.2, 0.95, -5.3], EST + 2.3, -6.28, 1.57, 'arret'),
+      point(16, [-8.2, 1.6, -5.8], EST + 2.6, -6.6, 1.3),
     ]
   }
   if (i === 1) {
@@ -111,33 +111,47 @@ function route(i: number, rang: number): Point[] {
       point(10.85, [nez - 0.55, ch + 0.15, cb], EST, 0.05, 0),
       point(11, [nez, ch, cb], EST, 0, 0, 'choc'),
       point(11.1, [nez + 0.04, ch, cb], EST, -0.03, 0, 'choc'),
-      point(COUPE, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1, 'choc'),
-      point(COUPE + 0.1, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1),
+      point(COUPE, [-3.1, 2.3, ESQUIVE], EST + 0.1, 0.25, 0.1, 'choc'),
+      point(COUPE + 0.1, [-3.1, 2.3, ESQUIVE], EST + 0.1, 0.25, 0.1),
     ]
   }
   const nez = ca - demi
   return [
     ...debut,
-    point(14.6, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.04, -0.06, 'arret'),
-    point(15.05, [-8.2, 7, 0], EST, -0.55, 0, 'arret'),
-    point(15.35, [-6.4, 7.6, 0], EST, -0.2, 0),
-    point(15.75, [nez - 1.1, ch + 0.1, cb], EST, 0.1, 0),
-    point(15.95, [nez - 0.12, ch, cb], EST, 0.02, 0),
-    point(16, [nez, ch, cb], EST, 0, 0, 'choc'),
-    point(16.14, [nez + 0.03, ch, cb], EST, -0.03, 0, 'choc'),
-    point(16.55, [-4.1, 1.5, 0], EST, 1.3, 0.3, 'choc'),
-    point(16.85, [-4, 1.35, 0], EST, 1.5, 0.35),
+    point(13.6, [haut[0], haut[1] + 0.3, haut[2]], EST, -0.04, -0.06, 'arret'),
+    // Armée pendant qu'elle vole encore, et jetée droit sur elle.
+    point(13.9, [-8.2, 7, 1], EST, -0.55, 0.2, 'arret'),
+    point(14.15, [-6, 7.6, 0.6], EST, -0.2, 0.1),
+    point(14.65, [-2, 7.2, 0], EST, 0.1, 0),
+    point(14.95, [nez - 0.15, ch, cb], EST, 0.02, 0),
+    point(15, [nez, ch, cb], EST, 0, 0, 'choc'),
+    point(15.14, [nez + 0.03, ch, cb], EST, -0.03, 0, 'choc'),
+    point(15.55, [-4.1, 1.5, ESQUIVE], EST, 1.3, 0.3, 'choc'),
+    point(15.85, [-4, 1.35, ESQUIVE], EST, 1.5, 0.35),
   ]
 }
 
-/** Où finit chaque moitié : de son côté, couchée. */
+/** Où finit chaque moitié : l'une de son côté, l'autre par-dessus la camionnette, qu'elle ne doit pas traverser. */
 function moitie(cote: -1 | 1): Point[] {
+  const depart = point(COUPE, [-3.1, 2.3, ESQUIVE], EST + 0.1, 0.25, 0.1, 'choc')
+  const b = ESQUIVE
+  if (cote > 0) {
+    const [loin, couche] = [b + 3.2, -1.57]
+    return [
+      depart,
+      point(COUPE + 0.3, [-4.4, 2.3, b + 1.5], EST + 0.15, 0.1, -0.7),
+      point(COUPE + 0.8, [-6.6, 0.8, b + 2.8], EST + 0.45, -0.2, -1.5, 'choc'),
+      point(COUPE + 1.6, [-7.8, 0.8, loin], EST + 0.8, -0.2, couche, 'arret'),
+      point(SAUTENT, [-7.8, 0.8, loin], EST + 0.8, -0.2, couche, 'arret'),
+    ]
+  }
   return [
-    point(COUPE, [-3.1, 2.3, 0], EST + 0.1, 0.25, 0.1, 'choc'),
-    point(COUPE + 0.3, [-4.2, 2.3, cote * 1.5], EST + cote * 0.15, 0.1, cote * -0.7),
-    point(COUPE + 0.8, [-6.6, 0.8, cote * 2.8], EST + cote * 0.45, -0.2, cote * -1.5, 'choc'),
-    point(COUPE + 1.6, [-7.8, 0.8, cote * 3.3], EST + cote * 0.8, -0.2, cote * -1.57, 'arret'),
-    point(SAUTENT, [-7.8, 0.8, cote * 3.3], EST + cote * 0.8, -0.2, cote * -1.57, 'arret'),
+    depart,
+    point(COUPE + 0.3, [-5.2, 3.9, b - 1.2], EST - 0.2, -0.2, 0.8),
+    point(COUPE + 0.6, [-7.8, 4, b - 2], EST - 0.5, -0.6, 1.6),
+    point(COUPE + 1.1, [-10.8, 0.8, b - 2.4], EST - 0.8, -0.2, 1.57, 'choc'),
+    point(COUPE + 1.7, [-12, 0.8, b - 2.6], EST - 1, -0.2, 1.57, 'arret'),
+    point(SAUTENT, [-12, 0.8, b - 2.6], EST - 1, -0.2, 1.57, 'arret'),
   ]
 }
 
@@ -242,12 +256,13 @@ export class VoituresDuFinal implements Supplement {
     }
   }
 
-  /** Un tentacule sorti de sous lui la prend à la cheville, la fait tournoyer, et lâche quand elle le fait sauter. */
+  /** Un tentacule sorti de sous lui la cueille à la cheville, la fait tournoyer, et la lance. */
   private saisir(t: number, lui: EffetsDeScene | null, os: (qui: Qui, nom: string) => THREE.Vector3): void {
-    const sorti = palier(11.95, 12.2, t) * (1 - palier(13.9, 14.15, t))
-    const serre = palier(12.15, 12.35, t) * (1 - palier(13.9, 13.98, t))
-    if (sorti > 0) CHEVILLE.copy(os('elle', 'piedG'))
-    lui?.signal('porte', { genre: '3', ou: CHEVILLE, vers: RACINE.set(ARENE.x - 4, ARENE.y, ARENE.z), force: sorti, nombre: serre })
+    const sorti = palier(11.95, 12.2, t) * (1 - palier(13, 13.3, t))
+    const serre = palier(12.14, 12.24, t) * (1 - palier(12.93, 13, t))
+    if (sorti > 0 && t < 12.97) CHEVILLE.copy(os('elle', 'piedG'))
+    placer(ARENE, CHEMINS.lui, t, RACINE)
+    lui?.signal('porte', { genre: '3', ou: CHEVILLE, vers: RACINE, force: sorti, nombre: serre })
   }
 }
 

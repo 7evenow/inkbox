@@ -45,33 +45,40 @@ const CLES: readonly Cle[] = [
   // Il saute, la voiture s'écrase derrière lui.
   { t: 8.05, oeil: ['lui', 2.8, 0.5, 2.6], vise: ['lui', -0.8, 1, -1.2], champ: 52 },
   { t: 8.75, oeil: ['lui', 5.4, 0.7, 0.6], vise: ['v2', 0, -0.6, 0], aussi: ['lui', 0.45], champ: 56 },
-  // Dans son dos quand l'explosion la lance.
-  { t: 9.35, oeil: ['elle', 3.2, 0.6, 1.2], vise: ['v2', 0, -0.4, 0], aussi: ['elle', 0.45], champ: 60 },
-  { t: 9.85, oeil: ['elle', 2.4, -0.5, 0.2], vise: ['elle', -2.4, 1, 0], champ: 68, roulis: 0.1 },
-  { t: 10.4, oeil: ['elle', 1.6, 0.4, 3], vise: ['v2', 1, 0, 0], aussi: ['elle', 0.45], champ: 64, roulis: 0.34 },
+  // Près d'elle quand ses deux paumes claquent : elle décolle.
+  { t: 9.15, oeil: ['elle', 3, 0.5, 1.8], vise: ['elle', -0.3, 0.9, 0], aussi: ['v2', 0.2], champ: 58 },
+  { t: 9.45, oeil: ['elle', 3.2, 0.3, 1.2], vise: ['v2', 0, -0.4, 0], aussi: ['elle', 0.45], champ: 60 },
+  // De dos quand elle pousse de côté : on voit chaque bras partir et l'explosion claquer.
+  { t: 9.85, oeil: ['elle', 3.6, 0.1, 0.5], vise: ['elle', -1.2, 0.3, 0], champ: 66, roulis: 0.08 },
+  { t: 10.35, oeil: ['elle', 3.4, 0.5, -0.6], vise: ['elle', -1.2, 0.2, 0], champ: 64, roulis: -0.12 },
+  { t: 10.7, oeil: ['elle', 1.4, 0.4, 3.4], vise: ['v2', 1, 0, 0], aussi: ['elle', 0.55], champ: 64, roulis: 0.26 },
   { t: 10.95, oeil: ['elle', 1.9, 0.4, 2], vise: ['v2', 0.9, -0.1, 0], aussi: ['elle', 0.35], champ: 58, roulis: 0.12 },
   // Derrière la voiture renvoyée, jusqu'à la lame.
   { t: 11.3, oeil: ['v2', 6, 1.5, 1.4], vise: ['lui', 0, 1.4, 0], champ: 60 },
-  { t: 11.65, oeil: ['lui', 5.8, 2.2, 1.6], vise: ['lui', 0, 1.4, 0], champ: 62, roulis: -0.12 },
-  // Prise à la cheville : la caméra fait presque le tour, toujours dans le même sens, lui en dessous.
-  { t: 12.2, oeil: ['elle', 1.8, 0.7, 3.2], vise: ['elle', 0, 0.4, 0], aussi: ['lui', 0.15], champ: 58 },
-  { t: 12.7, oeil: ['elle', -0.4, 1.8, 3.6], vise: ['elle', 0, 0.7, 0], aussi: ['lui', 0.18], champ: 64, roulis: 0.22 },
-  { t: 13.25, oeil: ['elle', -3, 0.9, 1.6], vise: ['elle', 0, 0.85, 0], aussi: ['lui', 0.1], champ: 64, roulis: 0.05 },
-  { t: 13.85, oeil: ['elle', -2.5, 1, -2.5], vise: ['elle', 0, 0.4, 0], champ: 60, roulis: -0.18 },
-  // Libre, elle file au ciel : on passe sous elle, et le tour se finit en la rattrapant.
-  { t: 14.35, oeil: ['elle', 0.3, -1.1, -1.4], vise: ['elle', 0, 0.8, 0], champ: 60, roulis: 0.16 },
-  { t: 14.95, oeil: ['elle', 2.6, 0.3, -0.8], vise: ['elle', -1.2, 0.2, 0], champ: 60, roulis: 0.05 },
-  { t: 15.4, oeil: ['elle', 2, 1.9, 0.9], vise: ['v3', 0.6, -0.4, 0], champ: 54, roulis: -0.15 },
-  { t: 16, oeil: ['elle', 1, 0.7, 2.3], vise: ['elle', -1.3, 0.9, 0], champ: 56, roulis: -0.24 },
+  { t: 11.7, oeil: ['lui', 6.4, 2.4, 3.6], vise: ['lui', 0, 1.6, -0.4], aussi: ['elle', 0.45], champ: 68, roulis: -0.12 },
+  // Elle fond sur lui, la cheville prise : on recule et on monte, hors de la ronde.
+  { t: 12.2, oeil: ['elle', 2.2, 1, 3.4], vise: ['elle', 0, 0.5, 0], aussi: ['lui', 0.2], champ: 60 },
+  { t: 12.55, oeil: ['lui', 6.4, 4.4, 6.6], vise: ['elle', 0, 0.4, 0], aussi: ['lui', 0.15], champ: 66, roulis: 0.2 },
+  // Lâchée : on part avec elle, derrière, à toute allure.
+  { t: 12.95, oeil: ['elle', -2.8, 0.2, 1.6], vise: ['elle', 1.4, 0.3, 0], champ: 68, roulis: 0.05 },
+  { t: 13.25, oeil: ['elle', -2.4, 0.3, 1.4], vise: ['elle', 0.8, 0.4, 0], champ: 80, roulis: -0.24 },
+  // De flanc pour le frein : l'explosion derrière elle, les jambes qui partent devant.
+  { t: 13.6, oeil: ['elle', -0.6, 0.3, 3.6], vise: ['elle', 0.5, 0.7, 0], champ: 58, roulis: -0.06 },
+  { t: 14, oeil: ['elle', 0.8, 0.6, 3], vise: ['elle', 0, 0.8, 0], champ: 52 },
+  // Par-dessus son épaule : la dernière lui arrive dessus.
+  { t: 14.45, oeil: ['elle', 1.8, 1.3, 2.4], vise: ['v3', 0, 0, 0], aussi: ['elle', 0.55], champ: 60, roulis: -0.1 },
+  { t: 15, oeil: ['elle', 1.2, 0.5, 2.8], vise: ['elle', -1.4, 0.9, 0], champ: 58, roulis: -0.22 },
   // Elle plonge avec la voiture jusqu'à lui.
-  { t: 16.3, oeil: ['elle', 2.6, 0.6, 3], vise: ['v3', 0, 0, 0], aussi: ['elle', 0.4], champ: 64, roulis: -0.18 },
-  { t: 16.7, oeil: ['lui', 5.6, 2.8, 3.8], vise: ['lui', 0, 1.2, 0], aussi: ['elle', 0.3], champ: 62, roulis: -0.1 },
-  { t: 17.3, oeil: ['elle', 3.2, 0.7, 2.6], vise: ['lui', 0.6, 1, 0], champ: 56 },
-  // Elle tourne autour de son épaule et le découvre.
-  { t: 18.5, oeil: ['elle', 2.6, 1.3, 1.1], vise: ['lui', 0, 0.8, 0], champ: 46 },
-  { t: 19.6, oeil: ['elle', 1.3, 1.45, 0.75], vise: ['lui', 0, 0.65, 0], champ: 40 },
-  { t: 20.3, oeil: ['elle', 0.3, 1.2, 1.4], vise: ['lui', 0, 0.65, 0], champ: 39 },
-  { t: 21.5, oeil: ['lui', 2.6, 0.75, 1.5], vise: ['lui', 0, 0.65, 0], champ: 38 },
+  { t: 15.3, oeil: ['elle', 2.6, 0.9, 2.8], vise: ['v3', 0, 0, 0], aussi: ['elle', 0.35], champ: 64, roulis: -0.18 },
+  { t: 15.75, oeil: ['lui', 6, 2.6, 3], vise: ['lui', 0, 1.2, 0], aussi: ['elle', 0.3], champ: 64, roulis: -0.1 },
+  { t: 16.1, oeil: ['elle', 3.6, 0.8, 2.6], vise: ['elle', 0, 0.7, 0], aussi: ['lui', 0.3], champ: 64, roulis: 0.1 },
+  { t: 16.5, oeil: ['elle', 3, 0.2, 2.2], vise: ['lui', 0, 1, 0], aussi: ['elle', 0.65], champ: 60 },
+  // Elle retombe ; on tourne autour de son épaule et on le découvre.
+  { t: 17.3, oeil: ['elle', 3.2, 0.9, 1.8], vise: ['lui', 0.6, 1, 0], champ: 52 },
+  { t: 18.1, oeil: ['elle', 2.6, 1.3, 1.1], vise: ['lui', 0, 0.8, 0], champ: 46 },
+  { t: 18.9, oeil: ['elle', 1.3, 1.45, 0.75], vise: ['lui', 0, 0.65, 0], champ: 40 },
+  { t: 19.5, oeil: ['elle', 0.3, 1.2, 1.4], vise: ['lui', 0, 0.65, 0], champ: 39 },
+  { t: 20.5, oeil: ['lui', 2.6, 0.75, 1.5], vise: ['lui', 0, 0.65, 0], champ: 38 },
 ]
 
 /** De combien elle tourne encore, par seconde d'attente, et jusqu'où, en radians. */
