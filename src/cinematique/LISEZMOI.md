@@ -41,7 +41,7 @@ Une cinématique où l'on appuie : même moteur que les autres. `PORTES` dit qua
 
 ## La deuxième : avant le combat, sur le toit du parking
 
-Le premier perso a trahi leur bande, le deuxième vient le chercher. Ils se parlent, puis se battent, comme avant un combat de boss : une minute, et un carton « Le traître ». N'importe lequel des deux persos la lance : monter sur le toit du parking (quatrième étage, sous l'enseigne), s'arrêter près du milieu, presser F (△ ou Y).
+Le premier perso a trahi leur bande, le deuxième vient le chercher. Ils se parlent, puis se battent, comme avant un combat de boss : une minute, et un carton « Le traître ». N'importe lequel des deux persos la lance : il suffit d'entrer dans la boîte au-dessus du toit du parking (ses bords, jusqu'à 15 m de haut), même en plein vol, sans rien presser (`Arrivee`, dans `duel/defi.ts`). Une fois le traître battu, elle ne part plus toute seule jusqu'au rechargement de la page. Pour la rejouer : s'arrêter près du milieu du toit et presser F (△ ou Y).
 
 | Fichier | Ce qu'il fait |
 | --- | --- |

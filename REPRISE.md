@@ -10,13 +10,14 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 - la cinématique de la balade (PR 22) ;
 - la cinématique du duel sur le toit du parking (PR 23) ;
 - le combat de boss, phases 1 et 2, avec les animations de coups reçus (PR 26, qui reprend la PR 24) ;
-- la cage d'escalier du parking jusqu'au sol, cassée pour de bon après la scène (avec la camionnette), et le boss qui se replie vers le milieu du toit (28 décembre au soir, à sa demande).
+- la cage d'escalier du parking jusqu'au sol, cassée pour de bon après la scène (avec la camionnette), et le boss qui se replie vers le milieu du toit (28 décembre au soir, à sa demande) ;
+- la mue, la phase 3 du boss et son final en cinématique à touches (PR 31, 29 décembre) ;
+- la scène du toit qui part toute seule dès qu'on entre dans la boîte au-dessus du parking, même en vol (PR 30, 29 décembre, à sa demande).
 
 **Rien d'autre n'est fusionné tant que Théo ne l'a pas demandé.** Pour un nouveau travail, partir de `main`.
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
-| `claude/project-thread-m0kfxy` | La phase 3 du boss au complet (encre en rond, voitures, doubles, pluie d'encre, final en cinématique à touches). Contient la mue (9uqecz) | Théo, 29 décembre, sur le final filmé d'une seule prise façon Spider-Man : « c'est vraiment mieux ». Ses trois défauts sont repris (le boss ne revient plus en glissant, elle ne se déplace en l'air que par ses explosions, elle est vraiment projetée puis reçoit la voiture) : essai envoyé, avis attendu. La suite : la fiche `inkbox-boss` |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
@@ -30,7 +31,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 ## La suite, dans l'ordre
 
 1. Recueillir les retours de Théo sur la phase 2 du boss, et corriger.
-2. La scène de transition vers la phase 3, la phase 3 et la fin : rien n'est commencé, à la fin de la phase 2 le boss se replie (plan dans `.claude/skills/inkbox-boss/SKILL.md`).
+2. La mue, la phase 3 et le final sont en ligne : recueillir ses retours (voir `.claude/skills/inkbox-boss/SKILL.md`).
 3. Refaire les animations du tir à distance (L2).
 4. Une fois le boss validé, compléter la fiche `inkbox-boss` avec ce qu'on aura appris : il veut des skills pour faire les suivants.
 
