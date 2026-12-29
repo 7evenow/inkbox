@@ -37,7 +37,8 @@ export const ENTREES: Readonly<Record<Qui, number>> = { lui: 0, elle: 0 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
   lui: [
-    { t: 0, anim: 'Claque', duree: 0.85, a: 0.7 },
+    // Sa claque porte à 0,4 s, puis il continue jusqu'au coup suivant : arrêtée à 0,7, il restait figé 0,35 s.
+    { t: 0, anim: 'Claque', duree: 0.85, cles: [[0, 0], [0.4, 0.47], [0.97, 0.745]] },
     ...encaisser(2.98, [
       { anim: 'Encaisse visage', t: 0.97 },
       { anim: 'Encaisse tour', t: 1.62 },
@@ -243,7 +244,10 @@ export const PLANS: readonly Plan[] = [
   { de: 31.6, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.3, 0] },
 ]
 
-/** Ce qu'on a retouché dans l'éditeur (`retouches.json`). */
+/**
+ * Ce qu'on a retouché dans l'éditeur (`retouches.json`).
+ * Il baisse la tête et le buste le temps qu'elle avance sur lui : sa jambe passait dedans.
+ */
 export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
 export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
 export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]

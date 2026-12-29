@@ -68,7 +68,10 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 12.75, anim: 'Sprint', boucle: true, fondu: 0.15, pieds: true },
     { t: 13.9, anim: 'Duel glisse', duree: 1.5, fondu: 0.1 },
     { t: 15.3, anim: 'Sprint', boucle: true, fondu: 0.2, pieds: true },
+    // Posé dans l'éditeur : deux coupes vers « Final releve » à la fin de sa course.
+    { t: 18.22, anim: 'Final releve', de: 0, duree: 0.8, fondu: 0.6, enchaine: true, pieds: true },
     { t: 18.8, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.45 },
+    { t: 18.93, anim: 'Final releve', de: 0, duree: 0.8, fondu: 0.68, enchaine: true, pieds: true },
   ],
 }
 
@@ -144,7 +147,11 @@ export const LAMPES: Partition['LAMPES'] = DU_FINAL
 /** La prise d'une seule traite est dans `camera.ts` : ce plan ne sert qu'à qui ne la demande pas. */
 export const PLANS: readonly Plan[] = [{ de: 0, champ: 45, oeil: [8, 1.6, 4], vise: [-2, 1.5, 0] }]
 
-/** Ce qu'on a retouché dans l'éditeur (`retouches.json`). */
+/**
+ * Ce qu'on a retouché dans l'éditeur (`retouches.json`).
+ * Son bras gauche, pendant qu'il rappelle l'encre et parle : posé dans l'éditeur. Au début de « Final releve », fait pour
+ * ses jambes à lui, elle s'enfonce de 20 cm dans la dalle : on la remonte d'autant, mesuré sur sa peau tous les 1/30 s.
+ */
 export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
 export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
 export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]

@@ -129,6 +129,6 @@ pourChaquePerso((Robot) => {
           expect(bloque, `robot ${numero} à ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(180)
         })
       }
-    }, 30_000)
+    }, 120_000) // 32 robots de 40 s : sur la machine de GitHub, 30 s ne suffisent pas toujours.
   })
 })

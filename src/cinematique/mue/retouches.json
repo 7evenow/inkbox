@@ -1,5 +1,7 @@
 {
-  "retouches": [],
+  "retouches": [
+    {"de": 0.42, "a": 1, "fondu": 0.18, "qui": "lui", "os": {"torse": [-16, 0, 0], "tete": [-24, 0, 0]}}
+  ],
   "lissages": [],
   "raccords": [],
   "lignes": {}
