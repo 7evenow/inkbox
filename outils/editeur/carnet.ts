@@ -27,7 +27,7 @@ const empreinte = (texte: string): string => {
   return (somme >>> 0).toString(36)
 }
 /** Les brouillons déjà passés dans le jeu : les reprendre poserait deux fois leurs retouches sur la scène. */
-const INTEGRES: readonly string[] = ['15umhau']
+const INTEGRES: readonly string[] = ['15umhau', 'uujm2j']
 
 interface Brouillon {
   film: string

@@ -6,6 +6,7 @@
  * `camera.ts`. Elle reprend là où le final le laisse : mêmes places, même dalle.
  */
 
+import type { Retouche } from '../film/format'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { ARENE, ESQUIVE, LAMPES as DU_FINAL } from '../final/partition'
 import { CAGE, TOIT } from '../../ville/grand-quartier/toit-du-parking'
@@ -66,7 +67,10 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 12.75, anim: 'Sprint', boucle: true, fondu: 0.15, pieds: true },
     { t: 13.9, anim: 'Duel glisse', duree: 1.5, fondu: 0.1 },
     { t: 15.3, anim: 'Sprint', boucle: true, fondu: 0.2, pieds: true },
+    // Posé dans l'éditeur : deux coupes vers « Final releve » à la fin de sa course.
+    { t: 18.22, anim: 'Final releve', de: 0, duree: 0.8, fondu: 0.6, enchaine: true, pieds: true },
     { t: 18.8, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.45 },
+    { t: 18.93, anim: 'Final releve', de: 0, duree: 0.8, fondu: 0.68, enchaine: true, pieds: true },
   ],
 }
 
@@ -141,3 +145,8 @@ export const LAMPES: Partition['LAMPES'] = DU_FINAL
 
 /** La prise d'une seule traite est dans `camera.ts` : ce plan ne sert qu'à qui ne la demande pas. */
 export const PLANS: readonly Plan[] = [{ de: 0, champ: 45, oeil: [8, 1.6, 4], vise: [-2, 1.5, 0] }]
+
+/** Posée dans l'éditeur : son bras gauche, pendant qu'il rappelle l'encre et parle. */
+export const RETOUCHES: readonly Retouche[] = [
+  { de: 6.2, a: 14.35, fondu: 0.35, qui: 'lui', os: { brasG: [52.9, -61.4, 2.3], avantbrasG: [-10.7, 2.9, -18.2], mainG: [0, 0, 0] } },
+]
