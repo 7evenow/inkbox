@@ -11,7 +11,7 @@ import { DecorDuDuel } from '../../src/cinematique/duel/decor'
 import { type Distribution, Duel, placer, type Supplement } from '../../src/cinematique/duel/duel'
 import * as DUEL from '../../src/cinematique/duel/partition'
 import type { Partition } from '../../src/cinematique/duel/partition'
-import type { Film, Qui } from '../../src/cinematique/film/format'
+import type { AncreDePrise, Film, Prise, Qui } from '../../src/cinematique/film/format'
 import type { Etat, Vue } from '../../src/cinematique/film/jouer'
 import * as FINAL from '../../src/cinematique/final/partition'
 import { VoituresDuFinal } from '../../src/cinematique/final/voitures'
@@ -22,6 +22,7 @@ import type { Scene } from '../../src/cinematique/scene'
 import type { Partie } from '../../src/partie'
 import { Bruits } from '../../src/son/bruits'
 import { COURT, type Element, NOMS, type Piste } from './pistes'
+import { prisesDuCode } from './prises'
 
 /** Ce que l'éditeur demande à une scène, quelle que soit la façon dont elle est écrite. */
 export interface Jouee extends Scene {
@@ -81,6 +82,7 @@ export function filmDe(fiche: FicheDeScene): Film {
     regards: [],
     retouches: JSON.parse(JSON.stringify(P.RETOUCHES ?? [])) as Film['retouches'],
     camera: [],
+    prises: P.PRISES?.length ? (JSON.parse(JSON.stringify(P.PRISES)) as Film['prises']) : prisesDuCode(P),
     lampes: [],
     fondus: [],
     ...(P.LISSAGES?.length ? { lissages: P.LISSAGES.map((l) => ({ ...l })) } : {}),
@@ -124,7 +126,7 @@ export function pistesDuToit(P: Partition, retouches: readonly Piste[]): Piste[]
       figee(`geste-${qui}`, `Gestes · ${NOMS[qui]}`, P.GESTES.filter((g) => g.qui === qui).map((g) => ({ de: g.a, a: g.a + g.duree, texte: COURT(g.nom) }) as unknown as Element), qui),
     ),
     ...retouches,
-    figee('camera', 'Caméra', P.PLANS.map((p, i) => ({ de: p.de, a: P.PLANS[i + 1]?.de ?? P.FIN, texte: `Plan ${Math.round(p.champ)}°` }) as unknown as Element)),
+    { id: 'prises', nom: 'Caméra', type: 'prise', liste: (f) => f.prises ?? [], tiroir: (f) => (f.prises ??= []), texte: (e) => `${Math.round((e as Prise).champ)}°` },
   ]
 }
 
@@ -140,6 +142,7 @@ export class SceneDuToit implements Jouee {
   vue: Vue | null = null
   readonly allure = 1
   private readonly P: Partition
+  private duCode: string | undefined
 
   constructor(
     private readonly fiche: FicheDeScene,
@@ -165,6 +168,19 @@ export class SceneDuToit implements Jouee {
     this.contenu = film
     this.duel!.retouches = film.retouches
     this.duel!.lissages = film.lissages ?? []
+    this.duel!.prises = this.retouchees() ?? null
+  }
+
+  /** Les caméras du film, si elles ne sont plus celles écrites dans la scène : sinon le lecteur filme comme avant. */
+  private retouchees(): Film['prises'] | null {
+    const { prises } = this.contenu
+    this.duCode ??= JSON.stringify(prisesDuCode(this.fiche.partition!))
+    return prises?.length && JSON.stringify(prises) !== this.duCode ? prises : null
+  }
+
+  /** Où est ce qu'une caméra suit, à cet instant. */
+  ancre(nom: AncreDePrise, t: number): THREE.Vector3 {
+    return this.duel!.ancre(nom, t)
   }
 
   /** Ce qui oblige à rejouer la scène depuis le début quand ça change. */
@@ -185,6 +201,7 @@ export class SceneDuToit implements Jouee {
     else decor.ruiner()
     duel.retouches = this.contenu.retouches
     duel.lissages = this.contenu.lissages ?? []
+    duel.prises = this.retouchees() ?? null
     this.lissages = this.passages()
     duel.dans = this.cadre
     duel.commencer()

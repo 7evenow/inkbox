@@ -120,7 +120,7 @@ export class Carnet {
     // Une scène du toit : seules ses retouches se changent ici. Quand la scène change, on garde celles du brouillon et on
     // lui ajoute les nouvelles, sans rien demander. Avant le 29 décembre, aucune de ces scènes n'en avait.
     const toit = this.id !== 'balade'
-    if (toit) film = { ...copie(this.original), retouches: reunir(brouillon!.base ? (JSON.parse(brouillon!.base) as Retouche[]) : [], film.retouches, this.original.retouches), ...(film.lissages ? { lissages: film.lissages } : {}), ...(film.raccords ? { raccords: film.raccords } : {}), ...(film.lignes ? { lignes: film.lignes } : {}) }
+    if (toit) film = { ...copie(this.original), retouches: reunir(brouillon!.base ? (JSON.parse(brouillon!.base) as Retouche[]) : [], film.retouches, this.original.retouches), ...(film.lissages ? { lissages: film.lissages } : {}), ...(film.raccords ? { raccords: film.raccords } : {}), ...(film.lignes ? { lignes: film.lignes } : {}), ...(film.prises ? { prises: film.prises } : {}) }
     this.film = film
     this.garde = garde
     this.perime = !toit && change
@@ -250,6 +250,7 @@ export class Carnet {
       if (neufs || partis) lignes.push(`${nom} : ${neufs} changés ou ajoutés, ${partis} d'avant disparus`)
     }
     for (const [cle, nom] of Object.entries(noms)) compter(nom, this.original[cle as 'gestes'], this.film[cle as 'gestes'])
+    compter('caméras', this.original.prises ?? [], this.film.prises ?? [])
     compter('animations coupées et raccordées', this.original.raccords ?? [], this.film.raccords ?? [])
     compter('lissages entre gestes', this.original.lissages ?? [], this.film.lissages ?? [])
     for (const qui of ['lui', 'elle'] as const) compter(`places de ${qui}`, this.original.acteurs[qui].places, this.film.acteurs[qui].places)

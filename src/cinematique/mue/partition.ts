@@ -6,7 +6,7 @@
  * Écrite comme le duel, et jouée par le même lecteur : voir `../duel/partition.ts`.
  */
 
-import type { Lissage, Raccord, Retouche } from '../film/format'
+import type { Lissage, Raccord, Retouche, Prise } from '../film/format'
 import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { encaisser, enchainer } from '../duel/enchainement'
@@ -252,3 +252,4 @@ export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
 export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
 export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
 export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>
+export const PRISES = (DONNEES as { prises?: unknown }).prises as readonly Prise[] | undefined

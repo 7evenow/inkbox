@@ -8,6 +8,7 @@ import type { Cinematique } from '../src/cinematique/cinematique'
 import type { Contexte } from '../outils/editeur/contexte'
 import { PISTES } from '../outils/editeur/pistes'
 import { filmDe, SCENES } from '../outils/editeur/scenes'
+import { donnees } from '../outils/editeur/enregistrer'
 import * as THREE from 'three'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
@@ -535,6 +536,56 @@ describe('l’éditeur', () => {
       expect(document.querySelector('#panneau h2')!.textContent, piste.id).toBeTruthy()
     }
   }, 120_000)
+
+  it.each(['duel', 'mue', 'final', 'fuite'])('les caméras de « %s » : celles de la scène, qu’on choisit, replace et rend', async (id) => {
+    localStorage.removeItem(`inkbox-editeur-${id}`)
+    await editeur.charger(id)
+    jouer(0.2)
+    const fiche = SCENES.find((x) => x.id === id)!
+    const cameras = () => film().prises!
+    const oeil = () => editeur.partie.camera.oeil.position.clone()
+    const ecrit = () => donnees(fiche, film()) as { prises?: unknown }
+    expect(cameras().length).toBeGreaterThan(5)
+    expect(document.querySelectorAll('.ligne.prise .bloc').length).toBe(cameras().length)
+    expect(ecrit().prises).toBeUndefined()
+    const ligne = () => editeur.contexte.pistes.find((p) => p.type === 'prise')!
+    const rang = 3
+    editeur.contexte.choisir({ piste: ligne(), element: ligne().liste(film())[rang]! })
+    jouer(0.2)
+    expect(document.querySelector('#panneau h2')!.textContent).toBe(`Caméra ${rang + 1}`)
+    const avant = oeil()
+    // Poser sans rien avoir bougé ne doit presque rien changer à l'image.
+    editeur.libre(true)
+    jouer(0.2)
+    const bouton = () => [...document.querySelectorAll<HTMLButtonElement>('#panneau button')].find((b) => b.textContent === 'Replacer ici')!
+    expect(bouton().disabled).toBe(false)
+    const touche = (type: 'keydown' | 'keyup') => dispatchEvent(new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }))
+    touche('keydown')
+    jouer(0.5)
+    touche('keyup')
+    bouton().click()
+    editeur.libre(false)
+    jouer(0.2)
+    expect(oeil().y - avant.y).toBeGreaterThan(1)
+    expect(ecrit().prises).toBeDefined()
+    editeur.contexte.carnet.annuler()
+    jouer(0.2)
+    expect(oeil().distanceTo(avant)).toBeLessThan(0.1)
+    expect(ecrit().prises).toBeUndefined()
+    // « + Caméra ici » en ajoute une à l'instant montré, et elle s'efface.
+    const combien = cameras().length
+    editeur.contexte.choisir(null)
+    editeur.contexte.aller(cameras()[rang]!.t + 0.4)
+    jouer(0.2)
+    clic('#camera')
+    jouer(0.2)
+    expect(cameras().length).toBe(combien + 1)
+    expect(editeur.contexte.choix?.piste.type).toBe('prise')
+    ;[...document.querySelectorAll<HTMLButtonElement>('#panneau button')].find((b) => b.textContent === 'Effacer')!.click()
+    jouer(0.2)
+    expect(cameras().length).toBe(combien)
+    localStorage.removeItem(`inkbox-editeur-${id}`)
+  }, 90_000)
 
   it('revient à la balade, avec tout ce qui s’y change', async () => {
     await editeur.charger('balade')

@@ -6,7 +6,7 @@
  * `camera.ts`. Elle reprend là où le final le laisse : mêmes places, même dalle.
  */
 
-import type { Lissage, Raccord, Retouche } from '../film/format'
+import type { Lissage, Raccord, Retouche, Prise } from '../film/format'
 import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { ARENE, ESQUIVE, LAMPES as DU_FINAL } from '../final/partition'
@@ -156,3 +156,4 @@ export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
 export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
 export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
 export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>
+export const PRISES = (DONNEES as { prises?: unknown }).prises as readonly Prise[] | undefined

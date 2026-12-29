@@ -2,7 +2,7 @@
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
 import { posesDe } from '../../src/cinematique/film/jouer'
-import type { Retouche } from '../../src/cinematique/film/format'
+import type { Retouche, Prise } from '../../src/cinematique/film/format'
 import { quandPose } from './pose'
 import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser, ecrit, changerDeLigne, lignesDe } from './pistes'
 
@@ -85,6 +85,7 @@ export class Timeline {
 
     this.lignes.replaceChildren(
       ...this.c.pistes.map((piste) => {
+        if (piste.type === 'prise') return this.cameras(piste)
         const plus = creer('button', { type: 'button', class: 'plus', title: piste.type === 'plan' ? 'Couper ici : un nouveau plan à l’instant montré' : 'Ajouter à l’instant montré', 'aria-label': `Ajouter : ${piste.nom}` }, '+')
         plus.addEventListener('click', () => this.ajouter(piste))
         // Deux blocs qui se chevauchent vont sur deux étages : aucun ne cache l'autre.
@@ -115,6 +116,37 @@ export class Timeline {
       }),
     )
     this.suivre()
+  }
+
+  /**
+   * La ligne des caméras : un repère par caméra, à son instant, et un trait là où l'on glisse jusqu'à la suivante. La dernière
+   * d'un plan s'écrit à gauche de la coupe, pour ne pas cacher la première du suivant.
+   */
+  private cameras(piste: Piste): HTMLElement {
+    const { film, choix } = this.c
+    const liste = piste.liste(film) as Prise[]
+    const reperes = liste.flatMap((prise, i) => {
+      const suivante = liste[i + 1]
+      const fin = suivante?.coupe === true && suivante.t - prise.t < 0.05
+      const bloc = creer('div', { class: `bloc prise${prise.coupe ? ' coupe' : ''}${fin ? ' fin' : ''}${choix?.element === prise ? ' choisi' : ''}`, style: `left:${prise.t * this.echelle}px`, title: `Caméra ${i + 1} · ${secondes(prise.t)}${prise.coupe ? ' · coupe' : ''}` }, creer('span', {}, String(i + 1)))
+      bloc.addEventListener('pointerdown', (e) => this.tirer(e, piste, prise))
+      if (!suivante || suivante.coupe) return [bloc]
+      return [creer('div', { class: 'glisse', style: `left:${prise.t * this.echelle}px;width:${(suivante.t - prise.t) * this.echelle}px` }), bloc]
+    })
+    const voie = creer('div', { class: 'voie' }, ...reperes)
+    voie.addEventListener('pointerdown', (e) => {
+      if (e.target !== voie) return
+      this.c.choisir(null)
+      this.defiler(e)
+    })
+    voie.addEventListener('dblclick', (e) => {
+      if (e.target !== voie) return
+      this.c.aller(this.instant(e as PointerEvent))
+      this.c.poserCamera()
+    })
+    const plus = creer('button', { type: 'button', class: 'plus', title: 'Poser une caméra à l’instant montré', 'aria-label': 'Ajouter : Caméra' }, '+')
+    plus.addEventListener('click', () => this.c.poserCamera())
+    return creer('div', { class: 'ligne prise' }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
   }
 
   /** Sur la dernière ligne de poses retouchées d'un perso : en ouvrir une autre, ou la refermer tant qu'elle est vide. */

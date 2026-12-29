@@ -1,6 +1,7 @@
 /** Ce que les parties de l'éditeur partagent : le film, l'instant montré, ce qui est choisi. */
 import type { Perso } from '../../src/affichage/perso'
-import type { Film, Qui } from '../../src/cinematique/film/format'
+import type * as THREE from 'three'
+import type { AncreDePrise, Film, Qui } from '../../src/cinematique/film/format'
 import type { Etat } from '../../src/cinematique/film/jouer'
 import type { Carnet } from './carnet'
 import type { Element, Piste } from './pistes'
@@ -39,6 +40,12 @@ export interface Contexte {
   /** Qui d'autre se sert de ce geste, écrit ; rien s'il n'est qu'à un. */
   partage(qui: Qui, nom: string): string | undefined
   dire(mot: string): void
+  /** Une scène du toit : où est ce qu'une caméra suit à cet instant. */
+  ancre(nom: AncreDePrise, t: number): THREE.Vector3
+  /** Pose une caméra à l'instant montré, faite de ce qu'on voit. */
+  poserCamera(): void
+  /** Quitte la vue libre pour regarder à travers la caméra du film. */
+  regarderParLaCamera(): void
 }
 
 export const secondes = (t: number): string => {

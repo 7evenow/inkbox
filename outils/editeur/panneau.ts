@@ -1,5 +1,6 @@
 /** Le panneau de droite : tout ce qu'on peut changer à ce qui est choisi. */
-import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
+import { NOMS_DES_ANCRES, replacer, suivreAvec, viser } from './prises'
+import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Prise, AncreDePrise, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
 import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe, CORPS, DEPLACEMENT } from '../../src/cinematique/film/jouer'
 import { creer } from '../../src/interface/elements'
 import { nomClair, preteurDe } from '../../src/cinematique/emprunts'
@@ -141,9 +142,10 @@ export class Panneau {
     this.boite.replaceChildren()
     if (!choix) return this.scene(film)
     const { piste, element } = choix
-    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir', fige: 'Écrit dans la scène', jeu: 'Animation' }
+    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', prise: 'Caméra', lampe: 'Lumière', fondu: 'Noir', fige: 'Écrit dans la scène', jeu: 'Animation' }
     const [de, a] = [debutDe(element), finDe(piste, film, element)]
-    this.boite.append(creer('h2', {}, `${titres[piste.type]}${piste.qui ? ` · ${NOMS[piste.qui]}` : ''}`), creer('p', { class: 'quand' }, `${secondes(de)} → ${secondes(a)}`))
+    const numero = piste.type === 'prise' ? ` ${piste.liste(film).indexOf(element) + 1}` : ''
+    this.boite.append(creer('h2', {}, `${titres[piste.type]}${numero}${piste.qui ? ` · ${NOMS[piste.qui]}` : ''}`), creer('p', { class: 'quand' }, numero ? secondes(de) : `${secondes(de)} → ${secondes(a)}`))
     if (!fixe(piste, film, element)) this.boite.append(this.nombre('Début (s)', de, 0.1, (v, f) => deplacer(piste, f, element, v)))
     if (etirable(piste)) this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
 
@@ -153,6 +155,7 @@ export class Panneau {
     else if (piste.type === 'regard') this.regard(element as RegardDuFilm)
     else if (piste.type === 'retouche') this.retouche(element as Retouche)
     else if (piste.type === 'plan') this.plan(element as Plan)
+    else if (piste.type === 'prise') this.prise(element as Prise, piste.liste(film).indexOf(element))
     else if (piste.type === 'lampe') this.lampe(element as Lampe)
     else if (piste.type === 'fondu') this.fondu(element as Fondu)
     else if (piste.type === 'jeu') this.jeu(element as unknown as BlocJeu)
@@ -557,6 +560,44 @@ export class Panneau {
       creer('div', { class: 'actions' }, ajouter),
       ...(poses.length > 1 ? [creer('p', { class: 'mot' }, 'Il passe d’une pose à l’autre en douceur. Changer quelque chose entre deux crée une pose à cet instant.')] : []),
     ]
+  }
+
+  /** Une caméra posée sur la timeline d'une scène du toit. */
+  private prise(p: Prise, rang: number): void {
+    const { c } = this
+    const ancre = c.ancre
+    const libre = c.vueLibre()
+    const actions = creer('div', { class: 'actions' })
+    const replace = this.bouton('Replacer ici', () => {
+      const vue = c.vueLibre()
+      if (vue) this.refaire(() => replacer(p, vue, ancre))
+    }, 'fort')
+    replace.disabled = !libre
+    replace.title = libre ? 'La caméra se met là d’où tu regardes' : 'Passe d’abord en vue libre et place-toi'
+    actions.append(replace)
+    if (libre) actions.append(this.bouton('Voir à travers', () => c.regarderParLaCamera()))
+    const ancres = (la: AncreDePrise) => (['monde', 'elle', 'lui', 'deux', ...(['v1', 'v2', 'v3', 'encre'].includes(la) ? [la] : [])] as AncreDePrise[]).map((n) => [n, NOMS_DES_ANCRES[n]] as const)
+    this.boite.append(
+      actions,
+      creer('p', { class: 'mot' }, libre ? 'Place-toi avec ZQSD et la souris, puis « Replacer ici ».' : 'Tu regardes à travers la caméra. Pour changer le cadre : « Vue libre », place-toi, « Replacer ici ».'),
+      this.curseur('Angle de vue', p.champ, [15, 90, 1], (v) => (p.champ = v), '°'),
+      this.curseur('Penchée', Math.round(((p.roulis ?? 0) * 180) / Math.PI), [-30, 30, 1], (v) => {
+        if (v) p.roulis = Math.round(((v * Math.PI) / 180) * 1000) / 1000
+        else delete p.roulis
+      }, '°'),
+      this.liste('Elle vise', p.vise[0], ancres(p.vise[0]), (v) => viser(p, v as AncreDePrise, ancre), true),
+      this.liste('Se déplace avec', p.oeil[0], ancres(p.oeil[0]).map(([v, texte]) => [v, v === 'monde' ? 'Rien, elle reste là' : texte] as const), (v) => suivreAvec(p, v as AncreDePrise, ancre), true),
+    )
+    if (rang > 0) {
+      this.boite.append(
+        this.liste('Pour arriver ici', p.coupe ? 'coupe' : (p.allure ?? ''), [['coupe', 'Coupe nette'], ['', 'Glisse, souple'], ['douce', 'Glisse, départ et arrivée doux'], ['droite', 'Glisse, régulier'], ['fouettee', 'Glisse, d’un coup de fouet']], (v) => {
+          if (v === 'coupe') p.coupe = true
+          else delete p.coupe
+          if (v === 'coupe' || v === '') delete p.allure
+          else p.allure = v as Prise['allure']
+        }, true),
+      )
+    }
   }
 
   /** La clé de ce canal à cet endroit du plan, faite de la vue libre. */

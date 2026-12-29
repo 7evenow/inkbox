@@ -7,7 +7,7 @@
  */
 
 import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
-import type { Lissage, Raccord, Retouche } from '../film/format'
+import type { Lissage, Raccord, Retouche, Prise } from '../film/format'
 import { encaisser, enchainer } from './enchainement'
 import DONNEES from './retouches.json'
 
@@ -287,7 +287,7 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES' | 'RACCORDS' | 'LIGNES'> & {
+export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES' | 'RACCORDS' | 'LIGNES' | 'PRISES'> & {
   /** Les moments où il faut appuyer pour que la scène continue. */
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
@@ -298,6 +298,7 @@ export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAG
   readonly LISSAGES?: readonly Lissage[]
   readonly RACCORDS?: readonly Raccord[]
   readonly LIGNES?: Partial<Record<Qui, number>>
+  readonly PRISES?: readonly Prise[]
 }
 
 /**
@@ -467,6 +468,7 @@ export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
 export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
 /** Combien de lignes de poses l'éditeur montre pour chacun. */
 export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>
+export const PRISES = (DONNEES as { prises?: unknown }).prises as readonly Prise[] | undefined
 
 /** La casse : ce qui vole, et la tôle qui plie. */
 export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers: Place; force: number }[] = [
@@ -510,7 +512,7 @@ export const LAMPES: readonly { en: Place; portee: number; couleur: readonly [nu
 
 /** Où ils sont en ce moment, pour les plans qui les suivent : dans le repère du toit. */
 export type Ou = Readonly<Record<Qui, Place>>
-type Vise = Place | ((ou: Ou) => Place)
+export type Vise = Place | ((ou: Ou) => Place)
 
 /** Un plan, jusqu'au suivant. La caméra va de `oeil` à `puis` en douceur, et regarde `vise`. `champ` : sa focale, en degrés. */
 export interface Plan {

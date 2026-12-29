@@ -4,26 +4,12 @@
  * Pendant qu'on attend un appui, tout se fige mais elle continue de tourner autour ; à l'appui, elle revient d'un fouetté.
  */
 
-import * as THREE from 'three'
-import type { Cadre } from '../duel/duel'
-import { ARENE } from './partition'
+import type { AncreDePrise, Prise } from '../film/format'
 
-export type Ancre = 'elle' | 'lui' | 'v1' | 'v2' | 'v3' | 'encre'
-/** Un point à partir d'une ancre : vers l'est, en hauteur, vers le sud, en mètres. */
-type Point = readonly [Ancre, a: number, h: number, b: number]
+export type Ancre = AncreDePrise
+export type Cle = Prise
 
-export interface Cle {
-  t: number
-  oeil: Point
-  vise: Point
-  /** La visée tirée vers quelqu'un d'autre, de cette part : pour garder les deux à l'image. */
-  aussi?: readonly [Ancre, part: number]
-  champ: number
-  /** L'horizon qui penche, en radians. */
-  roulis?: number
-}
-
-const CLES: readonly Cle[] = [
+export const CLES: readonly Cle[] = [
   // Bas, derrière son épaule : lui, en face.
   { t: 0, oeil: ['elle', 2.3, 1.25, 1.1], vise: ['lui', 0, 1.1, 0], champ: 44 },
   { t: 0.8, oeil: ['elle', 1.5, 0.9, 0.8], vise: ['lui', 0, 0.7, 0], champ: 46 },
@@ -80,66 +66,3 @@ const CLES: readonly Cle[] = [
   { t: 19.5, oeil: ['elle', 0.3, 1.2, 1.4], vise: ['lui', 0, 0.65, 0], champ: 39 },
   { t: 20.5, oeil: ['lui', 2.6, 0.75, 1.5], vise: ['lui', 0, 0.65, 0], champ: 38 },
 ]
-
-/** De combien elle tourne encore, par seconde d'attente, et jusqu'où, en radians. */
-const [TOURNE, AU_PLUS] = [0.42, 0.9]
-
-export class Camera {
-  private elan = 0
-  private readonly cadre: Cadre = { oeil: new THREE.Vector3(), vise: new THREE.Vector3(), champ: 50, roulis: 0 }
-  private readonly points = Array.from({ length: 4 }, () => [new THREE.Vector3(), new THREE.Vector3()] as const)
-  private readonly autre = new THREE.Vector3()
-
-  /** Les clés de la prise, et la dalle sous laquelle l'objectif ne descend pas. Sans rien, celles du final. */
-  constructor(
-    private readonly cles: readonly Cle[] = CLES,
-    private readonly dalle: number = ARENE.y,
-  ) {}
-
-  revenir(): void {
-    this.elan = 0
-  }
-
-  /** `ancre` : où est chacun à un instant. */
-  cadrer(t: number, dt: number, attend: boolean, ancre: (nom: Ancre, t: number, sortie: THREE.Vector3) => THREE.Vector3): Cadre {
-    let i = 0
-    while (i < this.cles.length - 2 && t >= this.cles[i + 1]!.t) i++
-    const voisines = [Math.max(0, i - 1), i, i + 1, Math.min(this.cles.length - 1, i + 2)].map((n) => this.cles[n]!)
-    // Les quatre clés d'alentour, chacune là où son ancre est en ce moment.
-    voisines.forEach((cle, n) => {
-      for (const [rang, [nom, a, h, b]] of [cle.oeil, cle.vise].entries()) {
-        const sortie = this.points[n]![rang]!
-        ancre(nom, t, sortie)
-        sortie.x += a
-        sortie.y += h
-        sortie.z += b
-      }
-      if (cle.aussi) {
-        ancre(cle.aussi[0], t, this.autre)
-        this.autre.y += 0.9
-        this.points[n]![1].lerp(this.autre, cle.aussi[1])
-      }
-    })
-    const [avant, de, a, apres] = voisines as [Cle, Cle, Cle, Cle]
-    const duree = a.t - de.t
-    const u = Math.min(1, Math.max(0, (t - de.t) / duree))
-    const [u2, u3] = [u * u, u * u * u]
-    const poids = [2 * u3 - 3 * u2 + 1, (u3 - 2 * u2 + u) * duree, 3 * u2 - 2 * u3, (u3 - u2) * duree] as const
-    const courbe = (v0: number, v1: number, v2: number, v3: number): number => {
-      const [m, n] = [a.t > avant.t ? (v2 - v0) / (a.t - avant.t) : 0, apres.t > de.t ? (v3 - v1) / (apres.t - de.t) : 0]
-      return poids[0] * v1 + poids[1] * (i === 0 ? 0 : m) + poids[2] * v2 + poids[3] * (i + 2 >= this.cles.length ? 0 : n)
-    }
-    for (const [rang, sortie] of [this.cadre.oeil, this.cadre.vise].entries()) {
-      for (const axe of ['x', 'y', 'z'] as const) sortie[axe] = courbe(this.points[0]![rang]![axe], this.points[1]![rang]![axe], this.points[2]![rang]![axe], this.points[3]![rang]![axe])
-    }
-    this.cadre.champ = courbe(avant.champ, de.champ, a.champ, apres.champ)
-    this.cadre.roulis = courbe(avant.roulis ?? 0, de.roulis ?? 0, a.roulis ?? 0, apres.roulis ?? 0)
-
-    this.elan = attend ? Math.min(AU_PLUS, this.elan + dt * TOURNE) : this.elan * Math.exp(-dt * 7)
-    if (this.elan > 1e-3) this.cadre.oeil.sub(this.cadre.vise).applyAxisAngle(HAUT, this.elan).add(this.cadre.vise)
-    this.cadre.oeil.y = Math.max(this.dalle + 0.18, this.cadre.oeil.y)
-    return this.cadre
-  }
-}
-
-const HAUT = new THREE.Vector3(0, 1, 0)

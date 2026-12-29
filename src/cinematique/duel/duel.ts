@@ -9,7 +9,8 @@ import type { Terrain } from '../../simulation/terrain'
 import type { Bruits } from '../../son/bruits'
 import type { Son } from '../../son/son'
 import { Acteur, type Role } from '../acteur'
-import type { Lissage, Retouche } from '../film/format'
+import type { AncreDePrise, Lissage, Prise, Retouche } from '../film/format'
+import { Camera } from '../film/prises'
 import { retouchesA } from '../film/jouer'
 import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
@@ -33,6 +34,8 @@ export interface Supplement {
   avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition, os: (qui: Qui, nom: string) => THREE.Vector3): void
   /** Sa propre caméra, à la place des plans de la partition. `attend` : la scène est figée sur un appui. */
   filmer?(t: number, dt: number, attend: boolean, partition: Partition): Cadre | null
+  /** Où est ce qu'une prise peut suivre chez elle. Null : la scène s'en charge. */
+  ancre?(nom: AncreDePrise, t: number, sortie: THREE.Vector3): THREE.Vector3 | null
 }
 
 /** D'où l'on regarde, ce qu'on regarde, l'ouverture, et de combien l'horizon penche. */
@@ -88,6 +91,9 @@ export class Duel implements Scene {
   retouches: readonly Retouche[]
   /** Et ses lissages : le temps de passage d'un geste au suivant, là où il l'a changé. */
   lissages: readonly Lissage[]
+  /** Les caméras retouchées : à la place de celles de la scène. Null : celles de la scène. */
+  prises: readonly Prise[] | null
+  private camera!: Camera
   /** Où vont les bandes et les sous-titres ; par défaut, la page. */
   dans: HTMLElement | undefined
 
@@ -109,6 +115,8 @@ export class Duel implements Scene {
     this.P = RACCORDS.length ? { ...partition, JEUX: { lui: coupe('lui'), elle: coupe('elle') } } : partition
     this.retouches = partition.RETOUCHES ?? []
     this.lissages = partition.LISSAGES ?? []
+    this.prises = partition.PRISES?.length ? partition.PRISES : null
+    this.camera = new Camera([], partition.ARENE.y)
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
@@ -395,7 +403,25 @@ export class Duel implements Scene {
     }
   }
 
+  /** Où est ce qu'une prise suit, à cet instant de la scène. */
+  ancre(nom: AncreDePrise, t: number, sortie = new THREE.Vector3()): THREE.Vector3 {
+    const propre = this.supplement?.ancre?.(nom, t, sortie)
+    if (propre) return propre
+    const { ARENE, CHEMINS } = this.P
+    if (nom === 'lui' || nom === 'elle') {
+      placer(ARENE, CHEMINS[nom], t, sortie)
+      return sortie
+    }
+    if (nom === 'deux') return sortie.copy(this.ancre('lui', t)).add(this.ancre('elle', t)).multiplyScalar(0.5)
+    return sortie.set(ARENE.x, ARENE.y, ARENE.z)
+  }
+
   private filmer(t: number, dt: number, oeil: THREE.PerspectiveCamera): void {
+    // Manquée, la suite a ses propres plans.
+    if (this.prises && !this.rate) {
+      this.camera.cles = this.prises
+      return this.cadrer(t, dt, this.camera.cadrer(t, this.reel, this.attente > 0, (nom, quand, sortie) => this.ancre(nom, quand, sortie)), oeil)
+    }
     const cadre = this.supplement?.filmer?.(t, this.reel, this.attente > 0, this.P)
     if (cadre) return this.cadrer(t, dt, cadre, oeil)
     const rang = dernier(this.P.PLANS, (p) => p.de <= t)

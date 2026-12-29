@@ -586,3 +586,39 @@ h3 {
   flex: 1;
   text-align: left;
 }
+
+/* Les caméras : des repères ronds à leur instant, reliés là où l'image glisse de l'une à l'autre. */
+.ligne.prise .bloc {
+  width: 20px;
+  text-align: center;
+  background: #1f6577;
+  border: 1px solid #7fd4e8;
+}
+
+.ligne.prise .bloc span {
+  padding: 0;
+}
+
+.ligne.prise .bloc.coupe {
+  border-left: 4px solid var(--texte);
+}
+
+.ligne.prise .bloc.fin {
+  transform: translateX(-100%);
+}
+
+.ligne.prise .bloc.choisi {
+  background: var(--jaune);
+  border-color: var(--jaune);
+  color: #17141f;
+  z-index: 1;
+}
+
+.glisse {
+  position: absolute;
+  top: calc(var(--haut) / 2 - 2px);
+  height: 3px;
+  background: #7fd4e8;
+  opacity: 0.6;
+  pointer-events: none;
+}

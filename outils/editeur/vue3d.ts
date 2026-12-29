@@ -5,16 +5,19 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
-import { type Place, type Plan, type Point, type Qui, QUI, type RegardDuFilm, type Retouche, type Lampe, type Sol } from '../../src/cinematique/film/format'
+import { type Place, type Plan, type Point, type Qui, QUI, type RegardDuFilm, type Retouche, type Lampe, type Sol, type Prise as CameraPosee } from '../../src/cinematique/film/format'
 import { ancre, CORPS, finDuPlan, marcheDe, partDe, placeDeLaCle, poseA, posesDe, rangDuPlan, suivre } from '../../src/cinematique/film/jouer'
 import type { Contexte } from './contexte'
 import { OS } from './panneau'
 import type { Jouee } from './scenes'
 import { angles, BOUTS, corpsIci, PLIS, poseEcrite, Prise, PriseDuCorps, repereDe } from './pose'
+import { placeDuPoint } from './prises'
 import type { Vol } from './vol'
 import { arrondi, PISTES, ranger, type Type } from './pistes'
 
-const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a, pli: 0x4aa8ff, corps: 0xffd23f }
+const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a, pli: 0x4aa8ff, corps: 0xffd23f, camera: 0x7fd4e8 }
+/** Les caméras montrées dans la scène : celles à moins de tant de secondes de l'instant. */
+const AUTOUR = 3
 /** À combien de pixels on attrape un point. */
 const PRISE = 16
 
@@ -455,7 +458,21 @@ export class Vue3D {
       return poignees
     }
 
+    // En vue libre, les caméras posées autour de cet instant : un point chacune, à cliquer.
     const retouche = this.retoucheChoisie()
+    const cameras = this.active && !retouche ? c.pistes.find((p) => p.type === 'prise') : undefined
+    for (const element of cameras?.liste(film) ?? []) {
+      const prise = element as CameraPosee
+      if (element !== choix?.element && Math.abs(prise.t - c.t) > AUTOUR) continue
+      poignees.push({
+        id: `camera-${prise.t}`,
+        couleur: element === choix?.element ? COULEURS.choisi : COULEURS.camera,
+        taille: element === choix?.element ? 1.4 : 1,
+        lire: () => v(placeDuPoint(prise, 'oeil', c.ancre)),
+        clic: () => c.choisir({ piste: cameras!, element }),
+      })
+    }
+
     if (retouche) {
       const { corps } = this.scenario().acteurs[retouche.qui].figurant
       poignees.push({
@@ -591,6 +608,12 @@ export class Vue3D {
     this.traits.clear()
     const { c } = this
     const { film, choix } = c
+    // Une caméra choisie : le trait de ce qu'elle regarde.
+    if (this.active && choix?.piste.type === 'prise') {
+      const prise = choix.element as CameraPosee
+      const bout = (canal: 'oeil' | 'vise') => new THREE.Vector3(...placeDuPoint(prise, canal, c.ancre))
+      this.ligne([bout('oeil'), bout('vise')], COULEURS.camera, 0.8)
+    }
     // De près, les traits de la caméra passeraient sur les visages.
     if (this.retoucheChoisie() || this.visee || this.suivi || !c.modifiable) return
     const ou = c.ou(c.t)

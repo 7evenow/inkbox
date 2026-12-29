@@ -1,4 +1,5 @@
 /** L'éditeur de cinématiques : la vraie ville, la vraie scène, et de quoi la changer. */
+import * as THREE from 'three'
 import './editeur.css'
 import CORRECTIONS_DES_SCENES from '../../src/cinematique/corrections.json'
 import { MANNEQUIN } from '../../src/affichage/mannequin'
@@ -10,7 +11,7 @@ import { DecorDuDuel } from '../../src/cinematique/duel/decor'
 import { lireLesGestesDuDuel } from '../../src/cinematique/duel/defi'
 import { RENDEZ } from '../../src/cinematique/balade'
 import { Cinematique } from '../../src/cinematique/cinematique'
-import type { Film, Qui, Retouche } from '../../src/cinematique/film/format'
+import type { Film, Qui, Retouche, Prise } from '../../src/cinematique/film/format'
 import { placer } from '../../src/cinematique/film/jouer'
 import { avecEmprunts, preteurDe } from '../../src/cinematique/emprunts'
 import type { Demande } from '../../src/commandes/commandes'
@@ -35,6 +36,7 @@ import { debutDe, deplier, effacer, finDe, fixe, PISTES, type Piste } from './pi
 import { filmDe, type FicheDeScene, type Jouee, pistesDuToit, SCENES, SceneDuToit } from './scenes'
 import { Timeline } from './timeline'
 import { Vol } from './vol'
+import { poser } from './prises'
 import { Vue3D } from './vue3d'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => trouver<T>(`#${id}`)
@@ -150,6 +152,13 @@ async function ouvrir(): Promise<void> {
         const a = finDe(neuf.piste, carnet.film, neuf.element)
         if (t < de + 0.05 || t > a - 0.05) contexte.aller((de + a) / 2)
       }
+      // Une caméra choisie se montre à son instant ; la dernière d'un plan, juste avant la coupe.
+      if (neuf?.piste.type === 'prise') {
+        const liste = neuf.piste.liste(carnet.film) as Prise[]
+        const prise = neuf.element as Prise
+        const suivante = liste[liste.indexOf(prise) + 1]
+        contexte.aller(suivante?.coupe && suivante.t - prise.t < 0.05 ? prise.t - 0.02 : prise.t)
+      }
       voiler()
       vue.autour()
       panneau.dessiner()
@@ -174,11 +183,24 @@ async function ouvrir(): Promise<void> {
     // Celui d'un perso n'est qu'à lui ; les autres, selon le fichier d'où ils viennent.
     partage: (qui, nom) => (preteurDe(nom) || aSoi(qui, nom) ? undefined : commun(quiSenSert(nom, base.animations.has(nom) ? 'base' : communs.animations.has(nom) ? 'mannequin' : 'scene'))),
     vueLibre: () => vue.cadrage(),
+    ancre: (nom, instant) => (scene instanceof SceneDuToit ? scene.ancre(nom, instant) : new THREE.Vector3()),
+    poserCamera,
+    regarderParLaCamera: () => libre(false),
     dire(texte) {
       $('mot').textContent = texte
       clearTimeout(mot)
       mot = window.setTimeout(() => ($('mot').textContent = ''), 6000)
     },
+  }
+
+  function poserCamera(): void {
+    const piste = contexte.pistes.find((p) => p.type === 'prise')
+    const vu = vue.cadrage() ?? scene.vue
+    if (!piste || !vu) return contexte.dire('Ici, les caméras se règlent par plan, sur la ligne « Caméra ».')
+    lire(false)
+    let neuve!: Prise
+    carnet.modifier('carnet', (f) => void (neuve = poser((f.prises ??= []), t, vu, contexte.ancre)))
+    contexte.choisir({ piste, element: neuve })
   }
 
   const timeline = new Timeline($('timeline'), contexte)
@@ -247,6 +269,7 @@ async function ouvrir(): Promise<void> {
     partie.projeter(scene)
     contexte.os = null
     $('regard').hidden = neuve.partition !== undefined
+    $('camera').hidden = neuve.partition === undefined
     $<HTMLSelectElement>('choix').value = id
     voiler()
     t = debut()
@@ -290,6 +313,8 @@ async function ouvrir(): Promise<void> {
     allumer($('libre'), oui)
     voiler()
     aCaler = true
+    // « Replacer ici » ne se propose qu'en vue libre.
+    if (choix?.piste.type === 'prise') panneau.dessiner()
   }
   const bascule = (id: string, faire: (oui: boolean) => void) =>
     $(id).addEventListener('click', () => {
@@ -303,6 +328,7 @@ async function ouvrir(): Promise<void> {
   $('recule').addEventListener('click', () => pas(-1))
   $('avance').addEventListener('click', () => pas(1))
   $('libre').addEventListener('click', () => libre(!vue.vueLibre))
+  $('camera').addEventListener('click', poserCamera)
   /** De près sur celui qu'on retouche. Un second appui revient d'où l'on était ; avec Maj, on passe à l'autre. */
   let venuDuFilm = false
   function grosPlan(autre: boolean): void {
@@ -413,6 +439,7 @@ async function ouvrir(): Promise<void> {
     else if (e.code === 'ArrowRight') pas(1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'Home') contexte.aller(0)
     else if (e.key.toLowerCase() === 'c' && !e.ctrlKey) libre(!vue.vueLibre)
+    else if (e.key.toLowerCase() === 'p' && !e.ctrlKey && fiche.partition) poserCamera()
     else if (e.code === 'Delete' && choix && !fixe(choix.piste, carnet.film, choix.element)) {
       const { piste, element } = choix
       carnet.modifier('carnet', (film) => effacer(piste, film, element))

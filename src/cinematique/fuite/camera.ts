@@ -8,7 +8,8 @@ import * as THREE from 'three'
 import type { Cadre, Supplement } from '../duel/duel'
 import { placer } from '../duel/duel'
 import type { Partition } from '../duel/partition'
-import { type Ancre, Camera, type Cle } from '../final/camera'
+import { Camera } from '../film/prises'
+import type { Ancre, Cle } from '../final/camera'
 import { ARENE, CHEMINS, DISPARU, ENROULE, LUI, TROU } from './partition'
 
 /** Ce que la tête de l'encre parcourt en s'arrachant de lui, avant de filer droit, en mètres. */
@@ -67,7 +68,11 @@ export class PriseDeLaFuite implements Supplement {
   avancer(): void {}
 
   filmer(t: number, dt: number, attend: boolean, _partition: Partition): Cadre {
-    return this.camera.cadrer(t, dt, attend, ancre)
+    return this.camera.cadrer(t, dt, attend, (nom, quand, sortie) => this.ancre(nom, quand, sortie) ?? sortie)
+  }
+
+  ancre(nom: Ancre, t: number, sortie: THREE.Vector3): THREE.Vector3 | null {
+    return nom === 'lui' || nom === 'elle' || nom === 'encre' ? ancre(nom, t, sortie) : null
   }
 }
 

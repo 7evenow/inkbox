@@ -1,14 +1,15 @@
 /** Les lignes de la timeline : ce que chacune contient dans le film, et comment on le déplace, l'étire, l'ajoute ou l'efface. */
+import { retirer } from './prises'
 import { nomClair } from '../../src/cinematique/emprunts'
-import type { Cle, Film, Fondu, GesteDuFilm, Lampe, Place, Plan, Qui, RegardDuFilm, Replique, Retouche } from '../../src/cinematique/film/format'
+import type { Cle, Film, Fondu, GesteDuFilm, Lampe, Place, Plan, Prise, Qui, RegardDuFilm, Replique, Retouche } from '../../src/cinematique/film/format'
 import { etatDe, placeDeLaCle, rangDuPlan, finDuPlan, placer, suivre } from '../../src/cinematique/film/jouer'
 
 /**
  * `fige` : ce qu'une scène écrite en partition fait jouer, et qu'on lit sans le changer. `jeu` : ses animations, dont on
  * ne change que le passage de l'une à l'autre.
  */
-export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'lampe' | 'fondu' | 'fige' | 'jeu'
-export type Element = Replique | GesteDuFilm | Place | RegardDuFilm | Retouche | Plan | Lampe | Fondu
+export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'prise' | 'lampe' | 'fondu' | 'fige' | 'jeu'
+export type Element = Replique | GesteDuFilm | Place | RegardDuFilm | Retouche | Plan | Prise | Lampe | Fondu
 
 /** Un bloc d'animation d'une scène du toit. `defaut` : son lissage dans la scène. */
 export interface BlocJeu {
@@ -44,11 +45,11 @@ export const COURT = (texte: string): string => nomClair(texte).replace(/^Cine |
 export const NOMS: Readonly<Record<Qui, string>> = { lui: 'Lui', elle: 'Elle' }
 export const POSTURES = { attend: 'Attend', debout: 'Debout', marche: 'Marche', assis: 'Assis' } as const
 
-export const debutDe = (e: Element): number => ('duree' in e && 'qui' in e ? (e as Replique).a : (e as Place).de)
+export const debutDe = (e: Element): number => ('duree' in e && 'qui' in e ? (e as Replique).a : 'oeil' in e && 't' in e ? (e as Prise).t : (e as Place).de)
 
 export function finDe(piste: Piste, film: Film, element: Element): number {
   if (piste.type === 'replique' || piste.type === 'geste') return (element as Replique).a + (element as Replique).duree
-  if (piste.type === 'place' || piste.type === 'plan') {
+  if (piste.type === 'place' || piste.type === 'plan' || piste.type === 'prise') {
     const liste = piste.liste(film)
     const suivant = liste[liste.indexOf(element) + 1]
     return suivant ? debutDe(suivant) : film.duree
@@ -57,10 +58,10 @@ export function finDe(piste: Piste, film: Film, element: Element): number {
 }
 
 /** Le premier d'une suite de places ou de plans reste au début : sans lui, il n'y aurait rien à l'image. */
-export const fixe = (piste: Piste, film: Film, element: Element): boolean => ecrit(piste) || ((piste.type === 'place' || piste.type === 'plan') && piste.liste(film)[0] === element)
+export const fixe = (piste: Piste, film: Film, element: Element): boolean => ecrit(piste) || ((piste.type === 'place' || piste.type === 'plan' || piste.type === 'prise') && piste.liste(film)[0] === element)
 
 /** `true` : une durée qu'on peut étirer. Une place ou un plan durent jusqu'au suivant. */
-export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan' && !ecrit(piste)
+export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan' && piste.type !== 'prise' && !ecrit(piste)
 
 export function deplacer(piste: Piste, film: Film, element: Element, debut: number): void {
   if (fixe(piste, film, element)) return
@@ -71,7 +72,8 @@ export function deplacer(piste: Piste, film: Film, element: Element, debut: numb
     const duree = e.a - e.de
     e.de = t
     e.a = arrondi(t + duree)
-  } else (element as Place).de = Math.max(0.01, t)
+  } else if (piste.type === 'prise') (element as Prise).t = Math.max(0.01, t)
+  else (element as Place).de = Math.max(0.01, t)
   ranger(piste, film)
 }
 
@@ -95,7 +97,8 @@ export function effacer(piste: Piste, film: Film, element: Element): boolean {
   const tiroir = piste.tiroir(film)
   const rang = tiroir.indexOf(element)
   if (rang < 0) return false
-  tiroir.splice(rang, 1)
+  if (piste.type === 'prise') retirer(tiroir as Prise[], element as Prise)
+  else tiroir.splice(rang, 1)
   return true
 }
 

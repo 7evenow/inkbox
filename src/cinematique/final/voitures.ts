@@ -13,7 +13,9 @@ import { GAREES } from '../../ville/grand-quartier/toit-du-parking'
 import type { DecorDuDuel, Moitie } from '../duel/decor'
 import { type Cadre, placer, type Supplement } from '../duel/duel'
 import type { Partition, Place, Qui } from '../duel/partition'
-import { Camera } from './camera'
+import type { AncreDePrise } from '../film/format'
+import { Camera } from '../film/prises'
+import { CLES } from './camera'
 import { ARENE, CHEMINS, CONTACTS, COUPS, DECALE, ESQUIVE, PORTES } from './partition'
 
 const EST = Math.PI / 2
@@ -164,7 +166,7 @@ export class VoituresDuFinal implements Supplement {
   private jetees: ReadonlySet<number> = new Set()
   private readonly valeurs = [0, 0, 0, 0, 0, 0]
   private readonly images: Image[] = []
-  private readonly camera = new Camera()
+  private readonly camera = new Camera(CLES, ARENE.y)
   /** Jusqu'où chaque traînée d'encre est allée. */
   private readonly trainees = [0, 0, 0]
 
@@ -184,20 +186,24 @@ export class VoituresDuFinal implements Supplement {
   filmer(t: number, dt: number, attend: boolean, partition: Partition): Cadre | null {
     // Manquée, la suite a ses propres plans.
     if (partition.MANQUE !== undefined || this.routes.length === 0) return null
-    return this.camera.cadrer(t, dt, attend, (nom, quand, sortie) => {
-      if (nom === 'elle' || nom === 'lui') {
-        // Sa place moyenne sur un instant : la caméra la suit sans ses à-coups.
-        sortie.set(0, 0, 0)
-        for (let k = -2; k <= 2; k++) {
-          placer(ARENE, CHEMINS[nom], quand + k * 0.07, ICI)
-          sortie.addScaledVector(ICI, 0.2)
-        }
-        return sortie
+    return this.camera.cadrer(t, dt, attend, (nom, quand, sortie) => this.ancre(nom, quand, sortie) ?? sortie)
+  }
+
+  /** Où est ce qu'une prise suit, à cet instant. Null : la scène s'en charge. */
+  ancre(nom: AncreDePrise, quand: number, sortie: THREE.Vector3): THREE.Vector3 | null {
+    if (nom === 'elle' || nom === 'lui') {
+      // Sa place moyenne sur un instant : la caméra la suit sans ses à-coups.
+      sortie.set(0, 0, 0)
+      for (let k = -2; k <= 2; k++) {
+        placer(ARENE, CHEMINS[nom], quand + k * 0.07, ICI)
+        sortie.addScaledVector(ICI, 0.2)
       }
-      const i = Number(nom.slice(1)) - 1
-      lire(this.routes[i]!, quand, this.valeurs)
-      return sortie.set(ARENE.x + this.valeurs[0]!, ARENE.y + this.valeurs[1]!, ARENE.z + this.valeurs[2]!)
-    })
+      return sortie
+    }
+    const route = this.routes[['v1', 'v2', 'v3'].indexOf(nom)]
+    if (!route) return null
+    lire(route, quand, this.valeurs)
+    return sortie.set(ARENE.x + this.valeurs[0]!, ARENE.y + this.valeurs[1]!, ARENE.z + this.valeurs[2]!)
   }
 
   avancer(t: number, effets: Readonly<Record<Qui, EffetsDeScene | null>>, partition: Partition, os: (qui: Qui, nom: string) => THREE.Vector3): void {

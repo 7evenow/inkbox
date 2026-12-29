@@ -152,6 +152,28 @@ export interface Raccord {
   tenue?: boolean
 }
 
+/** De quoi part un point d'une prise : le décor, l'un des deux, leur milieu, ou ce qu'une scène du toit fait voler. */
+export type AncreDePrise = 'monde' | 'lui' | 'elle' | 'deux' | 'v1' | 'v2' | 'v3' | 'encre'
+/** Un point à partir d'une ancre : vers l'est, en hauteur, vers le sud, en mètres. */
+export type PointDePrise = readonly [AncreDePrise, a: number, h: number, b: number]
+/** Comment la caméra arrive à une prise. Sans rien : elle glisse souplement de l'une à l'autre. */
+export type Allure = 'douce' | 'droite' | 'fouettee'
+
+/** Une caméra posée à un instant d'une scène du toit : d'où l'on regarde, et quoi. Jouée par `prises.ts`. */
+export interface Prise {
+  t: number
+  oeil: PointDePrise
+  vise: PointDePrise
+  /** La visée tirée vers quelqu'un d'autre, de cette part : pour garder les deux à l'image. */
+  aussi?: readonly [AncreDePrise, part: number]
+  champ: number
+  /** L'horizon qui penche, en radians. */
+  roulis?: number
+  /** Un nouveau plan commence ici : on coupe au lieu de glisser. */
+  coupe?: boolean
+  allure?: Allure
+}
+
 export interface Film {
   titre: string
   duree: number
@@ -167,6 +189,8 @@ export interface Film {
   /** Combien de lignes de poses retouchées l'éditeur montre pour chacun, s'il y en a plus d'une. */
   lignes?: Partial<Record<Qui, number>>
   camera: Plan[]
+  /** Les caméras d'une scène du toit (`retouches.json`). Absentes : celles écrites dans la scène. */
+  prises?: Prise[]
   lampes: Lampe[]
   fondus: Fondu[]
 }
