@@ -74,7 +74,7 @@ Règles de construction qui en sortent, pour tout boss :
 
 ## Essayer sans refaire la cinématique
 
-Pour une version d'essai seulement, sans le committer : dans `principal.ts`, départ sur le toit (`x: -148.5, y: 13.65, z: -79, cap: -90`), et une touche (2, et les deux sticks enfoncés à la manette) qui fait `boss.pv = pvMax * seuils[0]` pour aller à la phase 2. Sur AZERTY, prévoir aussi la touche ² et vérifier que la touche répond : « 2 » seul n'a pas marché chez lui. En test : F, puis Tab pour passer la scène.
+Pour une version d'essai seulement, sans le committer : dans `principal.ts`, départ sur le toit (`x: -148.5, y: 13.65, z: -79, cap: -90`), et une touche (2, et les deux sticks enfoncés à la manette) qui fait `boss.pv = pvMax * seuils[0]` pour aller à la phase 2. Sur AZERTY, prévoir aussi la touche ² et vérifier que la touche répond : « 2 » seul n'a pas marché chez lui. En test : la scène part en entrant sur le toit, puis Tab pour la passer.
 
 ## Le plan du Traître
 
