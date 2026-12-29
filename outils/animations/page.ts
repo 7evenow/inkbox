@@ -189,6 +189,8 @@ function rafraichir(): void {
   el('nom-os').textContent = os ? NOMS_DES_OS[os]! : 'Aucun point choisi'
   el('aide-os').hidden = !!os
   el('choix-os').hidden = !os
+  // Une main ou un pied a ses flèches et ses anneaux ensemble : rien à choisir.
+  for (const b of el('choix-os').querySelectorAll<HTMLButtonElement>('[data-mode]')) b.hidden = !!os && /^(main|pied)/.test(os)
   for (const b of el('choix-os').querySelectorAll<HTMLButtonElement>('[data-mode]')) presser(b, b.dataset.mode === vue.mode)
   bouton('rendre-os').disabled = !os || !(osTouches(c).has(os) || (os === 'bassin' && [c.toute, ...(c.points ?? [])].some((p) => p?.place)))
   el('du-point').hidden = partout()
@@ -381,7 +383,7 @@ addEventListener('keydown', (e) => {
   else if (touche === 'o') {
     original = true
     presser(bouton('original'), true)
-  } else if (touche === 'r' && vue.choisi) {
+  } else if (touche === 'r' && vue.choisi && !/^(main|pied)/.test(vue.choisi)) {
     vue.mode = vue.mode === 'deplacer' ? 'tourner' : 'deplacer'
     rafraichir()
   } else if (touche === 'p') bouton('ajouter').click()

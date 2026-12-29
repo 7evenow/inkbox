@@ -129,6 +129,9 @@ export class Vue {
   private readonly traits = new THREE.Group()
   private readonly orbite: OrbitControls
   private readonly anneaux: TransformControls
+  /** Pour une main ou un pied : les anneaux qui le tournent, en plus des flèches qui le déplacent. */
+  private readonly pivot: TransformControls
+  private readonly prisePivot = new THREE.Object3D()
   private readonly prise = new THREE.Object3D()
   private acteur: Acteur | null = null
   private instant: Instant | null = null
@@ -158,10 +161,25 @@ export class Vue {
     this.regarder('trois-quarts')
     this.anneaux = new TransformControls(this.camera, calque)
     this.anneaux.setSize(0.8)
-    this.scene.add(this.traits, this.points, this.prise, this.anneaux.getHelper())
+    this.pivot = new TransformControls(this.camera, calque)
+    this.pivot.setMode('rotate')
+    this.pivot.setSpace('local')
+    this.pivot.setSize(0.65)
+    this.pivot.showE = this.pivot.showXYZE = false
+    this.scene.add(this.traits, this.points, this.prise, this.anneaux.getHelper(), this.prisePivot, this.pivot.getHelper())
     this.anneaux.addEventListener('dragging-changed', (e) => this.saisirLesAnneaux(e.value as boolean))
     this.anneaux.addEventListener('objectChange', () => this.tirerLesAnneaux())
-    calque.addEventListener('pointerdown', (e) => this.saisir(e), { capture: true })
+    this.pivot.addEventListener('dragging-changed', (e) => this.saisirLePivot(e.value as boolean))
+    this.pivot.addEventListener('objectChange', () => this.tournerLeBout())
+    // Un seul des deux répond. Sur le point lui-même, on le déplace, même si un anneau vu de profil passe devant ;
+    // ailleurs, là où un anneau et une flèche se croisent, l'anneau.
+    calque.addEventListener('pointerdown', (e) => {
+      const auCentre = !!this.choisi && this.sous(e) === this.choisi
+      this.pivot.enabled = !auCentre
+      this.anneaux.enabled = auCentre || this.pivot.axis === null
+      this.saisir(e)
+    }, { capture: true })
+    addEventListener('pointerup', () => (this.pivot.enabled = this.anneaux.enabled = true))
   }
 
   regarder(angle: string): void {
@@ -309,7 +327,21 @@ export class Vue {
       this.traits.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(chaine), new THREE.LineBasicMaterial({ color: COULEURS.fantome, depthTest: false, transparent: true, opacity: 0.7 })))
     }
 
-    if (!this.choisi || !instant.reperes || !corps.a(this.choisi)) return void this.anneaux.detach()
+    if (!this.choisi || !instant.reperes || !corps.a(this.choisi)) return void (this.anneaux.detach(), this.pivot.detach())
+    // Une main ou un pied : les flèches et les anneaux ensemble.
+    const bout = !!BOUTS[this.choisi]
+    if (bout) {
+      if (!this.pivot.dragging) {
+        corps.os(this.choisi).getWorldPosition(this.prisePivot.position)
+        corps.os(this.choisi).getWorldQuaternion(this.prisePivot.quaternion)
+      }
+      this.pivot.attach(this.prisePivot)
+      if (this.mode !== 'deplacer') this.mode = 'deplacer'
+      this.anneaux.setSize(1.15)
+    } else {
+      this.pivot.detach()
+      this.anneaux.setSize(0.8)
+    }
     const tire = this.mode === 'deplacer' && (BOUTS[this.choisi] || PLIS[this.choisi] || this.choisi === 'bassin')
     this.anneaux.setMode(tire ? 'translate' : 'rotate')
     this.anneaux.setSpace(tire ? 'world' : 'local')
@@ -351,7 +383,7 @@ export class Vue {
   private saisir(depart: PointerEvent): void {
     if (depart.button !== 0 || !this.instant?.reperes) return
     // Une flèche ou un anneau sous la souris passe avant le point qui se trouve derrière.
-    if (this.anneaux.axis !== null) return
+    if ((this.pivot.enabled && this.pivot.axis !== null) || (this.anneaux.enabled && this.anneaux.axis !== null)) return
     const os = this.sous(depart)
     if (!os) return
     depart.stopImmediatePropagation()
@@ -472,6 +504,20 @@ export class Vue {
       this.retours.prendre()
       this.poser(this.instant!, 0)
     }
+  }
+
+  /** On attrape un anneau d'une main ou d'un pied : le membre ne bouge pas, lui seul tourne. */
+  private saisirLePivot(oui: boolean): void {
+    this.orbite.enabled = !oui
+    if (!oui) return this.retours.lacher()
+    this.retours.prendre()
+    this.poser(this.instant!, 0)
+  }
+
+  private tournerLeBout(): void {
+    if (!this.pivot.dragging || !this.choisi) return
+    orienterOs(this.acteur!.figurant.corps.os(this.choisi), this.prisePivot.quaternion)
+    this.ecrire(this.choisi)
   }
 
   private tirerLesAnneaux(): void {
