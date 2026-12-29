@@ -454,6 +454,14 @@ export class CombatDeBoss {
     else jeu.vie.perdre(Math.max(0, jeu.vie.points - VIE_APRES_L_ECHEC))
   }
 
+  /** Une scène vient de le montrer s'enfuir : le combat est gagné, il n'y a plus rien à attendre. */
+  sEstEnfui(jeu: Jeu): void {
+    if (this.final) this.conclureLeFinal(jeu, true)
+    if (this.depuisLaFin === null) this.finirLaPhase(jeu)
+    this.depuisLaFin = DEPART
+    this.boss.hors = true
+  }
+
   private finirLaPhase(jeu: Jeu): void {
     const { boss } = this
     this.encre?.lacher()

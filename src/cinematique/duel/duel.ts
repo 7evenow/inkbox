@@ -122,10 +122,18 @@ export class Duel implements Scene {
     if (this.decor) yield* this.decor.monter()
   }
 
-  /** La partie la lance : ce qui n'est pas encore monté l'est tout de suite. */
-  commencer(): void {
+  /**
+   * La partie la lance : ce qui n'est pas encore monté l'est tout de suite. `suite` : la scène qui vient de finir, et qu'elle
+   * continue sans noir ; elle en garde les bandes.
+   */
+  commencer(suite?: Duel): void {
     while (!this.monter());
-    this.habillage = new Habillage()
+    if (suite) {
+      this.habillage = suite.habillage
+      suite.habillage = null
+      this.temps = 0
+    }
+    this.habillage ??= new Habillage()
     this.decor?.reparer()
   }
 

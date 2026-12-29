@@ -17,7 +17,7 @@ export class Annonce {
   }
 
   reagir(evenement: Evenement): void {
-    if (evenement.nom === 'boss phase') return evenement.derniere ? this.dire('Il se replie', 'La suite arrive bientôt') : evenement.phase === 1 ? this.dire('Phase 2', 'Il sort ses tentacules') : this.dire('Phase 3', 'Plus aucune retenue')
+    if (evenement.nom === 'boss phase') return evenement.derniere ? this.dire('Il s’est enfui', 'Il reviendra') : evenement.phase === 1 ? this.dire('Phase 2', 'Il sort ses tentacules') : this.dire('Phase 3', 'Plus aucune retenue')
     if (evenement.nom !== 'libéré') return
     const { combien, total } = evenement
     this.dire('Coin de rue libéré', combien === total ? 'Ils ne tiennent plus rien ici' : `${combien} sur ${total}`)

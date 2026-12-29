@@ -218,6 +218,10 @@ describe('en jeu', () => {
     combat.phase = combat.definition.phases.length - 1
     combat.final = { rangs: [] }
     combat.conclureLeFinal(jeu, true)
+    // Sa fuite se joue ; on la passe.
+    page.jouer(1)
+    expect(partie.scene).not.toBeNull()
+    presser('Tab')
     page.jouer(5)
     expect(jeu.boss).toBeNull()
     expect(partie.scene).toBeNull()

@@ -8,11 +8,11 @@ import * as THREE from 'three'
 import type { Cadre } from '../duel/duel'
 import { ARENE } from './partition'
 
-export type Ancre = 'elle' | 'lui' | 'v1' | 'v2' | 'v3'
+export type Ancre = 'elle' | 'lui' | 'v1' | 'v2' | 'v3' | 'encre'
 /** Un point à partir d'une ancre : vers l'est, en hauteur, vers le sud, en mètres. */
 type Point = readonly [Ancre, a: number, h: number, b: number]
 
-interface Cle {
+export interface Cle {
   t: number
   oeil: Point
   vise: Point
@@ -90,6 +90,12 @@ export class Camera {
   private readonly points = Array.from({ length: 4 }, () => [new THREE.Vector3(), new THREE.Vector3()] as const)
   private readonly autre = new THREE.Vector3()
 
+  /** Les clés de la prise, et la dalle sous laquelle l'objectif ne descend pas. Sans rien, celles du final. */
+  constructor(
+    private readonly cles: readonly Cle[] = CLES,
+    private readonly dalle: number = ARENE.y,
+  ) {}
+
   revenir(): void {
     this.elan = 0
   }
@@ -97,8 +103,8 @@ export class Camera {
   /** `ancre` : où est chacun à un instant. */
   cadrer(t: number, dt: number, attend: boolean, ancre: (nom: Ancre, t: number, sortie: THREE.Vector3) => THREE.Vector3): Cadre {
     let i = 0
-    while (i < CLES.length - 2 && t >= CLES[i + 1]!.t) i++
-    const voisines = [Math.max(0, i - 1), i, i + 1, Math.min(CLES.length - 1, i + 2)].map((n) => CLES[n]!)
+    while (i < this.cles.length - 2 && t >= this.cles[i + 1]!.t) i++
+    const voisines = [Math.max(0, i - 1), i, i + 1, Math.min(this.cles.length - 1, i + 2)].map((n) => this.cles[n]!)
     // Les quatre clés d'alentour, chacune là où son ancre est en ce moment.
     voisines.forEach((cle, n) => {
       for (const [rang, [nom, a, h, b]] of [cle.oeil, cle.vise].entries()) {
@@ -121,7 +127,7 @@ export class Camera {
     const poids = [2 * u3 - 3 * u2 + 1, (u3 - 2 * u2 + u) * duree, 3 * u2 - 2 * u3, (u3 - u2) * duree] as const
     const courbe = (v0: number, v1: number, v2: number, v3: number): number => {
       const [m, n] = [a.t > avant.t ? (v2 - v0) / (a.t - avant.t) : 0, apres.t > de.t ? (v3 - v1) / (apres.t - de.t) : 0]
-      return poids[0] * v1 + poids[1] * (i === 0 ? 0 : m) + poids[2] * v2 + poids[3] * (i + 2 >= CLES.length ? 0 : n)
+      return poids[0] * v1 + poids[1] * (i === 0 ? 0 : m) + poids[2] * v2 + poids[3] * (i + 2 >= this.cles.length ? 0 : n)
     }
     for (const [rang, sortie] of [this.cadre.oeil, this.cadre.vise].entries()) {
       for (const axe of ['x', 'y', 'z'] as const) sortie[axe] = courbe(this.points[0]![rang]![axe], this.points[1]![rang]![axe], this.points[2]![rang]![axe], this.points[3]![rang]![axe])
@@ -131,7 +137,7 @@ export class Camera {
 
     this.elan = attend ? Math.min(AU_PLUS, this.elan + dt * TOURNE) : this.elan * Math.exp(-dt * 7)
     if (this.elan > 1e-3) this.cadre.oeil.sub(this.cadre.vise).applyAxisAngle(HAUT, this.elan).add(this.cadre.vise)
-    this.cadre.oeil.y = Math.max(ARENE.y + 0.18, this.cadre.oeil.y)
+    this.cadre.oeil.y = Math.max(this.dalle + 0.18, this.cadre.oeil.y)
     return this.cadre
   }
 }
