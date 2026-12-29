@@ -4,7 +4,7 @@ import { type Contexte, secondes } from './contexte'
 import { posesDe } from '../../src/cinematique/film/jouer'
 import type { Retouche } from '../../src/cinematique/film/format'
 import { quandPose } from './pose'
-import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, PISTES, pousser } from './pistes'
+import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser } from './pistes'
 
 /** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
 const AIMANT = 7
@@ -84,7 +84,7 @@ export class Timeline {
     this.regle.replaceChildren(...marques)
 
     this.lignes.replaceChildren(
-      ...PISTES.map((piste) => {
+      ...this.c.pistes.map((piste) => {
         const plus = creer('button', { type: 'button', class: 'plus', title: piste.type === 'plan' ? 'Couper ici : un nouveau plan à l’instant montré' : 'Ajouter à l’instant montré', 'aria-label': `Ajouter : ${piste.nom}` }, '+')
         plus.addEventListener('click', () => this.ajouter(piste))
         // Deux blocs qui se chevauchent vont sur deux étages : aucun ne cache l'autre.
@@ -104,11 +104,11 @@ export class Timeline {
           this.defiler(e)
         })
         voie.addEventListener('dblclick', (e) => {
-          if (e.target !== voie) return
+          if (e.target !== voie || piste.type === 'fige') return
           this.c.aller(this.instant(e as PointerEvent))
           this.ajouter(piste)
         })
-        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), ...(piste.type === 'fige' ? [] : [plus])), voie)
         ligne.style.setProperty('--etages', String(Math.max(1, etages.length)))
         return ligne
       }),
@@ -175,7 +175,7 @@ export class Timeline {
   private reperes(sauf: Element): number[] {
     const { film, t } = this.c
     const reperes = [0, film.duree, t, ...film.decors]
-    for (const piste of PISTES) for (const element of piste.liste(film)) if (element !== sauf) reperes.push(debutDe(element), finDe(piste, film, element))
+    for (const piste of this.c.pistes) for (const element of piste.liste(film)) if (element !== sauf) reperes.push(debutDe(element), finDe(piste, film, element))
     return reperes
   }
 
@@ -197,6 +197,8 @@ export class Timeline {
     const depart = JSON.stringify(this.c.film)
     let tire = false
     this.c.choisir({ piste, element })
+    // Ce qui est écrit dans une partition ne se tire pas : on va le voir.
+    if (piste.type === 'fige') return this.c.aller(de + Math.min(0.5, (a - de) / 2))
     const bouger = (e: PointerEvent) => {
       const dt = (e.clientX - x) / this.echelle
       if (!tire && Math.abs(e.clientX - x) < 3) return

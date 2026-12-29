@@ -20,15 +20,12 @@ interface PageClaude {
 const claude = (window as unknown as { claude?: PageClaude }).claude
 const obtenir = async <T>(nom: string): Promise<T | null> => ((await claude?.use(nom).catch(() => null)) as T | null) ?? null
 
-const TIROIR = 'inkbox-editeur-balade'
-const FICHE = 'films/balade'
 /** D'où part un brouillon : de quoi savoir si le jeu a changé depuis. */
 const empreinte = (texte: string): string => {
   let somme = 2166136261
   for (let i = 0; i < texte.length; i++) somme = Math.imul(somme ^ texte.charCodeAt(i), 16777619)
   return (somme >>> 0).toString(36)
 }
-const ORIGINE = empreinte(JSON.stringify(BALADE))
 /** Les brouillons déjà passés dans le jeu : les reprendre poserait deux fois leurs retouches sur la scène. */
 const INTEGRES: readonly string[] = ['15umhau']
 
@@ -45,15 +42,18 @@ const copie = (film: Film): Film => JSON.parse(JSON.stringify(film)) as Film
 function relire(brouillon: Partial<Brouillon> | undefined): Film | null {
   try {
     const film = JSON.parse(brouillon?.film ?? '') as Film
-    return film?.acteurs?.lui?.places && film.camera?.length && film.repliques && film.retouches ? film : null
+    return film?.acteurs?.lui?.places && Array.isArray(film.camera) && film.repliques && film.retouches ? film : null
   } catch {
     return null
   }
 }
 
 export class Carnet {
-  readonly original: Film = BALADE
-  film: Film = copie(BALADE)
+  film: Film
+  /** Où ses brouillons se rangent, dans le navigateur et dans la base. */
+  private readonly tiroir: string
+  private readonly fiche: string
+  private readonly origine: string
   garde: Garde = 'du jeu'
   /** Le brouillon vient d'une version de la scène que le jeu n'a plus. */
   perime = false
@@ -68,10 +68,20 @@ export class Carnet {
   /** Prévenu quand le film ou son rangement change. `source` : qui l'a changé, pour ne pas se redessiner sous ses doigts. */
   change: (source: string) => void = () => {}
 
+  constructor(
+    private readonly id = 'balade',
+    readonly original: Film = BALADE,
+  ) {
+    this.film = copie(original)
+    this.tiroir = `inkbox-editeur-${id}`
+    this.fiche = `films/${id}`
+    this.origine = empreinte(JSON.stringify(original))
+  }
+
   async ouvrir(): Promise<void> {
     let local: Brouillon | undefined
     try {
-      local = JSON.parse(localStorage.getItem(TIROIR) ?? 'null') as Brouillon | undefined
+      local = JSON.parse(localStorage.getItem(this.tiroir) ?? 'null') as Brouillon | undefined
     } catch {
       // Ce navigateur ne garde rien.
     }
@@ -81,7 +91,7 @@ export class Carnet {
       this.base = base
       this.commentaires = commentaires
       if (!base) return
-      const lu = await base.doc(FICHE).get()
+      const lu = await base.doc(this.fiche).get()
       const distant = lu.exists ? (lu.data() as unknown as Brouillon) : undefined
       // Rien n'a été touché ici entre-temps, et la base est plus récente : on la prend.
       if (distant && this.passe.length === 0 && (!local || distant.quand > local.quand)) this.reprendre(distant, 'gardé')
@@ -93,7 +103,7 @@ export class Carnet {
     if (!film || INTEGRES.includes(empreinte(brouillon!.film))) return
     this.film = film
     this.garde = garde
-    this.perime = brouillon!.origine !== ORIGINE && brouillon!.film !== JSON.stringify(BALADE)
+    this.perime = brouillon!.origine !== this.origine && brouillon!.film !== JSON.stringify(this.original)
     this.change('carnet')
   }
 
@@ -163,10 +173,10 @@ export class Carnet {
   }
 
   private garder(): void {
-    const brouillon: Brouillon = { film: JSON.stringify(this.film), origine: ORIGINE, quand: new Date().toISOString() }
+    const brouillon: Brouillon = { film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString() }
     this.garde = 'dans ce navigateur'
     try {
-      localStorage.setItem(TIROIR, JSON.stringify(brouillon))
+      localStorage.setItem(this.tiroir, JSON.stringify(brouillon))
     } catch {
       // Ce navigateur ne garde rien : tant pis.
     }
@@ -181,7 +191,7 @@ export class Carnet {
     this.garde = 'en cours'
     this.change('garde')
     this.ecriture = this.ecriture
-      .then(() => base.doc(FICHE).set({ ...brouillon }))
+      .then(() => base.doc(this.fiche).set({ ...brouillon }))
       .then(() => {
         this.garde = 'gardé'
       })
@@ -212,10 +222,10 @@ export class Carnet {
 
   /** Envoie à Claude, dans la discussion qui a publié la page. Faux s'il n'y est pas. */
   async envoyer(mot: string, bouton: Element): Promise<boolean> {
-    await this.deposer({ film: JSON.stringify(this.film), origine: ORIGINE, quand: new Date().toISOString() })
+    await this.deposer({ film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString() })
     const { commentaires } = this
     if (this.garde !== 'gardé' || !commentaires || (await commentaires.canSendToClaude().catch(() => 'off')) !== 'available') return false
-    const texte = `Éditeur Inkbox : mes retouches de la balade sont prêtes (base de la page, document ${FICHE}).\n${this.resume()}${mot ? `\n\n${mot}` : ''}`
+    const texte = `Éditeur Inkbox : mes retouches de « ${this.original.titre} » (${this.id}) sont prêtes (base de la page, document ${this.fiche}).\n${this.resume()}${mot ? `\n\n${mot}` : ''}`
     await commentaires.sendToClaude({ anchor: await commentaires.anchorFor(bouton), text: texte.slice(0, 1800) })
     return true
   }

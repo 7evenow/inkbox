@@ -27,6 +27,7 @@ interface Editeur {
   partie: { camera: { oeil: THREE.PerspectiveCamera } }
   lire(oui: boolean): void
   libre(oui: boolean): void
+  charger(id: string): Promise<void>
 }
 
 let editeur: Editeur
@@ -49,6 +50,7 @@ beforeAll(async () => {
   Object.assign(document, { fonts: { load: async () => [] } })
   await import('../outils/editeur/editeur')
   await vi.waitUntil(() => 'editeur' in window, { timeout: 40_000 })
+  // Lu à chaque fois : la scène change quand on en ouvre une autre.
   editeur = (window as unknown as { editeur: Editeur }).editeur
   jouer(0.3)
 }, 60_000)
@@ -233,10 +235,63 @@ describe('l’éditeur', () => {
       souris(window, 'pointerup', ou)
       jouer(0.1)
     }
-    expect(film().regards).toEqual([{ de: 8.8, a: 10.8, qui: 'elle', vers: 'autre', force: 1 }])
+    expect(film().regards).toEqual([{ de: 8.4, a: 11, qui: 'elle', vers: 'autre', force: 1 }])
     expect(editeur.contexte.choix?.piste.id).toBe('regard-elle')
     clic('#annuler')
     jouer(0.1)
     expect(film()).toEqual(BALADE)
+  }, 60_000)
+
+  it.each(['duel', 'mue', 'final', 'fuite'])('ouvre « %s », la joue, revient en arrière et en retouche une pose', async (id) => {
+    let avant = Date.now()
+    const chrono = (quoi: string) => {
+      process.stdout.write(`${id} ${quoi} : ${Date.now() - avant} ms\n`)
+      avant = Date.now()
+    }
+    await editeur.charger(id)
+    chrono('ouverte')
+    expect(document.querySelector<HTMLSelectElement>('#choix')!.value).toBe(id)
+    const fin = film().duree
+    editeur.contexte.aller(fin - 2)
+    jouer(0.2)
+    chrono('jusqu’à la fin')
+    const tard = os('lui', 'tete')
+    editeur.contexte.aller(5)
+    jouer(0.2)
+    chrono('retour à 5 s')
+    expect(editeur.scene.instant).toBeCloseTo(5, 1)
+    expect(os('lui', 'tete').distanceTo(tard)).toBeGreaterThan(0.001)
+    editeur.lire(true)
+    jouer(2)
+    editeur.lire(false)
+    expect(editeur.contexte.t).toBeGreaterThan(5.3)
+    const p = editeur.contexte.pistes.find((x) => x.id === 'retouche-lui')!
+    editeur.contexte.aller(6)
+    jouer(0.2)
+    const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
+    const sans = tete()
+    editeur.contexte.carnet.modifier('carnet', (f) => f.retouches.push({ de: 5, a: 7, fondu: 0.3, qui: 'lui', os: { tete: [30, 0, 0] } }))
+    editeur.contexte.choisir({ piste: p, element: film().retouches.find((r) => r.de === 5)! })
+    jouer(0.3)
+    expect((sans.angleTo(tete()) * 180) / Math.PI).toBeCloseTo(30, 0)
+    clic('#annuler')
+    jouer(0.2)
+    expect(sans.angleTo(tete())).toBeLessThan(0.02)
+    // Chaque ligne se lit, et ce qui est écrit dans la scène ne se tire ni ne s'efface.
+    for (const piste of editeur.contexte.pistes) {
+      const element = piste.liste(film())[0]
+      if (!element) continue
+      editeur.contexte.choisir({ piste, element })
+      jouer(0.1)
+      expect(document.querySelector('#panneau h2')!.textContent, piste.id).toBeTruthy()
+    }
+  }, 120_000)
+
+  it('revient à la balade, avec tout ce qui s’y change', async () => {
+    await editeur.charger('balade')
+    jouer(0.2)
+    expect(film()).toEqual(BALADE)
+    expect(editeur.contexte.modifiable).toBe(true)
+    expect(document.querySelectorAll('.ligne').length).toBe(PISTES.length)
   }, 60_000)
 })

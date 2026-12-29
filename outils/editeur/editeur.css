@@ -545,3 +545,13 @@ h3 {
 #cinema .carton {
   display: none;
 }
+
+/* Les scènes du toit : en travaillant, ni bandes, ni sous-titres, ni noirs. */
+#cadre.sans-voiles #cinema {
+  display: none;
+}
+
+.ligne.fige .bloc {
+  cursor: pointer;
+  opacity: 0.7;
+}

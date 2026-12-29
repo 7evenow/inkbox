@@ -95,11 +95,11 @@ export class Panneau {
     this.boite.replaceChildren()
     if (!choix) return this.scene(film)
     const { piste, element } = choix
-    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir' }
+    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir', fige: 'Écrit dans la scène' }
     const [de, a] = [debutDe(element), finDe(piste, film, element)]
     this.boite.append(creer('h2', {}, `${titres[piste.type]}${piste.qui ? ` · ${NOMS[piste.qui]}` : ''}`), creer('p', { class: 'quand' }, `${secondes(de)} → ${secondes(a)}`))
     if (!fixe(piste, film, element)) this.boite.append(this.nombre('Début (s)', de, 0.1, (v, f) => deplacer(piste, f, element, v)))
-    if (piste.type !== 'place' && piste.type !== 'plan') this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
+    if (piste.type !== 'place' && piste.type !== 'plan' && piste.type !== 'fige') this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
 
     if (piste.type === 'replique') this.replique(element as Replique)
     else if (piste.type === 'geste') this.geste(element as GesteDuFilm)
@@ -108,7 +108,13 @@ export class Panneau {
     else if (piste.type === 'retouche') this.retouche(element as Retouche)
     else if (piste.type === 'plan') this.plan(element as Plan)
     else if (piste.type === 'lampe') this.lampe(element as Lampe)
-    else this.fondu(element as Fondu)
+    else if (piste.type === 'fondu') this.fondu(element as Fondu)
+    else {
+      this.boite.append(
+        creer('p', {}, piste.texte(element)),
+        creer('p', { class: 'mot' }, 'Ça ne se change pas encore ici. Ajoute une « Pose retouchée » par-dessus pour changer ses gestes.'),
+      )
+    }
 
     if (!fixe(piste, film, element)) {
       this.boite.append(
@@ -125,6 +131,23 @@ export class Panneau {
   }
 
   private scene(film: Film): void {
+    if (!this.c.modifiable) {
+      this.boite.append(
+        creer('h2', {}, film.titre),
+        creer('p', { class: 'quand' }, secondes(film.duree)),
+        creer(
+          'ul',
+          { class: 'aide' },
+          ...[
+            'Cette scène se regarde, et ses poses se retouchent : « + » sur la ligne « Pose retouchée », puis tire une main ou un pied.',
+            'Les répliques, les animations et la caméra se lisent, elles ne se changent pas encore.',
+            '« Vue libre » pour tourner autour, « Gros plan » (G) pour voir de près.',
+            'Revenir en arrière rejoue la scène depuis son début : ça peut prendre une seconde.',
+          ].map((texte) => creer('li', {}, texte)),
+        ),
+      )
+      return
+    }
     this.boite.append(
       creer('h2', {}, film.titre),
       creer('p', { class: 'quand' }, `${secondes(film.duree)} · ${film.repliques.length} répliques · ${film.camera.length} plans`),
@@ -141,7 +164,7 @@ export class Panneau {
           '« Vue libre » : tu tournes autour de la scène, et tu tires les points à la souris (chemins, caméra, lumières).',
           '« Pose retouchée » : ajoute un bloc, puis tire une main ou un pied (points verts). Les autres articulations se tournent avec les anneaux.',
           '« Regard » : clique qui regarde, puis ce qu’il regarde.',
-          '« Gros plan » (G) : de près sur le perso, et la vue le suit.',
+          '« Gros plan » (G) : de près sur le perso, et la vue le suit. G de nouveau pour revenir, Maj+G pour l’autre.',
           'Espace : lecture · ← → : image par image · Ctrl+Z : annuler · C : vue libre.',
         ].map((texte) => creer('li', {}, texte)),
       ),

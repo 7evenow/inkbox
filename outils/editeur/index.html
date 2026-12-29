@@ -10,7 +10,7 @@
 <body>
 <header>
   <h1>Éditeur</h1>
-  <p id="titre">La balade dans la rue</p>
+  <p id="titre"><select id="choix" aria-label="La cinématique ouverte"></select></p>
   <span id="garde" role="status"></span>
   <button type="button" id="annuler" title="Annuler (Ctrl+Z)">↶ Annuler</button>
   <button type="button" id="refaire" title="Rétablir (Ctrl+Y)">↷ Rétablir</button>
@@ -44,7 +44,7 @@
       <output id="montre"></output>
       <span class="large"></span>
       <button type="button" id="regard" title="Clique qui regarde, puis ce qu'il regarde">Regard</button>
-      <button type="button" id="gros" title="De près sur le perso, et la vue le suit (G)">Gros plan</button>
+      <button type="button" id="gros" title="De près sur le perso, et la vue le suit. G pour entrer et sortir, Maj+G pour l'autre.">Gros plan</button>
       <button type="button" id="libre" aria-pressed="false" title="Tourner autour de la scène (C)">Vue libre</button>
       <button type="button" id="reperer" aria-pressed="true">Repères</button>
       <button type="button" id="voiles" aria-pressed="true" title="Bandes noires, sous-titres et noirs">Sous-titres</button>

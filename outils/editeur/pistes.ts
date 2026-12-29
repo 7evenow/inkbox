@@ -2,7 +2,8 @@
 import type { Cle, Film, Fondu, GesteDuFilm, Lampe, Place, Plan, Qui, RegardDuFilm, Replique, Retouche } from '../../src/cinematique/film/format'
 import { etatDe, placeDeLaCle, rangDuPlan, finDuPlan, placer, suivre } from '../../src/cinematique/film/jouer'
 
-export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'lampe' | 'fondu'
+/** `fige` : ce qu'une scène écrite en partition fait jouer, et qu'on lit sans le changer. */
+export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'lampe' | 'fondu' | 'fige'
 export type Element = Replique | GesteDuFilm | Place | RegardDuFilm | Retouche | Plan | Lampe | Fondu
 
 export interface Piste {
@@ -18,7 +19,7 @@ export interface Piste {
 }
 
 export const arrondi = (t: number): number => Math.round(t * 100) / 100
-const COURT = (texte: string): string => texte.replace(/^Cine |^Son /, '')
+export const COURT = (texte: string): string => texte.replace(/^Cine |^Son /, '')
 export const NOMS: Readonly<Record<Qui, string>> = { lui: 'Lui', elle: 'Elle' }
 export const POSTURES = { attend: 'Attend', debout: 'Debout', marche: 'Marche', assis: 'Assis' } as const
 
@@ -35,10 +36,10 @@ export function finDe(piste: Piste, film: Film, element: Element): number {
 }
 
 /** Le premier d'une suite de places ou de plans reste au début : sans lui, il n'y aurait rien à l'image. */
-export const fixe = (piste: Piste, film: Film, element: Element): boolean => (piste.type === 'place' || piste.type === 'plan') && piste.liste(film)[0] === element
+export const fixe = (piste: Piste, film: Film, element: Element): boolean => piste.type === 'fige' || ((piste.type === 'place' || piste.type === 'plan') && piste.liste(film)[0] === element)
 
 /** `true` : une durée qu'on peut étirer. Une place ou un plan durent jusqu'au suivant. */
-export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan'
+export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan' && piste.type !== 'fige'
 
 export function deplacer(piste: Piste, film: Film, element: Element, debut: number): void {
   if (fixe(piste, film, element)) return

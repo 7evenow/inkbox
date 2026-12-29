@@ -2,10 +2,10 @@ import * as THREE from 'three'
 import type { Bruits } from '../son/bruits'
 import type { Loge } from '../affichage/loge'
 import type { Mouvements } from '../affichage/moule'
-import { Acteur, type Geste, type Regard, type Retouches, type Role } from './acteur'
+import { Acteur, type Geste, type Regard, type Role } from './acteur'
 import { BALADE } from './balade'
 import { type Film, QUI, type Qui } from './film/format'
-import { decorDe, type Etat, noirDe, partDe, placer, poseA, rangDuPlan, type Vue, vueDe } from './film/jouer'
+import { decorDe, type Etat, noirDe, partDe, placer, rangDuPlan, retouchesA, type Vue, vueDe } from './film/jouer'
 import { Habillage } from './habillage'
 import type { Scene } from './scene'
 
@@ -16,7 +16,7 @@ const [PREND, REND] = [0.3, 0.45]
 /** Ses hanches sont à cette hauteur au-dessus du rebord, et à cette distance en arrière de lui. */
 const [AU_DESSUS, EN_ARRIERE] = [0.1, 0.02]
 /** Combien de temps son regard devance une réplique, et s'attarde après elle, en secondes. */
-const [AVANT_DE_PARLER, APRES_AVOIR_PARLE] = [0.25, 0.8]
+const [AVANT_DE_PARLER, APRES_AVOIR_PARLE] = [0.6, 0.8]
 /** En allant à un instant, on rejoue ce temps d'avant : les poses et les regards y arrivent comme en la regardant. En secondes. */
 const [ELAN, PAS_D_ELAN] = [2, 1 / 30]
 
@@ -77,7 +77,9 @@ export class Cinematique implements Scene {
     const acteur = (qui: Qui) => {
       const demandees = film.acteurs[qui].places.flatMap(({ anim }) => (anim ? [anim] : []))
       const noms = new Set([...ANIMATIONS, film.acteurs[qui].marche, ...demandees, ...(animations?.(qui) ?? [])])
-      return new Acteur(loge, distribution[qui], gestes, [...noms], qui === 'lui')
+      const acteur = new Acteur(loge, distribution[qui], gestes, [...noms], qui === 'lui')
+      acteur.suit = true
+      return acteur
     }
     this.acteurs = { lui: acteur('lui'), elle: acteur('elle') }
     for (const qui of QUI) this.acteurs[qui].visible = false
@@ -174,7 +176,7 @@ export class Cinematique implements Scene {
       if (etat.posture === 'marche') this.marcher(qui, etat.chemin, neuf || !oeil)
       const jeu = this.jeu(qui, etat, t, neuf)
       const regard = this.regard(qui, t, etat, autre, replique?.qui, vue)
-      acteur.jouer(jeu, this.geste(qui, t, etat), regard, neuf ? 0 : dt, etat.posture === 'assis' ? null : etat.y, this.retouches(qui, t))
+      acteur.jouer(jeu, this.geste(qui, t, etat), regard, neuf ? 0 : dt, etat.posture === 'assis' ? null : etat.y, retouchesA(this.film.retouches, qui, t))
       if (etat.posture === 'assis') this.asseoir(qui, etat)
     }
     this.milieu.addVectors(lui.position, elle.position).multiplyScalar(0.5)
@@ -215,7 +217,7 @@ export class Cinematique implements Scene {
     if (impose) {
       const { vers, force } = impose
       if (vers === 'devant') return null
-      if (vers === 'autre') return { point: REGARD, part: force, franc }
+      if (vers === 'autre') return { point: REGARD, part: force, franc, enMarche: etat.posture === 'marche' }
       return { point: VERS.set(...(vers === 'camera' ? vue.oeil : vers)), part: force, droit: true, franc }
     }
     // Il se tourne un peu avant la réplique et ne lâche pas tout de suite après : sinon sa tête revient entre deux phrases.
@@ -224,7 +226,7 @@ export class Cinematique implements Scene {
     const ancien = !autour ? repos : autour === qui ? 0.6 : 0.85
     const neuf = !autour ? repos : autour === qui ? 0.85 : 1
     const part = ancien + (neuf - ancien) * franc
-    return part > 0 ? { point: REGARD, part, franc } : null
+    return part > 0 ? { point: REGARD, part, franc, enMarche: etat.posture === 'marche' } : null
   }
 
   private jeu(qui: Qui, etat: Etat, t: number, neuf: boolean): { anim: string; place: number; fondu: number } {
@@ -248,23 +250,6 @@ export class Cinematique implements Scene {
     const depuis = t - geste.a
     const part = Math.min(1, depuis / PREND, (geste.duree - depuis) / REND)
     return { nom: geste.nom, place: depuis / geste.duree, part: part * part * (3 - 2 * part), buste: geste.buste === true && etat.posture !== 'assis', main: geste.main }
-  }
-
-  /** Les poses retouchées à cet instant, os par os. */
-  private retouches(qui: Qui, t: number): Retouches | undefined {
-    let tout: Retouches | undefined
-    for (const retouche of this.film.retouches) {
-      if (retouche.qui !== qui) continue
-      const part = partDe(retouche, t)
-      if (part <= 0) continue
-      tout ??= new Map()
-      for (const [os, tour] of poseA(retouche, t)) {
-        const avant = tout.get(os)
-        const dose = new THREE.Quaternion().slerp(tour, part)
-        tout.set(os, { tour: avant ? avant.tour.premultiply(dose) : dose, part: Math.max(part, avant?.part ?? 0) })
-      }
-    }
-    return tout
   }
 
   private poser(qui: Qui, etat: Etat): void {

@@ -5,6 +5,8 @@ import { lireLesMouvements, Moule, mouvementsDeBase } from '../../src/affichage/
 import { Perso } from '../../src/affichage/perso'
 import { CHAT } from '../../src/chat/apparence'
 import type { Role } from '../../src/cinematique/acteur'
+import { DecorDuDuel } from '../../src/cinematique/duel/decor'
+import { lireLesGestesDuDuel } from '../../src/cinematique/duel/defi'
 import { RENDEZ } from '../../src/cinematique/balade'
 import { Cinematique } from '../../src/cinematique/cinematique'
 import type { Film, Qui, Retouche } from '../../src/cinematique/film/format'
@@ -23,7 +25,8 @@ import { salleEssai } from '../../src/ville/salle-essai'
 import { Carnet } from './carnet'
 import { type Choix, type Contexte, secondes } from './contexte'
 import { Panneau } from './panneau'
-import { debutDe, effacer, finDe, fixe } from './pistes'
+import { debutDe, effacer, finDe, fixe, PISTES, type Piste } from './pistes'
+import { filmDe, type FicheDeScene, type Jouee, pistesDuToit, SCENES, SceneDuToit } from './scenes'
 import { Timeline } from './timeline'
 import { Vue3D } from './vue3d'
 
@@ -43,8 +46,10 @@ ouvrir().catch((erreur: unknown) => {
 })
 
 async function ouvrir(): Promise<void> {
-  const carnet = new Carnet()
+  let carnet = new Carnet()
   await carnet.ouvrir()
+  let fiche: FicheDeScene = SCENES[0]!
+  let pistes: readonly Piste[] = PISTES
 
   const troupe = new Troupe()
   const mannequin = mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs))
@@ -72,7 +77,11 @@ async function ouvrir(): Promise<void> {
     lui: [...lui.moule.avecMouvements(gestes).animations.keys()],
     elle: [...elle.moule.avecMouvements(gestes).animations.keys()],
   }
-  const scene = new Cinematique(partie.rendu.ouvrir(), distribution, gestes, new Bruits(partie.son), { film: carnet.film, dans: $('cadre'), animations: (qui) => moules[qui] })
+  const balade = (film: Film) => new Cinematique(partie.rendu.ouvrir(), distribution, gestes, new Bruits(partie.son), { film, dans: $('cadre'), animations: (qui) => moules[qui] })
+  let cine: Cinematique | null = balade(carnet.film)
+  let scene: Jouee = cine
+  /** Ce que jouent les scènes du toit, et son décor : chargés à la première qu'on ouvre. */
+  let toit: { gestes: Awaited<ReturnType<typeof lireLesGestesDuDuel>>; decor: DecorDuDuel } | null = null
   // Les rues ne vivent qu'autour du perso : on le pose au rendez-vous et on laisse passer cinq secondes,
   // comme quand le jeu lance la scène. Sans ça, ni passants ni voitures à l'image.
   const demande = { x: 0, y: 0, lacet: 0, tangage: 0, gardees: new Set<string>(), enMain: 'clavier' } as unknown as Demande
@@ -88,7 +97,15 @@ async function ouvrir(): Promise<void> {
   let mot = 0
 
   const contexte: Contexte = {
-    carnet,
+    get carnet() {
+      return carnet
+    },
+    get pistes() {
+      return pistes
+    },
+    get modifiable() {
+      return !fiche.partition
+    },
     get film(): Film {
       return carnet.film
     },
@@ -124,7 +141,7 @@ async function ouvrir(): Promise<void> {
       if (choix?.piste.type === 'retouche' && (choix.element as Retouche).poses) panneau.dessiner()
     },
     pause: () => lire(false),
-    ou: (instant) => placer(montre(), instant, scene.allure),
+    ou: (instant) => (scene instanceof SceneDuToit ? scene.ou(instant) : placer(montre(), instant, scene.allure)),
     animations: (qui) => moules[qui],
     vueLibre: () => vue.cadrage(),
     dire(texte) {
@@ -150,7 +167,7 @@ async function ouvrir(): Promise<void> {
     $<HTMLButtonElement>('refaire').disabled = !carnet.peutRefaire
   }
 
-  carnet.change = (source) => {
+  function change(source: string): void {
     etat()
     if (source === 'garde') return
     scene.film = montre()
@@ -165,6 +182,53 @@ async function ouvrir(): Promise<void> {
     }
     if (source !== 'panneau') panneau.dessiner()
     timeline.dessiner()
+  }
+  carnet.change = change
+
+  /** Ouvre une autre scène, avec son brouillon à elle. */
+  async function charger(id: string): Promise<void> {
+    const neuve = SCENES.find((s) => s.id === id)!
+    lire(false)
+    contexte.choisir(null)
+    carnet.finir()
+    $('attente').hidden = false
+    // La page dit qu'elle charge avant de se figer le temps de tout monter.
+    await new Promise((suite) => setTimeout(suite, 30))
+    if (neuve.partition && !toit) {
+      toit = { gestes: await lireLesGestesDuDuel(), decor: new DecorDuDuel(partie.rendu.ouvrir()) }
+    }
+    carnet.change = () => {}
+    const film = filmDe(neuve)
+    carnet = neuve.partition ? new Carnet(neuve.id, film) : new Carnet()
+    carnet.change = change
+    await carnet.ouvrir()
+    scene.fermer()
+    fiche = neuve
+    pistes = neuve.partition ? pistesDuToit(neuve.partition, PISTES.filter((p) => p.type === 'retouche')) : PISTES
+    cine = neuve.partition ? null : balade(carnet.film)
+    scene = cine ?? new SceneDuToit(neuve, carnet.film, partie, distribution, toit!.gestes, toit!.decor, $('cadre'))
+    scene.cameraLibre = vue.vueLibre
+    partie.projeter(scene)
+    contexte.os = null
+    $('regard').hidden = neuve.partition !== undefined
+    $<HTMLSelectElement>('choix').value = id
+    voiler()
+    t = debut()
+    scene.caler(t)
+    partie.chauffer()
+    $('attente').hidden = true
+    panneau.dessiner()
+    timeline.dessiner()
+    timeline.toutVoir()
+    etat()
+    proposer()
+  }
+  $<HTMLSelectElement>('choix').append(...SCENES.map((s) => creer('option', { value: s.id }, s.titre)))
+  $<HTMLSelectElement>('choix').addEventListener('change', (e) => void charger((e.target as HTMLSelectElement).value))
+  // Le film s'ouvre sur un noir : on montre la première image qu'on voit, pas un écran vide.
+  const debut = (): number => carnet.film.fondus.find((f) => f.de === 0 && f.noirA < f.noirDe)?.a ?? (fiche.partition ? 1 : 0)
+  const proposer = (): void => {
+    if (carnet.perime) demander('La scène du jeu a changé depuis ton brouillon.', 'Repartir du jeu', 'Garder mon brouillon', () => carnet.repartir())
   }
 
   function lire(oui: boolean): void {
@@ -202,15 +266,22 @@ async function ouvrir(): Promise<void> {
   $('recule').addEventListener('click', () => pas(-1))
   $('avance').addEventListener('click', () => pas(1))
   $('libre').addEventListener('click', () => libre(!vue.vueLibre))
-  /** De près sur celui qu'on retouche ; un second appui passe à l'autre. */
-  let cadre: Qui | null = null
-  function grosPlan(): void {
+  /** De près sur celui qu'on retouche. Un second appui revient d'où l'on était ; avec Maj, on passe à l'autre. */
+  let venuDuFilm = false
+  function grosPlan(autre: boolean): void {
+    const ici = vue.vueLibre ? vue.enGrosPlan : null
     const choisi = choix?.piste.type === 'retouche' ? (choix.element as Retouche).qui : choix?.piste.qui
-    cadre = cadre && vue.vueLibre && (!choisi || choisi === cadre) ? (cadre === 'lui' ? 'elle' : 'lui') : (choisi ?? 'lui')
+    if (ici && !autre) {
+      libre(false)
+      if (!venuDuFilm) libre(true)
+      return
+    }
+    if (!ici) venuDuFilm = !vue.vueLibre
     if (!vue.vueLibre) libre(true)
-    vue.grosPlan(cadre)
+    const qui = ici ?? choisi ?? 'lui'
+    vue.grosPlan(autre ? (qui === 'lui' ? 'elle' : 'lui') : qui)
   }
-  $('gros').addEventListener('click', grosPlan)
+  $('gros').addEventListener('click', (e) => grosPlan((e as MouseEvent).shiftKey))
   $('regard').addEventListener('click', () => {
     lire(false)
     vue.regard()
@@ -269,7 +340,7 @@ async function ouvrir(): Promise<void> {
     }
     if (champ) return
     if (e.code === 'Escape' && vue.viseUnRegard) vue.regard(false)
-    else if (e.key.toLowerCase() === 'g' && !e.ctrlKey) grosPlan()
+    else if (e.key.toLowerCase() === 'g' && !e.ctrlKey) grosPlan(e.shiftKey)
     else if (e.code === 'Space') lire(!joue)
     else if (e.code === 'ArrowLeft') pas(-1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'ArrowRight') pas(1, e.shiftKey ? 1 : IMAGE)
@@ -297,15 +368,19 @@ async function ouvrir(): Promise<void> {
   new ResizeObserver(redimensionner).observe($('place'))
   redimensionner()
 
-  // Le film s'ouvre sur un noir : on montre la première image qu'on voit, pas un écran vide.
-  t = carnet.film.fondus.find((f) => f.de === 0 && f.noirA < f.noirDe)?.a ?? 0
+  t = debut()
   scene.caler(t)
   partie.chauffer()
   $('attente').hidden = true
   panneau.dessiner()
   timeline.dessiner()
   etat()
-  if (carnet.perime) demander('La scène du jeu a changé depuis ton brouillon.', 'Repartir du jeu', 'Garder mon brouillon', () => carnet.repartir())
+  proposer()
+
+  // Revenir en arrière dans une scène du toit la rejoue depuis son début : on attend que la tête de lecture soit lâchée.
+  let tient = false
+  $('timeline').addEventListener('pointerdown', () => (tient = true))
+  addEventListener('pointerup', () => (tient = false))
 
   let avant = performance.now()
   function image(maintenant: number): void {
@@ -313,7 +388,7 @@ async function ouvrir(): Promise<void> {
     const dt = Math.min(Math.max((maintenant - avant) / 1000, 0), 0.1)
     avant = maintenant
     const fin = scene.film.duree
-    if (aCaler) {
+    if (aCaler && !(tient && scene instanceof SceneDuToit && t < scene.instant - 1e-6)) {
       aCaler = false
       t = Math.min(t, fin - 1e-3)
       scene.caler(t)
@@ -353,5 +428,17 @@ async function ouvrir(): Promise<void> {
   requestAnimationFrame(image)
 
   // De quoi la conduire depuis la console, pour la vérifier.
-  Object.assign(window, { editeur: { contexte, scene, partie, vue, lire, libre } })
+  Object.assign(window, {
+    editeur: {
+      contexte,
+      get scene() {
+        return scene
+      },
+      partie,
+      vue,
+      lire,
+      libre,
+      charger,
+    },
+  })
 }

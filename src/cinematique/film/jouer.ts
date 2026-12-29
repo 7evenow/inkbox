@@ -225,3 +225,20 @@ export function poseA(r: Retouche, t: number): Map<string, THREE.Quaternion> {
   }
   return sortie
 }
+
+/** Les poses retouchées à cet instant, os par os : ce qu'on donne à un acteur. */
+export function retouchesA(retouches: readonly Retouche[], qui: Qui, t: number): Map<string, { tour: THREE.Quaternion; part: number }> | undefined {
+  let tout: Map<string, { tour: THREE.Quaternion; part: number }> | undefined
+  for (const retouche of retouches) {
+    if (retouche.qui !== qui) continue
+    const part = partDe(retouche, t)
+    if (part <= 0) continue
+    tout ??= new Map()
+    for (const [os, tour] of poseA(retouche, t)) {
+      const avant = tout.get(os)
+      const dose = new THREE.Quaternion().slerp(tour, part)
+      tout.set(os, { tour: avant ? avant.tour.premultiply(dose) : dose, part: Math.max(part, avant?.part ?? 0) })
+    }
+  }
+  return tout
+}

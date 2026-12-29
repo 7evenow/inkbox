@@ -27,7 +27,9 @@ const DU_MENTON = 0.75
  * Quand il suit vraiment quelqu'un (`franc`) : la tête va plus loin de côté, et le buste l'aide dès que c'est au-delà de
  * `SANS_LE_BUSTE`. Passé `DERRIERE`, il renonce.
  */
-const [DE_COTE_FRANC, SANS_LE_BUSTE, BUSTE_MAX, DERRIERE] = [1.22, 0.7, 0.4, 2.6]
+const [DE_COTE_FRANC, SANS_LE_BUSTE, BUSTE_MAX, DERRIERE] = [1.15, 0.7, 0.4, 2.6]
+/** En marchant : jusqu'où la tête, et le buste avec. Au-delà, son cou se dévisse. */
+const [DE_COTE_EN_MARCHE, BUSTE_EN_MARCHE] = [0.96, 0.55]
 
 export interface Jeu {
   /** L'animation qu'il joue, et où il en est, de 0 à 1. */
@@ -45,6 +47,8 @@ export interface Regard {
   droit?: boolean
   /** De 0 à 1 : combien il le suit vraiment, tête et buste, au lieu de tourner seulement un peu vers lui. */
   franc?: number
+  /** Il marche : sa tête s'écarte moins de son buste, qui en prend davantage. */
+  enMarche?: boolean
 }
 
 export interface Geste {
@@ -77,6 +81,9 @@ export class Acteur {
   /** La part du regard que prend son buste, et de combien sa tête est déjà de côté quand elle se relève. */
   private buste = 0
   private axe = 0
+  /** Il suit franchement du regard : sa tête part et arrive en douceur, par ce relais. */
+  suit = false
+  private readonly relais = [0, 0, 0, 0]
   /** Sa tête au repos, vue de son corps : de quoi savoir où elle pointe pendant une animation. */
   private readonly droitDevant = new THREE.Quaternion()
   /** Combien ses mains restent dans ses poches, de 0 à 1. */
@@ -123,6 +130,7 @@ export class Acteur {
   /** Il change d'endroit d'un coup. */
   oublier(): void {
     this.lacet = this.hauteur = this.attention = this.buste = this.axe = 0
+    this.relais.fill(0)
     this.appuis.oublier()
     this.figurant.oublier?.()
   }
@@ -220,8 +228,9 @@ export class Acteur {
       }
       if (franc > 0) {
         const vu = borner((DERRIERE - Math.abs(ecart)) / 0.5, 0, 1)
-        const tronc = Math.sign(ecart) * borner(Math.abs(ecart) - SANS_LE_BUSTE, 0, BUSTE_MAX)
-        const cible = borner(ecart, -DE_COTE_FRANC - Math.abs(tronc), DE_COTE_FRANC + Math.abs(tronc))
+        const [deCote, busteMax] = regarde.enMarche ? [DE_COTE_EN_MARCHE, BUSTE_EN_MARCHE] : [DE_COTE_FRANC, BUSTE_MAX]
+        const tronc = Math.sign(ecart) * borner(Math.abs(ecart) - SANS_LE_BUSTE, 0, busteMax)
+        const cible = borner(ecart, -deCote - Math.abs(tronc), deCote + Math.abs(tronc))
         const deja = angleCourt(face - cap)
         lacet += ((cible - tronc - deja) * vu - lacet) * franc
         hauteur += (releve * vu - hauteur) * franc
@@ -229,11 +238,24 @@ export class Acteur {
         axe = (deja + tronc) * vu * franc
       }
     }
-    this.lacet += (lacet - this.lacet) * vite
-    this.hauteur += (hauteur - this.hauteur) * vite
-    this.buste += (buste - this.buste) * vite
-    this.axe += (axe - this.axe) * vite
-    this.attention = lisser(this.attention, regarde?.part ?? 0, 5, vite === 1 ? 10 : -Math.log(1 - vite) / 6)
+    if (this.suit) {
+      // Deux lissages à la suite : parti de rien, il accélère puis freine. La part du regard est prise avant, pour ne pas sauter.
+      const part = regarde?.part ?? 0
+      const pas = vite === 1 ? 1 : 1 - (1 - vite) ** (7 / 6)
+      const vises = [lacet * part, hauteur * part, buste * part, axe]
+      for (let i = 0; i < 4; i++) this.relais[i]! += (vises[i]! - this.relais[i]!) * pas
+      this.lacet += (this.relais[0]! - this.lacet) * pas
+      this.hauteur += (this.relais[1]! - this.hauteur) * pas
+      this.buste += (this.relais[2]! - this.buste) * pas
+      this.axe += (this.relais[3]! - this.axe) * pas
+      this.attention = 1
+    } else {
+      this.lacet += (lacet - this.lacet) * vite
+      this.hauteur += (hauteur - this.hauteur) * vite
+      this.buste += (buste - this.buste) * vite
+      this.axe += (axe - this.axe) * vite
+      this.attention = lisser(this.attention, regarde?.part ?? 0, 5, vite === 1 ? 10 : -Math.log(1 - vite) / 6)
+    }
     if (this.attention < 0.01) return
     if (Math.abs(this.buste) > 1e-3 && corps.a('torse')) {
       const os = corps.os('torse')

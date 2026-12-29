@@ -5,11 +5,11 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
-import type { Cinematique } from '../../src/cinematique/cinematique'
 import { type Place, type Plan, type Point, type Qui, QUI, type RegardDuFilm, type Retouche, type Lampe, type Sol } from '../../src/cinematique/film/format'
 import { ancre, finDuPlan, marcheDe, partDe, placeDeLaCle, poseA, posesDe, rangDuPlan, suivre } from '../../src/cinematique/film/jouer'
 import type { Contexte } from './contexte'
 import { OS } from './panneau'
+import type { Jouee } from './scenes'
 import { angles, BOUTS, poseEcrite, Prise } from './pose'
 import { arrondi, PISTES, ranger, type Type } from './pistes'
 
@@ -55,7 +55,7 @@ export class Vue3D {
   constructor(
     private readonly toile: HTMLCanvasElement,
     private readonly c: Contexte,
-    private readonly scenario: () => Cinematique,
+    private readonly scenario: () => Jouee,
   ) {
     this.webgl = new THREE.WebGLRenderer({ canvas: toile, alpha: true, antialias: true })
     this.webgl.setClearColor(0, 0)
@@ -110,6 +110,11 @@ export class Vue3D {
     this.corps(qui).os('torse').getWorldPosition(this.orbite.target)
     this.orbite.update()
     this.suivi = { qui, avant: this.corps(qui).place.position.clone() }
+  }
+
+  /** Celui que le gros plan montre, s'il y en a un. */
+  get enGrosPlan(): Qui | null {
+    return this.suivi && this.libre.position.distanceTo(this.orbite.target) < 4 ? this.suivi.qui : null
   }
 
   /** De près, un peu de trois quarts face à lui. */
@@ -289,8 +294,9 @@ export class Vue3D {
     let regard = c.film.regards.find((r) => r.qui === qui && c.t >= r.de && c.t < r.a)
     c.carnet.modifier('carnet', (film) => {
       if (!regard) {
-        const de = arrondi(Math.max(0, c.t - 0.2))
-        regard = { de, a: arrondi(Math.min(film.duree, de + 2)), qui, vers, force: 1 }
+        // Assez tôt pour que sa tête y soit déjà à l'instant cliqué.
+        const de = arrondi(Math.max(0, c.t - 0.6))
+        regard = { de, a: arrondi(Math.min(film.duree, c.t + 2)), qui, vers, force: 1 }
         film.regards.push(regard)
         ranger(piste, film)
       } else regard.vers = vers
@@ -326,7 +332,7 @@ export class Vue3D {
   }
 
   private choisirDans(type: Type, element: unknown, qui?: Qui): void {
-    const piste = PISTES.find((p) => p.type === type && (!qui || p.qui === qui))!
+    const piste = this.c.pistes.find((p) => p.type === type && (!qui || p.qui === qui))!
     this.c.choisir({ piste, element: element as never })
   }
 
@@ -368,6 +374,9 @@ export class Vue3D {
       }
       return poignees
     }
+
+    // Une scène écrite en partition : rien d'autre que les poses ne s'y tire.
+    if (!c.modifiable) return poignees
 
     // Où ils sont : un clic choisit ce qu'ils font à cet instant.
     if (this.active && choix?.piste.type !== 'place') {
@@ -466,7 +475,8 @@ export class Vue3D {
     this.traits.clear()
     const { c } = this
     const { film, choix } = c
-    if (this.retoucheChoisie() || this.visee) return
+    // De près, les traits de la caméra passeraient sur les visages.
+    if (this.retoucheChoisie() || this.visee || this.suivi || !c.modifiable) return
     const ou = c.ou(c.t)
     for (const qui of QUI) {
       if (!this.active && !(choix?.piste.type === 'place' && choix.piste.qui === qui)) continue

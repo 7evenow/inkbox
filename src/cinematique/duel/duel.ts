@@ -8,6 +8,8 @@ import type { Terrain } from '../../simulation/terrain'
 import type { Bruits } from '../../son/bruits'
 import type { Son } from '../../son/son'
 import { Acteur, type Role } from '../acteur'
+import type { Retouche } from '../film/format'
+import { retouchesA } from '../film/jouer'
 import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
 import type { DecorDuDuel } from './decor'
@@ -53,7 +55,7 @@ function ajoutes(role: Role, gestes: Mouvements): Mouvements {
  * Elle se monte d'avance, sans rien montrer (`monter`) : à la touche, elle n'a plus rien à fabriquer.
  */
 export class Duel implements Scene {
-  private acteurs!: Record<Qui, Acteur>
+  acteurs!: Record<Qui, Acteur>
   private readonly effets: Record<Qui, EffetsDeScene | null> = { lui: null, elle: null }
   /** Les bandes et les sous-titres : seulement une fois la scène lancée. */
   private habillage: Habillage | null = null
@@ -78,7 +80,11 @@ export class Duel implements Scene {
   readonly milieu: THREE.Vector3
   readonly eclair: Eclair = sansEclair()
   /** Ce que la caméra regarde. */
-  private readonly vise = new THREE.Vector3()
+  readonly vise = new THREE.Vector3()
+  /** Les poses retouchées : celles de la partition, ou celles que l'éditeur essaie. */
+  retouches: readonly Retouche[]
+  /** Où vont les bandes et les sous-titres ; par défaut, la page. */
+  dans: HTMLElement | undefined
 
   constructor(
     private readonly loge: Loge,
@@ -93,6 +99,7 @@ export class Duel implements Scene {
     private readonly supplement: Supplement | null = null,
   ) {
     this.P = partition
+    this.retouches = partition.RETOUCHES ?? []
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
@@ -133,7 +140,7 @@ export class Duel implements Scene {
       suite.habillage = null
       this.temps = 0
     }
-    this.habillage ??= new Habillage()
+    this.habillage ??= new Habillage(this.dans)
     this.decor?.reparer()
   }
 
@@ -168,7 +175,11 @@ export class Duel implements Scene {
   /** La scène se rejoue depuis son début jusque-là, sans rien dessiner : les effets et la casse y sont tels qu'on les aurait vus. */
   sauter(temps: number): void {
     const oeil = new THREE.PerspectiveCamera()
-    while (this.temps < temps - 1e-6) this.pas(Math.min(PAS, temps - this.temps), oeil)
+    while (this.temps < temps - 1e-6) {
+      // Une caméra à elle avance du même pas : sinon elle resterait où la scène l'avait laissée.
+      this.reel = Math.min(PAS, temps - this.temps)
+      this.pas(this.reel, oeil)
+    }
   }
 
   /** L'appui attendu maintenant : où le montrer, et ce qu'il reste du temps pour le faire, de 1 à 0. */
@@ -299,6 +310,7 @@ export class Duel implements Scene {
       vise > 0 ? { point: REGARD, part: vise, droit: true } : null,
       dt,
       pieds ? this.P.ARENE.y : null,
+      retouchesA(this.retouches, qui, t),
     )
   }
 

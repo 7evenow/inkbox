@@ -12,6 +12,9 @@ export interface Choix {
 export interface Contexte {
   readonly carnet: Carnet
   readonly film: Film
+  /** Les lignes de la timeline, et si tout s'y change ou seulement les poses. */
+  readonly pistes: readonly Piste[]
+  readonly modifiable: boolean
   /** L'instant montré, en secondes. */
   readonly t: number
   readonly choix: Choix | null

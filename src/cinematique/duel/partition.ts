@@ -7,6 +7,7 @@
  */
 
 import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
+import type { Retouche } from '../film/format'
 
 export type Qui = 'lui' | 'elle'
 export type Place = readonly [a: number, h: number, b: number]
@@ -278,6 +279,8 @@ export type Partition = typeof import('./partition') & {
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
   readonly MANQUE?: number
+  /** Les poses retouchées dans l'éditeur, par-dessus ce que la partition fait jouer. */
+  readonly RETOUCHES?: readonly Retouche[]
 }
 
 /**
