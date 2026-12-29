@@ -581,3 +581,8 @@ h3 {
   text-shadow: 0.055em 0.055em 0 #e8406c, 0 0 0.3em #000c;
   transform: rotate(-2deg);
 }
+
+.champ .anim {
+  flex: 1;
+  text-align: left;
+}

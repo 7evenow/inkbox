@@ -2,6 +2,7 @@
 import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
 import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe, CORPS, DEPLACEMENT } from '../../src/cinematique/film/jouer'
 import { creer } from '../../src/interface/elements'
+import { type Entree, entreesDe, ouvrirSelecteur } from '../catalogue/selecteur'
 import { type Contexte, secondes } from './contexte'
 import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose, corpsIci } from './pose'
 import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable, changerDeLigne, lignesDe } from './pistes'
@@ -107,11 +108,31 @@ export class Panneau {
     return bouton
   }
 
-  private animations(qui: Qui): (readonly [string, string])[] {
-    const noms = this.c.animations(qui)
-    const parole = noms.filter((nom) => nom.startsWith('Cine ') || nom.startsWith('Son '))
-    const reste = noms.filter((nom) => !parole.includes(nom))
-    return [...parole.sort(), ...reste.sort()].map((nom) => [nom, nom] as const)
+  /** Le choix d'une animation : un bouton qui ouvre le catalogue, rangé et avec aperçu. */
+  private anim(nom: string, qui: Qui, valeur: string, poser: (v: string, film: Film) => void, { redessine = false, avant = [] as readonly Entree[] } = {}): HTMLElement {
+    const { c } = this
+    const entrees = [...avant, ...entreesDe(c.animations(qui), (n) => c.propre(qui, n))]
+    let choisie = valeur
+    const texte = () => entrees.find((e) => e.valeur === choisie)?.nom ?? choisie
+    const bouton = creer('button', { type: 'button', class: 'anim', 'data-valeur': valeur }, texte())
+    bouton.addEventListener('click', () => {
+      c.pause()
+      ouvrirSelecteur({
+        titre: `${nom} · ${NOMS[qui]}`,
+        qui,
+        moule: c.moule(qui),
+        entrees,
+        valeur: choisie,
+        choisir: (v) => {
+          choisie = v
+          bouton.dataset.valeur = v
+          bouton.textContent = texte()
+          if (redessine) this.refaire((film) => poser(v, film))
+          else c.carnet.modifier('panneau', (film) => poser(v, film))
+        },
+      })
+    })
+    return this.champ(nom, bouton)
   }
 
   dessiner(): void {
@@ -196,27 +217,18 @@ export class Panneau {
     const noms = c.animations(bloc.qui)
     const poses = POSES[bloc.qui].filter(([, anim]) => noms.includes(anim))
     const choisie = r.tenue ? poses.findIndex(([, anim, de]) => anim === r.anim && de === r.de) : -1
-    const option = (valeur: string, texte: string) => creer('option', { value: valeur }, texte)
-    const liste = creer(
-      'select',
-      {},
-      creer('optgroup', { label: 'Poses toutes prêtes' }, ...poses.map(([nom], i) => option(`pose ${i}`, nom))),
-      creer('optgroup', { label: 'Animations' }, ...this.animations(bloc.qui).map(([v, texte]) => option(v, texte))),
-    )
-    liste.value = choisie >= 0 ? `pose ${choisie}` : r.anim
-    liste.addEventListener('change', () =>
-      this.refaire((film) => {
-        const ici = lire(film)
-        const pose = liste.value.startsWith('pose ') ? poses[Number(liste.value.slice(5))] : undefined
-        if (pose) Object.assign(ici, { anim: pose[1], de: pose[2], tenue: true })
-        else {
-          Object.assign(ici, { anim: liste.value, de: 0 })
-          delete ici.tenue
-        }
-      }),
-    )
+    const toutes: Entree[] = poses.map(([nom, anim, de], i) => ({ valeur: `pose ${i}`, nom, anim, tenue: de, perso: bloc.qui, categorie: 'Poses toutes prêtes' }))
+    const puis = this.anim('Puis il fait', bloc.qui, choisie >= 0 ? `pose ${choisie}` : r.anim, (v, film) => {
+      const ici = lire(film)
+      const pose = v.startsWith('pose ') ? poses[Number(v.slice(5))] : undefined
+      if (pose) Object.assign(ici, { anim: pose[1], de: pose[2], tenue: true })
+      else {
+        Object.assign(ici, { anim: v, de: 0 })
+        delete ici.tenue
+      }
+    }, { redessine: true, avant: toutes })
     this.boite.append(
-      this.champ('Puis il fait', liste),
+      puis,
       ...(r.tenue
         ? []
         : [
@@ -257,8 +269,8 @@ export class Panneau {
       creer('h2', {}, film.titre),
       creer('p', { class: 'quand' }, `${secondes(film.duree)} · ${film.repliques.length} répliques · ${film.camera.length} plans`),
       this.nombre('Durée (s)', film.duree, 0.5, (v, f) => (f.duree = Math.max(5, v))),
-      this.liste('Sa marche, à lui', film.acteurs.lui.marche, this.animations('lui'), (v, f) => (f.acteurs.lui.marche = v)),
-      this.liste('Sa marche, à elle', film.acteurs.elle.marche, this.animations('elle'), (v, f) => (f.acteurs.elle.marche = v)),
+      this.anim('Sa marche, à lui', 'lui', film.acteurs.lui.marche, (v, f) => (f.acteurs.lui.marche = v)),
+      this.anim('Sa marche, à elle', 'elle', film.acteurs.elle.marche, (v, f) => (f.acteurs.elle.marche = v)),
       creer(
         'ul',
         { class: 'aide' },
@@ -288,7 +300,7 @@ export class Panneau {
 
   private geste(g: GesteDuFilm): void {
     this.boite.append(
-      this.liste('Geste', g.nom, this.animations(g.qui), (v) => (g.nom = v)),
+      this.anim('Geste', g.qui, g.nom, (v) => (g.nom = v)),
       this.liste('Mains', g.main ?? '', [['', 'Les deux'], ['G', 'La gauche'], ['D', 'La droite']], (v) => {
         if (v) g.main = v as 'G' | 'D'
         else delete g.main
@@ -329,10 +341,10 @@ export class Panneau {
         p.posture = posture
         delete p.anim
       }, true),
-      this.liste('Animation', p.anim ?? '', [['', 'Celle de sa posture'], ...this.animations(qui)], (v) => {
+      this.anim('Animation', qui, p.anim ?? '', (v) => {
         if (v) p.anim = v
         else delete p.anim
-      }),
+      }, { avant: [{ valeur: '', nom: 'Celle de sa posture', perso: qui, categorie: 'Cinématiques' }] }),
     )
     if (p.posture === 'marche') return this.marche(p, avant ? [avant.x, avant.z] : null)
 

@@ -73,10 +73,10 @@ async function ouvrir(): Promise<void> {
   const page = creer('div')
   creer('div', {}, page)
   const partie = new Partie({ toile, page }, salleEssai(), reglages, { perso: elle, mannequin: communs, ennemi: bande, pnj: passant, chat }, { legere: false, calme: false })
-  const moules: Record<Qui, readonly string[]> = {
-    lui: [...lui.moule.avecMouvements(gestes).animations.keys()],
-    elle: [...elle.moule.avecMouvements(gestes).animations.keys()],
-  }
+  const enBalade: Record<Qui, Moule> = { lui: lui.moule.avecMouvements(gestes), elle: elle.moule.avecMouvements(gestes) }
+  const moules: Record<Qui, readonly string[]> = { lui: [...enBalade.lui.animations.keys()], elle: [...enBalade.elle.animations.keys()] }
+  const base = await mouvementsDeBase()
+  let surLeToit: Record<Qui, Moule> | null = null
   const balade = (film: Film) => new Cinematique(partie.rendu.ouvrir(), distribution, gestes, new Bruits(partie.son), { film, dans: $('cadre'), animations: (qui) => moules[qui] })
   let cine: Cinematique | null = balade(carnet.film)
   let scene: Jouee = cine
@@ -144,6 +144,15 @@ async function ouvrir(): Promise<void> {
     ou: (instant) => (scene instanceof SceneDuToit ? scene.ou(instant) : placer(montre(), instant, scene.allure)),
     // Les scènes du toit ont leurs mouvements à elles, en plus de ceux du perso.
     animations: (qui) => (fiche.partition && toit ? [...new Set([...distribution[qui].moule.animations.keys(), ...toit.gestes.animations.keys()])] : moules[qui]),
+    moule(qui) {
+      if (!fiche.partition || !toit) return enBalade[qui]
+      surLeToit ??= { lui: distribution.lui.moule.avecMouvements(toit.gestes), elle: distribution.elle.moule.avecMouvements(toit.gestes) }
+      return surLeToit[qui]
+    },
+    propre(qui, nom) {
+      const sien = distribution[qui].moule.animations.get(nom)
+      return sien && sien !== base.animations.get(nom) ? qui : null
+    },
     vueLibre: () => vue.cadrage(),
     dire(texte) {
       $('mot').textContent = texte
