@@ -149,4 +149,14 @@ export const PLANS: readonly Plan[] = [{ de: 0, champ: 45, oeil: [8, 1.6, 4], vi
 /** Posée dans l'éditeur : son bras gauche, pendant qu'il rappelle l'encre et parle. */
 export const RETOUCHES: readonly Retouche[] = [
   { de: 6.2, a: 14.35, fondu: 0.35, qui: 'lui', os: { brasG: [52.9, -61.4, 2.3], avantbrasG: [-10.7, 2.9, -18.2], mainG: [0, 0, 0] } },
+  // Au début de « Final releve », fait pour ses jambes à lui, elle s'enfonce de 20 cm dans la dalle : on la remonte d'autant.
+  // Mesuré sur sa peau tous les 1/30 s.
+  {
+    de: 18.22,
+    a: 19.2,
+    fondu: 0,
+    qui: 'elle',
+    os: { corps: [0, 0, 0], deplacement: [0, 0, 0] },
+    poses: ([[0.22, 0.2], [0.46, 0.075], [0.98, 0]] as const).map(([apres, haut]) => ({ apres, os: { corps: [0, 0, 0] as [number, number, number], deplacement: [0, haut, 0] as [number, number, number] } })),
+  },
 ]
