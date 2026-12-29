@@ -2,6 +2,43 @@
 import * as THREE from 'three'
 import type { Perso } from '../../src/affichage/perso'
 
+const SOMMETS = `
+#include <common>
+#include <skinning_pars_vertex>
+attribute vec3 clair;
+attribute vec3 ombre;
+varying vec3 vClair;
+varying vec3 vOmbre;
+varying vec3 vNormale;
+void main() {
+  vClair = clair;
+  vOmbre = ombre;
+  #include <beginnormal_vertex>
+  #include <skinbase_vertex>
+  #include <skinnormal_vertex>
+  vNormale = mat3(modelMatrix) * objectNormal;
+  #include <begin_vertex>
+  #include <skinning_vertex>
+  vec4 monde = modelMatrix * vec4(transformed, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * monde;
+#ifdef MOTIF
+  vec4 devant = projectionMatrix * viewMatrix * vec4(monde.xyz + normalize(cameraPosition - monde.xyz) * 0.006, 1.0);
+  gl_Position.z = devant.z / devant.w * gl_Position.w;
+#endif
+}
+`
+
+/** Deux tons, comme dans le jeu : au jour ou à l'ombre. */
+const APLATS = `
+varying vec3 vClair;
+varying vec3 vOmbre;
+varying vec3 vNormale;
+void main() {
+  vec3 n = normalize(vNormale) * (gl_FrontFacing ? 1.0 : -1.0);
+  gl_FragColor = vec4(mix(vOmbre, vClair, step(0.06, dot(n, normalize(vec3(0.45, 0.75, 0.5))))), 1.0);
+}
+`
+
 export interface Apercu {
   /** `tenue` : l'instant, en part de l'animation, où la figer : une pose. */
   montrer(anim: string, tenue?: number): void
@@ -23,37 +60,38 @@ export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | nu
   rendu.setPixelRatio(Math.min(devicePixelRatio, 2))
   rendu.setSize(toile.clientWidth || 340, toile.clientHeight || 400, false)
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#2a2536')
-  const soleil = new THREE.DirectionalLight('#fff4e6', 2.2)
-  soleil.position.set(2, 4, 3)
-  scene.add(soleil, new THREE.HemisphereLight('#cfd8ff', '#40324a', 1.6))
-  const sol = new THREE.GridHelper(40, 40, '#5c5470', '#3d3750')
+  // Les tons du jeu sont écrits tels quels : pas de lumière qui les délave.
+  scene.background = new THREE.Color().setStyle('#2a2536', THREE.LinearSRGBColorSpace)
+  rendu.outputColorSpace = THREE.LinearSRGBColorSpace
+  const sol = new THREE.GridHelper(40, 40, new THREE.Color().setStyle('#5c5470', THREE.LinearSRGBColorSpace), new THREE.Color().setStyle('#3d3750', THREE.LinearSRGBColorSpace))
   scene.add(sol)
   const camera = new THREE.PerspectiveCamera(32, (toile.clientWidth || 340) / (toile.clientHeight || 400), 0.1, 60)
 
   const { moule } = perso
   const matiere = moule.sommets.getAttribute('matiere')
-  const tons = moule.couleurs.uClair.value
-  const couleurs = new Float32Array(matiere.count * 3)
-  const ton = new THREE.Color()
-  for (let i = 0; i < matiere.count; i++) {
-    const t = tons[matiere.getX(i)]!
-    ton.setRGB(t.x, t.y, t.z, THREE.SRGBColorSpace).toArray(couleurs, i * 3)
-  }
-  const teinte = new THREE.BufferAttribute(couleurs, 3)
-  // Ses pièces, puis les dessins posés dessus : les yeux, la bouche, les coutures.
+  const [clairs, ombres] = [moule.couleurs.uClair.value, moule.couleurs.uOmbre.value].map((tons) => {
+    const couleurs = new Float32Array(matiere.count * 3)
+    for (let i = 0; i < matiere.count; i++) tons[matiere.getX(i)]!.toArray(couleurs, i * 3)
+    return new THREE.BufferAttribute(couleurs, 3)
+  }) as [THREE.BufferAttribute, THREE.BufferAttribute]
+  // Ses pièces, puis les dessins posés dessus (les yeux, la bouche, les os du pantalon), comme le jeu les dessine :
+  // tirés un peu vers l'œil pour ne pas s'enfoncer dans ce qui les porte.
   const formes = [perso.pleins, perso.motifs].map((forme, i) => {
     const geometrie = forme.clone()
-    geometrie.setAttribute('color', teinte)
-    const materiau = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: i === 1, polygonOffsetFactor: -1, polygonOffsetUnits: -3000 })
-    perso.place.add(perso.objet(geometrie, materiau))
+    geometrie.setAttribute('clair', clairs)
+    geometrie.setAttribute('ombre', ombres)
+    const materiau = new THREE.ShaderMaterial({ vertexShader: SOMMETS, fragmentShader: APLATS, side: THREE.DoubleSide, depthWrite: i === 0, defines: i === 1 ? { MOTIF: 1 } : {} })
+    const objet = perso.objet(geometrie, materiau)
+    objet.renderOrder = i
+    objet.frustumCulled = false
+    perso.place.add(objet)
     return { geometrie, materiau }
   })
   scene.add(perso.place)
 
   const melangeur = new THREE.AnimationMixer(perso.modele)
   const bassin = perso.a('bassin') ? perso.os('bassin') : perso.modele
-  const vise = new THREE.Vector3(0, 0.95, 0)
+  const vise = new THREE.Vector3(0, 0.8, 0)
   const ici = new THREE.Vector3()
   let duree = 0
   let fige: number | null = null
@@ -67,8 +105,8 @@ export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | nu
     perso.place.updateMatrixWorld(true)
     bassin.getWorldPosition(ici)
     // La caméra suit ce qui se déplace, sans sauter à chaque pas.
-    vise.lerp(ici.setY(Math.max(0.95, ici.y)), 0.15)
-    camera.position.set(vise.x + 2.6, vise.y + 0.55, vise.z + 3.9)
+    vise.lerp(ici.setY(Math.max(0.75, ici.y)), 0.15)
+    camera.position.set(vise.x + 2.1, vise.y + 0.45, vise.z + 3.2)
     camera.lookAt(vise)
     rendu.render(scene, camera)
   }
