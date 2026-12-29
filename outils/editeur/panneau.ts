@@ -1,0 +1,427 @@
+/** Le panneau de droite : tout ce qu'on peut changer à ce qui est choisi. */
+import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
+import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle } from '../../src/cinematique/film/jouer'
+import { creer } from '../../src/interface/elements'
+import { type Contexte, secondes } from './contexte'
+import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES } from './pistes'
+
+export const OS: Readonly<Record<string, string>> = {
+  tete: 'Tête', cou: 'Cou', torse: 'Buste', bassin: 'Bassin',
+  epauleG: 'Épaule gauche', brasG: 'Bras gauche', avantbrasG: 'Avant-bras gauche', mainG: 'Main gauche',
+  epauleD: 'Épaule droite', brasD: 'Bras droit', avantbrasD: 'Avant-bras droit', mainD: 'Main droite',
+  cuisseG: 'Cuisse gauche', molletG: 'Mollet gauche', piedG: 'Pied gauche',
+  cuisseD: 'Cuisse droite', molletD: 'Mollet droit', piedD: 'Pied droit',
+}
+
+const DEG = 180 / Math.PI
+
+export class Panneau {
+  constructor(
+    private readonly boite: HTMLElement,
+    private readonly c: Contexte,
+  ) {
+    // Un champ qu'on quitte : le changement est fini, il s'annulera d'un coup.
+    boite.addEventListener('change', () => c.carnet.finir())
+    boite.addEventListener('focusout', () => c.carnet.finir())
+  }
+
+  private changer(faire: (film: Film) => void): void {
+    this.c.carnet.retenir()
+    faire(this.c.carnet.film)
+    this.c.carnet.touche('panneau')
+  }
+
+  /** Change la forme du panneau lui-même : il se redessine. */
+  private refaire(faire: (film: Film) => void): void {
+    this.c.carnet.modifier('carnet', faire)
+  }
+
+  private champ(nom: string, ...controles: Node[]): HTMLElement {
+    return creer('label', { class: 'champ' }, creer('span', {}, nom), ...controles)
+  }
+
+  private nombre(nom: string, valeur: number, pas: number, poser: (v: number, film: Film) => void): HTMLElement {
+    const champ = creer('input', { type: 'number', step: String(pas), value: String(arrondi(valeur)) })
+    champ.addEventListener('input', () => {
+      const v = champ.valueAsNumber
+      if (Number.isFinite(v)) this.changer((film) => poser(v, film))
+    })
+    return this.champ(nom, champ)
+  }
+
+  private curseur(nom: string, valeur: number, [min, max, pas]: readonly [number, number, number], poser: (v: number, film: Film) => void, unite = ''): HTMLElement {
+    const montre = creer('output', {}, `${arrondi(valeur)}${unite}`)
+    const champ = creer('input', { type: 'range', min: String(min), max: String(max), step: String(pas) })
+    champ.value = String(valeur)
+    champ.addEventListener('input', () => {
+      montre.textContent = `${arrondi(champ.valueAsNumber)}${unite}`
+      this.changer((film) => poser(champ.valueAsNumber, film))
+    })
+    return this.champ(nom, champ, montre)
+  }
+
+  private liste(nom: string, valeur: string, choix: readonly (readonly [valeur: string, texte: string])[], poser: (v: string, film: Film) => void, redessine = false): HTMLElement {
+    const liste = creer('select', {}, ...choix.map(([v, texte]) => creer('option', { value: v }, texte)))
+    liste.value = valeur
+    liste.addEventListener('change', () => (redessine ? this.refaire((film) => poser(liste.value, film)) : this.changer((film) => poser(liste.value, film))))
+    return this.champ(nom, liste)
+  }
+
+  private coche(nom: string, valeur: boolean, poser: (v: boolean, film: Film) => void, redessine = false): HTMLElement {
+    const champ = creer('input', { type: 'checkbox' })
+    champ.checked = valeur
+    champ.addEventListener('change', () => (redessine ? this.refaire((film) => poser(champ.checked, film)) : this.changer((film) => poser(champ.checked, film))))
+    return creer('label', { class: 'coche' }, champ, nom)
+  }
+
+  private bouton(texte: string, faire: () => void, classe = ''): HTMLButtonElement {
+    const bouton = creer('button', { type: 'button', class: classe }, texte)
+    bouton.addEventListener('click', faire)
+    return bouton
+  }
+
+  private animations(qui: Qui): (readonly [string, string])[] {
+    const noms = this.c.animations(qui)
+    const parole = noms.filter((nom) => nom.startsWith('Cine ') || nom.startsWith('Son '))
+    const reste = noms.filter((nom) => !parole.includes(nom))
+    return [...parole.sort(), ...reste.sort()].map((nom) => [nom, nom] as const)
+  }
+
+  dessiner(): void {
+    const { choix, film } = this.c
+    this.boite.replaceChildren()
+    if (!choix) return this.scene(film)
+    const { piste, element } = choix
+    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir' }
+    const [de, a] = [debutDe(element), finDe(piste, film, element)]
+    this.boite.append(creer('h2', {}, `${titres[piste.type]}${piste.qui ? ` · ${NOMS[piste.qui]}` : ''}`), creer('p', { class: 'quand' }, `${secondes(de)} → ${secondes(a)}`))
+    if (!fixe(piste, film, element)) this.boite.append(this.nombre('Début (s)', de, 0.1, (v, f) => deplacer(piste, f, element, v)))
+    if (piste.type !== 'place' && piste.type !== 'plan') this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
+
+    if (piste.type === 'replique') this.replique(element as Replique)
+    else if (piste.type === 'geste') this.geste(element as GesteDuFilm)
+    else if (piste.type === 'place') this.place(element as Place, piste.qui!)
+    else if (piste.type === 'regard') this.regard(element as RegardDuFilm)
+    else if (piste.type === 'retouche') this.retouche(element as Retouche)
+    else if (piste.type === 'plan') this.plan(element as Plan)
+    else if (piste.type === 'lampe') this.lampe(element as Lampe)
+    else this.fondu(element as Fondu)
+
+    if (!fixe(piste, film, element)) {
+      this.boite.append(
+        creer(
+          'div',
+          { class: 'actions' },
+          this.bouton('Effacer', () => {
+            this.refaire((f) => effacer(piste, f, element))
+            this.c.choisir(null)
+          }, 'danger'),
+        ),
+      )
+    }
+  }
+
+  private scene(film: Film): void {
+    this.boite.append(
+      creer('h2', {}, film.titre),
+      creer('p', { class: 'quand' }, `${secondes(film.duree)} · ${film.repliques.length} répliques · ${film.camera.length} plans`),
+      this.nombre('Durée (s)', film.duree, 0.5, (v, f) => (f.duree = Math.max(5, v))),
+      this.liste('Sa marche, à lui', film.acteurs.lui.marche, this.animations('lui'), (v, f) => (f.acteurs.lui.marche = v)),
+      this.liste('Sa marche, à elle', film.acteurs.elle.marche, this.animations('elle'), (v, f) => (f.acteurs.elle.marche = v)),
+      creer(
+        'ul',
+        { class: 'aide' },
+        ...[
+          'Clique un bloc en bas pour le changer. Tire-le pour le déplacer, tire ses bords pour l’allonger.',
+          'Maj + tirer : tout ce qui suit glisse avec.',
+          'Le « + » d’une ligne ajoute à l’instant montré. Sur la ligne Caméra, il coupe.',
+          '« Vue libre » : tu tournes autour de la scène, et tu tires les points à la souris (chemins, caméra, lumières).',
+          '« Pose retouchée » : ajoute un bloc, clique une articulation du perso, puis tourne les anneaux.',
+          'Espace : lecture · ← → : image par image · Ctrl+Z : annuler · C : vue libre.',
+        ].map((texte) => creer('li', {}, texte)),
+      ),
+    )
+  }
+
+  private replique(r: Replique): void {
+    const texte = creer('textarea', { rows: '3' })
+    texte.value = r.texte
+    texte.addEventListener('input', () => this.changer(() => (r.texte = texte.value)))
+    this.boite.append(
+      this.liste('Qui parle', r.qui, [['lui', 'Lui'], ['elle', 'Elle']], (v) => (r.qui = v as Qui)),
+      this.champ('Texte', texte),
+    )
+  }
+
+  private geste(g: GesteDuFilm): void {
+    this.boite.append(
+      this.liste('Geste', g.nom, this.animations(g.qui), (v) => (g.nom = v)),
+      this.liste('Mains', g.main ?? '', [['', 'Les deux'], ['G', 'La gauche'], ['D', 'La droite']], (v) => {
+        if (v) g.main = v as 'G' | 'D'
+        else delete g.main
+      }),
+      this.coche('Le buste suit aussi', g.buste === true, (v) => {
+        if (v) g.buste = true
+        else delete g.buste
+      }),
+    )
+  }
+
+  private place(p: Place, qui: Qui): void {
+    const { film, allure } = this.c
+    const rang = film.acteurs[qui].places.indexOf(p)
+    const avant = rang > 0 ? etatDe(film, qui, p.de, allure, rang - 1) : null
+    const ici = etatDe(film, qui, p.de, allure, rang)
+    this.boite.append(
+      this.liste('Il ou elle', p.posture, Object.entries(POSTURES), (v) => {
+        const posture = v as Place['posture']
+        if (posture === 'marche') {
+          const cap = ici.cap
+          p.par = [[arrondi(ici.x + Math.sin(cap) * 3), arrondi(ici.z + Math.cos(cap) * 3)]]
+          p.y = arrondi(ici.y)
+          if (rang === 0) p.depart = [arrondi(ici.x), arrondi(ici.z)]
+          delete p.ou
+          delete p.cap
+        } else {
+          if (p.posture === 'marche' && (rang === 0 || p.depart)) {
+            const [x, z] = p.depart ?? [ici.x, ici.z]
+            p.ou = [x, p.y ?? ici.y, z]
+          }
+          delete p.par
+          delete p.depart
+          delete p.y
+          delete p.mise
+          delete p.phase
+        }
+        p.posture = posture
+        delete p.anim
+      }, true),
+      this.liste('Animation', p.anim ?? '', [['', 'Celle de sa posture'], ...this.animations(qui)], (v) => {
+        if (v) p.anim = v
+        else delete p.anim
+      }),
+    )
+    if (p.posture === 'marche') return this.marche(p, avant ? [avant.x, avant.z] : null)
+
+    if (rang > 0) {
+      this.boite.append(
+        this.coche('Reste là où il était', !p.ou, (v) => {
+          if (v) {
+            delete p.ou
+            delete p.cap
+          } else {
+            p.ou = [arrondi(ici.x), arrondi(ici.y), arrondi(ici.z)]
+            p.cap = ici.cap
+          }
+        }, true),
+      )
+    }
+    if (p.ou) {
+      const ou = p.ou
+      this.boite.append(
+        this.nombre('X (m)', ou[0], 0.05, (v) => (ou[0] = v)),
+        this.nombre('Hauteur (m)', ou[1], 0.05, (v) => (ou[1] = v)),
+        this.nombre('Z (m)', ou[2], 0.05, (v) => (ou[2] = v)),
+      )
+    }
+    this.boite.append(this.curseur('Tourné vers', Math.round((p.cap ?? ici.cap) * DEG), [-180, 180, 1], (v) => (p.cap = v / DEG), '°'))
+  }
+
+  private marche(p: Place, debut: Sol | null): void {
+    const { allure } = this.c
+    const chemin = marcheDe(p, debut ? { x: debut[0], y: 0, z: debut[1], cap: 0, posture: 'debout', chemin: 0 } : null)
+    this.boite.append(
+      creer('p', { class: 'mot' }, `${chemin.long.toFixed(1).replace('.', ',')} m à ${allure.toFixed(2).replace('.', ',')} m/s : ${(chemin.long / allure).toFixed(1).replace('.', ',')} s de marche. Ses pieds suivent le chemin, ils ne glissent pas.`),
+      this.nombre('Départ en douceur (s)', p.mise ?? 0.5, 0.1, (v) => (p.mise = Math.max(0, v))),
+      this.nombre('Décalage du pas (m)', p.phase ?? 0, 0.05, (v) => (p.phase = v)),
+      this.coche('Part de là où il est', !p.depart, (v) => {
+        if (v) delete p.depart
+        else p.depart = debut ?? [p.par![0]![0], p.par![0]![1]]
+      }, true),
+    )
+    const points = p.par!
+    const ligne = (nom: string, point: Sol, i: number | null) => {
+      const [x, z] = [0, 1].map((axe) => {
+        const champ = creer('input', { type: 'number', step: '0.1', value: String(arrondi(point[axe]!)), 'aria-label': `${nom}, ${axe ? 'Z' : 'X'}` })
+        champ.addEventListener('input', () => {
+          if (Number.isFinite(champ.valueAsNumber)) this.changer(() => (point[axe] = champ.valueAsNumber))
+        })
+        return champ
+      })
+      const enlever = i !== null && points.length > 1 ? this.bouton('×', () => this.refaire(() => points.splice(i, 1))) : creer('span')
+      return creer('div', { class: 'point' }, creer('span', {}, nom), x!, z!, enlever)
+    }
+    this.boite.append(
+      creer('h3', {}, 'Le chemin (X, Z)'),
+      ...(p.depart ? [ligne('Départ', p.depart, null)] : []),
+      ...points.map((point, i) => ligne(`Point ${i + 1}`, point, i)),
+      creer(
+        'div',
+        { class: 'actions' },
+        this.bouton('+ Un point au bout', () =>
+          this.refaire(() => {
+            const fin = points[points.length - 1]!
+            const d = chemin.en(chemin.long)
+            points.push([arrondi(fin[0] + Math.sin(d.cap) * 2), arrondi(fin[1] + Math.cos(d.cap) * 2)])
+          }),
+        ),
+      ),
+    )
+  }
+
+  private regard(r: RegardDuFilm): void {
+    const vers = Array.isArray(r.vers) ? 'point' : r.vers
+    this.boite.append(
+      this.liste('Regarde', vers, [['autre', 'L’autre'], ['devant', 'Devant soi'], ['camera', 'La caméra'], ['point', 'Un point précis']], (v) => {
+        if (v !== 'point') r.vers = v as 'autre' | 'devant' | 'camera'
+        else {
+          const ou = this.c.ou(this.c.t)[r.qui]
+          r.vers = [arrondi(ou.x + Math.sin(ou.cap) * 3), arrondi(ou.y + 1.5), arrondi(ou.z + Math.cos(ou.cap) * 3)]
+        }
+      }, true),
+      this.curseur('À quel point', r.force, [0, 1, 0.05], (v) => (r.force = v)),
+    )
+    if (Array.isArray(r.vers)) {
+      const p = r.vers
+      this.boite.append(
+        ...(['X', 'Hauteur', 'Z'] as const).map((nom, i) => this.nombre(`${nom} (m)`, p[i]!, 0.1, (v) => (p[i] = v))),
+        creer('p', { class: 'mot' }, 'En vue libre, tire le point à la souris.'),
+      )
+    }
+  }
+
+  private retouche(r: Retouche): void {
+    const { c } = this
+    this.boite.append(
+      this.nombre('Fondu (s)', r.fondu, 0.05, (v) => (r.fondu = Math.max(0, v))),
+      creer('p', { class: 'mot' }, 'Clique une articulation sur le perso (ou choisis-la ici), puis tourne les anneaux ou les curseurs.'),
+      creer(
+        'div',
+        { class: 'os' },
+        ...Object.entries(OS).map(([os, nom]) => {
+          const b = this.bouton(nom, () => {
+            c.os = os
+            c.choisir(c.choix)
+          }, `${c.os === os ? 'actif' : ''}${r.os[os] ? ' touche' : ''}`)
+          return b
+        }),
+      ),
+    )
+    const os = c.os
+    if (!os || !OS[os]) return
+    const angles = r.os[os] ?? [0, 0, 0]
+    const noms = ['Bascule avant / arrière', 'Pivote sur lui-même', 'Penche de côté']
+    this.boite.append(
+      creer('h3', {}, OS[os]!),
+      ...noms.map((nom, i) =>
+        this.curseur(nom, angles[i]!, [-150, 150, 1], (v) => {
+          const a = (r.os[os] ??= [0, 0, 0]) as Point
+          a[i] = v
+        }, '°'),
+      ),
+      creer(
+        'div',
+        { class: 'actions' },
+        this.bouton('Remettre cet os', () => this.refaire(() => delete r.os[os])),
+        this.bouton('Tout remettre', () => this.refaire(() => (r.os = {}))),
+      ),
+    )
+  }
+
+  /** La clé de ce canal à cet endroit du plan, faite de la vue libre. */
+  private cadrer(plan: Plan, u: number): void {
+    const vue = this.c.vueLibre()
+    if (!vue) return this.c.dire('Passe d’abord en vue libre, place-toi, puis reviens cliquer ici.')
+    const t = plan.de + u * (finDuPlan(this.c.film, this.c.film.camera.indexOf(plan)) - plan.de)
+    const ou = this.c.ou(t)
+    this.refaire(() => {
+      plan.champ = Math.round(vue.champ)
+      for (const canal of ['oeil', 'vise'] as const) {
+        const cles = plan[canal]
+        let i = cles.findIndex((k) => Math.abs(k.u - u) < 0.03)
+        const proche = cles[i >= 0 ? i : cles.length - 1]!
+        const zero = ancre(proche.en, ou)
+        const p = vue[canal].map((v, axe) => arrondi(v - zero[axe]!)) as Point
+        if (i >= 0) cles[i] = { ...proche, p }
+        else {
+          cles.push({ u: arrondi(u), en: proche.en, p, courbe: 'douce' })
+          cles.sort((a, b) => a.u - b.u)
+        }
+      }
+    })
+    this.c.aller(Math.min(t, this.c.film.duree - 0.01))
+  }
+
+  private plan(plan: Plan): void {
+    const film = this.c.film
+    const rang = film.camera.indexOf(plan)
+    const fin = finDuPlan(film, rang)
+    const u = Math.min(1, Math.max(0, (this.c.t - plan.de) / (fin - plan.de || 1)))
+    this.boite.append(
+      this.curseur('Champ (zoom)', plan.champ, [15, 90, 1], (v) => (plan.champ = v), '°'),
+      creer('h3', {}, 'Cadrer depuis la vue libre'),
+      creer(
+        'div',
+        { class: 'actions' },
+        this.bouton('Début du plan = ma vue', () => this.cadrer(plan, 0)),
+        this.bouton('Fin du plan = ma vue', () => this.cadrer(plan, 1)),
+        this.bouton('Ici = ma vue', () => this.cadrer(plan, u)),
+      ),
+    )
+    for (const [canal, titre] of [['oeil', 'Où est la caméra'], ['vise', 'Ce qu’elle vise']] as const) {
+      const cles = plan[canal]
+      this.boite.append(creer('h3', {}, titre))
+      cles.forEach((cle, i) => this.boite.append(this.cle(plan, cles, cle, i, fin)))
+    }
+  }
+
+  private cle(plan: Plan, cles: Cle[], cle: Cle, i: number, fin: number): HTMLElement {
+    const t = plan.de + cle.u * (fin - plan.de)
+    const ancres = creer('select', { 'aria-label': 'Accrochée à' }, ...([['monde', 'au décor'], ['lui', 'à lui'], ['elle', 'à elle'], ['deux', 'aux deux']] as const).map(([v, texte]) => creer('option', { value: v }, texte)))
+    ancres.value = cle.en
+    // Changer d'accroche ne bouge pas la caméra.
+    ancres.addEventListener('change', () => {
+      const ou = this.c.ou(t)
+      const monde = placeDeLaCle(cle, ou)
+      this.refaire(() => {
+        cle.en = ancres.value as Cle['en']
+        const zero = ancre(cle.en, ou)
+        cle.p = monde.map((v, axe) => arrondi(v - zero[axe]!)) as Point
+      })
+    })
+    const courbe = creer('select', { 'aria-label': 'Comment elle y arrive' }, creer('option', { value: 'droite' }, 'régulier'), creer('option', { value: 'douce' }, 'en douceur'), ...(Array.isArray(cle.courbe) ? [creer('option', { value: 'mixte' }, 'mixte')] : []))
+    courbe.value = Array.isArray(cle.courbe) ? 'mixte' : (cle.courbe ?? 'droite')
+    courbe.addEventListener('change', () => this.changer(() => (cle.courbe = courbe.value as 'droite' | 'douce')))
+    const quand = creer('input', { type: 'number', step: '5', min: '0', max: '100', value: String(Math.round(cle.u * 100)), 'aria-label': 'Moment dans le plan, en %' })
+    quand.addEventListener('change', () => {
+      if (!Number.isFinite(quand.valueAsNumber)) return
+      this.refaire(() => {
+        cle.u = Math.min(1, Math.max(0, quand.valueAsNumber / 100))
+        cles.sort((a, b) => a.u - b.u)
+      })
+    })
+    const enlever = cles.length > 1 ? this.bouton('×', () => this.refaire(() => cles.splice(i, 1))) : creer('span')
+    return creer('div', { class: 'cle' }, quand, creer('span', {}, '%'), ancres, i > 0 ? courbe : creer('span'), enlever)
+  }
+
+  private lampe(l: Lampe): void {
+    const hexa = `#${l.couleur.map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('')}`
+    const couleur = creer('input', { type: 'color', value: hexa })
+    couleur.addEventListener('input', () => this.changer(() => (l.couleur = [0, 2, 4].map((i) => arrondi(parseInt(couleur.value.slice(1 + i, 3 + i), 16) / 255)) as Point)))
+    this.boite.append(
+      this.curseur('Force', l.force, [0, 2, 0.05], (v) => (l.force = v)),
+      this.curseur('Portée', l.portee, [1, 15, 0.1], (v) => (l.portee = v), ' m'),
+      this.champ('Couleur', couleur),
+      ...(['X', 'Hauteur', 'Z'] as const).map((nom, i) => this.nombre(`${nom} (m)`, l.en[i]!, 0.1, (v) => (l.en[i] = v))),
+    )
+  }
+
+  private fondu(f: Fondu): void {
+    this.boite.append(
+      this.curseur('Noir au début', f.noirDe, [0, 1, 0.05], (v) => (f.noirDe = v)),
+      this.curseur('Noir à la fin', f.noirA, [0, 1, 0.05], (v) => (f.noirA = v)),
+    )
+  }
+
+}
+

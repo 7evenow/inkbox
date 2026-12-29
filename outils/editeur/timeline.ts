@@ -1,0 +1,209 @@
+/** La timeline : une ligne par sorte de chose, un bloc par élément. On tire un bloc pour le déplacer, ses bords pour l'étirer. */
+import { creer } from '../../src/interface/elements'
+import { type Contexte, secondes } from './contexte'
+import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, PISTES, pousser } from './pistes'
+
+/** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
+const AIMANT = 7
+
+export class Timeline {
+  /** Pixels par seconde. */
+  private echelle = 26
+  private readonly lignes = creer('div', { class: 'lignes' })
+  private readonly regle = creer('div', { class: 'regle' })
+  private readonly tete = creer('i', { class: 'tete', 'aria-hidden': 'true' })
+  private readonly contenu = creer('div', { class: 'contenu' }, this.regle, this.lignes, this.tete)
+
+  constructor(
+    private readonly boite: HTMLElement,
+    private readonly c: Contexte,
+  ) {
+    boite.append(this.contenu)
+    this.regle.addEventListener('pointerdown', (e) => this.defiler(e))
+    boite.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey && !e.metaKey) return
+        e.preventDefault()
+        this.zoomer(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+      },
+      { passive: false },
+    )
+  }
+
+  zoomer(facteur: number): void {
+    this.echelle = Math.min(160, Math.max(6, this.echelle * facteur))
+    this.dessiner()
+    this.suivre(true)
+  }
+
+  toutVoir(): void {
+    this.echelle = Math.max(6, (this.boite.clientWidth - 190) / this.c.film.duree)
+    this.dessiner()
+  }
+
+  /** L'instant sous le curseur. */
+  private instant(e: PointerEvent): number {
+    return (e.clientX - this.regle.getBoundingClientRect().left) / this.echelle
+  }
+
+  private defiler(e: PointerEvent): void {
+    e.preventDefault()
+    this.c.aller(this.instant(e))
+    const bouger = (e: PointerEvent) => this.c.aller(this.instant(e))
+    const lacher = () => {
+      removeEventListener('pointermove', bouger)
+      removeEventListener('pointerup', lacher)
+    }
+    addEventListener('pointermove', bouger)
+    addEventListener('pointerup', lacher)
+  }
+
+  dessiner(): void {
+    const { film, choix } = this.c
+    const large = film.duree * this.echelle
+    this.contenu.style.setProperty('--large', `${large}px`)
+
+    const pas = [1, 2, 5, 10].find((pas) => pas * this.echelle >= 46) ?? 20
+    const marques: HTMLElement[] = []
+    for (let t = 0; t <= film.duree; t += pas) marques.push(creer('span', { style: `left:${t * this.echelle}px` }, `${t} s`))
+    for (const [i, t] of film.decors.entries()) {
+      const marque = creer('button', { type: 'button', class: 'decor', style: `left:${t * this.echelle}px`, title: 'Changement de décor : tire pour le déplacer, la suite glisse avec' }, `Décor ${i + 2}`)
+      marque.addEventListener('pointerdown', (e) => this.tirerLeDecor(e, i))
+      marques.push(marque)
+    }
+    this.regle.replaceChildren(...marques)
+
+    this.lignes.replaceChildren(
+      ...PISTES.map((piste) => {
+        const plus = creer('button', { type: 'button', class: 'plus', title: piste.type === 'plan' ? 'Couper ici : un nouveau plan à l’instant montré' : 'Ajouter à l’instant montré', 'aria-label': `Ajouter : ${piste.nom}` }, '+')
+        plus.addEventListener('click', () => this.ajouter(piste))
+        const voie = creer('div', { class: 'voie' }, ...piste.liste(film).map((element) => this.bloc(piste, element, choix?.element === element)))
+        voie.addEventListener('pointerdown', (e) => {
+          if (e.target !== voie) return
+          this.c.choisir(null)
+          this.defiler(e)
+        })
+        voie.addEventListener('dblclick', (e) => {
+          if (e.target !== voie) return
+          this.c.aller(this.instant(e as PointerEvent))
+          this.ajouter(piste)
+        })
+        return creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+      }),
+    )
+    this.suivre()
+  }
+
+  private ajouter(piste: Piste): void {
+    let neuf!: Element
+    this.c.carnet.modifier('timeline', (film) => (neuf = ajouter(piste, film, this.c.t, this.c.allure)))
+    this.c.choisir({ piste, element: neuf })
+  }
+
+  private bloc(piste: Piste, element: Element, choisi: boolean): HTMLElement {
+    const { film } = this.c
+    const [de, a] = [debutDe(element), finDe(piste, film, element)]
+    const texte = piste.texte(element)
+    const qui = 'qui' in element ? (element as { qui: string }).qui : (piste.qui ?? '')
+    const bloc = creer('div', { class: `bloc ${qui}${choisi ? ' choisi' : ''}`, style: `left:${de * this.echelle}px;width:${Math.max(4, (a - de) * this.echelle - 1)}px`, title: `${texte}\n${secondes(de)} → ${secondes(a)}` }, creer('span', {}, texte))
+    if (etirable(piste)) bloc.append(creer('i', { class: 'bord debut' }), creer('i', { class: 'bord fin' }))
+    bloc.addEventListener('pointerdown', (e) => this.tirer(e, piste, element))
+    return bloc
+  }
+
+  /** Les instants où un bloc tiré se colle. */
+  private reperes(sauf: Element): number[] {
+    const { film, t } = this.c
+    const reperes = [0, film.duree, t, ...film.decors]
+    for (const piste of PISTES) for (const element of piste.liste(film)) if (element !== sauf) reperes.push(debutDe(element), finDe(piste, film, element))
+    return reperes
+  }
+
+  private coller(instant: number, reperes: readonly number[]): number {
+    let [mieux, ecart] = [arrondi(Math.round(instant * 20) / 20), AIMANT / this.echelle]
+    for (const r of reperes) {
+      if (Math.abs(r - instant) < ecart) [mieux, ecart] = [r, Math.abs(r - instant)]
+    }
+    return mieux
+  }
+
+  private tirer(e: PointerEvent, piste: Piste, element: Element): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const bord = (e.target as HTMLElement).classList.contains('bord') ? ((e.target as HTMLElement).classList.contains('debut') ? 'debut' : 'fin') : null
+    const pousse = e.shiftKey && !bord && !fixe(piste, this.c.film, element)
+    const [x, de, a] = [e.clientX, debutDe(element), finDe(piste, this.c.film, element)]
+    const reperes = this.reperes(element)
+    const depart = JSON.stringify(this.c.film)
+    let tire = false
+    this.c.choisir({ piste, element })
+    const bouger = (e: PointerEvent) => {
+      const dt = (e.clientX - x) / this.echelle
+      if (!tire && Math.abs(e.clientX - x) < 3) return
+      tire = true
+      const { carnet } = this.c
+      carnet.retenir()
+      if (bord) etirer(piste, carnet.film, element, bord, this.coller((bord === 'debut' ? de : a) + dt, reperes))
+      else if (pousse) {
+        // On repart à chaque fois de l'état de départ : sinon les écarts s'ajoutent.
+        const neuf = this.coller(de + dt, []) - de
+        const origine = JSON.parse(depart) as typeof carnet.film
+        pousser(origine, de, neuf)
+        Object.assign(carnet.film, origine)
+        const retrouve = piste.liste(carnet.film).find((x) => Math.abs(debutDe(x) - arrondi(de + neuf)) < 0.02)
+        if (retrouve) this.c.choisir({ piste, element: (element = retrouve) })
+      } else {
+        let t = this.coller(de + dt, reperes)
+        const fin = this.coller(a + dt, reperes)
+        if (etirable(piste) && Math.abs(fin - (a + dt)) < Math.abs(t - (de + dt))) t = fin - (a - de)
+        deplacer(piste, carnet.film, element, t)
+      }
+      carnet.touche('tirer')
+    }
+    const lacher = () => {
+      removeEventListener('pointermove', bouger)
+      removeEventListener('pointerup', lacher)
+      this.c.carnet.finir()
+      // Un clic sans tirer montre le début de ce qu'on choisit, s'il n'est pas à l'image.
+      if (!tire && (this.c.t < de || this.c.t >= a)) this.c.aller(Math.min(de + Math.min(0.5, (a - de) / 2), a))
+    }
+    addEventListener('pointermove', bouger)
+    addEventListener('pointerup', lacher)
+  }
+
+  private tirerLeDecor(e: PointerEvent, rang: number): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const t = this.c.film.decors[rang]!
+    const depart = JSON.stringify(this.c.film)
+    const x = e.clientX
+    const bouger = (e: PointerEvent) => {
+      const { carnet } = this.c
+      carnet.retenir()
+      const origine = JSON.parse(depart) as typeof carnet.film
+      const min = (origine.decors[rang - 1] ?? 0) + 1
+      const delta = arrondi(Math.max(min - t, Math.round(((e.clientX - x) / this.echelle) * 10) / 10))
+      pousser(origine, t, delta)
+      Object.assign(carnet.film, origine)
+      carnet.touche('tirer')
+      this.c.choisir(null)
+    }
+    const lacher = () => {
+      removeEventListener('pointermove', bouger)
+      removeEventListener('pointerup', lacher)
+      this.c.carnet.finir()
+    }
+    addEventListener('pointermove', bouger)
+    addEventListener('pointerup', lacher)
+  }
+
+  /** Place la tête de lecture, et la garde à l'écran pendant qu'on joue. */
+  suivre(voir = false): void {
+    const x = this.c.t * this.echelle
+    this.tete.style.transform = `translateX(${x}px)`
+    if (!voir) return
+    const large = this.boite.clientWidth - 190
+    if (x < this.boite.scrollLeft || x > this.boite.scrollLeft + large) this.boite.scrollLeft = x - large * 0.2
+  }
+}

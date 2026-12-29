@@ -1,0 +1,497 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+:root {
+  color-scheme: dark;
+  --fond: #16131d;
+  --volet: #1f1b29;
+  --bord: #342e42;
+  --texte: #f3eee0;
+  --discret: #a49db4;
+  --jaune: #ffcf3a;
+  --lui: #a68ee8;
+  --elle: #ffa14a;
+  --claude-color: var(--texte);
+  --claude-font-family: 'Space Grotesk Variable', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  min-width: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--fond);
+  color: var(--texte);
+  font: 500 13px/1.35 'Space Grotesk Variable', system-ui, sans-serif;
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+header,
+#transport,
+#bandeau {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+}
+
+header {
+  background: var(--volet);
+  border-bottom: 1px solid var(--bord);
+}
+
+h1 {
+  font: 400 18px 'Dela Gothic One', Impact, sans-serif;
+  color: var(--jaune);
+}
+
+#titre {
+  flex: 1;
+  color: var(--discret);
+}
+
+#garde {
+  color: var(--discret);
+  margin-right: 6px;
+}
+
+#bandeau {
+  background: #4a3a10;
+}
+
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: var(--texte);
+  background: #2b2638;
+  border: 1px solid var(--bord);
+  border-radius: 6px;
+  padding: 4px 9px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--discret);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.fort {
+  background: var(--jaune);
+  border-color: var(--jaune);
+  color: #17141f;
+  font-weight: 700;
+}
+
+button[aria-pressed='true'],
+button.actif {
+  background: #54468a;
+  border-color: var(--lui);
+}
+
+button.danger {
+  border-color: #a8405a;
+  color: #ff9db0;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+#scene {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+#place {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #0b090f;
+}
+
+#cadre {
+  position: relative;
+  flex: none;
+  container-type: size;
+}
+
+#cadre > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#attente {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  color: var(--discret);
+}
+
+#transport .large {
+  flex: 1;
+}
+
+#montre {
+  font-variant-numeric: tabular-nums;
+  min-width: 13ch;
+}
+
+#mot {
+  padding: 0 10px;
+  color: var(--jaune);
+  min-height: 1.35em;
+}
+
+#panneau {
+  width: 330px;
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--volet);
+  border-left: 1px solid var(--bord);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+#panneau > * {
+  flex: none;
+}
+
+h2 {
+  font: 400 15px 'Dela Gothic One', Impact, sans-serif;
+}
+
+h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--discret);
+  margin-top: 6px;
+}
+
+.quand,
+.mot,
+.aide {
+  color: var(--discret);
+}
+
+.aide {
+  padding-left: 16px;
+  display: grid;
+  gap: 6px;
+}
+
+.champ {
+  display: grid;
+  grid-template-columns: 118px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.champ textarea {
+  resize: vertical;
+  user-select: text;
+}
+
+.champ input[type='range'] {
+  padding: 0;
+  accent-color: var(--jaune);
+}
+
+.champ output {
+  min-width: 4.5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.coche {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.actions,
+.os {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.os button {
+  padding: 2px 7px;
+  font-size: 12px;
+}
+
+.os button.touche {
+  color: var(--jaune);
+}
+
+.point {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr 28px;
+  gap: 5px;
+  align-items: center;
+}
+
+.cle {
+  display: grid;
+  grid-template-columns: 54px auto 1fr 1fr 28px;
+  gap: 4px;
+  align-items: center;
+}
+
+.cle select,
+.cle input,
+.cle button,
+.point input,
+.point button {
+  padding: 3px 5px;
+}
+
+#timeline {
+  height: 38vh;
+  overflow: auto;
+  border-top: 2px solid var(--bord);
+  background: var(--fond);
+}
+
+.contenu {
+  position: relative;
+  width: calc(var(--large) + 190px);
+  min-width: 100%;
+}
+
+.regle {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: 24px;
+  margin-left: 170px;
+  width: calc(var(--large) + 20px);
+  background: var(--volet);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.regle span {
+  position: absolute;
+  top: 4px;
+  padding-left: 3px;
+  border-left: 1px solid var(--bord);
+  height: 20px;
+  font-size: 11px;
+  color: var(--discret);
+  pointer-events: none;
+}
+
+.regle .decor {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 0 7px;
+  font-size: 11px;
+  background: #5a2d46;
+  cursor: ew-resize;
+}
+
+.ligne {
+  display: flex;
+  height: 28px;
+  border-bottom: 1px solid #262132;
+}
+
+.ligne .nom {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 170px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 6px 0 8px;
+  background: var(--volet);
+  border-right: 1px solid var(--bord);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.plus {
+  padding: 0 7px;
+}
+
+.voie {
+  position: relative;
+  width: var(--large);
+  flex: none;
+  touch-action: none;
+}
+
+.bloc {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #4a4360;
+  border: 1px solid #00000060;
+  cursor: grab;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 19px;
+}
+
+.bloc span {
+  padding: 0 7px;
+  pointer-events: none;
+}
+
+.bloc.lui {
+  background: #5b4a94;
+}
+
+.bloc.elle {
+  background: #8f5424;
+}
+
+.plan .bloc {
+  background: #1f6577;
+}
+
+.lampe .bloc {
+  background: #7a6b1f;
+}
+
+.fondu .bloc {
+  background: #2d2d33;
+}
+
+.bloc.choisi {
+  outline: 2px solid var(--jaune);
+  outline-offset: -1px;
+  z-index: 1;
+}
+
+.bord {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.bord.debut {
+  left: 0;
+}
+
+.bord.fin {
+  right: 0;
+}
+
+.tete {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 170px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--jaune);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* La scène telle que le jeu la montre : ses bandes noires et ses sous-titres, à la taille du cadre. */
+#cinema {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  --bande: 10.5cqh;
+}
+
+#cinema > i,
+#cinema .noir {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #050408;
+}
+
+#cinema > i {
+  height: 0;
+}
+
+#cinema > .haut {
+  top: 0;
+}
+
+#cinema > .bas {
+  bottom: 0;
+}
+
+#cinema.bandes > i {
+  height: var(--bande);
+}
+
+#cinema .noir {
+  top: 0;
+  bottom: 0;
+  opacity: 0;
+}
+
+#cinema .replique {
+  position: absolute;
+  z-index: 1;
+  left: 8cqw;
+  right: 8cqw;
+  bottom: calc(var(--bande) + 2.2cqh);
+  text-align: center;
+  font-size: clamp(12px, 2.9cqh, 30px);
+  line-height: 1.35;
+  color: #fffdf6;
+  text-shadow: 0 1px 2px #000, 0 0 12px #000a;
+}
+
+#cinema .replique[data-qui='elle'] {
+  color: #ffd9a8;
+}
+
+#cinema .passer,
+#cinema .carton {
+  display: none;
+}

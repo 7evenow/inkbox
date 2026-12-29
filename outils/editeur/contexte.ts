@@ -1,0 +1,36 @@
+/** Ce que les parties de l'éditeur partagent : le film, l'instant montré, ce qui est choisi. */
+import type { Film, Qui } from '../../src/cinematique/film/format'
+import type { Etat } from '../../src/cinematique/film/jouer'
+import type { Carnet } from './carnet'
+import type { Element, Piste } from './pistes'
+
+export interface Choix {
+  readonly piste: Piste
+  readonly element: Element
+}
+
+export interface Contexte {
+  readonly carnet: Carnet
+  readonly film: Film
+  /** L'instant montré, en secondes. */
+  readonly t: number
+  readonly choix: Choix | null
+  /** La vitesse de leur pas, en m/s. */
+  readonly allure: number
+  choisir(choix: Choix | null): void
+  aller(t: number): void
+  /** Où ils sont à cet instant. */
+  ou(t: number): Record<Qui, Etat>
+  /** Les animations qu'on peut lui faire jouer. */
+  animations(qui: Qui): readonly string[]
+  /** Ce que la vue libre montre : sa place, ce qu'elle vise, son champ. Null avec la caméra du film. */
+  vueLibre(): { oeil: [number, number, number]; vise: [number, number, number]; champ: number } | null
+  /** L'os dont on retouche la pose. */
+  os: string | null
+  dire(mot: string): void
+}
+
+export const secondes = (t: number): string => {
+  const m = Math.floor(t / 60)
+  return `${m}:${(t - m * 60).toFixed(2).padStart(5, '0').replace('.', ',')}`
+}
