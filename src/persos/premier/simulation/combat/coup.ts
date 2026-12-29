@@ -4,6 +4,7 @@ import type { Effet } from '../../../../simulation/adversaires/effets'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON_PIEDS } from '../../../../simulation/corps'
 import { dirigerEnLair, seRecevoir } from '../../../../simulation/mouvements/en-lair'
+import { souffleDuCoup } from '../../../../simulation/physique/coups'
 import type { Jeu, Mouvement } from '../jeu'
 import { lacher as lacherLeFouet } from './attraper'
 import { nouvelleFrappe } from './combat'
@@ -297,6 +298,7 @@ function toucher(jeu: Jeu): void {
   frappe.touche = true
   frappe.y = corps.y
   lacherLeFouet(jeu)
+  jeu.souffler(souffleDuCoup(corps, dx, dz, geste.effet, geste.zone?.rayon))
   if (cible && manque(jeu, cible)) {
     cible.vise = false
     cible = frappe.cible = null
@@ -342,6 +344,7 @@ function retoucher(jeu: Jeu): void {
   const suivant = geste.encore?.[frappe.encore]
   if (!suivant || frappe.place < suivant.a) return
   frappe.encore++
+  jeu.souffler(souffleDuCoup(jeu.corps, dx, dz, suivant.effet, geste.zone?.rayon))
   if (!cible || frappe.pare || !cible.debout || manque(jeu, cible)) return
   frappe.arret = (suivant.arret * reglages.combat.arret) / 100
   porterA(jeu, cible, dx, dz, suivant.effet)

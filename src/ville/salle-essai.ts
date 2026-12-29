@@ -5,6 +5,7 @@ import { ARRIVEE, cheminee, DEPART, presDeLaCheminee } from './cheminee'
 import type { Element, Peinture, Ville } from './elements'
 import { bloc, boite, climatiseur, cloture, cylindre, fleche, mot, type Partie, pente, poteau, reservoir } from './formes'
 import { dansLeGrandQuartier, DEPART as DEPART_DU_GRAND_QUARTIER, grandQuartier, LIGNE, NUIT, PASSAGE } from './grand-quartier'
+import { objetsLibres } from './objets-libres'
 import { DEPART as DEPART_DU_QUARTIER, dansLeQuartier, ENTREE, quartier } from './quartier'
 import { RETOUR, RUE, SORTIE, toits } from './toits'
 
@@ -200,8 +201,9 @@ const MANNEQUINS = [
 export function salleEssai(): Ville {
   const combats = quartier()
   const ville = grandQuartier()
+  const objets = objetsLibres()
   const terrains = [toits(), avenue(), cheminee(), combats, ville]
-  const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), ...terrains]
+  const parties = [boucle(FRESQUE_Z - EPAIS_FRESQUE / 2), hauteurs(), vides(), glissades(), pistes(), contour(), objets, ...terrains]
   return {
     nom: 'Salle d’essai',
     elements: [
@@ -217,12 +219,13 @@ export function salleEssai(): Ville {
       { ...DEPART_DU_QUARTIER, zone: { x: [-DEMI_X - 1, Infinity], z: [AVANT + 0.5, Infinity] } },
       { ...DEPART_DU_GRAND_QUARTIER, zone: NUIT },
     ],
-    mannequins: [...MANNEQUINS, ...combats.mannequins, ...ville.mannequins],
+    mannequins: [...MANNEQUINS, ...combats.mannequins, ...ville.mannequins, ...objets.mannequins],
     reprises: terrains.flatMap(({ reprises }) => reprises),
     nuit: NUIT,
     lampes: ville.lampes,
     rues: ville.rues,
     metro: LIGNE,
+    libre: objets.libre,
     fond: -9,
     brume: -9,
   }

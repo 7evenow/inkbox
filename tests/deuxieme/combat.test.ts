@@ -5,6 +5,7 @@ import { TOUS_LES_ELANCES } from '../../src/persos/deuxieme/simulation/combat/co
 import { TOUS_LES_CONTRES } from '../../src/persos/deuxieme/simulation/combat/coups-de-contre'
 import { TOUS_EN_L_AIR } from '../../src/persos/deuxieme/simulation/combat/coups-en-l-air'
 import { TOUTES_LES_ESQUIVES } from '../../src/persos/deuxieme/simulation/combat/esquive'
+import { CIBLE } from '../../src/ville/objets-libres'
 import { salleEssai } from '../../src/ville/salle-essai'
 import { appuyer, face, faceALaBande, lui, marteler, type Touche } from './face-a-face'
 import { Robot } from './robots'
@@ -169,7 +170,9 @@ it('prend les coups : elle recule d’un pas, perd son enchaînement, et repart 
 })
 
 it('résiste à des robots qui frappent et bondissent n’importe comment, au milieu de tout le monde', () => {
-  const ville = salleEssai()
+  // Celui des caisses est tout seul dans son coin : ils partent de là où l'on se bat.
+  const entiere = salleEssai()
+  const ville = { ...entiere, mannequins: entiere.mannequins!.filter(({ x, z }) => x !== CIBLE.x || z !== CIBLE.z) }
   const vus = new Set<string>()
   for (let numero = 1; numero <= 30; numero++) {
     const robot = new Robot(ville)

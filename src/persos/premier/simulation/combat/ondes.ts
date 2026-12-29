@@ -7,6 +7,8 @@ import type { Lance } from './coups'
 const [DEVANT, POITRINE] = [0.9, 1]
 /** Elle emporte ceux qui ont les pieds à cette hauteur d'elle, au plus. Et leur largeur. En mètres. */
 const [A_SA_HAUTEUR, LARGEUR] = [1.3, 0.3]
+/** Un objet ne part pas plus vite que ça devant elle, en m/s. */
+const EMPORTE = 12
 /** Celui qu'elle touche se fige un instant, en secondes. */
 const ARRET = 0.08
 
@@ -63,6 +65,7 @@ function filer(jeu: Jeu, onde: Onde, dt: number): boolean {
     onde.y = sol.hauteur
   }
   emporter(jeu, onde)
+  jeu.souffler({ ...ici, y: onde.y + POITRINE * 0.8, rayon: onde.large + LARGEUR, vitesse: Math.min(EMPORTE, vite), vers: [dx, 0, dz] })
   if (mur) jeu.signaler({ nom: 'onde arrêtée', x: ici.x, y: onde.y, z: ici.z, nx: mur.nx, nz: mur.nz })
   return !mur && onde.fait < loin
 }

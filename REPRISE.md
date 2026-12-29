@@ -13,17 +13,18 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 - la cage d'escalier du parking jusqu'au sol, cassée pour de bon après la scène (avec la camionnette), et le boss qui se replie vers le milieu du toit (28 décembre au soir, à sa demande) ;
 - la mue, la phase 3 du boss et son final en cinématique à touches (PR 31, 29 décembre) ;
 - la scène du toit qui part toute seule dès qu'on entre dans la boîte au-dessus du parking, même en vol (PR 30, 29 décembre, à sa demande) ;
-- la cinématique de fuite, qui enchaîne sur le final : il rassemble son encre, promet de revenir et file dans la cage d'escalier (29 décembre, à sa demande).
+- la cinématique de fuite, qui enchaîne sur le final : il rassemble son encre, promet de revenir et file dans la cage d'escalier (29 décembre, à sa demande) ;
+- la zone « LES OBJETS » de la salle d'essai, avec la vraie physique de Rapier (PR 21, 29 décembre, à sa demande).
 
 **Rien d'autre n'est fusionné tant que Théo ne l'a pas demandé.** Pour un nouveau travail, partir de `main`.
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
-| `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
 ## En ligne, mais encore à juger
 
+- **Les objets (Rapier)** : à essayer par lui, il choisira ce qu'on emmène dans la ville. La fluidité chez lui n'est pas mesurée.
 - **Phase 2 du boss** : mise en ligne à sa demande, sans retour détaillé après les derniers changements.
 - **Animations de coups reçus** : « C'est pas mal, on garde pour l'instant ». La caméra se cache encore si on recule soi-même dos à la cage d'escalier.
 - **Scène du toit** : les répliques (écrites par Claude) et le mélange du son.
