@@ -90,9 +90,27 @@ export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | nu
   scene.add(perso.place)
 
   const melangeur = new THREE.AnimationMixer(perso.modele)
-  const bassin = perso.a('bassin') ? perso.os('bassin') : perso.modele
-  const vise = new THREE.Vector3(0, 0.8, 0)
-  const ici = new THREE.Vector3()
+  const os: THREE.Object3D[] = []
+  perso.modele.traverse((o) => void ((o as THREE.Bone).isBone && os.push(o)))
+  /** La caméra se pose pour tenir tout le geste dans l'image : bras levés, couché, ou parti plus loin. */
+  const cadrer = (duree: number) => {
+    const boite = new THREE.Box3()
+    const ici = new THREE.Vector3()
+    for (let i = 0; i <= 16; i++) {
+      if (duree > 0) melangeur.setTime((i / 16) * duree * 0.999)
+      perso.place.updateMatrixWorld(true)
+      for (const o of os) boite.expandByPoint(o.getWorldPosition(ici))
+    }
+    boite.expandByScalar(0.22)
+    boite.min.y = Math.min(boite.min.y, 0)
+    const centre = boite.getCenter(new THREE.Vector3())
+    const taille = boite.getSize(new THREE.Vector3())
+    const demi = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    // De trois quarts, la largeur vue mêle celle et la profondeur de la boîte.
+    const loin = Math.max(taille.y / 2 / demi, (taille.x * 0.84 + taille.z * 0.55) / 2 / (demi * camera.aspect), 2.6) + Math.max(taille.x, taille.z) * 0.3
+    camera.position.copy(centre).addScaledVector(new THREE.Vector3(2.1, 0.45, 3.2).normalize(), loin)
+    camera.lookAt(centre)
+  }
   let duree = 0
   let fige: number | null = null
   let temps = 0
@@ -102,12 +120,6 @@ export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | nu
     temps += Math.min(0.1, Math.max(0, (maintenant - avant) / 1000))
     avant = maintenant
     if (duree > 0) melangeur.setTime(fige === null ? temps % duree : fige * duree)
-    perso.place.updateMatrixWorld(true)
-    bassin.getWorldPosition(ici)
-    // La caméra suit ce qui se déplace, sans sauter à chaque pas.
-    vise.lerp(ici.setY(Math.max(0.75, ici.y)), 0.15)
-    camera.position.set(vise.x + 2.1, vise.y + 0.45, vise.z + 3.2)
-    camera.lookAt(vise)
     rendu.render(scene, camera)
   }
   rendu.setAnimationLoop(dessiner)
@@ -119,6 +131,7 @@ export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | nu
       fige = tenue ?? null
       temps = 0
       if (clip) melangeur.clipAction(clip).play()
+      cadrer(duree)
     },
     fermer() {
       rendu.setAnimationLoop(null)
