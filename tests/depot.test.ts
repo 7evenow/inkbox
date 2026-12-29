@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { enAttente, retirer } from '../outils/depot/attente'
 import { BRANCHE, Depot, enJson, Refus } from '../outils/depot/depot'
 import fichiers from '../outils/depot/fichiers.json'
 import { CIBLES, remplacer } from '../outils/depot/jeu'
@@ -68,6 +69,26 @@ describe('la branche d’essai des éditeurs', () => {
 
   it('n’enregistre pas sans clé', async () => {
     await expect(avec(new FauxGithub({ 'a.json': 'un' }), null).enregistrer({ 'a.json': ajouter('+') }, 'a')).rejects.toThrow('Connecte-toi')
+  })
+})
+
+describe('ce qui attend', () => {
+  const chemin = 'src/affichage/corrections.json'
+  const poser = (anim: string, v: number) => (actuel: string) => `${JSON.stringify({ ...JSON.parse(actuel), [anim]: v })}`
+
+  it('fait une ligne par mouvement, et se retire sans toucher au reste', async () => {
+    const github = new FauxGithub({ [chemin]: '{}\n' })
+    const depot = avec(github)
+    await depot.enregistrer({ [chemin]: poser('Sprint', 1) }, 'a')
+    await depot.enregistrer({ [chemin]: poser('Sprint', 2) }, 'b')
+    await depot.enregistrer({ [chemin]: poser('File', 3) }, 'c')
+    const lignes = await enAttente(depot, await depot.essai())
+    expect(lignes.map((l) => l.anim)).toEqual(['Sprint', 'File'])
+    await retirer(depot, lignes[0]!)
+    expect(JSON.parse(github.lu(BRANCHE, chemin))).toEqual({ File: 3 })
+    await retirer(depot, lignes[1]!)
+    expect(github.lu(BRANCHE, chemin)).toBe('{}\n')
+    expect(await enAttente(depot, await depot.essai())).toEqual([])
   })
 })
 
