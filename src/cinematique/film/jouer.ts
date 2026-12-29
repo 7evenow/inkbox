@@ -1,6 +1,7 @@
 /** Lit un film à un instant : où ils sont, ce qu'ils font, d'où on les regarde. Tout vient du temps, sans rien retenir. */
+import * as THREE from 'three'
 import { angleCourt } from '../../commun/maths'
-import type { Ancre, Cle, Courbe, Film, Place, Plan, Point, Posture, Qui, Retouche, Sol } from './format'
+import type { Ancre, Cle, Courbe, Film, Place, Plan, Point, PoseEnPlus, Posture, Qui, Retouche, Sol } from './format'
 
 export interface Etat {
   x: number
@@ -200,4 +201,27 @@ export function decorDe(film: Film, t: number): number {
 export function partDe({ de, a, fondu }: Retouche, t: number): number {
   if (t < de || t > a) return 0
   return fondu <= 0 ? 1 : doux(Math.min((t - de) / fondu, (a - t) / fondu))
+}
+
+/** Les poses d'une retouche, la première à son début, dans l'ordre du temps. */
+export const posesDe = (r: Retouche): PoseEnPlus[] => [{ apres: 0, os: r.os }, ...(r.poses ?? [])]
+
+/** Les trois angles d'un os retouché, en degrés, écrits en rotation dans le repère du corps. */
+export function tourDe([x, y, z]: Point): THREE.Quaternion {
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, 'YXZ'))
+}
+
+/** De combien cette retouche tourne chaque os à cet instant, d'une pose à la suivante en douceur, avant son fondu. */
+export function poseA(r: Retouche, t: number): Map<string, THREE.Quaternion> {
+  const poses = posesDe(r)
+  const depuis = t - r.de
+  let i = 0
+  while (i + 1 < poses.length && poses[i + 1]!.apres <= depuis) i++
+  const [avant, apres] = [poses[i]!, poses[i + 1] ?? poses[i]!]
+  const u = apres === avant ? 0 : doux(borne((depuis - avant.apres) / (apres.apres - avant.apres || 1)))
+  const sortie = new Map<string, THREE.Quaternion>()
+  for (const { os } of poses) {
+    for (const nom of Object.keys(os)) if (!sortie.has(nom)) sortie.set(nom, tourDe(avant.os[nom] ?? [0, 0, 0]).slerp(tourDe(apres.os[nom] ?? [0, 0, 0]), u))
+  }
+  return sortie
 }

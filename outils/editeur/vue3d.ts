@@ -7,12 +7,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import type { Cinematique } from '../../src/cinematique/cinematique'
 import { type Place, type Plan, type Point, type Qui, QUI, type RegardDuFilm, type Retouche, type Lampe, type Sol } from '../../src/cinematique/film/format'
-import { ancre, finDuPlan, marcheDe, placeDeLaCle, rangDuPlan, suivre } from '../../src/cinematique/film/jouer'
+import { ancre, finDuPlan, marcheDe, partDe, placeDeLaCle, poseA, posesDe, rangDuPlan, suivre } from '../../src/cinematique/film/jouer'
 import type { Contexte } from './contexte'
 import { OS } from './panneau'
-import { arrondi, PISTES, type Type } from './pistes'
+import { angles, BOUTS, poseEcrite, Prise } from './pose'
+import { arrondi, PISTES, ranger, type Type } from './pistes'
 
-const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f }
+const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a }
 /** À combien de pixels on attrape un point. */
 const PRISE = 16
 
@@ -24,6 +25,8 @@ interface Poignee {
   /** Le tirer à la souris, s'il se tire. `tout` : avec Maj, tout ce qui va avec. */
   poser?(p: THREE.Vector3, tout: boolean): void
   clic?(): void
+  /** La main ou le pied qu'il est : on le tire, le bras ou la jambe suit. */
+  readonly tirer?: string
 }
 
 export class Vue3D {
@@ -44,6 +47,10 @@ export class Vue3D {
   private active = false
   /** Les repères se voient. */
   visibles = true
+  /** « Regard » en cours : on clique qui regarde, puis quoi. */
+  private visee: { qui?: Qui } | null = null
+  /** Le perso que la vue libre suit quand il se déplace, et où il était. */
+  private suivi: { qui: Qui; avant: THREE.Vector3 } | null = null
 
   constructor(
     private readonly toile: HTMLCanvasElement,
@@ -67,6 +74,8 @@ export class Vue3D {
     this.anneaux.addEventListener('objectChange', () => this.tire())
     addEventListener('keydown', (e) => (this.maj = e.shiftKey))
     addEventListener('keyup', (e) => (this.maj = e.shiftKey))
+    // Avant la vue libre et les anneaux : sur une main ou un pied, c'est lui qu'on tire.
+    toile.addEventListener('pointerdown', (e) => this.saisir(e), { capture: true })
     toile.addEventListener('pointerdown', (e) => this.cliquer(e))
   }
 
@@ -86,6 +95,44 @@ export class Vue3D {
     }
     this.active = oui
     this.orbite.enabled = oui
+    if (!oui) this.suivi = null
+    else this.autour()
+  }
+
+  private corps(qui: Qui) {
+    return this.scenario().acteurs[qui].figurant.corps
+  }
+
+  /** En vue libre avec une pose choisie, on tourne autour de celui qu'on retouche, et on le suit. */
+  autour(): void {
+    const qui = this.retoucheChoisie()?.qui
+    if (!this.active || !qui || this.suivi?.qui === qui) return
+    this.corps(qui).os('torse').getWorldPosition(this.orbite.target)
+    this.orbite.update()
+    this.suivi = { qui, avant: this.corps(qui).place.position.clone() }
+  }
+
+  /** De près, un peu de trois quarts face à lui. */
+  grosPlan(qui: Qui): void {
+    const { place } = this.corps(qui)
+    this.corps(qui).os('torse').getWorldPosition(this.orbite.target)
+    const cap = place.rotation.y + 0.55
+    this.libre.position.copy(this.orbite.target).add(new THREE.Vector3(Math.sin(cap) * 2.6, 0.3, Math.cos(cap) * 2.6))
+    this.libre.fov = 40
+    this.libre.updateProjectionMatrix()
+    this.orbite.update()
+    this.suivi = { qui, avant: place.position.clone() }
+  }
+
+  /** Commence ou abandonne « Regard ». */
+  regard(oui = !this.visee): void {
+    this.visee = oui ? {} : null
+    if (oui) this.visibles = true
+    this.c.dire(oui ? 'Clique la tête de celui qui regarde.' : '')
+  }
+
+  get viseUnRegard(): boolean {
+    return this.visee !== null
   }
 
   cadrage(): { oeil: Point; vise: Point; champ: number } | null {
@@ -103,6 +150,14 @@ export class Vue3D {
   /** La vue libre prend la caméra du jeu. */
   placer(oeil: THREE.PerspectiveCamera): void {
     if (!this.active) return
+    if (this.suivi) {
+      const ici = this.corps(this.suivi.qui).place.position
+      const pas = ici.clone().sub(this.suivi.avant)
+      this.suivi.avant.copy(ici)
+      this.libre.position.add(pas)
+      this.orbite.target.add(pas)
+      this.libre.updateMatrixWorld()
+    }
     oeil.position.copy(this.libre.position)
     oeil.quaternion.copy(this.libre.quaternion)
     if (oeil.view?.enabled) oeil.clearViewOffset()
@@ -119,21 +174,130 @@ export class Vue3D {
     this.webgl.render(this.scene, oeil)
   }
 
-  private cliquer(e: PointerEvent): void {
-    if (e.button !== 0 || this.anneaux.axis !== null || !this.visibles) return
+  /** La poignée sous la souris. */
+  private sous(e: PointerEvent, parmi: readonly Poignee[], prise = PRISE): Poignee | null {
     const cadre = this.toile.getBoundingClientRect()
-    const oeil = this.anneaux.camera
     let mieux: Poignee | null = null
-    let ecart = PRISE
-    for (const p of this.poignees) {
-      const v = p.lire().project(oeil)
+    let ecart = prise
+    for (const p of parmi) {
+      const v = p.lire().project(this.anneaux.camera)
       if (v.z > 1) continue
       const d = Math.hypot(((v.x + 1) / 2) * cadre.width - (e.clientX - cadre.left), ((1 - v.y) / 2) * cadre.height - (e.clientY - cadre.top))
       if (d < ecart) [mieux, ecart] = [p, d]
     }
+    return mieux
+  }
+
+  private rayon(e: PointerEvent): THREE.Raycaster {
+    const cadre = this.toile.getBoundingClientRect()
+    const rayon = new THREE.Raycaster()
+    rayon.setFromCamera(new THREE.Vector2(((e.clientX - cadre.left) / cadre.width) * 2 - 1, 1 - ((e.clientY - cadre.top) / cadre.height) * 2), this.anneaux.camera as THREE.PerspectiveCamera)
+    return rayon
+  }
+
+  private cliquer(e: PointerEvent): void {
+    if (e.button !== 0 || this.visee || this.anneaux.axis !== null || !this.visibles) return
+    const mieux = this.sous(e, this.poignees)
     if (!mieux) return
     mieux.clic?.()
     this.tenue = mieux.poser ? mieux.id : null
+  }
+
+  private saisir(e: PointerEvent): void {
+    if (e.button !== 0 || !this.visibles) return
+    if (this.visee) {
+      // Ailleurs que sur une tête, la vue libre tourne comme d'habitude : c'est au lâcher sans avoir bougé qu'on vise.
+      const [x, y] = [e.clientX, e.clientY]
+      addEventListener('pointerup', (fin) => Math.hypot(fin.clientX - x, fin.clientY - y) < 4 && this.viser(fin), { once: true })
+      return
+    }
+    const poignee = this.sous(e, this.poignees.filter((p) => p.tirer))
+    if (!poignee) return
+    e.stopImmediatePropagation()
+    e.preventDefault()
+    this.tirerLeBout(e, poignee)
+  }
+
+  /** Une main ou un pied suit la souris, dans le plan face à la caméra. Un clic sans bouger choisit ses anneaux. */
+  private tirerLeBout(depart: PointerEvent, poignee: Poignee): void {
+    const { c } = this
+    let prise: Prise | null = null
+    const plan = new THREE.Plane()
+    const decalage = new THREE.Vector3()
+    const viser = (e: PointerEvent) => this.rayon(e).ray.intersectPlane(plan, new THREE.Vector3())
+    const bouger = (e: PointerEvent) => {
+      const retouche = this.retoucheChoisie()
+      if (!retouche) return
+      if (!prise) {
+        if (Math.hypot(e.clientX - depart.clientX, e.clientY - depart.clientY) < 3) return
+        c.pause()
+        // La pose se prend là où la retouche est entière.
+        const [de, a] = [retouche.de + retouche.fondu, retouche.a - retouche.fondu]
+        if (partDe(retouche, c.t) < 0.999) c.aller(de < a ? Math.min(a - 1e-3, Math.max(de, c.t)) : (retouche.de + retouche.a) / 2)
+        this.scenario().caler(c.t)
+        c.carnet.retenir()
+        c.os = null
+        prise = new Prise(c.film, retouche, poignee.tirer!, this.corps(retouche.qui), c.t, c.ou(c.t)[retouche.qui].cap, () => this.scenario().caler(c.t))
+        plan.setFromNormalAndCoplanarPoint(this.anneaux.camera.getWorldDirection(new THREE.Vector3()), prise.bout)
+        const ou = viser(depart)
+        if (ou) decalage.subVectors(prise.bout, ou)
+      }
+      const ou = viser(e)
+      if (!ou) return
+      prise.amener(ou.add(decalage))
+      c.carnet.touche('vue')
+    }
+    const lacher = () => {
+      removeEventListener('pointermove', bouger)
+      removeEventListener('pointerup', lacher)
+      if (!prise) poignee.clic?.()
+      else {
+        c.carnet.finir()
+        c.choisir(c.choix)
+      }
+    }
+    addEventListener('pointermove', bouger)
+    addEventListener('pointerup', lacher)
+  }
+
+  /** « Regard » : le premier clic dit qui, le second quoi. */
+  private viser(e: PointerEvent): void {
+    const { c, visee } = this
+    if (!visee) return
+    const tete = this.sous(e, this.poignees, 34)?.id
+    if (!visee.qui) {
+      const qui = QUI.find((q) => tete === `tete-${q}`)
+      if (!qui) return
+      visee.qui = qui
+      c.dire('Clique ce qu’il regarde : l’autre, un endroit, ou de nouveau sa tête pour la caméra.')
+      return
+    }
+    const qui = visee.qui
+    const autre = qui === 'lui' ? 'elle' : 'lui'
+    let vers: RegardDuFilm['vers']
+    if (tete === `tete-${autre}`) vers = 'autre'
+    else if (tete === `tete-${qui}` || tete === 'camera') vers = 'camera'
+    else {
+      // Un endroit : à la distance de l'autre, face à la caméra.
+      const loin = this.corps(autre).os('tete').getWorldPosition(new THREE.Vector3())
+      const plan = new THREE.Plane().setFromNormalAndCoplanarPoint(this.anneaux.camera.getWorldDirection(new THREE.Vector3()), loin)
+      const ou = this.rayon(e).ray.intersectPlane(plan, new THREE.Vector3())
+      if (!ou) return
+      vers = ou.toArray().map(arrondi) as Point
+    }
+    const piste = PISTES.find((p) => p.type === 'regard' && p.qui === qui)!
+    let regard = c.film.regards.find((r) => r.qui === qui && c.t >= r.de && c.t < r.a)
+    c.carnet.modifier('carnet', (film) => {
+      if (!regard) {
+        const de = arrondi(Math.max(0, c.t - 0.2))
+        regard = { de, a: arrondi(Math.min(film.duree, de + 2)), qui, vers, force: 1 }
+        film.regards.push(regard)
+        ranger(piste, film)
+      } else regard.vers = vers
+    })
+    this.visee = null
+    c.choisir({ piste, element: regard! })
+    c.dire('Regard posé : étire son bloc pour qu’il dure plus longtemps.')
   }
 
   /** Les flèches ou les anneaux viennent de bouger. */
@@ -143,11 +307,9 @@ export class Vue3D {
     if (retouche && c.os && this.anneaux.mode === 'rotate') {
       const cap = c.ou(c.t)[retouche.qui].cap
       const tour = new THREE.Quaternion().setFromAxisAngle(HAUT, cap).invert().multiply(this.prise.quaternion)
-      const angles = new THREE.Euler().setFromQuaternion(tour, 'YXZ')
-      const os = c.os
       c.carnet.retenir()
       // On retrouve la retouche dans le film : « annuler » a pu le remplacer.
-      retouche.os[os] = [angles.x, angles.y, angles.z].map((a) => Math.round(a * THREE.MathUtils.RAD2DEG * 10) / 10) as Point
+      poseEcrite(retouche, c.t)[c.os] = angles(tour)
       c.carnet.touche('vue')
       return
     }
@@ -176,15 +338,27 @@ export class Vue3D {
     const v = (p: readonly number[]) => new THREE.Vector3(p[0], p[1], p[2])
     const ou = c.ou(c.t)
 
+    if (this.visee) {
+      for (const qui of QUI) {
+        const tete = this.corps(qui).os('tete')
+        poignees.push({ id: `tete-${qui}`, couleur: this.visee.qui === qui ? COULEURS.choisi : COULEURS[qui], taille: 1.5, lire: () => tete.getWorldPosition(new THREE.Vector3()) })
+      }
+      const vue = this.scenario().vue
+      if (this.active && this.visee.qui && vue) poignees.push({ id: 'camera', couleur: COULEURS.oeil, taille: 1.2, lire: () => v(vue.oeil) })
+      return poignees
+    }
+
     const retouche = this.retoucheChoisie()
     if (retouche) {
       const { corps } = this.scenario().acteurs[retouche.qui].figurant
       for (const os of Object.keys(OS)) {
         if (!corps.a(os)) continue
+        const tirer = BOUTS[os] ? os : undefined
         poignees.push({
           id: `os-${os}`,
-          couleur: c.os === os ? COULEURS.choisi : retouche.os[os] ? COULEURS.vise : COULEURS.os,
-          taille: 0.55,
+          couleur: c.os === os ? COULEURS.choisi : tirer ? COULEURS.tirer : posesDe(retouche).some((p) => p.os[os]) ? COULEURS.vise : COULEURS.os,
+          taille: tirer ? 0.95 : 0.55,
+          tirer,
           lire: () => corps.os(os).getWorldPosition(new THREE.Vector3()),
           clic: () => {
             c.os = os
@@ -292,7 +466,7 @@ export class Vue3D {
     this.traits.clear()
     const { c } = this
     const { film, choix } = c
-    if (this.retoucheChoisie()) return
+    if (this.retoucheChoisie() || this.visee) return
     const ou = c.ou(c.t)
     for (const qui of QUI) {
       if (!this.active && !(choix?.piste.type === 'place' && choix.piste.qui === qui)) continue
@@ -359,6 +533,7 @@ export class Vue3D {
     })
 
     const retouche = this.retoucheChoisie()
+    if (this.visee) return void this.anneaux.detach()
     if (retouche && c.os) {
       const { corps } = this.scenario().acteurs[retouche.qui].figurant
       if (!corps.a(c.os)) return void this.anneaux.detach()
@@ -366,8 +541,7 @@ export class Vue3D {
       this.anneaux.setSpace('local')
       if (!this.enMain) {
         corps.os(c.os).getWorldPosition(this.prise.position)
-        const [x, y, z] = retouche.os[c.os] ?? [0, 0, 0]
-        const tour = new THREE.Quaternion().setFromEuler(new THREE.Euler(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, 'YXZ'))
+        const tour = poseA(retouche, c.t).get(c.os) ?? new THREE.Quaternion()
         this.prise.quaternion.setFromAxisAngle(HAUT, c.ou(c.t)[retouche.qui].cap).multiply(tour)
       }
       this.anneaux.attach(this.prise)

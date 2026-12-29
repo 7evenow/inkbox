@@ -94,6 +94,12 @@ export interface RegardDuFilm {
  * Une pose retouchée, par-dessus l'animation : de combien chaque os tourne, en degrés, dans le repère du corps.
  * [vers l'avant ou l'arrière, sur lui-même, sur le côté].
  */
+/** Une pose de plus dans une retouche, `apres` secondes après son début. On passe de l'une à l'autre en douceur. */
+export interface PoseEnPlus {
+  apres: number
+  os: Record<string, Point>
+}
+
 export interface Retouche {
   de: number
   a: number
@@ -101,6 +107,10 @@ export interface Retouche {
   fondu: number
   qui: Qui
   os: Record<string, Point>
+  /** Les poses suivantes. `os` est la première, à son début. */
+  poses?: PoseEnPlus[]
+  /** Posée à la main avant que le regard suive franchement : sous elle, le regard reste celui d'alors. */
+  surAncienRegard?: boolean
 }
 
 export interface Lampe {

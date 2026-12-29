@@ -23,6 +23,11 @@ const SOUPLE = /^(meche|aile)/
 const [DE_COTE, EN_HAUT] = [1.05, 0.42]
 /** Et jusqu'où son menton se relève ou se baisse pour regarder droit, quand l'animation le penche. */
 const DU_MENTON = 0.75
+/**
+ * Quand il suit vraiment quelqu'un (`franc`) : la tête va plus loin de côté, et le buste l'aide dès que c'est au-delà de
+ * `SANS_LE_BUSTE`. Passé `DERRIERE`, il renonce.
+ */
+const [DE_COTE_FRANC, SANS_LE_BUSTE, BUSTE_MAX, DERRIERE] = [1.22, 0.7, 0.4, 2.6]
 
 export interface Jeu {
   /** L'animation qu'il joue, et où il en est, de 0 à 1. */
@@ -38,6 +43,8 @@ export interface Regard {
   point: THREE.Vector3
   part: number
   droit?: boolean
+  /** De 0 à 1 : combien il le suit vraiment, tête et buste, au lieu de tourner seulement un peu vers lui. */
+  franc?: number
 }
 
 export interface Geste {
@@ -67,6 +74,9 @@ export class Acteur {
   private lacet = 0
   private hauteur = 0
   private attention = 0
+  /** La part du regard que prend son buste, et de combien sa tête est déjà de côté quand elle se relève. */
+  private buste = 0
+  private axe = 0
   /** Sa tête au repos, vue de son corps : de quoi savoir où elle pointe pendant une animation. */
   private readonly droitDevant = new THREE.Quaternion()
   /** Combien ses mains restent dans ses poches, de 0 à 1. */
@@ -112,7 +122,7 @@ export class Acteur {
 
   /** Il change d'endroit d'un coup. */
   oublier(): void {
-    this.lacet = this.hauteur = this.attention = 0
+    this.lacet = this.hauteur = this.attention = this.buste = this.axe = 0
     this.appuis.oublier()
     this.figurant.oublier?.()
   }
@@ -158,10 +168,10 @@ export class Acteur {
   private retoucher(retouches: Retouches): void {
     const { corps } = this.figurant
     TOUR.setFromAxisAngle(HAUT, corps.place.rotation.y)
-    for (const [nom, { tour }] of retouches) {
-      if (!corps.a(nom)) continue
-      const os = corps.os(nom)
-      this.avantRetouche.set(os, os.quaternion.clone())
+    // Du tronc vers les bouts : le bras avant l'avant-bras, quel que soit l'ordre où le film les dit.
+    const tournes = [...retouches].filter(([nom]) => corps.a(nom)).map(([nom, { tour }]) => ({ os: corps.os(nom), tour }))
+    for (const { os, tour } of tournes.sort((a, b) => profondeur(a.os) - profondeur(b.os))) {
+      this.garder(os)
       os.parent!.updateWorldMatrix(true, false)
       os.parent!.getWorldQuaternion(PARENT)
       // La rotation, du repère du corps à celui du monde, puis à celui de l'os au-dessus.
@@ -178,46 +188,83 @@ export class Acteur {
     return calque
   }
 
-  /** La tête et le cou se partagent le regard. */
+  /** La pose d'un os avant qu'on la tourne : elle revient à l'image suivante. */
+  private garder(os: THREE.Object3D): void {
+    if (!this.avantRetouche.has(os)) this.avantRetouche.set(os, os.quaternion.clone())
+  }
+
+  /** La tête et le cou se partagent le regard ; le buste les aide quand il suit franchement. */
   private tourner(regarde: Regard | null, vite: number): void {
     const { corps } = this.figurant
-    let [lacet, hauteur] = [0, 0]
+    const cap = corps.place.rotation.y
+    let [lacet, hauteur, buste, axe] = [0, 0, 0, 0]
     if (regarde) {
       corps.os('tete').getWorldPosition(TETE_ICI)
       VERS.subVectors(regarde.point, TETE_ICI)
-      let ecart = angleCourt(Math.atan2(VERS.x, VERS.z) - corps.place.rotation.y)
+      const azimut = Math.atan2(VERS.x, VERS.z)
+      const site = Math.atan2(VERS.y, Math.hypot(VERS.x, VERS.z))
+      const franc = regarde.franc ?? 0
+      // Là où l'animation met sa tête.
+      FACE.set(0, 0, 1).applyQuaternion(this.droitDevant).applyQuaternion(corps.os('tete').getWorldQuaternion(PARENT))
+      const face = Math.atan2(FACE.x, FACE.z)
+      const releve = borner(site - Math.atan2(FACE.y, Math.hypot(FACE.x, FACE.z)), -DU_MENTON, DU_MENTON)
+      let ecart = angleCourt(azimut - cap)
       // Ce qui est dans son dos, il ne se démonte pas le cou pour le voir.
       const devant = borner((2.4 - Math.abs(ecart)) / 0.8, 0, 1)
       lacet = borner(ecart, -DE_COTE, DE_COTE) * devant
-      hauteur = borner(Math.atan2(VERS.y, Math.hypot(VERS.x, VERS.z)), -EN_HAUT, EN_HAUT) * devant
+      hauteur = borner(site, -EN_HAUT, EN_HAUT) * devant
       if (regarde.droit) {
-        // Ce qui manque à sa tête, là où l'animation la met, pour pointer dessus.
-        FACE.set(0, 0, 1).applyQuaternion(this.droitDevant).applyQuaternion(corps.os('tete').getWorldQuaternion(PARENT))
-        ecart = angleCourt(Math.atan2(VERS.x, VERS.z) - Math.atan2(FACE.x, FACE.z))
-        lacet = borner(ecart, -DE_COTE, DE_COTE) * devant
-        hauteur = borner(Math.atan2(VERS.y, Math.hypot(VERS.x, VERS.z)) - Math.atan2(FACE.y, Math.hypot(FACE.x, FACE.z)), -DU_MENTON, DU_MENTON) * devant
+        // Ce qui manque à sa tête pour pointer dessus.
+        lacet = borner(angleCourt(azimut - face), -DE_COTE, DE_COTE) * devant
+        hauteur = releve * devant
+      }
+      if (franc > 0) {
+        const vu = borner((DERRIERE - Math.abs(ecart)) / 0.5, 0, 1)
+        const tronc = Math.sign(ecart) * borner(Math.abs(ecart) - SANS_LE_BUSTE, 0, BUSTE_MAX)
+        const cible = borner(ecart, -DE_COTE_FRANC - Math.abs(tronc), DE_COTE_FRANC + Math.abs(tronc))
+        const deja = angleCourt(face - cap)
+        lacet += ((cible - tronc - deja) * vu - lacet) * franc
+        hauteur += (releve * vu - hauteur) * franc
+        buste = tronc * vu * franc
+        axe = (deja + tronc) * vu * franc
       }
     }
     this.lacet += (lacet - this.lacet) * vite
     this.hauteur += (hauteur - this.hauteur) * vite
+    this.buste += (buste - this.buste) * vite
+    this.axe += (axe - this.axe) * vite
     this.attention = lisser(this.attention, regarde?.part ?? 0, 5, vite === 1 ? 10 : -Math.log(1 - vite) / 6)
     if (this.attention < 0.01) return
-    const cap = corps.place.rotation.y
-    DROITE.set(-Math.cos(cap), 0, Math.sin(cap))
+    if (Math.abs(this.buste) > 1e-3 && corps.a('torse')) {
+      const os = corps.os('torse')
+      this.garder(os)
+      this.pivoter(os, TOUR.setFromAxisAngle(HAUT, this.buste * this.attention))
+    }
+    DROITE.set(-Math.cos(cap + this.axe), 0, Math.sin(cap + this.axe))
     for (const nom of ['cou', 'tete']) {
-      const os = corps.os(nom)
       TOUR.setFromAxisAngle(HAUT, (this.lacet * this.attention) / 2)
       PENCHE.setFromAxisAngle(DROITE, (this.hauteur * this.attention) / 2)
-      os.parent!.updateWorldMatrix(true, false)
-      os.parent!.getWorldQuaternion(PARENT)
-      // La même rotation, écrite dans le repère de l'os au-dessus.
-      os.quaternion.premultiply(PARENT).premultiply(TOUR.multiply(PENCHE)).premultiply(PARENT.invert())
+      this.pivoter(corps.os(nom), TOUR.multiply(PENCHE))
     }
+  }
+
+  /** Tourne un os d'une rotation donnée dans le monde, écrite dans le repère de l'os au-dessus. */
+  private pivoter(os: THREE.Object3D, rotation: THREE.Quaternion): void {
+    os.parent!.updateWorldMatrix(true, false)
+    os.parent!.getWorldQuaternion(PARENT)
+    os.quaternion.premultiply(PARENT).premultiply(rotation).premultiply(PARENT.invert())
   }
 }
 
 const MAINS: readonly Main[] = ['G', 'D']
 const MONDE = new THREE.Quaternion()
+
+/** À combien d'os de la racine il est. */
+function profondeur(os: THREE.Object3D): number {
+  let n = 0
+  for (let dessus = os.parent; dessus; dessus = dessus.parent) n++
+  return n
+}
 
 function partDuBras(retouches: Retouches | undefined, main: Main): number {
   let part = 0

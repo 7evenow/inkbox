@@ -69,16 +69,16 @@
   "regards": [],
   "retouches": [
     {"de": 20.31, "a": 22.1, "fondu": 0.35, "qui": "lui", "os": {"brasG": [-5.6, 13.7, 21.8], "brasD": [-7.3, -18.9, -20.3], "mainG": [0, 0, -27.6]}},
-    {"de": 52.6, "a": 68.4, "fondu": 0.35, "qui": "elle", "os": {"tete": [5.7, -5.9, 23.5]}},
+    {"de": 52.6, "a": 68.4, "fondu": 0.35, "qui": "elle", "os": {"tete": [5.7, -5.9, 23.5]}, "surAncienRegard": true},
     {
       "de": 59.45,
       "a": 61.5,
       "fondu": 0.35,
       "qui": "elle",
-      "os": {"avantbrasD": [22.3, -51.8, -30], "mainD": [9.1, -36.2, -11.1], "brasD": [-28.5, 1.9, -46.7]}
+      "os": {"brasD": [-28.5, 1.9, -46.7], "avantbrasD": [-2.5, -56.9, 13.3], "mainD": [-13.2, -34.7, 13.9]}
     },
-    {"de": 63.75, "a": 67.4, "fondu": 0.35, "qui": "lui", "os": {"tete": [-1.4, 21.5, 24.3], "torse": [-16.5, 15.2, 0]}},
-    {"de": 72.65, "a": 75.4, "fondu": 0.35, "qui": "lui", "os": {"tete": [0, 22.6, 15.3]}}
+    {"de": 63.75, "a": 67.4, "fondu": 0.35, "qui": "lui", "os": {"torse": [-16.5, 15.2, 0], "tete": [3.5, 28.2, 17]}, "surAncienRegard": true},
+    {"de": 72.65, "a": 75.4, "fondu": 0.35, "qui": "lui", "os": {"tete": [0, 22.6, 15.3]}, "surAncienRegard": true}
   ],
   "camera": [
     {

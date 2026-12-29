@@ -7,7 +7,7 @@ import { CHAT } from '../../src/chat/apparence'
 import type { Role } from '../../src/cinematique/acteur'
 import { RENDEZ } from '../../src/cinematique/balade'
 import { Cinematique } from '../../src/cinematique/cinematique'
-import type { Film, Qui } from '../../src/cinematique/film/format'
+import type { Film, Qui, Retouche } from '../../src/cinematique/film/format'
 import { placer } from '../../src/cinematique/film/jouer'
 import type { Demande } from '../../src/commandes/commandes'
 import { ENNEMI } from '../../src/ennemis/apparence'
@@ -112,13 +112,18 @@ async function ouvrir(): Promise<void> {
         const a = finDe(neuf.piste, carnet.film, neuf.element)
         if (t < de + 0.05 || t > a - 0.05) contexte.aller((de + a) / 2)
       }
+      voiler()
+      vue.autour()
       panneau.dessiner()
       timeline.dessiner()
     },
     aller(instant) {
       t = Math.min(carnet.film.duree - 1e-3, Math.max(0, instant))
       aCaler = true
+      // Les curseurs d'une pose à plusieurs moments montrent celle de l'instant.
+      if (choix?.piste.type === 'retouche' && (choix.element as Retouche).poses) panneau.dessiner()
     },
+    pause: () => lire(false),
     ou: (instant) => placer(montre(), instant, scene.allure),
     animations: (qui) => moules[qui],
     vueLibre: () => vue.cadrage(),
@@ -174,8 +179,10 @@ async function ouvrir(): Promise<void> {
     lire(false)
     contexte.aller(t + sens * combien)
   }
-  // En vue libre, on travaille : ni bandes, ni sous-titres, ni noirs par-dessus.
-  const voiler = () => (scene.sansVoiles = vue.vueLibre || !allume($('voiles')))
+  // En vue libre ou sur une pose, on travaille : ni bandes, ni sous-titres, ni noirs par-dessus.
+  function voiler(): void {
+    scene.sansVoiles = vue.vueLibre || choix?.piste.type === 'retouche' || !allume($('voiles'))
+  }
   const libre = (oui: boolean) => {
     vue.liberer(oui)
     scene.cameraLibre = oui
@@ -195,6 +202,21 @@ async function ouvrir(): Promise<void> {
   $('recule').addEventListener('click', () => pas(-1))
   $('avance').addEventListener('click', () => pas(1))
   $('libre').addEventListener('click', () => libre(!vue.vueLibre))
+  /** De près sur celui qu'on retouche ; un second appui passe à l'autre. */
+  let cadre: Qui | null = null
+  function grosPlan(): void {
+    const choisi = choix?.piste.type === 'retouche' ? (choix.element as Retouche).qui : choix?.piste.qui
+    cadre = cadre && vue.vueLibre && (!choisi || choisi === cadre) ? (cadre === 'lui' ? 'elle' : 'lui') : (choisi ?? 'lui')
+    if (!vue.vueLibre) libre(true)
+    vue.grosPlan(cadre)
+  }
+  $('gros').addEventListener('click', grosPlan)
+  $('regard').addEventListener('click', () => {
+    lire(false)
+    vue.regard()
+  })
+  // Une liste qu'on vient de choisir ne doit pas garder Espace et Ctrl+Z pour elle.
+  addEventListener('change', (e) => e.target instanceof HTMLSelectElement && e.target.blur())
   bascule('reperer', (oui) => (vue.visibles = oui))
   bascule('voiles', voiler)
   bascule('boucle', () => {})
@@ -246,7 +268,9 @@ async function ouvrir(): Promise<void> {
       return
     }
     if (champ) return
-    if (e.code === 'Space') lire(!joue)
+    if (e.code === 'Escape' && vue.viseUnRegard) vue.regard(false)
+    else if (e.key.toLowerCase() === 'g' && !e.ctrlKey) grosPlan()
+    else if (e.code === 'Space') lire(!joue)
     else if (e.code === 'ArrowLeft') pas(-1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'ArrowRight') pas(1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'Home') contexte.aller(0)

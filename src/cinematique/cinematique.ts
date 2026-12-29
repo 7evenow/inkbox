@@ -5,7 +5,7 @@ import type { Mouvements } from '../affichage/moule'
 import { Acteur, type Geste, type Regard, type Retouches, type Role } from './acteur'
 import { BALADE } from './balade'
 import { type Film, QUI, type Qui } from './film/format'
-import { decorDe, type Etat, noirDe, partDe, placer, rangDuPlan, type Vue, vueDe } from './film/jouer'
+import { decorDe, type Etat, noirDe, partDe, placer, poseA, rangDuPlan, type Vue, vueDe } from './film/jouer'
 import { Habillage } from './habillage'
 import type { Scene } from './scene'
 
@@ -15,6 +15,8 @@ const [PART, REVIENT] = [0.5, 0.7]
 const [PREND, REND] = [0.3, 0.45]
 /** Ses hanches sont à cette hauteur au-dessus du rebord, et à cette distance en arrière de lui. */
 const [AU_DESSUS, EN_ARRIERE] = [0.1, 0.02]
+/** Combien de temps son regard devance une réplique, et s'attarde après elle, en secondes. */
+const [AVANT_DE_PARLER, APRES_AVOIR_PARLE] = [0.25, 0.8]
 /** En allant à un instant, on rejoue ce temps d'avant : les poses et les regards y arrivent comme en la regardant. En secondes. */
 const [ELAN, PAS_D_ELAN] = [2, 1 / 30]
 
@@ -202,18 +204,27 @@ export class Cinematique implements Scene {
     this.pas[qui] = pas
   }
 
-  /** Il regarde l'autre quand quelqu'un parle, davantage quand c'est l'autre. Sinon, devant lui. Sauf si le film dit autre chose. */
+  /**
+   * Il regarde l'autre quand quelqu'un parle, davantage quand c'est l'autre. Sinon, devant lui. Sauf si le film dit autre chose.
+   * Il le suit franchement, sauf sous une tête que Théo avait posée à la main sur l'ancien regard.
+   */
   private regard(qui: Qui, t: number, etat: Etat, autre: Acteur, parle: Qui | undefined, vue: Vue): Regard | null {
     autre.figurant.corps.os('tete').getWorldPosition(REGARD)
+    const franc = 1 - Math.max(0, ...this.film.retouches.filter((r) => r.qui === qui && r.surAncienRegard).map((r) => partDe(r, t)))
     const impose = this.film.regards.find((r) => r.qui === qui && t >= r.de && t < r.a)
     if (impose) {
       const { vers, force } = impose
       if (vers === 'devant') return null
-      if (vers === 'autre') return { point: REGARD, part: force }
-      return { point: VERS.set(...(vers === 'camera' ? vue.oeil : vers)), part: force, droit: true }
+      if (vers === 'autre') return { point: REGARD, part: force, franc }
+      return { point: VERS.set(...(vers === 'camera' ? vue.oeil : vers)), part: force, droit: true, franc }
     }
-    const part = !parle ? (etat.posture === 'attend' ? 0 : 0.15) : parle === qui ? 0.6 : 0.85
-    return part > 0 ? { point: REGARD, part } : null
+    // Il se tourne un peu avant la réplique et ne lâche pas tout de suite après : sinon sa tête revient entre deux phrases.
+    const autour = franc < 0.5 ? parle : this.film.repliques.filter((r) => t >= r.a - AVANT_DE_PARLER && t < r.a + r.duree + APRES_AVOIR_PARLE).at(-1)?.qui
+    const repos = etat.posture === 'attend' ? 0 : 0.15
+    const ancien = !autour ? repos : autour === qui ? 0.6 : 0.85
+    const neuf = !autour ? repos : autour === qui ? 0.85 : 1
+    const part = ancien + (neuf - ancien) * franc
+    return part > 0 ? { point: REGARD, part, franc } : null
   }
 
   private jeu(qui: Qui, etat: Etat, t: number, neuf: boolean): { anim: string; place: number; fondu: number } {
@@ -247,8 +258,7 @@ export class Cinematique implements Scene {
       const part = partDe(retouche, t)
       if (part <= 0) continue
       tout ??= new Map()
-      for (const [os, [x, y, z]] of Object.entries(retouche.os)) {
-        const tour = new THREE.Quaternion().setFromEuler(ANGLES.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, 'YXZ'))
+      for (const [os, tour] of poseA(retouche, t)) {
         const avant = tout.get(os)
         const dose = new THREE.Quaternion().slerp(tour, part)
         tout.set(os, { tour: avant ? avant.tour.premultiply(dose) : dose, part: Math.max(part, avant?.part ?? 0) })
@@ -284,4 +294,3 @@ const REGARD = new THREE.Vector3()
 const VERS = new THREE.Vector3()
 const HANCHES = new THREE.Vector3()
 const HANCHE = new THREE.Vector3()
-const ANGLES = new THREE.Euler()

@@ -29,6 +29,8 @@ const empreinte = (texte: string): string => {
   return (somme >>> 0).toString(36)
 }
 const ORIGINE = empreinte(JSON.stringify(BALADE))
+/** Les brouillons déjà passés dans le jeu : les reprendre poserait deux fois leurs retouches sur la scène. */
+const INTEGRES: readonly string[] = ['15umhau']
 
 interface Brouillon {
   film: string
@@ -88,7 +90,7 @@ export class Carnet {
 
   private reprendre(brouillon: Brouillon | undefined, garde: Garde): void {
     const film = relire(brouillon)
-    if (!film) return
+    if (!film || INTEGRES.includes(empreinte(brouillon!.film))) return
     this.film = film
     this.garde = garde
     this.perime = brouillon!.origine !== ORIGINE && brouillon!.film !== JSON.stringify(BALADE)

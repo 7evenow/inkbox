@@ -7,6 +7,7 @@ import type { Film, Retouche } from '../src/cinematique/film/format'
 import type { Cinematique } from '../src/cinematique/cinematique'
 import type { Contexte } from '../outils/editeur/contexte'
 import { PISTES } from '../outils/editeur/pistes'
+import * as THREE from 'three'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
 // Les repères se dessinent à part : sans carte graphique, eux non plus ne dessinent rien.
@@ -23,6 +24,7 @@ vi.mock('three', async (vrai) => ({
 interface Editeur {
   contexte: Contexte
   scene: Cinematique
+  partie: { camera: { oeil: THREE.PerspectiveCamera } }
   lire(oui: boolean): void
   libre(oui: boolean): void
 }
@@ -163,4 +165,78 @@ describe('l’éditeur', () => {
     editeur.contexte.carnet.repartir()
     expect(film()).toEqual(BALADE)
   })
+
+  const os = (qui: 'lui' | 'elle', nom: string) => editeur.scene.acteurs[qui].figurant.corps.os(nom).getWorldPosition(new THREE.Vector3())
+  /** Où un point de la scène tombe sur l'image, en donnant à l'image une taille. */
+  const aLEcran = (p: THREE.Vector3): [number, number] => {
+    vi.spyOn(document.querySelector('#reperes')!, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 1280, height: 720 } as DOMRect)
+    const v = p.clone().project(editeur.partie.camera.oeil)
+    return [((v.x + 1) / 2) * 1280, ((1 - v.y) / 2) * 720]
+  }
+  const souris = (cible: EventTarget, nom: string, [clientX, clientY]: [number, number]) => cible.dispatchEvent(new PointerEvent(nom, { clientX, clientY, button: 0, bubbles: true }))
+  const image = () => document.querySelector('#reperes')!
+
+  it('tirer une main à la souris : le bras suit, et « annuler » le rend', () => {
+    const p = piste('retouche-lui')
+    editeur.contexte.carnet.modifier('carnet', (f) => f.retouches.push({ de: 9, a: 11, fondu: 0.3, qui: 'lui', os: {} }))
+    editeur.contexte.choisir({ piste: p, element: film().retouches.find((r) => r.de === 9)! })
+    jouer(0.3)
+    const avant = os('lui', 'mainD')
+    const depart = aLEcran(avant)
+    const arrivee: [number, number] = [depart[0], depart[1] - 60]
+    souris(image(), 'pointerdown', depart)
+    souris(window, 'pointermove', arrivee)
+    jouer(0.1)
+    souris(window, 'pointerup', arrivee)
+    jouer(0.2)
+    const [x, y] = aLEcran(os('lui', 'mainD'))
+    expect(os('lui', 'mainD').distanceTo(avant)).toBeGreaterThan(0.03)
+    expect(Math.hypot(x - arrivee[0], y - arrivee[1])).toBeLessThan(25)
+    expect(Object.keys(film().retouches.find((r) => r.de === 9)!.os)).toEqual(['brasD', 'avantbrasD', 'mainD'])
+    clic('#annuler')
+    clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
+
+  it('une retouche à deux poses passe de l’une à l’autre, et ses blocs qui se chevauchent ne se cachent pas', () => {
+    const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
+    const voir = (t: number) => {
+      editeur.contexte.aller(t)
+      jouer(0.2)
+      return tete()
+    }
+    const sans = [voir(10), voir(11), voir(12)]
+    editeur.contexte.carnet.modifier('carnet', (f) => f.retouches.push({ de: 9.5, a: 12.5, fondu: 0.3, qui: 'lui', os: { tete: [0, 0, 0] }, poses: [{ apres: 2, os: { tete: [40, 0, 0] } }] }, { de: 10, a: 11, fondu: 0.3, qui: 'lui', os: {} }))
+    const degres = [10, 11, 12].map((t, i) => (sans[i]!.angleTo(voir(t)) * 180) / Math.PI)
+    expect(degres[0]).toBeLessThan(8)
+    expect(degres[1]).toBeGreaterThan(20)
+    expect(degres[1]).toBeLessThan(35)
+    expect(degres[2]).toBeCloseTo(40, -0.5)
+    expect(document.querySelectorAll('.losange').length).toBe(2)
+    const etages = [...document.querySelectorAll<HTMLElement>('.ligne.retouche.lui .bloc')].map((b) => b.style.getPropertyValue('--etage'))
+    expect(etages).toContain('1')
+    clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
+
+  it('« Regard » : un clic sur qui regarde, un sur quoi', () => {
+    editeur.contexte.choisir(null)
+    editeur.contexte.aller(9)
+    jouer(0.3)
+    clic('#regard')
+    jouer(0.1)
+    for (const qui of ['elle', 'lui'] as const) {
+      const ou = aLEcran(os(qui, 'tete'))
+      souris(image(), 'pointerdown', ou)
+      souris(window, 'pointerup', ou)
+      jouer(0.1)
+    }
+    expect(film().regards).toEqual([{ de: 8.8, a: 10.8, qui: 'elle', vers: 'autre', force: 1 }])
+    expect(editeur.contexte.choix?.piste.id).toBe('regard-elle')
+    clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
 })

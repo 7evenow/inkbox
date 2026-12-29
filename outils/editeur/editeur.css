@@ -347,8 +347,9 @@ h3 {
 }
 
 .ligne {
+  --haut: 28px;
   display: flex;
-  height: 28px;
+  height: calc(var(--haut) * var(--etages, 1));
   border-bottom: 1px solid #262132;
 }
 
@@ -377,7 +378,7 @@ h3 {
 /* Sur un écran peu haut, des lignes plus serrées pour les voir toutes. */
 @media (max-height: 1000px) {
   .ligne {
-    height: 25px;
+    --haut: 25px;
   }
 
   .bloc {
@@ -394,8 +395,8 @@ h3 {
 
 .bloc {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: calc(var(--haut) * var(--etage, 0) + 3px);
+  height: calc(var(--haut) - 7px);
   overflow: hidden;
   border-radius: 4px;
   background: #4a4360;
@@ -409,6 +410,25 @@ h3 {
 .bloc span {
   padding: 0 7px;
   pointer-events: none;
+}
+
+.losange {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -5px 0 0 -4px;
+  rotate: 45deg;
+  background: var(--jaune);
+  border: 1px solid #000;
+  cursor: ew-resize;
+  z-index: 1;
+}
+
+.pose {
+  display: grid;
+  grid-template-columns: 1fr 28px;
+  gap: 5px;
 }
 
 .bloc.lui {

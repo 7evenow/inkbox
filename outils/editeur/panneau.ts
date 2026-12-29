@@ -1,8 +1,9 @@
 /** Le panneau de droite : tout ce qu'on peut changer à ce qui est choisi. */
 import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
-import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle } from '../../src/cinematique/film/jouer'
+import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe } from '../../src/cinematique/film/jouer'
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
+import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose } from './pose'
 import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES } from './pistes'
 
 export const OS: Readonly<Record<string, string>> = {
@@ -138,7 +139,9 @@ export class Panneau {
           'Maj + tirer : tout ce qui suit glisse avec.',
           'Le « + » d’une ligne ajoute à l’instant montré. Sur la ligne Caméra, il coupe.',
           '« Vue libre » : tu tournes autour de la scène, et tu tires les points à la souris (chemins, caméra, lumières).',
-          '« Pose retouchée » : ajoute un bloc, clique une articulation du perso, puis tourne les anneaux.',
+          '« Pose retouchée » : ajoute un bloc, puis tire une main ou un pied (points verts). Les autres articulations se tournent avec les anneaux.',
+          '« Regard » : clique qui regarde, puis ce qu’il regarde.',
+          '« Gros plan » (G) : de près sur le perso, et la vue le suit.',
           'Espace : lecture · ← → : image par image · Ctrl+Z : annuler · C : vue libre.',
         ].map((texte) => creer('li', {}, texte)),
       ),
@@ -296,7 +299,9 @@ export class Panneau {
     const { c } = this
     this.boite.append(
       this.nombre('Fondu (s)', r.fondu, 0.05, (v) => (r.fondu = Math.max(0, v))),
-      creer('p', { class: 'mot' }, 'Clique une articulation sur le perso (ou choisis-la ici), puis tourne les anneaux ou les curseurs.'),
+      creer('p', { class: 'mot' }, 'Tire une main ou un pied (points verts) : le bras ou la jambe suit. Pour le reste, clique une articulation et tourne les anneaux ou les curseurs.'),
+      ...this.poses(r),
+      creer('h3', {}, 'Articulations'),
       creer(
         'div',
         { class: 'os' },
@@ -304,26 +309,30 @@ export class Panneau {
           const b = this.bouton(nom, () => {
             c.os = os
             c.choisir(c.choix)
-          }, `${c.os === os ? 'actif' : ''}${r.os[os] ? ' touche' : ''}`)
+          }, `${c.os === os ? 'actif' : ''}${posesDe(r).some((p) => p.os[os]) ? ' touche' : ''}`)
           return b
         }),
       ),
     )
     const os = c.os
     if (!os || !OS[os]) return
-    const angles = r.os[os] ?? [0, 0, 0]
+    const tour = poseA(r, c.t).get(os)
+    const vus: Point = tour ? angles(tour) : [0, 0, 0]
     const actions = creer(
       'div',
       { class: 'actions' },
-      this.bouton('Remettre cet os', () => this.refaire(() => delete r.os[os])),
-      this.bouton('Tout remettre', () => this.refaire(() => (r.os = {}))),
+      this.bouton('Remettre cet os', () => this.refaire(() => posesDe(r).forEach((p) => delete p.os[os]))),
+      this.bouton('Tout remettre', () => this.refaire(() => {
+        r.os = {}
+        delete r.poses
+      })),
     )
     const noms = ['Bascule avant / arrière', 'Pivote sur lui-même', 'Penche de côté']
     this.boite.append(
       creer('h3', {}, OS[os]!),
       ...noms.map((nom, i) =>
-        this.curseur(nom, angles[i]!, [-150, 150, 1], (v) => {
-          const a = (r.os[os] ??= [0, 0, 0]) as Point
+        this.curseur(nom, vus[i]!, [-180, 180, 1], (v) => {
+          const a = (poseEcrite(r, c.t)[os] ??= [...vus] as Point) as Point
           a[i] = v
         }, '°'),
       ),
@@ -331,6 +340,39 @@ export class Panneau {
     )
     // Sur un écran peu haut, les curseurs de l'os tombent sous le bord du panneau.
     actions.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** Les poses de la retouche, l'une après l'autre. */
+  private poses(r: Retouche): HTMLElement[] {
+    const { c } = this
+    const poses = posesDe(r)
+    const ici = poseIci(r, c.t)
+    const lignes = poses.map((p, i) =>
+      creer(
+        'div',
+        { class: 'pose' },
+        this.bouton(`Pose ${i + 1} · ${secondes(r.de + p.apres)}`, () => {
+          c.pause()
+          c.aller(quandPose(r, i))
+          c.choisir(c.choix)
+        }, i === ici ? 'actif' : ''),
+        poses.length > 1 ? this.bouton('×', () => this.refaire(() => effacerPose(r, i))) : creer('span'),
+      ),
+    )
+    const ajouter = this.bouton('+ Nouvelle pose ici', () => {
+      if (c.t < r.de || poseIci(r, c.t) >= 0) return c.dire('Avance d’abord dans le temps, puis ajoute la pose.')
+      c.pause()
+      this.refaire(() => {
+        nouvellePose(r, c.t)
+        if (c.t > r.a - r.fondu) r.a = arrondi(c.t + r.fondu)
+      })
+    })
+    return [
+      creer('h3', {}, 'Poses dans le temps'),
+      ...lignes,
+      creer('div', { class: 'actions' }, ajouter),
+      ...(poses.length > 1 ? [creer('p', { class: 'mot' }, 'Il passe d’une pose à l’autre en douceur. Changer quelque chose entre deux crée une pose à cet instant.')] : []),
+    ]
   }
 
   /** La clé de ce canal à cet endroit du plan, faite de la vue libre. */

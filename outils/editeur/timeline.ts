@@ -1,6 +1,9 @@
 /** La timeline : une ligne par sorte de chose, un bloc par élément. On tire un bloc pour le déplacer, ses bords pour l'étirer. */
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
+import { posesDe } from '../../src/cinematique/film/jouer'
+import type { Retouche } from '../../src/cinematique/film/format'
+import { quandPose } from './pose'
 import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, PISTES, pousser } from './pistes'
 
 /** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
@@ -25,16 +28,20 @@ export class Timeline {
       (e) => {
         if (!e.ctrlKey && !e.metaKey) return
         e.preventDefault()
-        this.zoomer(e.deltaY < 0 ? 1.15 : 1 / 1.15)
+        this.zoomer(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX)
       },
       { passive: false },
     )
   }
 
-  zoomer(facteur: number): void {
+  /** `sous` : la place de la souris, qui garde son instant sous elle. Sans elle, on garde la tête de lecture à l'écran. */
+  zoomer(facteur: number, sous?: number): void {
+    const vise = sous === undefined ? null : (sous - this.regle.getBoundingClientRect().left) / this.echelle
+    const avant = this.echelle
     this.echelle = Math.min(160, Math.max(6, this.echelle * facteur))
     this.dessiner()
-    this.suivre(true)
+    if (vise === null) this.suivre(true)
+    else this.boite.scrollLeft += vise * (this.echelle - avant)
   }
 
   toutVoir(): void {
@@ -80,7 +87,17 @@ export class Timeline {
       ...PISTES.map((piste) => {
         const plus = creer('button', { type: 'button', class: 'plus', title: piste.type === 'plan' ? 'Couper ici : un nouveau plan à l’instant montré' : 'Ajouter à l’instant montré', 'aria-label': `Ajouter : ${piste.nom}` }, '+')
         plus.addEventListener('click', () => this.ajouter(piste))
-        const voie = creer('div', { class: 'voie' }, ...piste.liste(film).map((element) => this.bloc(piste, element, choix?.element === element)))
+        // Deux blocs qui se chevauchent vont sur deux étages : aucun ne cache l'autre.
+        const etages: number[] = []
+        const blocs = piste.liste(film).map((element) => {
+          let etage = etages.findIndex((fin) => fin <= debutDe(element) + 1e-6)
+          if (etage < 0) etage = etages.length
+          etages[etage] = finDe(piste, film, element)
+          const bloc = this.bloc(piste, element, choix?.element === element)
+          bloc.style.setProperty('--etage', String(etage))
+          return bloc
+        })
+        const voie = creer('div', { class: 'voie' }, ...blocs)
         voie.addEventListener('pointerdown', (e) => {
           if (e.target !== voie) return
           this.c.choisir(null)
@@ -91,7 +108,9 @@ export class Timeline {
           this.c.aller(this.instant(e as PointerEvent))
           this.ajouter(piste)
         })
-        return creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+        ligne.style.setProperty('--etages', String(Math.max(1, etages.length)))
+        return ligne
       }),
     )
     this.suivre()
@@ -111,7 +130,45 @@ export class Timeline {
     const bloc = creer('div', { class: `bloc ${qui}${choisi ? ' choisi' : ''}`, style: `left:${de * this.echelle}px;width:${Math.max(4, (a - de) * this.echelle - 1)}px`, title: `${texte}\n${secondes(de)} → ${secondes(a)}` }, creer('span', {}, texte))
     if (etirable(piste)) bloc.append(creer('i', { class: 'bord debut' }), creer('i', { class: 'bord fin' }))
     bloc.addEventListener('pointerdown', (e) => this.tirer(e, piste, element))
+    if (piste.type === 'retouche' && (element as Retouche).poses?.length) {
+      posesDe(element as Retouche).forEach((pose, i) => {
+        const losange = creer('b', { class: 'losange', title: `Pose ${i + 1}`, style: `left:${pose.apres * this.echelle}px` })
+        losange.addEventListener('pointerdown', (e) => this.tirerLaPose(e, piste, element as Retouche, i))
+        bloc.append(losange)
+      })
+    }
     return bloc
+  }
+
+  /** Un clic sur un losange montre sa pose ; le tirer la change de moment, entre ses voisines. */
+  private tirerLaPose(e: PointerEvent, piste: Piste, retouche: Retouche, rang: number): void {
+    e.preventDefault()
+    e.stopPropagation()
+    const x = e.clientX
+    const poses = posesDe(retouche)
+    const depart = poses[rang]!.apres
+    const pose = retouche.poses?.[rang - 1]
+    let tire = false
+    this.c.pause()
+    this.c.choisir({ piste, element: retouche })
+    this.c.aller(quandPose(retouche, rang))
+    const bouger = (e: PointerEvent) => {
+      if (!pose || (!tire && Math.abs(e.clientX - x) < 3)) return
+      tire = true
+      const [min, max] = [poses[rang - 1]!.apres + 0.15, (poses[rang + 1]?.apres ?? retouche.a - retouche.de + 0.15) - 0.15]
+      this.c.carnet.retenir()
+      pose.apres = arrondi(Math.min(max, Math.max(min, depart + (e.clientX - x) / this.echelle)))
+      this.c.aller(retouche.de + pose.apres)
+      this.c.carnet.touche('tirer')
+    }
+    const lacher = () => {
+      removeEventListener('pointermove', bouger)
+      removeEventListener('pointerup', lacher)
+      this.c.carnet.finir()
+      this.c.choisir({ piste, element: retouche })
+    }
+    addEventListener('pointermove', bouger)
+    addEventListener('pointerup', lacher)
   }
 
   /** Les instants où un bloc tiré se colle. */

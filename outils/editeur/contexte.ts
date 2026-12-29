@@ -19,6 +19,7 @@ export interface Contexte {
   readonly allure: number
   choisir(choix: Choix | null): void
   aller(t: number): void
+  pause(): void
   /** Où ils sont à cet instant. */
   ou(t: number): Record<Qui, Etat>
   /** Les animations qu'on peut lui faire jouer. */
