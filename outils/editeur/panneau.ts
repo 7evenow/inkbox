@@ -4,7 +4,7 @@ import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe, CORPS
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
 import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose, corpsIci } from './pose'
-import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable } from './pistes'
+import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable, changerDeLigne, lignesDe } from './pistes'
 
 /** Des images prises dans ses animations, qu'on lui fait rejoindre et tenir : leur nom, l'animation, et où dedans. */
 const POSES: Readonly<Record<Qui, readonly (readonly [nom: string, anim: string, de: number])[]>> = {
@@ -427,6 +427,7 @@ export class Panneau {
     const { c } = this
     this.boite.append(
       this.nombre('Fondu (s)', r.fondu, 0.05, (v) => (r.fondu = Math.max(0, v))),
+      this.ligne(r),
       creer('p', { class: 'mot' }, 'Point vert : tire la main ou le pied. Point bleu : tire le coude ou le genou. Un clic sur l’un d’eux donne des flèches (côté, haut, avant et arrière) ; la molette pendant que tu tires éloigne ou approche. Les autres points se tournent avec des anneaux.'),
       ...this.poses(r),
       creer('h3', {}, 'Le perso entier'),
@@ -474,6 +475,15 @@ export class Panneau {
     )
     // Sur un écran peu haut, les curseurs de l'os tombent sous le bord du panneau.
     actions.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** La ligne de la timeline où elle se range. */
+  private ligne(r: Retouche): HTMLElement {
+    const combien = lignesDe(this.c.film, r.qui)
+    const liste = creer('select', {}, ...Array.from({ length: combien + 1 }, (_, i) => creer('option', { value: String(i) }, i < combien ? `Ligne ${i + 1}` : 'Une nouvelle ligne')))
+    liste.value = String(r.ligne ?? 0)
+    liste.addEventListener('change', () => this.refaire((film) => changerDeLigne(film, r, Number(liste.value))))
+    return this.champ('Ligne', liste)
   }
 
   /** Le perso d'un bloc : les tours comptent, on peut en faire un ou deux entiers. */

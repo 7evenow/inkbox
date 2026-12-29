@@ -25,7 +25,7 @@ import { salleEssai } from '../../src/ville/salle-essai'
 import { Carnet } from './carnet'
 import { type Choix, type Contexte, secondes } from './contexte'
 import { Panneau } from './panneau'
-import { debutDe, effacer, finDe, fixe, PISTES, type Piste } from './pistes'
+import { debutDe, deplier, effacer, finDe, fixe, PISTES, type Piste } from './pistes'
 import { filmDe, type FicheDeScene, type Jouee, pistesDuToit, SCENES, SceneDuToit } from './scenes'
 import { Timeline } from './timeline'
 import { Vue3D } from './vue3d'
@@ -101,7 +101,7 @@ async function ouvrir(): Promise<void> {
       return carnet
     },
     get pistes() {
-      return pistes
+      return deplier(pistes, carnet.film)
     },
     get modifiable() {
       return !fiche.partition
@@ -176,7 +176,13 @@ async function ouvrir(): Promise<void> {
     // « Annuler » remplace le film : on retrouve ce qui était choisi à sa place.
     if (choix) {
       const liste = choix.piste.liste(carnet.film)
-      if (!liste.includes(choix.element)) {
+      // Une pose retouchée qui a changé de ligne reste choisie.
+      const { piste, element: choisi } = choix
+      const ailleurs = liste.includes(choisi) ? undefined : contexte.pistes.find((p) => p.type === piste.type && p.qui === piste.qui && p.liste(carnet.film).includes(choisi))
+      if (ailleurs) {
+        choix = { piste: ailleurs, element: choisi }
+        rang = ailleurs.liste(carnet.film).indexOf(choisi)
+      } else if (!liste.includes(choisi)) {
         const element = liste[rang]
         choix = element ? { piste: choix.piste, element } : null
       } else rang = liste.indexOf(choix.element)

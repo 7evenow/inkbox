@@ -4,7 +4,7 @@ import { type Contexte, secondes } from './contexte'
 import { posesDe } from '../../src/cinematique/film/jouer'
 import type { Retouche } from '../../src/cinematique/film/format'
 import { quandPose } from './pose'
-import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser, ecrit } from './pistes'
+import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser, ecrit, changerDeLigne, lignesDe } from './pistes'
 
 /** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
 const AIMANT = 7
@@ -108,12 +108,28 @@ export class Timeline {
           this.c.aller(this.instant(e as PointerEvent))
           this.ajouter(piste)
         })
-        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), ...(ecrit(piste) ? [] : [plus])), voie)
+        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), ...this.lignesDeRetouche(piste), ...(ecrit(piste) ? [] : [plus])), voie)
+        if (piste.type === 'retouche') Object.assign(ligne.dataset, { qui: piste.qui, rang: String(piste.rang ?? 0) })
         ligne.style.setProperty('--etages', String(Math.max(1, etages.length)))
         return ligne
       }),
     )
     this.suivre()
+  }
+
+  /** Sur la dernière ligne de poses retouchées d'un perso : en ouvrir une autre, ou la refermer tant qu'elle est vide. */
+  private lignesDeRetouche(piste: Piste): HTMLElement[] {
+    const { film } = this.c
+    const qui = piste.qui
+    if (piste.type !== 'retouche' || !qui) return []
+    const combien = lignesDe(film, qui)
+    if ((piste.rang ?? 0) !== combien - 1) return []
+    const bouton = (texte: string, titre: string, lignes: number) => {
+      const b = creer('button', { type: 'button', class: 'ouvrir', title: titre, 'aria-label': `${titre} : ${piste.nom}` }, texte)
+      b.addEventListener('click', () => this.c.carnet.modifier('carnet', (f) => void ((f.lignes ??= {})[qui] = lignes)))
+      return b
+    }
+    return [...(combien > 1 && !piste.liste(film).length ? [bouton('×', 'Retirer cette ligne', combien - 1)] : []), bouton('+ ligne', 'Ouvrir une autre ligne de poses', combien + 1)]
   }
 
   private ajouter(piste: Piste): void {
@@ -138,6 +154,15 @@ export class Timeline {
       })
     }
     return bloc
+  }
+
+  /** La ligne de poses retouchées de ce perso à cette hauteur de l'écran. */
+  private rangSous(y: number, qui: string): number | null {
+    for (const ligne of this.lignes.querySelectorAll<HTMLElement>('.ligne.retouche')) {
+      const { top, bottom } = ligne.getBoundingClientRect()
+      if (ligne.dataset.qui === qui && y >= top && y < bottom) return Number(ligne.dataset.rang)
+    }
+    return null
   }
 
   /** Un clic sur un losange montre sa pose ; le tirer la change de moment, entre ses voisines. */
@@ -199,12 +224,16 @@ export class Timeline {
     this.c.choisir({ piste, element })
     // Ce qui est écrit dans une partition ne se tire pas : on va le voir.
     if (ecrit(piste)) return this.c.aller(de + Math.min(0.5, (a - de) / 2))
+    const y = e.clientY
     const bouger = (e: PointerEvent) => {
       const dt = (e.clientX - x) / this.echelle
-      if (!tire && Math.abs(e.clientX - x) < 3) return
+      // Une pose retouchée se tire aussi d'une ligne à l'autre.
+      const rang = piste.type === 'retouche' && !bord && Math.abs(e.clientY - y) > 10 ? this.rangSous(e.clientY, (element as Retouche).qui) : null
+      if (!tire && rang === null && Math.abs(e.clientX - x) < 3) return
       tire = true
       const { carnet } = this.c
       carnet.retenir()
+      if (rang !== null && !pousse) changerDeLigne(carnet.film, element as Retouche, rang)
       if (bord) etirer(piste, carnet.film, element, bord, this.coller((bord === 'debut' ? de : a) + dt, reperes))
       else if (pousse) {
         // On repart à chaque fois de l'état de départ : sinon les écarts s'ajoutent.

@@ -316,6 +316,35 @@ describe('l’éditeur', () => {
     jouer(0.2)
   }, 120_000)
 
+  it('des lignes de poses retouchées en plus : on en ouvre, on y ajoute, on y range un bloc', () => {
+    const noms = () => [...document.querySelectorAll('.ligne.retouche.elle, .ligne.retouche')].map((l) => l.querySelector('.nom span')!.textContent)
+    const avant = noms()
+    clic('.ligne.retouche[data-qui="elle"] .ouvrir')
+    jouer(0.1)
+    expect(noms()).toHaveLength(avant.length + 1)
+    expect(film().lignes).toEqual({ elle: 2 })
+    editeur.contexte.aller(30)
+    clic('.ligne.retouche[data-qui="elle"][data-rang="1"] .plus')
+    jouer(0.1)
+    const neuve = editeur.contexte.choix!.element as Retouche
+    expect(neuve.ligne).toBe(1)
+    expect(editeur.contexte.choix!.piste.rang).toBe(1)
+    const liste = document.querySelector<HTMLSelectElement>('#panneau select')!
+    liste.value = '0'
+    liste.dispatchEvent(new Event('change', { bubbles: true }))
+    jouer(0.1)
+    expect(neuve.ligne).toBeUndefined()
+    expect(editeur.contexte.choix!.element).toBe(neuve)
+    expect(editeur.contexte.choix!.piste.rang).toBe(0)
+    // La ligne vidée reste ouverte, et se referme d'un clic.
+    clic('.ligne.retouche[data-qui="elle"][data-rang="1"] .ouvrir[title="Retirer cette ligne"]')
+    jouer(0.1)
+    expect(noms()).toHaveLength(avant.length)
+    for (let i = 0; i < 4; i++) clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
+
   it('une retouche à deux poses passe de l’une à l’autre, et ses blocs qui se chevauchent ne se cachent pas', () => {
     const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
     const voir = (t: number) => {

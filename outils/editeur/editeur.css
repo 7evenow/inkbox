@@ -370,6 +370,15 @@ h3 {
   white-space: nowrap;
 }
 
+.ouvrir {
+  flex: none;
+  padding: 0 0.3em;
+  font-size: 0.72em;
+  line-height: 1.6;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
 .plus {
   padding: 0 7px;
   line-height: 1.2;

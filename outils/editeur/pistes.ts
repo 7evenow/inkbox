@@ -29,6 +29,8 @@ export interface Piste {
   readonly nom: string
   readonly type: Type
   readonly qui?: Qui
+  /** Les poses retouchées se rangent sur plusieurs lignes : laquelle, à partir de 0. */
+  readonly rang?: number
   /** Ce qu'elle montre, dans l'ordre du temps. */
   liste(film: Film): Element[]
   /** La liste du film où ça se range. */
@@ -104,7 +106,7 @@ export function ajouter(piste: Piste, film: Film, instant: number, vitesse: numb
   if (piste.type === 'replique') neuf = { a: t, duree: 2, qui: 'lui', texte: 'Nouvelle réplique.' }
   else if (piste.type === 'geste') neuf = { a: t, duree: 2, qui, nom: 'Cine explique' }
   else if (piste.type === 'regard') neuf = { de: t, a: arrondi(t + 2), qui, vers: 'autre', force: 0.8 }
-  else if (piste.type === 'retouche') neuf = { de: arrondi(Math.max(0, t - 0.5)), a: arrondi(t + 1), fondu: 0.35, qui, os: {} }
+  else if (piste.type === 'retouche') neuf = { de: arrondi(Math.max(0, t - 0.5)), a: arrondi(t + 1), fondu: 0.35, qui, os: {}, ...(piste.rang ? { ligne: piste.rang } : {}) }
   else if (piste.type === 'lampe') {
     const ou = placer(film, t, vitesse)
     neuf = { de: t, a: arrondi(Math.min(film.duree, t + 6)), en: [arrondi(ou.lui.x + 0.5), arrondi(ou.lui.y + 2), arrondi(ou.lui.z - 1)], portee: 4, couleur: [1, 0.8, 0.7], force: 0.7 }
@@ -176,8 +178,34 @@ export const PISTES: readonly Piste[] = [
   ...places,
   ...parQui<GesteDuFilm>('geste', 'Gestes', 'geste', (f) => f.gestes, (g) => COURT(g.nom)),
   ...parQui<RegardDuFilm>('regard', 'Regard', 'regard', (f) => f.regards, (r) => `vers ${Array.isArray(r.vers) ? 'un point' : r.vers === 'camera' ? 'la caméra' : r.vers === 'autre' ? 'l’autre' : 'devant'}`),
-  ...parQui<Retouche>('retouche', 'Pose retouchée', 'retouche', (f) => f.retouches, (r) => `${Object.keys(r.os).length} os`),
+  ...parQui<Retouche>('retouche', 'Pose retouchée', 'retouche', (f) => f.retouches, (r) => (r.os.corps || r.os.deplacement ? 'Perso entier' : `${Object.keys(r.os).length} os`)),
   { id: 'camera', nom: 'Caméra', type: 'plan', liste: (f) => f.camera, tiroir: (f) => f.camera, texte: (e) => `Plan ${Math.round((e as Plan).champ)}°` },
   { id: 'lampes', nom: 'Lumières', type: 'lampe', liste: (f) => f.lampes, tiroir: (f) => f.lampes, texte: () => 'Lampe' },
   { id: 'fondus', nom: 'Noirs', type: 'fondu', liste: (f) => f.fondus, tiroir: (f) => f.fondus, texte: (e) => ((e as Fondu).noirA > (e as Fondu).noirDe ? 'au noir' : 'du noir') },
 ]
+
+/** Combien de lignes de poses retouchées il y a pour lui : celles qu'on a ouvertes, et celles où il y a quelque chose. */
+export const lignesDe = (film: Film, qui: Qui): number => Math.max(film.lignes?.[qui] ?? 1, ...film.retouches.filter((r) => r.qui === qui).map((r) => (r.ligne ?? 0) + 1))
+
+/** Les lignes de la timeline pour ce film : les poses retouchées y prennent autant de lignes qu'il en a. */
+export function deplier(pistes: readonly Piste[], film: Film): Piste[] {
+  return pistes.flatMap((piste) => {
+    if (piste.type !== 'retouche') return [piste]
+    const qui = piste.qui!
+    return Array.from({ length: lignesDe(film, qui) }, (_, rang): Piste => ({
+      ...piste,
+      id: rang ? `${piste.id}-${rang + 1}` : piste.id,
+      nom: rang ? `${piste.nom} ${rang + 1}` : piste.nom,
+      rang,
+      liste: (f) => piste.liste(f).filter((r) => ((r as Retouche).ligne ?? 0) === rang),
+    }))
+  })
+}
+
+/** Range une retouche sur une autre ligne. */
+export function changerDeLigne(film: Film, retouche: Retouche, rang: number): void {
+  // Les lignes ouvertes le restent, même vidées.
+  ;(film.lignes ??= {})[retouche.qui] = Math.max(lignesDe(film, retouche.qui), rang + 1)
+  if (rang) retouche.ligne = rang
+  else delete retouche.ligne
+}

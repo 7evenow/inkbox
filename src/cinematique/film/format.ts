@@ -109,6 +109,8 @@ export interface Retouche {
   os: Record<string, Point>
   /** Les poses suivantes. `os` est la première, à son début. */
   poses?: PoseEnPlus[]
+  /** Sur quelle ligne de l'éditeur elle se range. Sans effet sur la scène. */
+  ligne?: number
   /** Posée à la main avant que le regard suive franchement : sous elle, le regard reste celui d'alors. */
   surAncienRegard?: boolean
 }
@@ -162,6 +164,8 @@ export interface Film {
   retouches: Retouche[]
   lissages?: Lissage[]
   raccords?: Raccord[]
+  /** Combien de lignes de poses retouchées l'éditeur montre pour chacun, s'il y en a plus d'une. */
+  lignes?: Partial<Record<Qui, number>>
   camera: Plan[]
   lampes: Lampe[]
   fondus: Fondu[]

@@ -117,7 +117,7 @@ export class Carnet {
     // Une scène du toit : seules ses retouches se changent ici. Quand la scène change, on garde celles du brouillon et on
     // lui ajoute les nouvelles, sans rien demander. Avant le 29 décembre, aucune de ces scènes n'en avait.
     const toit = this.id !== 'balade'
-    if (toit) film = { ...copie(this.original), retouches: reunir(brouillon!.base ? (JSON.parse(brouillon!.base) as Retouche[]) : [], film.retouches, this.original.retouches), ...(film.lissages ? { lissages: film.lissages } : {}), ...(film.raccords ? { raccords: film.raccords } : {}) }
+    if (toit) film = { ...copie(this.original), retouches: reunir(brouillon!.base ? (JSON.parse(brouillon!.base) as Retouche[]) : [], film.retouches, this.original.retouches), ...(film.lissages ? { lissages: film.lissages } : {}), ...(film.raccords ? { raccords: film.raccords } : {}), ...(film.lignes ? { lignes: film.lignes } : {}) }
     this.film = film
     this.garde = garde
     this.perime = !toit && change
