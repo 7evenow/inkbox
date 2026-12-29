@@ -12,7 +12,8 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 - le combat de boss, phases 1 et 2, avec les animations de coups reçus (PR 26, qui reprend la PR 24) ;
 - la cage d'escalier du parking jusqu'au sol, cassée pour de bon après la scène (avec la camionnette), et le boss qui se replie vers le milieu du toit (28 décembre au soir, à sa demande) ;
 - la mue, la phase 3 du boss et son final en cinématique à touches (PR 31, 29 décembre) ;
-- la scène du toit qui part toute seule dès qu'on entre dans la boîte au-dessus du parking, même en vol (PR 30, 29 décembre, à sa demande).
+- la scène du toit qui part toute seule dès qu'on entre dans la boîte au-dessus du parking, même en vol (PR 30, 29 décembre, à sa demande) ;
+- la cinématique de fuite, qui enchaîne sur le final : il rassemble son encre, promet de revenir et file dans la cage d'escalier (29 décembre, à sa demande).
 
 **Rien d'autre n'est fusionné tant que Théo ne l'a pas demandé.** Pour un nouveau travail, partir de `main`.
 
@@ -26,6 +27,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 - **Phase 2 du boss** : mise en ligne à sa demande, sans retour détaillé après les derniers changements.
 - **Animations de coups reçus** : « C'est pas mal, on garde pour l'instant ». La caméra se cache encore si on recule soi-même dos à la cage d'escalier.
 - **Scène du toit** : les répliques (écrites par Claude) et le mélange du son.
+- **Cinématique de fuite** : « on va dire que c'est OK », mais la caméra « en fait un peu beaucoup ». À calmer plus tard, en gardant le dynamisme.
 - **Pas vérifié sur le boss** : le rendu sur une vraie carte graphique, le son, le ressenti à la manette.
 
 ## La suite, dans l'ordre
