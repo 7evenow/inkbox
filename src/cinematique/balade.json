@@ -1,0 +1,184 @@
+{
+  "titre": "La balade dans la rue",
+  "duree": 83,
+  "decors": [13.6, 46],
+  "acteurs": {
+    "lui": {
+      "marche": "Cine balade lui",
+      "decalage": 0,
+      "places": [
+        {"de": 0, "posture": "attend", "ou": [-76.2, 0.15, 54.65], "cap": -1.0208},
+        {"de": 4.8, "posture": "debout"},
+        {"de": 12.4, "posture": "marche", "par": [[-76.7115, 54.9636], [-106.7115, 54.9636]], "mise": 0.8},
+        {"de": 13.6, "posture": "marche", "depart": [-84, 54.9], "par": [[-144, 54.9]], "y": 0.15, "mise": 0},
+        {"de": 46, "posture": "assis", "ou": [-145.15, 13, 63.42], "cap": 3.1416, "anim": "Cine assis lui"},
+        {"de": 58.8, "posture": "assis", "ou": [-145.15, 13, 63.42], "cap": 3.1416, "anim": "Cine assis pensif"},
+        {"de": 72, "posture": "assis", "ou": [-145.15, 13, 63.42], "cap": 3.1416, "anim": "Cine assis lui"}
+      ]
+    },
+    "elle": {
+      "marche": "Cine balade elle",
+      "decalage": 0.37,
+      "places": [
+        {"de": 0, "posture": "marche", "depart": [-68.0885, 56.6636], "par": [[-75.4885, 56.6636], [-76, 56.35]], "y": 0.15, "mise": 0.5},
+        {"de": 12.700000000000001, "posture": "marche", "par": [[-76.5115, 56.0364], [-106.5115, 56.0364]], "mise": 0.8},
+        {"de": 13.6, "posture": "marche", "depart": [-84.42, 56.05], "par": [[-144.42, 56.05]], "y": 0.15, "mise": 0, "phase": 0.31},
+        {"de": 46, "posture": "assis", "ou": [-146.2, 13, 63.42], "cap": 3.1416, "anim": "Cine assis elle"},
+        {"de": 68.4, "posture": "assis", "ou": [-146.2, 13, 63.42], "cap": 3.1416, "anim": "Cine assis droite"}
+      ]
+    }
+  },
+  "repliques": [
+    {"a": 5.4, "duree": 2.2, "qui": "lui", "texte": "T’es en retard."},
+    {"a": 8.3, "duree": 2.8, "qui": "elle", "texte": "J’ai pris le plus court. Par les toits."},
+    {"a": 11.5, "duree": 2.0, "qui": "lui", "texte": "Allez, viens. On marche."},
+    {"a": 14.6, "duree": 2.3, "qui": "elle", "texte": "Bon. C’est quoi, l’urgence ?"},
+    {"a": 17.6, "duree": 4.0, "qui": "lui", "texte": "La bande des ruelles. Hier soir, ils ont vidé une vitrine près du marché."},
+    {"a": 22.3, "duree": 1.7, "qui": "elle", "texte": "Et la police ?"},
+    {"a": 24.6, "duree": 2.9, "qui": "lui", "texte": "Arrivée quand il restait que le verre."},
+    {"a": 28.2, "duree": 2.4, "qui": "elle", "texte": "Donc c’est pour nous."},
+    {"a": 31.5, "duree": 2.1, "qui": "lui", "texte": "J’ai jamais dit ça."},
+    {"a": 35.0, "duree": 4.4, "qui": "elle", "texte": "Tu m’as donné rendez-vous à onze heures du soir. Tu l’as dit."},
+    {"a": 41.0, "duree": 3.3, "qui": "lui", "texte": "Viens. Je te montre d’où je regarde."},
+    {"a": 49.6, "duree": 2.2, "qui": "elle", "texte": "C’est calme, vu d’ici."},
+    {"a": 53.0, "duree": 4.6, "qui": "lui", "texte": "C’est pour ça que je monte. D’en bas, on voit que les problèmes."},
+    {"a": 59.3, "duree": 2.8, "qui": "elle", "texte": "Tu te prends pour un héros, maintenant ?"},
+    {"a": 63.6, "duree": 3.8, "qui": "lui", "texte": "Non. Les héros ont un badge. Et des horaires."},
+    {"a": 69.0, "duree": 2.6, "qui": "elle", "texte": "Tant mieux. Les horaires et moi…"},
+    {"a": 72.6, "duree": 2.0, "qui": "lui", "texte": "Demain, même heure ?"},
+    {"a": 76.2, "duree": 2.6, "qui": "elle", "texte": "Je serai en retard."}
+  ],
+  "gestes": [
+    {"a": 7.5, "duree": 1.6, "qui": "elle", "nom": "Cine salut"},
+    {"a": 9.2, "duree": 1.9, "qui": "elle", "nom": "Cine hausse", "buste": true},
+    {"a": 14.6, "duree": 2.2, "qui": "elle", "nom": "Cine insiste"},
+    {"a": 17.6, "duree": 2.6, "qui": "lui", "nom": "Cine explique", "main": "D"},
+    {"a": 20.3, "duree": 1.8, "qui": "lui", "nom": "Cine insiste"},
+    {"a": 24.7, "duree": 1.9, "qui": "lui", "nom": "Cine hausse"},
+    {"a": 28.1, "duree": 2.3, "qui": "elle", "nom": "Cine insiste"},
+    {"a": 31.4, "duree": 1.9, "qui": "lui", "nom": "Cine hausse"},
+    {"a": 35.0, "duree": 2.6, "qui": "elle", "nom": "Cine explique"},
+    {"a": 37.9, "duree": 3.8, "qui": "elle", "nom": "Cine nuque", "buste": true},
+    {"a": 41.6, "duree": 2.6, "qui": "lui", "nom": "Cine pointe", "main": "D"},
+    {"a": 53.6, "duree": 2.8, "qui": "lui", "nom": "Cine explique", "main": "D"},
+    {"a": 59.4, "duree": 2.1, "qui": "elle", "nom": "Cine moi"},
+    {"a": 63.8, "duree": 2.0, "qui": "lui", "nom": "Cine hausse"},
+    {"a": 70.0, "duree": 1.9, "qui": "elle", "nom": "Cine rit", "buste": true},
+    {"a": 72.7, "duree": 2.0, "qui": "lui", "nom": "Cine explique", "main": "D"},
+    {"a": 77.6, "duree": 1.8, "qui": "elle", "nom": "Cine rit", "buste": true}
+  ],
+  "regards": [],
+  "retouches": [],
+  "camera": [
+    {
+      "de": 0,
+      "champ": 44,
+      "oeil": [{"u": 0, "en": "monde", "p": [-65.2, 1.25, 52.8]}, {"u": 1, "en": "monde", "p": [-68.2, 1.15, 53.3], "courbe": "douce"}],
+      "vise": [{"u": 0, "en": "monde", "p": [-76, 2.2, 55.3]}, {"u": 1, "en": "monde", "p": [-76, 1.3, 55.3], "courbe": "douce"}]
+    },
+    {
+      "de": 5.2,
+      "champ": 34,
+      "oeil": [{"u": 0, "en": "lui", "p": [-2.05, 1.45, -0.45]}, {"u": 1, "en": "lui", "p": [-1.75, 1.45, -0.45]}],
+      "vise": [{"u": 0, "en": "lui", "p": [0, 1.34, 0.3]}]
+    },
+    {
+      "de": 8,
+      "champ": 30,
+      "oeil": [{"u": 0, "en": "elle", "p": [-1.75, 1.46, -0.35]}, {"u": 1, "en": "elle", "p": [-1.55, 1.46, -0.35]}],
+      "vise": [{"u": 0, "en": "elle", "p": [0, 1.33, -0.05]}]
+    },
+    {
+      "de": 11.2,
+      "champ": 38,
+      "oeil": [{"u": 0, "en": "deux", "p": [-3.7, 1.2, 0.1]}, {"u": 1, "en": "deux", "p": [-4.0, 1.2, 0.1]}],
+      "vise": [{"u": 0, "en": "deux", "p": [0, 1.02, 0]}]
+    },
+    {
+      "de": 13.6,
+      "champ": 36,
+      "oeil": [{"u": 0, "en": "deux", "p": [-4.6, 1.6, 0.5]}, {"u": 1, "en": "deux", "p": [-3.7, 1.35, -0.2], "courbe": ["douce", "droite", "droite"]}],
+      "vise": [{"u": 0, "en": "deux", "p": [0, 1.08, 0]}]
+    },
+    {
+      "de": 21.8,
+      "champ": 34,
+      "oeil": [{"u": 0, "en": "deux", "p": [-2.7, 1.05, -3.7]}, {"u": 1, "en": "deux", "p": [-1.6, 1.05, -3.4]}],
+      "vise": [{"u": 0, "en": "deux", "p": [0, 1.02, 0]}]
+    },
+    {
+      "de": 27.8,
+      "champ": 29,
+      "oeil": [{"u": 0, "en": "elle", "p": [-1.85, 1.46, 0.95]}, {"u": 1, "en": "elle", "p": [-1.6, 1.46, 0.95]}],
+      "vise": [{"u": 0, "en": "elle", "p": [0, 1.34, -0.14]}]
+    },
+    {
+      "de": 31.1,
+      "champ": 29,
+      "oeil": [{"u": 0, "en": "lui", "p": [-1.85, 1.46, -0.95]}, {"u": 1, "en": "lui", "p": [-1.6, 1.46, -0.95]}],
+      "vise": [{"u": 0, "en": "lui", "p": [0, 1.34, 0.14]}]
+    },
+    {
+      "de": 34.6,
+      "champ": 40,
+      "oeil": [{"u": 0, "en": "deux", "p": [5.6, 2.4, -1.7]}, {"u": 1, "en": "deux", "p": [7.0, 3.8, -1.7], "courbe": ["droite", "douce", "droite"]}],
+      "vise": [{"u": 0, "en": "deux", "p": [-4, 0.9, 0.3]}]
+    },
+    {
+      "de": 40.6,
+      "champ": 44,
+      "oeil": [{"u": 0, "en": "deux", "p": [2.7, 0.55, 0.9]}],
+      "vise": [
+        {"u": 0, "en": "deux", "p": [-1, 1.05, 0]},
+        {"u": 0.35, "en": "deux", "p": [-1, 1.05, 0]},
+        {"u": 1, "en": "deux", "p": [-16, 13, 4], "courbe": "douce"}
+      ]
+    },
+    {
+      "de": 46,
+      "champ": 46,
+      "oeil": [{"u": 0, "en": "monde", "p": [-131, 23, 70]}, {"u": 1, "en": "monde", "p": [-140.9, 15.5, 65.3], "courbe": "douce"}],
+      "vise": [{"u": 0, "en": "monde", "p": [-160, 9, 52]}, {"u": 1, "en": "monde", "p": [-147, 13.2, 62.2], "courbe": "douce"}]
+    },
+    {
+      "de": 52.6,
+      "champ": 40,
+      "oeil": [{"u": 0, "en": "monde", "p": [-142.9, 14.45, 66]}, {"u": 1, "en": "monde", "p": [-143.5, 14.3, 65.4]}],
+      "vise": [{"u": 0, "en": "monde", "p": [-148.2, 13.2, 61]}]
+    },
+    {
+      "de": 58.9,
+      "champ": 32,
+      "oeil": [{"u": 0, "en": "monde", "p": [-147.55, 13.84, 61.25]}, {"u": 1, "en": "monde", "p": [-147.3, 13.84, 61.25]}],
+      "vise": [{"u": 0, "en": "monde", "p": [-146.08, 13.68, 63.4]}]
+    },
+    {
+      "de": 63.2,
+      "champ": 32,
+      "oeil": [{"u": 0, "en": "monde", "p": [-143.7, 13.74, 61.2]}, {"u": 1, "en": "monde", "p": [-143.95, 13.74, 61.2]}],
+      "vise": [{"u": 0, "en": "monde", "p": [-145.25, 13.6, 63.3]}]
+    },
+    {
+      "de": 68.4,
+      "champ": 34,
+      "oeil": [{"u": 0, "en": "monde", "p": [-148, 13.85, 60.4]}, {"u": 1, "en": "monde", "p": [-147.7, 13.85, 60.7]}],
+      "vise": [{"u": 0, "en": "monde", "p": [-145.6, 13.4, 63.3]}]
+    },
+    {
+      "de": 75.8,
+      "champ": 36,
+      "oeil": [{"u": 0, "en": "monde", "p": [-145, 13.9, 59.2]}, {"u": 1, "en": "monde", "p": [-137, 20.5, 52.5], "courbe": "douce"}],
+      "vise": [{"u": 0, "en": "monde", "p": [-145.7, 13.45, 63.4]}, {"u": 1, "en": "monde", "p": [-150, 13, 66], "courbe": "douce"}]
+    }
+  ],
+  "lampes": [
+    {"de": 0, "a": 13.6, "en": [-77.3, 1.75, 55.6], "portee": 4.2, "couleur": [0.95, 0.8, 1], "force": 0.95},
+    {"de": 46, "a": 83, "en": [-145.7, 14.15, 61.9], "portee": 4, "couleur": [1, 0.62, 0.66], "force": 0.55}
+  ],
+  "fondus": [
+    {"de": 0, "a": 0.9, "noirDe": 1, "noirA": 0},
+    {"de": 44.6, "a": 46, "noirDe": 0, "noirA": 1},
+    {"de": 46, "a": 47.3, "noirDe": 1, "noirA": 0},
+    {"de": 81.6, "a": 83, "noirDe": 0, "noirA": 1}
+  ]
+}
