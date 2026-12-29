@@ -20,12 +20,14 @@ import DU_PREMIER from '../../src/persos/premier/corrections.json'
 import { PERSOS } from '../../src/persos/tous'
 import { PNJ } from '../../src/pnj/apparence'
 import DES_PASSANTS from '../../src/pnj/corrections.json'
+import { type Proprietaire, ranger as classer } from '../catalogue/classement'
+import { quiSenSert, type Source, type Usager } from '../catalogue/partage'
 
 /** Un fichier de corrections du jeu. */
 export type Groupe = 'commun' | 'premier' | 'deuxieme' | 'ennemis' | 'passants' | 'mannequin' | 'scenes'
 
 export const FICHIERS: Readonly<Record<Groupe, { chemin: string; corrections: Corrections; pour: string }>> = {
-  commun: { chemin: 'src/affichage/corrections.json', corrections: DE_BASE, pour: 'Commune à tous : la correction vaut pour tous les persos.' },
+  commun: { chemin: 'src/affichage/corrections.json', corrections: DE_BASE, pour: 'Un mouvement de base du jeu.' },
   premier: { chemin: 'src/persos/premier/corrections.json', corrections: DU_PREMIER, pour: 'À lui seul.' },
   deuxieme: { chemin: 'src/persos/deuxieme/corrections.json', corrections: DU_DEUXIEME, pour: 'À elle seule.' },
   ennemis: { chemin: 'src/ennemis/corrections.json', corrections: DES_ENNEMIS, pour: 'Aux ennemis de la bande.' },
@@ -36,9 +38,10 @@ export const FICHIERS: Readonly<Record<Groupe, { chemin: string; corrections: Co
 
 export type QuiJoue = 'premier' | 'deuxieme' | 'ennemi' | 'passant' | 'mannequin'
 
+/** Les deux persos d'abord, puis ce qui n'est à personne. */
 export const CORPS: Readonly<Record<QuiJoue, string>> = {
-  premier: PERSOS.premier.nom,
-  deuxieme: PERSOS.deuxieme.nom,
+  deuxieme: 'Elle',
+  premier: 'Lui',
   ennemi: 'Ennemis',
   passant: 'Passants',
   mannequin: 'Mannequins',
@@ -47,9 +50,16 @@ export const CORPS: Readonly<Record<QuiJoue, string>> = {
 export interface Animation {
   readonly nom: string
   readonly groupe: Groupe
-  /** La rubrique où la liste la range. */
-  readonly rubrique: string
+  /** Où la liste la range : à qui elle est, puis sa catégorie. Le même classement que l'éditeur de cinématiques. */
+  readonly perso: Proprietaire
+  readonly categorie: string
+  /** Qui la joue : plusieurs, et la corriger les touche tous. */
+  readonly usagers: readonly Usager[]
 }
+
+/** Les fichiers de corrections que plusieurs partagent ; les autres ne sont qu'à un. */
+const SOURCES: Partial<Record<Groupe, Source>> = { commun: 'base', mannequin: 'mannequin', scenes: 'scene' }
+const A_UN_SEUL: Partial<Record<Groupe, Usager>> = { premier: 'lui', deuxieme: 'elle', ennemis: 'ennemis', passants: 'passants' }
 
 export interface Modele {
   readonly qui: QuiJoue
@@ -84,29 +94,36 @@ async function ouvrir(qui: QuiJoue): Promise<Modele> {
   const communs = await deBase()
   const liste: Animation[] = []
   const vues = new Set<string>()
-  const ranger = (noms: Iterable<string>, groupe: Groupe, rubrique: string) => {
+  const soi = qui === 'premier' ? 'lui' : qui === 'deuxieme' ? 'elle' : null
+  /** `aSoi` : le mouvement vient des fichiers du perso ouvert ; sinon il est partagé, ou écrit pour une scène. */
+  const ranger = (noms: Iterable<string>, groupe: Groupe, aSoi = false) => {
     for (const nom of noms) {
       if (vues.has(nom)) continue
       vues.add(nom)
-      liste.push({ nom, groupe, rubrique })
+      const rangement = classer(nom, aSoi ? soi : null)
+      // Un geste de scène écrit pour l'autre perso n'a rien à faire chez celui-ci.
+      if (soi && !aSoi && rangement.perso !== 'commun' && rangement.perso !== soi) continue
+      const source = SOURCES[groupe]
+      liste.push({ nom, groupe, ...rangement, ...(aSoi && soi ? { perso: soi } : {}), usagers: source ? quiSenSert(nom, source) : [A_UN_SEUL[groupe]!] })
     }
   }
   if (qui === 'mannequin' || qui === 'ennemi') {
     const mannequin = await Moule.lire(sans(MANNEQUIN), communs)
     const siennes = (await reunir([MANNEQUIN.modele])).animations.keys()
     if (qui === 'mannequin') {
-      ranger(siennes, 'mannequin', 'Ses gestes')
+      ranger(siennes, 'mannequin')
       return { qui, moule: mannequin, animations: liste }
     }
     const moule = await Moule.lire(sans(ENNEMI), mannequin)
-    ranger((await reunir([ENNEMI.modele])).animations.keys(), 'ennemis', 'Ses gestes')
-    ranger(siennes, 'mannequin', 'Comme les mannequins')
+    ranger((await reunir([ENNEMI.modele])).animations.keys(), 'ennemis')
+    ranger(siennes, 'mannequin')
     return { qui, moule, animations: liste }
   }
   if (qui === 'passant') {
     const moule = await Moule.lire(sans(PNJ), communs)
-    ranger((await reunir([PNJ.modele])).animations.keys(), 'passants', 'Ses gestes')
-    ranger(communs.animations.keys(), 'commun', 'Communes')
+    ranger((await reunir([PNJ.modele])).animations.keys(), 'passants')
+    // Des mouvements communs, les passants n'en jouent que quelques-uns : les autres n'ont rien à faire chez eux.
+    ranger([...communs.animations.keys()].filter((nom) => quiSenSert(nom, 'base').includes('passants')), 'commun')
     return { qui, moule, animations: liste }
   }
   const { apparence } = PERSOS[qui]
@@ -115,13 +132,13 @@ async function ouvrir(qui: QuiJoue): Promise<Modele> {
   const siennes = await reunir([apparence.modele])
   // Une des siennes qui ne bouge que ses mèches se joue avec la commune : c'est la commune qu'on corrige.
   const aLui = [...siennes.animations].filter(([nom, clip]) => !communs.animations.has(nom) || osDe(clip).some((os) => partages.has(os))).map(([nom]) => nom)
-  ranger(aLui, qui, 'Ses gestes')
-  ranger([...gestes.animations.keys()], qui, 'Encaisser et boss')
+  ranger(aLui, qui, true)
+  ranger([...gestes.animations.keys()], qui, true)
   // Ce que les scènes lui font jouer, d'après leurs partitions.
   const enScene = new Set([DUEL, FINAL, FUITE, MUE].flatMap((p) => p.JEUX[qui === 'premier' ? 'lui' : 'elle'].map((j) => j.anim)))
-  ranger([...deScene.animations.keys()], 'scenes', 'Cinématiques')
-  ranger([...mannequin.animations.keys()].filter((nom) => enScene.has(nom)), 'mannequin', 'Cinématiques')
-  ranger(communs.animations.keys(), 'commun', 'Communes')
+  ranger([...deScene.animations.keys()], 'scenes')
+  ranger([...mannequin.animations.keys()].filter((nom) => enScene.has(nom)), 'mannequin')
+  ranger(communs.animations.keys(), 'commun')
   return { qui, moule: modele.avecMouvements(mannequin).avecMouvements(modele).avecMouvements(gestes).avecMouvements(deScene), animations: liste }
 }
 

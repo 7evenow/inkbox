@@ -20,3 +20,8 @@ npx vite build -c outils/animations/vite.config.ts   # la page, dans dist-animat
 À savoir : reconstruire un modèle depuis `sources-perso/` garde les corrections par-dessus. Si l'on refait une animation en Python, enlever sa correction.
 
 Les poses retouchées des cinématiques se posent par-dessus l'animation corrigée : la page dit dans quelles scènes elle sert.
+
+## Ranger et choisir
+
+La liste et « Voir en images » viennent de `outils/catalogue/`, partagé avec l'éditeur de cinématiques : le perso d'abord,
+puis la catégorie. `partage.ts` dit quels gestes servent à plusieurs (marque « commun »), d'après les tables du jeu.

@@ -169,12 +169,42 @@ aside {
   color: var(--discret);
 }
 
+#liste h3 ~ h3 {
+  margin-top: 10px;
+  border-top: 2px solid var(--bord);
+}
+
+#liste h3 {
+  color: var(--jaune);
+}
+
+#liste h4 {
+  padding: 6px 0 2px;
+  font-size: 11px;
+  color: var(--violet);
+}
+
+#selecteur header {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
 #liste button {
   display: block;
   width: 100%;
   text-align: left;
   background: transparent;
   border-color: transparent;
+}
+
+#liste span.commun {
+  float: right;
+  padding: 0 5px;
+  border: 1px solid #7fd6ff;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #7fd6ff;
 }
 
 #liste button[data-modifiee]::after {
@@ -355,6 +385,10 @@ aside textarea {
   padding: 8px;
   background: #4a3a10;
   border-radius: 6px;
+}
+
+.alerte.commune {
+  background: #123a4d;
 }
 
 @media (max-width: 900px) {

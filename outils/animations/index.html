@@ -19,7 +19,9 @@
 <main>
   <nav aria-label="Les animations">
     <div id="corps" role="group" aria-label="Le perso"></div>
+    <button type="button" id="images" class="fort">Voir en images</button>
     <input type="search" id="chercher" placeholder="Chercher une animation" aria-label="Chercher une animation">
+    <button type="button" id="communs" aria-pressed="false">Voir seulement les communs</button>
     <div id="liste"></div>
   </nav>
   <section id="scene">
@@ -86,6 +88,7 @@
     <section>
       <h2>Cette animation</h2>
       <p class="discret" id="a-qui"></p>
+      <p id="commun" class="alerte commune" hidden></p>
       <p id="scenes" class="alerte" hidden></p>
     </section>
     <section>

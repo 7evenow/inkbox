@@ -2,6 +2,9 @@
 import './animations.css'
 import { type Correction, osTouches, type PointCorrige } from '../../src/affichage/corrections'
 import { creer } from '../../src/interface/elements'
+import { PROPRIETAIRES, rangDe } from '../catalogue/classement'
+import { commun } from '../catalogue/partage'
+import { ouvrirSelecteur } from '../catalogue/selecteur'
 import { Carnet } from './carnet'
 import { type Animation, CORPS, FICHIERS, type Modele, modele, type QuiJoue, scenesQuiLaJouent } from './catalogue'
 import { corrigerOs, deplacerBassin, nouveauPoint, pointIci, portee, poserCorrection, vide } from './modele'
@@ -83,7 +86,8 @@ async function choisirPerso(qui: QuiJoue, anim?: string): Promise<void> {
     ouvert = neuf
     el('attente').hidden = true
     lister()
-    choisir(neuf.animations.find((a) => a.nom === (anim ?? animation?.nom)) ?? neuf.animations.find((a) => a.nom === 'Course') ?? neuf.animations[0]!)
+    const premiere = el('liste').querySelector('button')?.dataset.nom
+    choisir(neuf.animations.find((a) => a.nom === (anim ?? animation?.nom)) ?? neuf.animations.find((a) => a.nom === premiere) ?? neuf.animations[0]!)
   } catch (erreur) {
     console.error(erreur)
     if (tour === demande) el('attente').textContent = `Impossible d'ouvrir ${CORPS[qui]}.`
@@ -99,7 +103,10 @@ function choisir(neuve: Animation): void {
   vue.choisi = null
   vue.montrer(ouvert!, neuve.nom)
   el('bras').hidden = ouvert!.qui !== 'premier'
-  for (const b of el('liste').querySelectorAll('button')) presser(b, b.dataset.nom === neuve.nom)
+  for (const b of el('liste').querySelectorAll('button')) {
+    presser(b, b.dataset.nom === neuve.nom)
+    if (b.dataset.nom === neuve.nom) b.scrollIntoView({ block: 'nearest' })
+  }
   const curseur = el<HTMLInputElement>('curseur')
   curseur.max = String(duree)
   for (const id of ['avant', 'apres']) el<HTMLInputElement>(id).max = String(Math.max(0.2, Math.round(duree * 100) / 100))
@@ -109,20 +116,49 @@ function choisir(neuve: Animation): void {
 
 function lister(): void {
   const cherche = el<HTMLInputElement>('chercher').value.trim().toLowerCase()
-  const trouvees = ouvert!.animations.filter((a) => a.nom.toLowerCase().includes(cherche))
-  const rubriques = [...new Set(trouvees.map((a) => a.rubrique))]
+  const seulement = bouton('communs').getAttribute('aria-pressed') === 'true'
+  const trouvees = ouvert!.animations.filter((a) => a.nom.toLowerCase().includes(cherche) && (!seulement || commun(a.usagers)))
+  const boutonDe = (a: Animation) => {
+    const b = creer('button', { type: 'button', 'data-nom': a.nom }, a.nom)
+    presser(b, a.nom === animation?.nom)
+    const qui = commun(a.usagers)
+    if (qui) {
+      b.title = `Commun : ${qui}`
+      b.append(creer('span', { class: 'commun' }, 'commun'))
+    }
+    if (carnet.modifiee(a.groupe, a.nom)) b.dataset.modifiee = ''
+    b.addEventListener('click', () => choisir(a))
+    return b
+  }
+  // Le perso ouvert d'abord, puis ce qui n'est à personne ; dans chacun, les catégories dans l'ordre commun.
   el('liste').replaceChildren(
-    ...rubriques.flatMap((rubrique) => [
-      creer('h3', {}, rubrique),
-      ...trouvees.filter((a) => a.rubrique === rubrique).map((a) => {
-        const b = creer('button', { type: 'button', 'data-nom': a.nom }, a.nom)
-        presser(b, a.nom === animation?.nom)
-        if (carnet.modifiee(a.groupe, a.nom)) b.dataset.modifiee = ''
-        b.addEventListener('click', () => choisir(a))
-        return b
-      }),
-    ]),
+    ...(['elle', 'lui', 'commun'] as const).flatMap((perso) => {
+      const siennes = trouvees.filter((a) => a.perso === perso)
+      if (!siennes.length) return []
+      const categories = [...new Set(siennes.map((a) => a.categorie))].sort((a, b) => rangDe(a) - rangDe(b))
+      return [
+        creer('h3', {}, PROPRIETAIRES[perso]),
+        ...categories.flatMap((categorie) => [
+          creer('h4', {}, categorie),
+          ...siennes.filter((a) => a.categorie === categorie).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')).map(boutonDe),
+        ]),
+      ]
+    }),
   )
+}
+
+/** Le même choix en images que dans l'éditeur de cinématiques : on la voit jouer avant de la prendre. */
+function voirEnImages(): void {
+  if (!ouvert || !animation) return
+  const { animations, moule, qui } = ouvert
+  ouvrirSelecteur({
+    titre: 'Choisir une animation',
+    qui: qui === 'premier' ? 'lui' : 'elle',
+    moule,
+    entrees: animations.map(({ nom, perso, categorie, usagers }) => ({ valeur: nom, nom, anim: nom, perso, categorie, commun: commun(usagers) })),
+    valeur: animation.nom,
+    choisir: (nom) => choisir(animations.find((a) => a.nom === nom)!),
+  })
 }
 
 /** Le point que montrent les réglages : celui qui est à l'instant montré. */
@@ -142,6 +178,9 @@ function rafraichir(): void {
     else delete b.dataset.modifiee
   }
   el('a-qui').textContent = `${FICHIERS[animation.groupe].pour} ${boucle ? 'Elle tourne en boucle.' : ''} Durée : ${duree.toFixed(2)} s.`
+  const qui = commun(animation.usagers)
+  el('commun').hidden = !qui
+  el('commun').textContent = `Geste commun : ${qui}. Ta correction les change tous.`
   const scenes = scenesQuiLaJouent(animation.nom)
   el('scenes').hidden = scenes.length === 0
   el('scenes').textContent = `Aussi jouée dans : ${scenes.join(', ')}. Les poses retouchées par-dessus, dans ces scènes, peuvent se décaler.`
@@ -239,6 +278,11 @@ el('angles').append(...Object.keys(ANGLES).map((angle) => {
   return b
 }))
 el('chercher').addEventListener('input', () => ouvert && lister())
+bouton('images').addEventListener('click', voirEnImages)
+bouton('communs').addEventListener('click', () => {
+  presser(bouton('communs'), bouton('communs').getAttribute('aria-pressed') !== 'true')
+  if (ouvert) lister()
+})
 for (const [id, lire, ecrire] of [
   ['fantome', () => fantome, (v: boolean) => (fantome = v)],
   ['original', () => original, (v: boolean) => (original = v)],
