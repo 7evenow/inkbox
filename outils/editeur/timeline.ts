@@ -45,7 +45,7 @@ export class Timeline {
   }
 
   toutVoir(): void {
-    this.echelle = Math.max(6, (this.boite.clientWidth - 190) / this.c.film.duree)
+    this.echelle = Math.max(6, (this.boite.clientWidth - 250) / this.c.film.duree)
     this.dessiner()
   }
 
@@ -293,7 +293,7 @@ export class Timeline {
     const x = this.c.t * this.echelle
     this.tete.style.transform = `translateX(${x}px)`
     if (!voir) return
-    const large = this.boite.clientWidth - 190
+    const large = this.boite.clientWidth - 250
     if (x < this.boite.scrollLeft || x > this.boite.scrollLeft + large) this.boite.scrollLeft = x - large * 0.2
   }
 }

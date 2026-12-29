@@ -309,7 +309,7 @@ h3 {
 
 .contenu {
   position: relative;
-  width: calc(var(--large) + 190px);
+  width: calc(var(--large) + 250px);
   min-width: 100%;
 }
 
@@ -318,7 +318,7 @@ h3 {
   top: 0;
   z-index: 3;
   height: 24px;
-  margin-left: 170px;
+  margin-left: 230px;
   width: calc(var(--large) + 20px);
   background: var(--volet);
   cursor: ew-resize;
@@ -357,7 +357,7 @@ h3 {
   position: sticky;
   left: 0;
   z-index: 2;
-  width: 170px;
+  width: 230px;
   flex: none;
   display: flex;
   align-items: center;
@@ -486,7 +486,7 @@ h3 {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 170px;
+  left: 230px;
   width: 2px;
   margin-left: -1px;
   background: var(--jaune);
