@@ -66,7 +66,9 @@ export class Timeline {
 
     const pas = [1, 2, 5, 10].find((pas) => pas * this.echelle >= 46) ?? 20
     const marques: HTMLElement[] = []
-    for (let t = 0; t <= film.duree; t += pas) marques.push(creer('span', { style: `left:${t * this.echelle}px` }, `${t} s`))
+    // Une heure cachée sous le bouton d'un décor ne s'écrit pas.
+    const cachee = (t: number) => film.decors.some((de) => Math.abs((t - de) * this.echelle + 15) < 45)
+    for (let t = 0; t <= film.duree; t += pas) if (!cachee(t)) marques.push(creer('span', { style: `left:${t * this.echelle}px` }, `${t} s`))
     for (const [i, t] of film.decors.entries()) {
       const marque = creer('button', { type: 'button', class: 'decor', style: `left:${t * this.echelle}px`, title: 'Changement de décor : tire pour le déplacer, la suite glisse avec' }, `Décor ${i + 2}`)
       marque.addEventListener('pointerdown', (e) => this.tirerLeDecor(e, i))

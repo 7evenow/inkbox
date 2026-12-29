@@ -153,6 +153,11 @@ main {
   touch-action: none;
 }
 
+/* Les points qu'on attrape passent devant les bandes noires et les sous-titres. */
+#cadre > #reperes {
+  z-index: 2;
+}
+
 #attente {
   position: absolute;
   inset: 0;
@@ -170,10 +175,21 @@ main {
   min-width: 13ch;
 }
 
+#scene {
+  position: relative;
+}
+
+/* Un mot passager : par-dessus l'image, sans lui prendre de place. */
 #mot {
-  padding: 0 10px;
+  position: absolute;
+  top: 6px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  text-align: center;
   color: var(--jaune);
-  min-height: 1.35em;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  pointer-events: none;
 }
 
 #panneau {
@@ -282,8 +298,10 @@ h3 {
   padding: 3px 5px;
 }
 
+/* La hauteur de ses lignes, sans vide dessous ; au-delà, elle défile. */
 #timeline {
-  height: 38vh;
+  flex: none;
+  max-height: 44vh;
   overflow: auto;
   border-top: 2px solid var(--bord);
   background: var(--fond);
@@ -353,6 +371,18 @@ h3 {
 
 .plus {
   padding: 0 7px;
+  line-height: 1.2;
+}
+
+/* Sur un écran peu haut, des lignes plus serrées pour les voir toutes. */
+@media (max-height: 1000px) {
+  .ligne {
+    height: 25px;
+  }
+
+  .bloc {
+    line-height: 16px;
+  }
 }
 
 .voie {

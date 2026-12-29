@@ -5,6 +5,7 @@ import { lireLesMouvements, Moule, mouvementsDeBase } from '../../src/affichage/
 import { Perso } from '../../src/affichage/perso'
 import { CHAT } from '../../src/chat/apparence'
 import type { Role } from '../../src/cinematique/acteur'
+import { RENDEZ } from '../../src/cinematique/balade'
 import { Cinematique } from '../../src/cinematique/cinematique'
 import type { Film, Qui } from '../../src/cinematique/film/format'
 import { placer } from '../../src/cinematique/film/jouer'
@@ -72,6 +73,11 @@ async function ouvrir(): Promise<void> {
     elle: [...elle.moule.avecMouvements(gestes).animations.keys()],
   }
   const scene = new Cinematique(partie.rendu.ouvrir(), distribution, gestes, new Bruits(partie.son), { film: carnet.film, dans: $('cadre'), animations: (qui) => moules[qui] })
+  // Les rues ne vivent qu'autour du perso : on le pose au rendez-vous et on laisse passer cinq secondes,
+  // comme quand le jeu lance la scène. Sans ça, ni passants ni voitures à l'image.
+  const demande = { x: 0, y: 0, lacet: 0, tangage: 0, gardees: new Set<string>(), enMain: 'clavier' } as unknown as Demande
+  partie.jeu.corps.placer(RENDEZ.x + 1.5, RENDEZ.y, RENDEZ.z, -90)
+  for (let i = 0; i < 150; i++) partie.avancer(1 / 30, demande)
   partie.projeter(scene)
 
   let t = 0
@@ -168,10 +174,13 @@ async function ouvrir(): Promise<void> {
     lire(false)
     contexte.aller(t + sens * combien)
   }
+  // En vue libre, on travaille : ni bandes, ni sous-titres, ni noirs par-dessus.
+  const voiler = () => (scene.sansVoiles = vue.vueLibre || !allume($('voiles')))
   const libre = (oui: boolean) => {
     vue.liberer(oui)
     scene.cameraLibre = oui
     allumer($('libre'), oui)
+    voiler()
     aCaler = true
   }
   const bascule = (id: string, faire: (oui: boolean) => void) =>
@@ -187,7 +196,7 @@ async function ouvrir(): Promise<void> {
   $('avance').addEventListener('click', () => pas(1))
   $('libre').addEventListener('click', () => libre(!vue.vueLibre))
   bascule('reperer', (oui) => (vue.visibles = oui))
-  bascule('voiles', (oui) => (scene.sansVoiles = !oui))
+  bascule('voiles', voiler)
   bascule('boucle', () => {})
   bascule('son', (oui) => {
     partie.son.muet = !oui
@@ -264,8 +273,9 @@ async function ouvrir(): Promise<void> {
   new ResizeObserver(redimensionner).observe($('place'))
   redimensionner()
 
-  const demande = { x: 0, y: 0, lacet: 0, tangage: 0, gardees: new Set<string>(), enMain: 'clavier' } as unknown as Demande
-  scene.caler(0)
+  // Le film s'ouvre sur un noir : on montre la première image qu'on voit, pas un écran vide.
+  t = carnet.film.fondus.find((f) => f.de === 0 && f.noirA < f.noirDe)?.a ?? 0
+  scene.caler(t)
   partie.chauffer()
   $('attente').hidden = true
   panneau.dessiner()
