@@ -7,7 +7,7 @@
  */
 
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
-import { ARENE, ESQUIVE } from '../final/partition'
+import { ARENE, ESQUIVE, LAMPES as DU_FINAL } from '../final/partition'
 import { CAGE, TOIT } from '../../ville/grand-quartier/toit-du-parking'
 
 export { ARENE }
@@ -71,7 +71,8 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
 }
 
 export const POCHES: Partition['POCHES'] = [[0, 0]]
-export const REGARDS: Partition['REGARDS'] = [[0.2, 1.4], [8.9, 12.6]]
+// Dès la première image : le final le laisse la tête tournée vers elle.
+export const REGARDS: Partition['REGARDS'] = [[0, 1.4], [8.9, 12.6]]
 export const REPLIQUES: readonly Replique[] = [
   { a: 9.5, duree: 1.5, qui: 'lui', texte: 'C’est pas fini.' },
   { a: 11.3, duree: 1.8, qui: 'lui', texte: 'Je reviendrai.' },
@@ -87,7 +88,8 @@ export const SIGNAUX: readonly Signal[] = [
   lui(0.001, 'deja', { genre: 'mixte', force: 1.5 }),
   lui(0.002, 'territoire', { genre: 'deja' }),
   // Ses deux mains au sol : sa lame et son tentacule fondent, et toute son encre répond.
-  lui(1.7, 'forme', { genre: 'normale' }),
+  // La lame rentre avant qu'il baisse les mains : sinon elle s'enfonce dans la dalle.
+  lui(0.5, 'forme', { genre: 'normale' }),
   lui(1.75, 'mare', { ou: ICI, force: 1.4, nombre: 10 }),
   lui(1.75, 'bruit', { son: { nom: 'sol fendu' } }),
   lui(2, 'reflux', { genre: 'revient', force: 11, nombre: 3.1 }),
@@ -112,21 +114,21 @@ export const SIGNAUX: readonly Signal[] = [
   // Et tout part d'un coup.
   lui(DISPARU, 'tenue', { genre: 'humain' }),
   lui(DISPARU, 'gicle', { ou: [LUI.a, 1.2, LUI.b], vers: [1, 0.5, 0.2], force: 2.8 }),
-  lui(DISPARU, 'gicle', { ou: [LUI.a, 0.9, LUI.b], vers: [-0.6, 0.6, -0.8], force: 2.2 }),
-  lui(DISPARU, 'gicle', { ou: [LUI.a, 0.9, LUI.b], vers: [-0.3, 0.5, 1], force: 2.2 }),
   lui(DISPARU, 'mare', { ou: ICI, force: 3, nombre: 7 }),
-  lui(DISPARU, 'gouttes', { ou: [LUI.a, 1, LUI.b], vers: [0, 1, 0], force: 2.4, nombre: 80 }),
+  lui(DISPARU, 'gouttes', { ou: [LUI.a, 1, LUI.b], vers: [0, 1, 0], force: 2.4, nombre: 30 }),
   lui(DISPARU, 'eclair', { ou: [LUI.a, 1.1, LUI.b], vers: [0, 1, 0], force: 3 }),
   lui(DISPARU, 'bruit', { son: { nom: 'coup', coup: 'Lame geyser' } }),
   lui(DISPARU, 'bruit', { son: { nom: 'sol écrasé' } }),
   elle(DISPARU, 'choc', { ou: [-1.5, 1.1, LUI.b], vers: [1, 0, 0], force: 1 }),
-  lui(17.6, 'bruit', { son: { nom: 'sol fendu' } }),
+  // Là où l'encre passe, elle laisse des flaques.
+  ...([[15.3, -2.2, 2.6], [15.95, 1, 2.1], [16.55, 4.5, 1.6], [17.1, 8.5, 1], [17.6, 12, 0.5]] as const).map(([t, a, b]) => lui(t, 'mare', { ou: [a, 0, b], force: 1.1, nombre: 9 })),
+  lui(18, 'bruit', { son: { nom: 'sol fendu' } }),
 ]
 
 export const BRAS: Partition['BRAS'] = []
 export const VISEES: Partition['VISEES'] = []
 export const SECOUSSES: Partition['SECOUSSES'] = [
-  [1.75, 0.45], [2.9, 0.25], [3.6, 0.3], [4.6, 0.55], [ENROULE, 0.3], [DISPARU, 1], [17.6, 0.35],
+  [1.75, 0.45], [2.9, 0.25], [3.6, 0.3], [4.6, 0.55], [ENROULE, 0.3], [DISPARU, 1], [18, 0.35],
 ]
 export const HEURTS: Partition['HEURTS'] = [DISPARU]
 export const CASSE: Partition['CASSE'] = []
@@ -137,11 +139,8 @@ export const OMBRES: Partition['OMBRES'] = [[0, 0.45], [2, 0.65], [8, 0.45], [FI
 export const FONDUS: Partition['FONDUS'] = [[FIN - 0.8, FIN - 0.05, 0, 1], [FIN - 0.05, FIN, 1, 1]]
 export const BARRE = [0, 0] as const
 export const CARTON = { de: 99, a: 99, titre: '' }
-export const LAMPES: Partition['LAMPES'] = [
-  { en: [-9, 3.5, -4], portee: 18, couleur: [0.45, 0.8, 1], force: 0.55 },
-  { en: [8, 4, -4], portee: 18, couleur: [1, 0.5, 0.75], force: 0.65 },
-  { en: [13, 3, 3], portee: 11, couleur: [0.75, 0.7, 1], force: 0.5 },
-]
+/** Celles du final : sinon la lumière saute au raccord. */
+export const LAMPES: Partition['LAMPES'] = DU_FINAL
 
 /** La prise d'une seule traite est dans `camera.ts` : ce plan ne sert qu'à qui ne la demande pas. */
 export const PLANS: readonly Plan[] = [{ de: 0, champ: 45, oeil: [8, 1.6, 4], vise: [-2, 1.5, 0] }]

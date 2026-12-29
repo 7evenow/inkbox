@@ -21,16 +21,16 @@ def clips():
     pied_avant = dict(pasG=[110, 120, 68], planteG=[0, 16, 0])
 
     # Il baisse la tête, pose ses deux mains au sol, les ouvre grand, et ramène tout à lui : son encre vient avec.
-    pose_au_sol = plus(a_genoux, depl=[0, 6, -30], torse=[16], dos=[6], tete=[52], brasG=[-24, -4, 0], coudeG=-10, brasD=[-8, 2, 0])
-    ouvre = plus(a_genoux, depl=[0, -4, -8], torse=[-4], tete=[34], brasG=[6, 34, 0], coudeG=-6, brasD=[26, 40, 0])
+    pose_au_sol = plus(a_genoux, depl=[0, 6, -30], torse=[16], dos=[6], tete=[34], brasG=[-24, -4, 0], coudeG=-10, brasD=[-8, 2, 0])
+    ouvre = plus(a_genoux, depl=[0, -4, -8], torse=[-4], tete=[20], brasG=[6, 34, 0], coudeG=-6, brasD=[26, 40, 0])
     tire = plus(a_genoux, depl=[0, -10, 16], bassin=[-6], torse=[-18], dos=[-8], tete=[-8], brasG=[-44, 10, 0], coudeG=62,
                 brasD=[-20, 30, 0], coudeD=70)
-    serre = plus(tire, depl=[0, 0, -14], torse=[24], dos=[8], tete=[30], brasG=[-4, -14, 0], coudeG=24, brasD=[0, -14, 0], coudeD=20)
+    serre = plus(tire, depl=[0, 0, -14], torse=[24], dos=[8], tete=[16], brasG=[-4, -14, 0], coudeG=24, brasD=[0, -14, 0], coudeD=20)
     ajout("Fuite appelle", 4.0, [(0, a_genoux), (.18, pose_au_sol), (.3, plus(pose_au_sol, torse=[3])), (.5, ouvre), (.76, tire),
                                  (.86, plus(tire, torse=[-3], tete=[-4])), (1, serre)])
 
     # Debout, et il le paie : il pousse sur son genou, ramène son pied, chancelle, et reste plié, la main sur les côtes.
-    blesse = pose(depl=[14, 8, -92], bassin=[12, 7, -8], dos=[16, 6, 0], torse=[14, 8, 6], tete=[20, -10, 0], poing=.35, **pied_avant,
+    blesse = pose(depl=[14, 8, -92], bassin=[12, 7, -8], dos=[16, 6, 0], torse=[14, 8, 6], tete=[8, -6, 0], poing=.35, **pied_avant,
                   pasD=[104, -74, 68], planteD=[0, 30, 0], brasG=[-22, 4, 0], coudeG=112, epauleG=[10, -4], brasD=[-8, 14, 0], coudeD=18, epauleD=[0, -10])
     pousse = plus(serre, depl=[0, 24, 40], bassin=[14], torse=[10], tete=[6], brasG=[-30, 6, 0], coudeG=16, brasD=[10, 26, 0], coudeD=26)
     monte = pose(depl=[-18, 34, -168], bassin=[26, -4, 0], dos=[20], torse=[20, -6, 0], tete=[24], poing=.35, **pied_avant,

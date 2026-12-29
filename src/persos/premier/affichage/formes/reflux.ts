@@ -9,6 +9,14 @@ const [COULEES, ANNEAUX, PAS_DU_CHEMIN] = [18, 40, 90]
 const AU_SOL = 0.02
 /** Avant de s'éparpiller, l'encre s'enroule autour de lui ce temps-là, en secondes. */
 export const ENROULE = 0.75
+/** En partant, la tête d'une coulée : sa vitesse au départ, ce qu'elle gagne par seconde, et son retard moyen. */
+const [VITE_EN_PARTANT, GAGNE_EN_PARTANT, RETARD_EN_PARTANT] = [4.5, 1.5, 0.15]
+
+/** La distance que la tête de l'encre a couverte, `age` secondes après qu'elle a commencé à s'enrouler. La caméra la suit là. */
+export function avancee(age: number): number {
+  const depuis = Math.max(0, age - ENROULE - RETARD_EN_PARTANT)
+  return VITE_EN_PARTANT * depuis + 0.5 * GAGNE_EN_PARTANT * depuis * depuis
+}
 
 /** Le chemin d'une coulée, mesuré : ses points, et la distance parcourue jusqu'à chacun. */
 interface Chemin {
@@ -88,7 +96,7 @@ export class Reflux {
       const bord = new THREE.Vector3(trou.x - 1.1, lui.y + 0.06, trou.z + 0.22 * cote)
       const fond = new THREE.Vector3(trou.x + 0.25, lui.y - 1.3, trou.z + 0.1 * cote)
       const chemin = mesurer([autour(0.22, haut), autour(melanger(1, 1.9, tirage()), haut + melanger(0.5, 1.5, tirage())), tombe, mi, bord, fond], lui.y + AU_SOL, 2, 4)
-      this.coulees.push({ chemin, retard: 0.3 * tirage(), vite: melanger(4, 5.5, tirage()), gagne: melanger(3.5, 5.5, tirage()), longue: melanger(2.4, 4.2, tirage()), grosse: melanger(0.06, 0.13, tirage()), angle })
+      this.coulees.push({ chemin, retard: 2 * RETARD_EN_PARTANT * tirage(), vite: VITE_EN_PARTANT + tirage() - 0.5, gagne: GAGNE_EN_PARTANT + 0.6 * (tirage() - 0.5), longue: melanger(6, 10, tirage()), grosse: melanger(0.09, 0.18, tirage()), angle })
     }
   }
 
@@ -127,11 +135,12 @@ export class Reflux {
     const haut = melanger(0.1, 1.75, ((n * 7) % COULEES) / COULEES)
     this.points.forEach((point, a) => {
       const s = a / (ANNEAUX - 1)
-      const tour = angle + 11 * u * u + 4.4 * s
+      // En biais, du sol vers le haut : des coulées qui grimpent, pas des anneaux empilés.
+      const tour = angle + 5 * u * u + 2.2 * s
       const loin = melanger(0.75, 0.24, palier(0, 1, u)) * (1 + 0.15 * Math.sin(s * 9 + n))
-      point.set(this.lui.x + Math.sin(tour) * loin, Math.max(this.lui.y + AU_SOL, this.lui.y + haut * palier(0, 0.6, u) + 0.35 * (s - 0.5)), this.lui.z + Math.cos(tour) * loin)
+      point.set(this.lui.x + Math.sin(tour) * loin, this.lui.y + AU_SOL + haut * palier(0, 0.6, u) * s * 1.15, this.lui.z + Math.cos(tour) * loin)
     })
-    this.fibres.poser(n, this.points, (s) => 1.25 * grosse * palier(0, 0.25, u) * Math.sin(Math.PI * s) ** 0.6)
+    this.fibres.poser(n, this.points, (s) => grosse * palier(0, 0.25, u) * Math.sin(Math.PI * s) ** 0.6)
   }
 
   private commencer(sens: 'revient' | 'part', lui: THREE.Vector3): () => number {
