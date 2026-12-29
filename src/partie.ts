@@ -316,6 +316,11 @@ export class Partie {
     void this.rendu.preparer(this.camera.oeil).then(() => (this.aChauffer = true))
   }
 
+  /** Joue cette scène, sans personne à qui parler ni endroit où aller : pour l'éditeur de films. */
+  projeter(scene: Scene): void {
+    this.enCours = scene
+  }
+
   /** La cinématique qui se joue, s'il y en a une. */
   get scene(): Scene | null {
     return this.enCours

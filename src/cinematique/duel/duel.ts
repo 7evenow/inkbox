@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Loge } from '../../affichage/loge'
 import type { Mouvements } from '../../affichage/moule'
+import { avecEmprunts, sansPreteur } from '../emprunts'
 import { type Eclair, sansEclair } from '../../affichage/rendu'
 import type { EffetsDeScene, OutilsDeScene, Signe } from '../../affichage/scene-effets'
 import { angleCourt, borner } from '../../commun/maths'
@@ -8,9 +9,13 @@ import type { Terrain } from '../../simulation/terrain'
 import type { Bruits } from '../../son/bruits'
 import type { Son } from '../../son/son'
 import { Acteur, type Role } from '../acteur'
+import type { Lissage, Retouche } from '../film/format'
+import { retouchesA } from '../film/jouer'
 import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
 import type { DecorDuDuel } from './decor'
+import { LISSAGE, placeDe } from './enchainement'
+import { raccorder } from './enchainement'
 import * as DUEL from './partition'
 import type { Partition, Plan, Qui, Place, Lieu, Signal } from './partition'
 
@@ -53,7 +58,7 @@ function ajoutes(role: Role, gestes: Mouvements): Mouvements {
  * Elle se monte d'avance, sans rien montrer (`monter`) : à la touche, elle n'a plus rien à fabriquer.
  */
 export class Duel implements Scene {
-  private acteurs!: Record<Qui, Acteur>
+  acteurs!: Record<Qui, Acteur>
   private readonly effets: Record<Qui, EffetsDeScene | null> = { lui: null, elle: null }
   /** Les bandes et les sous-titres : seulement une fois la scène lancée. */
   private habillage: Habillage | null = null
@@ -78,7 +83,13 @@ export class Duel implements Scene {
   readonly milieu: THREE.Vector3
   readonly eclair: Eclair = sansEclair()
   /** Ce que la caméra regarde. */
-  private readonly vise = new THREE.Vector3()
+  readonly vise = new THREE.Vector3()
+  /** Les poses retouchées : celles de la partition, ou celles que l'éditeur essaie. */
+  retouches: readonly Retouche[]
+  /** Et ses lissages : le temps de passage d'un geste au suivant, là où il l'a changé. */
+  lissages: readonly Lissage[]
+  /** Où vont les bandes et les sous-titres ; par défaut, la page. */
+  dans: HTMLElement | undefined
 
   constructor(
     private readonly loge: Loge,
@@ -92,7 +103,12 @@ export class Duel implements Scene {
     partition: Partition = DUEL,
     private readonly supplement: Supplement | null = null,
   ) {
-    this.P = partition
+    // Les raccords posés dans l'éditeur coupent ce que la partition fait jouer.
+    const { RACCORDS = [] } = partition
+    const coupe = (qui: Qui) => raccorder(partition.JEUX[qui], RACCORDS.filter((r) => r.qui === qui))
+    this.P = RACCORDS.length ? { ...partition, JEUX: { lui: coupe('lui'), elle: coupe('elle') } } : partition
+    this.retouches = partition.RETOUCHES ?? []
+    this.lissages = partition.LISSAGES ?? []
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
@@ -107,10 +123,10 @@ export class Duel implements Scene {
   private *construire(): Generator<void> {
     const { loge, distribution, gestes } = this
     const animations = (qui: Qui): string[] => [...new Set([this.P, ...(this.P.PORTES ?? []).map(({ echec }) => echec)].flatMap(({ JEUX }) => JEUX[qui].map(({ anim }) => anim))), 'Repos', 'Cine hausse']
-    const lui = new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true)
+    const lui = new Acteur(loge, distribution.lui, avecEmprunts(ajoutes(distribution.lui, gestes), distribution.elle.moule, 'elle'), animations('lui'), true)
     lui.visible = false
     yield
-    const elle = new Acteur(loge, distribution.elle, ajoutes(distribution.elle, gestes), animations('elle'))
+    const elle = new Acteur(loge, distribution.elle, avecEmprunts(ajoutes(distribution.elle, gestes), distribution.lui.moule, 'lui'), animations('elle'))
     elle.visible = false
     this.acteurs = { lui, elle }
     for (const qui of QUI) {
@@ -133,7 +149,7 @@ export class Duel implements Scene {
       suite.habillage = null
       this.temps = 0
     }
-    this.habillage ??= new Habillage()
+    this.habillage ??= new Habillage(this.dans)
     this.decor?.reparer()
   }
 
@@ -168,7 +184,11 @@ export class Duel implements Scene {
   /** La scène se rejoue depuis son début jusque-là, sans rien dessiner : les effets et la casse y sont tels qu'on les aurait vus. */
   sauter(temps: number): void {
     const oeil = new THREE.PerspectiveCamera()
-    while (this.temps < temps - 1e-6) this.pas(Math.min(PAS, temps - this.temps), oeil)
+    while (this.temps < temps - 1e-6) {
+      // Une caméra à elle avance du même pas : sinon elle resterait où la scène l'avait laissée.
+      this.reel = Math.min(PAS, temps - this.temps)
+      this.pas(this.reel, oeil)
+    }
   }
 
   /** L'appui attendu maintenant : où le montrer, et ce qu'il reste du temps pour le faire, de 1 à 0. */
@@ -276,11 +296,12 @@ export class Duel implements Scene {
     const jeux = this.P.JEUX[qui]
     const jeu = jeux[dernier(jeux, (j) => j.t <= t)]!
     const { duree, vitesse } = acteur.allure(jeu.anim)
-    const depuis = t - jeu.t
-    const long = jeu.duree ?? duree
-    let place = (jeu.de ?? 0) + depuis / long
-    if (jeu.anim === 'Marche') place = acteur.position.x / (vitesse * duree || 1.4)
-    place = jeu.boucle ? ((place % 1) + 1) % 1 : Math.min(jeu.a ?? 0.999, place)
+    let place = placeDe(jeu, t - jeu.t, duree)
+    // La marche avance avec le chemin parcouru, pas avec le temps.
+    if (sansPreteur(jeu.anim) === 'Marche') place = (((acteur.position.x / (vitesse * duree || 1.4)) % 1) + 1) % 1
+    // Dans un enchaînement, le nouveau geste prend le corps avec son élan : voir `enchainement.ts`.
+    const suivant = jeu.enchaine === true && avant > 0 && avant < jeu.t
+    const lissage = this.lissages.find((l) => l.qui === qui && l.t === jeu.t)?.fondu ?? jeu.fondu ?? LISSAGE
     // Il regarde l'autre tant qu'ils se parlent.
     const vise = this.P.REGARDS.some(([de, a]) => t >= de && t < a) ? 0.9 : 0
     this.regards[qui] = vise
@@ -288,17 +309,18 @@ export class Duel implements Scene {
     autre.figurant.corps.os('tete').getWorldPosition(REGARD)
     const geste = this.P.GESTES.find((g) => g.qui === qui && t >= g.a && t < g.a + g.duree)
     const part = geste ? Math.min(1, (t - geste.a) / 0.3, (geste.a + geste.duree - t) / 0.45) : 0
-    if (jeu.anim === 'Marche' && Math.floor(place * 2) !== this.foulees) {
+    if (sansPreteur(jeu.anim) === 'Marche' && Math.floor(place * 2) !== this.foulees) {
       this.foulees = Math.floor(place * 2)
       this.bruits.poserUnPied(vitesse)
     }
     const pieds = jeu.pieds && acteur.position.y - this.P.ARENE.y < 0.05
     acteur.jouer(
-      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14), colle: jeu.colle ? this.P.ARENE.y : undefined },
+      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : lissage, elan: suivant, colle: jeu.colle ? this.P.ARENE.y : undefined },
       geste && part > 0 ? { nom: geste.nom, place: (t - geste.a) / geste.duree, part, buste: false } : null,
       vise > 0 ? { point: REGARD, part: vise, droit: true } : null,
       dt,
       pieds ? this.P.ARENE.y : null,
+      retouchesA(this.retouches, qui, t),
     )
   }
 
@@ -307,7 +329,7 @@ export class Duel implements Scene {
     if (!effets) return
     const acteur = this.acteurs[qui]
     const jeu = this.P.JEUX[qui][dernier(this.P.JEUX[qui], (j) => j.t <= t)]!
-    const place = Math.min(0.999, (t - jeu.t) / (jeu.duree ?? acteur.allure(jeu.anim).duree))
+    const place = jeu.cles ? placeDe(jeu, t - jeu.t, 1) : Math.min(0.999, (t - jeu.t) / (jeu.duree ?? acteur.allure(jeu.anim).duree))
     let bras: { anim: string; place: number } | null = null
     let cible: { vise: THREE.Vector3; debout: THREE.Vector3 } | null = null
     if (qui === 'lui') {

@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { FIN, GESTES, LA_RUE, LE_TOIT, PLANS, placer, RENDEZ, REPLIQUES } from '../src/cinematique/balade'
+import { BALADE, RENDEZ } from '../src/cinematique/balade'
+import { placer } from '../src/cinematique/film/jouer'
 import { ouvrir, type Page, SCENES } from './page'
+
+const { duree: FIN, decors: [LA_RUE, LE_TOIT], repliques: REPLIQUES, gestes: GESTES, camera: PLANS } = BALADE as typeof BALADE & { decors: [number, number] }
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
 
@@ -27,9 +30,9 @@ describe('le scénario', () => {
 
   it('dans un même décor, personne ne saute d’un endroit à un autre', () => {
     for (const [de, a] of [[0, LA_RUE], [LA_RUE, LE_TOIT], [LE_TOIT, FIN]] as const) {
-      let avant = placer(de, 1)
+      let avant = placer(BALADE, de, 1)
       for (let t = de + 1 / 60; t < a; t += 1 / 60) {
-        const apres = placer(t, 1)
+        const apres = placer(BALADE, t, 1)
         for (const qui of ['lui', 'elle'] as const) expect(Math.hypot(apres[qui].x - avant[qui].x, apres[qui].z - avant[qui].z), `${qui} à ${t.toFixed(2)} s`).toBeLessThan(0.03)
         avant = apres
       }

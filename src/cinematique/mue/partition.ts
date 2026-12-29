@@ -6,7 +6,10 @@
  * Écrite comme le duel, et jouée par le même lecteur : voir `../duel/partition.ts`.
  */
 
+import type { Lissage, Raccord, Retouche } from '../film/format'
+import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
+import { encaisser, enchainer } from '../duel/enchainement'
 import { ARENE } from '../duel/partition'
 
 export { ARENE }
@@ -34,11 +37,14 @@ export const ENTREES: Readonly<Record<Qui, number>> = { lui: 0, elle: 0 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
   lui: [
-    { t: 0, anim: 'Claque', duree: 0.85, a: 0.7 },
-    { t: 0.95, anim: 'Encaisse visage', duree: 0.55, fondu: 0.04 },
-    { t: 1.6, anim: 'Encaisse tour', duree: 0.6, fondu: 0.04 },
-    { t: 2.3, anim: 'Encaisse ventre', duree: 0.65, fondu: 0.04 },
-    { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.08 },
+    // Sa claque porte à 0,4 s, puis il continue jusqu'au coup suivant : arrêtée à 0,7, il restait figé 0,35 s.
+    { t: 0, anim: 'Claque', duree: 0.85, cles: [[0, 0], [0.4, 0.47], [0.97, 0.745]] },
+    ...encaisser(2.98, [
+      { anim: 'Encaisse visage', t: 0.97 },
+      { anim: 'Encaisse tour', t: 1.62 },
+      { anim: 'Encaisse ventre', t: 2.31 },
+    ]),
+    { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.14, enchaine: true },
     { t: 4.6, anim: 'Mue vacille', boucle: true, pieds: true, colle: true, fondu: 0.5 },
     // Ses gestes à lui : il plante ses deux tentacules, l'encre monte de là ; dedans, ils reprennent et la font voler.
     { t: 9.4, anim: 'Mue plie', duree: 2.2, colle: true, fondu: 0.35 },
@@ -52,12 +58,14 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 29.3, anim: 'Garde lame', boucle: true, pieds: true, fondu: 0.3 },
   ],
   elle: [
-    { t: 0, anim: 'Esquive cote', duree: 0.55 },
-    { t: 0.75, anim: 'Casse nez', duree: 0.6, fondu: 0.08 },
-    { t: 1.35, anim: 'Coude retourne', duree: 0.6, fondu: 0.08 },
-    { t: 2.02, anim: 'Semelle', duree: 0.65, fondu: 0.08 },
-    { t: 2.65, anim: 'Se charge', duree: 0.6, fondu: 0.1 },
-    { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.08 },
+    { t: 0, anim: 'Esquive cote', duree: 0.68, a: 0.74 },
+    ...enchainer(0.5, 2.65, [
+      { anim: 'Casse nez', duree: 0.6, touche: 0.36, impact: 1.0 },
+      { anim: 'Coude retourne', duree: 0.6, touche: 0.4, impact: 1.65, suite: 0.66 },
+      { anim: 'Semelle', duree: 0.65, touche: 0.4, impact: 2.34 },
+    ]),
+    { t: 2.65, anim: 'Se charge', duree: 0.6, fondu: 0.14, enchaine: true },
+    { t: 2.98, anim: 'Duel glisse', duree: 1.7, fondu: 0.14, enchaine: true },
     { t: 4.6, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.4 },
     { t: 5.3, anim: 'Son attente', boucle: true, pieds: true, fondu: 0.7 },
     { t: 11, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.4 },
@@ -235,3 +243,12 @@ export const PLANS: readonly Plan[] = [
   // Lui, et plus rien de sec derrière eux.
   { de: 31.6, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.3, 0] },
 ]
+
+/**
+ * Ce qu'on a retouché dans l'éditeur (`retouches.json`).
+ * Il baisse la tête et le buste le temps qu'elle avance sur lui : sa jambe passait dedans.
+ */
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>

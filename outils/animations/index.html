@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Éditeur d'animations Inkbox</title>
+<meta name="claude:search" content="Éditeur des animations de base du jeu Inkbox : on choisit un perso et une animation, on tire ses mains, ses pieds, ses coudes, ses genoux ou son bassin pour la corriger, et le jeu applique la correction partout.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<header>
+  <h1>Animations</h1>
+  <p id="titre"></p>
+  <span id="garde"></span>
+  <button type="button" id="annuler" title="Ctrl + Z">Annuler</button>
+  <button type="button" id="refaire" title="Ctrl + Y">Refaire</button>
+  <button type="button" id="envoyer" class="fort">Envoyer à Claude</button>
+  <claude-share></claude-share>
+</header>
+<main>
+  <nav aria-label="Les animations">
+    <div id="corps" role="group" aria-label="Le perso"></div>
+    <button type="button" id="images" class="fort">Voir en images</button>
+    <input type="search" id="chercher" placeholder="Chercher une animation" aria-label="Chercher une animation">
+    <button type="button" id="communs" aria-pressed="false">Voir seulement les communs</button>
+    <div id="liste"></div>
+  </nav>
+  <section id="scene">
+    <div id="toiles">
+      <canvas id="rendu"></canvas>
+      <canvas id="calque" aria-label="Le perso : tire un point pour corriger, glisse à côté pour tourner"></canvas>
+      <p id="attente" role="status">Ouverture…</p>
+      <div id="outils">
+        <div role="group" aria-label="Angle" id="angles"></div>
+        <button type="button" id="fantome" aria-pressed="true" title="Le squelette d'origine, en bleu">Fantôme</button>
+        <button type="button" id="original" aria-pressed="false" title="Garde O pour comparer">Sans ma correction</button>
+        <button type="button" id="reperes" aria-pressed="true">Points</button>
+        <label id="bras" hidden>Bras
+          <select id="forme">
+            <option value="auto">selon le geste</option>
+            <option value="normale">normaux</option>
+            <option value="lame">lame</option>
+            <option value="tentacules">tentacules</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div id="transport">
+      <button type="button" id="jouer" title="Espace"></button>
+      <button type="button" id="recule" aria-label="Image d'avant" title="Flèche gauche">◀</button>
+      <button type="button" id="avance" aria-label="Image d'après" title="Flèche droite">▶</button>
+      <div role="group" aria-label="Vitesse" id="vitesses">
+        <button type="button" data-vitesse="1">×1</button>
+        <button type="button" data-vitesse="0.5">×0,5</button>
+        <button type="button" data-vitesse="0.2">×0,2</button>
+      </div>
+      <div id="rail">
+        <div id="portees"></div>
+        <input type="range" id="curseur" min="0" max="1" step="any" value="0" aria-label="L'instant montré">
+        <div id="points"></div>
+      </div>
+      <output id="temps"></output>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2 id="nom-os">Aucun point choisi</h2>
+      <p class="discret" id="aide-os">Tire un point sur le perso. Vert : main ou pied (clique dessus : les flèches le déplacent, les anneaux le tournent). Bleu : coude ou genou. Jaune : tout le corps. Blanc : clique, puis tourne les anneaux.</p>
+      <div class="rang" id="choix-os" hidden>
+        <button type="button" data-mode="deplacer">Déplacer</button>
+        <button type="button" data-mode="tourner">Tourner</button>
+        <button type="button" id="rendre-os" class="danger">Remettre cet os</button>
+      </div>
+    </section>
+    <section>
+      <h2>Où ça s'applique</h2>
+      <label class="coche"><input type="checkbox" id="partout"> Sur toute l'animation</label>
+      <div id="du-point">
+        <p class="discret" id="quel-point"></p>
+        <label>Arrive en <output id="v-avant"></output><input type="range" id="avant" min="0.02" max="1" step="0.01"></label>
+        <label>Repart en <output id="v-apres"></output><input type="range" id="apres" min="0.02" max="1" step="0.01"></label>
+        <div class="rang">
+          <button type="button" id="ajouter" title="P : retenir la pose d'ici">Point ici</button>
+          <button type="button" id="supprimer" class="danger" title="Suppr">Supprimer le point</button>
+        </div>
+      </div>
+      <button type="button" id="tout-enlever" class="danger">Enlever ma correction</button>
+    </section>
+    <section>
+      <h2>Cette animation</h2>
+      <p class="discret" id="a-qui"></p>
+      <p id="commun" class="alerte commune" hidden></p>
+      <p id="scenes" class="alerte" hidden></p>
+    </section>
+    <section>
+      <h2>Un mot pour Claude</h2>
+      <textarea id="mot" rows="3" placeholder="Facultatif : ce que tu veux que je refasse, à quel moment"></textarea>
+      <p class="discret" id="reponse"></p>
+    </section>
+  </aside>
+</main>
+<script type="module" src="./page.ts"></script>
+</body>
+</html>

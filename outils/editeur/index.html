@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Éditeur de cinématiques Inkbox</title>
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Éditeur de cinématiques du jeu Inkbox. La scène se joue en 3D avec le moteur du jeu ; une timeline permet de changer les répliques, les gestes, les déplacements, la caméra, les regards et les poses des personnages.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<header>
+  <h1>Éditeur</h1>
+  <p id="titre"><select id="choix" aria-label="La cinématique ouverte"></select></p>
+  <span id="garde" role="status"></span>
+  <button type="button" id="annuler" title="Annuler (Ctrl+Z)">↶ Annuler</button>
+  <button type="button" id="refaire" title="Rétablir (Ctrl+Y)">↷ Rétablir</button>
+  <button type="button" id="original" aria-pressed="false" title="Montre la scène telle qu'elle est dans le jeu, sans rien changer">Voir l'original</button>
+  <button type="button" id="repartir">Repartir du jeu</button>
+  <button type="button" id="envoyer" class="fort">Envoyer à Claude</button>
+  <claude-comment></claude-comment>
+  <claude-share></claude-share>
+</header>
+<div id="bandeau" role="alert" hidden>
+  <span></span>
+  <button type="button" id="oui" class="fort"></button>
+  <button type="button" id="non"></button>
+</div>
+<main>
+  <section id="scene">
+    <div id="place">
+      <div id="cadre">
+        <canvas id="toile" aria-label="La cinématique"></canvas>
+        <canvas id="reperes" aria-label="Les repères qu'on attrape"></canvas>
+        <p id="attente" role="status">La ville se charge…</p>
+      </div>
+    </div>
+    <div id="transport">
+      <button type="button" id="debut" aria-label="Revenir au début">⏮</button>
+      <button type="button" id="recule" aria-label="Une image en arrière">◀</button>
+      <button type="button" id="jouer" class="fort">▶ Lecture</button>
+      <button type="button" id="avance" aria-label="Une image en avant">▶</button>
+      <select id="vitesse" aria-label="Vitesse"><option value="1">Normal</option><option value="0.5">½</option><option value="0.25">¼</option></select>
+      <button type="button" id="boucle" aria-pressed="false" title="Rejoue en boucle le bloc choisi">Boucle</button>
+      <output id="montre"></output>
+      <span class="large"></span>
+      <button type="button" id="regard" title="Clique qui regarde, puis ce qu'il regarde">Regard</button>
+      <button type="button" id="gros" title="De près sur le perso, et la vue le suit. G pour entrer et sortir, Maj+G pour l'autre.">Gros plan</button>
+      <button type="button" id="libre" aria-pressed="false" title="Tourner autour de la scène (C). ZQSD pour avancer, Espace pour monter, Ctrl pour descendre, Maj pour aller vite.">Vue libre</button>
+      <button type="button" id="reperer" aria-pressed="true">Repères</button>
+      <button type="button" id="voiles" aria-pressed="true" title="Bandes noires, sous-titres et noirs">Sous-titres</button>
+      <button type="button" id="son" aria-pressed="true">Son</button>
+      <button type="button" id="moins" aria-label="Dézoomer la timeline">−</button>
+      <button type="button" id="tout">Tout voir</button>
+      <button type="button" id="plus" aria-label="Zoomer la timeline">+</button>
+    </div>
+    <p id="mot" role="status"></p>
+  </section>
+  <aside id="panneau" aria-label="Ce qui est choisi"></aside>
+</main>
+<div id="timeline" aria-label="Timeline"></div>
+<script type="module" src="./editeur.ts"></script>
+</body>
+</html>

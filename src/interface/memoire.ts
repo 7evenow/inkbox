@@ -1,7 +1,9 @@
 import { estChange, lister, type Tiroir } from '../reglages'
 
-const PLACE = 'inkbox.reglages'
-const PLACE_DU_PERSO = 'inkbox.perso'
+/** La version d'essai vit à la même adresse que le jeu : elle range ses réglages à part. */
+const DEVANT = import.meta.env.MODE === 'essai' ? 'essai.' : ''
+const PLACE = `${DEVANT}inkbox.reglages`
+const PLACE_DU_PERSO = `${DEVANT}inkbox.perso`
 
 /** Là où étaient ces réglages quand il n'y avait qu'un perso. Tous les autres du premier avaient la même clé, sans son nom devant. */
 const AVANT: Readonly<Record<string, string>> = {

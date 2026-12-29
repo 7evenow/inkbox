@@ -7,6 +7,9 @@
  */
 
 import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
+import type { Lissage, Raccord, Retouche } from '../film/format'
+import { encaisser, enchainer } from './enchainement'
+import DONNEES from './retouches.json'
 
 export type Qui = 'lui' | 'elle'
 export type Place = readonly [a: number, h: number, b: number]
@@ -140,6 +143,10 @@ export interface Jeu {
   pieds?: boolean
   /** Ses semelles touchent la dalle : pour les gestes accroupis, qui le laisseraient flotter. */
   colle?: boolean
+  /** Il suit le précédent dans un enchaînement : le corps garde son élan au lieu de se fondre d'une pose à l'autre. */
+  enchaine?: boolean
+  /** Où il en est dans l'animation, instant par instant : voir `enchainement.ts`. Passe devant `de`, `a` et `duree`. */
+  cles?: readonly (readonly [number, number])[]
 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
@@ -155,14 +162,18 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 28.15, anim: 'Garde haute tentacules', boucle: true, fondu: 0.12 },
     { t: 28.5, anim: 'Bloque tentacules', duree: 0.37, fondu: 0.03 },
     { t: 28.75, anim: 'Duel glisse', duree: 1.2, fondu: 0.15 },
-    { t: 29.95, anim: 'Fouette', duree: 0.7, fondu: 0.08 },
-    { t: 30.66, anim: 'Fouette revers', duree: 0.65, fondu: 0.08 },
-    { t: 31.32, anim: 'Claque', duree: 0.8, fondu: 0.08 },
-    { t: 32.12, anim: 'Garde tentacules', boucle: true, fondu: 0.15 },
-    { t: 32.43, anim: 'Encaisse visage', duree: 0.55, fondu: 0.04 },
-    { t: 33.0, anim: 'Encaisse tour', duree: 0.55, fondu: 0.04 },
-    { t: 33.58, anim: 'Encaisse ventre', duree: 0.5, fondu: 0.04 },
-    { t: 34.0, anim: 'Attrape', duree: 1.4, a: 0.62, fondu: 0.1 },
+    ...enchainer(29.95, 32.12, [
+      { anim: 'Fouette', duree: 0.7, touche: 0.31, impact: 30.16 },
+      { anim: 'Fouette revers', duree: 0.65, touche: 0.3, impact: 30.86 },
+      { anim: 'Claque', duree: 0.8, touche: 0.38, impact: 31.66 },
+    ]),
+    { t: 32.12, anim: 'Garde tentacules', boucle: true, fondu: 0.15, enchaine: true },
+    ...encaisser(34, [
+      { anim: 'Encaisse visage', t: 32.42 },
+      { anim: 'Encaisse tour', t: 33.0 },
+      { anim: 'Encaisse ventre', t: 33.58 },
+    ]),
+    { t: 34.0, anim: 'Attrape', duree: 1.4, a: 0.62, fondu: 0.14, enchaine: true },
     // Il la lâche d'un coup de fouet.
     { t: 35.12, anim: 'Fouette revers', duree: 0.7, fondu: 0.1 },
     { t: 35.9, anim: 'Garde tentacules', boucle: true, pieds: true, fondu: 0.3 },
@@ -194,13 +205,16 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 28.2, anim: 'Torpille', duree: 0.7, a: 0.6, fondu: 0.08 },
     { t: 28.6, anim: 'Esquive recul', duree: 0.55, fondu: 0.08 },
     { t: 29.2, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2 },
-    { t: 30.2, anim: 'Esquive tour', duree: 0.55, fondu: 0.08 },
-    { t: 30.82, anim: 'Parfaite par-dessus', duree: 0.75, fondu: 0.08 },
-    { t: 31.6, anim: 'Esquive cote', duree: 0.42, fondu: 0.08 },
-    { t: 32.1, anim: 'Casse nez', duree: 0.6, fondu: 0.08 },
-    { t: 32.7, anim: 'Coude retourne', duree: 0.55, fondu: 0.08 },
-    { t: 33.28, anim: 'Semelle', duree: 0.6, fondu: 0.08 },
-    { t: 33.9, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2 },
+    // Trois esquives et trois coups d'une traite : voir `enchainement.ts`.
+    { t: 30.2, anim: 'Esquive tour', duree: 0.76, a: 0.82, fondu: 0.14, enchaine: true },
+    { t: 30.82, anim: 'Parfaite par-dessus', duree: 0.95, a: 0.82, fondu: 0.14, enchaine: true },
+    { t: 31.6, anim: 'Esquive cote', duree: 0.52, a: 0.74, fondu: 0.14, enchaine: true },
+    ...enchainer(31.98, 33.9, [
+      { anim: 'Casse nez', duree: 0.6, touche: 0.36, impact: 32.42 },
+      { anim: 'Coude retourne', duree: 0.55, touche: 0.4, impact: 33.0, suite: 0.66 },
+      { anim: 'Semelle', duree: 0.6, touche: 0.4, impact: 33.58 },
+    ]),
+    { t: 33.9, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2, enchaine: true },
     { t: 34.35, anim: 'Emporte', boucle: true, fondu: 0.1 },
     { t: 35.25, anim: 'Air cambre', duree: 0.47, fondu: 0.08 },
     { t: 35.72, anim: 'Duel ecrase', duree: 1.5, fondu: 0.04 },
@@ -273,11 +287,17 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = typeof import('./partition') & {
+export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES' | 'RACCORDS' | 'LIGNES'> & {
   /** Les moments où il faut appuyer pour que la scène continue. */
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
   readonly MANQUE?: number
+  /** Les poses retouchées dans l'éditeur, par-dessus ce que la partition fait jouer. */
+  readonly RETOUCHES?: readonly Retouche[]
+  /** Et les passages d'un geste à l'autre qu'on y a réglés. */
+  readonly LISSAGES?: readonly Lissage[]
+  readonly RACCORDS?: readonly Raccord[]
+  readonly LIGNES?: Partial<Record<Qui, number>>
 }
 
 /**
@@ -433,6 +453,20 @@ export const SECOUSSES: readonly (readonly [t: number, force: number])[] = [
 
 /** Les coups qui s'entendent contre un corps. */
 export const HEURTS: readonly number[] = [28.52, 32.42, 33.0, 33.58, 35.72, 41.9, 42.8, 43.18, 50.0]
+
+/**
+ * Les retouches de la scène sont dans `retouches.json` : l'éditeur les y écrit tout seul. La première finit son salto
+ * par-dessus lui (Théo, 29 décembre) : l'animation du jeu monte la tête en bas puis revient en arrière, parce qu'en combat
+ * c'est le jeu qui la retourne en l'air. Ici on la fait basculer en entier, de ce qu'il faut pour qu'elle boucle son tour
+ * dans le même sens, mesuré image par image.
+ */
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
+/** Les fondus entre deux gestes réglés à la main dans l'éditeur. */
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+/** Les animations coupées et raccordées dans l'éditeur, posées par-dessus `JEUX` à la lecture. */
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+/** Combien de lignes de poses l'éditeur montre pour chacun. */
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>
 
 /** La casse : ce qui vole, et la tôle qui plie. */
 export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers: Place; force: number }[] = [
