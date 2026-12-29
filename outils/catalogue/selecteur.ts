@@ -18,11 +18,16 @@ export interface Entree {
   readonly anim?: string
   /** Une pose : l'instant de l'animation qu'on tient, en part de sa durée. */
   readonly tenue?: number
+  /** Il sert à plusieurs : qui, écrit. Voir `partage.ts`. */
+  readonly commun?: string
 }
 
 /** Les animations de ces noms, rangées. `propre` : à qui est chaque mouvement, voir `ranger`. */
-export const entreesDe = (noms: readonly string[], propre: (nom: string) => 'lui' | 'elle' | null): Entree[] =>
-  noms.map((nom) => ({ valeur: nom, nom: sansPreteur(nom), anim: nom, ...ranger(sansPreteur(nom), propre(nom)) }))
+export const entreesDe = (noms: readonly string[], propre: (nom: string) => 'lui' | 'elle' | null, partage?: (nom: string) => string | undefined): Entree[] =>
+  noms.map((nom) => {
+    const commun = partage?.(nom)
+    return { valeur: nom, nom: sansPreteur(nom), anim: nom, ...ranger(sansPreteur(nom), propre(nom)), ...(commun ? { commun } : {}) }
+  })
 
 export interface Demande {
   readonly titre: string
@@ -79,7 +84,8 @@ export function ouvrirSelecteur({ titre, qui, corps, entrees, valeur, choisir }:
   const voir = (e: Entree) => {
     vue = e
     const duree = e.anim ? moule.animations.get(e.anim)?.duration : undefined
-    nom.textContent = duree && e.tenue === undefined ? `${e.nom} · ${duree.toFixed(2).replace('.', ',')} s` : e.nom
+    const titreVu = duree && e.tenue === undefined ? `${e.nom} · ${duree.toFixed(2).replace('.', ',')} s` : e.nom
+    nom.textContent = e.commun ? `${titreVu} · commun à ${e.commun}` : titreVu
     prendre.disabled = false
     if (e.anim) apercu?.montrer(e.anim, e.tenue)
     else apercu?.montrer('')
@@ -113,7 +119,7 @@ export function ouvrirSelecteur({ titre, qui, corps, entrees, valeur, choisir }:
     const montrees = (mots ? entrees.filter((e) => sansAccents(e.nom).includes(mots)) : ici.filter((e) => e.categorie === categorie)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
     grille.replaceChildren(
       ...montrees.map((e) => {
-        const b = creer('button', { type: 'button', 'data-valeur': e.valeur }, e.nom, ...(mots ? [creer('small', {}, `${PROPRIETAIRES[e.perso]} · ${e.categorie}`)] : []))
+        const b = creer('button', { type: 'button', 'data-valeur': e.valeur }, e.nom, ...(mots ? [creer('small', {}, `${PROPRIETAIRES[e.perso]} · ${e.categorie}`)] : []), ...(e.commun ? [creer('small', { class: 'commun' }, `Commun : ${e.commun}`)] : []))
         b.classList.toggle('actuelle', e.valeur === valeur)
         b.classList.toggle('vue', e.valeur === vue?.valeur)
         b.addEventListener('click', () => voir(e))

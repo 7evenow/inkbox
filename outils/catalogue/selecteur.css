@@ -120,3 +120,8 @@
 #selecteur .prendre {
   padding: 10px;
 }
+
+#selecteur .grille small.commun {
+  color: #7fd6ff;
+  opacity: 1;
+}

@@ -23,6 +23,7 @@ import { PNJ } from '../../src/pnj/apparence'
 import { reglagesDeDepart } from '../../src/reglages'
 import { Bruits } from '../../src/son/bruits'
 import { salleEssai } from '../../src/ville/salle-essai'
+import { commun, quiSenSert } from '../catalogue/partage'
 import { Carnet } from './carnet'
 import { type Choix, type Contexte, secondes } from './contexte'
 import { Panneau } from './panneau'
@@ -162,6 +163,8 @@ async function ouvrir(): Promise<void> {
       return distribution[qui].figurant(moules[qui]).corps as Perso
     },
     propre: (qui, nom) => preteurDe(nom) ?? (aSoi(qui, nom) ? qui : null),
+    // Celui d'un perso n'est qu'à lui ; les autres, selon le fichier d'où ils viennent.
+    partage: (qui, nom) => (preteurDe(nom) || aSoi(qui, nom) ? undefined : commun(quiSenSert(nom, base.animations.has(nom) ? 'base' : communs.animations.has(nom) ? 'mannequin' : 'scene'))),
     vueLibre: () => vue.cadrage(),
     dire(texte) {
       $('mot').textContent = texte

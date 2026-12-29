@@ -36,6 +36,8 @@ export interface Contexte {
   vueLibre(): { oeil: [number, number, number]; vise: [number, number, number]; champ: number } | null
   /** L'os dont on retouche la pose. */
   os: string | null
+  /** Qui d'autre se sert de ce geste, écrit ; rien s'il n'est qu'à un. */
+  partage(qui: Qui, nom: string): string | undefined
   dire(mot: string): void
 }
 
