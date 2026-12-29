@@ -1,5 +1,5 @@
 /** Ce que les parties de l'éditeur partagent : le film, l'instant montré, ce qui est choisi. */
-import type { Moule } from '../../src/affichage/moule'
+import type { Perso } from '../../src/affichage/perso'
 import type { Film, Qui } from '../../src/cinematique/film/format'
 import type { Etat } from '../../src/cinematique/film/jouer'
 import type { Carnet } from './carnet'
@@ -28,8 +28,8 @@ export interface Contexte {
   ou(t: number): Record<Qui, Etat>
   /** Les animations qu'on peut lui faire jouer. */
   animations(qui: Qui): readonly string[]
-  /** Son modèle avec tous ces mouvements, pour l'aperçu. */
-  moule(qui: Qui): Moule
+  /** Son corps comme les scènes le montrent, avec tous ces mouvements, pour l'aperçu. */
+  corps(qui: Qui): Perso
   /** À qui est ce mouvement : au modèle de l'un d'eux, ou à personne en particulier. */
   propre(qui: Qui, nom: string): Qui | null
   /** Ce que la vue libre montre : sa place, ce qu'elle vise, son champ. Null avec la caméra du film. */

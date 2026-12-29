@@ -122,6 +122,41 @@ describe('l’éditeur', () => {
     expect(film()).toEqual(BALADE)
   }, 60_000)
 
+  it('elle peut emprunter un de ses coups à lui, et il se joue pour de vrai', () => {
+    const p = piste('geste-elle')
+    const geste = p.liste(film())[0]!
+    editeur.contexte.choisir({ piste: p, element: geste })
+    editeur.contexte.aller((geste as unknown as { a: number }).a + 0.8)
+    jouer(0.3)
+    const main = () => os('elle', 'mainD').sub(os('elle', 'bassin'))
+    const avant = main()
+    clic('#panneau button.anim')
+    const onglets = [...document.querySelectorAll<HTMLButtonElement>('#selecteur .onglets button')]
+    expect(onglets.map((b) => b.textContent)).toEqual(['Elle', 'Lui', 'Sans perso'])
+    onglets[1]!.click()
+    const categories = [...document.querySelectorAll<HTMLButtonElement>('#selecteur .categories button')]
+    expect(categories.map((b) => b.textContent)).toEqual(expect.arrayContaining(['Poings et pieds', 'Encre : fouets et formes', 'Lame et tentacules']))
+    categories.find((b) => b.textContent === 'Encre : fouets et formes')!.click()
+    clic('#selecteur .grille button[data-valeur="lui:Fouette"]')
+    clic('#selecteur .prendre')
+    expect(film().gestes.some((g) => g.qui === 'elle' && g.nom === 'lui:Fouette')).toBe(true)
+    expect(document.querySelector('#panneau button.anim')!.textContent).toBe('Fouette (à lui)')
+    jouer(0.3)
+    expect(main().distanceTo(avant)).toBeGreaterThan(0.1)
+    clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
+
+  it('l’aperçu du premier a une tête et des mains, comme dans les scènes', () => {
+    const dessines = (qui: 'lui' | 'elle') => {
+      const corps = editeur.contexte.corps(qui)
+      return corps.pleins.drawRange.count
+    }
+    const nu = new (editeur.contexte.corps('elle').constructor as new (m: unknown) => { pleins: THREE.BufferGeometry })(editeur.contexte.corps('lui').moule)
+    expect(dessines('lui')).toBeGreaterThan(nu.pleins.drawRange.count)
+  }, 60_000)
+
   it('une pose retouchée tourne l’os pendant son bloc, et seulement pendant', () => {
     for (const qui of ['lui', 'elle'] as const) {
       const p = piste(`retouche-${qui}`)
