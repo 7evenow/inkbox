@@ -1,5 +1,5 @@
 import { creer } from '../interface/elements'
-import type { Qui } from './balade'
+import type { Qui } from './film/format'
 
 /** Ce qu'une cinématique ajoute à la page : les bandes noires, les sous-titres, le fondu au noir, et comment la passer. */
 export class Habillage {
@@ -9,8 +9,8 @@ export class Habillage {
   private readonly carton = creer('p', { class: 'carton' })
   private readonly racine = creer('div', { id: 'cinema', 'aria-live': 'polite' }, creer('i', { class: 'haut' }), creer('i', { class: 'bas' }), this.texte, this.carton, this.passer, this.noir)
 
-  constructor() {
-    document.body.append(this.racine)
+  constructor(dans: HTMLElement = document.body) {
+    dans.append(this.racine)
     document.documentElement.classList.add('en-cinema')
   }
 

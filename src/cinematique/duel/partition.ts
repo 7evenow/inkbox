@@ -7,6 +7,8 @@
  */
 
 import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
+import type { Lissage, Retouche } from '../film/format'
+import { encaisser, enchainer } from './enchainement'
 
 export type Qui = 'lui' | 'elle'
 export type Place = readonly [a: number, h: number, b: number]
@@ -140,6 +142,10 @@ export interface Jeu {
   pieds?: boolean
   /** Ses semelles touchent la dalle : pour les gestes accroupis, qui le laisseraient flotter. */
   colle?: boolean
+  /** Il suit le précédent dans un enchaînement : le corps garde son élan au lieu de se fondre d'une pose à l'autre. */
+  enchaine?: boolean
+  /** Où il en est dans l'animation, instant par instant : voir `enchainement.ts`. Passe devant `de`, `a` et `duree`. */
+  cles?: readonly (readonly [number, number])[]
 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
@@ -155,14 +161,18 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 28.15, anim: 'Garde haute tentacules', boucle: true, fondu: 0.12 },
     { t: 28.5, anim: 'Bloque tentacules', duree: 0.37, fondu: 0.03 },
     { t: 28.75, anim: 'Duel glisse', duree: 1.2, fondu: 0.15 },
-    { t: 29.95, anim: 'Fouette', duree: 0.7, fondu: 0.08 },
-    { t: 30.66, anim: 'Fouette revers', duree: 0.65, fondu: 0.08 },
-    { t: 31.32, anim: 'Claque', duree: 0.8, fondu: 0.08 },
-    { t: 32.12, anim: 'Garde tentacules', boucle: true, fondu: 0.15 },
-    { t: 32.43, anim: 'Encaisse visage', duree: 0.55, fondu: 0.04 },
-    { t: 33.0, anim: 'Encaisse tour', duree: 0.55, fondu: 0.04 },
-    { t: 33.58, anim: 'Encaisse ventre', duree: 0.5, fondu: 0.04 },
-    { t: 34.0, anim: 'Attrape', duree: 1.4, a: 0.62, fondu: 0.1 },
+    ...enchainer(29.95, 32.12, [
+      { anim: 'Fouette', duree: 0.7, touche: 0.31, impact: 30.16 },
+      { anim: 'Fouette revers', duree: 0.65, touche: 0.3, impact: 30.86 },
+      { anim: 'Claque', duree: 0.8, touche: 0.38, impact: 31.66 },
+    ]),
+    { t: 32.12, anim: 'Garde tentacules', boucle: true, fondu: 0.15, enchaine: true },
+    ...encaisser(34, [
+      { anim: 'Encaisse visage', t: 32.42 },
+      { anim: 'Encaisse tour', t: 33.0 },
+      { anim: 'Encaisse ventre', t: 33.58 },
+    ]),
+    { t: 34.0, anim: 'Attrape', duree: 1.4, a: 0.62, fondu: 0.14, enchaine: true },
     // Il la lâche d'un coup de fouet.
     { t: 35.12, anim: 'Fouette revers', duree: 0.7, fondu: 0.1 },
     { t: 35.9, anim: 'Garde tentacules', boucle: true, pieds: true, fondu: 0.3 },
@@ -194,13 +204,16 @@ export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
     { t: 28.2, anim: 'Torpille', duree: 0.7, a: 0.6, fondu: 0.08 },
     { t: 28.6, anim: 'Esquive recul', duree: 0.55, fondu: 0.08 },
     { t: 29.2, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2 },
-    { t: 30.2, anim: 'Esquive tour', duree: 0.55, fondu: 0.08 },
-    { t: 30.82, anim: 'Parfaite par-dessus', duree: 0.75, fondu: 0.08 },
-    { t: 31.6, anim: 'Esquive cote', duree: 0.42, fondu: 0.08 },
-    { t: 32.1, anim: 'Casse nez', duree: 0.6, fondu: 0.08 },
-    { t: 32.7, anim: 'Coude retourne', duree: 0.55, fondu: 0.08 },
-    { t: 33.28, anim: 'Semelle', duree: 0.6, fondu: 0.08 },
-    { t: 33.9, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2 },
+    // Trois esquives et trois coups d'une traite : voir `enchainement.ts`.
+    { t: 30.2, anim: 'Esquive tour', duree: 0.76, a: 0.82, fondu: 0.14, enchaine: true },
+    { t: 30.82, anim: 'Parfaite par-dessus', duree: 0.95, a: 0.82, fondu: 0.14, enchaine: true },
+    { t: 31.6, anim: 'Esquive cote', duree: 0.52, a: 0.74, fondu: 0.14, enchaine: true },
+    ...enchainer(31.98, 33.9, [
+      { anim: 'Casse nez', duree: 0.6, touche: 0.36, impact: 32.42 },
+      { anim: 'Coude retourne', duree: 0.55, touche: 0.4, impact: 33.0, suite: 0.66 },
+      { anim: 'Semelle', duree: 0.6, touche: 0.4, impact: 33.58 },
+    ]),
+    { t: 33.9, anim: 'Garde de rue', boucle: true, pieds: true, fondu: 0.2, enchaine: true },
     { t: 34.35, anim: 'Emporte', boucle: true, fondu: 0.1 },
     { t: 35.25, anim: 'Air cambre', duree: 0.47, fondu: 0.08 },
     { t: 35.72, anim: 'Duel ecrase', duree: 1.5, fondu: 0.04 },
@@ -273,11 +286,15 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = typeof import('./partition') & {
+export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES'> & {
   /** Les moments où il faut appuyer pour que la scène continue. */
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
   readonly MANQUE?: number
+  /** Les poses retouchées dans l'éditeur, par-dessus ce que la partition fait jouer. */
+  readonly RETOUCHES?: readonly Retouche[]
+  /** Et les passages d'un geste à l'autre qu'on y a réglés. */
+  readonly LISSAGES?: readonly Lissage[]
 }
 
 /**
@@ -433,6 +450,51 @@ export const SECOUSSES: readonly (readonly [t: number, force: number])[] = [
 
 /** Les coups qui s'entendent contre un corps. */
 export const HEURTS: readonly number[] = [28.52, 32.42, 33.0, 33.58, 35.72, 41.9, 42.8, 43.18, 50.0]
+
+/**
+ * Les retouches de la scène, qu'on peut reprendre dans l'éditeur. La première finit son salto par-dessus lui (Théo,
+ * 29 décembre) : l'animation du jeu monte la tête en bas puis revient en arrière, parce qu'en combat c'est le jeu qui la
+ * retourne en l'air. Ici on la fait basculer en entier, de ce qu'il faut pour qu'elle boucle son tour dans le
+ * même sens.
+ */
+export const RETOUCHES: readonly Retouche[] = [
+  // Théo, dans l’éditeur : son bras droit pendant qu’elle parle.
+  {
+    de: 15.15,
+    a: 17.35,
+    fondu: 0.35,
+    qui: 'elle',
+    os: { brasD: [-13.2, 46.6, -8.7], avantbrasD: [-38.8, -25.6, -7.5], mainD: [-5.5, 24.6, 2.4] },
+  },
+  {
+    de: 31.1,
+    a: 31.95,
+    fondu: 0,
+    qui: 'elle',
+    os: { corps: [0, 0, 0] },
+    // Mesuré image par image : ce qu'il faut ajouter à l'animation pour que le tour avance toujours, jusqu'à 360.
+    poses: ([[0.03, 0], [0.1, 52], [0.17, 126], [0.23, 209], [0.3, 273], [0.37, 320], [0.43, 360]] as const).map(([apres, bascule]) => ({ apres, os: { corps: [bascule, 0, 0] as [number, number, number] } })),
+  },
+  // Théo, dans l’éditeur : ses jambes et tout son corps, un peu plus bas.
+  {
+    de: 36.25,
+    a: 38.75,
+    fondu: 0.35,
+    qui: 'elle',
+    os: { corps: [0, 0, 0], deplacement: [0, -0.2, 0], bassin: [5.5, 0, 0], cuisseD: [-8.4, -4.5, -4.8], molletD: [-46.9, 2.8, -11.1], piedD: [53.2, 20.7, 23.9], cuisseG: [-1.5, 6.2, -21.9], molletG: [23.1, -23.8, -22.1], piedG: [-28.9, -2.3, 38.1] },
+  },
+  // Théo, dans l’éditeur : ses jambes à lui, un peu plus bas.
+  {
+    de: 43.65,
+    a: 44.95,
+    fondu: 0.29,
+    qui: 'lui',
+    os: { corps: [0, 0, 0], deplacement: [0, -0.2, 0], cuisseD: [-6.2, 2.2, -3.1], molletD: [-20.8, -1.3, -1.1], piedD: [46.1, 3.7, 8.6], cuisseG: [8.7, 3.7, 0.2], molletG: [26, -8.3, -16], piedG: [14.7, 8.8, 11.6] },
+  },
+]
+
+/** Les fondus entre deux gestes réglés à la main dans l'éditeur. */
+export const LISSAGES: readonly Lissage[] = [{ qui: 'elle', t: 31.98, fondu: 0.6 }]
 
 /** La casse : ce qui vole, et la tôle qui plie. */
 export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers: Place; force: number }[] = [

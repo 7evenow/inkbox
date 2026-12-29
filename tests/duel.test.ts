@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Loge } from '../src/affichage/loge'
 import { ARENE, CHEMINS, FIN, JEUX, PLANS, type Place, REPLIQUES, SIGNAUX } from '../src/cinematique/duel/partition'
 import * as MUE from '../src/cinematique/mue/partition'
+import { placeDe } from '../src/cinematique/duel/enchainement'
 import { SANS_ENCRE } from '../src/persos/premier/affichage/corps'
 import { RENDEZ_VOUS } from '../src/persos/tous'
 import { Fibres } from '../src/persos/premier/affichage/formes/fibres'
@@ -234,5 +235,36 @@ describe('en jeu', () => {
     page.jouer(1.5)
     presser('KeyF')
     expect(page.partie.scene).toBeNull()
+  })
+})
+
+describe('les enchaînements', () => {
+  for (const [nom, jeux] of [['le duel', JEUX], ['la mue', MUE.JEUX]] as const) {
+    it(`${nom} : un coup suivi d’un autre geste ne revient pas en garde, et n’avance que dans un sens`, () => {
+      for (const qui of ['lui', 'elle'] as const) {
+        jeux[qui].forEach((jeu, i) => {
+          const suivant = jeux[qui][i + 1]
+          if (!jeu.cles || !suivant?.enchaine) return
+          let avant = 0
+          for (let t = 0; t <= suivant.t - jeu.t; t += 1 / 60) {
+            const place = placeDe(jeu, t, 1)
+            expect(place, `${jeu.anim} à ${jeu.t}`).toBeGreaterThanOrEqual(avant - 1e-9)
+            expect(place, `${jeu.anim} à ${jeu.t}`).toBeLessThan(0.75)
+            avant = place
+          }
+        })
+      }
+    })
+  }
+
+  it('chaque coup touche toujours à son instant', () => {
+    const a = (liste: (typeof MUE.JEUX)['elle'], anim: string, t: number) => {
+      const jeu = [...liste].reverse().find((j) => j.anim === anim && j.t <= t)!
+      return placeDe(jeu, t - jeu.t, 1)
+    }
+    expect(a(MUE.JEUX.elle, 'Casse nez', 1)).toBeCloseTo(0.36, 3)
+    expect(a(MUE.JEUX.elle, 'Semelle', 2.34)).toBeCloseTo(0.4, 3)
+    expect(a(JEUX.elle, 'Coude retourne', 33)).toBeCloseTo(0.4, 3)
+    expect(a(JEUX.lui, 'Claque', 31.66)).toBeCloseTo(0.38, 3)
   })
 })
