@@ -1,9 +1,9 @@
 /** Le panneau de droite : tout ce qu'on peut changer à ce qui est choisi. */
 import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
-import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe } from '../../src/cinematique/film/jouer'
+import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe, CORPS, DEPLACEMENT } from '../../src/cinematique/film/jouer'
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
-import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose } from './pose'
+import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose, corpsIci } from './pose'
 import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable } from './pistes'
 
 export const OS: Readonly<Record<string, string>> = {
@@ -340,6 +340,11 @@ export class Panneau {
       this.nombre('Fondu (s)', r.fondu, 0.05, (v) => (r.fondu = Math.max(0, v))),
       creer('p', { class: 'mot' }, 'Point vert : tire la main ou le pied. Point bleu : tire le coude ou le genou. Un clic sur l’un d’eux donne des flèches (côté, haut, avant et arrière) ; la molette pendant que tu tires éloigne ou approche. Les autres points se tournent avec des anneaux.'),
       ...this.poses(r),
+      creer('h3', {}, 'Le perso entier'),
+      creer('div', { class: 'actions' }, this.bouton('Le tourner ou le déplacer d’un bloc', () => {
+        c.os = CORPS
+        c.choisir(c.choix)
+      }, `${c.os === CORPS ? 'actif' : ''}${posesDe(r).some((p) => p.os[CORPS] || p.os[DEPLACEMENT]) ? ' touche' : ''}`)),
       creer('h3', {}, 'Articulations'),
       creer(
         'div',
@@ -354,6 +359,7 @@ export class Panneau {
       ),
     )
     const os = c.os
+    if (os === CORPS) return this.entier(r)
     if (!os || !OS[os]) return
     const tour = poseA(r, c.t).get(os)
     const vus: Point = tour ? angles(tour) : [0, 0, 0]
@@ -378,6 +384,33 @@ export class Panneau {
       actions,
     )
     // Sur un écran peu haut, les curseurs de l'os tombent sous le bord du panneau.
+    actions.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** Le perso d'un bloc : les tours comptent, on peut en faire un ou deux entiers. */
+  private entier(r: Retouche): void {
+    const { c } = this
+    const vus = corpsIci(r, c.t)
+    const ecrire = (nom: typeof CORPS | typeof DEPLACEMENT, axe: number, v: number) => {
+      const ici = corpsIci(r, c.t)
+      const ou = poseEcrite(r, c.t)
+      ou[CORPS] ??= ici.tour
+      ou[DEPLACEMENT] ??= ici.place
+      ;(ou[nom] as Point)[axe] = v
+    }
+    const tours = ['Salto avant / arrière', 'Vrille sur lui-même', 'Roue de côté']
+    const pas = ['Vers le côté', 'Hauteur', 'Vers l’avant']
+    const actions = creer('div', { class: 'actions' }, this.bouton('Remettre le perso', () => this.refaire(() => posesDe(r).forEach((p) => {
+      delete p.os[CORPS]
+      delete p.os[DEPLACEMENT]
+    }))))
+    this.boite.append(
+      creer('h3', {}, 'Le perso entier'),
+      ...tours.map((nom, i) => this.curseur(nom, vus.tour[i]!, [-720, 720, 5], (v) => ecrire(CORPS, i, v), '°')),
+      ...pas.map((nom, i) => this.curseur(nom, vus.place[i]!, [-3, 3, 0.05], (v) => ecrire(DEPLACEMENT, i, v), ' m')),
+      creer('p', { class: 'mot' }, 'Il tourne autour de ses hanches. Pour un mouvement dans le temps, ajoute une pose à chaque moment. Point jaune au-dessus de lui : tire-le pour le déplacer.'),
+      actions,
+    )
     actions.scrollIntoView({ block: 'nearest' })
   }
 

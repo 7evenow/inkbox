@@ -7,6 +7,8 @@ description: Créer, animer, corriger et filmer une cinématique d'Inkbox. À li
 
 Une cinématique est **jouée en direct par le jeu** (persos, ville, pluie, caméra), jamais une vidéo. La vidéo sert seulement à la contrôler et à la montrer à Théo. La scène se passe avec la touche du menu (Start, Tab).
 
+**Elle se regarde avec Théo dans l'éditeur** (`outils/editeur/`, page privée), pas en vidéo (29 décembre) : on lui dit que la scène y est, il dit ce qui ne va pas, et il fait lui-même les petites retouches. Un geste à finir autrement ou une animation neuve, c'est Claude qui les fait, à partir de la scène, du geste et du moment qu'il donne. Les contrôles à l'image avant de montrer restent. Une vidéo seulement s'il la demande.
+
 ## Les deux qui existent
 
 Lire `src/cinematique/LISEZMOI.md`, puis le code de celle qui ressemble à la demande.
@@ -42,6 +44,7 @@ Règle pour **toutes** les cinématiques, dès leur conception : dans un combo, 
 - Des coups reçus à la suite : `encaisser(fin, coups)`.
 - Une esquive suivie d'un coup : la couper avant qu'elle se relève (`a`), et `enchaine: true` sur ce qui suit.
 - Ne pas poser à la main deux `Jeu` de combat bout à bout avec leur animation entière.
+- Finir un tour qu'une animation de jeu rebrousse (le salto du duel) : une retouche du perso entier (`corps`) dans `RETOUCHES`, sans toucher à l'animation de combat.
 - Le passage d'un geste à l'autre se règle dans l'éditeur (bloc d'animation, « Lissage »), et se reporte dans `LISSAGES` de la partition.
 
 **Comment c'est construit** (`src/cinematique/final/`)
@@ -59,7 +62,7 @@ Règle pour **toutes** les cinématiques, dès leur conception : dans un combo, 
 5. **Les effets et pouvoirs sont ceux du jeu** (`affichage/cinema.ts` de chaque perso, `affichage/scene-effets.ts`). Rien n'est inventé pour la scène, sauf s'il doit resservir en combat.
 6. **Brancher dans le jeu**, avec le moyen de la lancer.
 7. **Contrôler image par image** (`sauter(t)`) : cadrages, lumière des visages, coups, contacts. Puis mesurer ce qui se mesure (pieds, sommets sous le sol, objets traversés).
-8. **Tests** (`tests/cinematique.test.ts`, `tests/duel.test.ts`), version d'essai, puis **vidéo sur le PC de Théo** (fiche `inkbox-tournage`) : c'est là qu'on voit les blocages, les couleurs et le son.
+8. **Tests** (`tests/cinematique.test.ts`, `tests/duel.test.ts`), version d'essai, puis la scène dans l'éditeur, à regarder avec Théo. Les blocages, les couleurs et le son se jugent sur son PC (fiche `inkbox-tournage`).
 9. Mettre en ligne seulement sur son accord.
 
 ## Jouer la scène (les règles de Théo)

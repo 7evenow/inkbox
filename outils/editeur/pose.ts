@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import type { Perso } from '../../src/affichage/perso'
 import type { Film, Point, Retouche } from '../../src/cinematique/film/format'
-import { partDe, poseA, posesDe, tourDe } from '../../src/cinematique/film/jouer'
+import { CORPS, corpsA, DEPLACEMENT, partDe, poseA, posesDe, tourDe } from '../../src/cinematique/film/jouer'
 import { arrondi } from './pistes'
 
 /** Ce qu'on peut tirer, et les os qui suivent, du tronc vers le bout. */
@@ -50,6 +50,8 @@ export function nouvellePose(r: Retouche, t: number): Record<string, Point> {
   const rang = poseIci(r, t)
   if (rang >= 0) return posesDe(r)[rang]!.os
   const os = Object.fromEntries([...poseA(r, t)].map(([nom, tour]) => [nom, angles(tour)]))
+  const entier = corpsA(r, t)
+  if (entier) Object.assign(os, { [CORPS]: entier.tour.map(arrondi), [DEPLACEMENT]: entier.place.map(arrondi) })
   ;(r.poses ??= []).push({ apres: arrondi(Math.max(MEME_POSE, t - r.de)), os })
   r.poses.sort((a, b) => a.apres - b.apres)
   return os
@@ -100,7 +102,7 @@ export class Prise {
     rejouer: () => void,
   ) {
     this.noms = BOUTS[nomDuBout]!
-    this.cap = new THREE.Quaternion().setFromAxisAngle(HAUT, cap)
+    this.cap = repereDe(r, t, cap)
     this.os = poseEcrite(r, t)
     for (const nom of this.noms) {
       const dessus = new THREE.Quaternion()
@@ -196,14 +198,20 @@ export class Prise {
   orienter(vise: THREE.Vector3): void {
     const haut = vise.clone().sub(this.epaule).normalize()
     const coude = haut.clone().multiplyScalar(this.epaule.distanceTo(this.coude)).add(this.epaule)
-    const bas = this.bout.clone().sub(coude).normalize()
+    let bas = this.bout.clone().sub(coude).normalize()
     const u = this.coude.clone().sub(this.epaule).normalize()
     const v = this.bout.clone().sub(this.coude).normalize()
     const { redresse, axe } = this.pli()
     // Le même axe, compté du haut du membre vers le bas.
     const avant = axe.clone().negate()
     const apres = haut.clone().cross(bas)
-    if (apres.lengthSq() < 1e-3) apres.copy(avant).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(u, haut))
+    const garde = avant.clone().applyQuaternion(new THREE.Quaternion().setFromUnitVectors(u, haut))
+    if (apres.lengthSq() < 1e-3) apres.copy(garde)
+    // Un genou ne plie que d'un côté : tiré plus loin en arrière, la jambe reste tendue, sans retourner la cuisse.
+    if (this.nomDuBout.startsWith('pied') && apres.dot(garde) <= 0) {
+      bas = haut.clone()
+      apres.copy(garde)
+    }
     const membre = repere(haut, apres).multiply(repere(u, avant).invert())
     const tendu = v.clone().applyQuaternion(redresse).applyQuaternion(membre)
     const tout = new THREE.Quaternion().setFromUnitVectors(tendu, bas).multiply(membre).multiply(redresse)
@@ -229,3 +237,38 @@ function repere(long: THREE.Vector3, travers: THREE.Vector3): THREE.Quaternion {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0)
+
+const VERTICALE = new THREE.Vector3(0, 1, 0)
+
+/** La place et l'angle du corps entier à cet instant, là où ils s'écrivent. */
+export const corpsIci = (r: Retouche, t: number): { tour: Point; place: Point } => {
+  const lu = corpsA(r, t)
+  return lu ? { tour: lu.tour.map(arrondi) as Point, place: lu.place.map(arrondi) as Point } : { tour: [0, 0, 0], place: [0, 0, 0] }
+}
+
+/** Le repère dans lequel se lisent les os d'un perso à cet instant : son cap, et le tour qu'on a donné à tout son corps. */
+export function repereDe(r: Retouche | null, t: number, cap: number): THREE.Quaternion {
+  const repere = new THREE.Quaternion().setFromAxisAngle(VERTICALE, cap)
+  const lu = r && corpsA(r, t)
+  return lu ? repere.multiply(tourDe(lu.tour)) : repere
+}
+
+/** Le perso entier qu'on déplace à la souris : on écrit de combien il est parti de là où la scène le met. */
+export class PriseDuCorps {
+  private readonly depart: Point
+
+  constructor(
+    private readonly r: Retouche,
+    private readonly t: number,
+    private readonly cap: number,
+    /** Où était la poignée qu'on a attrapée. */
+    private readonly poignee: THREE.Vector3,
+  ) {
+    this.depart = corpsIci(r, t).place
+  }
+
+  amener(vise: THREE.Vector3): void {
+    const ecart = vise.clone().sub(this.poignee).applyAxisAngle(VERTICALE, -this.cap)
+    poseEcrite(this.r, this.t)[DEPLACEMENT] = [ecart.x, ecart.y, ecart.z].map((v, axe) => arrondi(this.depart[axe]! + v)) as Point
+  }
+}

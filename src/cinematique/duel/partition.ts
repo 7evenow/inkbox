@@ -286,7 +286,7 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = typeof import('./partition') & {
+export type Partition = Omit<typeof import('./partition'), 'RETOUCHES'> & {
   /** Les moments où il faut appuyer pour que la scène continue. */
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
@@ -450,6 +450,24 @@ export const SECOUSSES: readonly (readonly [t: number, force: number])[] = [
 
 /** Les coups qui s'entendent contre un corps. */
 export const HEURTS: readonly number[] = [28.52, 32.42, 33.0, 33.58, 35.72, 41.9, 42.8, 43.18, 50.0]
+
+/**
+ * Les retouches de la scène, qu'on peut reprendre dans l'éditeur. La première finit son salto par-dessus lui (Théo,
+ * 29 décembre) : l'animation du jeu monte la tête en bas puis revient en arrière, parce qu'en combat c'est le jeu qui la
+ * retourne en l'air. Ici on la fait basculer en entier, de ce qu'il faut pour qu'elle boucle son tour dans le
+ * même sens.
+ */
+export const RETOUCHES: readonly Retouche[] = [
+  {
+    de: 31.1,
+    a: 31.95,
+    fondu: 0,
+    qui: 'elle',
+    os: { corps: [0, 0, 0] },
+    // Mesuré image par image : ce qu'il faut ajouter à l'animation pour que le tour avance toujours, jusqu'à 360.
+    poses: ([[0.03, 0], [0.1, 52], [0.17, 126], [0.23, 209], [0.3, 273], [0.37, 320], [0.43, 360]] as const).map(([apres, bascule]) => ({ apres, os: { corps: [bascule, 0, 0] as [number, number, number] } })),
+  },
+]
 
 /** La casse : ce qui vole, et la tôle qui plie. */
 export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers: Place; force: number }[] = [

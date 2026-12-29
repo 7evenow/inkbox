@@ -563,9 +563,12 @@ h3 {
   z-index: 1;
   left: 0;
   right: 0;
-  bottom: 22cqh;
+  top: 16cqh;
   text-align: center;
-  font: 400 9cqh 'Dela Gothic One', Impact, sans-serif;
+  font: 400 10cqh 'Dela Gothic One', Impact, sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: #fffdf6;
-  text-shadow: 0.4cqh 0.4cqh 0 #000;
+  text-shadow: 0.055em 0.055em 0 #e8406c, 0 0 0.3em #000c;
+  transform: rotate(-2deg);
 }

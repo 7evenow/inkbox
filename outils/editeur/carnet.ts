@@ -3,7 +3,7 @@
  * là où Claude peut le lire ; partout, une copie reste dans ce navigateur.
  */
 import { BALADE } from '../../src/cinematique/balade'
-import type { Film } from '../../src/cinematique/film/format'
+import type { Film, Retouche } from '../../src/cinematique/film/format'
 
 type Donnees = Record<string, unknown>
 interface Base {
@@ -33,6 +33,8 @@ interface Brouillon {
   film: string
   origine: string
   quand: string
+  /** Les retouches que la scène avait quand ce brouillon a été écrit : de quoi y ajouter celles qu'elle a reçues depuis. */
+  base?: string
 }
 
 export type Garde = 'du jeu' | 'dans ce navigateur' | 'en cours' | 'gardé'
@@ -46,6 +48,16 @@ function relire(brouillon: Partial<Brouillon> | undefined): Film | null {
   } catch {
     return null
   }
+}
+
+/** Les retouches d'un brouillon, plus ce que la scène a reçu depuis qu'il est parti, moins ce qu'elle a retiré et qu'il n'avait pas touché. */
+function reunir(base: readonly Retouche[], brouillon: readonly Retouche[], scene: readonly Retouche[]): Retouche[] {
+  const cles = (liste: readonly Retouche[]) => new Set(liste.map((r) => JSON.stringify(r)))
+  const [avant, apres] = [cles(base), cles(scene)]
+  const gardees = brouillon.filter((r) => !avant.has(JSON.stringify(r)) || apres.has(JSON.stringify(r)))
+  const deja = cles(gardees)
+  const neuves = scene.filter((r) => !avant.has(JSON.stringify(r)) && !deja.has(JSON.stringify(r)))
+  return [...gardees, ...neuves.map((r) => JSON.parse(JSON.stringify(r)) as Retouche)].sort((a, b) => a.de - b.de)
 }
 
 export class Carnet {
@@ -99,11 +111,16 @@ export class Carnet {
   }
 
   private reprendre(brouillon: Brouillon | undefined, garde: Garde): void {
-    const film = relire(brouillon)
+    let film = relire(brouillon)
     if (!film || INTEGRES.includes(empreinte(brouillon!.film))) return
+    const change = brouillon!.origine !== this.origine && brouillon!.film !== JSON.stringify(this.original)
+    // Une scène du toit : seules ses retouches se changent ici. Quand la scène change, on garde celles du brouillon et on
+    // lui ajoute les nouvelles, sans rien demander. Avant le 29 décembre, aucune de ces scènes n'en avait.
+    const toit = this.id !== 'balade'
+    if (toit) film = { ...copie(this.original), retouches: reunir(brouillon!.base ? (JSON.parse(brouillon!.base) as Retouche[]) : [], film.retouches, this.original.retouches), ...(film.lissages ? { lissages: film.lissages } : {}) }
     this.film = film
     this.garde = garde
-    this.perime = brouillon!.origine !== this.origine && brouillon!.film !== JSON.stringify(this.original)
+    this.perime = !toit && change
     this.change('carnet')
   }
 
@@ -173,7 +190,7 @@ export class Carnet {
   }
 
   private garder(): void {
-    const brouillon: Brouillon = { film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString() }
+    const brouillon: Brouillon = { film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString(), base: JSON.stringify(this.original.retouches) }
     this.garde = 'dans ce navigateur'
     try {
       localStorage.setItem(this.tiroir, JSON.stringify(brouillon))
@@ -223,7 +240,7 @@ export class Carnet {
 
   /** Envoie à Claude, dans la discussion qui a publié la page. Faux s'il n'y est pas. */
   async envoyer(mot: string, bouton: Element): Promise<boolean> {
-    await this.deposer({ film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString() })
+    await this.deposer({ film: JSON.stringify(this.film), origine: this.origine, quand: new Date().toISOString(), base: JSON.stringify(this.original.retouches) })
     const { commentaires } = this
     if (this.garde !== 'gardé' || !commentaires || (await commentaires.canSendToClaude().catch(() => 'off')) !== 'available') return false
     const texte = `Éditeur Inkbox : mes retouches de « ${this.original.titre} » (${this.id}) sont prêtes (base de la page, document ${this.fiche}).\n${this.resume()}${mot ? `\n\n${mot}` : ''}`

@@ -7,6 +7,7 @@ import type { Film, Retouche } from '../src/cinematique/film/format'
 import type { Cinematique } from '../src/cinematique/cinematique'
 import type { Contexte } from '../outils/editeur/contexte'
 import { PISTES } from '../outils/editeur/pistes'
+import { filmDe, SCENES } from '../outils/editeur/scenes'
 import * as THREE from 'three'
 
 vi.mock('../src/affichage/rendu', async (vrai) => ({ ...(await vrai<object>()), Rendu: (await import('./page')).RenduAveugle }))
@@ -243,6 +244,44 @@ describe('l’éditeur', () => {
     clic('#annuler')
     jouer(0.1)
     expect(film().lissages).toBeUndefined()
+    await editeur.charger('balade')
+    jouer(0.2)
+  }, 120_000)
+
+  it('un brouillon écrit avant le salto garde ses retouches et reçoit la sienne, sans rien demander', async () => {
+    const brouillon = { ...JSON.parse(JSON.stringify(filmDe(SCENES.find((x) => x.id === 'duel')!))), retouches: [{ de: 15.15, a: 17.35, fondu: 0.35, qui: 'elle', os: { brasD: [-13, 46, -9] } }] }
+    localStorage.setItem('inkbox-editeur-duel', JSON.stringify({ film: JSON.stringify(brouillon), origine: 'k082zz', quand: '2026-12-29T05:17:00.000Z' }))
+    await editeur.charger('duel')
+    jouer(0.2)
+    expect(film().retouches.map((r) => r.de)).toEqual([15.15, 31.1])
+    expect(document.querySelector<HTMLElement>('#bandeau')!.hidden).toBe(true)
+    localStorage.removeItem('inkbox-editeur-duel')
+    await editeur.charger('balade')
+    jouer(0.2)
+  }, 120_000)
+
+  it('le perso entier : le salto se lit, se tire et se tourne', async () => {
+    await editeur.charger('duel')
+    const p = editeur.contexte.pistes.find((x) => x.id === 'retouche-elle')!
+    const salto = p.liste(film()).find((e) => (e as Retouche).de === 31.1)!
+    editeur.contexte.choisir({ piste: p, element: salto })
+    editeur.contexte.aller(31.53)
+    jouer(0.3)
+    editeur.contexte.os = 'corps'
+    editeur.contexte.choisir(editeur.contexte.choix)
+    jouer(0.2)
+    const curseurs = [...document.querySelectorAll<HTMLInputElement>('#panneau input[type=range]')]
+    expect(curseurs).toHaveLength(6)
+    expect(Number(curseurs[0]!.value)).toBe(360)
+    const avant = os('elle', 'bassin')
+    curseurs[4]!.value = '0.5'
+    curseurs[4]!.dispatchEvent(new Event('input', { bubbles: true }))
+    curseurs[4]!.dispatchEvent(new Event('change', { bubbles: true }))
+    jouer(0.3)
+    expect(os('elle', 'bassin').y - avant.y).toBeCloseTo(0.5, 2)
+    expect(os('elle', 'tete').y).toBeGreaterThan(os('elle', 'bassin').y)
+    clic('#annuler')
+    jouer(0.1)
     await editeur.charger('balade')
     jouer(0.2)
   }, 120_000)

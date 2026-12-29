@@ -441,4 +441,27 @@ async function ouvrir(): Promise<void> {
       charger,
     },
   })
+
+  // Une mise à jour recharge la page : on y revient à la même scène, au même instant.
+  const ICI = 'inkbox-editeur-ici'
+  type Ici = { scene: string; t: number; quand: number } | null
+  let ici = null as Ici
+  try {
+    ici = JSON.parse(localStorage.getItem(ICI) ?? 'null') as Ici
+  } catch {
+    // Ce navigateur ne garde rien.
+  }
+  if (ici && Date.now() - ici.quand < 30 * 60_000 && SCENES.some((s) => s.id === ici.scene)) {
+    if (ici.scene !== fiche.id) await charger(ici.scene)
+    contexte.aller(ici.t)
+  }
+  addEventListener('pagehide', garderLaPlace)
+  setInterval(garderLaPlace, 2000)
+  function garderLaPlace(): void {
+    try {
+      localStorage.setItem(ICI, JSON.stringify({ scene: fiche.id, t, quand: Date.now() }))
+    } catch {
+      // Tant pis.
+    }
+  }
 }

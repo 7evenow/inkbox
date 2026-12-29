@@ -1,3 +1,4 @@
+import { CORPS } from './film/jouer'
 import * as THREE from 'three'
 import { Animations, Calque } from '../affichage/animations'
 import type { Figurant } from '../affichage/figurant'
@@ -65,7 +66,7 @@ export interface Geste {
 }
 
 /** Des os tournés par-dessus l'animation, dans le repère du corps, et la part de chaque retouche. */
-export type Retouches = Map<string, { tour: THREE.Quaternion; part: number }>
+export type Retouches = Map<string, { tour: THREE.Quaternion; part: number; place?: THREE.Vector3 }>
 
 /** Quelqu'un qui joue : on lui dit où il est, ce qu'il fait et ce qu'il regarde, image par image. */
 export class Acteur {
@@ -92,6 +93,8 @@ export class Acteur {
   poche = 1
   /** Les os retouchés à l'image d'avant, tels qu'ils étaient. */
   private readonly avantRetouche = new Map<THREE.Object3D, THREE.Quaternion>()
+  /** Et la place de son bassin, quand on l'a déplacé d'un bloc. */
+  private avantDeplacement: { os: THREE.Object3D; place: THREE.Vector3 } | null = null
 
   constructor(loge: Loge, role: Role, gestes: Mouvements, noms: readonly string[], mainsDansLesPoches = false) {
     this.moule = role.moule.avecMouvements(gestes)
@@ -145,6 +148,8 @@ export class Acteur {
     const { corps } = this.figurant
     for (const [os, avant] of this.avantRetouche) os.quaternion.copy(avant)
     this.avantRetouche.clear()
+    if (this.avantDeplacement) this.avantDeplacement.os.position.copy(this.avantDeplacement.place)
+    this.avantDeplacement = null
     const animations = this.animations
     if (fondu === 0) animations.couper(0)
     else if (elan) animations.couper(fondu)
@@ -189,6 +194,17 @@ export class Acteur {
       PENCHE.copy(TOUR).multiply(tour).multiply(MONDE.copy(TOUR).invert())
       os.quaternion.premultiply(PARENT).premultiply(PENCHE).premultiply(PARENT.invert())
     }
+    corps.place.updateMatrixWorld(true)
+    const entier = retouches.get(CORPS)
+    if (!entier) return
+    // Le perso entier, en dernier : tout ce qu'on vient de poser tourne avec lui, autour de ses hanches.
+    const bassin = corps.os('bassin')
+    this.garder(bassin)
+    this.avantDeplacement = { os: bassin, place: bassin.position.clone() }
+    bassin.parent!.getWorldQuaternion(PARENT)
+    PENCHE.copy(TOUR).multiply(entier.tour).multiply(MONDE.copy(TOUR).invert())
+    bassin.quaternion.premultiply(PARENT).premultiply(PENCHE).premultiply(PARENT.invert())
+    if (entier.place) bassin.position.copy(bassin.parent!.worldToLocal(bassin.getWorldPosition(new THREE.Vector3()).add(entier.place.clone().applyQuaternion(TOUR))))
     corps.place.updateMatrixWorld(true)
   }
 

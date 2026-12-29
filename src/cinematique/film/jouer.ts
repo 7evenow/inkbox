@@ -1,6 +1,7 @@
 /** Lit un film à un instant : où ils sont, ce qu'ils font, d'où on les regarde. Tout vient du temps, sans rien retenir. */
 import * as THREE from 'three'
 import { angleCourt } from '../../commun/maths'
+import { suivre as courbe } from '../duel/enchainement'
 import type { Ancre, Cle, Courbe, Film, Place, Plan, Point, PoseEnPlus, Posture, Qui, Retouche, Sol } from './format'
 
 export interface Etat {
@@ -211,6 +212,22 @@ export function tourDe([x, y, z]: Point): THREE.Quaternion {
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, 'YXZ'))
 }
 
+/**
+ * Ce qui, dans une pose, n'est pas un os : le perso entier, tourné d'un bloc autour de ses hanches (bascule, vrille, roulade,
+ * en degrés, et les tours comptent) et déplacé (de côté, en haut, vers l'avant, en mètres).
+ */
+export const CORPS = 'corps'
+export const DEPLACEMENT = 'deplacement'
+const ENTIER: readonly string[] = [CORPS, DEPLACEMENT]
+
+/** Le perso entier à cet instant, avant le fondu : d'une pose à l'autre sans à-coups. Null si la retouche n'y touche pas. */
+export function corpsA(r: Retouche, t: number): { tour: Point; place: Point } | null {
+  const poses = posesDe(r)
+  if (!poses.some(({ os }) => ENTIER.some((nom) => os[nom]))) return null
+  const un = (nom: string): Point => [0, 1, 2].map((axe) => courbe(poses.map((p) => [p.apres, p.os[nom]?.[axe] ?? 0] as const), t - r.de)) as Point
+  return { tour: un(CORPS), place: un(DEPLACEMENT) }
+}
+
 /** De combien cette retouche tourne chaque os à cet instant, d'une pose à la suivante en douceur, avant son fondu. */
 export function poseA(r: Retouche, t: number): Map<string, THREE.Quaternion> {
   const poses = posesDe(r)
@@ -221,14 +238,15 @@ export function poseA(r: Retouche, t: number): Map<string, THREE.Quaternion> {
   const u = apres === avant ? 0 : doux(borne((depuis - avant.apres) / (apres.apres - avant.apres || 1)))
   const sortie = new Map<string, THREE.Quaternion>()
   for (const { os } of poses) {
-    for (const nom of Object.keys(os)) if (!sortie.has(nom)) sortie.set(nom, tourDe(avant.os[nom] ?? [0, 0, 0]).slerp(tourDe(apres.os[nom] ?? [0, 0, 0]), u))
+    for (const nom of Object.keys(os)) if (!sortie.has(nom) && !ENTIER.includes(nom)) sortie.set(nom, tourDe(avant.os[nom] ?? [0, 0, 0]).slerp(tourDe(apres.os[nom] ?? [0, 0, 0]), u))
   }
   return sortie
 }
 
 /** Les poses retouchées à cet instant, os par os : ce qu'on donne à un acteur. */
-export function retouchesA(retouches: readonly Retouche[], qui: Qui, t: number): Map<string, { tour: THREE.Quaternion; part: number }> | undefined {
-  let tout: Map<string, { tour: THREE.Quaternion; part: number }> | undefined
+export function retouchesA(retouches: readonly Retouche[], qui: Qui, t: number): Map<string, { tour: THREE.Quaternion; part: number; place?: THREE.Vector3 }> | undefined {
+  let tout: Map<string, { tour: THREE.Quaternion; part: number; place?: THREE.Vector3 }> | undefined
+  const entier: { tour: Point; place: Point; part: number } = { tour: [0, 0, 0], place: [0, 0, 0], part: 0 }
   for (const retouche of retouches) {
     if (retouche.qui !== qui) continue
     const part = partDe(retouche, t)
@@ -239,6 +257,16 @@ export function retouchesA(retouches: readonly Retouche[], qui: Qui, t: number):
       const dose = new THREE.Quaternion().slerp(tour, part)
       tout.set(os, { tour: avant ? avant.tour.premultiply(dose) : dose, part: Math.max(part, avant?.part ?? 0) })
     }
+    const corps = corpsA(retouche, t)
+    if (!corps) continue
+    entier.part = Math.max(entier.part, part)
+    for (let axe = 0; axe < 3; axe++) {
+      // Un tour fini reste fini quand la retouche s'en va : elle revient au tour le plus proche, pas à zéro.
+      const tours = Math.round(corps.tour[axe]! / 360) * 360
+      entier.tour[axe]! += tours + (corps.tour[axe]! - tours) * part
+      entier.place[axe]! += corps.place[axe]! * part
+    }
   }
+  if (tout && entier.part > 0) tout.set(CORPS, { tour: tourDe(entier.tour), part: entier.part, place: new THREE.Vector3(...entier.place) })
   return tout
 }
