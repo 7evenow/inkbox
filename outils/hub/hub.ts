@@ -1,6 +1,7 @@
 /** L'accueil des éditeurs : choisir un éditeur, se connecter à GitHub, voir ce qui attend. */
 import './hub.css'
 import { creer, trouver } from '../../src/interface/elements'
+import { enAttente, type EnAttente, retirer } from '../depot/attente'
 import { cle, Depot } from '../depot/depot'
 
 /** Ajouter un éditeur : une ligne ici, et sa construction dans `construire.mjs`. */
@@ -33,12 +34,38 @@ function montrerLaConnexion(): void {
   $('cle').hidden = depot.connecte
 }
 
+/** Une ligne, avec de quoi la retirer : un premier clic demande, le second retire. */
+function ligne(e: EnAttente): HTMLLIElement {
+  const li = creer('li', {}, creer('span', {}, e.nom))
+  if (!depot.connecte) return li
+  const bouton = creer('button', { type: 'button', 'aria-label': `Retirer ${e.nom}` }, 'Retirer')
+  let sur = false
+  bouton.addEventListener('click', async () => {
+    if (!sur) {
+      sur = true
+      bouton.textContent = 'Retirer pour de bon ?'
+      setTimeout(() => ([sur, bouton.textContent] = [false, 'Retirer']), 4000)
+      return
+    }
+    bouton.disabled = true
+    $('refus').textContent = ''
+    try {
+      await retirer(depot, e)
+    } catch (erreur) {
+      dire(erreur)
+    }
+    await attente()
+  })
+  li.append(bouton)
+  return li
+}
+
 async function montrerCeQuiAttend(): Promise<void> {
   const essai = await depot.essai()
-  $('actions').hidden = $('delai').hidden = !essai.tete
-  $('etat').textContent = essai.tete ? 'Sur la branche d’essai, pas encore dans le jeu :' : 'Rien : le jeu en ligne a tout ce que tu as enregistré.'
-  // Le plus récent d'abord.
-  $('enregistrements').replaceChildren(...[...essai.enregistrements].reverse().map((m) => creer('li', {}, m)))
+  const lignes = await enAttente(depot, essai)
+  $('actions').hidden = $('delai').hidden = !lignes.length
+  $('etat').textContent = lignes.length ? 'Sur la branche d’essai, pas encore dans le jeu :' : 'Rien : le jeu en ligne a tout ce que tu as enregistré.'
+  $('enregistrements').replaceChildren(...lignes.map(ligne))
   const proposer = $<HTMLAnchorElement>('proposer')
   proposer.href = essai.demande ?? depot.lienDeDemande()
   proposer.textContent = essai.demande ? 'Voir la demande sur GitHub' : 'Proposer au jeu'
@@ -72,6 +99,7 @@ $('oublier').addEventListener('click', () => {
   cle.oublier()
   $('refus').textContent = 'Clé oubliée ici. Pour l’annuler pour de bon, supprime-la aussi sur GitHub.'
   montrerLaConnexion()
+  void attente()
 })
 // Revenu d'un éditeur ou de GitHub : on relit.
 addEventListener('pageshow', () => void attente())

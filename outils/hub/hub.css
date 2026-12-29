@@ -180,3 +180,17 @@ button,
 #refus:empty {
   display: none;
 }
+
+#enregistrements {
+  display: grid;
+  gap: 6px;
+}
+
+#enregistrements li span {
+  margin-right: 10px;
+}
+
+#enregistrements button {
+  font-size: 13px;
+  padding: 2px 9px;
+}
