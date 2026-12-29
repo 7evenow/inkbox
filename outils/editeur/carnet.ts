@@ -27,7 +27,7 @@ const empreinte = (texte: string): string => {
   return (somme >>> 0).toString(36)
 }
 /** Les brouillons déjà passés dans le jeu : les reprendre poserait deux fois leurs retouches sur la scène. */
-const INTEGRES: readonly string[] = ['15umhau']
+const INTEGRES: readonly string[] = ['15umhau', '102kqnc']
 
 interface Brouillon {
   film: string
@@ -55,8 +55,10 @@ function reunir(base: readonly Retouche[], brouillon: readonly Retouche[], scene
   const cles = (liste: readonly Retouche[]) => new Set(liste.map((r) => JSON.stringify(r)))
   const [avant, apres] = [cles(base), cles(scene)]
   const gardees = brouillon.filter((r) => !avant.has(JSON.stringify(r)) || apres.has(JSON.stringify(r)))
-  const deja = cles(gardees)
-  const neuves = scene.filter((r) => !avant.has(JSON.stringify(r)) && !deja.has(JSON.stringify(r)))
+  // Au même perso et au même moment, c'est la version du brouillon qui reste : sinon les deux s'ajouteraient.
+  const place = (r: Retouche) => `${r.qui} ${r.de} ${r.a}`
+  const prises = new Set(gardees.map(place))
+  const neuves = scene.filter((r) => !avant.has(JSON.stringify(r)) && !prises.has(place(r)))
   return [...gardees, ...neuves.map((r) => JSON.parse(JSON.stringify(r)) as Retouche)].sort((a, b) => a.de - b.de)
 }
 
