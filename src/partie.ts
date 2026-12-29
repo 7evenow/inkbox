@@ -233,6 +233,8 @@ export class Partie {
     vue.retenir(jeu)
     vue.placer(jeu, 1)
     jeu.boss?.sEstEnfui(jeu)
+    // Battu : revenir sur le toit ne relance plus la scène. Le combat se ferme avant qu'on ait pu le voir vaincu.
+    this.arrivee.vaincu()
     camera.poser(vue, reglages)
   }
 
