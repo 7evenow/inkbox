@@ -95,7 +95,6 @@ export const SIGNAUX: readonly Signal[] = [
   lui(2, 'reflux', { genre: 'revient', force: 11, nombre: 3.1 }),
   lui(2.9, 'mare', { ou: ICI, force: 2.4, nombre: 9 }),
   lui(3.1, 'bruit', { son: { nom: 'coup', coup: 'Lame geyser' } }),
-  lui(4.6, 'gouttes', { ou: [LUI.a, 1.1, LUI.b], vers: [0, 1, 0], force: 1.2, nombre: 30 }),
   lui(4.6, 'bruit', { son: { nom: 'sol écrasé' } }),
   // Debout, l'encre coule encore de lui : il en perd.
   lui(6.4, 'coule', { genre: 'G', force: 1.4 }),
@@ -111,12 +110,10 @@ export const SIGNAUX: readonly Signal[] = [
   lui(13.2, 'tenue', { genre: 'noir' }),
   lui(ENROULE, 'reflux', { genre: 'part', ou: TROU }),
   lui(ENROULE, 'bruit', { son: { nom: 'sol fendu' } }),
-  // Et tout part d'un coup.
+  // Et tout part d'un coup, en coulées seulement : ni gouttes, ni étoile, qui se lisaient en boules et en anneaux.
   lui(DISPARU, 'tenue', { genre: 'humain' }),
-  lui(DISPARU, 'gicle', { ou: [LUI.a, 1.2, LUI.b], vers: [1, 0.5, 0.2], force: 2.8 }),
-  lui(DISPARU, 'mare', { ou: ICI, force: 3, nombre: 7 }),
-  lui(DISPARU, 'gouttes', { ou: [LUI.a, 1, LUI.b], vers: [0, 1, 0], force: 2.4, nombre: 30 }),
-  lui(DISPARU, 'eclair', { ou: [LUI.a, 1.1, LUI.b], vers: [0, 1, 0], force: 3 }),
+  // La flaque reste petite : sous les coulées, ses langues ne se lisent pas comme des flèches.
+  lui(DISPARU, 'mare', { ou: ICI, force: 1.7, nombre: 7 }),
   lui(DISPARU, 'bruit', { son: { nom: 'coup', coup: 'Lame geyser' } }),
   lui(DISPARU, 'bruit', { son: { nom: 'sol écrasé' } }),
   elle(DISPARU, 'choc', { ou: [-1.5, 1.1, LUI.b], vers: [1, 0, 0], force: 1 }),

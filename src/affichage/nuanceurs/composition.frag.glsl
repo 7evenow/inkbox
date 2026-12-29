@@ -97,7 +97,9 @@ void main() {
   vec3 dessous = normale(ici.xy);
   vec3 la = mondeDe(vEcran, d);
   if (d < 1. && dessous.y > .9 && ici.w * 255. < 199.5) teinte = mix(teinte, mouiller(teinte, la, distanceDe(d)), clair);
-  teinte += (textureLod(uLueur, vEcran, 0.).rgb * .55 + textureLod(uLueurLarge, vEcran, 0.).rgb * .5) * uNuit;
+  // L'encre du sol (numéros 77 et 78 de la famille 200) reste noire : la lueur des lampes d'à côté la voilait de doré.
+  float nappe = step(abs(ici.z * 255. - 77.5), 1.) * step(abs(ici.w * 255. - 200.), .5);
+  teinte += (textureLod(uLueur, vEcran, 0.).rgb * .55 + textureLod(uLueurLarge, vEcran, 0.).rgb * .5) * uNuit * (1. - nappe);
   teinte = developper(teinte);
   air = mix(uAir, developper(uAirNuit), uNuit);
 #endif

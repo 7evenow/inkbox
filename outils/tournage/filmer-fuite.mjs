@@ -28,9 +28,11 @@ try {
       partie.jeu.corps.placer(-148.5, 13.65, -79, -90)
       avancer(150)
       await partie.affronter()
+      // On saute le duel : la cage doit être à terre et la camionnette froissée, comme le jeu les laisse après lui.
+      partie.duel.decor.ruiner()
       avancer(30)
       const IPS = 60, HZ = 48000
-      const son = new OfflineAudioContext(2, HZ * 60, HZ)
+      const son = new OfflineAudioContext(2, HZ * 90, HZ)
       partie.son.demarrer(son)
       avancer(1, 1 / 60)
       const combat = partie.jeu.boss
@@ -43,8 +45,7 @@ try {
       const final = partie.scene
       if (!final) throw new Error('le final ne part pas')
       const appuyer = () => { if (partie.scene?.attend) partie.presserDansLaScene() }
-      // Jusqu'à trois secondes de sa fin, sans filmer.
-      while (partie.scene === final && final.instant < 17.5) { appuyer(); partie.avancer(1 / 30, demande()) }
+      // Jusqu’à trois secondes de sa fin, sans filmer : dans la même boucle que le son, pour que ses bruits ne tombent pas tous à zéro.
       const toile = document.querySelector('#toile')
       const [L, H] = [1920, 1080]
       const film = Object.assign(document.createElement('canvas'), { width: L, height: H })
@@ -78,6 +79,7 @@ try {
       }
       let k = 0, images = 0, k0 = null, echec = null
       const image = async () => {
+        if (partie.scene === final && final.instant < 17.5) { appuyer(); partie.avancer(1 / IPS, demande()); return true }
         partie.avancer(1 / IPS, demande()); partie.dessiner()
         if (!partie.scene?.tourne) return k0 === null
         k0 ??= k

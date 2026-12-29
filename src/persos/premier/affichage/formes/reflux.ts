@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Loge } from '../../../../affichage/loge'
 import { borner, hasard, melanger, palier } from '../../../../commun/maths'
-import { Fibres } from './fibres'
+import { Coulures } from './coulures'
 
 /** Les coulées, les points le long de chacune à l'image, et ceux de son chemin. */
 const [COULEES, ANNEAUX, PAS_DU_CHEMIN] = [18, 40, 90]
@@ -11,6 +11,9 @@ const AU_SOL = 0.02
 export const ENROULE = 0.75
 /** En partant, la tête d'une coulée : sa vitesse au départ, ce qu'elle gagne par seconde, et son retard moyen. */
 const [VITE_EN_PARTANT, GAGNE_EN_PARTANT, RETARD_EN_PARTANT] = [4.5, 1.5, 0.15]
+
+/** Ce qu'une coulée a déjà parcouru quand elle s'arrache de lui, en mètres : elle se voit tout de suite, sans un trou après l'enroulement. */
+const DEJA_PARTIE = 1.1
 
 /** La distance que la tête de l'encre a couverte, `age` secondes après qu'elle a commencé à s'enrouler. La caméra la suit là. */
 export function avancee(age: number): number {
@@ -41,7 +44,7 @@ interface Coulee {
  * et file se jeter dans un trou. Tout se lit dans le temps écoulé depuis le départ.
  */
 export class Reflux {
-  private readonly fibres: Fibres
+  private readonly coulures: Coulures
   private readonly coulees: Coulee[] = []
   private readonly points = Array.from({ length: ANNEAUX }, () => new THREE.Vector3())
   private readonly lui = new THREE.Vector3()
@@ -49,12 +52,12 @@ export class Reflux {
   private sens: 'revient' | 'part' | null = null
 
   constructor(loge: Loge) {
-    this.fibres = new Fibres(loge, COULEES, ANNEAUX, (n) => n % 5 === 2)
+    this.coulures = new Coulures(loge, COULEES, ANNEAUX)
   }
 
   effacer(): void {
     this.sens = null
-    this.fibres.montrer(false)
+    this.coulures.montrer(false)
   }
 
   /** De `rayon` mètres à la ronde jusqu'à lui, à ses pieds en `lui` : elles arrivent toutes en `duree` secondes. */
@@ -72,7 +75,7 @@ export class Reflux {
       const chemin = mesurer(points, lui.y + AU_SOL, points.length - 6)
       const long = chemin.loin[chemin.loin.length - 1]!
       const retard = 0.3 * duree * tirage()
-      const longue = melanger(2.2, 4.5, tirage())
+      const longue = melanger(4, 7, tirage())
       // Elle accélère, et sa tête le touche avant la fin.
       const reste = 0.82 * duree - retard
       const vite = (0.55 * long) / reste
@@ -88,44 +91,48 @@ export class Reflux {
     for (let n = 0; n < COULEES; n++) {
       const angle = ((n + 0.7 * tirage()) / COULEES) * Math.PI * 2
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)]
-      const haut = melanger(0.25, 1.6, tirage())
+      const haut = melanger(0.2, 1, tirage())
       const autour = (distance: number, y: number) => new THREE.Vector3(lui.x + sin * distance, lui.y + y, lui.z + cos * distance)
       const cote = (tirage() - 0.5) * 4.6
       const tombe = autour(melanger(1.9, 3.4, tirage()), AU_SOL)
       const mi = tombe.clone().lerp(trou, 0.5).addScaledVector(travers, cote).setY(lui.y + AU_SOL)
       const bord = new THREE.Vector3(trou.x - 1.1, lui.y + 0.06, trou.z + 0.22 * cote)
       const fond = new THREE.Vector3(trou.x + 0.25, lui.y - 1.3, trou.z + 0.1 * cote)
-      const chemin = mesurer([autour(0.22, haut), autour(melanger(1, 1.9, tirage()), haut + melanger(0.5, 1.5, tirage())), tombe, mi, bord, fond], lui.y + AU_SOL, 2, 4)
-      this.coulees.push({ chemin, retard: 2 * RETARD_EN_PARTANT * tirage(), vite: VITE_EN_PARTANT + tirage() - 0.5, gagne: GAGNE_EN_PARTANT + 0.6 * (tirage() - 0.5), longue: melanger(6, 10, tirage()), grosse: melanger(0.09, 0.18, tirage()), angle })
+      const chemin = mesurer([autour(0.22, haut), autour(melanger(1, 1.9, tirage()), 0.6 * haut + melanger(0.2, 0.6, tirage())), tombe, mi, bord, fond], lui.y + AU_SOL, 2, 4)
+      this.coulees.push({ chemin, retard: RETARD_EN_PARTANT * tirage(), vite: VITE_EN_PARTANT + tirage() - 0.5, gagne: GAGNE_EN_PARTANT + 0.6 * (tirage() - 0.5), longue: melanger(6, 10, tirage()), grosse: melanger(0.09, 0.18, tirage()), angle })
     }
   }
 
   avancer(dt: number): void {
     if (!this.sens) return
     this.age += dt
-    let reste = false
+    const autour = this.sens === 'part' && this.age < ENROULE
+    let reste = autour
     this.coulees.forEach((coulee, n) => {
-      if (this.sens === 'part' && this.age < ENROULE) {
-        this.enrouler(coulee, n)
-        reste = true
-        return
-      }
+      if (autour) return this.enrouler(coulee, n)
       const depuis = this.age - coulee.retard - (this.sens === 'part' ? ENROULE : 0)
       const { chemin, longue, grosse } = coulee
       const bout = chemin.loin[chemin.loin.length - 1]!
-      const tete = depuis <= 0 ? 0 : coulee.vite * depuis + 0.5 * coulee.gagne * depuis * depuis
+      const tete = depuis <= 0 ? 0 : (this.sens === 'part' ? DEJA_PARTIE : 0) + coulee.vite * depuis + 0.5 * coulee.gagne * depuis * depuis
       const queue = tete - longue
-      if (tete <= 0 || queue >= bout) return this.fibres.poser(n, this.points, () => 0)
-      reste = true
-      this.points.forEach((point, a) => lire(chemin, borner(queue + (longue * a) / (ANNEAUX - 1), 0, bout), point))
-      // Fine à la queue, ronde et lourde à la tête, et qui ondule.
-      this.fibres.poser(n, this.points, (s) => {
-        const ou = queue + longue * s
+      // Une coulée pas encore partie compte aussi : sans ça, la première image après l’enroulement les arrêtait toutes.
+      if (queue < bout) reste = true
+      if (tete <= 0 || queue >= bout) return this.coulures.poser(n, this.points, () => 0)
+      // Tous les points sur ce qu'on en voit : sa courbe reste ronde quand elle sort à peine.
+      const [de, jusque] = [Math.max(0, queue), Math.min(bout, tete)]
+      this.points.forEach((point, a) => lire(chemin, de + ((jusque - de) * a) / (ANNEAUX - 1), point))
+      // Fine à la queue, lourde et arrondie à la tête, et qui ondule.
+      this.coulures.poser(n, this.points, (part) => {
+        const ou = de + (jusque - de) * part
         if (ou <= 0 || ou >= bout) return 0
-        return grosse * palier(0, 0.7, s) * (1 - 0.65 * palier(0.9, 1, s)) * (1 + 0.3 * Math.sin(ou * 5.3 + n * 1.7 - this.age * 9))
+        const s = (ou - queue) / longue
+        const tete = Math.sqrt(1 - borner((s - 0.9) / 0.1, 0, 0.96) ** 2)
+        // Ce qui serait plus fin qu’un doigt ne se dessine pas : on n’y verrait que son trait, comme un fil tendu.
+        return Math.max(0, 1.6 * grosse * palier(0, 0.7, s) * tete * (1 + 0.3 * Math.sin(ou * 5.3 + n * 1.7 - this.age * 9)) - 0.028)
       })
     })
-    this.fibres.montrer(reste)
+    this.coulures.montrer(reste)
+    this.coulures.dater(this.age, this.lui)
     if (!reste) this.sens = null
   }
 
@@ -137,10 +144,10 @@ export class Reflux {
       const s = a / (ANNEAUX - 1)
       // En biais, du sol vers le haut : des coulées qui grimpent, pas des anneaux empilés.
       const tour = angle + 5 * u * u + 2.2 * s
-      const loin = melanger(0.75, 0.24, palier(0, 1, u)) * (1 + 0.15 * Math.sin(s * 9 + n))
+      const loin = melanger(0.75, 0.34, palier(0, 1, u)) * (1 + 0.15 * Math.sin(s * 9 + n))
       point.set(this.lui.x + Math.sin(tour) * loin, this.lui.y + AU_SOL + haut * palier(0, 0.6, u) * s * 1.15, this.lui.z + Math.cos(tour) * loin)
     })
-    this.fibres.poser(n, this.points, (s) => grosse * palier(0, 0.25, u) * Math.sin(Math.PI * s) ** 0.6)
+    this.coulures.poser(n, this.points, (s) => (1.2 + 1.6 * u) * grosse * palier(0, 0.25, u) * Math.sin(Math.PI * s) ** 0.6)
   }
 
   private commencer(sens: 'revient' | 'part', lui: THREE.Vector3): () => number {

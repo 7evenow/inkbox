@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import * as FINAL from '../src/cinematique/final/partition'
 import * as FUITE from '../src/cinematique/fuite/partition'
+import { teteDeLEncre } from '../src/cinematique/fuite/camera'
+import { avancee } from '../src/persos/premier/affichage/formes/reflux'
 import { placer } from '../src/cinematique/duel/duel'
 import { TREMIE } from '../src/ville/grand-quartier/cage-escalier'
 import { TOIT } from '../src/ville/grand-quartier/toit-du-parking'
@@ -21,6 +23,10 @@ describe('la partition de la fuite', () => {
     }
     FUITE.REPLIQUES.forEach(({ a, duree }, i) => expect(a + duree).toBeLessThanOrEqual(FUITE.REPLIQUES[i + 1]?.a ?? FUITE.FIN))
     for (const { t } of FUITE.SIGNAUX) expect(t).toBeLessThan(FUITE.FIN)
+  })
+
+  it('sa caméra suit la tête de l’encre telle qu’elle avance', () => {
+    for (let age = 0; age < 6; age += 0.1) expect(teteDeLEncre(age)).toBeCloseTo(avancee(age), 6)
   })
 
   it('commence là où le final les laisse, et l’encre finit dans la cage', () => {

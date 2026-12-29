@@ -108,6 +108,9 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.pousse = 1
     this.lueur = 2
     this.corps.habiller({ noir: true })
+    // Ses bras sont déjà couverts : sinon l’encre y regrimpe, et sa manche violette apparaît un instant au raccord.
+    this.manches.couvrir('D', RESTE, 1e6)
+    if (genre !== 'lame') this.manches.couvrir('G', RESTE, 1e6)
   }
 
   /** Sa lame se gorge d'encre : `charge` de 0 à 1, et elle grandit de `grande`. */
