@@ -1,15 +1,6 @@
 /** Une petite scène qui fait jouer en boucle une animation sur un modèle, avec ses couleurs. */
 import * as THREE from 'three'
-import type { Moule } from '../../src/affichage/moule'
-import { Perso } from '../../src/affichage/perso'
-
-/** La tenue ordinaire : sans elle, les pièces qui changent avec la forme (tête, mains, cheveux du premier) manquent. */
-class Habille extends Perso {
-  habiller(): this {
-    this.montrer(['humain', 'sans_capuche', 'ailleurs'])
-    return this
-  }
-}
+import type { Perso } from '../../src/affichage/perso'
 
 export interface Apercu {
   /** `tenue` : l'instant, en part de l'animation, où la figer : une pose. */
@@ -17,8 +8,11 @@ export interface Apercu {
   fermer(): void
 }
 
-/** Rien si ce navigateur ne sait pas dessiner : le choix marche quand même. */
-export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | null {
+/**
+ * `perso` : un corps tel que les scènes le montrent, déjà habillé (le premier n'a ni tête ni mains tant qu'aucune forme
+ * n'est choisie). Rien n'est rendu si ce navigateur ne sait pas dessiner : le choix marche quand même.
+ */
+export function creerApercu(toile: HTMLCanvasElement, perso: Perso): Apercu | null {
   let rendu: THREE.WebGLRenderer
   try {
     rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true })
@@ -37,10 +31,7 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
   scene.add(sol)
   const camera = new THREE.PerspectiveCamera(32, (toile.clientWidth || 340) / (toile.clientHeight || 400), 0.1, 60)
 
-  const perso = new Habille(moule).habiller()
-  const geometrie = perso.pleins.clone()
-  // Les dessins (yeux, bouche, liserés), posés juste devant ce qui les porte.
-  const dessins = perso.motifs.clone()
+  const { moule } = perso
   const matiere = moule.sommets.getAttribute('matiere')
   const tons = moule.couleurs.uClair.value
   const couleurs = new Float32Array(matiere.count * 3)
@@ -49,11 +40,15 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
     const t = tons[matiere.getX(i)]!
     ton.setRGB(t.x, t.y, t.z, THREE.SRGBColorSpace).toArray(couleurs, i * 3)
   }
-  geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3))
-  dessins.setAttribute('color', geometrie.getAttribute('color'))
-  const materiau = new THREE.MeshLambertMaterial({ vertexColors: true })
-  const devant = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
-  perso.place.add(perso.objet(geometrie, materiau), perso.objet(dessins, devant))
+  const teinte = new THREE.BufferAttribute(couleurs, 3)
+  // Ses pièces, puis les dessins posés dessus : les yeux, la bouche, les coutures.
+  const formes = [perso.pleins, perso.motifs].map((forme, i) => {
+    const geometrie = forme.clone()
+    geometrie.setAttribute('color', teinte)
+    const materiau = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: i === 1, polygonOffsetFactor: -1, polygonOffsetUnits: -3000 })
+    perso.place.add(perso.objet(geometrie, materiau))
+    return { geometrie, materiau }
+  })
   scene.add(perso.place)
 
   const melangeur = new THREE.AnimationMixer(perso.modele)
@@ -89,10 +84,10 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
     },
     fermer() {
       rendu.setAnimationLoop(null)
-      geometrie.dispose()
-      materiau.dispose()
-      dessins.dispose()
-      devant.dispose()
+      for (const { geometrie, materiau } of formes) {
+        geometrie.dispose()
+        materiau.dispose()
+      }
       rendu.dispose()
       rendu.forceContextLoss()
     },

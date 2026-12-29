@@ -8,7 +8,7 @@ import { ouvrirSelecteur } from '../catalogue/selecteur'
 import { Carnet } from './carnet'
 import { type Animation, CORPS, FICHIERS, type Modele, modele, type QuiJoue, scenesQuiLaJouent } from './catalogue'
 import { corrigerOs, deplacerBassin, nouveauPoint, pointIci, portee, poserCorrection, vide } from './modele'
-import { ANGLES, type Forme, type Instant, NOMS_DES_OS, Vue } from './vue'
+import { ANGLES, corpsDApercu, type Forme, type Instant, NOMS_DES_OS, Vue } from './vue'
 
 const el = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T
 const bouton = (id: string) => el<HTMLButtonElement>(id)
@@ -150,11 +150,11 @@ function lister(): void {
 /** Le même choix en images que dans l'éditeur de cinématiques : on la voit jouer avant de la prendre. */
 function voirEnImages(): void {
   if (!ouvert || !animation) return
-  const { animations, moule, qui } = ouvert
+  const { animations, qui } = ouvert
   ouvrirSelecteur({
     titre: 'Choisir une animation',
     qui: qui === 'premier' ? 'lui' : 'elle',
-    moule,
+    corps: corpsDApercu(ouvert, animation.nom),
     entrees: animations.map(({ nom, perso, categorie, usagers }) => ({ valeur: nom, nom, anim: nom, perso, categorie, commun: commun(usagers) })),
     valeur: animation.nom,
     choisir: (nom) => choisir(animations.find((a) => a.nom === nom)!),

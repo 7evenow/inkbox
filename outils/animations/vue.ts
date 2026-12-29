@@ -206,17 +206,7 @@ export class Vue {
 
   private habiller(modele: Modele, cle: string, arme: Arme): Acteur {
     const { qui, moule } = modele
-    let figurant: Figurant
-    if (qui === 'premier' || qui === 'deuxieme') figurant = (PERSOS[qui] as FicheDePerso).figurant?.(moule) ?? { corps: new Perso(moule) }
-    else if (qui === 'mannequin') figurant = { corps: new CorpsDeMannequin(moule) }
-    else if (qui === 'ennemi') {
-      const sort = hasard(4001)
-      const dur = habillerEnnemi(recruter(arme, sort), arme, sort)
-      figurant = { corps: new CorpsDEnnemi(moule.composer(dur.pieces, dur.teintes)) }
-    } else {
-      const { pieces, teintes } = habillerPassant(hasard(1009))
-      figurant = { corps: new Perso(moule.composer(pieces, teintes)) }
-    }
+    const figurant = figurantDe(qui, moule, arme)
     const repos: Acteur['repos'] = []
     figurant.corps.modele.traverse((os) => repos.push({ os, place: os.position.clone(), tour: os.quaternion.clone(), taille: os.scale.clone() }))
     const loge = this.rendu.ouvrir()
@@ -495,3 +485,22 @@ export class Vue {
 
 const REGLAGES = reglagesDeDepart()
 const BOULE = new THREE.SphereGeometry(1, 14, 10)
+
+/** Un corps tout neuf, habillé comme le jeu le montre. */
+function figurantDe(qui: Modele['qui'], moule: Modele['moule'], arme: Arme): Figurant {
+  let figurant: Figurant
+  if (qui === 'premier' || qui === 'deuxieme') figurant = (PERSOS[qui] as FicheDePerso).figurant?.(moule) ?? { corps: new Perso(moule) }
+  else if (qui === 'mannequin') figurant = { corps: new CorpsDeMannequin(moule) }
+  else if (qui === 'ennemi') {
+    const sort = hasard(4001)
+    const dur = habillerEnnemi(recruter(arme, sort), arme, sort)
+    figurant = { corps: new CorpsDEnnemi(moule.composer(dur.pieces, dur.teintes)) }
+  } else {
+    const { pieces, teintes } = habillerPassant(hasard(1009))
+    figurant = { corps: new Perso(moule.composer(pieces, teintes)) }
+  }
+  return figurant
+}
+
+/** Un corps à part pour jouer l'aperçu : celui de l'image reste à sa place. */
+export const corpsDApercu = ({ qui, moule }: Modele, anim: string): Perso => figurantDe(qui, moule, (qui === 'ennemi' ? armeDe(anim) : '') as Arme).corps
