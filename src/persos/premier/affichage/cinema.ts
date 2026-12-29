@@ -15,6 +15,7 @@ import { Cocon } from './formes/cocon'
 import { Lame } from './formes/lame'
 import { Pieux } from './formes/pieux'
 import { Porteur } from './formes/porteur'
+import { Reflux } from './formes/reflux'
 import { Surgissement } from './formes/surgissement'
 import { type Cible, Tentacules } from './formes/tentacules'
 import { Manches } from './manches'
@@ -34,9 +35,9 @@ const DECOUVRE = 1.3
 /**
  * Son encre dans une cinématique : la lame, les tentacules, les éclaboussures, les pieux, comme en combat, mais commandés par le scénario.
  * Les signaux : `forme` (genre : normale, lame, tentacules), `tenue` (genre : noir, capuche, humain), `gicle`, `gouttes`, `mare` (`force` : son rayon,
- * `nombre` : combien de secondes elle reste), `territoire` (sa dernière forme ; la forme `mixte` : la lame au bras droit, un tentacule au gauche),
+ * `nombre` : combien de secondes elle reste), `territoire` (sa dernière forme ; genre `deja` : il l'a depuis longtemps ; la forme `mixte` : la lame au bras droit, un tentacule au gauche),
  * `porte` (genre : lequel des trois ; `ou` le milieu de la voiture, `vers` sa longueur, `force` sorti du sol, `nombre` enroulé), `cocon` (genre : monte, bat, eclate ; `nombre` : en combien de secondes il se ferme), `deja` (genre : déjà sorti, comme un combat l'a laissé ; `force` : la grosseur), `aspire` (`nombre` secondes), `surgit`, `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
- * sa traînée le suit), `cercle` (genre : trace, deborde ; `ou` son milieu, `force` son rayon : la pointe de sa lame le dessine), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
+ * sa traînée le suit), `cercle` (genre : trace, deborde ; `ou` son milieu, `force` son rayon : la pointe de sa lame le dessine), `paroi` (une face où ses coulées s'écrasent), `reflux` (genre : revient, son encre de `force` mètres à la ronde remonte sur lui en `nombre` secondes ; part, elle s'arrache de lui et se jette dans le trou `ou`), `pieux`, `eclair`, `bruit`.
  */
 export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly manches: Manches
@@ -64,6 +65,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly cercle: Cercle
   /** Les grands tentacules qui portent des voitures : voir le signal `porte`. */
   private readonly porteurs: readonly Porteur[]
+  private readonly reflux: Reflux
   private goutte = 0
   private readonly aspire: Aspire
   private readonly surgis: Surgissement[]
@@ -95,12 +97,14 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     // Trois pour les voitures, et un fin, pour la prendre par la cheville.
     this.porteurs = [1, 1, 1, 0.24].map((taille) => new Porteur(loge, taille))
     this.aspire = new Aspire(loge)
+    this.reflux = new Reflux(loge)
     this.surgis = [0, 1, 2, 3, 4].map(() => new Surgissement(loge))
   }
 
   /** Déjà en forme, sans la voir sortir : pour un combat qui commence là où une scène l'a laissé. */
-  enForme(genre: 'lame' | 'tentacules'): void {
+  enForme(genre: 'lame' | 'tentacules' | 'mixte'): void {
     this.voulue = this.montree = genre
+    this.lameSortie = 1
     this.pousse = 1
     this.lueur = 2
     this.corps.habiller({ noir: true })
@@ -131,15 +135,17 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     } else if (nom === 'tenue') this.corps.habiller(genre === 'noir' ? { noir: true } : genre === 'capuche' ? { capuche: true } : { noir: false, capuche: false })
     else if (nom === 'coule') this.verser(genre === 'G' ? 'G' : 'D', force)
     else if (nom === 'glisse') this.nappes.glisser(() => this.corps.place.position, force, 0.75, this.sol)
-    if (nom === 'deja' && (genre === 'lame' || genre === 'tentacules')) {
+    if (nom === 'deja' && (genre === 'lame' || genre === 'tentacules' || genre === 'mixte')) {
       this.enForme(genre)
       this.grossir(force)
     }
     if (nom === 'territoire') {
       this.possede = genre !== 'non'
       this.corps.posseder(this.possede)
-      this.depouille = 0
-    } else if (nom === 'cocon' && genre === 'bat') this.cocon.battre()
+      this.depouille = genre === 'deja' ? DECOUVRE : 0
+    } else if (nom === 'reflux' && genre === 'revient') this.reflux.revenir(this.corps.place.position, force, nombre ?? 3)
+    else if (nom === 'reflux' && genre === 'part' && ou) this.reflux.partir(this.corps.place.position, ou)
+    else if (nom === 'cocon' && genre === 'bat') this.cocon.battre()
     else if (nom === 'cocon' && genre === 'eclate') this.cocon.eclater()
     else if (nom === 'cercle' && genre === 'deborde') this.cercle.deborder()
     if (!ou) return
@@ -249,6 +255,7 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     for (const surgi of this.surgis) surgi.avancer(dt)
     this.coulees.avancer(dt, oeil.position)
     this.nappes.avancer(dt)
+    this.reflux.avancer(dt)
   }
 
   fermer(): void {

@@ -15,6 +15,7 @@ export async function lireLesGestesDuDuel(): Promise<Mouvements> {
     // Ce qui se rejoue sur le même toit à la fin de la seconde phase : la mue.
     lireLesMouvements(() => import('../mue/gestes.glb?inline')),
     lireLesMouvements(() => import('../final/gestes.glb?inline')),
+    lireLesMouvements(() => import('../fuite/gestes.glb?inline')),
   ])
   return { animations: new Map(tous.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...tous.map(({ infos }) => infos)) }
 }
