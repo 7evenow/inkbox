@@ -654,7 +654,9 @@ export class Vue3D {
       this.anneaux.setMode('translate')
       this.anneaux.setSpace('local')
       if (!this.enMain) {
-        this.corps(retouche.qui).os(this.membre).getWorldPosition(this.prise.position)
+        // Le perso entier n'est pas un os : ses flèches sont sur sa poignée.
+        if (this.membre === CORPS) this.prise.position.copy(this.auDessus(retouche.qui))
+        else this.corps(retouche.qui).os(this.membre).getWorldPosition(this.prise.position)
         this.prise.quaternion.setFromAxisAngle(HAUT, c.ou(c.t)[retouche.qui].cap)
       }
       this.anneaux.attach(this.prise)
