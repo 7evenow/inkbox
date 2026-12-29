@@ -15,6 +15,8 @@ import { DecorDuDuel } from './cinematique/duel/decor'
 import { Duel } from './cinematique/duel/duel'
 import * as MUE from './cinematique/mue/partition'
 import * as FINAL from './cinematique/final/partition'
+import { PriseDeLaFuite } from './cinematique/fuite/camera'
+import * as FUITE from './cinematique/fuite/partition'
 import { VoituresDuFinal } from './cinematique/final/voitures'
 import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
@@ -101,6 +103,8 @@ export class Partie {
   private apresLaMue: Evenement | null = null
   /** La scène du final, montée d'avance comme la mue. */
   private final: { scene: Duel; voitures: VoituresDuFinal; prete: boolean } | null = null
+  /** Sa fuite, qui enchaîne sur le final : montée après lui. */
+  private fuite: { scene: Duel; prete: boolean } | null = null
   /** Elle vient d'être montée : la carte graphique doit tout recevoir avant qu'on la lance. */
   private aChauffer = false
   /** La scène a pris l'image : le perso joué est caché. */
@@ -167,6 +171,7 @@ export class Partie {
     this.montrerSesImages()
     this.prevoirLaMue()
     this.prevoirLeFinal()
+    this.prevoirLaFuite()
   }
 
   private montrerSesImages(): void {
@@ -192,6 +197,42 @@ export class Partie {
     const { distribution, gestes, decor } = this.duel
     const voitures = new VoituresDuFinal(decor)
     this.final = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), null, FINAL, voitures), voitures, prete: false }
+  }
+
+  private prevoirLaFuite(): void {
+    if (!this.duel) return
+    this.fuite?.scene.fermer()
+    const { distribution, gestes } = this.duel
+    this.fuite = { scene: new Duel(this.rendu.ouvrir(), distribution, gestes, this.jeu.terrain, this.son, new Bruits(this.son), null, FUITE, new PriseDeLaFuite()), prete: false }
+  }
+
+  /** Il s'enfuit : faux s'il n'y a rien à jouer. `suite` : le final réussi, qu'elle continue sans noir. */
+  private fuir(suite?: Duel): boolean {
+    if (!this.jeu.boss || !this.fuite) return false
+    this.fuite.scene.commencer(suite)
+    this.enCours = this.fuite.scene
+    return true
+  }
+
+  /** Le final réussi, la fuite prend sa suite dans la même prise. */
+  private enchainerLaFuite(dt: number): void {
+    const final = this.final!.scene
+    this.final = null
+    this.fuir(final)
+    final.fermer()
+    this.fuite!.scene.avancer(dt, this.camera.oeil)
+  }
+
+  /** Il n'est plus là : le combat est gagné, et elle reprend devant la cage, là où la scène la laisse. */
+  private finirLaFuite(scene: Duel): void {
+    const { jeu, camera, vue, reglages } = this
+    this.fuite = null
+    const elle = scene.fin('elle')
+    jeu.corps.placer(elle.x, elle.y, elle.z, 90)
+    vue.retenir(jeu)
+    vue.placer(jeu, 1)
+    jeu.boss?.sEstEnfui(jeu)
+    camera.poser(vue, reglages)
   }
 
   /** La fin du combat de boss se joue : faux s'il n'y a rien à jouer. */
@@ -262,7 +303,8 @@ export class Partie {
   /** Un morceau de plus. Au dernier, la carte graphique compile ses nuanceurs sans arrêter l'image, puis reçoit le reste. */
   private monterLeDuel(): void {
     // Le duel d'abord ; pendant le combat du boss, c'est la mue.
-    const prochain = this.jeu.boss ? (this.mue && !this.mue.prete ? this.mue : this.final) : this.prochain
+    const boss = this.mue && !this.mue.prete ? this.mue : this.final && !this.final.prete ? this.final : this.fuite
+    const prochain = this.jeu.boss ? boss : this.prochain
     if (!prochain || prochain.prete || !prochain.scene.monter()) return
     prochain.prete = true
     void this.rendu.preparer(this.camera.oeil).then(() => (this.aChauffer = true))
@@ -328,9 +370,11 @@ export class Partie {
       const mue = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.phase === 2 && this.muer()
       if (mue) this.apresLaMue = evenement
       if (deLaBase(evenement) && evenement.nom === 'boss final' && evenement.quoi === 'commence') this.conclure()
+      // Fini à la main, après un final manqué : il s'enfuit quand même à l'image.
+      const fuit = deLaBase(evenement) && evenement.nom === 'boss phase' && evenement.derniere && this.fuir()
       if (deLaBase(evenement)) {
         this.bruitsDeRue.reagir(evenement, camera.oeil)
-        if (!mue) this.annonce.reagir(evenement)
+        if (!mue && !fuit) this.annonce.reagir(evenement)
         this.barreDeBoss.reagir(evenement)
       }
       hud?.reagir(evenement)
@@ -411,6 +455,10 @@ export class Partie {
     const { jeu, camera, mannequins, reglages, vue, enJeu: { presence } } = this
     this.rendu.eclats.eteindre()
     scene.avancer(dt, camera.oeil)
+    if (scene === this.final?.scene && !this.final.scene.rate && this.final.scene.instant >= FINAL.FIN && this.fuite) {
+      this.enchainerLaFuite(dt)
+      return true
+    }
     // Une scène où l'on appuie : la même petite touche qu'en jeu.
     const attend = scene instanceof Duel ? scene.attend : null
     this.aPresser.montrer(attend && { ...attend.ou, manette: 3, clavier: 'F', reste: attend.reste }, camera.oeil, enMain)
@@ -447,6 +495,7 @@ export class Partie {
     this.enCours = null
     if (scene === this.mue?.scene) this.finirLaMue()
     else if (scene === this.final?.scene) this.finirLeFinal(this.final.scene)
+    else if (scene === this.fuite?.scene) this.finirLaFuite(this.fuite.scene)
     else if (scene instanceof Duel) {
       this.prevoirLeDuel()
       void this.affronter()
