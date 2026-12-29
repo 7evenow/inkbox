@@ -287,6 +287,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
   /** Le combat s'arrête là, gagné ou non. */
   quitterLeBoss(): void {
     if (!this.boss) return
+    this.boss.rendre(this.terrain)
     this.adversaires.congedier(this.boss.boss)
     this.boss = null
     this.vie.remonte = true
@@ -304,7 +305,7 @@ export class Jeu<P extends Pouvoirs = Pouvoirs, E extends { nom: string } = neve
     this.vie.revenir()
     this.pouvoirs.revenir(this)
     this.adversaires.revenir()
-    this.boss?.recommencer()
+    this.boss?.recommencer(this.terrain)
     this.rue?.oublier()
     this.poser(ou)
   }

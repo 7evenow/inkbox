@@ -48,6 +48,8 @@ export class Boss extends Mannequin {
   pv: number
   /** De quoi reprendre au début de la phase. */
   pvDebut: number
+  /** Les coups ne le font pas descendre plus bas : ce qui doit encore arriver arrive. */
+  plancher = 0
   /** Il est à découvert : c'est le moment de le frapper. */
   ouvert = false
   /** Le temps qu'il lui reste à tituber. */
@@ -69,7 +71,7 @@ export class Boss extends Mannequin {
   private versZ = 0
 
   constructor(
-    readonly pvMax: number,
+    public pvMax: number,
     place: SaPlace,
   ) {
     super(place)
@@ -175,7 +177,7 @@ export class Boss extends Mannequin {
   }
 
   private blesser(combien: number): void {
-    this.pv = Math.max(0, this.pv - combien)
+    this.pv = Math.max(Math.min(this.plancher, this.pv), 0, this.pv - combien)
     this.touche = { combien: combien + (this.touche?.combien ?? 0), ouvert: this.ouvert }
   }
 
@@ -199,7 +201,7 @@ export class Boss extends Mannequin {
     if (this.pvDebut === undefined) return
     this.pv = this.pvDebut
     this.ouvert = this.hors = this.fondu = false
-    this.desarconne = this.sursaut = this.encaisse = 0
+    this.desarconne = this.sursaut = this.encaisse = this.plancher = 0
     this.touche = null
     this.humeur = 'traine'
     this.montrer('Repos', 0)

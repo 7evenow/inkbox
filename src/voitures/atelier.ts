@@ -1,7 +1,7 @@
 import type { BufferGeometry } from 'three'
 import { Ebauche } from '../affichage/decor'
 import type { Matiere } from '../ville/elements'
-import { type Coin, type Coque, type Dessin, decouper, former, garder, lire, lisser, percer, rond, type Sens, type Tole, toucher } from './tole'
+import { type Coin, type Coque, type Dessin, decouper, former, garder, lire, lisser, meler, percer, rond, semelle, type Sens, type Tole, toucher } from './tole'
 
 /** Une voiture entière, ce qui suffit à son ombre, et ses feux allumés quand elle freine. */
 export interface Formes {
@@ -21,6 +21,9 @@ interface Options {
   /** Elle compte dans l'ombre de la voiture. */
   ombre?: boolean
 }
+
+/** La profondeur d'un passage de roue, depuis le flanc. */
+const FOND = 0.3
 
 /** Assemble une voiture pièce par pièce, posée au sol et tournée vers +z. Chaque pièce a son numéro, donc son trait à l'encre. */
 export class Atelier {
@@ -71,8 +74,80 @@ export class Atelier {
       const bord = toucher(pleine, 'cote', [z, y + jante.rayon * 0.9])
       this.roue((bord?.[0] ?? 0.85) - 0.012 + dehors, z, jante)
     }
+    this.dessous(caisse, pleine, roues, y, jante.rayon + jeu)
     const [avant, arriere] = [lire(caisse.avant, 0.4), lire(caisse.arriere, 0.4)]
     return { corps, pleine, toit, face: garder(corps, avant - 0.42, avant + 1), dos: garder(corps, arriere - 1, arriere + 0.3) }
+  }
+
+  /**
+   * Le dessous, qu'on voit quand elle vole : un plancher qui suit le bas de la caisse et s'arrête au fond des passages de roue,
+   * puis la mécanique, plaquée contre lui.
+   */
+  private dessous(caisse: Coque, pleine: Tole, roues: readonly number[], axe: number, creux: number, fond = FOND): void {
+    const bord = semelle(caisse)
+    const hauteur = (z: number) => lire(caisse.bas, z)
+    // Autour de chaque roue : de part et d'autre, où le plancher s'écarte, et jusqu'où il va en face d'elle.
+    const passages = roues.map((z) => ({
+      z,
+      demi: Math.sqrt(Math.max(0, creux ** 2 - (axe - hauteur(z)) ** 2)),
+      large: Math.max(0.2, (toucher(pleine, 'cote', [z, axe])?.[0] ?? 0.85) - fond),
+    }))
+    const coupes = passages.flatMap(({ z, demi }) => [z + demi, z - demi])
+    // Le bord du plancher, de l'avant vers l'arrière, rentré en face des roues.
+    const rive: Coin[] = []
+    bord.slice(1).forEach((b, i) => {
+      const a = bord[i]!
+      const entre = coupes.filter((z) => (z - a[2]) * (z - b[2]) < 0).map((z) => (z - a[2]) / (b[2] - a[2]))
+      const parts = [0, ...entre.sort((u, v) => u - v), 1]
+      parts.slice(1).forEach((jusque, k) => {
+        const bouts = [parts[k]!, jusque].map((t): Coin => [meler(a[0], b[0], t), meler(a[1], b[1], t), meler(a[2], b[2], t)])
+        const milieu = (bouts[0]![2] + bouts[1]![2]) / 2
+        const passage = passages.find(({ z, demi }) => Math.abs(milieu - z) < demi)
+        for (const [x, y, z] of bouts) rive.push([passage ? Math.min(x, passage.large) : x, y, z])
+      })
+    })
+    // Il se coud à une arête du milieu, qui n'a de points qu'aux passages de roue et là où la pente change.
+    const [nez, queue] = [bord[0]![2], bord.at(-1)![2]]
+    const pentes = typeof caisse.bas === 'number' ? [] : caisse.bas.map(([z]) => z)
+    const arete = [...coupes, ...pentes, queue].filter((z) => z >= queue && z < nez).sort((u, v) => v - u).map((z): Coin => [0, hauteur(z), z])
+    const faces: [Coin, Coin, Coin][] = []
+    const tendre = (a: Coin, b: Coin, c: Coin) => faces.push(orienter([a, b, c], [0, -100, a[2]]))
+    let [milieu, suivant]: [Coin, number] = [[0, hauteur(nez), nez], 0]
+    rive.slice(1).forEach((b, i) => {
+      tendre(rive[i]!, b, milieu)
+      for (; suivant < arete.length && arete[suivant]![2] >= b[2] - 1e-6; suivant++) {
+        tendre(milieu, b, arete[suivant]!)
+        milieu = arete[suivant]!
+      }
+    })
+    this.poser('metal', lisser(faces, 30))
+
+    /** Un bout de mécanique sous le plancher, d'un point à l'autre de la longueur, qui en suit la pente. */
+    const coller = (matiere: Matiere, x: number, large: number, epais: number, de: number, a: number, seule = false) => {
+      const [u, v] = [x - large / 2, x + large / 2]
+      const coin = (cx: number, z: number, bas: number): Coin => [cx, hauteur(z) - bas * epais, z]
+      const huit = [de, a].flatMap((z) => [coin(u, z, 0), coin(v, z, 0), coin(v, z, 1), coin(u, z, 1)])
+      const milieu: Coin = [x, (hauteur(de) + hauteur(a)) / 2 - epais / 2, (de + a) / 2]
+      // Pas de dessus : il est contre le plancher.
+      const carres = [[0, 1, 2, 3], [4, 5, 6, 7], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
+      const cotes = carres.flatMap(([i, j, k, l]): [Coin, Coin, Coin][] =>
+        ([[huit[i!]!, huit[j!]!, huit[k!]!], [huit[i!]!, huit[k!]!, huit[l!]!]] as [Coin, Coin, Coin][]).map((trois) => orienter(trois, milieu, -1)),
+      )
+      // Au milieu de la voiture, seule la moitié gauche : l'autre est son miroir.
+      this.poser(matiere, lisser(cotes, 20), { seule })
+    }
+    const [devant, derriere] = passages as [(typeof passages)[number], (typeof passages)[number]]
+    const [avant, arriere] = [devant.z - devant.demi, derriere.z + derriere.demi]
+    // Le carter sous le moteur, le tunnel du milieu, le réservoir, et les deux essieux jusqu'aux roues.
+    coller('encre', 0, 0.84, 0.03, devant.z + 0.1, Math.min(nez - 0.14, devant.z + devant.demi + 0.3))
+    coller('encre', 0, 0.22, 0.035, arriere + 0.05, avant - 0.02)
+    coller('encre', -0.36, 0.34, 0.045, arriere + 0.04, arriere + 0.44, true)
+    for (const { z, large } of passages) coller('encre', 0, 2 * (large + 0.08), 0.04, z - 0.04, z + 0.04)
+    // L'échappement : un tuyau qui file du moteur vers l'arrière, et son silencieux en travers.
+    const long = Math.max(0.16, Math.min(0.24, derriere.z - derriere.demi - queue - 0.06))
+    const silencieux = Math.max((derriere.z - derriere.demi + queue) / 2, queue + long / 2 + 0.04)
+    coller('grisAuto', 0.24, 0.07, 0.055, silencieux, devant.z - 0.1, true)
+    coller('grisAuto', 0.31, 0.44, 0.075, silencieux - long / 2, silencieux + long / 2, true)
   }
 
   /** Une pièce qui épouse la tôle, découpée selon ce dessin. */
@@ -149,7 +224,7 @@ export class Atelier {
   }
 
   /** Le creux où tourne la roue : ses parois sombres, depuis le trou percé dans l'aile. */
-  passage(tole: Tole, z: number, y: number, rayon: number, fond = 0.3): void {
+  passage(tole: Tole, z: number, y: number, rayon: number, fond = FOND): void {
     const faces: [Coin, Coin, Coin][] = []
     const points = rond(z, y, rayon, rayon, 28).map((la): [Coin, Coin] | null => {
       const dehors = toucher(tole, 'cote', la)
@@ -177,8 +252,8 @@ export class Atelier {
     }
     const creux = x - 0.05
     const r = rayon * jante
-    // Le pneu : sa bande de roulement, son épaule, son flanc, puis le fond de la jante.
-    this.poser('encre', lisser([...bande(rayon, x - large, rayon, x - 0.03), ...bande(rayon, x - 0.03, rayon - 0.025, x), ...bande(rayon - 0.025, x, r, x), ...bande(r, x, r, creux), ...disque(r, creux)], 35), { ombre: true })
+    // Le pneu : sa bande de roulement, son épaule, son flanc, le creux de la jante, et son dos, qu'on voit par-dessous.
+    this.poser('encre', lisser([...disque(rayon, x - large), ...bande(rayon, x - large, rayon, x - 0.03), ...bande(rayon, x - 0.03, rayon - 0.025, x), ...bande(rayon - 0.025, x, r, x), ...bande(r, x, r, creux)], 35), { ombre: true })
     this.poser(matiere, lisser([...bande(r, x + 0.004, r * 0.9, x + 0.004), ...bande(r * 0.9, x + 0.004, r * 0.88, creux)], 35))
     const rayons: [Coin, Coin, Coin][] = [...disque(r * 0.24, x - 0.002, 0.012)]
     for (let i = 0; i < branches; i++) {

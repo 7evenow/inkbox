@@ -20,7 +20,9 @@ describe('les gestes des tentacules', () => {
   const charge = (nom: string) => (CHARGES as readonly string[]).includes(nom)
   // Sa garde haute se tient, elle aussi.
   const EN_GARDE = ['Garde haute tentacules', 'Bloque tentacules']
-  it.each(Object.keys(GESTES).filter((nom) => !charge(nom) && !EN_GARDE.includes(nom)))('%s : finit comme la garde, sans saut', (nom) => {
+  // Ceux de la mue se tiennent là où la scène les mène : ce qui les suit repart de là.
+  const DE_SCENE = ['Mue vacille', 'Mue plie', 'Mue couve']
+  it.each(Object.keys(GESTES).filter((nom) => !charge(nom) && !EN_GARDE.includes(nom) && !DE_SCENE.includes(nom)))('%s : finit comme la garde, sans saut', (nom) => {
     for (const cote of ['G', 'D'] as const) expect(lire(nom, cote, 1)).toEqual(repos())
   })
 
@@ -30,6 +32,13 @@ describe('les gestes des tentacules', () => {
       if (nom !== 'Charge battage') expect(lire(nom, cote, 0)).toEqual(repos())
       const [presque, fin] = [lire(nom, cote, 0.5), lire(nom, cote, 1)]
       for (const reglage of Object.keys(fin) as (keyof typeof fin)[]) expect(presque[reglage]).toBeCloseTo(fin[reglage], 5)
+    }
+  })
+
+  it('dans la mue, ils fondent d’où la chute les a laissés', () => {
+    for (const cote of ['G', 'D'] as const) {
+      expect(lire('Mue couve', cote, 0)).toEqual(lire('Mue plie', cote, 1))
+      expect(lire('Mue couve', cote, 1).pousse).toBe(0)
     }
   })
 

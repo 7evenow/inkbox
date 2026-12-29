@@ -16,6 +16,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
+| `claude/project-thread-m0kfxy` | La phase 3 du boss au complet (encre en rond, voitures, doubles, pluie d'encre, final en cinématique à touches). Contient la mue (9uqecz) | Théo, 29 décembre, sur le final filmé d'une seule prise façon Spider-Man : « c'est vraiment mieux ». Ses trois défauts sont repris (le boss ne revient plus en glissant, elle ne se déplace en l'air que par ses explosions, elle est vraiment projetée puis reçoit la voiture) : essai envoyé, avis attendu. La suite : la fiche `inkbox-boss` |
 | `claude/project-thread-i5aa6p` (PR 21) | Zone d'essai de physique avec Rapier | Pas validée, son avis attendu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 

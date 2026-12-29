@@ -5,6 +5,7 @@ Chaque coup part « chargée » à droite (CHARGEE) et finit chargée à gauche,
 from attentes import attentes
 from bagarre import Atelier
 from coups_de_grace import coups_de_grace
+from coups_du_final import du_final
 from coups_elances import elances
 from coups_en_l_air import en_l_air
 from coups_pieds import coups_de_pied
@@ -21,6 +22,6 @@ from voitures import voitures
 def clips(corps, seulement=None):
     """`seulement` : pour un essai rapide, le nom de ceux qu'on veut."""
     atelier = Atelier(corps, seulement)
-    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux, voitures, attentes, tirs):
+    for ranger in (poings, coups_de_pied, situations, en_l_air, elances, entre_deux, garde_et_contres, esquives, coups_de_grace, speciaux, voitures, attentes, tirs, du_final):
         ranger(atelier)
     return atelier.faits

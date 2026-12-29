@@ -5,6 +5,8 @@ import { hasard } from '../../commun/maths'
 import { boite } from '../../ville/formes'
 import type { Element, Matiere } from '../../ville/elements'
 import { CAGE, CAMIONNETTE, GAREES, type Garee } from '../../ville/grand-quartier/toit-du-parking'
+import { MODELES } from '../../simulation/rue/modeles'
+import type { VoitureLancee } from '../../simulation/boss/voiture-lancee'
 import { batir, peindre } from '../../voitures/garage'
 import { ARENE, CASSE } from './partition'
 
@@ -64,6 +66,12 @@ interface Morceau {
   libre: boolean
 }
 
+/** Une moitié d'une voiture tranchée : où elle en est. */
+export interface Moitie {
+  readonly ou: { readonly x: number; readonly y: number; readonly z: number }
+  readonly pose: { readonly cap: number; readonly tangage: number; readonly roulis: number }
+}
+
 export class DecorDuDuel {
   private readonly morceaux: Morceau[] = []
   /** Où chacun repose tant que rien n'est cassé. */
@@ -75,6 +83,13 @@ export class DecorDuDuel {
   private porte!: Morceau
   private readonly parpaings: Morceau[] = []
   private camionnette!: THREE.Mesh[]
+  /** Les voitures garées, dans l'ordre de `GAREES`, et celles qu'un boss a déplacées. */
+  private readonly garees: THREE.Mesh[][] = []
+  private readonly deplacees = new Set<number>()
+  /** Le plancher de chacune : garée, on ne voit pas dessous ; en l'air, si. */
+  private readonly fonds: THREE.Mesh[][] = []
+  /** Les deux moitiés de celles qu'une lame a tranchées, faites à la première fois. */
+  private readonly tranchees = new Map<number, THREE.Mesh[][]>()
   private tole!: THREE.BufferGeometry
   /** La tôle telle qu'elle sort de l'usine. */
   private neuve!: Float32Array
@@ -110,7 +125,13 @@ export class DecorDuDuel {
     for (const [i, voiture] of GAREES.entries()) {
       yield
       const forme = this.auRepere(peindre(batir(voiture.modele).entiere, voiture.peinture, 25500 + i * 400))
-      for (const image of this.porter(forme)) this.garer(image, voiture)
+      const images = this.porter(forme)
+      for (const image of images) this.garer(image, voiture)
+      this.garees.push(images)
+      const { long, large } = MODELES[voiture.modele]
+      const fond = this.porter(construireDecor([boite([0, 0.24, 0], [large - 0.2, 0.12, long - 0.7], 'encre')], this.numero++))
+      for (const image of fond) image.visible = false
+      this.fonds.push(fond)
     }
     yield
     const avant = this.morceaux.length
@@ -230,6 +251,79 @@ export class DecorDuDuel {
       }
       this.placer(morceau)
     }
+  }
+
+  /** Un boss les arrache : `jetees` n'y sont plus, sauf celles qui volent, à l'image là où elle en est. */
+  suivre(jetees: ReadonlySet<number>, enLAir: readonly (VoitureLancee & { moities?: readonly [Moitie, Moitie] })[]): void {
+    for (const moities of this.tranchees.values()) for (const images of moities) for (const image of images) image.visible = false
+    for (const rang of this.deplacees) {
+      if (jetees.has(rang)) continue
+      this.deplacees.delete(rang)
+      for (const image of this.fonds[rang] ?? []) image.visible = false
+      for (const image of this.garees[rang] ?? []) {
+        image.visible = true
+        image.rotation.order = 'XYZ'
+        image.rotation.set(0, 0, 0)
+        this.garer(image, GAREES[rang]!)
+      }
+    }
+    for (const rang of jetees) {
+      const images = this.garees[rang]
+      if (!images) continue
+      this.deplacees.add(rang)
+      const voiture = enLAir.find((une) => une.rang === rang)
+      if (voiture?.moities) this.trancher(rang, voiture.moities)
+      for (const image of images) {
+        image.visible = voiture !== undefined && !voiture.moities
+        if (!voiture) continue
+        const { ou, tour, etat, pose } = voiture
+        image.rotation.order = pose ? 'YXZ' : 'XYZ'
+        if (pose) {
+          image.rotation.set(pose.tangage, pose.cap, pose.roulis)
+          // Elle tourne autour de son milieu, pas de ses roues.
+          image.position.set(0, -0.7, 0).applyEuler(image.rotation)
+          image.position.x += ou.x
+          image.position.y += ou.y
+          image.position.z += ou.z
+          continue
+        }
+        image.position.set(ou.x, ou.y, ou.z)
+        // Soulevée, elle penche ; lancée, elle tournoie.
+        image.rotation.set(etat === 'levee' ? 0.12 * Math.sin(tour * 6) : tour * 0.6, (GAREES[rang]!.cap * Math.PI) / 180 + tour, etat === 'levee' ? 0.3 * tour : tour * 0.35)
+      }
+      for (const fond of this.fonds[rang] ?? []) {
+        fond.visible = voiture !== undefined && !voiture.moities
+        fond.position.copy(images[0]!.position)
+        fond.rotation.copy(images[0]!.rotation)
+      }
+    }
+  }
+
+  /** Ses deux moitiés, chacune à sa place, à la place de la voiture entière. */
+  private trancher(rang: number, moities: readonly [Moitie, Moitie]): void {
+    let images = this.tranchees.get(rang)
+    if (!images) {
+      const garee = GAREES[rang]!
+      const { long, large } = MODELES[garee.modele]
+      const entiere = this.garees[rang]![0]!.geometry
+      images = ([-1, 1] as const).map((cote) => {
+        const forme = this.porter(moitieDe(entiere, cote))
+        // La tranche, à l'encre : on ne voit pas l'intérieur.
+        const tranche = this.porter(construireDecor([boite([cote * 0.03, 0.68, 0], [0.04, 0.7, long - 1], 'encre'), boite([cote * (large / 4), 0.24, 0], [large / 2 - 0.15, 0.12, long - 0.7], 'encre')], this.numero++))
+        return [...forme, ...tranche]
+      })
+      this.tranchees.set(rang, images)
+    }
+    moities.forEach(({ ou, pose }, i) => {
+      for (const image of images![i]!) {
+        image.visible = true
+        image.rotation.set(pose.tangage, pose.cap, pose.roulis, 'YXZ')
+        image.position.set(0, -0.7, 0).applyEuler(image.rotation)
+        image.position.x += ou.x
+        image.position.y += ou.y
+        image.position.z += ou.z
+      }
+    })
   }
 
   /** La place d'un point de la camionnette, pour y allumer ses feux. */
@@ -370,4 +464,35 @@ export class DecorDuDuel {
     image.position.set(ARENE.x + a, ARENE.y, ARENE.z + b)
     image.rotation.y = (cap * Math.PI) / 180
   }
+}
+
+/** La moitié d'une forme, d'un côté de son plan du milieu : ses triangles coupés là, avec tout ce qu'ils portent. */
+function moitieDe(forme: THREE.BufferGeometry, cote: -1 | 1): THREE.BufferGeometry {
+  const plate = forme.index ? forme.toNonIndexed() : forme
+  const place = plate.getAttribute('position')
+  const noms = Object.keys(plate.attributes)
+  const sorties = noms.map(() => [] as number[])
+  const lu = (nom: string, sommet: number): number[] => {
+    const attribut = plate.getAttribute(nom)
+    return Array.from({ length: attribut.itemSize }, (_, k) => attribut.getComponent(sommet, k))
+  }
+  const ecrire = (p: number, q: number, u: number): void => {
+    noms.forEach((nom, n) => {
+      const [a, b] = [lu(nom, p), lu(nom, q)]
+      sorties[n]!.push(...a.map((v, k) => v + (b[k]! - v) * u))
+    })
+  }
+  for (let i = 0; i < place.count; i += 3) {
+    const d = [0, 1, 2].map((k) => cote * place.getX(i + k))
+    const contour: [number, number, number][] = []
+    for (let k = 0; k < 3; k++) {
+      const [p, q] = [k, (k + 1) % 3]
+      if (d[p]! >= 0) contour.push([i + p, i + p, 0])
+      if (d[p]! >= 0 !== d[q]! >= 0) contour.push([i + p, i + q, d[p]! / (d[p]! - d[q]!)])
+    }
+    for (let k = 1; k + 1 < contour.length; k++) for (const sommet of [contour[0]!, contour[k]!, contour[k + 1]!]) ecrire(...sommet)
+  }
+  const moitie = new THREE.BufferGeometry()
+  noms.forEach((nom, n) => moitie.setAttribute(nom, new THREE.Float32BufferAttribute(sorties[n]!, plate.getAttribute(nom).itemSize)))
+  return moitie
 }

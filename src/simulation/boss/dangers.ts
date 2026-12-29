@@ -37,6 +37,8 @@ export interface Danger {
   readonly fige: number
   /** La vitesse à laquelle elle avance, en m/s. */
   readonly vite: number
+  /** D'où elle part, quand ce n'est pas du boss : d'un de ses doubles. */
+  readonly de?: { x: number; z: number }
   /** Elle vise à cet angle à côté du perso, en radians. */
   readonly ecart: number
   /** Un cercle qui naît sous le perso, et non autour du boss. */
@@ -53,7 +55,7 @@ export interface Danger {
   passee: boolean
 }
 
-export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens' | 'devance' | 'surgit'> & { ecart?: number }
+export type NouveauDanger = Pick<Danger, 'genre' | 'large' | 'haut' | 'degats' | 'force' | 'annonce' | 'fige' | 'vite' | 'sous' | 'sens' | 'devance' | 'surgit' | 'de'> & { ecart?: number }
 
 /** Jusqu'où elle est arrivée, en mètres. Négatif : elle n'est pas encore partie. */
 export const front = ({ age, annonce, vite }: Danger): number => (age - annonce) * vite

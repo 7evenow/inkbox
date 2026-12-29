@@ -64,6 +64,11 @@ export type Evenement =
   | { nom: 'boss touché'; x: number; y: number; z: number; combien: number; ouvert: boolean }
   | { nom: 'boss phase'; phase: number; derniere: boolean; x: number; y: number; z: number }
   | { nom: 'boss parti' }
+  | { nom: 'boss voiture'; quoi: 'soulevée' | 'renvoyée' | 'écrasée' | 'encaissée'; x: number; y: number; z: number }
+  | { nom: 'boss encre'; quoi: 'agrippe' | 'frappe' | 'arraché'; x: number; y: number; z: number }
+  | { nom: 'boss foudre'; x: number; y: number; z: number }
+  | { nom: 'boss clone'; quoi: 'paraît' | 'crevé'; x: number; y: number; z: number }
+  | { nom: 'boss final'; quoi: 'commence' | 'réussi' | 'raté' }
   /** On arrache le sac d'un passant ; un chat perdu miaule ; il vient d'attraper l'un ou l'autre. */
   | { nom: 'vol' | 'miaou' | 'attrapé'; x: number; z: number }
 
@@ -103,6 +108,11 @@ const DE_LA_BASE: Readonly<Record<Evenement['nom'], true>> = {
   'boss ouvert': true,
   'boss phase': true,
   'boss parti': true,
+  'boss voiture': true,
+  'boss encre': true,
+  'boss foudre': true,
+  'boss clone': true,
+  'boss final': true,
 }
 
 /** Vrai si la base le connaît. Les autres sont à un perso : elle les laisse passer. */

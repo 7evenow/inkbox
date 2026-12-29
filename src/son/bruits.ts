@@ -128,6 +128,19 @@ export class Bruits {
         atelier.note({ de: 880, vers: 880, duree: 0.28, force: 0.16, onde: 'triangle' })
         atelier.note({ de: 1320, vers: 1320, duree: 0.34, force: 0.14, onde: 'triangle', retard: 0.09 })
         break
+      case 'boss foudre':
+        // Le claquement, puis le roulement.
+        atelier.souffle({ de: 5200, vers: 900, duree: 0.12, force: 0.8, finesse: 0.5 })
+        atelier.note({ de: 90, vers: 28, duree: 1.4, force: 0.45, retard: 0.08 })
+        atelier.souffle({ de: 700, vers: 90, duree: 1.6, force: 0.55, finesse: 0.4 })
+        break
+      case 'boss clone':
+        atelier.souffle({ de: 240, vers: 1500, duree: 0.3, force: 0.35, finesse: 0.7 })
+        break
+      case 'boss final':
+        atelier.note({ de: 60, vers: 240, duree: 1.2, force: 0.45, onde: 'triangle' })
+        atelier.souffle({ de: 200, vers: 3200, duree: 1.2, force: 0.4, finesse: 0.8 })
+        break
       case 'boss phase':
         atelier.note({ de: 180, vers: 30, duree: 0.9, force: 0.55 })
         atelier.souffle({ de: 3200, vers: 160, duree: 0.8, force: 0.8, finesse: 0.6 })

@@ -20,6 +20,25 @@ Lire `src/cinematique/LISEZMOI.md`, puis le code de celle qui ressemble à la de
 
 Les deux respectent `cinematique/scene.ts`. Pendant la scène, le jeu attend (`Partie.jouerLaScene`).
 
+## La ligne directrice des scènes d'action (Théo, 29 décembre)
+
+Validée sur le final de la phase 3, et à garder **pour toutes les cinématiques**. La référence qu'il a donnée : les scènes à touches de Marvel's Spider-Man Remastered (https://www.youtube.com/watch?v=DsZ4G7BP6JQ).
+
+**Ce qu'il veut voir**
+
+- **Une seule prise** qui suit le perso, très fluide. Jamais de champ contre champ (refusé deux fois).
+- **Une caméra inspirée** : derrière l'épaule pour montrer la menace, au ras du sol, sous ce qui passe, derrière ce qui est lancé, de flanc pour un freinage. L'horizon penche, le champ s'ouvre avec la vitesse (44 à 80 degrés) et se resserre à la fin (38).
+- **Tout se déplace pour de vrai** : on voit d'où part chaque objet (un tentacule arrache la voiture de sa place), l'adversaire peut esquiver, et il reste là où il a esquivé (pas de glissade pour reprendre sa place).
+- **Chaque mouvement a sa cause et son geste** : elle ne bouge en l'air que par ses explosions, et ça doit se voir ; un lancer doit se voir comme un lancer.
+- **Des touches à appuyer, pas un décor de jeu** : petite touche comme dans le reste du jeu, jamais de grand texte. La scène ralentit et attend, la caméra continue de tourner autour, puis revient d'un coup.
+- **Du rythme** : un court ralenti sur les gros coups, des secousses, un arrêt sur l'impact.
+
+**Comment c'est construit** (`src/cinematique/final/`)
+
+- `camera.ts` : une liste de clés `{ t, oeil, vise, aussi?, champ, roulis? }`. `oeil` et `vise` sont `[ancre, est, haut, sud]`, l'ancre étant un perso ou un objet : la caméra le suit toute seule. Entre deux clés, une courbe lissée dans le temps, sans coupe. `aussi` tire la visée vers un second sujet pour garder les deux à l'image. La scène la branche par `Supplement.filmer`, qui passe devant les `PLANS`. Les clés sont écrites dans le fichier : pour une autre scène, reprendre la classe en lui passant ses clés.
+- `partition.ts` : dans `CHEMINS`, `courbe: 'lisse'`, `bosse`, `tangage` et `roulis` font voler et basculer. `jet()` pose ensemble les explosions d'une propulsion, `file()` les traînées derrière les mains. `RALENTIS`, `SECOUSSES`, `HEURTS` pour le rythme, `PORTES` et `manquee` pour les touches.
+- **Avant de montrer** : photographier la scène tous les quarts de seconde, et vérifier qu'entre deux clés la caméra ne traverse ni voiture ni corps, et que ce qui compte reste dans le cadre.
+
 ## La méthode, dans l'ordre
 
 1. **Comprendre la scène voulue** : qui, où, ce qui se passe, comment elle finit (elle amène souvent un combat). Le dialogue est écrit par Claude et annoncé comme tel, pour que Théo le corrige. L'encre est le pouvoir du premier perso, pas le thème du jeu.

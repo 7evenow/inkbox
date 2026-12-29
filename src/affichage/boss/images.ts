@@ -10,7 +10,8 @@ import type { VueDeMannequin } from '../vue'
  */
 export interface ImagesDeBoss {
   /** `lui` : où il en est à cette image. `dt` : le temps du jeu écoulé. */
-  avancer(combat: CombatDeBoss, lui: VueDeMannequin, oeil: THREE.PerspectiveCamera, dt: number): void
+  /** `elle` : où est chacun des os du perso, pour ce qui le saisit. */
+  avancer(combat: CombatDeBoss, lui: VueDeMannequin, oeil: THREE.PerspectiveCamera, dt: number, elle: (os: string) => THREE.Vector3): void
   fermer(): void
 }
 
