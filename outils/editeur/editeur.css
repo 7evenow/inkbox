@@ -589,7 +589,8 @@ h3 {
 
 /* Les caméras : des repères ronds à leur instant, reliés là où l'image glisse de l'une à l'autre. */
 .ligne.prise .bloc {
-  width: 20px;
+  width: 17px;
+  font-size: 11px;
   text-align: center;
   background: #1f6577;
   border: 1px solid #7fd4e8;

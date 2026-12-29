@@ -120,7 +120,7 @@ export class Timeline {
 
   /**
    * La ligne des caméras : un repère par caméra, à son instant, et un trait là où l'on glisse jusqu'à la suivante. La dernière
-   * d'un plan s'écrit à gauche de la coupe, pour ne pas cacher la première du suivant.
+   * d'un plan se range en dessous, à gauche de la coupe : sinon elle et la première du suivant se cacheraient.
    */
   private cameras(piste: Piste): HTMLElement {
     const { film, choix } = this.c
@@ -128,7 +128,7 @@ export class Timeline {
     const reperes = liste.flatMap((prise, i) => {
       const suivante = liste[i + 1]
       const fin = suivante?.coupe === true && suivante.t - prise.t < 0.05
-      const bloc = creer('div', { class: `bloc prise${prise.coupe ? ' coupe' : ''}${fin ? ' fin' : ''}${choix?.element === prise ? ' choisi' : ''}`, style: `left:${prise.t * this.echelle}px`, title: `Caméra ${i + 1} · ${secondes(prise.t)}${prise.coupe ? ' · coupe' : ''}` }, creer('span', {}, String(i + 1)))
+      const bloc = creer('div', { class: `bloc prise${prise.coupe ? ' coupe' : ''}${fin ? ' fin' : ''}${choix?.element === prise ? ' choisi' : ''}`, style: `left:${prise.t * this.echelle}px;--etage:${fin ? 1 : 0}`, title: `Caméra ${i + 1} · ${secondes(prise.t)}${prise.coupe ? ' · coupe' : ''}` }, creer('span', {}, String(i + 1)))
       bloc.addEventListener('pointerdown', (e) => this.tirer(e, piste, prise))
       if (!suivante || suivante.coupe) return [bloc]
       return [creer('div', { class: 'glisse', style: `left:${prise.t * this.echelle}px;width:${(suivante.t - prise.t) * this.echelle}px` }), bloc]
@@ -140,13 +140,15 @@ export class Timeline {
       this.defiler(e)
     })
     voie.addEventListener('dblclick', (e) => {
-      if (e.target !== voie) return
+      if ((e.target as HTMLElement).closest('.bloc')) return
       this.c.aller(this.instant(e as PointerEvent))
       this.c.poserCamera()
     })
     const plus = creer('button', { type: 'button', class: 'plus', title: 'Poser une caméra à l’instant montré', 'aria-label': 'Ajouter : Caméra' }, '+')
     plus.addEventListener('click', () => this.c.poserCamera())
-    return creer('div', { class: 'ligne prise' }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+    const ligne = creer('div', { class: 'ligne prise' }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
+    ligne.style.setProperty('--etages', liste.some((p, i) => liste[i + 1]?.coupe === true && liste[i + 1]!.t - p.t < 0.05) ? '2' : '1')
+    return ligne
   }
 
   /** Sur la dernière ligne de poses retouchées d'un perso : en ouvrir une autre, ou la refermer tant qu'elle est vide. */
@@ -288,7 +290,8 @@ export class Timeline {
       removeEventListener('pointerup', lacher)
       this.c.carnet.finir()
       // Un clic sans tirer montre le début de ce qu'on choisit, s'il n'est pas à l'image.
-      if (!tire && (this.c.t < de || this.c.t >= a)) this.c.aller(Math.min(de + Math.min(0.5, (a - de) / 2), a))
+      // Une caméra s'est déjà montrée en la choisissant : sa place n'a pas de durée.
+      if (!tire && piste.type !== 'prise' && (this.c.t < de || this.c.t >= a)) this.c.aller(Math.min(de + Math.min(0.5, (a - de) / 2), a))
     }
     addEventListener('pointermove', bouger)
     addEventListener('pointerup', lacher)

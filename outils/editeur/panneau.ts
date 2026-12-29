@@ -261,7 +261,7 @@ export class Panneau {
           { class: 'aide' },
           ...[
             'Cette scène se regarde, et ses poses se retouchent : « + » sur la ligne « Pose retouchée », puis tire une main, un pied, un coude ou un genou.',
-            'Les répliques, les animations et la caméra se lisent, elles ne se changent pas encore.',
+            'Les répliques et les animations se lisent. La caméra se règle : clique un repère de sa ligne, ou « + Caméra ici » (P).',
             '« Vue libre » pour tourner autour, « Gros plan » (G) pour voir de près.',
             'Revenir en arrière rejoue la scène depuis son début : ça peut prendre une seconde.',
           ].map((texte) => creer('li', {}, texte)),

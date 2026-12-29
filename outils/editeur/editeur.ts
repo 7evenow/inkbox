@@ -157,7 +157,7 @@ async function ouvrir(): Promise<void> {
         const liste = neuf.piste.liste(carnet.film) as Prise[]
         const prise = neuf.element as Prise
         const suivante = liste[liste.indexOf(prise) + 1]
-        contexte.aller(suivante?.coupe && suivante.t - prise.t < 0.05 ? prise.t - 0.02 : prise.t)
+        contexte.aller(suivante?.coupe && suivante.t - prise.t < 0.05 ? prise.t - 0.02 : prise.t + 0.002)
       }
       voiler()
       vue.autour()

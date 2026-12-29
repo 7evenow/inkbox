@@ -39,7 +39,8 @@ export class Camera {
     let [premiere, derniere] = [0, this.cles.length - 1]
     for (let k = 1; k < this.cles.length; k++) {
       if (!this.cles[k]!.coupe) continue
-      if (this.cles[k]!.t <= t) premiere = k
+      // La scène avance par petits pas : à un cheveu de la coupe, on y est.
+      if (this.cles[k]!.t <= t + 1e-5) premiere = k
       else {
         derniere = k - 1
         break

@@ -572,6 +572,14 @@ describe('l’éditeur', () => {
     jouer(0.2)
     expect(oeil().distanceTo(avant)).toBeLessThan(0.1)
     expect(ecrit().prises).toBeUndefined()
+    // Un clic sur chaque repère montre son plan à elle, même collée à une coupe.
+    for (const [i, bloc] of [...document.querySelectorAll('.ligne.prise .bloc')].slice(0, 8).entries()) {
+      bloc.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+      jouer(0.1)
+      const coupes = (t: number) => cameras().filter((p) => p.coupe && p.t <= t + 1e-5).length
+      expect(coupes(editeur.scene.instant), `caméra ${i + 1}`).toBe(cameras().slice(1, i + 1).filter((p) => p.coupe).length)
+    }
     // « + Caméra ici » en ajoute une à l'instant montré, et elle s'efface.
     const combien = cameras().length
     editeur.contexte.choisir(null)
