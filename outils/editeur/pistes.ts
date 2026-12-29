@@ -1,4 +1,5 @@
 /** Les lignes de la timeline : ce que chacune contient dans le film, et comment on le déplace, l'étire, l'ajoute ou l'efface. */
+import { nomClair } from '../../src/cinematique/emprunts'
 import type { Cle, Film, Fondu, GesteDuFilm, Lampe, Place, Plan, Qui, RegardDuFilm, Replique, Retouche } from '../../src/cinematique/film/format'
 import { etatDe, placeDeLaCle, rangDuPlan, finDuPlan, placer, suivre } from '../../src/cinematique/film/jouer'
 
@@ -39,7 +40,7 @@ export interface Piste {
 }
 
 export const arrondi = (t: number): number => Math.round(t * 100) / 100
-export const COURT = (texte: string): string => texte.replace(/^Cine |^Son /, '')
+export const COURT = (texte: string): string => nomClair(texte).replace(/^Cine |^Son /, '')
 export const NOMS: Readonly<Record<Qui, string>> = { lui: 'Lui', elle: 'Elle' }
 export const POSTURES = { attend: 'Attend', debout: 'Debout', marche: 'Marche', assis: 'Assis' } as const
 

@@ -2,6 +2,7 @@
 import type { Cle, Film, GesteDuFilm, Lampe, Fondu, Place, Plan, Point, Qui, RegardDuFilm, Replique, Retouche, Sol } from '../../src/cinematique/film/format'
 import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe, CORPS, DEPLACEMENT } from '../../src/cinematique/film/jouer'
 import { creer } from '../../src/interface/elements'
+import { nomClair, preteurDe } from '../../src/cinematique/emprunts'
 import { type Entree, entreesDe, ouvrirSelecteur } from '../catalogue/selecteur'
 import { type Contexte, secondes } from './contexte'
 import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose, corpsIci } from './pose'
@@ -111,16 +112,16 @@ export class Panneau {
   /** Le choix d'une animation : un bouton qui ouvre le catalogue, rangé et avec aperçu. */
   private anim(nom: string, qui: Qui, valeur: string, poser: (v: string, film: Film) => void, { redessine = false, avant = [] as readonly Entree[] } = {}): HTMLElement {
     const { c } = this
-    const entrees = [...avant, ...entreesDe(c.animations(qui), (n) => c.propre(qui, n))]
+    const entrees = [...avant, ...entreesDe(c.animations(qui), (n) => c.propre(qui, n), (n) => c.partage(qui, n))]
     let choisie = valeur
-    const texte = () => entrees.find((e) => e.valeur === choisie)?.nom ?? choisie
+    const texte = () => (preteurDe(choisie) ? nomClair(choisie) : (entrees.find((e) => e.valeur === choisie)?.nom ?? choisie))
     const bouton = creer('button', { type: 'button', class: 'anim', 'data-valeur': valeur }, texte())
     bouton.addEventListener('click', () => {
       c.pause()
       ouvrirSelecteur({
         titre: `${nom} · ${NOMS[qui]}`,
         qui,
-        moule: c.moule(qui),
+        corps: c.corps(qui),
         entrees,
         valeur: choisie,
         choisir: (v) => {

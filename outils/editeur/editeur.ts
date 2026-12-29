@@ -11,6 +11,7 @@ import { RENDEZ } from '../../src/cinematique/balade'
 import { Cinematique } from '../../src/cinematique/cinematique'
 import type { Film, Qui, Retouche } from '../../src/cinematique/film/format'
 import { placer } from '../../src/cinematique/film/jouer'
+import { avecEmprunts, preteurDe } from '../../src/cinematique/emprunts'
 import type { Demande } from '../../src/commandes/commandes'
 import { ENNEMI } from '../../src/ennemis/apparence'
 import { creer, trouver } from '../../src/interface/elements'
@@ -22,6 +23,7 @@ import { PNJ } from '../../src/pnj/apparence'
 import { reglagesDeDepart } from '../../src/reglages'
 import { Bruits } from '../../src/son/bruits'
 import { salleEssai } from '../../src/ville/salle-essai'
+import { commun, quiSenSert } from '../catalogue/partage'
 import { Carnet } from './carnet'
 import { type Choix, type Contexte, secondes } from './contexte'
 import { Panneau } from './panneau'
@@ -73,9 +75,20 @@ async function ouvrir(): Promise<void> {
   const page = creer('div')
   creer('div', {}, page)
   const partie = new Partie({ toile, page }, salleEssai(), reglages, { perso: elle, mannequin: communs, ennemi: bande, pnj: passant, chat }, { legere: false, calme: false })
-  const enBalade: Record<Qui, Moule> = { lui: lui.moule.avecMouvements(gestes), elle: elle.moule.avecMouvements(gestes) }
-  const moules: Record<Qui, readonly string[]> = { lui: [...enBalade.lui.animations.keys()], elle: [...enBalade.elle.animations.keys()] }
+  const enBalade: Record<Qui, Moule> = { lui: lui.moule.avecMouvements(avecEmprunts(gestes, elle.moule, 'elle')), elle: elle.moule.avecMouvements(avecEmprunts(gestes, lui.moule, 'lui')) }
   const base = await mouvementsDeBase()
+  /** À lui ou à elle en propre : ni un mouvement partagé, ni un geste de scène. */
+  const aSoi = (qui: Qui, nom: string): boolean => {
+    const sien = distribution[qui].moule.animations.get(nom)
+    return !!sien && sien !== base.animations.get(nom)
+  }
+  const autre = (qui: Qui): Qui => (qui === 'lui' ? 'elle' : 'lui')
+  // Au choix : les siennes, celles des scènes, et les siennes à l'autre, qu'on peut lui emprunter.
+  const empruntables = (qui: Qui) => [...distribution[autre(qui)].moule.animations.keys()].filter((nom) => aSoi(autre(qui), nom)).map((nom) => `${autre(qui)}:${nom}`)
+  const moules: Record<Qui, readonly string[]> = {
+    lui: [...new Set([...distribution.lui.moule.animations.keys(), ...gestes.animations.keys(), ...empruntables('lui')])],
+    elle: [...new Set([...distribution.elle.moule.animations.keys(), ...gestes.animations.keys(), ...empruntables('elle')])],
+  }
   let surLeToit: Record<Qui, Moule> | null = null
   const balade = (film: Film) => new Cinematique(partie.rendu.ouvrir(), distribution, gestes, new Bruits(partie.son), { film, dans: $('cadre'), animations: (qui) => moules[qui] })
   let cine: Cinematique | null = balade(carnet.film)
@@ -143,16 +156,15 @@ async function ouvrir(): Promise<void> {
     pause: () => lire(false),
     ou: (instant) => (scene instanceof SceneDuToit ? scene.ou(instant) : placer(montre(), instant, scene.allure)),
     // Les scènes du toit ont leurs mouvements à elles, en plus de ceux du perso.
-    animations: (qui) => (fiche.partition && toit ? [...new Set([...distribution[qui].moule.animations.keys(), ...toit.gestes.animations.keys()])] : moules[qui]),
-    moule(qui) {
-      if (!fiche.partition || !toit) return enBalade[qui]
-      surLeToit ??= { lui: distribution.lui.moule.avecMouvements(toit.gestes), elle: distribution.elle.moule.avecMouvements(toit.gestes) }
-      return surLeToit[qui]
+    animations: (qui) => (fiche.partition && toit ? [...new Set([...distribution[qui].moule.animations.keys(), ...toit.gestes.animations.keys(), ...empruntables(qui)])] : moules[qui]),
+    corps(qui) {
+      let moules = enBalade
+      if (fiche.partition && toit) moules = surLeToit ??= { lui: distribution.lui.moule.avecMouvements(avecEmprunts(toit.gestes, distribution.elle.moule, 'elle')), elle: distribution.elle.moule.avecMouvements(avecEmprunts(toit.gestes, distribution.lui.moule, 'lui')) }
+      return distribution[qui].figurant(moules[qui]).corps as Perso
     },
-    propre(qui, nom) {
-      const sien = distribution[qui].moule.animations.get(nom)
-      return sien && sien !== base.animations.get(nom) ? qui : null
-    },
+    propre: (qui, nom) => preteurDe(nom) ?? (aSoi(qui, nom) ? qui : null),
+    // Celui d'un perso n'est qu'à lui ; les autres, selon le fichier d'où ils viennent.
+    partage: (qui, nom) => (preteurDe(nom) || aSoi(qui, nom) ? undefined : commun(quiSenSert(nom, base.animations.has(nom) ? 'base' : communs.animations.has(nom) ? 'mannequin' : 'scene'))),
     vueLibre: () => vue.cadrage(),
     dire(texte) {
       $('mot').textContent = texte

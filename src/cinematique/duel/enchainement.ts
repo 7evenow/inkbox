@@ -4,6 +4,7 @@
  * on entre dans chaque coup après sa garde, on le quitte avant qu'il y retourne, et le corps garde son élan de l'un à
  * l'autre (`Jeu.enchaine`). Le moment où chaque coup touche, lui, ne bouge pas.
  */
+import { sansPreteur } from '../emprunts'
 import type { Raccord } from '../film/format'
 import type { Jeu } from './partition'
 
@@ -105,7 +106,7 @@ export function raccorder(jeux: readonly Jeu[], raccords: readonly Raccord[]): J
     let rang = tout.findIndex((j) => j.t > t)
     if (rang < 0) rang = tout.length
     const coupe = tout[rang - 1]
-    const boucle = !tenue && /^(Garde|Repos|Marche|Sprint|Son attente|Duel pret|Duel affale)/.test(anim)
+    const boucle = !tenue && /^(Garde|Repos|Marche|Sprint|Son attente|Duel pret|Duel affale)/.test(sansPreteur(anim))
     tout.splice(rang, 0, { t, anim, de, duree, fondu, enchaine: true, ...(tenue ? { a: de } : {}), ...(boucle ? { boucle } : {}), ...(coupe?.pieds ? { pieds: true } : {}) })
   }
   return tout

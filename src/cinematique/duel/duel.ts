@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Loge } from '../../affichage/loge'
 import type { Mouvements } from '../../affichage/moule'
+import { avecEmprunts, sansPreteur } from '../emprunts'
 import { type Eclair, sansEclair } from '../../affichage/rendu'
 import type { EffetsDeScene, OutilsDeScene, Signe } from '../../affichage/scene-effets'
 import { angleCourt, borner } from '../../commun/maths'
@@ -118,10 +119,10 @@ export class Duel implements Scene {
   private *construire(): Generator<void> {
     const { loge, distribution, gestes } = this
     const animations = (qui: Qui): string[] => [...new Set([this.P, ...(this.P.PORTES ?? []).map(({ echec }) => echec)].flatMap(({ JEUX }) => JEUX[qui].map(({ anim }) => anim))), 'Repos', 'Cine hausse']
-    const lui = new Acteur(loge, distribution.lui, ajoutes(distribution.lui, gestes), animations('lui'), true)
+    const lui = new Acteur(loge, distribution.lui, avecEmprunts(ajoutes(distribution.lui, gestes), distribution.elle.moule, 'elle'), animations('lui'), true)
     lui.visible = false
     yield
-    const elle = new Acteur(loge, distribution.elle, ajoutes(distribution.elle, gestes), animations('elle'))
+    const elle = new Acteur(loge, distribution.elle, avecEmprunts(ajoutes(distribution.elle, gestes), distribution.lui.moule, 'lui'), animations('elle'))
     elle.visible = false
     this.acteurs = { lui, elle }
     for (const qui of QUI) {
@@ -293,7 +294,7 @@ export class Duel implements Scene {
     const { duree, vitesse } = acteur.allure(jeu.anim)
     let place = placeDe(jeu, t - jeu.t, duree)
     // La marche avance avec le chemin parcouru, pas avec le temps.
-    if (jeu.anim === 'Marche') place = (((acteur.position.x / (vitesse * duree || 1.4)) % 1) + 1) % 1
+    if (sansPreteur(jeu.anim) === 'Marche') place = (((acteur.position.x / (vitesse * duree || 1.4)) % 1) + 1) % 1
     // Dans un enchaînement, le nouveau geste prend le corps avec son élan : voir `enchainement.ts`.
     const suivant = jeu.enchaine === true && avant > 0 && avant < jeu.t
     const lissage = this.lissages.find((l) => l.qui === qui && l.t === jeu.t)?.fondu ?? jeu.fondu ?? LISSAGE
@@ -304,7 +305,7 @@ export class Duel implements Scene {
     autre.figurant.corps.os('tete').getWorldPosition(REGARD)
     const geste = this.P.GESTES.find((g) => g.qui === qui && t >= g.a && t < g.a + g.duree)
     const part = geste ? Math.min(1, (t - geste.a) / 0.3, (geste.a + geste.duree - t) / 0.45) : 0
-    if (jeu.anim === 'Marche' && Math.floor(place * 2) !== this.foulees) {
+    if (sansPreteur(jeu.anim) === 'Marche' && Math.floor(place * 2) !== this.foulees) {
       this.foulees = Math.floor(place * 2)
       this.bruits.poserUnPied(vitesse)
     }

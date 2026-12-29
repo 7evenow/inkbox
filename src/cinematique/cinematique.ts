@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Bruits } from '../son/bruits'
 import type { Loge } from '../affichage/loge'
 import type { Mouvements } from '../affichage/moule'
+import { avecEmprunts } from './emprunts'
 import { Acteur, type Geste, type Regard, type Role } from './acteur'
 import { BALADE } from './balade'
 import { type Film, QUI, type Qui } from './film/format'
@@ -77,7 +78,8 @@ export class Cinematique implements Scene {
     const acteur = (qui: Qui) => {
       const demandees = film.acteurs[qui].places.flatMap(({ anim }) => (anim ? [anim] : []))
       const noms = new Set([...ANIMATIONS, film.acteurs[qui].marche, ...demandees, ...(animations?.(qui) ?? [])])
-      const acteur = new Acteur(loge, distribution[qui], gestes, [...noms], qui === 'lui')
+      const autre = qui === 'lui' ? 'elle' : 'lui'
+      const acteur = new Acteur(loge, distribution[qui], avecEmprunts(gestes, distribution[autre].moule, autre), [...noms], qui === 'lui')
       acteur.suit = true
       return acteur
     }

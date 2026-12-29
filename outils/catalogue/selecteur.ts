@@ -3,7 +3,8 @@
  * les deux éditeurs ouvrent le même.
  */
 import './selecteur.css'
-import type { Moule } from '../../src/affichage/moule'
+import type { Perso } from '../../src/affichage/perso'
+import { sansPreteur } from '../../src/cinematique/emprunts'
 import { creer } from '../../src/interface/elements'
 import { creerApercu } from './apercu'
 import { type Proprietaire, PROPRIETAIRES, rangDe, ranger } from './classement'
@@ -17,17 +18,23 @@ export interface Entree {
   readonly anim?: string
   /** Une pose : l'instant de l'animation qu'on tient, en part de sa durée. */
   readonly tenue?: number
+  /** Il sert à plusieurs : qui, écrit. Voir `partage.ts`. */
+  readonly commun?: string
 }
 
 /** Les animations de ces noms, rangées. `propre` : à qui est chaque mouvement, voir `ranger`. */
-export const entreesDe = (noms: readonly string[], propre: (nom: string) => 'lui' | 'elle' | null): Entree[] =>
-  noms.map((nom) => ({ valeur: nom, nom, anim: nom, ...ranger(nom, propre(nom)) }))
+export const entreesDe = (noms: readonly string[], propre: (nom: string) => 'lui' | 'elle' | null, partage?: (nom: string) => string | undefined): Entree[] =>
+  noms.map((nom) => {
+    const commun = partage?.(nom)
+    return { valeur: nom, nom: sansPreteur(nom), anim: nom, ...ranger(sansPreteur(nom), propre(nom)), ...(commun ? { commun } : {}) }
+  })
 
 export interface Demande {
   readonly titre: string
-  /** Le perso qui jouera le geste : son onglet s'ouvre en premier, et l'aperçu prend son modèle. */
+  /** Le perso qui jouera le geste : son onglet s'ouvre en premier. */
   readonly qui: 'lui' | 'elle'
-  readonly moule: Moule
+  /** Son corps, habillé, avec tous les mouvements proposés : c'est lui qu'on voit jouer. */
+  readonly corps: Perso
   readonly entrees: readonly Entree[]
   readonly valeur: string
   choisir(valeur: string): void
@@ -35,7 +42,8 @@ export interface Demande {
 
 const sansAccents = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
-export function ouvrirSelecteur({ titre, qui, moule, entrees, valeur, choisir }: Demande): void {
+export function ouvrirSelecteur({ titre, qui, corps, entrees, valeur, choisir }: Demande): void {
+  const { moule } = corps
   document.querySelector('#selecteur')?.remove()
   const actuelle = entrees.find((e) => e.valeur === valeur)
   let perso: Proprietaire = actuelle?.perso ?? qui
@@ -63,7 +71,7 @@ export function ouvrirSelecteur({ titre, qui, moule, entrees, valeur, choisir }:
     ),
   )
   document.body.append(boite)
-  const apercu = creerApercu(toile, moule)
+  const apercu = creerApercu(toile, corps)
 
   const fermer = () => {
     apercu?.fermer()
@@ -76,7 +84,8 @@ export function ouvrirSelecteur({ titre, qui, moule, entrees, valeur, choisir }:
   const voir = (e: Entree) => {
     vue = e
     const duree = e.anim ? moule.animations.get(e.anim)?.duration : undefined
-    nom.textContent = duree && e.tenue === undefined ? `${e.nom} · ${duree.toFixed(2).replace('.', ',')} s` : e.nom
+    const titreVu = duree && e.tenue === undefined ? `${e.nom} · ${duree.toFixed(2).replace('.', ',')} s` : e.nom
+    nom.textContent = e.commun ? `${titreVu} · commun à ${e.commun}` : titreVu
     prendre.disabled = false
     if (e.anim) apercu?.montrer(e.anim, e.tenue)
     else apercu?.montrer('')
@@ -110,7 +119,7 @@ export function ouvrirSelecteur({ titre, qui, moule, entrees, valeur, choisir }:
     const montrees = (mots ? entrees.filter((e) => sansAccents(e.nom).includes(mots)) : ici.filter((e) => e.categorie === categorie)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
     grille.replaceChildren(
       ...montrees.map((e) => {
-        const b = creer('button', { type: 'button', 'data-valeur': e.valeur }, e.nom, ...(mots ? [creer('small', {}, `${PROPRIETAIRES[e.perso]} · ${e.categorie}`)] : []))
+        const b = creer('button', { type: 'button', 'data-valeur': e.valeur }, e.nom, ...(mots ? [creer('small', {}, `${PROPRIETAIRES[e.perso]} · ${e.categorie}`)] : []), ...(e.commun ? [creer('small', { class: 'commun' }, `Commun : ${e.commun}`)] : []))
         b.classList.toggle('actuelle', e.valeur === valeur)
         b.classList.toggle('vue', e.valeur === vue?.valeur)
         b.addEventListener('click', () => voir(e))
