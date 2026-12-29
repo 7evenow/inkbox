@@ -9,6 +9,9 @@ import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, fi
 /** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
 const AIMANT = 7
 
+/** La largeur d'un repère de caméra à l'écran, en pixels (`editeur.css`). */
+const REPERE = 17
+
 export class Timeline {
   /** Pixels par seconde. */
   private echelle = 26
@@ -120,16 +123,23 @@ export class Timeline {
 
   /**
    * La ligne des caméras : un repère par caméra, à son instant, et un trait là où l'on glisse jusqu'à la suivante. La dernière
-   * d'un plan se range en dessous, à gauche de la coupe : sinon elle et la première du suivant se cacheraient.
+   * d'un plan s'écrit à gauche de la coupe.
    */
   private cameras(piste: Piste): HTMLElement {
     const { film, choix } = this.c
     const liste = piste.liste(film) as Prise[]
+    // Chaque repère prend le premier rang où il ne touche personne : aucun n'en cache un autre, à tous les zooms.
+    const rangs: number[] = []
     const reperes = liste.flatMap((prise, i) => {
       const suivante = liste[i + 1]
       const fin = suivante?.coupe === true && suivante.t - prise.t < 0.05
-      const bloc = creer('div', { class: `bloc prise${prise.coupe ? ' coupe' : ''}${fin ? ' fin' : ''}${choix?.element === prise ? ' choisi' : ''}`, style: `left:${prise.t * this.echelle}px;--etage:${fin ? 1 : 0}`, title: `Caméra ${i + 1} · ${secondes(prise.t)}${prise.coupe ? ' · coupe' : ''}` }, creer('span', {}, String(i + 1)))
+      const bloc = creer('div', { class: `bloc prise${prise.coupe ? ' coupe' : ''}${fin ? ' fin' : ''}${choix?.element === prise ? ' choisi' : ''}`, style: `left:${prise.t * this.echelle}px`, title: `Caméra ${i + 1} · ${secondes(prise.t)}${prise.coupe ? ' · coupe' : ''}` }, creer('span', {}, String(i + 1)))
       bloc.addEventListener('pointerdown', (e) => this.tirer(e, piste, prise))
+      const gauche = prise.t * this.echelle - (fin ? REPERE : 0)
+      let rang = rangs.findIndex((droite) => droite <= gauche + 1)
+      if (rang < 0) rang = rangs.length
+      rangs[rang] = gauche + REPERE
+      bloc.style.setProperty('--etage', String(rang))
       if (!suivante || suivante.coupe) return [bloc]
       return [creer('div', { class: 'glisse', style: `left:${prise.t * this.echelle}px;width:${(suivante.t - prise.t) * this.echelle}px` }), bloc]
     })
@@ -147,7 +157,7 @@ export class Timeline {
     const plus = creer('button', { type: 'button', class: 'plus', title: 'Poser une caméra à l’instant montré', 'aria-label': 'Ajouter : Caméra' }, '+')
     plus.addEventListener('click', () => this.c.poserCamera())
     const ligne = creer('div', { class: 'ligne prise' }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), plus), voie)
-    ligne.style.setProperty('--etages', liste.some((p, i) => liste[i + 1]?.coupe === true && liste[i + 1]!.t - p.t < 0.05) ? '2' : '1')
+    ligne.style.setProperty('--etages', String(Math.max(1, rangs.length)))
     return ligne
   }
 
