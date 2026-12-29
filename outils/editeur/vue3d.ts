@@ -11,6 +11,7 @@ import type { Contexte } from './contexte'
 import { OS } from './panneau'
 import type { Jouee } from './scenes'
 import { angles, BOUTS, corpsIci, PLIS, poseEcrite, Prise, PriseDuCorps, repereDe } from './pose'
+import type { Vol } from './vol'
 import { arrondi, PISTES, ranger, type Type } from './pistes'
 
 const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a, pli: 0x4aa8ff, corps: 0xffd23f }
@@ -158,6 +159,16 @@ export class Vue3D {
   cadrage(): { oeil: Point; vise: Point; champ: number } | null {
     if (!this.active) return null
     return { oeil: this.libre.position.toArray() as Point, vise: this.orbite.target.toArray() as Point, champ: this.libre.fov }
+  }
+
+  /** La vue libre se déplace, et le point autour duquel elle tourne avec elle. */
+  voler(vol: Vol, dt: number): void {
+    if (!this.active) return
+    const pas = vol.pas(dt, this.libre)
+    if (!pas) return
+    this.libre.position.add(pas)
+    this.orbite.target.add(pas)
+    this.orbite.update()
   }
 
   redimensionner(largeur: number, hauteur: number): void {

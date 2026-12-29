@@ -34,6 +34,7 @@ import { Panneau } from './panneau'
 import { debutDe, deplier, effacer, finDe, fixe, PISTES, type Piste } from './pistes'
 import { filmDe, type FicheDeScene, type Jouee, pistesDuToit, SCENES, SceneDuToit } from './scenes'
 import { Timeline } from './timeline'
+import { Vol } from './vol'
 import { Vue3D } from './vue3d'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => trouver<T>(`#${id}`)
@@ -283,6 +284,7 @@ async function ouvrir(): Promise<void> {
     scene.sansVoiles = vue.vueLibre || choix?.piste.type === 'retouche' || !allume($('voiles'))
   }
   const libre = (oui: boolean) => {
+    if (oui && !vue.vueLibre) contexte.dire('ZQSD pour avancer, Espace pour monter, Ctrl pour descendre, Maj pour aller vite. Entrée joue la scène.')
     vue.liberer(oui)
     scene.cameraLibre = oui
     allumer($('libre'), oui)
@@ -378,11 +380,27 @@ async function ouvrir(): Promise<void> {
       .then((parti) => contexte.dire(parti ? 'Envoyé à Claude.' : carnet.garde === 'gardé' ? 'Enregistré. Dis à Claude « lis l’éditeur » dans le fil.' : 'Impossible d’enregistrer ici : ouvre la page publiée, connecté à ton compte.'))
   })
 
+  const vol = new Vol()
+  addEventListener('keyup', (e) => vol.relacher(e.code, e.shiftKey))
+  // Une touche relâchée ailleurs ne doit pas rester tenue.
+  addEventListener('blur', () => vol.lacher())
   addEventListener('keydown', (e) => {
     const champ = e.target instanceof HTMLElement && e.target.matches('input, textarea, select')
-    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+    // Se promener : un curseur ou une case qu'on vient de toucher ne l'empêchent pas.
+    const ecrit = e.target instanceof HTMLElement && e.target.matches('input:not([type=range], [type=checkbox]), textarea, select')
+    const annule = (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')
+    // Z tenu avant Ctrl, c'est avancer en descendant ; Ctrl puis Z, c'est annuler.
+    if (!ecrit && Vol.touche(e.code) && (!annule || vol.tient(e.code)) && !e.metaKey && (vue.vueLibre || (e.code.startsWith('Key') && !e.ctrlKey))) {
+      // Ctrl+S, Ctrl+D, Ctrl+Q ne doivent rien déclencher dans le navigateur.
+      e.preventDefault()
+      if (!vue.vueLibre) libre(true)
+      vol.appuyer(e.code, e.shiftKey)
+      return
+    }
+    if (annule) {
       if (champ) return
       e.preventDefault()
+      vol.raccourci()
       if (e.key.toLowerCase() === 'y' || e.shiftKey) carnet.refaire()
       else carnet.annuler()
       return
@@ -390,7 +408,7 @@ async function ouvrir(): Promise<void> {
     if (champ) return
     if (e.code === 'Escape' && vue.viseUnRegard) vue.regard(false)
     else if (e.key.toLowerCase() === 'g' && !e.ctrlKey) grosPlan(e.shiftKey)
-    else if (e.code === 'Space') lire(!joue)
+    else if (e.code === 'Space' || e.code === 'Enter') lire(!joue)
     else if (e.code === 'ArrowLeft') pas(-1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'ArrowRight') pas(1, e.shiftKey ? 1 : IMAGE)
     else if (e.code === 'Home') contexte.aller(0)
@@ -439,6 +457,7 @@ async function ouvrir(): Promise<void> {
     requestAnimationFrame(image)
     const dt = Math.min(Math.max((maintenant - avant) / 1000, 0), 0.1)
     avant = maintenant
+    vue.voler(vol, dt)
     const fin = scene.film.duree
     if (aCaler && !(tient && scene instanceof SceneDuToit && t < scene.instant - 1e-6)) {
       aCaler = false
