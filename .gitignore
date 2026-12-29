@@ -7,3 +7,4 @@ __pycache__/
 dist-studio/
 outils/studio/poses.json
 dist-editeur/
+dist-animations/

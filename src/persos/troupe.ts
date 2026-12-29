@@ -30,7 +30,7 @@ export class Troupe {
   private async preparer(qui: Qui): Promise<Pret> {
     const fiche: FicheDePerso = PERSOS[qui]
     const { gestes = [] } = fiche.apparence
-    const [moule, enPlus] = await Promise.all([Moule.lire(fiche.apparence, await mouvementsDeBase()), Promise.all(gestes.map(lireLesMouvements))])
+    const [moule, enPlus] = await Promise.all([Moule.lire(fiche.apparence, await mouvementsDeBase()), Promise.all(gestes.map((geste) => lireLesMouvements(geste, fiche.apparence.corrections)))])
     return { qui, fiche, moule: enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule), reglages: this.tiroirs[qui] }
   }
 }

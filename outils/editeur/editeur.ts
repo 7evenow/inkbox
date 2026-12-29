@@ -1,5 +1,6 @@
 /** L'éditeur de cinématiques : la vraie ville, la vraie scène, et de quoi la changer. */
 import './editeur.css'
+import CORRECTIONS_DES_SCENES from '../../src/cinematique/corrections.json'
 import { MANNEQUIN } from '../../src/affichage/mannequin'
 import { lireLesMouvements, Moule, mouvementsDeBase } from '../../src/affichage/moule'
 import { Perso } from '../../src/affichage/perso'
@@ -64,7 +65,7 @@ async function ouvrir(): Promise<void> {
     ennemi,
     pnj,
     Moule.lire(CHAT),
-    lireLesMouvements(() => import('../../src/cinematique/gestes.glb?inline')),
+    lireLesMouvements(() => import('../../src/cinematique/gestes.glb?inline'), CORRECTIONS_DES_SCENES),
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
   ])
   const distribution = { lui: role(lui), elle: role(elle) }
