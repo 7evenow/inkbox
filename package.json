@@ -19,6 +19,7 @@
     "decouper-premier": "node outils/decouper-premier.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "@fontsource-variable/space-grotesk": "5.3.1",
     "@fontsource/dela-gothic-one": "5.3.1",
     "three": "0.187.0"

@@ -64,6 +64,11 @@ export class Ebauche {
     this.triangle(coins[0], coins[2], coins[3])
   }
 
+  /** Combien de sommets elle a déjà. */
+  get nombre(): number {
+    return this.positions.length / 3
+  }
+
   get vide(): boolean {
     return this.triangles.length === 0
   }

@@ -176,6 +176,64 @@ export interface Lampe {
   penche: number
 }
 
+/** Un objet que la physique fait tomber, rouler et voler. Tout est mesuré depuis son milieu. */
+export type FormeLibre =
+  | { genre: 'boite'; taille: readonly [largeur: number, hauteur: number, profondeur: number] }
+  | { genre: 'cylindre'; rayon: number; hauteur: number }
+  /** `chaine` : la longueur de celle où elle pend. */
+  | { genre: 'boule'; rayon: number; chaine: number }
+  /** Un éclat plat, sans creux : son contour, dans l'ordre inverse des aiguilles d'une montre, et son épaisseur le long de z. */
+  | { genre: 'eclat'; contour: readonly (readonly [x: number, y: number])[]; epais: number }
+  | { genre: 'voiture'; modele: 'citadine' }
+
+export interface ObjetLibre {
+  forme: FormeLibre
+  /** Le milieu de l'objet, et comment il est tourné : un quaternion. */
+  x: number
+  y: number
+  z: number
+  tour?: readonly [x: number, y: number, z: number, w: number]
+  matiere: Matiere
+  /** Ce que pèse un mètre cube, en kilos. */
+  dense: number
+  /** La part d'un souffle qu'il prend. 1 : tout, il s'envole. */
+  prise: number
+}
+
+/** Des objets qui n'en font qu'un, tant que rien ne les a défaits. */
+export interface Ensemble {
+  /** Ce à quoi on se cogne d'ici là. */
+  solide: Boite | Cylindre
+  /** Ses objets, du premier au dernier exclu. */
+  de: number
+  a: number
+  /** D'un seul bloc, il ne vole en éclats que sous un souffle de cette force, en m/s. Sans rien, ses objets sont juste posés. */
+  casse?: number
+  /** Quelqu'un lancé à cette vitesse passe au travers, en m/s. */
+  passe: number
+  /** Il fait un bruit de verre. */
+  verre?: true
+}
+
+/** Deux objets tenus ensemble en un point de la ville, ou un seul accroché là. `axe` : il ne plie que dans ce sens-là, entre ces deux angles, en radians. */
+export interface Attache {
+  a: number
+  b: number | null
+  ou: readonly [x: number, y: number, z: number]
+  axe?: readonly [x: number, y: number, z: number]
+  angles?: readonly [de: number, a: number]
+  /** Un souffle de cette force sur un de ces objets la rompt. */
+  rompt?: { force: number; de: number; a: number }
+}
+
+/** Un bout de terrain où les objets obéissent à une vraie physique. */
+export interface TerrainLibre {
+  zone: Zone
+  objets: readonly ObjetLibre[]
+  ensembles: readonly Ensemble[]
+  attaches: readonly Attache[]
+}
+
 /** Un rectangle vu d'en haut. */
 export interface Zone {
   x: readonly [de: number, a: number]
@@ -250,6 +308,8 @@ export interface Ville {
   reprises?: Reprise[]
   /** Le retour au départ le ramène ici s'il est dans cette zone. */
   departs?: (Place & { zone: Zone })[]
+  /** Là où les objets ont une vraie physique. */
+  libre?: TerrainLibre
   /** Là où l'attendent des mannequins d'encre pour s'entraîner. */
   mannequins?: Mannequin[]
   /** Quand il y entre, la nuit tombe et il pleut. */

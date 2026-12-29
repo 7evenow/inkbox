@@ -3,6 +3,7 @@ import { Encaissement, type SorteDeChoc } from '../../../simulation/mouvements/e
 import { MARCHE_EN_LAIR, RAYON } from '../../../simulation/corps'
 import { tracerLePlongeon } from '../../../simulation/mouvements/obstacles'
 import { composer } from '../../../simulation/mouvements/table'
+import type { Souffle } from '../../../simulation/physique/monde'
 import { type AFaire, Pouvoirs } from '../../../simulation/pouvoirs'
 import type { ReglagesDuDeuxieme } from '../reglages'
 import type { Mannequin } from '../../../simulation/adversaires/mannequin'
@@ -23,7 +24,7 @@ import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
 import { type Elan, versUnBord } from './elan'
-import type { GenreDExplosion } from './evenements'
+import type { Evenement, GenreDExplosion } from './evenements'
 import type { Jeu } from './jeu'
 import { propulsion } from './propulsion'
 import { eclipse } from './eclipse'
@@ -55,6 +56,11 @@ const EN_VOL_LIBRE = ['envol', 'chute', 'arc']
 
 /** Le temps entre deux coups de ses paumes est tiré entre ces deux parts de sa moyenne. */
 const SANS_RYTHME = [0.35, 1.65] as const
+
+/** De sa plus petite explosion à la plus grande : jusqu'où elle pousse les objets, en mètres, et à quelle vitesse, en m/s. */
+const [PORTEE_DU_SOUFFLE, FORCE_DU_SOUFFLE] = [[1.4, 3.6], [3, 14]] as const
+/** Celles qui se suivent sans arrêt, en charge ou en vol, ne font que bousculer. */
+const POUSSETTES: readonly GenreDExplosion[] = ['charge', 'vol', 'mur', 'appui', 'retient', 'main']
 
 /** Une explosion la tient un instant avant de la jeter : le temps qui reste, sur combien, et la vitesse qui l'attend. */
 export interface Frappe {
@@ -349,6 +355,16 @@ export class Deuxieme extends Pouvoirs {
     corps.filer(frappe.angle, frappe.vite)
     corps.vy = frappe.haut
     return false
+  }
+
+  /** Chacune de ses explosions pousse les objets à l'opposé d'elle. Vers le sol, elle s'étale tout autour. */
+  override souffleDe({ corps }: Jeu, evenement: Evenement): Souffle | null {
+    if (evenement.nom !== 'explosion') return null
+    const { genre, dx, dy, dz, force, ou } = evenement
+    const { x, y, z } = ou ?? { x: corps.x, y: corps.y + corps.hauteur / 2, z: corps.z }
+    const part = force * (POUSSETTES.includes(genre) ? 0.45 : 1)
+    const commun = { x, y, z, rayon: melanger(...PORTEE_DU_SOUFFLE, part), vitesse: melanger(...FORCE_DU_SOUFFLE, part) }
+    return Math.hypot(dx, dz) < 0.4 && dy > 0 ? { ...commun, y: y - corps.hauteur / 2 } : { ...commun, vers: [-dx, Math.max(0, -dy), -dz] }
   }
 
   // Ce qui lui arrive.

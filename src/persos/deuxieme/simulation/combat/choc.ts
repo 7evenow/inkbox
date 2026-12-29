@@ -1,6 +1,7 @@
 import type { Effet } from '../../../../simulation/adversaires/effets'
 import type { Mannequin } from '../../../../simulation/adversaires/mannequin'
 import { MARCHE, RAYON, RAYON_PIEDS } from '../../../../simulation/corps'
+import { souffleDuCoup } from '../../../../simulation/physique/coups'
 import type { Evenement, GenreDExplosion } from '../evenements'
 import type { Jeu } from '../jeu'
 import type { Frappe } from './combat'
@@ -75,6 +76,7 @@ export function effleurer(jeu: Jeu, frappe: Frappe): void {
   const un = geste.avant?.[frappe.avant]
   if (!un || frappe.place < un.a) return
   frappe.avant++
+  jeu.souffler(souffleDuCoup(jeu.corps, dx, dz, { genre: 'encaisse', miroir: false, ...(un.fait ?? SECOUE) }))
   if (!cible || manque(jeu, cible, { ...geste, distance: un.distance ?? geste.distance })) return
   const aGauche = un.autre ? !frappe.aGauche : frappe.aGauche
   const pare = cible.etat === 'couvert' && !geste.derriere && !geste.elance
@@ -105,6 +107,7 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   frappe.touche = true
   // En tombant, c'est quand elle touche le sol qu'il saute.
   if (geste.rayon && !geste.enLAir) renverser(jeu, frappe, geste.rayon)
+  jeu.souffler(souffleDuCoup(corps, dx, dz, geste.effet, geste.rayon))
   if (!cible) return
   const [arriere, haut] = geste.enLAir?.recul ?? [0, 0]
   corps.filer(Math.atan2(-dx, -dz), arriere)

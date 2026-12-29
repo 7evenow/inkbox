@@ -29,6 +29,7 @@ export class BruitsDeRue {
     else if (evenement.nom === 'vol') this.crier(evenement, oreille)
     else if (evenement.nom === 'vitrine') this.briser(evenement, oreille)
     else if (evenement.nom === 'alarme') this.sonner(evenement, oreille)
+    else if (evenement.nom === 'fracas') this.cogner(evenement, oreille)
     else if (evenement.nom === 'crissement') this.crisser(evenement, oreille)
     else if (evenement.nom === 'miaou') this.miauler(evenement, oreille)
     else if (evenement.nom === 'attrapé') this.attraper()
@@ -69,6 +70,17 @@ export class BruitsDeRue {
     const force = 0.08 + 0.22 * palier(70, 8, loin)
     atelier.souffle({ de: 5200, vers: 2600, duree: 0.34, force: force * 1.5, cote })
     ;[3100, 4200, 2700, 3700, 4900].forEach((de, n) => atelier.note({ de, duree: 0.09, force: force * 0.3, retard: 0.06 + n * 0.07, onde: 'triangle' }))
+  }
+
+  /** Des objets s'entrechoquent : un coup sourd, puis ce qui retombe. */
+  private cogner({ x, z, force: combien }: { x: number; z: number; force: number }, oreille: Oreille): void {
+    const { atelier } = this.son
+    const [loin, cote] = placer(x, z, oreille)
+    const force = (0.08 + 0.2 * combien) * palier(PORTEE, 4, loin)
+    if (!atelier || force <= 0) return
+    atelier.note({ de: 130, vers: 52, duree: 0.16, force, onde: 'triangle' })
+    atelier.souffle({ de: 900, vers: 260, duree: 0.2 + 0.16 * combien, force: force * 1.2, cote })
+    if (combien > 0.6) for (const retard of [0.16, 0.27, 0.42]) atelier.souffle({ de: 620, vers: 240, duree: 0.09, force: force * 0.5, retard, cote })
   }
 
   /** De la gomme sur l'asphalte mouillé : un cri aigu qui descend. */
