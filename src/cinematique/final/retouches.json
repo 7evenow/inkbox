@@ -1,5 +1,7 @@
 {
-  "retouches": [],
+  "retouches": [
+    {"de": 19.5, "a": 21, "fondu": 0.35, "qui": "lui", "os": {"cuisseD": [-2.1, 2.2, 0.2], "molletD": [-7.5, 5, 1.1], "piedD": [9.5, -7.5, -2.2], "brasD": [41.3, -61.4, -85], "avantbrasD": [-71.1, 84.9, -32.1], "mainD": [0, 0, 0]}}
+  ],
   "lissages": [],
   "raccords": [],
   "lignes": {}
