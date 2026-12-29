@@ -17,6 +17,8 @@ export interface BlocJeu {
   qui: Qui
   t: number
   defaut: number
+  /** Posé dans l'éditeur : il se règle et se retire. */
+  raccord?: boolean
 }
 
 /** Écrit dans une partition : ça ne se déplace pas sur la timeline. */

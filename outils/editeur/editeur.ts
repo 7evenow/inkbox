@@ -142,7 +142,8 @@ async function ouvrir(): Promise<void> {
     },
     pause: () => lire(false),
     ou: (instant) => (scene instanceof SceneDuToit ? scene.ou(instant) : placer(montre(), instant, scene.allure)),
-    animations: (qui) => moules[qui],
+    // Les scènes du toit ont leurs mouvements à elles, en plus de ceux du perso.
+    animations: (qui) => (fiche.partition && toit ? [...new Set([...distribution[qui].moule.animations.keys(), ...toit.gestes.animations.keys()])] : moules[qui]),
     vueLibre: () => vue.cadrage(),
     dire(texte) {
       $('mot').textContent = texte

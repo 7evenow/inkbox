@@ -286,6 +286,36 @@ describe('l’éditeur', () => {
     jouer(0.2)
   }, 120_000)
 
+  it('couper une animation du duel et la raccorder à une pose toute prête', async () => {
+    await editeur.charger('duel')
+    const p = editeur.contexte.pistes.find((x) => x.id === 'jeux-elle')!
+    const bloc = p.liste(film()).find((e) => (e as unknown as { t: number }).t === 30.82)!
+    editeur.contexte.choisir({ piste: p, element: bloc })
+    editeur.contexte.aller(31.2)
+    jouer(0.3)
+    const couper = () => [...document.querySelectorAll<HTMLButtonElement>('#panneau button')].find((b) => b.textContent!.includes('Couper'))!
+    couper().click()
+    jouer(0.2)
+    expect(film().raccords).toEqual([{ qui: 'elle', t: 31.2, anim: 'Duel atterrit', de: 0, duree: 0.8, fondu: 0.2 }])
+    expect(document.querySelector('.bloc.choisi')!.textContent).toBe('✂ Duel atterrit')
+    const liste = document.querySelector<HTMLSelectElement>('#panneau select')!
+    liste.value = 'pose 0'
+    liste.dispatchEvent(new Event('change', { bubbles: true }))
+    editeur.contexte.aller(31.55)
+    jouer(0.3)
+    expect(film().raccords![0]).toMatchObject({ tenue: true, de: 0.22 })
+    const tenue = os('elle', 'mainD').clone().sub(os('elle', 'bassin'))
+    editeur.contexte.aller(31.59)
+    jouer(0.3)
+    expect(os('elle', 'mainD').sub(os('elle', 'bassin')).distanceTo(tenue)).toBeLessThan(0.2)
+    clic('#annuler')
+    clic('#annuler')
+    jouer(0.2)
+    expect(film().raccords).toBeUndefined()
+    await editeur.charger('balade')
+    jouer(0.2)
+  }, 120_000)
+
   it('une retouche à deux poses passe de l’une à l’autre, et ses blocs qui se chevauchent ne se cachent pas', () => {
     const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
     const voir = (t: number) => {

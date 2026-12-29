@@ -4,6 +4,7 @@
  * on entre dans chaque coup après sa garde, on le quitte avant qu'il y retourne, et le corps garde son élan de l'un à
  * l'autre (`Jeu.enchaine`). Le moment où chaque coup touche, lui, ne bouge pas.
  */
+import type { Raccord } from '../film/format'
 import type { Jeu } from './partition'
 
 /** Le temps que met l'élan d'un geste à se fondre dans le suivant, en secondes, tant qu'on ne l'a pas réglé. */
@@ -95,4 +96,17 @@ export function placeDe(jeu: Jeu, depuis: number, duree: number): number {
   if (jeu.cles) return suivre(jeu.cles, depuis)
   const place = (jeu.de ?? 0) + depuis / (jeu.duree ?? duree)
   return jeu.boucle ? ((place % 1) + 1) % 1 : Math.min(jeu.a ?? 0.999, place)
+}
+
+/** Ce qu'il joue, avec les raccords posés dans l'éditeur : chacun coupe ce qui jouait et dure jusqu'au geste d'après. */
+export function raccorder(jeux: readonly Jeu[], raccords: readonly Raccord[]): Jeu[] {
+  const tout = [...jeux]
+  for (const { t, anim, de, duree, fondu, tenue } of [...raccords].sort((a, b) => a.t - b.t)) {
+    let rang = tout.findIndex((j) => j.t > t)
+    if (rang < 0) rang = tout.length
+    const coupe = tout[rang - 1]
+    const boucle = !tenue && /^(Garde|Repos|Marche|Sprint|Son attente|Duel pret|Duel affale)/.test(anim)
+    tout.splice(rang, 0, { t, anim, de, duree, fondu, enchaine: true, ...(tenue ? { a: de } : {}), ...(boucle ? { boucle } : {}), ...(coupe?.pieds ? { pieds: true } : {}) })
+  }
+  return tout
 }

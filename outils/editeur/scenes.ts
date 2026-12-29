@@ -2,7 +2,7 @@
  * Les scènes que l'éditeur sait ouvrir. La balade est un film en données : tout s'y change. Les quatre du toit sont écrites
  * en partitions : on les regarde, on tourne autour, et on retouche les poses ; le reste se lit sans se changer.
  */
-import { LISSAGE } from '../../src/cinematique/duel/enchainement'
+import { LISSAGE, raccorder } from '../../src/cinematique/duel/enchainement'
 import * as THREE from 'three'
 import type { Mouvements } from '../../src/affichage/moule'
 import type { Acteur } from '../../src/cinematique/acteur'
@@ -101,8 +101,22 @@ export function pistesDuToit(P: Partition, retouches: readonly Piste[]): Piste[]
   return [
     figee('repliques', 'Répliques', P.REPLIQUES.map(({ a, duree, qui, texte }) => ({ de: a, a: a + duree, texte: `${NOMS[qui]} : ${texte}` }) as unknown as Element)),
     ...(['lui', 'elle'] as const).map((qui): Piste => {
-      const blocs = P.JEUX[qui].map((j, i) => ({ de: j.t, a: P.JEUX[qui][i + 1]?.t ?? P.FIN, texte: COURT(j.anim), qui, t: j.t, defaut: j.fondu ?? LISSAGE })) as unknown as Element[]
-      return { ...figee(`jeux-${qui}`, `Animations · ${NOMS[qui]}`, blocs, qui), type: 'jeu' }
+      // Les blocs restent les mêmes tant que les raccords ne changent pas : on les reconnaît quand on les a choisis.
+      let [cle, blocs] = ['', [] as Element[]]
+      const liste = (film: Film): Element[] => {
+        const raccords = (film.raccords ?? []).filter((r) => r.qui === qui)
+        const neuve = JSON.stringify(raccords)
+        if (neuve !== cle || !blocs.length) {
+          cle = neuve
+          const jeux = raccorder(P.JEUX[qui], raccords)
+          blocs = jeux.map((j, i) => {
+            const raccord = !P.JEUX[qui].includes(j)
+            return { de: j.t, a: jeux[i + 1]?.t ?? P.FIN, texte: `${raccord ? '✂ ' : ''}${COURT(j.anim)}`, qui, t: j.t, defaut: j.fondu ?? LISSAGE, ...(raccord ? { raccord: true } : {}) } as unknown as Element
+          })
+        }
+        return blocs
+      }
+      return { ...figee(`jeux-${qui}`, `Animations · ${NOMS[qui]}`, [], qui), type: 'jeu', liste, tiroir: liste }
     }),
     ...(['lui', 'elle'] as const).map((qui) =>
       figee(`geste-${qui}`, `Gestes · ${NOMS[qui]}`, P.GESTES.filter((g) => g.qui === qui).map((g) => ({ de: g.a, a: g.a + g.duree, texte: COURT(g.nom) }) as unknown as Element), qui),
@@ -116,7 +130,7 @@ export function pistesDuToit(P: Partition, retouches: readonly Piste[]): Piste[]
 export class SceneDuToit implements Jouee {
   private duel: Duel | null = null
   private contenu: Film
-  /** Les lissages que le duel en cours a joués : un passage se rejoue depuis le début quand ils changent. */
+  /** Les lissages et les raccords que le duel en cours a joués. */
   private lissages = ''
   arretee = false
   cameraLibre = false
@@ -151,16 +165,23 @@ export class SceneDuToit implements Jouee {
     this.duel!.lissages = film.lissages ?? []
   }
 
+  /** Ce qui oblige à rejouer la scène depuis le début quand ça change. */
+  private passages(): string {
+    return JSON.stringify([this.contenu.lissages ?? [], this.contenu.raccords ?? []])
+  }
+
   private refaire(): void {
     this.duel?.fermer()
     const { partie, distribution, gestes, decor, fiche } = this
     // Le duel casse le toit ; les scènes d'après le trouvent cassé.
-    const duel = new Duel(partie.rendu.ouvrir(), distribution, gestes, partie.jeu.terrain, partie.son, new Bruits(partie.son), fiche.partition === DUEL ? decor : null, this.P, fiche.supplement?.(decor) ?? null)
+    const { raccords = [] } = this.contenu
+    const P = raccords.length ? { ...this.P, JEUX: { lui: raccorder(this.P.JEUX.lui, raccords.filter((r) => r.qui === 'lui')), elle: raccorder(this.P.JEUX.elle, raccords.filter((r) => r.qui === 'elle')) } } : this.P
+    const duel = new Duel(partie.rendu.ouvrir(), distribution, gestes, partie.jeu.terrain, partie.son, new Bruits(partie.son), fiche.partition === DUEL ? decor : null, P, fiche.supplement?.(decor) ?? null)
     if (fiche.partition === DUEL) decor.reparer()
     else decor.ruiner()
     duel.retouches = this.contenu.retouches
     duel.lissages = this.contenu.lissages ?? []
-    this.lissages = JSON.stringify(duel.lissages)
+    this.lissages = this.passages()
     duel.dans = this.cadre
     duel.commencer()
     this.duel = duel
@@ -197,7 +218,7 @@ export class SceneDuToit implements Jouee {
   }
 
   caler(t: number): void {
-    if (t < this.instant - 1e-6 || JSON.stringify(this.contenu.lissages ?? []) !== this.lissages) this.refaire()
+    if (t < this.instant - 1e-6 || this.passages() !== this.lissages) this.refaire()
     this.duel!.sauter(t)
     this.avancer(0, this.partie.camera.oeil)
   }

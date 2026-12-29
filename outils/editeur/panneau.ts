@@ -6,6 +6,30 @@ import { type Contexte, secondes } from './contexte'
 import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose, corpsIci } from './pose'
 import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable } from './pistes'
 
+/** Des images prises dans ses animations, qu'on lui fait rejoindre et tenir : leur nom, l'animation, et où dedans. */
+const POSES: Readonly<Record<Qui, readonly (readonly [nom: string, anim: string, de: number])[]>> = {
+  elle: [
+    ['Réception accroupie', 'Duel atterrit', 0.22],
+    ['Tête en bas', 'Parfaite par-dessus', 0.34],
+    ['Cambrée en l’air', 'Air cambre', 0.5],
+    ['Ramassée, mains chargées', 'Se charge', 0.6],
+    ['Poing lancé', 'Casse nez', 0.36],
+    ['Coude retourné', 'Coude retourne', 0.4],
+    ['Coup de pied tendu', 'Semelle', 0.4],
+    ['Glissade', 'Duel glisse', 0.35],
+    ['En garde', 'Garde de rue', 0],
+  ],
+  lui: [
+    ['Réception accroupie', 'Duel atterrit', 0.22],
+    ['Fouet lancé', 'Fouette', 0.31],
+    ['Claque des deux bras', 'Claque', 0.38],
+    ['Plié en deux', 'Encaisse ventre', 0.3],
+    ['Tête rejetée', 'Encaisse visage', 0.3],
+    ['Garde, lame sortie', 'Garde lame', 0],
+    ['Garde, tentacules', 'Garde tentacules', 0],
+  ],
+}
+
 export const OS: Readonly<Record<string, string>> = {
   tete: 'Tête', cou: 'Cou', torse: 'Buste', bassin: 'Bassin',
   epauleG: 'Épaule gauche', brasG: 'Bras gauche', avantbrasG: 'Avant-bras gauche', mainG: 'Main gauche',
@@ -131,8 +155,9 @@ export class Panneau {
     }
   }
 
-  /** Une animation d'une scène du toit : on règle comment le corps passe de la précédente à elle. */
+  /** Une animation d'une scène du toit : on règle comment le corps passe de la précédente à elle, et on peut la couper. */
   private jeu(bloc: BlocJeu): void {
+    if (bloc.raccord) return this.raccord(bloc)
     const change = this.c.film.lissages?.find((l) => l.qui === bloc.qui && l.t === bloc.t)
     this.boite.append(
       creer('p', {}, bloc.texte),
@@ -143,6 +168,70 @@ export class Panneau {
         else delete film.lissages
       }, ' s'),
       creer('p', { class: 'mot' }, 'Plus long : le corps glisse d’un geste à l’autre. Plus court : le geste claque. Pour changer une pose, ajoute une « Pose retouchée » par-dessus.'),
+      this.couper(bloc),
+    )
+  }
+
+  private couper(bloc: BlocJeu): HTMLElement {
+    const { c } = this
+    return creer(
+      'div',
+      { class: 'actions' },
+      this.bouton('✂ Couper à l’instant montré', () => {
+        const t = arrondi(c.t)
+        if (t < bloc.de + 0.05 || t > bloc.a - 0.05) return c.dire('Place d’abord le temps à l’intérieur de ce bloc, là où tu veux le couper.')
+        c.pause()
+        this.refaire((film) => (film.raccords ??= []).push({ qui: bloc.qui, t, anim: 'Duel atterrit', de: 0, duree: 0.8, fondu: 0.2 }))
+        const piste = c.pistes.find((p) => p.type === 'jeu' && p.qui === bloc.qui)!
+        c.choisir({ piste, element: piste.liste(c.carnet.film).find((e) => (e as unknown as BlocJeu).raccord && (e as unknown as BlocJeu).t === t)! })
+      }),
+    )
+  }
+
+  /** Ce qu'on a raccordé après une coupe : une animation, ou une pose toute prête qu'il rejoint et garde. */
+  private raccord(bloc: BlocJeu): void {
+    const { c } = this
+    const lire = (film: Film) => film.raccords!.find((r) => r.qui === bloc.qui && r.t === bloc.t)!
+    const r = lire(c.film)
+    const noms = c.animations(bloc.qui)
+    const poses = POSES[bloc.qui].filter(([, anim]) => noms.includes(anim))
+    const choisie = r.tenue ? poses.findIndex(([, anim, de]) => anim === r.anim && de === r.de) : -1
+    const option = (valeur: string, texte: string) => creer('option', { value: valeur }, texte)
+    const liste = creer(
+      'select',
+      {},
+      creer('optgroup', { label: 'Poses toutes prêtes' }, ...poses.map(([nom], i) => option(`pose ${i}`, nom))),
+      creer('optgroup', { label: 'Animations' }, ...this.animations(bloc.qui).map(([v, texte]) => option(v, texte))),
+    )
+    liste.value = choisie >= 0 ? `pose ${choisie}` : r.anim
+    liste.addEventListener('change', () =>
+      this.refaire((film) => {
+        const ici = lire(film)
+        const pose = liste.value.startsWith('pose ') ? poses[Number(liste.value.slice(5))] : undefined
+        if (pose) Object.assign(ici, { anim: pose[1], de: pose[2], tenue: true })
+        else {
+          Object.assign(ici, { anim: liste.value, de: 0 })
+          delete ici.tenue
+        }
+      }),
+    )
+    this.boite.append(
+      this.champ('Puis il fait', liste),
+      ...(r.tenue
+        ? []
+        : [
+            this.curseur('Y entrer à', Math.round(r.de * 100), [0, 95, 1], (v, film) => (lire(film).de = v / 100), ' %'),
+            this.curseur('Durée de l’animation entière', r.duree, [0.2, 4, 0.05], (v, film) => (lire(film).duree = v), ' s'),
+          ]),
+      this.curseur('Lissage avec le geste d’avant', r.fondu, [0, 0.8, 0.02], (v, film) => (lire(film).fondu = v), ' s'),
+      creer('div', { class: 'actions' }, this.bouton('Retirer ce raccord', () => {
+        this.refaire((film) => {
+          film.raccords = film.raccords!.filter((x) => x.qui !== bloc.qui || x.t !== bloc.t)
+          if (!film.raccords.length) delete film.raccords
+        })
+        c.choisir(null)
+      }, 'danger')),
+      this.couper(bloc),
     )
   }
 

@@ -136,6 +136,20 @@ export interface Lissage {
   fondu: number
 }
 
+/**
+ * Une animation coupée à `t` et raccordée à une autre, dans les scènes écrites en partition : elle y entre à `de` (de 0 à
+ * 1), à la vitesse que donne `duree`, et garde cette image-là si elle est `tenue` (une pose toute prête).
+ */
+export interface Raccord {
+  qui: Qui
+  t: number
+  anim: string
+  de: number
+  duree: number
+  fondu: number
+  tenue?: boolean
+}
+
 export interface Film {
   titre: string
   duree: number
@@ -147,6 +161,7 @@ export interface Film {
   regards: RegardDuFilm[]
   retouches: Retouche[]
   lissages?: Lissage[]
+  raccords?: Raccord[]
   camera: Plan[]
   lampes: Lampe[]
   fondus: Fondu[]
