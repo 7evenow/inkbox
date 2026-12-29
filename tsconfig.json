@@ -12,8 +12,9 @@
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "outils/visionneuse", "outils/studio", "vite.config.ts"]
+  "include": ["src", "tests", "outils/visionneuse", "outils/studio", "outils/animations", "vite.config.ts"]
 }

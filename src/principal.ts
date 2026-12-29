@@ -1,3 +1,4 @@
+import CORRECTIONS_DES_SCENES from './cinematique/corrections.json'
 import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
@@ -252,7 +253,7 @@ async function lancer(): Promise<void> {
   requestAnimationFrame(image)
 
   // Celui qui attend à l'entrée de la ville : lui et ses gestes arrivent après, sans retarder le départ.
-  Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesMouvements(() => import('./cinematique/gestes.glb?inline'))])
+  Promise.all([troupe.appeler(RENDEZ_VOUS.attend), troupe.appeler(RENDEZ_VOUS.rejoint), lireLesMouvements(() => import('./cinematique/gestes.glb?inline'), CORRECTIONS_DES_SCENES)])
     .then(([attend, rejoint, gestes]) => partie.donnerRendezVous({ lui: role(attend), elle: role(rejoint) }, gestes))
     .catch((erreur: unknown) => console.error(erreur))
   // La scène du toit du parking : les mêmes, avec ce qu'ils y jouent en plus.
