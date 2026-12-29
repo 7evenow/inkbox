@@ -6,6 +6,8 @@
  * Écrite comme le duel, et jouée par le même lecteur : voir `../duel/partition.ts`.
  */
 
+import type { Lissage, Raccord, Retouche } from '../film/format'
+import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { encaisser, enchainer } from '../duel/enchainement'
 import { ARENE } from '../duel/partition'
@@ -240,3 +242,9 @@ export const PLANS: readonly Plan[] = [
   // Lui, et plus rien de sec derrière eux.
   { de: 31.6, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.3, 0] },
 ]
+
+/** Ce qu'on a retouché dans l'éditeur (`retouches.json`). */
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>

@@ -1,0 +1,26 @@
+header .retour,
+header .proposer {
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--bord, #342e42);
+  border-radius: 6px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+header .proposer {
+  background: var(--violet, #a68ee8);
+  border-color: var(--violet, #a68ee8);
+  color: var(--fond, #16131d);
+  font-weight: 700;
+}
+
+.panne {
+  padding: 10px 14px;
+  background: #7a2233;
+  color: #fff;
+}
+
+.panne a {
+  color: inherit;
+}

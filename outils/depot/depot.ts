@@ -60,6 +60,12 @@ export class Depot {
     return !!this.lireLaCle()
   }
 
+  /** Essaie la clé : lit le dépôt, puis écrit un contenu que rien ne référence, pour voir qu'elle en a le droit. */
+  async verifier(): Promise<void> {
+    await this.lireJson('')
+    await this.lireJson('/git/blobs', 'POST', { content: 'essai de la clé des éditeurs' })
+  }
+
   private async appeler(chemin: string, methode = 'GET', corps?: unknown): Promise<Response> {
     const laCle = this.lireLaCle()
     const entetes: Record<string, string> = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }

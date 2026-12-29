@@ -15,6 +15,7 @@ import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
 import type { DecorDuDuel } from './decor'
 import { LISSAGE, placeDe } from './enchainement'
+import { raccorder } from './enchainement'
 import * as DUEL from './partition'
 import type { Partition, Plan, Qui, Place, Lieu, Signal } from './partition'
 
@@ -102,7 +103,10 @@ export class Duel implements Scene {
     partition: Partition = DUEL,
     private readonly supplement: Supplement | null = null,
   ) {
-    this.P = partition
+    // Les raccords posés dans l'éditeur coupent ce que la partition fait jouer.
+    const { RACCORDS = [] } = partition
+    const coupe = (qui: Qui) => raccorder(partition.JEUX[qui], RACCORDS.filter((r) => r.qui === qui))
+    this.P = RACCORDS.length ? { ...partition, JEUX: { lui: coupe('lui'), elle: coupe('elle') } } : partition
     this.retouches = partition.RETOUCHES ?? []
     this.lissages = partition.LISSAGES ?? []
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)

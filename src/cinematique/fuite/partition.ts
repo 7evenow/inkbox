@@ -6,6 +6,8 @@
  * `camera.ts`. Elle reprend là où le final le laisse : mêmes places, même dalle.
  */
 
+import type { Lissage, Raccord, Retouche } from '../film/format'
+import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { ARENE, ESQUIVE, LAMPES as DU_FINAL } from '../final/partition'
 import { CAGE, TOIT } from '../../ville/grand-quartier/toit-du-parking'
@@ -141,3 +143,9 @@ export const LAMPES: Partition['LAMPES'] = DU_FINAL
 
 /** La prise d'une seule traite est dans `camera.ts` : ce plan ne sert qu'à qui ne la demande pas. */
 export const PLANS: readonly Plan[] = [{ de: 0, champ: 45, oeil: [8, 1.6, 4], vise: [-2, 1.5, 0] }]
+
+/** Ce qu'on a retouché dans l'éditeur (`retouches.json`). */
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>

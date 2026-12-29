@@ -11,6 +11,8 @@
  * `voitures.ts`. Lui est à l'ouest ; elle, à l'est.
  */
 
+import type { Lissage, Raccord, Retouche } from '../film/format'
+import DONNEES from './retouches.json'
 import type { Jeu, Partition, Pas, Place, Plan, Porte, Qui, Replique, Signal } from '../duel/partition'
 import { ARENE as TOIT } from '../duel/partition'
 
@@ -316,3 +318,9 @@ const SUITE: Partition = { ARENE, FIN, CHEMINS, ENTREES, JEUX, POCHES, REGARDS, 
 
 /** Les trois appuis : l'image se fige juste avant que le coup porte. */
 export const PORTES: readonly Porte[] = COUPS.map(({ t }, i) => ({ t: t - 0.05, duree: 1.5, ou: CONTACTS[i]!, echec: manquee(i) }))
+
+/** Ce qu'on a retouché dans l'éditeur (`retouches.json`). */
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>

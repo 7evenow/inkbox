@@ -7,8 +7,9 @@
  */
 
 import { TOIT } from '../../ville/grand-quartier/toit-du-parking'
-import type { Lissage, Retouche } from '../film/format'
+import type { Lissage, Raccord, Retouche } from '../film/format'
 import { encaisser, enchainer } from './enchainement'
+import DONNEES from './retouches.json'
 
 export type Qui = 'lui' | 'elle'
 export type Place = readonly [a: number, h: number, b: number]
@@ -286,7 +287,7 @@ export interface Signal {
 }
 
 /** Une scène écrite comme celle-ci : le même lecteur la joue (`duel.ts`). Elle se compte depuis le même milieu du toit. */
-export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES'> & {
+export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAGES' | 'RACCORDS' | 'LIGNES'> & {
   /** Les moments où il faut appuyer pour que la scène continue. */
   readonly PORTES?: readonly Porte[]
   /** La suite d'un appui manqué : lequel, de 0 à 2. */
@@ -295,6 +296,8 @@ export type Partition = Omit<typeof import('./partition'), 'RETOUCHES' | 'LISSAG
   readonly RETOUCHES?: readonly Retouche[]
   /** Et les passages d'un geste à l'autre qu'on y a réglés. */
   readonly LISSAGES?: readonly Lissage[]
+  readonly RACCORDS?: readonly Raccord[]
+  readonly LIGNES?: Partial<Record<Qui, number>>
 }
 
 /**
@@ -452,49 +455,18 @@ export const SECOUSSES: readonly (readonly [t: number, force: number])[] = [
 export const HEURTS: readonly number[] = [28.52, 32.42, 33.0, 33.58, 35.72, 41.9, 42.8, 43.18, 50.0]
 
 /**
- * Les retouches de la scène, qu'on peut reprendre dans l'éditeur. La première finit son salto par-dessus lui (Théo,
- * 29 décembre) : l'animation du jeu monte la tête en bas puis revient en arrière, parce qu'en combat c'est le jeu qui la
- * retourne en l'air. Ici on la fait basculer en entier, de ce qu'il faut pour qu'elle boucle son tour dans le
- * même sens.
+ * Les retouches de la scène sont dans `retouches.json` : l'éditeur les y écrit tout seul. La première finit son salto
+ * par-dessus lui (Théo, 29 décembre) : l'animation du jeu monte la tête en bas puis revient en arrière, parce qu'en combat
+ * c'est le jeu qui la retourne en l'air. Ici on la fait basculer en entier, de ce qu'il faut pour qu'elle boucle son tour
+ * dans le même sens, mesuré image par image.
  */
-export const RETOUCHES: readonly Retouche[] = [
-  // Théo, dans l’éditeur : son bras droit pendant qu’elle parle.
-  {
-    de: 15.15,
-    a: 17.35,
-    fondu: 0.35,
-    qui: 'elle',
-    os: { brasD: [-13.2, 46.6, -8.7], avantbrasD: [-38.8, -25.6, -7.5], mainD: [-5.5, 24.6, 2.4] },
-  },
-  {
-    de: 31.1,
-    a: 31.95,
-    fondu: 0,
-    qui: 'elle',
-    os: { corps: [0, 0, 0] },
-    // Mesuré image par image : ce qu'il faut ajouter à l'animation pour que le tour avance toujours, jusqu'à 360.
-    poses: ([[0.03, 0], [0.1, 52], [0.17, 126], [0.23, 209], [0.3, 273], [0.37, 320], [0.43, 360]] as const).map(([apres, bascule]) => ({ apres, os: { corps: [bascule, 0, 0] as [number, number, number] } })),
-  },
-  // Théo, dans l’éditeur : ses jambes et tout son corps, un peu plus bas.
-  {
-    de: 36.25,
-    a: 38.75,
-    fondu: 0.35,
-    qui: 'elle',
-    os: { corps: [0, 0, 0], deplacement: [0, -0.2, 0], bassin: [5.5, 0, 0], cuisseD: [-8.4, -4.5, -4.8], molletD: [-46.9, 2.8, -11.1], piedD: [53.2, 20.7, 23.9], cuisseG: [-1.5, 6.2, -21.9], molletG: [23.1, -23.8, -22.1], piedG: [-28.9, -2.3, 38.1] },
-  },
-  // Théo, dans l’éditeur : ses jambes à lui, un peu plus bas.
-  {
-    de: 43.65,
-    a: 44.95,
-    fondu: 0.29,
-    qui: 'lui',
-    os: { corps: [0, 0, 0], deplacement: [0, -0.2, 0], cuisseD: [-6.2, 2.2, -3.1], molletD: [-20.8, -1.3, -1.1], piedD: [46.1, 3.7, 8.6], cuisseG: [8.7, 3.7, 0.2], molletG: [26, -8.3, -16], piedG: [14.7, 8.8, 11.6] },
-  },
-]
-
+export const RETOUCHES = DONNEES.retouches as unknown as readonly Retouche[]
 /** Les fondus entre deux gestes réglés à la main dans l'éditeur. */
-export const LISSAGES: readonly Lissage[] = [{ qui: 'elle', t: 31.98, fondu: 0.6 }]
+export const LISSAGES = DONNEES.lissages as unknown as readonly Lissage[]
+/** Les animations coupées et raccordées dans l'éditeur, posées par-dessus `JEUX` à la lecture. */
+export const RACCORDS = DONNEES.raccords as unknown as readonly Raccord[]
+/** Combien de lignes de poses l'éditeur montre pour chacun. */
+export const LIGNES = DONNEES.lignes as Partial<Record<Qui, number>>
 
 /** La casse : ce qui vole, et la tôle qui plie. */
 export const CASSE: readonly { t: number; nom: 'cage' | 'tole'; ou: Place; vers: Place; force: number }[] = [

@@ -1,0 +1,14 @@
+[
+  "src/affichage/corrections.json",
+  "src/affichage/mannequin.corrections.json",
+  "src/persos/premier/corrections.json",
+  "src/persos/deuxieme/corrections.json",
+  "src/ennemis/corrections.json",
+  "src/pnj/corrections.json",
+  "src/cinematique/corrections.json",
+  "src/cinematique/balade.json",
+  "src/cinematique/duel/retouches.json",
+  "src/cinematique/mue/retouches.json",
+  "src/cinematique/final/retouches.json",
+  "src/cinematique/fuite/retouches.json"
+]

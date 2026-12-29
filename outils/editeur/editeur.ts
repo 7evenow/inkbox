@@ -24,9 +24,12 @@ import { PNJ } from '../../src/pnj/apparence'
 import { reglagesDeDepart } from '../../src/reglages'
 import { Bruits } from '../../src/son/bruits'
 import { salleEssai } from '../../src/ville/salle-essai'
+import { brancherLaBarre, DANS_LE_HUB, depot, relireLEssai } from '../depot/barre'
+import { poserLesBrouillonsDAnimation } from '../depot/jeu'
 import { commun, quiSenSert } from '../catalogue/partage'
 import { Carnet } from './carnet'
 import { type Choix, type Contexte, secondes } from './contexte'
+import { enregistrerLaScene } from './enregistrer'
 import { Panneau } from './panneau'
 import { debutDe, deplier, effacer, finDe, fixe, PISTES, type Piste } from './pistes'
 import { filmDe, type FicheDeScene, type Jouee, pistesDuToit, SCENES, SceneDuToit } from './scenes'
@@ -49,6 +52,9 @@ ouvrir().catch((erreur: unknown) => {
 })
 
 async function ouvrir(): Promise<void> {
+  // Dans le hub : d'abord ce qui attend sur la branche d'essai, puis les corrections d'animation pas encore enregistrées.
+  await brancherLaBarre($<HTMLButtonElement>('envoyer'))
+  const essais = DANS_LE_HUB ? poserLesBrouillonsDAnimation() : []
   let carnet = new Carnet()
   await carnet.ouvrir()
   let fiche: FicheDeScene = SCENES[0]!
@@ -351,6 +357,20 @@ async function ouvrir(): Promise<void> {
   $('repartir').addEventListener('click', () => demander('Remettre toute la scène comme dans le jeu ? (« Annuler » la fait revenir.)', 'Repartir du jeu', 'Garder mes changements', () => carnet.repartir()))
   $('envoyer').addEventListener('click', () => {
     if (!carnet.resume()) return contexte.dire('Rien n’a changé par rapport au jeu.')
+    if (DANS_LE_HUB) {
+      if (!depot.connecte) return contexte.dire('Pour enregistrer, connecte-toi d’abord depuis l’accueil (← Éditeurs).')
+      contexte.dire('Enregistrement…')
+      const bouton = $<HTMLButtonElement>('envoyer')
+      bouton.disabled = true
+      void enregistrerLaScene(depot, carnet, fiche)
+        .then(async (dit) => {
+          contexte.dire(dit)
+          await relireLEssai()
+        })
+        .catch((erreur: unknown) => contexte.dire(erreur instanceof Error ? erreur.message : 'Pas enregistré.'))
+        .finally(() => (bouton.disabled = false))
+      return
+    }
     contexte.dire('Envoi…')
     void carnet
       .envoyer('', $('envoyer'))
@@ -405,6 +425,9 @@ async function ouvrir(): Promise<void> {
   timeline.dessiner()
   etat()
   proposer()
+  if (essais.length) contexte.dire(`Corrections d’animation montrées ici, pas encore enregistrées : ${essais.join(', ')}.`)
+  // Une correction faite à côté, dans l'autre éditeur : la page la prend en se rechargeant.
+  if (DANS_LE_HUB) addEventListener('storage', (e) => e.key === 'inkbox-animations' && contexte.dire('Des animations viennent d’être corrigées : recharge la page pour les voir.'))
 
   // Revenir en arrière dans une scène du toit la rejoue depuis son début : on attend que la tête de lecture soit lâchée.
   let tient = false

@@ -3,6 +3,7 @@
  * animation dans sa base, là où Claude les lit ; partout, une copie reste dans ce navigateur.
  */
 import type { Correction } from '../../src/affichage/corrections'
+import { type Depot, enJson, Refus } from '../depot/depot'
 import { FICHIERS, type Groupe } from './catalogue'
 import { vide } from './modele'
 
@@ -39,6 +40,8 @@ export class Carnet {
   private readonly brouillons = new Map<string, Brouillon>()
   /** Les corrections dépliées, celles qu'on modifie. */
   private readonly ouvertes = new Map<string, Correction>()
+  /** Les brouillons partis d'une version que le jeu n'a plus : pas montrés, mais pas jetés non plus. */
+  private readonly laisses = new Map<string, Brouillon>()
   private readonly passe: { groupe: Groupe; anim: string; correction: string }[] = []
   private readonly futur: typeof this.passe = []
   private avant: (typeof this.passe)[number] | null = null
@@ -74,7 +77,11 @@ export class Carnet {
 
   /** Un brouillon déjà passé dans le jeu, ou parti d'une version que le jeu n'a plus, est laissé de côté. */
   private reprendre(b: Brouillon): void {
-    if (!FICHIERS[b.groupe] || b.depuis !== duJeu(b.groupe, b.anim) || b.correction === b.depuis) return
+    if (!FICHIERS[b.groupe] || b.correction === b.depuis || b.correction === duJeu(b.groupe, b.anim)) return
+    if (b.depuis !== duJeu(b.groupe, b.anim)) {
+      this.laisses.set(cle(b.groupe, b.anim), b)
+      return
+    }
     this.brouillons.set(cle(b.groupe, b.anim), b)
     this.ouvertes.delete(cle(b.groupe, b.anim))
   }
@@ -151,7 +158,7 @@ export class Carnet {
     if (brouillon.correction === brouillon.depuis) this.brouillons.delete(k)
     else this.brouillons.set(k, brouillon)
     try {
-      localStorage.setItem(TIROIR, JSON.stringify([...this.brouillons.values()]))
+      this.ecrireIci()
     } catch {
       // Tant pis.
     }
@@ -159,6 +166,55 @@ export class Carnet {
     clearTimeout(this.attentes.get(k))
     this.attentes.set(k, window.setTimeout(() => void this.deposer(brouillon), 900))
     this.change()
+  }
+
+  private ecrireIci(): void {
+    const ici = new Map([...this.laisses, ...this.brouillons])
+    localStorage.setItem(TIROIR, JSON.stringify([...ici.values()]))
+  }
+
+  /** Dans le hub : écrit les corrections dans les fichiers du jeu, sur la branche d'essai, en un seul enregistrement. */
+  async enregistrer(depot: Depot, mot: string): Promise<boolean> {
+    this.finir()
+    const lot = this.modifiees
+    if (!lot.length) return false
+    const changer: Record<string, (actuel: string) => string> = {}
+    for (const groupe of new Set(lot.map((b) => b.groupe))) {
+      changer[FICHIERS[groupe].chemin] = (actuel) => {
+        const la = JSON.parse(actuel) as Record<string, unknown>
+        let change = false
+        for (const b of lot.filter((x) => x.groupe === groupe)) {
+          const ici = JSON.stringify(la[b.anim] ?? {})
+          if (ici === b.correction) continue
+          if (ici !== b.depuis) throw new Refus(`« ${b.anim} » a changé depuis que tu l’as ouverte : recharge la page.`)
+          if (b.correction === '{}') delete la[b.anim]
+          else la[b.anim] = JSON.parse(b.correction) as unknown
+          change = true
+        }
+        return change ? `${enJson(la)}\n` : actuel
+      }
+    }
+    const noms = lot.map((b) => `« ${b.anim} »`).join(', ')
+    const parti = await depot.enregistrer(changer, `Éditeur d’animations : ${noms}${mot ? `\n\n${mot}` : ''}`)
+    for (const b of lot) {
+      const corrections = FICHIERS[b.groupe].corrections as Record<string, unknown>
+      if (b.correction === '{}') delete corrections[b.anim]
+      else corrections[b.anim] = JSON.parse(b.correction) as unknown
+      const k = cle(b.groupe, b.anim)
+      clearTimeout(this.attentes.get(k))
+      // Retouché pendant l'envoi : ce qui est neuf reste un brouillon, qui part maintenant de ce qu'on vient d'écrire.
+      const depuis = this.brouillons.get(k)
+      if (depuis && depuis.correction !== b.correction) this.brouillons.set(k, { ...depuis, depuis: b.correction })
+      else this.brouillons.delete(k)
+    }
+    try {
+      this.ecrireIci()
+    } catch {
+      // Tant pis.
+    }
+    this.garde = this.brouillons.size ? 'dans ce navigateur' : 'du jeu'
+    this.change()
+    return parti
   }
 
   private deposer(brouillon: Brouillon): Promise<void> {

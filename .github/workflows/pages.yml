@@ -26,12 +26,18 @@ jobs:
       url: ${{ steps.envoi.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          # La version d'essai a besoin de l'histoire pour savoir ce que sa branche a changé.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
+      # La version d'essai à côté, dans dist/essai. Si elle ne se construit pas, le jeu part quand même.
+      - run: sh outils/hub/essai.sh
+        continue-on-error: true
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

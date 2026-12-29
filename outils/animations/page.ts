@@ -3,6 +3,7 @@ import './animations.css'
 import { type Correction, osTouches, type PointCorrige } from '../../src/affichage/corrections'
 import { creer } from '../../src/interface/elements'
 import { PROPRIETAIRES, rangDe } from '../catalogue/classement'
+import { brancherLaBarre, DANS_LE_HUB, depot, relireLEssai } from '../depot/barre'
 import { commun } from '../catalogue/partage'
 import { ouvrirSelecteur } from '../catalogue/selecteur'
 import { Carnet } from './carnet'
@@ -365,6 +366,23 @@ bouton('envoyer').addEventListener('click', async () => {
   const dit = mot.value.trim()
   const ici = dit && animation ? `${dit}\n(sur « ${animation.nom} », à ${t.toFixed(2)} s)` : dit
   b.disabled = true
+  if (DANS_LE_HUB) {
+    const repondre = (dit: string) => (el('reponse').textContent = dit)
+    if (!depot.connecte) repondre('Pour enregistrer, connecte-toi d’abord depuis l’accueil (← Éditeurs).')
+    else if (!carnet.modifiees.length) repondre('Rien à enregistrer : le mot part avec ta prochaine correction.')
+    else {
+      repondre('Enregistrement…')
+      try {
+        repondre((await carnet.enregistrer(depot, ici)) ? 'Enregistré sur la branche d’essai.' : 'C’était déjà enregistré.')
+        mot.value = ''
+        await relireLEssai()
+      } catch (erreur) {
+        repondre(erreur instanceof Error ? erreur.message : 'Pas enregistré.')
+      }
+    }
+    rafraichir()
+    return
+  }
   const parti = await carnet.envoyer(ici, b).catch(() => false)
   el('reponse').textContent = parti ? 'Envoyé. Claude les met dans le jeu et te répond dans la discussion.' : 'Pas envoyé d’ici : dis simplement à Claude que tes corrections sont prêtes.'
   if (parti) mot.value = ''
@@ -401,7 +419,6 @@ addEventListener('keyup', (e) => {
 })
 
 carnet.change = () => rafraichir()
-carnet.ouvrir()
 new ResizeObserver(() => vue.redimensionner(el('toiles').clientWidth, el('toiles').clientHeight)).observe(el('toiles'))
 
 let [avant, etatDuBouton] = [performance.now(), '']
@@ -426,4 +443,10 @@ function image(maintenant: number): void {
 }
 requestAnimationFrame(image)
 
-void choisirPerso('deuxieme')
+// Dans le hub, le mot n'est envoyé à personne : il reste avec l'enregistrement.
+if (DANS_LE_HUB) el('mot').previousElementSibling!.textContent = 'Une note avec l’enregistrement'
+// Dans le hub, les corrections enregistrées doivent être là avant le premier modèle.
+void brancherLaBarre(bouton('envoyer')).then(() => {
+  carnet.ouvrir()
+  void choisirPerso('deuxieme')
+})

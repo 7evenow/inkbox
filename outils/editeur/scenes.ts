@@ -84,6 +84,8 @@ export function filmDe(fiche: FicheDeScene): Film {
     lampes: [],
     fondus: [],
     ...(P.LISSAGES?.length ? { lissages: P.LISSAGES.map((l) => ({ ...l })) } : {}),
+    ...(P.RACCORDS?.length ? { raccords: P.RACCORDS.map((r) => ({ ...r })) } : {}),
+    ...(P.LIGNES && Object.keys(P.LIGNES).length ? { lignes: { ...P.LIGNES } } : {}),
   }
 }
 
@@ -175,7 +177,9 @@ export class SceneDuToit implements Jouee {
     const { partie, distribution, gestes, decor, fiche } = this
     // Le duel casse le toit ; les scènes d'après le trouvent cassé.
     const { raccords = [] } = this.contenu
-    const P = raccords.length ? { ...this.P, JEUX: { lui: raccorder(this.P.JEUX.lui, raccords.filter((r) => r.qui === 'lui')), elle: raccorder(this.P.JEUX.elle, raccords.filter((r) => r.qui === 'elle')) } } : this.P
+    const coupe = (qui: Qui) => raccorder(this.P.JEUX[qui], raccords.filter((r) => r.qui === qui))
+    // Ceux du film remplacent ceux que la partition tient de son fichier : le lecteur ne doit pas les poser deux fois.
+    const P = { ...this.P, RACCORDS: [], JEUX: raccords.length ? { lui: coupe('lui'), elle: coupe('elle') } : this.P.JEUX }
     const duel = new Duel(partie.rendu.ouvrir(), distribution, gestes, partie.jeu.terrain, partie.son, new Bruits(partie.son), fiche.partition === DUEL ? decor : null, P, fiche.supplement?.(decor) ?? null)
     if (fiche.partition === DUEL) decor.reparer()
     else decor.ruiner()

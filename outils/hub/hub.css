@@ -1,0 +1,182 @@
+@import '@fontsource/dela-gothic-one/latin-400.css';
+@import '@fontsource-variable/space-grotesk/wght.css';
+
+/* Les couleurs des éditeurs. */
+:root {
+  color-scheme: dark;
+  --fond: #16131d;
+  --volet: #1f1b29;
+  --bord: #342e42;
+  --texte: #f3eee0;
+  --discret: #a49db4;
+  --jaune: #ffcf3a;
+  --violet: #a68ee8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  background: var(--fond);
+  color: var(--texte);
+  font: 500 15px/1.45 'Space Grotesk Variable', system-ui, sans-serif;
+  padding: 32px 20px;
+}
+
+header,
+main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+h1,
+h2,
+#editeurs b {
+  font-family: 'Dela Gothic One', Impact, sans-serif;
+  font-weight: 400;
+}
+
+h1 {
+  font-size: 28px;
+  color: var(--jaune);
+}
+
+h2 {
+  font-size: 17px;
+}
+
+a {
+  color: var(--violet);
+}
+
+main {
+  display: grid;
+  gap: 16px;
+}
+
+#essai,
+#connexion {
+  display: grid;
+  gap: 10px;
+  background: var(--volet);
+  border: 1px solid var(--bord);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+#editeurs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+
+#editeurs a,
+#editeurs .avenir {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  height: 100%;
+  min-height: 118px;
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+
+#editeurs a {
+  background: var(--volet);
+  border: 1px solid var(--bord);
+  color: var(--texte);
+  text-decoration: none;
+}
+
+#editeurs a:hover,
+#editeurs a:focus-visible {
+  border-color: var(--jaune);
+}
+
+#editeurs b {
+  font-size: 19px;
+  color: var(--jaune);
+}
+
+#editeurs span,
+.discret {
+  color: var(--discret);
+}
+
+#editeurs .avenir {
+  place-content: center;
+  border: 1px dashed var(--bord);
+  color: var(--discret);
+  text-align: center;
+}
+
+#essai ul,
+#connexion ol {
+  padding-left: 20px;
+}
+
+#cle {
+  display: grid;
+  gap: 10px;
+}
+
+.actions,
+.rang {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button,
+input,
+.bouton {
+  font: inherit;
+  color: var(--texte);
+  background: var(--fond);
+  border: 1px solid var(--bord);
+  border-radius: 8px;
+  padding: 7px 13px;
+  text-decoration: none;
+}
+
+input {
+  flex: 1;
+  min-width: 220px;
+}
+
+button,
+.bouton {
+  cursor: pointer;
+}
+
+.fort {
+  background: var(--jaune);
+  border-color: var(--jaune);
+  color: var(--fond);
+  font-weight: 700;
+}
+
+#refus {
+  color: #ff9d9d;
+}
+
+#refus:empty {
+  display: none;
+}

@@ -4,6 +4,7 @@
  */
 import { BALADE } from '../../src/cinematique/balade'
 import type { Film, Retouche } from '../../src/cinematique/film/format'
+import { remplacer } from '../depot/jeu'
 
 type Donnees = Record<string, unknown>
 interface Base {
@@ -67,7 +68,7 @@ export class Carnet {
   /** Où ses brouillons se rangent, dans le navigateur et dans la base. */
   private readonly tiroir: string
   private readonly fiche: string
-  private readonly origine: string
+  private origine: string
   garde: Garde = 'du jeu'
   /** Le brouillon vient d'une version de la scène que le jeu n'a plus. */
   perime = false
@@ -220,6 +221,21 @@ export class Carnet {
       })
       .then(() => this.change('garde'))
     return this.ecriture
+  }
+
+  /** Ce film vient d'être enregistré : c'est lui, maintenant, la scène d'origine, et il n'y a plus de brouillon. */
+  adopter(enregistre: Film): void {
+    remplacer(this.original, enregistre)
+    this.origine = empreinte(JSON.stringify(this.original))
+    this.perime = false
+    clearTimeout(this.attente)
+    try {
+      localStorage.removeItem(this.tiroir)
+    } catch {
+      // Ce navigateur ne garde rien.
+    }
+    this.garde = 'du jeu'
+    this.change('carnet')
   }
 
   /** Ce qui n'est plus comme dans le jeu, en quelques mots. */
