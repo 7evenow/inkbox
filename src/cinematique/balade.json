@@ -31,21 +31,21 @@
   "repliques": [
     {"a": 5.4, "duree": 2.2, "qui": "lui", "texte": "T’es en retard."},
     {"a": 8.3, "duree": 2.8, "qui": "elle", "texte": "J’ai pris le plus court. Par les toits."},
-    {"a": 11.5, "duree": 2.0, "qui": "lui", "texte": "Allez, viens. On marche."},
+    {"a": 11.5, "duree": 2, "qui": "lui", "texte": "Allez, viens. On marche."},
     {"a": 14.6, "duree": 2.3, "qui": "elle", "texte": "Bon. C’est quoi, l’urgence ?"},
-    {"a": 17.6, "duree": 4.0, "qui": "lui", "texte": "La bande des ruelles. Hier soir, ils ont vidé une vitrine près du marché."},
+    {"a": 17.6, "duree": 4, "qui": "lui", "texte": "La bande des ruelles. Hier soir, ils ont vidé une vitrine près du marché."},
     {"a": 22.3, "duree": 1.7, "qui": "elle", "texte": "Et la police ?"},
     {"a": 24.6, "duree": 2.9, "qui": "lui", "texte": "Arrivée quand il restait que le verre."},
     {"a": 28.2, "duree": 2.4, "qui": "elle", "texte": "Donc c’est pour nous."},
     {"a": 31.5, "duree": 2.1, "qui": "lui", "texte": "J’ai jamais dit ça."},
-    {"a": 35.0, "duree": 4.4, "qui": "elle", "texte": "Tu m’as donné rendez-vous à onze heures du soir. Tu l’as dit."},
-    {"a": 41.0, "duree": 3.3, "qui": "lui", "texte": "Viens. Je te montre d’où je regarde."},
+    {"a": 35, "duree": 4.4, "qui": "elle", "texte": "Tu m’as donné rendez-vous à onze heures du soir. Tu l’as dit."},
+    {"a": 41, "duree": 3.3, "qui": "lui", "texte": "Viens. Je te montre d’où je regarde."},
     {"a": 49.6, "duree": 2.2, "qui": "elle", "texte": "C’est calme, vu d’ici."},
-    {"a": 53.0, "duree": 4.6, "qui": "lui", "texte": "C’est pour ça que je monte. D’en bas, on voit que les problèmes."},
+    {"a": 53, "duree": 4.6, "qui": "lui", "texte": "C’est pour ça que je monte. D’en bas, on voit que les problèmes."},
     {"a": 59.3, "duree": 2.8, "qui": "elle", "texte": "Tu te prends pour un héros, maintenant ?"},
     {"a": 63.6, "duree": 3.8, "qui": "lui", "texte": "Non. Les héros ont un badge. Et des horaires."},
-    {"a": 69.0, "duree": 2.6, "qui": "elle", "texte": "Tant mieux. Les horaires et moi…"},
-    {"a": 72.6, "duree": 2.0, "qui": "lui", "texte": "Demain, même heure ?"},
+    {"a": 69, "duree": 2.6, "qui": "elle", "texte": "Tant mieux. Les horaires et moi…"},
+    {"a": 72.6, "duree": 2, "qui": "lui", "texte": "Demain, même heure ?"},
     {"a": 76.2, "duree": 2.6, "qui": "elle", "texte": "Je serai en retard."}
   ],
   "gestes": [
@@ -54,21 +54,32 @@
     {"a": 14.6, "duree": 2.2, "qui": "elle", "nom": "Cine insiste"},
     {"a": 17.6, "duree": 2.6, "qui": "lui", "nom": "Cine explique", "main": "D"},
     {"a": 20.3, "duree": 1.8, "qui": "lui", "nom": "Cine insiste"},
-    {"a": 24.7, "duree": 1.9, "qui": "lui", "nom": "Cine hausse"},
     {"a": 28.1, "duree": 2.3, "qui": "elle", "nom": "Cine insiste"},
     {"a": 31.4, "duree": 1.9, "qui": "lui", "nom": "Cine hausse"},
-    {"a": 35.0, "duree": 2.6, "qui": "elle", "nom": "Cine explique"},
+    {"a": 35, "duree": 2.6, "qui": "elle", "nom": "Cine explique"},
     {"a": 37.9, "duree": 3.8, "qui": "elle", "nom": "Cine nuque", "buste": true},
     {"a": 41.6, "duree": 2.6, "qui": "lui", "nom": "Cine pointe", "main": "D"},
     {"a": 53.6, "duree": 2.8, "qui": "lui", "nom": "Cine explique", "main": "D"},
     {"a": 59.4, "duree": 2.1, "qui": "elle", "nom": "Cine moi"},
-    {"a": 63.8, "duree": 2.0, "qui": "lui", "nom": "Cine hausse"},
-    {"a": 70.0, "duree": 1.9, "qui": "elle", "nom": "Cine rit", "buste": true},
-    {"a": 72.7, "duree": 2.0, "qui": "lui", "nom": "Cine explique", "main": "D"},
+    {"a": 63.8, "duree": 2, "qui": "lui", "nom": "Cine hausse"},
+    {"a": 70, "duree": 1.9, "qui": "elle", "nom": "Cine rit", "buste": true},
+    {"a": 72.7, "duree": 2, "qui": "lui", "nom": "Cine explique", "main": "D"},
     {"a": 77.6, "duree": 1.8, "qui": "elle", "nom": "Cine rit", "buste": true}
   ],
   "regards": [],
-  "retouches": [],
+  "retouches": [
+    {"de": 20.31, "a": 22.1, "fondu": 0.35, "qui": "lui", "os": {"brasG": [-5.6, 13.7, 21.8], "brasD": [-7.3, -18.9, -20.3], "mainG": [0, 0, -27.6]}},
+    {"de": 52.6, "a": 68.4, "fondu": 0.35, "qui": "elle", "os": {"tete": [5.7, -5.9, 23.5]}},
+    {
+      "de": 59.45,
+      "a": 61.5,
+      "fondu": 0.35,
+      "qui": "elle",
+      "os": {"avantbrasD": [22.3, -51.8, -30], "mainD": [9.1, -36.2, -11.1], "brasD": [-28.5, 1.9, -46.7]}
+    },
+    {"de": 63.75, "a": 67.4, "fondu": 0.35, "qui": "lui", "os": {"tete": [-1.4, 21.5, 24.3], "torse": [-16.5, 15.2, 0]}},
+    {"de": 72.65, "a": 75.4, "fondu": 0.35, "qui": "lui", "os": {"tete": [0, 22.6, 15.3]}}
+  ],
   "camera": [
     {
       "de": 0,
@@ -91,7 +102,7 @@
     {
       "de": 11.2,
       "champ": 38,
-      "oeil": [{"u": 0, "en": "deux", "p": [-3.7, 1.2, 0.1]}, {"u": 1, "en": "deux", "p": [-4.0, 1.2, 0.1]}],
+      "oeil": [{"u": 0, "en": "deux", "p": [-3.7, 1.2, 0.1]}, {"u": 1, "en": "deux", "p": [-4, 1.2, 0.1]}],
       "vise": [{"u": 0, "en": "deux", "p": [0, 1.02, 0]}]
     },
     {
@@ -121,7 +132,7 @@
     {
       "de": 34.6,
       "champ": 40,
-      "oeil": [{"u": 0, "en": "deux", "p": [5.6, 2.4, -1.7]}, {"u": 1, "en": "deux", "p": [7.0, 3.8, -1.7], "courbe": ["droite", "douce", "droite"]}],
+      "oeil": [{"u": 0, "en": "deux", "p": [5.6, 2.4, -1.7]}, {"u": 1, "en": "deux", "p": [7, 3.8, -1.7], "courbe": ["droite", "douce", "droite"]}],
       "vise": [{"u": 0, "en": "deux", "p": [-4, 0.9, 0.3]}]
     },
     {
@@ -137,7 +148,7 @@
     {
       "de": 46,
       "champ": 46,
-      "oeil": [{"u": 0, "en": "monde", "p": [-131, 23, 70]}, {"u": 1, "en": "monde", "p": [-140.9, 15.5, 65.3], "courbe": "douce"}],
+      "oeil": [{"u": 0, "en": "monde", "p": [-131, 23, 70]}, {"u": 1, "en": "monde", "p": [-140.9, 15.5, 64.81], "courbe": "douce"}],
       "vise": [{"u": 0, "en": "monde", "p": [-160, 9, 52]}, {"u": 1, "en": "monde", "p": [-147, 13.2, 62.2], "courbe": "douce"}]
     },
     {

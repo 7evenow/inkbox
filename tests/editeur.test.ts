@@ -117,7 +117,7 @@ describe('l’éditeur', () => {
       jouer(0.1)
       const sans = tete()
       editeur.contexte.carnet.modifier('carnet', (f) => f.retouches.push({ de: 19, a: 21, fondu: 0.3, qui, os: { tete: [40, 0, 0], brasG: [0, 0, 60] } }))
-      editeur.contexte.choisir({ piste: p, element: film().retouches.find((r: Retouche) => r.qui === qui)! })
+      editeur.contexte.choisir({ piste: p, element: film().retouches.find((r: Retouche) => r.qui === qui && r.de === 19)! })
       editeur.contexte.os = 'tete'
       editeur.contexte.choisir(editeur.contexte.choix)
       jouer(0.3)
