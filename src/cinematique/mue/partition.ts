@@ -6,6 +6,7 @@
  * Écrite comme le duel, et jouée par le même lecteur : voir `../duel/partition.ts`.
  */
 
+import type { Retouche } from '../film/format'
 import type { Jeu, Partition, Pas, Plan, Qui, Replique, Signal } from '../duel/partition'
 import { encaisser, enchainer } from '../duel/enchainement'
 import { ARENE } from '../duel/partition'
@@ -35,7 +36,8 @@ export const ENTREES: Readonly<Record<Qui, number>> = { lui: 0, elle: 0 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
   lui: [
-    { t: 0, anim: 'Claque', duree: 0.85, a: 0.7 },
+    // Sa claque porte à 0,4 s, puis il continue jusqu'au coup suivant : arrêtée à 0,7, il restait figé 0,35 s.
+    { t: 0, anim: 'Claque', duree: 0.85, cles: [[0, 0], [0.4, 0.47], [0.97, 0.745]] },
     ...encaisser(2.98, [
       { anim: 'Encaisse visage', t: 0.97 },
       { anim: 'Encaisse tour', t: 1.62 },
@@ -240,3 +242,6 @@ export const PLANS: readonly Plan[] = [
   // Lui, et plus rien de sec derrière eux.
   { de: 31.6, champ: 46, oeil: [-0.2, 0.5, 2.6], puis: [-1.3, 0.6, 1.9], vise: [-4, 1.3, 0] },
 ]
+
+/** Il baisse la tête et le buste le temps qu'elle avance sur lui : sa jambe passait dedans. */
+export const RETOUCHES: readonly Retouche[] = [{ de: 0.42, a: 1, fondu: 0.18, qui: 'lui', os: { torse: [-16, 0, 0], tete: [-24, 0, 0] } }]
