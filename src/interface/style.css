@@ -1477,12 +1477,24 @@ kbd {
 }
 
 /* Une cinématique : le jeu s'efface, deux bandes noires, et ce qu'ils disent en bas. */
-.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser) {
+.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss:not(.remplit), #a-terre, #annonce, #repere, #a-presser) {
   visibility: hidden;
+}
+
+/* Sauf la petite touche, quand la scène s'arrête pour elle. */
+.en-cinema #a-presser.urgent {
+  visibility: visible;
+  z-index: 41;
 }
 
 .en-cinema #toile {
   cursor: none;
+}
+
+/* Sa barre qui se remplit, sous la bande noire du haut. */
+.en-cinema #boss.remplit {
+  top: 12vh;
+  z-index: 60;
 }
 
 #cinema {
@@ -1580,4 +1592,54 @@ kbd {
   opacity: 1;
   transform: scale(1) rotate(-2deg);
   transition: opacity 0.16s, transform 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+/* La fin d'un combat de boss, filmée comme une scène : deux bandes noires, et plus rien du combat à l'écran. */
+html::before,
+html::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #05030a;
+  z-index: 3;
+  pointer-events: none;
+  transition: height 0.35s ease;
+}
+
+html::before {
+  top: 0;
+}
+
+html::after {
+  bottom: 0;
+}
+
+/* Il y a urgence : la même petite touche, et un anneau fin qui se referme sur elle. */
+#a-presser > span {
+  display: none;
+}
+
+#a-presser.urgent {
+  z-index: 4;
+}
+
+#a-presser.urgent > span {
+  display: block;
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--papier);
+  border-radius: 50%;
+  translate: -50% -50%;
+  scale: calc(1 + var(--reste) * 1.2);
+}
+
+#a-presser.attend > b {
+  opacity: 0.55;
+}
+
+#a-presser.attend > span {
+  display: none;
 }

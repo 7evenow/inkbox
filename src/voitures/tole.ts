@@ -99,10 +99,10 @@ function tour({ bouts, large }: Coque, longueur: number): [number, number][] {
   ]
 }
 
-export function former(coque: Coque): Tole {
-  const { avant, arriere, large, retrait = 0, bas, haut, dessus, bombe = 4, ailes = [], niveaux = NIVEAUX, pli = 30 } = coque
-  const longueur = lire(avant, 0.5) - lire(arriere, 0.5)
-  const contour = tour(coque, longueur)
+/** Le demi-tour d'une coque, et où tombe chacun de ses points à la hauteur `v` de la peau. */
+function peler(coque: Coque): { contour: [number, number][]; point: (place: readonly [number, number], v: number) => Coin } {
+  const { avant, arriere, large, retrait = 0, bas, haut, ailes = [] } = coque
+  const contour = tour(coque, lire(avant, 0.5) - lire(arriere, 0.5))
   const point = ([part, le]: readonly [number, number], v: number): Coin => {
     const z = meler(lire(arriere, v), lire(avant, v), le)
     const y = meler(lire(bas, z), lire(haut, z), v)
@@ -112,6 +112,18 @@ export function former(coque: Coque): Tole {
     }, 0)
     return [part * (lire(large, z) - lire(retrait, v) + gonfle), y, z]
   }
+  return { contour, point }
+}
+
+/** Le bord du bas d'une coque, de l'avant vers l'arrière : ce que suit son plancher. */
+export function semelle(coque: Coque): Coin[] {
+  const { contour, point } = peler(coque)
+  return contour.map((place) => point(place, (coque.niveaux ?? NIVEAUX)[0]!))
+}
+
+export function former(coque: Coque): Tole {
+  const { dessus, bombe = 4, niveaux = NIVEAUX, pli = 30 } = coque
+  const { contour, point } = peler(coque)
   const peau = niveaux.map((v) => contour.map((place) => point(place, v)))
   const bord = peau.at(-1)!
   const [zAvant, zArriere] = [bord[0]![2], bord.at(-1)![2]]

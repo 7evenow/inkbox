@@ -1,15 +1,21 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../affichage/perso'
 import type { EffetsDeScene, Instant, OutilsDeScene, Signe } from '../../../affichage/scene-effets'
-import { approcher } from '../../../commun/maths'
+import { approcher, palier } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 import { BruitsDuPremier } from '../son/bruits'
 import { type CorpsDuPremier, SANS_ENCRE } from './corps'
+import { criniere } from './criniere'
 import { Coulees } from './coulees'
 import { Eclat } from './eclat'
 import { Flash } from './flash'
+import { Aspire } from './formes/aspire'
+import { Cercle } from './formes/cercle'
+import { Cocon } from './formes/cocon'
 import { Lame } from './formes/lame'
 import { Pieux } from './formes/pieux'
+import { Porteur } from './formes/porteur'
+import { Surgissement } from './formes/surgissement'
 import { type Cible, Tentacules } from './formes/tentacules'
 import { Manches } from './manches'
 import { Nappes } from './nappes'
@@ -20,12 +26,17 @@ const [RAIDEUR, FREIN, RENTRE] = [420, 24, 0.1]
 const [TOUT_LE_BRAS, GRIMPE, RESTE] = [0.7, 4.2, 0.45]
 const [SANS_LE_BRAS, SORTIES] = [0.62, 0.25]
 const LUEUR = { depart: -0.6, vite: 2.6 }
+/** En combien de temps sa lame sort à côté de son tentacule, en secondes. */
+const SORT_LA_LAME = 0.18
+/** L'encre qui tombe de lui quand il apparaît dans sa dernière forme, en secondes. */
+const DECOUVRE = 1.3
 
 /**
  * Son encre dans une cinématique : la lame, les tentacules, les éclaboussures, les pieux, comme en combat, mais commandés par le scénario.
  * Les signaux : `forme` (genre : normale, lame, tentacules), `tenue` (genre : noir, capuche, humain), `gicle`, `gouttes`, `mare` (`force` : son rayon,
- * `nombre` : combien de secondes elle reste), `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
- * sa traînée le suit), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
+ * `nombre` : combien de secondes elle reste), `territoire` (sa dernière forme ; la forme `mixte` : la lame au bras droit, un tentacule au gauche),
+ * `porte` (genre : lequel des trois ; `ou` le milieu de la voiture, `vers` sa longueur, `force` sorti du sol, `nombre` enroulé), `cocon` (genre : monte, bat, eclate ; `nombre` : en combien de secondes il se ferme), `deja` (genre : déjà sorti, comme un combat l'a laissé ; `force` : la grosseur), `aspire` (`nombre` secondes), `surgit`, `coule` (genre : la main, G ou D ; `force` : combien de secondes), `glisse` (`force` : combien de secondes
+ * sa traînée le suit), `cercle` (genre : trace, deborde ; `ou` son milieu, `force` son rayon : la pointe de sa lame le dessine), `paroi` (une face où ses coulées s'écrasent), `pieux`, `eclair`, `bruit`.
  */
 export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private readonly manches: Manches
@@ -41,11 +52,26 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   private voulue = 'normale'
   private montree = 'normale'
   private pousse = 0
+  /** Sa lame, quand elle sort à côté d'un tentacule déjà là : de 0 à 1. */
+  private lameSortie = 1
   private elan = 0
   private lueur = 2
   private sol = 0
   private fuite = 0
   private main: 'G' | 'D' = 'G'
+  private readonly crins: ReturnType<typeof criniere>
+  private readonly cocon: Cocon
+  private readonly cercle: Cercle
+  /** Les grands tentacules qui portent des voitures : voir le signal `porte`. */
+  private readonly porteurs: readonly Porteur[]
+  private goutte = 0
+  private readonly aspire: Aspire
+  private readonly surgis: Surgissement[]
+  private prochainSurgi = 0
+  /** L'encre qui monte vers lui : d'où, et depuis combien de temps sur combien. */
+  private monte: { ou: THREE.Vector3; age: number; duree: number } | null = null
+  private possede = false
+  private depouille = Infinity
 
   constructor(
     outils: OutilsDeScene,
@@ -62,6 +88,14 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.eclats = [0, 1, 2, 3].map(() => ({ eclat: new Eclat(loge), ou: new THREE.Vector3() }))
     this.bruits = new BruitsDuPremier(son)
     this.bruits.mouille = true
+    // Sa crinière se mesure tant qu'il est au repos : avant sa première pose.
+    this.crins = criniere(corps as Perso)
+    this.cocon = new Cocon(loge)
+    this.cercle = new Cercle(loge)
+    // Trois pour les voitures, et un fin, pour la prendre par la cheville.
+    this.porteurs = [1, 1, 1, 0.24].map((taille) => new Porteur(loge, taille))
+    this.aspire = new Aspire(loge)
+    this.surgis = [0, 1, 2, 3, 4].map(() => new Surgissement(loge))
   }
 
   /** Déjà en forme, sans la voir sortir : pour un combat qui commence là où une scène l'a laissé. */
@@ -84,6 +118,12 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   }
 
   signal(nom: string, { ou, vers = HAUT, force = 1, nombre, genre = '', son }: Signe): void {
+    if (nom === 'porte') {
+      // La cheville : `vers` est là d'où il sort, et son axe va de là jusqu'à elle.
+      const cheville = genre === '3'
+      const axe = cheville ? AXE_PRIS.subVectors(ou!, vers).setY(0).normalize() : vers
+      return this.porteurs[Number(genre)]?.poser(ou!, axe, this.sol, force, nombre ?? 0, 1 / 60, cheville ? vers : undefined)
+    }
     if (son) this.bruits.reagir(son as unknown as Evenement)
     if (nom === 'forme') {
       if (genre !== this.voulue) this.bruits.reagir({ nom: 'forme', forme: genre, enFrappant: false } as unknown as Evenement)
@@ -91,9 +131,24 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     } else if (nom === 'tenue') this.corps.habiller(genre === 'noir' ? { noir: true } : genre === 'capuche' ? { capuche: true } : { noir: false, capuche: false })
     else if (nom === 'coule') this.verser(genre === 'G' ? 'G' : 'D', force)
     else if (nom === 'glisse') this.nappes.glisser(() => this.corps.place.position, force, 0.75, this.sol)
+    if (nom === 'deja' && (genre === 'lame' || genre === 'tentacules')) {
+      this.enForme(genre)
+      this.grossir(force)
+    }
+    if (nom === 'territoire') {
+      this.possede = genre !== 'non'
+      this.corps.posseder(this.possede)
+      this.depouille = 0
+    } else if (nom === 'cocon' && genre === 'bat') this.cocon.battre()
+    else if (nom === 'cocon' && genre === 'eclate') this.cocon.eclater()
+    else if (nom === 'cercle' && genre === 'deborde') this.cercle.deborder()
     if (!ou) return
     // `ou` : un point de sa face ; `vers` : de quel côté elle regarde ; `force` : sa demi-largeur.
-    if (nom === 'paroi') this.coulees.paroi = { ou, vers, large: force }
+    if (nom === 'cercle') this.cercle.tracer(ou, force)
+    else if (nom === 'cocon') this.cocon.monter(ou, nombre ?? 3)
+    else if (nom === 'aspire') this.monte = { ou, age: 0, duree: nombre ?? 3 }
+    else if (nom === 'surgit') this.surgis[this.prochainSurgi++ % this.surgis.length]!.jaillir(ou)
+    else if (nom === 'paroi') this.coulees.paroi = { ou, vers, large: force }
     else if (nom === 'gicle') {
       this.gicler(ou, vers, force)
       this.coulees.gicler(ou, vers, force, Math.round(6 * force), this.sol)
@@ -121,6 +176,17 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
   avancer({ anim, place, bras, cible, sol, oeil, dt }: Instant, chacun?: readonly [Cible | null, Cible | null]): void {
     this.sol = sol
     OEIL.copy(oeil.position)
+    // De ses deux tentacules à sa dernière forme : le gauche reste, seul le droit cède sa place à la lame.
+    if (this.montree === 'tentacules' && this.voulue === 'mixte') {
+      this.montree = 'mixte'
+      this.lameSortie = 0
+      this.lueur = LUEUR.depart
+      this.tentacules[1]!.effacer()
+      const ici = OU.setFromMatrixPosition(this.corps.os('mainD').matrixWorld)
+      SENS.set(-1, 0.2, 0).applyAxisAngle(HAUT, this.corps.place.rotation.y)
+      this.coulees.gicler(ici, SENS, 0.7, 7, sol)
+    }
+    this.lameSortie = Math.min(1, this.lameSortie + dt / SORT_LA_LAME)
     // L'ancienne forme rentre d'abord, la suivante pousse ensuite.
     if (this.montree === this.voulue && this.montree !== 'normale') this.jaillir(dt)
     else this.pousse = approcher(this.pousse, 0, dt / RENTRE)
@@ -140,14 +206,23 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     }
     if (this.montree !== 'normale') {
       this.manches.couvrir('D', this.pousse < 0.9 ? TOUT_LE_BRAS : RESTE, GRIMPE)
-      if (this.montree === 'tentacules') this.manches.couvrir('G', this.pousse < 0.9 ? TOUT_LE_BRAS : RESTE, GRIMPE)
+      if (this.montree !== 'lame') this.manches.couvrir('G', this.pousse < 0.9 ? TOUT_LE_BRAS : RESTE, GRIMPE)
     }
     this.lueur += dt * LUEUR.vite
-    this.lame.avancer(this.montree === 'lame' ? this.pousse : 0, this.lueur, dt)
+    this.lame.avancer(this.montree === 'lame' ? this.pousse : this.montree === 'mixte' ? this.pousse * (1 - (1 - this.lameSortie) ** 3) : 0, this.lueur, dt)
     const geste = bras ?? { anim, place }
-    if (this.montree === 'tentacules') this.tentacules.forEach((tentacule, i) => tentacule.avancer(geste.anim, geste.place, chacun ? chacun[i]! : cible, sol, Math.max(0, this.pousse), dt))
+    // Dans sa dernière forme, seul le bras gauche est un tentacule : l'autre porte la lame.
+    const tendus = this.montree === 'tentacules' ? this.tentacules : this.montree === 'mixte' ? this.tentacules.slice(0, 1) : []
+    tendus.forEach((tentacule, i) => tentacule.avancer(geste.anim, geste.place, chacun ? chacun[i]! : cible, sol, Math.max(0, this.pousse), dt))
     const [gauche, droit] = this.tentacules.map(({ sorties }) => (sorties > SORTIES ? SANS_LE_BRAS : SANS_ENCRE)) as [number, number]
     this.corps.uniformes.uSansBras.value.set(gauche, droit)
+    this.avancerLaMue(dt)
+    this.cercle.avancer(this.montree === 'mixte' || this.montree === 'lame' ? this.lame.pointe : null, this.corps.place.position, dt)
+    // Là où le trait s'écrit, l'encre gicle.
+    if (this.cercle.ecrit && (this.goutte -= dt) <= 0) {
+      this.goutte = 0.07
+      this.coulees.gicler(this.cercle.tete, HAUT, 0.9, 4, sol)
+    }
     this.manches.avancer(dt)
     // Tant qu'il est tout en encre, elle coule de ses mains, l'une après l'autre.
     if (this.corps.tenue.noir && (this.fuite -= dt) <= 0) {
@@ -170,13 +245,37 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
     this.pieux.avancer(dt)
     for (const { eclat, ou } of this.eclats) eclat.avancer(ou.x, ou.y, ou.z, dt)
     this.flash.avancer(oeil, dt)
+    this.cocon.avancer(dt)
+    for (const surgi of this.surgis) surgi.avancer(dt)
     this.coulees.avancer(dt, oeil.position)
     this.nappes.avancer(dt)
   }
 
   fermer(): void {
     this.bruits.fermer()
+    this.corps.posseder(false)
+    this.corps.uniformes.uPossede.value = this.corps.uniformes.uNoirceur.value = 0
     this.corps.habiller({ noir: false, capuche: false })
+  }
+
+  /** La crinière vit, l'encre qui le couvrait retombe, et celle du sol monte vers lui. */
+  private avancerLaMue(dt: number): void {
+    if (this.possede) this.crins.avancer(dt)
+    else this.crins.oublier()
+    if (this.depouille !== Infinity) {
+      this.depouille += dt
+      this.corps.uniformes.uNoirceur.value = 1 - palier(0, DECOUVRE, this.depouille)
+      this.corps.uniformes.uPossede.value = this.possede ? 1 : 0
+    }
+    const monte = this.monte
+    if (!monte) return
+    monte.age += dt
+    if (monte.age >= monte.duree) {
+      this.monte = null
+      return this.aspire.effacer()
+    }
+    VERS_LUI.copy(monte.ou).setY(monte.ou.y + 0.9)
+    this.aspire.monter(monte.ou, VERS_LUI, Math.min(1, (1.6 * monte.age) / monte.duree), dt)
   }
 
   private jaillir(dt: number): void {
@@ -197,4 +296,6 @@ export class EffetsDeSceneDuPremier implements EffetsDeScene {
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0)
+const VERS_LUI = new THREE.Vector3()
 const [OU, SENS, OEIL] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+const AXE_PRIS = new THREE.Vector3()

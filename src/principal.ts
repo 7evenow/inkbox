@@ -150,6 +150,7 @@ async function lancer(): Promise<void> {
         partie.scene.passer()
         commandes.oublier()
       } else if (action === 'son') son.muet = !son.muet
+      else if (action === 'arreter' || action === 'pieds' || action === 'poings') partie.presserDansLaScene()
       return true
     }
     if (enJeu && !panneau.ouvert && !carte?.ouverte && faitParler(action) && partie.parler()) return true

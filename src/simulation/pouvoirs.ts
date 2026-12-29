@@ -7,6 +7,10 @@ import { MONTEE_MAX } from './trajet'
 
 /** Une touche qui ferait quelque chose à cet endroit : son bouton de manette, sa lettre au clavier. */
 export interface AFaire {
+  /** Il y a urgence : le temps qu'il reste, de 1 à 0. La touche s'affiche alors en grand, avec un anneau qui se referme. */
+  readonly reste?: number
+  /** Ce n'est pas encore le moment : elle prévient seulement. */
+  readonly attend?: boolean
   readonly x: number
   readonly y: number
   readonly z: number
@@ -150,6 +154,16 @@ export class Pouvoirs {
   intouchable(_jeu: Jeu): boolean {
     return false
   }
+
+  /** Le boss lui jette quelque chose de là-bas : le temps peut ralentir, pour le voir venir. */
+  voirVenir(_jeu: Jeu, _ou: Readonly<Record<'x' | 'y' | 'z', number>>): void {}
+
+
+  /** Une explosion du perso là, qui emporte ce qu'elle frappe vers là-bas. */
+  eclater(_jeu: Jeu, _de: { x: number; y: number; z: number }, _vers: { x: number; y: number; z: number }): void {}
+
+  /** Libéré de l'encre qui le tenait, il part vers cet angle. */
+  sArracher(_jeu: Jeu, _angle: number): void {}
 
   /** Un bras de boss, esquivé au dernier moment, est resté tendu le long de ce segment : il peut le saisir, et le lui retourner. Faux : il n'en fait rien. */
   retourner(_jeu: Jeu, _bras: { x: number; y: number; z: number; dx: number; dz: number; long: number }): boolean {

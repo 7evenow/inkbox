@@ -13,6 +13,21 @@ Des scènes jouées par le jeu lui-même, pas des vidéos. La première : le pre
 | `habillage.ts` | les bandes noires, les sous-titres, le noir (leur style est à la fin de `interface/style.css`) |
 | `gestes.glb` | ses animations |
 
+## La mue
+
+À la fin de la seconde phase du boss, la mue se joue sur le toit (`mue/partition.ts`). Elle est écrite comme le duel et jouée par le même lecteur (`duel/duel.ts`, à qui on passe la partition). Elle ne touche pas au décor : la casse du duel reste. Il n'y a pas encore de troisième phase : après la scène, le combat s'arrête.
+
+Demandes de Théo (28 décembre) : ses bras et ses tentacules sont ceux qui existent, on peut leur créer des mouvements, et rien ne doit rentrer dans le corps.
+
+- **Ses gestes** : ceux du premier perso (`Tentacules poussent`, `Garde tentacules`, `Lame pousse`, `Garde lame`) et trois à la scène (`Mue vacille`, `Mue plie`, `Mue couve`, dans `sources-perso/duel/animations_mue.py`, tirés des siens).
+- **Ses tentacules** suivent le nom du geste : leur chorégraphie est dans `persos/premier/affichage/formes/gestes.ts`. Un geste sans ligne là garde la garde.
+- **Le cocon** (`formes/cocon.ts`, `nuanceurs/cocon*`) est une seule peau d'encre : elle monte en langues, se ferme en goutte, se fend à chaque battement, puis s'ouvre en pans.
+- **La fin** amène le rond de la troisième phase (idée choisie par Théo : « le cercle tracé », sans qu'il « tourne de manière chelou »). Il pivote d'un seul tour, bas, la pointe de la lame au sol (`Mue trace`), le trait court au loin, puis l'encre déborde et noie le toit dehors (`formes/cercle.ts`, signal `cercle`). Le rond a la place, la taille et l'encre de celui du combat (13 m autour de `TOIT.x`, `TOIT.z + 1,5`), et noie le même sol, toute la dalle jusqu'aux parapets : si l'un change, l'autre aussi.
+
+## Le final du boss (`final/`)
+
+Une cinématique où l'on appuie : même moteur que les autres. `PORTES` dit quand la scène ralentit et attend la touche, et quelle partition se joue si on la manque (`manquee`). `voitures.ts` donne la route de chaque voiture, les deux moitiés de celle qu'il tranche, et commande les tentacules (signal `porte`). `camera.ts` filme tout d'une seule prise : des clés accrochées à elle, à lui ou à une voiture (la partition n'a pas de plans, `Supplement.filmer` passe devant). Une nouvelle clé se vérifie de face à face : la caméra ne doit traverser ni voiture ni corps entre deux clés. Dans `CHEMINS`, `lisse`, `tangage` et `roulis` la font voler et basculer. Gestes : `sources-perso/duel/animations_final.py`, puis `construire_final.py` et `npm run alleger-gestes`.
+
 ## Ce qu'il faut savoir
 
 - **Qui joue** est dit ailleurs : `RENDEZ_VOUS` dans `persos/tous.ts`. Ici on ne connaît que `lui` (celui qui attend) et `elle`. Comment construire leur corps : `figurant` dans leur fiche.

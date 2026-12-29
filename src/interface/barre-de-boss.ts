@@ -14,6 +14,7 @@ export class BarreDeBoss {
   private readonly jauge = creer('div', {}, this.perdu, this.reste, this.crans)
   private readonly racine = creer('div', { id: 'boss', 'aria-hidden': 'true' }, this.nom, this.jauge)
   private combat: CombatDeBoss | null = null
+  private phase = 0
   private trace = 1
   private depuis = Infinity
 
@@ -31,6 +32,18 @@ export class BarreDeBoss {
     this.jauge.animate([{ filter: 'brightness(2.2)' }, { filter: 'none' }], { duration: 260 })
   }
 
+  /** Dans une scène : elle se remplit sous les yeux, à cette part. Null : la scène ne la montre pas. */
+  remplir(part: number | null, nom: string): void {
+    this.racine.classList.toggle('remplit', part !== null)
+    if (part === null) return
+    this.combat = null
+    this.nom.textContent = nom
+    this.crans.replaceChildren()
+    this.racine.classList.add('visible')
+    this.racine.classList.remove('ouvert')
+    this.reste.style.transform = this.perdu.style.transform = `scaleX(${part.toFixed(3)})`
+  }
+
   /** À chaque image. `combat` : null hors d'un combat. `dt` : le temps du joueur, en secondes. */
   montrer(combat: CombatDeBoss | null, dt: number): void {
     if (combat !== this.combat) {
@@ -39,6 +52,14 @@ export class BarreDeBoss {
       if (combat) {
         this.nom.textContent = combat.definition.nom
         this.crans.replaceChildren(...combat.definition.seuils.map((seuil) => creer('s', { style: `left: ${seuil * 100}%` })))
+      }
+    }
+    // Sa dernière barre est à elle : sans cran.
+    if (combat && combat.phase !== this.phase) {
+      this.phase = combat.phase
+      if (combat.definition.phases[combat.phase]?.vie) {
+        this.crans.replaceChildren()
+        this.trace = 1
       }
     }
     this.racine.classList.toggle('visible', combat !== null && !combat.boss.hors)

@@ -10,6 +10,7 @@ import { TOUS_LES_COUPS } from '../simulation/combat/coups-de-situation'
 import { TOUTES_LES_ESQUIVES } from '../simulation/combat/esquive'
 import { AVANT_LE_RETOUR } from '../../../simulation/boss/combat'
 import { GRANDE_VRILLE } from '../simulation/combat/grande-esquive'
+import { BONDIT, RETOMBE } from '../simulation/combat/renvoi'
 import { S_EN_REMET, Y_VA } from '../simulation/combat/saisie'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
@@ -402,13 +403,14 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Un coup, une esquive, un bond, ou sa garde. Vrai si elle se bat. */
   private seBattre(vue: VueDuDeuxieme, dt: number): boolean {
-    const { coup, bond, esquive, vrille } = vue
+    const { coup, bond, esquive, vrille, renvoi } = vue
     const avant = this.combat
     // Chaque coup finit armé de l'autre côté : sa garde aussi.
-    const [nom, aGauche, place] = vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
+    // Elle jaillit ramassée, puis détone à bout portant.
+    const [nom, aGauche, place] = renvoi ? (renvoi.age < BONDIT ? ['Bond de rue', false, renvoi.age / BONDIT] : ['Detonation', false, Math.min(1, 0.3 + 0.7 * ((renvoi.age - BONDIT) / RETOMBE))]) : vrille ? [GRANDE_VRILLE.nom, vrille.aDroite, vrille.place] : coup ? [coup.geste.nom, coup.aGauche, coup.place] : esquive ? [esquive.geste.nom, esquive.aDroite, esquive.place] : bond ? ['Bond de rue', bond.aGauche, bond.place] : ['', false, 0]
     const encore = esquive !== null && esquive.place < this.evite
     this.evite = esquive?.place ?? 1
-    if (vrille || coup || esquive || bond) {
+    if (renvoi || vrille || coup || esquive || bond) {
       this.combat = cote(nom, aGauche)
       if (this.combat !== avant || encore) this.animations.couper(esquive || vrille ? S_ARRACHE : avant === null ? SE_BAT : D_UN_COUP_A_L_AUTRE)
       if (coup || esquive || vrille) this.gardeAGauche = !aGauche

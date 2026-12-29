@@ -131,7 +131,10 @@ void main() {
   float bas = exp(-max(p.y, 0.) * .16);
   float epais = ciel ? .0 : 1. - exp(-loin * .0062 * uBrumeNuit * (.55 + .9 * bas));
   teinte = mix(teinte, uAirNuit, epais * .85);
-  teinte += halo * .017 * uBrumeNuit * uNeons;
+  // L'encre du sol et sa vague (numéros 77 et 78 de la famille 200) restent noires : sur elles, le halo chaud des
+  // lampadaires virerait au kaki.
+  float flaque = corps * step(abs(encre.z * 255. - 77.5), 1.) * step(abs(encre.w * 255. - 200.), .5);
+  teinte += halo * .017 * uBrumeNuit * uNeons * mix(vec3(1.), vec3(.12, .1, .45), flaque);
 
   // Entre le jour et la nuit, un instant de crépuscule.
   vec3 jour = image.rgb * image.rgb;

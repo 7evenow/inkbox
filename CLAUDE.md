@@ -33,6 +33,7 @@ Il est très exigeant sur l'allure et les animations. Ces règles viennent de se
 
 - **Fluide, jamais rigide.** Chaque geste part d'où finit le précédent. Tout le corps participe, pas seulement le bras. Il veut « l'impression que c'est une scène de film ».
 - **Une action nouvelle a son geste à elle.** Un tir sans le bras tendu ni la pose de charge a été refusé. Un effet lancé sans que le corps le lance ne passe pas.
+- **Cinématiques : la ligne Spider-Man.** Une seule prise qui suit l'action, des angles vivants, du dynamisme, jamais de champ contre champ. Détail et méthode dans la fiche `inkbox-cinematique`.
 - **Rester dans le style déjà validé.** Les explosions du deuxième perso sont des étoiles à quatre branches et des éclats, jamais du feu ni de la fumée. L'encre du premier est liquide, noire, en coulées et en flaques, jamais des petites boules ni une couleur grise.
 - **Rien d'inutile.** Une figure, un effet ou un marqueur doit servir. « Faut pas trop en faire. »
 - **Crédible.** Les pieds ne glissent pas et touchent le sol, rien ne traverse un corps, un mur ou une voiture, les personnages se regardent quand ils se parlent, un décor n'a pas l'air posé exprès (voitures alignées sur des places, une vraie cage d'escalier).

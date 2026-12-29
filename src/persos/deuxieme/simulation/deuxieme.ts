@@ -16,6 +16,9 @@ import { encaisser } from './combat/encaisser'
 import { esquive } from './combat/esquive'
 import { arreter, garde } from './combat/garde'
 import { GRANDE_VRILLE, grandeEsquive, PARFAITE } from './combat/grande-esquive'
+import { renvoiDeVoiture } from './combat/renvoi'
+import { FRAPPE_APRES } from '../../../simulation/boss/encre'
+import { VOL } from '../../../simulation/boss/voiture-lancee'
 import { preparerLeRetour, saisieRetournee } from './combat/saisie'
 import { finisher } from './combat/scene'
 import type { Detour } from './detour'
@@ -67,7 +70,7 @@ export class Deuxieme extends Pouvoirs {
   /** Ce qui lui arrive quand un coup la touche. */
   readonly encaissement = new Encaissement()
   override readonly mouvements = composer({
-    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
+    'saut de chat': [finisher, encaisser, eclipse, arretDuMoteur, arretDeFace, arretParDerriere, arretParLeFlanc, renvoiDeVoiture, saisieRetournee, grandeEsquive, esquive, bond, coup, rebond, versUnBord, propulsion, tirer, garde],
     hisser: [chargeMurale],
     'saut chargé': [superSaut, sautLache],
     chute: [arc, vol],
@@ -165,11 +168,13 @@ export class Deuxieme extends Pouvoirs {
         return true
       // La touche affichée au-dessus d’une voiture : à la manette, c’est celle des pieds.
       case 'arreter':
+        if (this.repondreAuBoss(jeu)) return true
         if (maniere(jeu) === null) return false
         demanderLArret(jeu)
         return true
       case 'poings':
       case 'pieds':
+        if (action === 'pieds' && this.repondreAuBoss(jeu)) return true
         if (action === 'pieds' && maniere(jeu) !== null) {
           demanderLArret(jeu)
           return true
@@ -199,7 +204,40 @@ export class Deuxieme extends Pouvoirs {
     return false
   }
 
+  /** La même touche que pour arrêter une voiture : s'arracher à l'encre qui la tient, ou renvoyer celle qu'il lui jette. */
+  private repondreAuBoss(jeu: Jeu): boolean {
+    const { boss, mouvement, vie } = jeu
+    if (!boss || vie.aTerre !== null || mouvement === encaisser.nom || mouvement === finisher.nom || mouvement === renvoiDeVoiture.nom) return false
+    if (boss.arracher(jeu)) return true
+    if (!boss.renvoyer(jeu)) return false
+    jeu.lancer(renvoiDeVoiture.nom)
+    return true
+  }
+
+  /** Vers où elle s'arrache à l'encre d'un boss. Null : elle ne s'arrache pas. */
+  arrachement: number | null = null
+
+  override eclater(jeu: Jeu, { x, y, z }: { x: number; y: number; z: number }, vers: { x: number; y: number; z: number }): void {
+    jeu.signaler({ nom: 'saisie retournée éclate', x, y, z, vx: vers.x, vy: vers.y, vz: vers.z })
+  }
+
+  override voirVenir(jeu: Jeu): void {
+    jeu.signaler({ nom: 'ralenti', lent: 0.45, tient: 0.55, revient: 0.15 })
+  }
+
+  override sArracher(jeu: Jeu, angle: number): void {
+    this.arrachement = angle
+    jeu.lancer(propulsion.nom)
+  }
+
   override aPresser(jeu: Jeu): AFaire | null {
+    const { boss, corps } = jeu
+    const boutons = { manette: 3, clavier: 'F' }
+    const prise = boss?.encre?.prise
+    if (prise) return { x: corps.x, y: corps.y + 2.1, z: corps.z, ...boutons, reste: 1 - prise.depuis / FRAPPE_APRES }
+    const voiture = boss?.voiture
+    // Levée, elle prévient ; en l'air, c'est le moment.
+    if (voiture && voiture.etat !== 'renvoyee') return { ...voiture.ou, ...boutons, reste: voiture.aPresser ? 1 - voiture.age / VOL : 1, attend: !voiture.aPresser }
     const ou = aPresser(jeu)
     return ou && { ...ou, manette: 3, clavier: 'F' }
   }
@@ -433,7 +471,7 @@ export class Deuxieme extends Pouvoirs {
   }
 
   override eviteLesGrosses({ mouvement, depuisDebut }: Jeu): boolean {
-    return mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable
+    return mouvement === renvoiDeVoiture.nom || (mouvement === grandeEsquive.nom && depuisDebut < GRANDE_VRILLE.intouchable)
   }
 
   override pare(jeu: Jeu, dx: number, dz: number): boolean {
