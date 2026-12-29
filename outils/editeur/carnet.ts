@@ -215,6 +215,7 @@ export class Carnet {
       if (neufs || partis) lignes.push(`${nom} : ${neufs} changés ou ajoutés, ${partis} d'avant disparus`)
     }
     for (const [cle, nom] of Object.entries(noms)) compter(nom, this.original[cle as 'gestes'], this.film[cle as 'gestes'])
+    compter('lissages entre gestes', this.original.lissages ?? [], this.film.lissages ?? [])
     for (const qui of ['lui', 'elle'] as const) compter(`places de ${qui}`, this.original.acteurs[qui].places, this.film.acteurs[qui].places)
     if (this.film.duree !== this.original.duree) lignes.push(`durée : ${this.film.duree} s`)
     return lignes.join('\n')

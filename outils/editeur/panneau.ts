@@ -4,7 +4,7 @@ import { ancre, etatDe, finDuPlan, marcheDe, placeDeLaCle, poseA, posesDe } from
 import { creer } from '../../src/interface/elements'
 import { type Contexte, secondes } from './contexte'
 import { angles, effacerPose, nouvellePose, poseEcrite, poseIci, quandPose } from './pose'
-import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES } from './pistes'
+import { arrondi, debutDe, deplacer, effacer, etirer, finDe, fixe, NOMS, POSTURES, type BlocJeu, etirable } from './pistes'
 
 export const OS: Readonly<Record<string, string>> = {
   tete: 'Tête', cou: 'Cou', torse: 'Buste', bassin: 'Bassin',
@@ -95,11 +95,11 @@ export class Panneau {
     this.boite.replaceChildren()
     if (!choix) return this.scene(film)
     const { piste, element } = choix
-    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir', fige: 'Écrit dans la scène' }
+    const titres = { replique: 'Réplique', geste: 'Geste', place: 'Déplacement', regard: 'Regard', retouche: 'Pose retouchée', plan: 'Plan de caméra', lampe: 'Lumière', fondu: 'Noir', fige: 'Écrit dans la scène', jeu: 'Animation' }
     const [de, a] = [debutDe(element), finDe(piste, film, element)]
     this.boite.append(creer('h2', {}, `${titres[piste.type]}${piste.qui ? ` · ${NOMS[piste.qui]}` : ''}`), creer('p', { class: 'quand' }, `${secondes(de)} → ${secondes(a)}`))
     if (!fixe(piste, film, element)) this.boite.append(this.nombre('Début (s)', de, 0.1, (v, f) => deplacer(piste, f, element, v)))
-    if (piste.type !== 'place' && piste.type !== 'plan' && piste.type !== 'fige') this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
+    if (etirable(piste)) this.boite.append(this.nombre('Fin (s)', a, 0.1, (v, f) => etirer(piste, f, element, 'fin', v)))
 
     if (piste.type === 'replique') this.replique(element as Replique)
     else if (piste.type === 'geste') this.geste(element as GesteDuFilm)
@@ -109,6 +109,7 @@ export class Panneau {
     else if (piste.type === 'plan') this.plan(element as Plan)
     else if (piste.type === 'lampe') this.lampe(element as Lampe)
     else if (piste.type === 'fondu') this.fondu(element as Fondu)
+    else if (piste.type === 'jeu') this.jeu(element as unknown as BlocJeu)
     else {
       this.boite.append(
         creer('p', {}, piste.texte(element)),
@@ -128,6 +129,21 @@ export class Panneau {
         ),
       )
     }
+  }
+
+  /** Une animation d'une scène du toit : on règle comment le corps passe de la précédente à elle. */
+  private jeu(bloc: BlocJeu): void {
+    const change = this.c.film.lissages?.find((l) => l.qui === bloc.qui && l.t === bloc.t)
+    this.boite.append(
+      creer('p', {}, bloc.texte),
+      this.curseur('Lissage avec le geste d’avant', change?.fondu ?? bloc.defaut, [0, 0.6, 0.02], (fondu, film) => {
+        const autres = (film.lissages ?? []).filter((l) => l.qui !== bloc.qui || l.t !== bloc.t)
+        if (Math.abs(fondu - bloc.defaut) > 1e-3) autres.push({ qui: bloc.qui, t: bloc.t, fondu: arrondi(fondu) })
+        if (autres.length) film.lissages = autres
+        else delete film.lissages
+      }, ' s'),
+      creer('p', { class: 'mot' }, 'Plus long : le corps glisse d’un geste à l’autre. Plus court : le geste claque. Pour changer une pose, ajoute une « Pose retouchée » par-dessus.'),
+    )
   }
 
   private scene(film: Film): void {

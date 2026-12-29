@@ -4,7 +4,7 @@ import { type Contexte, secondes } from './contexte'
 import { posesDe } from '../../src/cinematique/film/jouer'
 import type { Retouche } from '../../src/cinematique/film/format'
 import { quandPose } from './pose'
-import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser } from './pistes'
+import { ajouter, arrondi, debutDe, deplacer, type Element, etirable, etirer, finDe, fixe, type Piste, pousser, ecrit } from './pistes'
 
 /** En deçà de tant de pixels, un bloc qu'on tire se colle à un repère. */
 const AIMANT = 7
@@ -104,11 +104,11 @@ export class Timeline {
           this.defiler(e)
         })
         voie.addEventListener('dblclick', (e) => {
-          if (e.target !== voie || piste.type === 'fige') return
+          if (e.target !== voie || ecrit(piste)) return
           this.c.aller(this.instant(e as PointerEvent))
           this.ajouter(piste)
         })
-        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), ...(piste.type === 'fige' ? [] : [plus])), voie)
+        const ligne = creer('div', { class: `ligne ${piste.type}${piste.qui ? ` ${piste.qui}` : ''}` }, creer('div', { class: 'nom' }, creer('span', {}, piste.nom), ...(ecrit(piste) ? [] : [plus])), voie)
         ligne.style.setProperty('--etages', String(Math.max(1, etages.length)))
         return ligne
       }),
@@ -198,7 +198,7 @@ export class Timeline {
     let tire = false
     this.c.choisir({ piste, element })
     // Ce qui est écrit dans une partition ne se tire pas : on va le voir.
-    if (piste.type === 'fige') return this.c.aller(de + Math.min(0.5, (a - de) / 2))
+    if (ecrit(piste)) return this.c.aller(de + Math.min(0.5, (a - de) / 2))
     const bouger = (e: PointerEvent) => {
       const dt = (e.clientX - x) / this.echelle
       if (!tire && Math.abs(e.clientX - x) < 3) return

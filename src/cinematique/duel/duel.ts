@@ -8,11 +8,12 @@ import type { Terrain } from '../../simulation/terrain'
 import type { Bruits } from '../../son/bruits'
 import type { Son } from '../../son/son'
 import { Acteur, type Role } from '../acteur'
-import type { Retouche } from '../film/format'
+import type { Lissage, Retouche } from '../film/format'
 import { retouchesA } from '../film/jouer'
 import { Habillage } from '../habillage'
 import type { Scene } from '../scene'
 import type { DecorDuDuel } from './decor'
+import { LISSAGE, placeDe } from './enchainement'
 import * as DUEL from './partition'
 import type { Partition, Plan, Qui, Place, Lieu, Signal } from './partition'
 
@@ -83,6 +84,8 @@ export class Duel implements Scene {
   readonly vise = new THREE.Vector3()
   /** Les poses retouchées : celles de la partition, ou celles que l'éditeur essaie. */
   retouches: readonly Retouche[]
+  /** Et ses lissages : le temps de passage d'un geste au suivant, là où il l'a changé. */
+  lissages: readonly Lissage[]
   /** Où vont les bandes et les sous-titres ; par défaut, la page. */
   dans: HTMLElement | undefined
 
@@ -100,6 +103,7 @@ export class Duel implements Scene {
   ) {
     this.P = partition
     this.retouches = partition.RETOUCHES ?? []
+    this.lissages = partition.LISSAGES ?? []
     this.milieu = new THREE.Vector3(partition.ARENE.x, partition.ARENE.y, partition.ARENE.z)
     bruits.mouille = true
     this.outils = { loge, terrain, son, secouer: (force) => (this.secousse = Math.max(this.secousse, force)) }
@@ -287,11 +291,12 @@ export class Duel implements Scene {
     const jeux = this.P.JEUX[qui]
     const jeu = jeux[dernier(jeux, (j) => j.t <= t)]!
     const { duree, vitesse } = acteur.allure(jeu.anim)
-    const depuis = t - jeu.t
-    const long = jeu.duree ?? duree
-    let place = (jeu.de ?? 0) + depuis / long
-    if (jeu.anim === 'Marche') place = acteur.position.x / (vitesse * duree || 1.4)
-    place = jeu.boucle ? ((place % 1) + 1) % 1 : Math.min(jeu.a ?? 0.999, place)
+    let place = placeDe(jeu, t - jeu.t, duree)
+    // La marche avance avec le chemin parcouru, pas avec le temps.
+    if (jeu.anim === 'Marche') place = (((acteur.position.x / (vitesse * duree || 1.4)) % 1) + 1) % 1
+    // Dans un enchaînement, le nouveau geste prend le corps avec son élan : voir `enchainement.ts`.
+    const suivant = jeu.enchaine === true && avant > 0 && avant < jeu.t
+    const lissage = this.lissages.find((l) => l.qui === qui && l.t === jeu.t)?.fondu ?? jeu.fondu ?? LISSAGE
     // Il regarde l'autre tant qu'ils se parlent.
     const vise = this.P.REGARDS.some(([de, a]) => t >= de && t < a) ? 0.9 : 0
     this.regards[qui] = vise
@@ -305,7 +310,7 @@ export class Duel implements Scene {
     }
     const pieds = jeu.pieds && acteur.position.y - this.P.ARENE.y < 0.05
     acteur.jouer(
-      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : (jeu.fondu ?? 0.14), colle: jeu.colle ? this.P.ARENE.y : undefined },
+      { anim: jeu.anim, place, fondu: avant <= 0 || acteur.figurant.corps.visible === false ? 0 : lissage, elan: suivant, colle: jeu.colle ? this.P.ARENE.y : undefined },
       geste && part > 0 ? { nom: geste.nom, place: (t - geste.a) / geste.duree, part, buste: false } : null,
       vise > 0 ? { point: REGARD, part: vise, droit: true } : null,
       dt,
@@ -319,7 +324,7 @@ export class Duel implements Scene {
     if (!effets) return
     const acteur = this.acteurs[qui]
     const jeu = this.P.JEUX[qui][dernier(this.P.JEUX[qui], (j) => j.t <= t)]!
-    const place = Math.min(0.999, (t - jeu.t) / (jeu.duree ?? acteur.allure(jeu.anim).duree))
+    const place = jeu.cles ? placeDe(jeu, t - jeu.t, 1) : Math.min(0.999, (t - jeu.t) / (jeu.duree ?? acteur.allure(jeu.anim).duree))
     let bras: { anim: string; place: number } | null = null
     let cible: { vise: THREE.Vector3; debout: THREE.Vector3 } | null = null
     if (qui === 'lui') {

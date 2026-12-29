@@ -2,9 +2,25 @@
 import type { Cle, Film, Fondu, GesteDuFilm, Lampe, Place, Plan, Qui, RegardDuFilm, Replique, Retouche } from '../../src/cinematique/film/format'
 import { etatDe, placeDeLaCle, rangDuPlan, finDuPlan, placer, suivre } from '../../src/cinematique/film/jouer'
 
-/** `fige` : ce qu'une scène écrite en partition fait jouer, et qu'on lit sans le changer. */
-export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'lampe' | 'fondu' | 'fige'
+/**
+ * `fige` : ce qu'une scène écrite en partition fait jouer, et qu'on lit sans le changer. `jeu` : ses animations, dont on
+ * ne change que le passage de l'une à l'autre.
+ */
+export type Type = 'replique' | 'geste' | 'place' | 'regard' | 'retouche' | 'plan' | 'lampe' | 'fondu' | 'fige' | 'jeu'
 export type Element = Replique | GesteDuFilm | Place | RegardDuFilm | Retouche | Plan | Lampe | Fondu
+
+/** Un bloc d'animation d'une scène du toit. `defaut` : son lissage dans la scène. */
+export interface BlocJeu {
+  de: number
+  a: number
+  texte: string
+  qui: Qui
+  t: number
+  defaut: number
+}
+
+/** Écrit dans une partition : ça ne se déplace pas sur la timeline. */
+export const ecrit = (piste: Piste): boolean => piste.type === 'fige' || piste.type === 'jeu'
 
 export interface Piste {
   readonly id: string
@@ -36,10 +52,10 @@ export function finDe(piste: Piste, film: Film, element: Element): number {
 }
 
 /** Le premier d'une suite de places ou de plans reste au début : sans lui, il n'y aurait rien à l'image. */
-export const fixe = (piste: Piste, film: Film, element: Element): boolean => piste.type === 'fige' || ((piste.type === 'place' || piste.type === 'plan') && piste.liste(film)[0] === element)
+export const fixe = (piste: Piste, film: Film, element: Element): boolean => ecrit(piste) || ((piste.type === 'place' || piste.type === 'plan') && piste.liste(film)[0] === element)
 
 /** `true` : une durée qu'on peut étirer. Une place ou un plan durent jusqu'au suivant. */
-export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan' && piste.type !== 'fige'
+export const etirable = (piste: Piste): boolean => piste.type !== 'place' && piste.type !== 'plan' && !ecrit(piste)
 
 export function deplacer(piste: Piste, film: Film, element: Element, debut: number): void {
   if (fixe(piste, film, element)) return

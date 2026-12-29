@@ -37,6 +37,8 @@ export interface Jeu {
   place: number
   /** Le temps que met ce changement d'animation, en secondes. 0 : d'un coup. */
   fondu: number
+  /** Le geste change avec l'élan du précédent : voir `Animations.couper`. */
+  elan?: boolean
   /** La hauteur du sol où ses semelles doivent toucher, pour un geste accroupi. Absente : la pose reste telle quelle. */
   colle?: number
 }
@@ -139,12 +141,13 @@ export class Acteur {
    * Sa pose à cet instant. `regarde` : le point vers lequel sa tête se tourne, et à quel point, de 0 à 1. `droit` : ses yeux
    * s'y posent, même si l'animation lui penche ou lui tourne la tête. `sol` : sa hauteur, quand il est sur ses pieds.
    */
-  jouer({ anim, place, fondu, colle }: Jeu, geste: Geste | null, regarde: Regard | null, dt: number, sol: number | null, retouches?: Retouches): void {
+  jouer({ anim, place, fondu, elan, colle }: Jeu, geste: Geste | null, regarde: Regard | null, dt: number, sol: number | null, retouches?: Retouches): void {
     const { corps } = this.figurant
     for (const [os, avant] of this.avantRetouche) os.quaternion.copy(avant)
     this.avantRetouche.clear()
     const animations = this.animations
     if (fondu === 0) animations.couper(0)
+    else if (elan) animations.couper(fondu)
     animations.vider()
     const piste = animations.piste(anim)
     piste.but = 1

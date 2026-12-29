@@ -2,6 +2,7 @@
  * Les scènes que l'éditeur sait ouvrir. La balade est un film en données : tout s'y change. Les quatre du toit sont écrites
  * en partitions : on les regarde, on tourne autour, et on retouche les poses ; le reste se lit sans se changer.
  */
+import { LISSAGE } from '../../src/cinematique/duel/enchainement'
 import * as THREE from 'three'
 import type { Mouvements } from '../../src/affichage/moule'
 import type { Acteur } from '../../src/cinematique/acteur'
@@ -82,6 +83,7 @@ export function filmDe(fiche: FicheDeScene): Film {
     camera: [],
     lampes: [],
     fondus: [],
+    ...(P.LISSAGES?.length ? { lissages: P.LISSAGES.map((l) => ({ ...l })) } : {}),
   }
 }
 
@@ -96,11 +98,12 @@ export function pistesDuToit(P: Partition, retouches: readonly Piste[]): Piste[]
     tiroir: () => elements as Element[],
     texte: (e) => (e as { texte: string }).texte,
   })
-  const jusquAuSuivant = <T extends { t: number }>(liste: readonly T[], texte: (x: T) => string) =>
-    liste.map((x, i) => ({ de: x.t, a: liste[i + 1]?.t ?? P.FIN, texte: texte(x) }) as unknown as Element)
   return [
     figee('repliques', 'Répliques', P.REPLIQUES.map(({ a, duree, qui, texte }) => ({ de: a, a: a + duree, texte: `${NOMS[qui]} : ${texte}` }) as unknown as Element)),
-    ...(['lui', 'elle'] as const).map((qui) => figee(`jeux-${qui}`, `Animations · ${NOMS[qui]}`, jusquAuSuivant(P.JEUX[qui], (j) => COURT(j.anim)), qui)),
+    ...(['lui', 'elle'] as const).map((qui): Piste => {
+      const blocs = P.JEUX[qui].map((j, i) => ({ de: j.t, a: P.JEUX[qui][i + 1]?.t ?? P.FIN, texte: COURT(j.anim), qui, t: j.t, defaut: j.fondu ?? LISSAGE })) as unknown as Element[]
+      return { ...figee(`jeux-${qui}`, `Animations · ${NOMS[qui]}`, blocs, qui), type: 'jeu' }
+    }),
     ...(['lui', 'elle'] as const).map((qui) =>
       figee(`geste-${qui}`, `Gestes · ${NOMS[qui]}`, P.GESTES.filter((g) => g.qui === qui).map((g) => ({ de: g.a, a: g.a + g.duree, texte: COURT(g.nom) }) as unknown as Element), qui),
     ),
@@ -113,6 +116,8 @@ export function pistesDuToit(P: Partition, retouches: readonly Piste[]): Piste[]
 export class SceneDuToit implements Jouee {
   private duel: Duel | null = null
   private contenu: Film
+  /** Les lissages que le duel en cours a joués : un passage se rejoue depuis le début quand ils changent. */
+  private lissages = ''
   arretee = false
   cameraLibre = false
   sansVoiles = false
@@ -143,6 +148,7 @@ export class SceneDuToit implements Jouee {
   set film(film: Film) {
     this.contenu = film
     this.duel!.retouches = film.retouches
+    this.duel!.lissages = film.lissages ?? []
   }
 
   private refaire(): void {
@@ -153,6 +159,8 @@ export class SceneDuToit implements Jouee {
     if (fiche.partition === DUEL) decor.reparer()
     else decor.ruiner()
     duel.retouches = this.contenu.retouches
+    duel.lissages = this.contenu.lissages ?? []
+    this.lissages = JSON.stringify(duel.lissages)
     duel.dans = this.cadre
     duel.commencer()
     this.duel = duel
@@ -189,7 +197,7 @@ export class SceneDuToit implements Jouee {
   }
 
   caler(t: number): void {
-    if (t < this.instant - 1e-6) this.refaire()
+    if (t < this.instant - 1e-6 || JSON.stringify(this.contenu.lissages ?? []) !== this.lissages) this.refaire()
     this.duel!.sauter(t)
     this.avancer(0, this.partie.camera.oeil)
   }

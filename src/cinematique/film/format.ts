@@ -129,6 +129,13 @@ export interface Fondu {
   noirA: number
 }
 
+/** Le temps de passage d'un geste au suivant, changé dans l'éditeur : celui qui commence à `t`, pour les scènes écrites en partition. */
+export interface Lissage {
+  qui: Qui
+  t: number
+  fondu: number
+}
+
 export interface Film {
   titre: string
   duree: number
@@ -139,6 +146,7 @@ export interface Film {
   gestes: GesteDuFilm[]
   regards: RegardDuFilm[]
   retouches: Retouche[]
+  lissages?: Lissage[]
   camera: Plan[]
   lampes: Lampe[]
   fondus: Fondu[]

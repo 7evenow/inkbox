@@ -227,6 +227,26 @@ describe('l’éditeur', () => {
     expect(film()).toEqual(BALADE)
   }, 60_000)
 
+  it('un bloc d’animation d’une scène du toit : on règle son lissage, et ça s’annule', async () => {
+    await editeur.charger('mue')
+    const p = editeur.contexte.pistes.find((x) => x.id === 'jeux-elle')!
+    const bloc = p.liste(film()).find((e) => (e as unknown as { texte: string }).texte === 'Casse nez')!
+    editeur.contexte.choisir({ piste: p, element: bloc })
+    jouer(0.2)
+    const curseur = document.querySelector<HTMLInputElement>('#panneau input[type=range]')!
+    curseur.value = '0.4'
+    curseur.dispatchEvent(new Event('input', { bubbles: true }))
+    curseur.dispatchEvent(new Event('change', { bubbles: true }))
+    jouer(0.3)
+    expect(film().lissages).toEqual([{ qui: 'elle', t: 0.5, fondu: 0.4 }])
+    expect(document.querySelector('.ligne .bloc.choisi')!.textContent).toBe('Casse nez')
+    clic('#annuler')
+    jouer(0.1)
+    expect(film().lissages).toBeUndefined()
+    await editeur.charger('balade')
+    jouer(0.2)
+  }, 120_000)
+
   it('une retouche à deux poses passe de l’une à l’autre, et ses blocs qui se chevauchent ne se cachent pas', () => {
     const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
     const voir = (t: number) => {
