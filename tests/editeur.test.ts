@@ -100,10 +100,20 @@ describe('l’éditeur', () => {
   it('un geste changé dans le panneau se joue, et « annuler » le rend', () => {
     const p = piste('geste-lui')
     editeur.contexte.choisir({ piste: p, element: p.liste(film())[0]! })
-    const liste = document.querySelector<HTMLSelectElement>('#panneau select')!
-    const autre = [...liste.options].find((o) => !o.value.startsWith('Cine') && !o.value.startsWith('Son') && o.value !== 'Repos')!.value
-    liste.value = autre
-    liste.dispatchEvent(new Event('change', { bubbles: true }))
+    clic('#panneau button.anim')
+    // Rangé par perso puis par catégorie, et le geste en place est montré.
+    const onglets = [...document.querySelectorAll('#selecteur .onglets button')].map((b) => b.textContent)
+    expect(onglets[0]).toBe('Lui')
+    expect(onglets).toContain('Sans perso')
+    expect(document.querySelector('#selecteur .grille button.actuelle')).not.toBeNull()
+    const autre = 'Cine nuque'
+    const cherche = document.querySelector<HTMLInputElement>('#selecteur input')!
+    cherche.value = 'nuqu'
+    cherche.dispatchEvent(new Event('input', { bubbles: true }))
+    clic(`#selecteur .grille button[data-valeur="${autre}"]`)
+    clic('#selecteur .prendre')
+    expect(document.querySelector('#selecteur')).toBeNull()
+    expect(document.querySelector('#panneau button.anim')!.textContent).toBe(autre)
     editeur.contexte.aller(18.5)
     jouer(0.3)
     expect(film().gestes.some((g) => g.nom === autre)).toBe(true)
@@ -309,9 +319,14 @@ describe('l’éditeur', () => {
     jouer(0.2)
     expect(film().raccords).toEqual([{ qui: 'elle', t: 31.2, anim: 'Duel atterrit', de: 0, duree: 0.8, fondu: 0.2 }])
     expect(document.querySelector('.bloc.choisi')!.textContent).toBe('✂ Duel atterrit')
-    const liste = document.querySelector<HTMLSelectElement>('#panneau select')!
-    liste.value = 'pose 0'
-    liste.dispatchEvent(new Event('change', { bubbles: true }))
+    clic('#panneau button.anim')
+    // Le geste en place n'est à personne ; les poses toutes prêtes sont dans son onglet à elle.
+    clic('#selecteur .onglets button')
+    expect(document.querySelector('#selecteur .onglets button')!.textContent).toBe('Elle')
+    expect([...document.querySelectorAll('#selecteur .categories button')].map((b) => b.textContent)).toContain('Poses toutes prêtes')
+    clic('#selecteur .categories button')
+    clic('#selecteur .grille button[data-valeur="pose 0"]')
+    clic('#selecteur .prendre')
     editeur.contexte.aller(31.55)
     jouer(0.3)
     expect(film().raccords![0]).toMatchObject({ tenue: true, de: 0.22 })
