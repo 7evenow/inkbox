@@ -555,3 +555,17 @@ h3 {
   cursor: pointer;
   opacity: 0.7;
 }
+
+/* Le grand titre d'une scène, comme le jeu le pose. */
+#cadre #cinema .carton.visible {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 22cqh;
+  text-align: center;
+  font: 400 9cqh 'Dela Gothic One', Impact, sans-serif;
+  color: #fffdf6;
+  text-shadow: 0.4cqh 0.4cqh 0 #000;
+}

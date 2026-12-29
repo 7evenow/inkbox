@@ -139,7 +139,7 @@ export class Panneau {
           'ul',
           { class: 'aide' },
           ...[
-            'Cette scène se regarde, et ses poses se retouchent : « + » sur la ligne « Pose retouchée », puis tire une main ou un pied.',
+            'Cette scène se regarde, et ses poses se retouchent : « + » sur la ligne « Pose retouchée », puis tire une main, un pied, un coude ou un genou.',
             'Les répliques, les animations et la caméra se lisent, elles ne se changent pas encore.',
             '« Vue libre » pour tourner autour, « Gros plan » (G) pour voir de près.',
             'Revenir en arrière rejoue la scène depuis son début : ça peut prendre une seconde.',
@@ -162,7 +162,7 @@ export class Panneau {
           'Maj + tirer : tout ce qui suit glisse avec.',
           'Le « + » d’une ligne ajoute à l’instant montré. Sur la ligne Caméra, il coupe.',
           '« Vue libre » : tu tournes autour de la scène, et tu tires les points à la souris (chemins, caméra, lumières).',
-          '« Pose retouchée » : ajoute un bloc, puis tire une main ou un pied (points verts). Les autres articulations se tournent avec les anneaux.',
+          '« Pose retouchée » : ajoute un bloc, puis tire une main, un pied (points verts), un coude ou un genou (points bleus). Les autres articulations se tournent avec les anneaux.',
           '« Regard » : clique qui regarde, puis ce qu’il regarde.',
           '« Gros plan » (G) : de près sur le perso, et la vue le suit. G de nouveau pour revenir, Maj+G pour l’autre.',
           'Espace : lecture · ← → : image par image · Ctrl+Z : annuler · C : vue libre.',
@@ -322,7 +322,7 @@ export class Panneau {
     const { c } = this
     this.boite.append(
       this.nombre('Fondu (s)', r.fondu, 0.05, (v) => (r.fondu = Math.max(0, v))),
-      creer('p', { class: 'mot' }, 'Tire une main ou un pied (points verts) : le bras ou la jambe suit. Pour le reste, clique une articulation et tourne les anneaux ou les curseurs.'),
+      creer('p', { class: 'mot' }, 'Point vert : tire la main ou le pied. Point bleu : tire le coude ou le genou. Un clic sur l’un d’eux donne des flèches (côté, haut, avant et arrière) ; la molette pendant que tu tires éloigne ou approche. Les autres points se tournent avec des anneaux.'),
       ...this.poses(r),
       creer('h3', {}, 'Articulations'),
       creer(

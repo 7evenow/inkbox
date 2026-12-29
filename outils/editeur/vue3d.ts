@@ -10,10 +10,10 @@ import { ancre, finDuPlan, marcheDe, partDe, placeDeLaCle, poseA, posesDe, rangD
 import type { Contexte } from './contexte'
 import { OS } from './panneau'
 import type { Jouee } from './scenes'
-import { angles, BOUTS, poseEcrite, Prise } from './pose'
+import { angles, BOUTS, PLIS, poseEcrite, Prise } from './pose'
 import { arrondi, PISTES, ranger, type Type } from './pistes'
 
-const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a }
+const COULEURS = { lui: 0xa68ee8, elle: 0xffa14a, oeil: 0x4fe0ff, vise: 0xffe14a, lampe: 0xfff3a0, os: 0xffffff, choisi: 0xff3d7f, tirer: 0x6dff8a, pli: 0x4aa8ff }
 /** À combien de pixels on attrape un point. */
 const PRISE = 16
 
@@ -25,7 +25,7 @@ interface Poignee {
   /** Le tirer à la souris, s'il se tire. `tout` : avec Maj, tout ce qui va avec. */
   poser?(p: THREE.Vector3, tout: boolean): void
   clic?(): void
-  /** La main ou le pied qu'il est : on le tire, le bras ou la jambe suit. */
+  /** L'os qu'on tire pour déplacer son membre : une main, un pied, un coude ou un genou. */
   readonly tirer?: string
 }
 
@@ -43,6 +43,9 @@ export class Vue3D {
   /** La poignée que tiennent les flèches, et l'os que tiennent les anneaux. */
   private tenue: string | null = null
   private enMain = false
+  /** La main, le pied, le coude ou le genou choisi : ses flèches le déplacent. Et le membre qu'elles tiennent. */
+  private membre: string | null = null
+  private tiens: Prise | null = null
   private maj = false
   private active = false
   /** Les repères se voient. */
@@ -68,13 +71,20 @@ export class Vue3D {
     this.anneaux.addEventListener('dragging-changed', (e) => {
       this.enMain = e.value as boolean
       this.orbite.enabled = this.active && !this.enMain
-      if (this.enMain) c.carnet.retenir()
-      else c.carnet.finir()
+      if (this.enMain) {
+        if (this.membre && this.anneaux.mode === 'translate') this.tiens = this.prendre(this.membre)
+        else c.carnet.retenir()
+        return
+      }
+      this.tiens = null
+      c.carnet.finir()
+      // Le panneau montre les angles qu'on vient de changer.
+      if (this.membre) c.choisir(c.choix)
     })
     this.anneaux.addEventListener('objectChange', () => this.tire())
     addEventListener('keydown', (e) => (this.maj = e.shiftKey))
     addEventListener('keyup', (e) => (this.maj = e.shiftKey))
-    // Avant la vue libre et les anneaux : sur une main ou un pied, c'est lui qu'on tire.
+    // Avant la vue libre et les anneaux : sur une main, un pied, un coude ou un genou, c'est le membre qu'on tire.
     toile.addEventListener('pointerdown', (e) => this.saisir(e), { capture: true })
     toile.addEventListener('pointerdown', (e) => this.cliquer(e))
   }
@@ -220,41 +230,77 @@ export class Vue3D {
     if (!poignee) return
     e.stopImmediatePropagation()
     e.preventDefault()
-    this.tirerLeBout(e, poignee)
+    this.tirerLeMembre(e, poignee)
   }
 
-  /** Une main ou un pied suit la souris, dans le plan face à la caméra. Un clic sans bouger choisit ses anneaux. */
-  private tirerLeBout(depart: PointerEvent, poignee: Poignee): void {
+  /** Prend un membre tel qu'on le voit, à un instant où la retouche est entière. */
+  private prendre(os: string): Prise | null {
     const { c } = this
+    const retouche = this.retoucheChoisie()
+    if (!retouche) return null
+    c.pause()
+    c.carnet.retenir()
+    // Un bloc plus court que ses deux fondus ne serait jamais entier : ils se raccourcissent.
+    retouche.fondu = Math.min(retouche.fondu, Math.floor(((retouche.a - retouche.de) / 2) * 100) / 100)
+    const [de, a] = [retouche.de + retouche.fondu, retouche.a - retouche.fondu]
+    if (partDe(retouche, c.t) < 0.999) c.aller(Math.min(a - 1e-3, Math.max(de, c.t)))
+    this.scenario().caler(c.t)
+    c.os = null
+    this.membre = os
+    return new Prise(c.film, retouche, PLIS[os] ?? os, this.corps(retouche.qui), c.t, c.ou(c.t)[retouche.qui].cap, () => this.scenario().caler(c.t))
+  }
+
+  /** Le membre qu'on tient va là : par son bout, ou par son coude ou son genou. */
+  private mener(prise: Prise, os: string, ou: THREE.Vector3): void {
+    if (PLIS[os]) prise.orienter(ou)
+    else prise.amener(ou)
+    this.c.carnet.touche('vue')
+  }
+
+  /**
+   * Le point tiré suit la souris, dans le plan face à la caméra ; la molette l'éloigne ou l'approche. Un clic sans bouger
+   * lui donne ses flèches.
+   */
+  private tirerLeMembre(depart: PointerEvent, poignee: Poignee): void {
+    const { c } = this
+    const os = poignee.tirer!
     let prise: Prise | null = null
+    let dernier = depart
+    let profondeur = 0
     const plan = new THREE.Plane()
     const decalage = new THREE.Vector3()
     const viser = (e: PointerEvent) => this.rayon(e).ray.intersectPlane(plan, new THREE.Vector3())
+    const suivre = () => {
+      const ou = viser(dernier)
+      if (ou && prise) this.mener(prise, os, ou.add(decalage).addScaledVector(plan.normal, profondeur))
+    }
+    const prendre = () => {
+      prise = this.prendre(os)
+      if (!prise) return
+      const ici = this.corps(this.retoucheChoisie()!.qui).os(os).getWorldPosition(new THREE.Vector3())
+      plan.setFromNormalAndCoplanarPoint(this.anneaux.camera.getWorldDirection(new THREE.Vector3()), ici)
+      const ou = viser(depart)
+      if (ou) decalage.subVectors(ici, ou)
+    }
     const bouger = (e: PointerEvent) => {
-      const retouche = this.retoucheChoisie()
-      if (!retouche) return
+      dernier = e
       if (!prise) {
         if (Math.hypot(e.clientX - depart.clientX, e.clientY - depart.clientY) < 3) return
-        c.pause()
-        // La pose se prend là où la retouche est entière.
-        const [de, a] = [retouche.de + retouche.fondu, retouche.a - retouche.fondu]
-        if (partDe(retouche, c.t) < 0.999) c.aller(de < a ? Math.min(a - 1e-3, Math.max(de, c.t)) : (retouche.de + retouche.a) / 2)
-        this.scenario().caler(c.t)
-        c.carnet.retenir()
-        c.os = null
-        prise = new Prise(c.film, retouche, poignee.tirer!, this.corps(retouche.qui), c.t, c.ou(c.t)[retouche.qui].cap, () => this.scenario().caler(c.t))
-        plan.setFromNormalAndCoplanarPoint(this.anneaux.camera.getWorldDirection(new THREE.Vector3()), prise.bout)
-        const ou = viser(depart)
-        if (ou) decalage.subVectors(prise.bout, ou)
+        prendre()
       }
-      const ou = viser(e)
-      if (!ou) return
-      prise.amener(ou.add(decalage))
-      c.carnet.touche('vue')
+      suivre()
+    }
+    const molette = (e: WheelEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (!prise) prendre()
+      profondeur -= Math.sign(e.deltaY) * 0.03
+      suivre()
     }
     const lacher = () => {
       removeEventListener('pointermove', bouger)
       removeEventListener('pointerup', lacher)
+      removeEventListener('wheel', molette, { capture: true })
       if (!prise) poignee.clic?.()
       else {
         c.carnet.finir()
@@ -263,6 +309,7 @@ export class Vue3D {
     }
     addEventListener('pointermove', bouger)
     addEventListener('pointerup', lacher)
+    addEventListener('wheel', molette, { capture: true, passive: false })
   }
 
   /** « Regard » : le premier clic dit qui, le second quoi. */
@@ -319,6 +366,7 @@ export class Vue3D {
       c.carnet.touche('vue')
       return
     }
+    if (this.tiens) return this.mener(this.tiens, this.membre!, this.prise.position)
     const poignee = this.poignees.find((p) => p.id === this.tenue)
     if (!poignee?.poser) return
     c.carnet.retenir()
@@ -359,15 +407,18 @@ export class Vue3D {
       const { corps } = this.scenario().acteurs[retouche.qui].figurant
       for (const os of Object.keys(OS)) {
         if (!corps.a(os)) continue
-        const tirer = BOUTS[os] ? os : undefined
+        const tirer = BOUTS[os] || PLIS[os] ? os : undefined
+        const sorte = BOUTS[os] ? COULEURS.tirer : PLIS[os] ? COULEURS.pli : posesDe(retouche).some((p) => p.os[os]) ? COULEURS.vise : COULEURS.os
         poignees.push({
           id: `os-${os}`,
-          couleur: c.os === os ? COULEURS.choisi : tirer ? COULEURS.tirer : posesDe(retouche).some((p) => p.os[os]) ? COULEURS.vise : COULEURS.os,
+          couleur: c.os === os || this.membre === os ? COULEURS.choisi : sorte,
           taille: tirer ? 0.95 : 0.55,
           tirer,
           lire: () => corps.os(os).getWorldPosition(new THREE.Vector3()),
+          // Un clic sur un membre lui donne ses flèches ; sur le reste, des anneaux. Les anneaux d'un membre se prennent dans le panneau.
           clic: () => {
-            c.os = os
+            c.os = tirer ? null : os
+            this.membre = tirer ?? null
             c.choisir(c.choix)
           },
         })
@@ -544,6 +595,17 @@ export class Vue3D {
 
     const retouche = this.retoucheChoisie()
     if (this.visee) return void this.anneaux.detach()
+    // Les flèches d'un membre, dans son repère à lui : de côté, en haut, vers l'avant.
+    if (retouche && this.membre && !c.os) {
+      this.anneaux.setMode('translate')
+      this.anneaux.setSpace('local')
+      if (!this.enMain) {
+        this.corps(retouche.qui).os(this.membre).getWorldPosition(this.prise.position)
+        this.prise.quaternion.setFromAxisAngle(HAUT, c.ou(c.t)[retouche.qui].cap)
+      }
+      this.anneaux.attach(this.prise)
+      return
+    }
     if (retouche && c.os) {
       const { corps } = this.scenario().acteurs[retouche.qui].figurant
       if (!corps.a(c.os)) return void this.anneaux.detach()
@@ -571,6 +633,7 @@ export class Vue3D {
   /** On a choisi autre chose : les flèches lâchent. */
   lacher(): void {
     this.tenue = null
+    this.membre = null
   }
 }
 

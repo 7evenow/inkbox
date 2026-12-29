@@ -20,7 +20,6 @@ import * as MUE from '../../src/cinematique/mue/partition'
 import type { Scene } from '../../src/cinematique/scene'
 import type { Partie } from '../../src/partie'
 import { Bruits } from '../../src/son/bruits'
-import { GAREES } from '../../src/ville/grand-quartier/toit-du-parking'
 import { COURT, type Element, NOMS, type Piste } from './pistes'
 
 /** Ce que l'éditeur demande à une scène, quelle que soit la façon dont elle est écrite. */
@@ -57,8 +56,8 @@ export const SCENES: readonly FicheDeScene[] = [
     partition: FINAL,
     supplement(decor) {
       const voitures = new VoituresDuFinal(decor)
-      // Les trois garées les plus près du milieu : dans le jeu, ce sont les plus près du boss à ce moment-là.
-      const rangs = [...GAREES.keys()].sort((a, b) => Math.hypot(GAREES[a]!.a, GAREES[a]!.b) - Math.hypot(GAREES[b]!.a, GAREES[b]!.b)).slice(0, 3)
+      // Trois garées que le jeu prend souvent, et que le premier plan cadre bien.
+      const rangs = [1, 6, 5]
       voitures.choisir(rangs, new Set())
       return voitures
     },

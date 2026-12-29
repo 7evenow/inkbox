@@ -201,6 +201,32 @@ describe('l’éditeur', () => {
     expect(film()).toEqual(BALADE)
   }, 60_000)
 
+  it('tirer le coude à la souris : il suit, sans que le bras s’allonge', () => {
+    const p = piste('retouche-elle')
+    editeur.contexte.carnet.modifier('carnet', (f) => f.retouches.push({ de: 9, a: 9.4, fondu: 0.35, qui: 'elle', os: {} }))
+    editeur.contexte.choisir({ piste: p, element: film().retouches.find((r) => r.de === 9)! })
+    jouer(0.3)
+    const coude = os('elle', 'avantbrasD')
+    const bras = os('elle', 'brasD').distanceTo(coude)
+    const depart = aLEcran(coude)
+    const arrivee: [number, number] = [depart[0] - 50, depart[1] - 40]
+    souris(image(), 'pointerdown', depart)
+    souris(window, 'pointermove', arrivee)
+    jouer(0.1)
+    window.dispatchEvent(new WheelEvent('wheel', { deltaY: -100 }))
+    jouer(0.1)
+    souris(window, 'pointerup', arrivee)
+    jouer(0.2)
+    expect(os('elle', 'avantbrasD').distanceTo(coude)).toBeGreaterThan(0.02)
+    expect(os('elle', 'brasD').distanceTo(os('elle', 'avantbrasD'))).toBeCloseTo(bras, 3)
+    // Un bloc plus court que ses deux fondus les raccourcit : sans ça la pose ne serait jamais entière.
+    expect(film().retouches.find((r) => r.de === 9)!.fondu).toBe(0.2)
+    clic('#annuler')
+    clic('#annuler')
+    jouer(0.1)
+    expect(film()).toEqual(BALADE)
+  }, 60_000)
+
   it('une retouche à deux poses passe de l’une à l’autre, et ses blocs qui se chevauchent ne se cachent pas', () => {
     const tete = () => editeur.scene.acteurs.lui.figurant.corps.os('tete').quaternion.clone()
     const voir = (t: number) => {
