@@ -138,6 +138,8 @@ export interface Jeu {
   a?: number
   fondu?: number
   pieds?: boolean
+  /** Ses semelles touchent la dalle : pour les gestes accroupis, qui le laisseraient flotter. */
+  colle?: boolean
 }
 
 export const JEUX: Readonly<Record<Qui, readonly Jeu[]>> = {
