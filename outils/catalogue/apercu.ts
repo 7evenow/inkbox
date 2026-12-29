@@ -3,6 +3,14 @@ import * as THREE from 'three'
 import type { Moule } from '../../src/affichage/moule'
 import { Perso } from '../../src/affichage/perso'
 
+/** La tenue ordinaire : sans elle, les pièces qui changent avec la forme (tête, mains, cheveux du premier) manquent. */
+class Habille extends Perso {
+  habiller(): this {
+    this.montrer(['humain', 'sans_capuche', 'ailleurs'])
+    return this
+  }
+}
+
 export interface Apercu {
   /** `tenue` : l'instant, en part de l'animation, où la figer : une pose. */
   montrer(anim: string, tenue?: number): void
@@ -29,8 +37,10 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
   scene.add(sol)
   const camera = new THREE.PerspectiveCamera(32, (toile.clientWidth || 340) / (toile.clientHeight || 400), 0.1, 60)
 
-  const perso = new Perso(moule)
+  const perso = new Habille(moule).habiller()
   const geometrie = perso.pleins.clone()
+  // Les dessins (yeux, bouche, liserés), posés juste devant ce qui les porte.
+  const dessins = perso.motifs.clone()
   const matiere = moule.sommets.getAttribute('matiere')
   const tons = moule.couleurs.uClair.value
   const couleurs = new Float32Array(matiere.count * 3)
@@ -40,8 +50,10 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
     ton.setRGB(t.x, t.y, t.z, THREE.SRGBColorSpace).toArray(couleurs, i * 3)
   }
   geometrie.setAttribute('color', new THREE.BufferAttribute(couleurs, 3))
+  dessins.setAttribute('color', geometrie.getAttribute('color'))
   const materiau = new THREE.MeshLambertMaterial({ vertexColors: true })
-  perso.place.add(perso.objet(geometrie, materiau))
+  const devant = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })
+  perso.place.add(perso.objet(geometrie, materiau), perso.objet(dessins, devant))
   scene.add(perso.place)
 
   const melangeur = new THREE.AnimationMixer(perso.modele)
@@ -79,6 +91,8 @@ export function creerApercu(toile: HTMLCanvasElement, moule: Moule): Apercu | nu
       rendu.setAnimationLoop(null)
       geometrie.dispose()
       materiau.dispose()
+      dessins.dispose()
+      devant.dispose()
       rendu.dispose()
       rendu.forceContextLoss()
     },
