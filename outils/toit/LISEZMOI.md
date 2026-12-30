@@ -14,3 +14,5 @@ npx vite build -c outils/toit/vite.config.ts --outDir <dossier de la page des lo
 
 Les looks du toit reprennent la lumière du jeu (nuit, pluie, ombres) : ils ne recalculent pas leurs propres ombres
 comme sur la page du perso seul. Le rendu d'un look peut donc différer un peu entre les deux pages.
+
+Le curseur d'heure pilote le jeu lui-même : sa nuit (`rendu.ambiance.avance`) et son soleil (`reglages.dessin`). Le matin et le soir, la dernière passe pose une lumière dorée. Le look My Hero ajoute l'ombre portée des cheveux avec une carte d'ombre des persos à lui, plus fine que celle du jeu.

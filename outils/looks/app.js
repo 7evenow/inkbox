@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as HABITS from './habits.js'
 import { decor } from './decor.js'
 import { duPerso, FAMILLES as F, partages, pourLOmbre } from './matieres.js'
-import { APRES, COMMUN, FLOU, LOOKS } from './looks.js'
+import { APRES, CIELS_A_ETEINDRE, COMMUN, FLOU, LOOKS, PAPIER, lHeure } from './looks.js'
 
 THREE.ColorManagement.enabled = false
 const $ = (id) => document.getElementById(id)
@@ -36,6 +36,15 @@ ombreProf.compareFunction = THREE.LessEqualCompare
 ombreProf.minFilter = ombreProf.magFilter = THREE.LinearFilter
 const ombre = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: ombreProf })
 const soleilVoit = new THREE.OrthographicCamera(-9, 9, 9, -9, 0.1, 40)
+// Une deuxième vue du soleil, serrée sur le perso : un point de l'image y vaut un millimètre, assez pour qu'une
+// mèche pose son ombre sur sa voisine (look My Hero).
+const persoProf = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType)
+persoProf.compareFunction = THREE.LessEqualCompare
+persoProf.minFilter = persoProf.magFilter = THREE.LinearFilter
+const persoOmbre = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: persoProf })
+const soleilPerso = new THREE.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 6)
+const auMilieu = new THREE.Vector3()
+let hanches = null
 
 // Les nuanceurs plein écran.
 const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -53,9 +62,11 @@ const U = {
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
   uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 },
+  uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
-const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })
+const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+  uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
 function taille() {
@@ -134,13 +145,18 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') boutonsLooks[10].click()
   if (e.key.toLowerCase() === 'c') $('comparer').click()
 })
+let moment = lHeure(10)
 const dire = () => {
-  const a = (Number($('soleil').value) * Math.PI) / 180, h = 0.72
+  moment = lHeure(Number($('horloge').value))
+  $('quelle').textContent = moment.texte
+  U.uNuit.value = moment.nuit
+  const a = ((Number($('soleil').value) + moment.azimut) * Math.PI) / 180, h = moment.hauteur
   partages.uSoleil.value.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
   U.uTrait.value = Number($('trait').value) / 100
 }
 $('soleil').addEventListener('input', dire)
 $('trait').addEventListener('input', dire)
+$('horloge').addEventListener('input', dire)
 dire()
 boutonsLooks[Number(retenu('look')) || 0].click()
 
@@ -158,6 +174,18 @@ function dessiner() {
   rendu.clear()
   rendu.render(scene, soleilVoit)
   partages.uOmbre.value = ombreProf
+
+  if (hanches && LOOKS[etat.look].nom === 'My Hero') {
+    for (const o of objets) if (!o.teinte) o.objet.visible = false   // le décor n'y est pas
+    hanches.getWorldPosition(auMilieu)
+    soleilPerso.position.copy(vers).multiplyScalar(3).add(auMilieu)
+    soleilPerso.lookAt(auMilieu)
+    soleilPerso.updateMatrixWorld()
+    U.uVersOmbreP.value.multiplyMatrices(soleilPerso.projectionMatrix, soleilPerso.matrixWorldInverse)
+    rendu.setRenderTarget(persoOmbre)
+    rendu.clear()
+    rendu.render(scene, soleilPerso)
+  }
 
   for (const o of objets) { o.objet.visible = !o.cache; o.objet.material = o.peint }
   camera.updateMatrixWorld()
@@ -197,6 +225,9 @@ function unLook(i, de, a) {
     })
   }
   apres.uniforms.uMode.value = mode
+  apres.uniforms.uDore.value = PAPIER.includes(LOOKS[i].nom) ? 0 : moment.dore
+  apres.uniforms.uSombre.value = PAPIER.includes(LOOKS[i].nom) ? 0.5 * moment.nuit : moment.nuit
+  apres.uniforms.uCielSombre.value = CIELS_A_ETEINDRE.includes(LOOKS[i].nom) ? moment.nuit : 0
   const l = vue.clientWidth, h = vue.clientHeight
   rendu.setRenderTarget(null)
   rendu.setScissorTest(true)
@@ -247,6 +278,7 @@ async function charger() {
 
   const peau = peaux[0]
   const os = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b]))
+  hanches = os.dos
   const repos = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b.quaternion.clone()]))
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
   corps.updateMatrixWorld(true)

@@ -3,7 +3,7 @@
 // et ses images de travail (pour redessiner chaque image dans un autre style).
 import * as THREE from 'three'
 import { FIN } from '../../src/cinematique/duel/partition'
-import { APRES, COMMUN, FLOU, LOOKS } from '../looks/looks.js'
+import { APRES, COMMUN, FLOU, LOOKS, PAPIER, lHeure } from '../looks/looks.js'
 import './toit.css'
 
 /** La boucle repart juste avant que le jeu ne reprenne la main. */
@@ -25,6 +25,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <div id="looks"></div>
   <p id="dit"></p>
   <button type="button" id="comparer" aria-pressed="false">Moitié jeu actuel (C)</button>
+  <label id="choisir-heure">Heure de la journée : <output id="quelle"></output><input type="range" id="horloge" min="0" max="24" step="0.25"></label>
   <div id="heures"><button type="button" id="nuit">Nuit et pluie, comme en jeu</button><button type="button" id="jour">Plein jour</button></div>
   <label>Contour <input type="range" id="trait" min="0" max="200" value="100"></label>
 </aside>
@@ -37,7 +38,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <button type="button" id="son" aria-pressed="false">Son</button>
 </div>`)
 
-const etat = { look: 0, comparer: false, coupe: 0.5, lecture: true, vitesse: 1, son: false, trait: 1, nuit: true }
+const etat = { look: 0, comparer: false, coupe: 0.5, lecture: true, vitesse: 1, son: false, trait: 1, heure: 22 }
 /** La place que la scène prend dans la page : tout sauf la colonne des looks et la barre du temps. */
 const place = () => ({ l: Math.max(320, innerWidth - 330), h: Math.max(240, innerHeight - 76) })
 
@@ -178,7 +179,10 @@ void main() {
     uRes: { value: new THREE.Vector2() }, uPlans: convertir.uniforms.uPlans!,
     uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
     uCentre: { value: new THREE.Vector3() }, uScene: { value: 1 }, uNuit: { value: 1 },
+    uOmbreP: { value: null as THREE.Texture | null }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 14 },
   }
+  // Les ombres portées des persos : la carte d'ombre du jeu, en plus fine et cadrée sur la scène.
+  const persos = new (rendu.ombrePerso.constructor)(4096, 7, 3)
   const nuanceurs = new Map<number, THREE.ShaderMaterial>()
   // La nuit, les looks en couleur gardent leur ciel à eux, mais éteint. Le papier des autres reste du papier.
   const CIELS_A_ETEINDRE = ['Comics', 'Anime', 'Gouache', 'Figurine', 'Pixels']
@@ -187,7 +191,8 @@ void main() {
       ? '\nvoid main() { sortie = look(vUv); if (lire(vUv).fam == 0) sortie.rgb = mix(sortie.rgb, sortie.rgb * vec3(.27, .22, .46), uNuit); }'
       : '\nvoid main() { sortie = look(vUv); }'
   const nuanceur = (i: number) => nuanceurs.get(i) ?? nuanceurs.set(i, passe(COMMUN + LOOKS[i]!.code + fin(i), U)).get(i)!
-  const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })
+  const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+    uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
   const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
   const taille = new THREE.Vector2()
@@ -203,15 +208,33 @@ void main() {
   const dessiner = partie.dessiner.bind(partie)
   partie.dessiner = () => {
     if (cachee) return
-    // Dans le jeu, la nuit est déjà tombée quand on arrive sur le toit. La page la tient là, ou tient le jour.
-    rendu.ambiance.sauter(etat.nuit)
+    // L'heure choisie : le jeu lui-même en tire sa nuit, sa pluie, son soleil et ses ombres.
+    const moment = lHeure(etat.heure)
+    rendu.ambiance.avance = moment.nuit
+    reglages.dessin.soleil = 108 + moment.azimut - (moment.nuit < 1 ? 28 * (1 - moment.nuit) : 0)
+    reglages.dessin.hauteurSoleil = (moment.hauteur * 180) / Math.PI
     dessiner()
-    if (etat.look === 0) return
+    // Matin et soir, le jeu actuel aussi passe par la dernière passe, qui pose la lumière dorée.
+    if (etat.look === 0 && moment.dore < 0.01) return
     ajuster()
     const oeil: THREE.PerspectiveCamera = partie.camera.oeil
     // La même composition que le jeu (nuit, pluie, brume, éclairs), mais sans son contour : chaque look pose le sien.
     const { uTrait, uTraitPerso } = rendu.trait.uniforms
     const avant = [uTrait.value, uTraitPerso.value]
+    const { l, h } = place()
+    const montrerLeJeu = (jusqua: number) => {
+      webgl.setRenderTarget(source)
+      webgl.render(rendu.sceneTrait, rendu.sansCamera)
+      apres.uniforms.uImage!.value = source.texture
+      apres.uniforms.uMode!.value = 0
+      apres.uniforms.uDore!.value = moment.dore
+      webgl.setRenderTarget(null)
+      webgl.setScissorTest(true)
+      webgl.setScissor(0, 0, Math.ceil(jusqua * l), h)
+      passer(apres, null)
+      webgl.setScissorTest(false)
+      apres.uniforms.uImage!.value = image.texture
+    }
     uTrait.value = uTraitPerso.value = 0
     webgl.setRenderTarget(source)
     webgl.render(rendu.sceneTrait, rendu.sansCamera)
@@ -233,6 +256,20 @@ void main() {
     if (scene) U.uCentre.value.set(scene.vise.x, scene.milieu.y, scene.vise.z)
 
     U.uNuit.value = rendu.nuitTombee
+    if (LOOKS[etat.look]?.nom === 'My Hero') {
+      persos.rendre(webgl, rendu.scenePerso, U.uCentre.value.clone().setY(U.uCentre.value.y + 0.85), rendu.soleil)
+      U.uOmbreP.value = persos.texture
+      U.uVersOmbreP.value.multiplyMatrices(persos.camera.projectionMatrix, persos.camera.matrixWorldInverse)
+    }
+    if (etat.look === 0) return montrerLeJeu(1)
+    // La moitié « Jeu actuel » reçoit la même lumière que le look à côté.
+    if (etat.comparer && moment.dore >= 0.01) {
+      montrerLeJeu(etat.coupe)
+      uTrait.value = uTraitPerso.value = 0
+      webgl.setRenderTarget(source)
+      webgl.render(rendu.sceneTrait, rendu.sansCamera)
+      ;[uTrait.value, uTraitPerso.value] = avant
+    }
     passer(nuanceur(etat.look), image)
     const mode = LOOKS[etat.look]!.apres
     if (mode === 1) {
@@ -246,7 +283,7 @@ void main() {
       })
     }
     apres.uniforms.uMode!.value = mode
-    const { l, h } = place()
+    apres.uniforms.uDore!.value = PAPIER.includes(LOOKS[etat.look]!.nom) ? 0 : moment.dore
     const de = etat.comparer ? etat.coupe : 0
     webgl.setRenderTarget(null)
     webgl.setScissorTest(true)
@@ -265,8 +302,10 @@ void main() {
     $('lecture').textContent = etat.lecture ? '❚❚' : '▶'
     $('vitesse').textContent = `Vitesse ${etat.vitesse === 0.5 ? '½' : etat.vitesse}×`
     $('son').setAttribute('aria-pressed', String(etat.son))
-    $('nuit').setAttribute('aria-pressed', String(etat.nuit))
-    $('jour').setAttribute('aria-pressed', String(!etat.nuit))
+    $<HTMLInputElement>('horloge').value = String(etat.heure)
+    $('quelle').textContent = lHeure(etat.heure).texte
+    $('nuit').setAttribute('aria-pressed', String(etat.heure === 22))
+    $('jour').setAttribute('aria-pressed', String(etat.heure === 12))
   }
   const choisir = (i: number) => {
     etat.look = i
@@ -292,13 +331,14 @@ void main() {
   }
   const sauter = (t: number) => (voulu = Math.min(Math.max(t, 0), BOUT))
   $('comparer').onclick = comparer
-  const mettreLHeure = (nuit: boolean) => {
-    etat.nuit = nuit
-    retenir('nuit', nuit ? '1' : '0')
+  const mettreLHeure = (h: number) => {
+    etat.heure = h
+    retenir('heure', String(h))
     montrer()
   }
-  $('nuit').onclick = () => mettreLHeure(true)
-  $('jour').onclick = () => mettreLHeure(false)
+  $('nuit').onclick = () => mettreLHeure(22)
+  $('jour').onclick = () => mettreLHeure(12)
+  $<HTMLInputElement>('horloge').oninput = (e) => mettreLHeure(Number((e.target as HTMLInputElement).value))
   $('lecture').onclick = lecture
   $('toile').addEventListener('click', lecture)
   $('vitesse').onclick = () => {
@@ -367,7 +407,7 @@ void main() {
     partie.son.mettreEnPause(cachee)
   })
 
-  etat.nuit = retenu('nuit') !== '0'
+  etat.heure = Number(retenu('heure') ?? 22)
   choisir(Number(retenu('look')) || 0)
   $('attente').remove()
   ;(window as any).toit = { etat, choisir, aller, montrer }
