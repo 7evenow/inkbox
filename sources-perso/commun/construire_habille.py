@@ -2,23 +2,47 @@
 
 Usage : python construire_habille.py DOSSIER_DE_SORTIE     (une trentaine de secondes)
 """
+import json
 import math
+import re
 import sys
+import tempfile
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI), str(ICI.parent), str(ICI.parent / "deuxieme")]
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
 import animations  # noqa: E402
 import construire_perso as commun  # noqa: E402
 import habiller  # noqa: E402
+import texturer  # noqa: E402
 from construire_commun import animer_tout  # noqa: E402
 
 M, S = habiller.M, habiller.S
+TEINTES = ICI.parent.parent / "src" / "persos" / "deuxieme" / "teintes.ts"
 
 
-def objet(nom, v, f, W, noms, matieres, angle=None, de=None):
+def teintes():
+    """Les couleurs du jeu, au soleil et à l'ombre."""
+    return {n: (json.loads(a), json.loads(b)) for n, a, b in re.findall(r"(\w+): \{ clair: (\[[^\]]*\]), ombre: (\[[^\]]*\])", TEINTES.read_text())}
+
+
+def matiere_peinte(nom, images):
+    """Les couleurs au soleil dans « Base Color », les couleurs à l'ombre dans « Emission » : c'est la matière du jeu qui choisit entre les deux."""
+    m = bpy.data.materials.new(nom)
+    m.use_nodes = True
+    noeuds, liens = m.node_tree.nodes, m.node_tree.links
+    b = next(n for n in noeuds if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Emission Strength"].default_value = 1
+    for entree, image in zip(("Base Color", "Emission Color"), images):
+        n = noeuds.new("ShaderNodeTexImage")
+        n.image = image
+        liens.new(n.outputs["Color"], b.inputs[entree])
+
+
+def objet(nom, v, f, W, noms, matieres, angle=None, de=None, uv=None):
     me = bpy.data.meshes.new(nom)
     me.from_pydata(commun.monde(M.en_pixels(v)).tolist(), [], [tuple(map(int, q)) for q in f])
     me.shade_smooth()
@@ -28,6 +52,8 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None):
         me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
     if de is not None:
         me.polygons.foreach_set("material_index", de)
+    if uv is not None:
+        me.uv_layers.new(name="UV").data.foreach_set("uv", uv.ravel())
     ob = bpy.data.objects.new(nom, me)
     bpy.context.collection.objects.link(ob)
     W = W.copy()
@@ -43,7 +69,7 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None):
     return ob
 
 
-def construire(sortie):
+def construire(sortie, taille=2048):
     H = habiller.Habille()
     corps = H.corps()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -56,9 +82,24 @@ def construire(sortie):
     tons = list(dict.fromkeys(ton[garde]))
     qui, ou = np.unique(f[garde], return_inverse=True)
     obs = [objet("Peau", v[qui], ou.reshape(-1, 4), P[qui], H.noms, tons, de=[tons.index(t) for t in ton[garde]])]
-    for q in H.pieces:
+    dessins, pieces, _ = texturer.texturer(H.pieces, teintes(), taille)
+    images = []
+    with tempfile.TemporaryDirectory() as ici:
+        for nom, image in zip(("soleil", "ombre"), dessins):
+            fichier = Path(ici) / f"habits-{nom}.png"
+            image.quantize(256, dither=Image.Dither.NONE).save(fichier, optimize=True)
+            images.append(bpy.data.images.load(str(fichier)))
+            images[-1].pack()
+    for q in pieces:
         envers = sorted(set(q.get("envers", ())))                             # « endroit__envers » : un seul tissu, deux couleurs
-        ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, [f"{q['matiere']}__{e}" for e in envers] or [q["matiere"]], None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None)
+        matieres = [f"{q['matiere']}__{e}" for e in envers] or [q["matiere"]]
+        if "uv" in q:
+            matieres = [m if "__" in m else m + "__" for m in matieres]
+            matieres = [m + "__peint" for m in matieres]
+            for m in matieres:
+                if m not in bpy.data.materials:
+                    matiere_peinte(m, images)
+        ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, matieres, None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None, uv=q.get("uv"))
         ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
         for n, valeur in q.get("extras", {}).items():
             ob[n] = valeur
@@ -74,9 +115,9 @@ def construire(sortie):
     libres = tuple(n for n in habiller.LIBRES if n not in ("toile", "bas"))
     animer_tout(arm, corps, (*S.AIDES, *libres))
     sortie.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme-commun.glb"), export_format="GLB", export_yup=True, export_texcoords=False, export_extras=True, export_skins=True,
+    bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme-commun.glb"), export_format="GLB", export_yup=True, export_texcoords=True, export_extras=True, export_skins=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)
 
 
 if __name__ == "__main__":
-    construire(Path(sys.argv[1]).resolve())
+    construire(Path(sys.argv[1]).resolve(), *map(int, sys.argv[2:]))

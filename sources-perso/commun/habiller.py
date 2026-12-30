@@ -326,6 +326,10 @@ class Habille:
         self.remonter_l_aisselle(p, manche, q, v[q["qui"]])
         self.peser(p, manche)
         k, _ = self.bras_de(p)
+        coude = (degre(k, .7, .85) * (1 - degre(k, 1.2, 1.32)) * degre(manche, .8, 1))[:, None]
+        for _ in range(12):                                                   # derrière le coude, l'ancienne manche avait une marche : le tissu s'y repliait sur lui-même
+            p[:] = p * (1 - .6 * coude) + moyenne @ p * .6 * coude
+        k, _ = self.bras_de(p)
         au_bras = np.array([any(n.startswith(x) for x in ("bras", "deltoide", "boule", "avantbras", "coude")) for n in self.noms])
         part = W[:, au_bras].sum(1)
         # l'ourlet pend du buste, et ballotte

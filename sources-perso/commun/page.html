@@ -73,16 +73,19 @@ encre.onBeforeCompile = (s) => {
 }
 /** Deux tons par matière, comme dans le jeu : au soleil et à l'ombre, et un liseré sur les plus sombres. */
 const versSoleil = { value: new THREE.Vector3(0, 1, 0) }
-function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, envers) {
+function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, envers, cartes) {
   const c = (t) => ({ value: new THREE.Vector3(...t).divideScalar(255) })
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    defines: dessin ? { DESSIN: (0.004 + couche * 5e-5).toFixed(6) } : {},
-    uniforms: { uClair: c(clair), uOmbre: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uReglage: { value: new THREE.Vector2(debut, lisere) }, uSoleil: versSoleil },
+    defines: { ...(dessin && { DESSIN: (0.004 + couche * 5e-5).toFixed(6) }), ...(cartes && { CARTES: 1 }), ...(envers && { ENVERS: 1 }) },
+    uniforms: { uClair: c(clair), uOmbre: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uReglage: { value: new THREE.Vector2(debut, lisere) }, uSoleil: versSoleil, uCarte: { value: cartes?.[0] ?? null }, uCarteOmbre: { value: cartes?.[1] ?? null } },
     vertexShader: `#include <common>
       #include <skinning_pars_vertex>
-      varying vec3 vN; varying vec3 vO;
+      varying vec3 vN; varying vec3 vO; varying vec2 vUv;
       void main() {
+        #ifdef CARTES
+          vUv = uv;
+        #endif
         #include <beginnormal_vertex>
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
@@ -96,11 +99,18 @@ function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, enver
           gl_Position.z = d.z / d.w * gl_Position.w;
         #endif
       }`,
-    fragmentShader: `uniform vec3 uClair, uOmbre, uClairE, uOmbreE, uSoleil; uniform vec2 uReglage; varying vec3 vN; varying vec3 vO;
+    fragmentShader: `uniform vec3 uClair, uOmbre, uClairE, uOmbreE, uSoleil; uniform vec2 uReglage; uniform sampler2D uCarte, uCarteOmbre; varying vec3 vN; varying vec3 vO; varying vec2 vUv;
       void main() {
         vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
         float s = dot(n, uSoleil), bord = 1. - abs(dot(n, normalize(vO)));
-        gl_FragColor = vec4(mix(gl_FrontFacing ? uOmbre : uOmbreE, gl_FrontFacing ? uClair : uClairE, smoothstep(uReglage.x, uReglage.x + .03, s)) + smoothstep(.66, .72, bord) * step(.12, s) * uReglage.y * vec3(.24, .19, .36), 1.);
+        vec3 clair = uClair, ombre = uOmbre;
+        #ifdef CARTES
+          clair = texture2D(uCarte, vUv).rgb; ombre = texture2D(uCarteOmbre, vUv).rgb;
+        #endif
+        #ifdef ENVERS
+          if (!gl_FrontFacing) { clair = uClairE; ombre = uOmbreE; }
+        #endif
+        gl_FragColor = vec4(mix(ombre, clair, smoothstep(uReglage.x, uReglage.x + .03, s)) + smoothstep(.66, .72, bord) * step(.12, s) * uReglage.y * vec3(.24, .19, .36), 1.);
       }`,
   })
 }
@@ -232,8 +242,10 @@ attendre().then((gltf) => {
   for (const o of peaux) {
     const infos = { ...o.parent.userData, ...o.userData }
     // « Charbon__Orange » : un seul tissu, noir à l'endroit, orange à l'envers. Il n'y a pas de doublure qui puisse le traverser.
-    const [matiere, envers] = o.material.name.split('__')
-    o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche, HABITS.TEINTES[envers]) : argile
+    const [matiere, envers, peint] = o.material.name.split('__')
+    const cartes = peint && [o.material.map, o.material.emissiveMap]
+    for (const c of cartes || []) { c.colorSpace = THREE.NoColorSpace; c.anisotropy = 8; c.needsUpdate = true }
+    o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche, HABITS.TEINTES[envers], cartes) : argile
     o.renderOrder = infos.couche ?? 0
     o.frustumCulled = false
     // Pas de trait entre deux morceaux d'une même chose : son cou et sa tête, tous ses cheveux, le col et la veste.
