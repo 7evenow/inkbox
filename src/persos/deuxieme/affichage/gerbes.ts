@@ -5,6 +5,7 @@ import type { Terrain } from '../../../simulation/terrain'
 import { Brulures } from './brulures'
 import { Debris } from './debris'
 import { Etoiles } from './etoiles'
+import { Halos } from './halos'
 import { Rayons } from './rayons'
 
 type Entre = readonly [number, number]
@@ -166,6 +167,13 @@ const PAS_PLUS = 1.25
 /** La masse d'un gros coup : de combien elle enfle, jusqu'où elle grossit, en mètres, et combien de temps elle tient, en secondes. */
 const [ENFLE, MASSE, TIENT] = [1.5, 1.9, 0.36] as const
 
+/** Une grosse explosion, quand sa flamme fait au moins ce rayon en mètres, plonge la ville dans la pénombre : de combien, et combien de temps, en secondes. */
+const [NOIRE, PENOMBRE, DUREE_NOIRE] = [0.85, 0.85, 0.55] as const
+/** La couleur du halo d'une explosion : sa force est dedans. */
+const HALO = [0.42, 0.2, 0.04] as const
+/** Le trait qui annonce un coup : sa demi-largeur, en mètres, et sa durée, en secondes. */
+const [FIN, ANNONCE] = [0.1, 0.45] as const
+
 /** Un anneau d'air tordu qui s'ouvre. `age` : négatif tant qu'il n'est pas parti. */
 export interface Souffle {
   readonly ou: THREE.Vector3
@@ -180,27 +188,53 @@ export class Gerbes {
   readonly etoiles: Etoiles
   readonly debris: Debris
   readonly brulures: Brulures
+  private readonly halos: Halos
   private readonly tirage = hasard(47)
   readonly ondes: Souffle[] = []
 
+  private readonly noirs: { age: number; duree: number; force: number }[] = []
+
   constructor(
-    loge: Loge,
+    private readonly loge: Loge,
     private readonly terrain: Terrain,
   ) {
     this.brulures = new Brulures(loge, terrain)
     this.rayons = new Rayons(loge)
     this.etoiles = new Etoiles(loge)
+    this.halos = new Halos(loge)
     this.debris = new Debris(loge, terrain)
   }
 
   vider(): void {
-    this.ondes.length = 0
-    for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.vider()
+    this.ondes.length = this.noirs.length = 0
+    for (const matiere of [this.rayons, this.etoiles, this.halos, this.debris, this.brulures]) matiere.vider()
   }
 
   avancer(dt: number): void {
     for (let i = this.ondes.length - 1; i >= 0; i--) if ((this.ondes[i]!.age += dt) > DUREE_DE_L_ONDE) this.ondes.splice(i, 1)
-    for (const matiere of [this.rayons, this.etoiles, this.debris, this.brulures]) matiere.avancer(dt)
+    for (let i = this.noirs.length - 1; i >= 0; i--) {
+      const noir = this.noirs[i]!
+      if (noir.age >= noir.duree) {
+        this.noirs.splice(i, 1)
+        continue
+      }
+      // Elle tombe vite et s'en va en douceur : un clignement fatiguerait.
+      this.loge.assombrir(noir.force * Math.min(1, noir.age / 0.08, (noir.duree - noir.age) / 0.3))
+      noir.age += dt
+    }
+    for (const matiere of [this.rayons, this.etoiles, this.halos, this.debris, this.brulures]) matiere.avancer(dt)
+  }
+
+  /** La ville plonge dans la pénombre ce temps-là, en secondes. `force` : de 0 à 1. */
+  assombrir(force: number, duree: number): void {
+    this.noirs.push({ age: 0, duree, force })
+  }
+
+  /** Avant un gros coup : un fin trait de lumière file de là vers où ça va éclater, et un petit coeur y crépite. */
+  annoncer(de: THREE.Vector3, vers: THREE.Vector3, duree: number = ANNONCE): void {
+    this.etoiles.percer(de, JET.subVectors(vers, de), FIN, duree)
+    this.etoiles.naitre(vers, JET.set(0, 0, 0), 0.45, duree, { penche: 0, large: 0.9, creux: 0.45 })
+    this.assombrir(PENOMBRE * 0.8, duree + 0.15)
   }
 
   /** `souffle` : là où tout part, de longueur 1. `taille` : en mètres. `elan` : tout l'accompagne à cette vitesse. */
@@ -218,8 +252,11 @@ export class Gerbes {
       // Près d'un sol, la masse se pose dessus au lieu d'y entrer, coupée net.
       const sol = gros ? this.terrain.rayon(ou.x, ou.y, ou.z, 0, -1, 0, rayon) : null
       LA.copy(ou).setY(ou.y + (sol ? Math.max(0, 0.75 * rayon - sol.distance) : 0))
+      // Son halo dessous.
+      this.halos.rayonner(LA, rayon * 3, (gros ? TIENT : 0.24) + 0.12, HALO, amorce)
       this.etoiles.bouler(LA, ESSAI.forme ? souffle : undefined, rayon, gros ? TIENT : 0.24, { retard: amorce, ...suivi })
     }
+    if (boule && boule * taille >= NOIRE) this.assombrir(PENOMBRE, amorce + DUREE_NOIRE)
     if (ESSAI.air && boule && taille > 0.6) this.ondes.push({ ou: ou.clone(), rayon: boule * taille * 3.2, age: -amorce })
     anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: amorce + i * 0.05, ...suivi }))
     this.orienter(souffle)
@@ -313,4 +350,4 @@ export class Gerbes {
 
 const TOUR = Math.PI * 2
 const vecteur = () => new THREE.Vector3()
-const [COTE, TRAVERS, VERS, LA, FACE, DEPART] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]
+const [COTE, TRAVERS, VERS, LA, FACE, DEPART, JET] = [vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur(), vecteur()]

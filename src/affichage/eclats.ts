@@ -33,6 +33,8 @@ export class Eclats {
   private readonly demandes: Eclat[] = []
   /** Les anneaux d'air tordu de cette image. */
   readonly ondes: Onde[] = []
+  /** De 0 à 1 : la pénombre que demande un gros pouvoir à cette image. */
+  penombre = 0
   readonly uniformes = {
     /** Où elles sont, depuis la caméra, et jusqu'où elles portent. */
     uEclats: { value: Array.from({ length: PLACES }, () => new THREE.Vector4()) },
@@ -42,7 +44,11 @@ export class Eclats {
 
   /** Une nouvelle image commence. */
   eteindre(): void {
-    this.demandes.length = this.ondes.length = 0
+    this.demandes.length = this.ondes.length = this.penombre = 0
+  }
+
+  assombrir(force: number): void {
+    this.penombre = Math.max(this.penombre, Math.min(1, force))
   }
 
   allumer(eclat: Eclat): void {

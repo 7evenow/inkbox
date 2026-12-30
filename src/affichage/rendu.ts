@@ -306,7 +306,7 @@ export class Rendu {
     trait.uHauteur!.value = oeil.matrixWorld.elements[13]
     trait.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
     trait.uTeinteEclair!.value.set(...(eclair.teinte ?? VIOLETTE))
-    trait.uOmbre!.value = eclair.ombre ?? 0
+    trait.uOmbre!.value = Math.max(eclair.ombre ?? 0, this.eclats.penombre)
     trait.uOrage!.value.set(this.orage, temps % 600, this.eclair)
     // Pour le ciel et la brume : la direction de chaque pixel, sans la position de la caméra.
     this.versMonde.extractRotation(oeil.matrixWorld).multiply(oeil.projectionMatrixInverse)

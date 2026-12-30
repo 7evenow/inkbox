@@ -56,7 +56,7 @@ interface Lueur {
   duree: number
 }
 
-/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la lumière : ni flamme, ni fumée, ni nuage. */
+/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la flamme, de la fumée et de la lumière. */
 export class Explosions {
   private readonly gerbes: Gerbes
   private readonly paumes: Paumes
@@ -216,6 +216,8 @@ export class Explosions {
     const long = vers.length()
     vers.normalize()
     const combien = Math.max(1, Math.ceil(long / ENTRE_DEUX_MAILLONS))
+    // On voit où ça va finir avant que ça y arrive.
+    this.gerbes.annoncer(OU, LA.set(vx, vy, vz), combien * UN_MAILLON + 0.1)
     for (let i = 0; i < combien; i++) this.chaine.push({ dans: i * UN_MAILLON, ou: OU.clone().addScaledVector(vers, (long * i) / combien), souffle: vers, taille: 0.55 + (0.5 * i) / combien })
     this.chaine.push({ dans: combien * UN_MAILLON, ou: new THREE.Vector3(vx, vy, vz), souffle: vers, taille: 0 })
   }
@@ -279,6 +281,8 @@ export class Explosions {
     const { visee } = vue
     if (!visee || visee.lachee !== null) return
     const { charge } = visee
+    // Elle amasse : la ville s'éteint peu à peu autour d'elle.
+    this.loge.assombrir(0.65 * charge)
     this.bouquet.recueillir(SA_DROITE, charge, dt, 0.55 + 0.35 * charge)
     // Et dans la paume, une étoile qui ne s'éteint pas tant qu'elle la tient.
     this.gerbes.etoiles.naitre(this.paumes.trouver(-1, OU), SUR_PLACE, (0.3 + 0.55 * charge) * this.entre(0.85, 1.15), 0.045, { penche: this.entre(-0.25, 0.25), large: 0.9, creux: 0.46 }, { elan: ELAN.set(0, 0, 0) })

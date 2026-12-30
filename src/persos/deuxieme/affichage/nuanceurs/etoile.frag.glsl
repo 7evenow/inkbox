@@ -12,9 +12,10 @@ float grain(vec2 p) {
 }
 
 void main() {
-  float b = bord(), part = vAge.x;
-  // En vieillissant, son coeur blanc se referme, et l'orange gagne.
-  float froid = .14 * part;
+  float part = vAge.x;
+  float b = bord();
+  // En vieillissant, son coeur blanc se referme, et l'orange gagne. Une étoile vire plus vite.
+  float froid = .14 * part + (vAllure.w < .5 ? .22 * part * part : 0.);
   vec3 teinte = mix(BLANC, JAUNE, smoothstep(.72 - froid, .8 - froid, b));
   teinte = mix(teinte, ORANGE, smoothstep(.93 - froid, .985 - froid, b));
   teinte = mix(teinte, ROUGE, smoothstep(1., 1.25, b));
@@ -39,7 +40,7 @@ void main() {
     // Des aplats francs : un coeur jaune large, de l'orange vers le bord, un pourtour rouge orangé au fin liseré plus vif.
     teinte = couches[4] < 1. ? PALE : couches[2] < 1. ? JAUNE : couches[1] < 1. ? ORANGE : b < .93 ? BRAISE : LISERE;
     // Et des taches orange, aux bords nets et de toutes les formes, qui bouillonnent dans le jaune.
-    vec2 p = vLa * 3.4 + vAge.y * 40. - vLa * part * 1.2;
+    vec2 p = vLa * 3.4 + vDessin * 40. - vLa * part * 1.2;
     float tache = .65 * grain(p) + .35 * grain(p * 2.3 + 7.);
     if (couches[4] >= 1. && couches[1] < 1. && tache > .6 - .12 * part) teinte = ORANGE;
   }

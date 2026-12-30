@@ -103,6 +103,18 @@ void main() {
   teinte = developper(teinte);
   air = mix(uAir, developper(uAirNuit), uNuit);
 #endif
+  // Un gros pouvoir : la ville s'assombrit. Les persos, les effets et ce qui brille gardent leurs couleurs, et leur lumière se pose dessus.
+  float famille = floor(ici.w * 255. + .5);
+  if (uOmbre > 0. && famille < 199.5 && !(famille > 197.5 && famille < 198.5)) {
+    float ombre = uOmbre;
+#ifdef NUIT
+    // Il fait déjà sombre.
+    ombre *= .65;
+#else
+    ombre *= 1. - clamp((1. - textureLod(uCouleur, vEcran, 0.).a) / .28, 0., 1.);
+#endif
+    teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), dot(teinte, vec3(.33))), ombre);
+  }
 #ifndef NUIT
   // La nuit, elles sont déjà dans l'éclairage.
   if (uAllumes > 0) {
@@ -123,7 +135,6 @@ void main() {
   vec3 n = normale(ici.xy);
   float rayon = max(max(uTrait, uTraitPerso) + .5, 1.);
 
-  float famille = floor(ici.w * 255. + .5);
   float proche = distanceDe(d);
   float bords = 0., dedans = 0.;
   float perso = step(199.5, famille), cheveux = cheveu(vec2(famille)).x, deCheveux = 0.;
@@ -217,7 +228,6 @@ void main() {
 #endif
   float pose = trait * mix(1., .75, lointain) * (1. - brume(proche));
   teinte = mix(teinte, plume, pose);
-  if (uOmbre > 0. && famille < 199.5) teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), dot(teinte, vec3(.33))), uOmbre);
   if (uEclair.z > 0.) teinte = mix(teinte, eclair(famille, ici.z * 255., proche, teinte, pose), uEclair.z);
 #ifdef NUIT
   teinte += pluie(distanceDe(d)) * uPluie * uNuit * (vec3(.2, .24, .34) + teinte * .5);
