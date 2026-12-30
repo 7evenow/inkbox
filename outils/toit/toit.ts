@@ -222,6 +222,8 @@ void main() {
     reglages.dessin.soleil = 108 + moment.azimut - (moment.nuit < 1 ? 28 * (1 - moment.nuit) : 0)
     reglages.dessin.hauteurSoleil = (moment.hauteur * 180) / Math.PI
     reglages.dessin.textures = U.uTextures.value = etat.textures ? 1 : 0
+    // Cet outil pose ses propres looks sur l'image d'avant My Hero.
+    reglages.ambiance.rendu = 1
     dessiner()
     // Matin et soir, le jeu actuel aussi passe par la dernière passe, qui pose la lumière dorée.
     if (etat.look === 0 && moment.dore < 0.01) return

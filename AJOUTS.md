@@ -14,9 +14,9 @@ Trois états, à vérifier dans le code avant de s'y fier (la liste date du 30 d
 | À préparer | État |
 | --- | --- |
 | Couleur **sans lumière ni ombre peintes** dedans | [jeu] deux tons par matière, au soleil et à l'ombre (`palette.ts`, `teintes.ts` d'un perso) |
-| Normal map (relief) | [essai] textures du décor avec relief (`textures.ts`, branches `l1616h` et `9wdxe6`). [à construire] pour les persos |
-| Rugosité, métal | [essai] devinés par famille dans le look My Hero. [à construire] comme donnée de la matière |
-| Occlusion, si les creux le demandent | [essai] calculée à l'image sur la page des looks |
+| Normal map (relief) | [jeu] textures du décor avec relief (`textures.ts`). [à construire] pour les persos |
+| Rugosité, métal | [jeu] devinés par famille dans le rendu My Hero. [à construire] comme donnée de la matière |
+| Occlusion, si les creux le demandent | [jeu] calculée à l'image (`affichage/heros`) |
 | Ce qui émet de la lumière | [jeu] les matières `neon…`, et l'alpha « brille » de l'image |
 
 Proposition pour les aplats : une seule valeur de rugosité et de métal par matière, une carte seulement si la matière varie. PBR léger, surtout les métaux et les vêtements.
@@ -45,7 +45,7 @@ Une **carte de poids** : zéro à la racine (là où ça tient), de plus en plus
 - Cheveux : couettes et cheveux de derrière souples, mèches courtes du dessus presque fixes.
 - Tout ce qui n'est pas censé bouger reste à zéro, sinon tout ondule comme une vague.
 - Le déplacement vaut aussi pour le trait et les ombres.
-- État : [essai] la page des looks fait plier les cheveux selon leur distance à la tête, sans carte. [à construire] la carte elle-même, et sa lecture par le jeu.
+- État : [jeu] les mèches qui ont des os et un `Brin` prennent le vent (`brise` du brin, force dans `affichage/heros/effets.ts`). [à construire] la carte de poids, pour les tissus et les feuillages.
 
 ## Une source de lumière
 
@@ -55,7 +55,7 @@ Une **carte de poids** : zéro à la racine (là où ça tient), de plus en plus
 - le bord est doux, l'ombre nette au contact puis plus floue en s'éloignant ;
 - ombres complètes pour les sources proches du perso seulement, une lumière douce sans ombre pour les autres (coût).
 
-État : [jeu] chaque `Lampe` éclaire et ses ombres partent d'elle, mais il reste un léger cercle au sol et les ombres ne s'adoucissent pas. [essai] lumière continue et ombres douces sur la page des looks.
+État : [jeu] chaque `Lampe` éclaire et ses ombres partent d'elle ; avec le rendu My Hero la lumière baisse presque sans marches, les bords sont plus doux et les fenêtres allumées éclairent le mur autour d'elles.
 
 Seules les vraies sources brillent : fenêtres, lampes, vrais néons, effets. Pas l'enseigne Inkbox au-delà de sa légère lueur, ni les surfaces orange.
 
@@ -85,10 +85,10 @@ Bruit procédural : Force 40 %, Taille des motifs 100 %
 Illumination globale : Force 100 %
 ```
 
-- Ces valeurs sont celles de la page des looks. Il a demandé le 30 décembre au soir de les intégrer au jeu : au moment où ceci est écrit, elles n'y sont pas encore.
+- Ces valeurs sont celles de la page des looks. Elles sont dans le jeu, avec un interrupteur par effet, dans `src/affichage/heros/effets.ts`. Une différence : le brouillard est à 35 % au lieu de 100 %, et son voile s'arrête à 48 m, sinon la ville ouverte disparaît dedans.
 - Plus tard, le joueur pourra couper ou régler chaque effet, avec des presets maximum, moyen et faible (voir `IDEES-RENDU.md`).
 - À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
 - Les **particules** ne valent que pour cette scène.
-- Le **vent** n'est pas dans sa liste : il reste éteint tant que les cheveux ne sont pas corrigés (couettes et arrière souples, dessus presque fixe).
+- Le **vent** : allumé dans le jeu, fort sur les couettes, léger sur les côtés et la nuque, presque rien sur la frange.
 - L'étalonnage devra changer avec l'heure et le temps qu'il fait.
 - Il veut tout avec parcimonie, dans des aplats façon My Hero.

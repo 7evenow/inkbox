@@ -134,6 +134,8 @@ Au fond à droite de la terrasse, **les objets** : sept exemples de vraie physiq
 
 Les valeurs que tous les persos partagent sont dans [`src/reglages.ts`](src/reglages.ts), et celles d'un perso dans son dossier ([`src/persos/premier/reglages.ts`](src/persos/premier/reglages.ts)), avec leur nom, leurs limites et une ligne d'aide. Le panneau se construit tout seul à partir de ces fichiers : ajouter une ligne ajoute un curseur. Les réglages d'un perso ont leurs propres onglets, et ne se montrent que quand il est joué.
 
+Dans l'onglet **Ambiance**, trois choix : l'**heure** (comme le jeu, matin, midi, fin de journée, soir), la **météo** (pluie ou temps sec) et le **rendu** (My Hero, ou celui d'avant pour comparer). Les effets du rendu et leurs valeurs sont dans [`src/affichage/heros/effets.ts`](src/affichage/heros/effets.ts).
+
 En jouant, une valeur changée agit tout de suite et reste enregistrée dans le navigateur. « Copier » donne la liste des valeurs changées, pour les reporter dans le fichier.
 
 ## Comment c'est rangé
