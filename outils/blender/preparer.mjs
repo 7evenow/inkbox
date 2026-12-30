@@ -24,7 +24,9 @@ await io.write(sortie, doc)
 function retoucher(doc, fichier) {
   if (!existsSync(fichier)) return
   const corrections = JSON.parse(readFileSync(fichier, 'utf8'))
-  const noeuds = new Map(doc.getRoot().listNodes().map((n) => [n.getName(), n]))
+  // Les corrections nomment les os comme le jeu les lit : « bras.D » y devient « brasD ».
+  const nom3 = (noeud) => THREE.PropertyBinding.sanitizeNodeName(noeud.getName())
+  const noeuds = new Map(doc.getRoot().listNodes().map((n) => [nom3(n), n]))
   const boucles = {}
   for (const noeud of noeuds.values()) {
     const infos = noeud.getExtras().animations
@@ -38,7 +40,7 @@ function retoucher(doc, fichier) {
   for (const animation of doc.getRoot().listAnimations()) {
     const correction = corrections[animation.getName()]
     if (!correction) continue
-    const canaux = new Map(animation.listChannels().map((c) => [`${c.getTargetNode().getName()}.${CHEMINS[c.getTargetPath()]}`, c]))
+    const canaux = new Map(animation.listChannels().map((c) => [`${nom3(c.getTargetNode())}.${CHEMINS[c.getTargetPath()]}`, c]))
     const pistes = [...canaux].map(([nom, canal]) => {
       const piste = canal.getSampler()
       const Piste = canal.getTargetPath() === 'rotation' ? THREE.QuaternionKeyframeTrack : THREE.VectorKeyframeTrack
