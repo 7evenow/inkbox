@@ -76,9 +76,11 @@ export function decor() {
   poser(new THREE.PlaneGeometry(3.1, 0.78), 'mur', F.mur, [1.2, 1.75, -7.73], { motif: 3, carte: image, ombre: false })
 
   // Un réverbère : la source de la lumière chaude, la nuit.
-  poser(new THREE.CylinderGeometry(0.055, 0.075, 3.35, 14), 'encre', F.mur, [3.9, 1.675, 0.6])
-  poser(boite(0.9, 0.08, 0.08), 'encre', F.mur, [3.47, 3.32, 0.6], { ombre: false })
-  poser(boite(0.42, 0.14, 0.26), 'jaune', F.allumee, [3, 3.2, 0.6], { ombre: false })
+  for (const objet of [
+    poser(new THREE.CylinderGeometry(0.055, 0.075, 3.35, 14), 'encre', F.mur, [3.9, 1.675, 0.6]),
+    poser(boite(0.9, 0.08, 0.08), 'encre', F.mur, [3.47, 3.32, 0.6], { ombre: false }),
+    poser(boite(0.42, 0.14, 0.26), 'jaune', F.allumee, [3, 3.2, 0.6], { ombre: false }),
+  ]) objet.userData.lampe = true
 
   // La ville, tirée toujours pareil.
   let graine = 7

@@ -44,7 +44,9 @@ persoProf.minFilter = persoProf.magFilter = THREE.LinearFilter
 const persoOmbre = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: persoProf })
 const soleilPerso = new THREE.OrthographicCamera(-1.1, 1.1, 1.1, -1.1, 0.1, 6)
 const auMilieu = new THREE.Vector3()
-let hanches = null
+let hanches = null, tete = null
+// Le réverbère du toit d'essai, et ce qui bouge avec lui quand on le déplace.
+const reverbere = []
 
 // Les nuanceurs plein écran.
 const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
@@ -62,6 +64,7 @@ const U = {
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
   uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 },
+  uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
@@ -111,6 +114,7 @@ const retenu = (cle) => { try { return localStorage.getItem('looks.' + cle) } ca
 
 function montrer() {
   const l = LOOKS[etat.look]
+  dire()
   $('nom').hidden = false
   $('nom').replaceChildren(l.nom, Object.assign(document.createElement('small'), { textContent: l.dit }))
   const coupe = etat.comparer && etat.look !== 0
@@ -146,15 +150,28 @@ addEventListener('keydown', (e) => {
   if (e.key.toLowerCase() === 'c') $('comparer').click()
 })
 let moment = lHeure(10)
+const VERS_LAMPE = new THREE.Vector3()
 const dire = () => {
   moment = lHeure(Number($('horloge').value))
   $('quelle').textContent = moment.texte
   U.uNuit.value = moment.nuit
   const a = ((Number($('soleil').value) + moment.azimut) * Math.PI) / 180, h = moment.hauteur
   partages.uSoleil.value.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
+  // La nuit, ce qui éclaire et fait les ombres, c'est le réverbère : sa direction vue du perso.
+  const dx = Number($('lampe').value) / 10
+  U.uLampe.value.x = dx
+  // Ses ombres à lui viennent de ce réverbère : les autres looks gardent leur lune.
+  const t = LOOKS[etat.look].nom === 'My Hero' ? Math.min(1, Math.max(0, (moment.nuit - 0.3) / 0.5)) : 0
+  for (const { objet, x, entree, ombre } of reverbere) {
+    objet.position.x = x + dx - 3
+    // La lumière part de lui : la nuit, il ne se fait pas d'ombre à lui-même.
+    entree.ombre = t > 0 ? null : ombre
+  }
+  partages.uSoleil.value.lerp(VERS_LAMPE.set(dx, U.uLampe.value.y - 0.25 - 1, U.uLampe.value.z).normalize(), t * t * (3 - 2 * t)).normalize()
   U.uTrait.value = Number($('trait').value) / 100
 }
 $('soleil').addEventListener('input', dire)
+$('lampe').addEventListener('input', dire)
 $('trait').addEventListener('input', dire)
 $('horloge').addEventListener('input', dire)
 dire()
@@ -163,6 +180,7 @@ boutonsLooks[Number(retenu('look')) || 0].click()
 // ——— Le dessin ———
 const objets = []   // { objet, peint, ombre : sa matière vue du soleil, ou rien, cache }
 function dessiner() {
+  if (tete) tete.getWorldPosition(U.uTete.value).y += 0.1
   for (const o of objets) { o.objet.visible = !!o.ombre && !o.cache; if (o.ombre) o.objet.material = o.ombre }
   const vers = partages.uSoleil.value
   soleilVoit.position.copy(vers).multiplyScalar(18)
@@ -250,8 +268,11 @@ async function charger() {
 
   for (const objet of decor()) {
     scene.add(objet)
-    objets.push({ objet, peint: objet.material, ombre: objet.userData.ombre ? pourLOmbre(false) : null })
+    const entree = { objet, peint: objet.material, ombre: objet.userData.ombre ? pourLOmbre(false) : null }
+    objets.push(entree)
+    if (objet.userData.lampe) reverbere.push({ objet, x: objet.position.x, entree, ombre: entree.ombre })
   }
+  dire()
 
   const corps = gltf.scene
   scene.add(corps)
@@ -280,6 +301,7 @@ async function charger() {
   const peau = peaux[0]
   const os = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b]))
   hanches = os.dos
+  tete = os.tete
   const repos = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b.quaternion.clone()]))
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
   corps.updateMatrixWorld(true)

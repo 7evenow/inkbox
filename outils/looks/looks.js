@@ -12,6 +12,7 @@ uniform float uTemps, uTrait, uEch, uMaille;
 uniform vec3 uCentre;   // les pieds de celui qu'on regarde
 uniform float uScene;   // 1 : l'image vient de la scène du jeu, pas du toit d'essai
 uniform float uNuit;    // 0 le jour, 1 la nuit : la brume du lointain et les ciels en papier s'éteignent avec
+uniform vec3 uLampe, uTete;   // la tête du réverbère du toit d'essai, et le milieu de la tête du perso
 
 #define PEAU 1
 #define CHEVEUX 2
@@ -620,6 +621,19 @@ float ombrePortee(Px x) {
   }
   return smoothstep(.42, .58, somme / 13.);
 }
+/** La même ombre vue de plus loin : seules les grandes restent (la frange sur le front, la tête sur le cou, le haut sur la taille). */
+float ombreLarge(Px x) {
+  vec4 q = uVersOmbreP * vec4(x.p + x.n * .012, 1.);
+  vec3 c = q.xyz / q.w * .5 + .5;
+  if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
+  c.z -= .006;
+  float somme = 0.;
+  for (int i = 0; i < 24; i++) {
+    float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 24.) * uOmbreFlou * 6.;
+    somme += texture(uOmbreP, vec3(c.xy + vec2(cos(a), sin(a)) * r, c.z));
+  }
+  return smoothstep(.36, .62, somme / 24.);
+}
 /** La lisière éclairée : le bord d'une forme, du côté sens de l'écran, sur large mètres. Nette, d'une largeur égale, comme un contre-jour dessiné. */
 float lisiere(vec2 uv, Px x, vec2 sens, float large) {
   float px = clamp(large / (x.dist * uMaille), 1.6 * uEch, 15. * uEch);
@@ -634,9 +648,8 @@ vec3 lampe(Px x, vec3 ou, vec3 couleur, float portee) {
   float face = smoothstep(-.02, .03, dot(x.n, l / d));
   return couleur * face * (smoothstep(.02, .06, a) * .22 + smoothstep(.2, .25, a) * .3 + smoothstep(.5, .56, a) * .35);
 }
-/** La seule lampe du toit d'essai : le réverbère posé dans le décor (decor.js). Sa lumière part de sous sa tête. */
-const vec3 TETE_REVERBERE = vec3(3., 3.1, .6);
-vec3 lampes(Px x) { return lampe(x, TETE_REVERBERE - vec3(0., .25, 0.), vec3(1., .72, .42), 6.8); }
+/** La seule lampe du toit d'essai : le réverbère posé dans le décor (decor.js). Sa lumière part de sous sa tête, et ce qui la cache fait de l'ombre. */
+vec3 lampes(Px x) { return lampe(x, uLampe - vec3(0., .25, 0.), vec3(1., .72, .42), 6.8) * smoothstep(.35, .65, x.vis); }
 /** D'où vient le soleil sur l'écran : de ce côté, l'air se charge de lumière. */
 float rayon(vec2 uv) {
   vec4 q = uVP * vec4(uOeil + uSoleil * 60., 1.);
@@ -692,47 +705,56 @@ vec4 look(vec2 uv) {
     teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), lum(teinte)), uPenombre * mix(1., .65, uNuit));
   }
   else if (x.perso) {
-    if (x.fam == DESSIN) teinte = x.clair;
+    // Ses yeux et ses traits dessinés ne brillent pas tout seuls la nuit.
+    if (x.fam == DESSIN) teinte = x.clair * mix(vec3(1.), vec3(.62, .64, .82) + vec3(.3, .2, .1) * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit * (1. - uScene));
     else {
       if (uScene > .5) {
         // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
         float cf = smoothstep(-.01, .01, x.s);
-        // La nuit, une grande lumière bleue et douce : peu d'écart entre clair et ombre, à peine d'ombres portées.
-        float cfNuit = smoothstep(-.4, -.1, x.s);
-        float portee_ = x.s > 0. ? ombrePortee(x) : 1.;
-        vec3 nuitC = mix(vec3(.82, .86, 1.12), vec3(1.04, 1.03, 1.14), cfNuit) * mix(vec3(.9, .86, .92), vec3(1.), mix(1., portee_, .25));
-        vec3 jourC = mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
-        teinte = saturer(x.clair, mix(1.12, 1., uNuit)) * mix(nuitC, jourC, jour);
+        // La nuit, il garde ses couleurs : on le remonte du côté de la lune, l'autre reste bleu.
+        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.84, .88, 1.14), vec3(1.18, 1.14, 1.16), cf), mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf), jour);
+        if (x.s > 0.) teinte *= mix(vec3(.72, .62, .72), vec3(1.), ombrePortee(x));
         // L'encre et les noirs restent noirs, même du côté de la lumière.
         teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
       } else {
         // Une ombre au bord net : la surface qui se détourne du soleil, et ce qui le cache. Ses deux couleurs sont les siennes,
         // poussées : le côté au soleil chaud, l'ombre froide et profonde. Un noir reste noir.
         float seuil = x.fam == PEAU ? -.08 : x.fam == CHEVEUX ? -.12 : .14;
-        // La nuit, la lumière est large et douce : le bord de l'ombre recule, et ce qui la porte (les mèches sur le visage) ne compte presque plus.
-        float portee_ = ombrePortee(x);
-        float t = smoothstep(seuil - .008, seuil + .008, x.s) * portee_;
-        float tNuit = smoothstep(seuil - .42, seuil - .22, x.s) * mix(1., portee_, x.fam == PEAU || x.fam == CHEVEUX ? .12 : .35);
-        t = mix(t, tNuit, uNuit);
+        float t = smoothstep(seuil - .008, seuil + .008, x.s) * ombrePortee(x);
         vec3 clair = saturer(x.clair * (x.fam == TISSU ? vec3(1.2, 1.2, 1.21) : vec3(1.03, 1.03, 1.03)), 1.14);
         vec3 ombre = saturer(x.ombre * (x.fam == CHEVEUX ? vec3(.84, .7, .76) : x.fam == PEAU ? vec3(.93, .8, .88) : vec3(.6, .56, .86)), 1.14);
-        // La nuit, l'ombre se rapproche du clair : des aplats calmes.
-        ombre = mix(ombre, clair, .42 * uNuit);
         teinte = mix(ombre, clair, t);
         teinte *= mix(.86, 1.07, smoothstep(0., 1.5, x.p.y - uCentre.y));
-        // La nuit : il prend le bleu du décor, un peu éteint, et la lampe ne fait que le réchauffer.
-        vec3 lm = lampes(x);
-        teinte = mix(teinte, vec3(lum(teinte)) * vec3(.9, .96, 1.2), .07 * uNuit);
-        teinte = teinte * mix(vec3(1.), x.fam == PEAU || x.fam == CHEVEUX ? mix(vec3(.66, .64, .86), vec3(.82, .8, .82), t) : mix(vec3(.58, .63, .9), vec3(.74, .76, .92), t), uNuit) + saturer(x.clair, 1.1) * vec3(lum(lm)) * uNuit * .18;
+        // La nuit, il est éclairé comme le décor : le ciel bleu sombre partout, et le réverbère, depuis sa vraie place.
+        if (uNuit > 0.) {
+          vec3 vers = uLampe - vec3(0., .25, 0.) - x.p;
+          float loin = length(vers);
+          vers /= loin;
+          // Les cheveux et le visage prennent la forme de la tête entière : une grande ombre, pas une par mèche.
+          vec3 n = x.n;
+          if (x.fam == CHEVEUX || (x.fam == PEAU && distance(x.p, uTete) < .3)) n = normalize(mix(x.n, normalize(x.p - uTete), x.fam == CHEVEUX ? .7 : .62));
+          float niveau = smoothstep(-.02, .62, max(0., 1. - loin / 6.8));
+          float face = smoothstep(-.03, .1, dot(n, vers));
+          // Sur le visage, la frange pose une ombre sans avaler les yeux.
+          float eclaire_ = face > 0. ? face * mix(1., ombreLarge(x), x.fam == PEAU && distance(x.p, uTete) < .3 ? .35 : 1.) : 0.;
+          vec3 ciel_ = mix(vec3(.19, .21, .47), vec3(.32, .38, .68), smoothstep(-.6, .8, n.y));
+          if (x.fam == PEAU || x.fam == CHEVEUX) ciel_ *= vec3(1.18, 1.1, 1.04);
+          vec3 cle = vec3(1., .77, .52) * niveau * eclaire_ * 1.05;
+          vec3 nuit = x.clair * ciel_ + saturer(x.clair, 1.1) * cle;
+          // Les cheveux clairs sous la lampe gardent leur blond au lieu de virer au blanc.
+          nuit /= 1. + max(0., lum(nuit) - .62) * .9;
+          teinte = mix(teinte, nuit, uNuit);
+        }
       }
       // La lisière : chaude et large au soleil, deux couleurs la nuit (le froid du ciel d'un côté, les lampes de l'autre).
       // Ce qui est plus fin que la lisière (un filament d'encre) n'en reçoit pas : il deviendrait clair d'un bord à l'autre.
       float bord = lisiere(uv, x, sens, mix(.018, .022, uNuit)) * (1. - lisiere(uv, x, -sens, .018));
       vec3 lumiere = mix(vec3(1., .97, .93), vec3(.45, .72, 1.), uNuit);
-      teinte += bord * lumiere * (.035 + x.clair * mix(.6, .42, uNuit)) * (1. - .55 * lum(teinte));
+      // La nuit, sur le toit d'essai, le contre-jour vient de la lampe (chaud, et faible loin d'elle), le bleu du ciel est de l'autre côté.
+      if (uScene < .5) lumiere = mix(vec3(1., .97, .93), vec3(1., .74, .46) * 1.3 * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
+      teinte += bord * lumiere * (.035 + x.clair * mix(.6, .6, uNuit)) * (1. - .55 * lum(teinte));
       float autre = lisiere(uv, x, vec2(-sens.x, sens.y * .3), .011) * (1. - bord);
-      // La nuit, le liseré opposé est la lampe : une touche chaude, d'un seul côté.
-      teinte += autre * mix(vec3(.55, .62, 1.) * .22, vec3(1., .62, .34) * .3, uNuit) * (.1 + x.clair);
+      teinte += autre * mix(vec3(.55, .62, 1.) * .22, mix(vec3(.4, .55, 1.) * .14, vec3(.5, .45, 1.) * .14, uScene), uNuit) * (.1 + x.clair);
       eclat = (bord * .3) * jour;
     }
   } else {
@@ -773,7 +795,7 @@ vec4 look(vec2 uv) {
       teinte = mix(jourT, nuitT, uNuit);
       // Ce qui éclaire tout seul : la tête du réverbère et les fenêtres allumées. L'enseigne n'a que la légère lueur du jeu.
       if (x.fam == ENSEIGNE) { teinte = mix(teinte, x.clair * .9, .7 * uNuit); eclat = .1 * uNuit; }
-      if (distance(x.p, TETE_REVERBERE) < .35) { if (x.fam == ALLUMEE) { teinte = mix(teinte, vec3(1., .9, .66), uNuit); eclat = .9 * uNuit; } }
+      if (distance(x.p, uLampe) < .35) { if (x.fam == ALLUMEE) { teinte = mix(teinte, vec3(1., .9, .66), uNuit); eclat = .9 * uNuit; } }
       else if (x.fam == ALLUMEE || x.fam == FENETRE) {
         vec2 case_ = floor(vec2(x.p.x + x.p.z, x.p.y) / vec2(2.1, 3.));
         float h = hacher(case_ + 13.), k = hacher(case_);
