@@ -1,0 +1,9 @@
+{
+  "retouches": [
+    {"de": 6.2, "a": 14.35, "fondu": 0.35, "qui": "lui", "os": {"brasG": [52.9, -61.4, 2.3], "avantbrasG": [-10.7, 2.9, -18.2], "mainG": [0, 0, 0]}},
+    {"de": 18.22, "a": 19.2, "fondu": 0, "qui": "elle", "os": {"corps": [0, 0, 0], "deplacement": [0, 0, 0]}, "poses": [{"apres": 0.22, "os": {"corps": [0, 0, 0], "deplacement": [0, 0.2, 0]}}, {"apres": 0.46, "os": {"corps": [0, 0, 0], "deplacement": [0, 0.075, 0]}}, {"apres": 0.98, "os": {"corps": [0, 0, 0], "deplacement": [0, 0, 0]}}]}
+  ],
+  "lissages": [],
+  "raccords": [],
+  "lignes": {}
+}

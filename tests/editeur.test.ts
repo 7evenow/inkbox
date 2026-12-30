@@ -21,6 +21,13 @@ vi.mock('three', async (vrai) => ({
     render(): void {}
   },
 }))
+// L'éditeur s'essaie sur une copie figée des scènes (`figees/`) : Théo change les vraies depuis le hub, et la
+// vérification ne doit pas casser à chaque enregistrement.
+vi.mock('../src/cinematique/balade.json', () => import('./figees/balade.json'))
+vi.mock('../src/cinematique/duel/retouches.json', () => import('./figees/duel.retouches.json'))
+vi.mock('../src/cinematique/mue/retouches.json', () => import('./figees/mue.retouches.json'))
+vi.mock('../src/cinematique/final/retouches.json', () => import('./figees/final.retouches.json'))
+vi.mock('../src/cinematique/fuite/retouches.json', () => import('./figees/fuite.retouches.json'))
 
 interface Editeur {
   contexte: Contexte

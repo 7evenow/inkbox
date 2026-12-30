@@ -7,7 +7,11 @@ import * as THREE from 'three'
 
 /** De combien on tourne des os, dans le repère de l'os du dessus : des quaternions [x, y, z, w]. */
 export interface PoseCorrigee {
-  os: Record<string, number[]>
+  /**
+   * `undefined` est permis exprès : les éditeurs écrivent ces fichiers, et TypeScript les lit tels quels. Deux points qui
+   * ne touchent pas les mêmes os y donnent des clés absentes, qui feraient sinon échouer la vérification des types.
+   */
+  os: Record<string, number[] | undefined>
   /** De combien on déplace son bassin, dans le même repère, en mètres. */
   place?: number[]
 }

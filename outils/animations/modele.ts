@@ -52,7 +52,7 @@ export function corrigerOs(correction: Correction, t: number, duree: number, bou
   }
 }
 
-function poser(table: Record<string, number[]>, os: string, q: THREE.Quaternion): void {
+function poser(table: PoseCorrigee['os'], os: string, q: THREE.Quaternion): void {
   if (2 * Math.acos(Math.min(1, Math.abs(q.w))) < RIEN) delete table[os]
   else table[os] = ecrire(q)
 }

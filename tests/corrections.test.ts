@@ -1,7 +1,7 @@
 /** Les corrections d'animation de l'éditeur : ce qu'elles changent, ce qu'elles laissent, et ce que les fichiers nomment. */
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { type Correction, correctionA, type Corrections, corriger } from '../src/affichage/corrections'
+import { type Correction, correctionA, type Corrections, corriger, osTouches } from '../src/affichage/corrections'
 import DE_BASE from '../src/affichage/corrections.json'
 import DU_MANNEQUIN from '../src/affichage/mannequin.corrections.json'
 import { type Fichier, lireLesMouvements } from '../src/affichage/moule'
@@ -69,6 +69,21 @@ describe('une correction', () => {
     const origine = clip()
     expect(corriger(origine, {}, false, REPOS)).toBe(origine)
     expect(correctionA(unPoint, 0.1, 1, false).os.size).toBe(0)
+  })
+})
+
+// Vérifié par `npm run types` : ce que TypeScript lit d'un fichier enregistré où chaque point touche d'autres os.
+// S'il ne passe plus, le prochain enregistrement depuis le hub cassera la vérification.
+const points = [
+  { t: 0.1, avant: 0.1, apres: 0.1, os: { brasG: [0, 0, 0, 1] } },
+  { t: 0.3, avant: 0.1, apres: 0.1, os: { brasD: [0, 0, 0, 1] }, place: [0, 0.1, 0] },
+]
+const enregistre = { Sprint: { toute: { os: {} }, points }, Course: { points: [] } }
+
+describe('un fichier enregistré par l’éditeur', () => {
+  it('se lit même quand ses points ne touchent pas les mêmes os', () => {
+    const corrections: Corrections = enregistre
+    expect([...osTouches(corrections.Sprint!)]).toEqual(['brasG', 'brasD'])
   })
 })
 
