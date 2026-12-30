@@ -676,7 +676,7 @@ vec4 look(vec2 uv) {
     float vif = max(x.clair.r, max(x.clair.g, x.clair.b)), pale = vif - min(x.clair.r, min(x.clair.g, x.clair.b));
     // La fumée et la poussière des explosions ne sont pas de la lumière : leurs gris, un bord doux dans le même gris, ni
     // liseré de feu ni halo. L'explosion voisine les teinte par sa lueur.
-    if (famille > 199. && vif < .68 && pale < .17) return vec4(max(x.clair, vec3(.27, .22, .26)), 0.);
+    if (famille > 199. && vif < .8 && pale < .23) return vec4(max(x.clair, vec3(.27, .22, .26)), 0.);
     vec3 c = saturer(x.clair, 1.2);
     // Le jeu cerne certains effets d'encre noire : ici, ce cerne prend la couleur de l'effet.
     if (lum(x.clair) < .13) c = famille < 199. ? vec3(.62, .46, .99) : vec3(.93, .3, .08);
