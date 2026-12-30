@@ -13,7 +13,7 @@ Demandé par Théo le 30 décembre : un seul corps, d'un seul tenant, le même p
 - `souplesse.ts` : les tissus souples de ce perso (manches, pans, veste, cordons). Il remplacera celui de `src/` quand le corps sera branché dans le jeu.
 - `construire_habille.py SORTIE [1024]` : son `.glb` d'essai. `node page.cjs SORTIE` : sa page.
 
-La méthode est dans `.claude/skills/inkbox-creer-un-perso/SKILL.md`.
+La fiche « créer un perso » viendra quand Théo aura tout testé (il l'a demandé).
 
 **Défauts connus** : dans les mouvements les plus rapides (roulade, vrille, sprint), un pan passe un court instant au-dessus de la ceinture ; un pli du pantalon peut encore le percer un instant.
 
