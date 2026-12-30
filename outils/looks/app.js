@@ -1,0 +1,340 @@
+// La scène, les gestes et le dessin. Le perso vient de la page « Le deuxième sur le corps commun » :
+// son modèle (deuxieme-commun.glb) et ses teintes et étoffes (habits.js), sans retouche.
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import * as HABITS from './habits.js'
+import { decor } from './decor.js'
+import { duPerso, FAMILLES as F, partages, pourLOmbre } from './matieres.js'
+import { APRES, COMMUN, FLOU, LOOKS } from './looks.js'
+
+THREE.ColorManagement.enabled = false
+const $ = (id) => document.getElementById(id)
+const vue = $('vue')
+
+const rendu = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
+rendu.outputColorSpace = THREE.LinearSRGBColorSpace
+rendu.autoClear = false
+rendu.setClearColor(0, 0)
+vue.prepend(rendu.domElement)
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 220)
+const orbite = new OrbitControls(camera, rendu.domElement)
+orbite.enableDamping = true
+orbite.enablePan = false
+orbite.minDistance = 0.6
+orbite.maxDistance = 18
+orbite.maxPolarAngle = Math.PI * 0.56
+
+// Les images de travail.
+const profondeur = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
+const formes = new THREE.WebGLRenderTarget(1, 1, { count: 3, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: profondeur })
+const image = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+const halos = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+const ombreProf = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType)
+ombreProf.compareFunction = THREE.LessEqualCompare
+ombreProf.minFilter = ombreProf.magFilter = THREE.LinearFilter
+const ombre = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: ombreProf })
+const soleilVoit = new THREE.OrthographicCamera(-9, 9, 9, -9, 0.1, 40)
+
+// Les nuanceurs plein écran.
+const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
+const feuille = new THREE.Mesh(triangle)
+feuille.frustumCulled = false
+const plein = new THREE.Scene().add(feuille)
+const sansCamera = new THREE.Camera()
+const SOMMETS = 'out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }'
+const passe = (fragment, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SOMMETS, fragmentShader: fragment, uniforms, depthTest: false, depthWrite: false })
+
+const U = {
+  uT0: { value: formes.textures[0] }, uT1: { value: formes.textures[1] }, uT2: { value: formes.textures[2] }, uProf: { value: profondeur },
+  uVP: { value: new THREE.Matrix4() }, uInvVP: { value: new THREE.Matrix4() }, uOeil: { value: new THREE.Vector3() },
+  uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
+  uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
+  uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
+}
+const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
+const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })
+const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
+
+function taille() {
+  const l = vue.clientWidth, h = vue.clientHeight
+  // Un peu plus de pixels que l'écran, réduits par le navigateur : les bords restent nets.
+  // Pas plus de 4,5 millions de pixels : au-delà, la carte graphique peine pour rien.
+  const r = Math.min(2, Math.max(1.5, devicePixelRatio), Math.max(1, Math.sqrt(4.5e6 / (l * h))))
+  rendu.setPixelRatio(r)
+  rendu.setSize(l, h, false)
+  const x = Math.round(l * r), y = Math.round(h * r)
+  formes.setSize(x, y)
+  image.setSize(x, y)
+  halos.forEach((c, i) => c.setSize(Math.ceil(x / (i < 2 ? 4 : 12)), Math.ceil(y / (i < 2 ? 4 : 12))))
+  U.uRes.value.set(x, y)
+  U.uEch.value = Math.max(1, y / 1000)
+  camera.aspect = l / h
+  camera.updateProjectionMatrix()
+  U.uMaille.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / y
+}
+new ResizeObserver(taille).observe(vue)
+taille()
+
+// ——— Les choix ———
+const etat = { look: 0, comparer: false, coupe: 0.5, tourner: false }
+const bouton = (ou, texte, quand, groupe) => {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.append(texte)
+  b.setAttribute('aria-pressed', 'false')
+  b.onclick = () => {
+    if (groupe) for (const x of document.querySelectorAll(`[data-g=${groupe}]`)) x.setAttribute('aria-pressed', 'false')
+    const mis = groupe ? true : b.getAttribute('aria-pressed') !== 'true'
+    b.setAttribute('aria-pressed', String(mis))
+    quand(mis)
+  }
+  if (groupe) b.dataset.g = groupe
+  ou.append(b)
+  return b
+}
+const retenir = (cle, valeur) => { try { localStorage.setItem('looks.' + cle, valeur) } catch {} }
+const retenu = (cle) => { try { return localStorage.getItem('looks.' + cle) } catch { return null } }
+
+function montrer() {
+  const l = LOOKS[etat.look]
+  $('nom').hidden = false
+  $('nom').replaceChildren(l.nom, Object.assign(document.createElement('small'), { textContent: l.dit }))
+  const coupe = etat.comparer && etat.look !== 0
+  $('coupe').style.display = $('gauche').style.display = $('droite').style.display = coupe ? 'block' : 'none'
+  $('coupe').style.left = etat.coupe * 100 + '%'
+  $('droite').textContent = l.nom
+}
+const boutonsLooks = LOOKS.map((l, i) => {
+  const b = bouton($('looks'), l.nom, () => { etat.look = i; retenir('look', i); montrer() }, 'look')
+  b.prepend(Object.assign(document.createElement('kbd'), { textContent: (i + 1) % 10 }))
+  return b
+})
+$('comparer').onclick = () => {
+  etat.comparer = !etat.comparer
+  $('comparer').setAttribute('aria-pressed', String(etat.comparer))
+  if (etat.comparer && etat.look === 0) boutonsLooks[1].click()
+  montrer()
+}
+$('coupe').addEventListener('pointerdown', (e) => $('coupe').setPointerCapture(e.pointerId))
+$('coupe').addEventListener('pointermove', (e) => {
+  if (!$('coupe').hasPointerCapture(e.pointerId)) return
+  const r = vue.getBoundingClientRect()
+  etat.coupe = THREE.MathUtils.clamp((e.clientX - r.left) / r.width, 0.03, 0.97)
+  montrer()
+})
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  // Le code de la touche, pas sa lettre : les chiffres marchent aussi en AZERTY sans Maj.
+  const n = /^(Digit|Numpad)(\d)$/.exec(e.code)
+  if (n) boutonsLooks[(Number(n[2]) + 9) % 10].click()
+  if (e.key.toLowerCase() === 'c') $('comparer').click()
+})
+const dire = () => {
+  const a = (Number($('soleil').value) * Math.PI) / 180, h = 0.72
+  partages.uSoleil.value.set(Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h))
+  U.uTrait.value = Number($('trait').value) / 100
+}
+$('soleil').addEventListener('input', dire)
+$('trait').addEventListener('input', dire)
+dire()
+boutonsLooks[Number(retenu('look')) || 0].click()
+
+// ——— Le dessin ———
+const objets = []   // { objet, peint, ombre : sa matière vue du soleil, ou rien, cache }
+function dessiner() {
+  for (const o of objets) { o.objet.visible = !!o.ombre && !o.cache; if (o.ombre) o.objet.material = o.ombre }
+  const vers = partages.uSoleil.value
+  soleilVoit.position.copy(vers).multiplyScalar(18)
+  soleilVoit.lookAt(0, 0, -1)
+  soleilVoit.updateMatrixWorld()
+  partages.uVersOmbre.value.multiplyMatrices(soleilVoit.projectionMatrix, soleilVoit.matrixWorldInverse)
+  partages.uOmbre.value = null
+  rendu.setRenderTarget(ombre)
+  rendu.clear()
+  rendu.render(scene, soleilVoit)
+  partages.uOmbre.value = ombreProf
+
+  for (const o of objets) { o.objet.visible = !o.cache; o.objet.material = o.peint }
+  camera.updateMatrixWorld()
+  rendu.setRenderTarget(formes)
+  rendu.clear()
+  rendu.render(scene, camera)
+
+  U.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  U.uInvVP.value.copy(U.uVP.value).invert()
+  U.uOeil.value.copy(camera.position)
+  U.uDroite.value.setFromMatrixColumn(camera.matrixWorld, 0)
+  camera.getWorldDirection(U.uAvant.value)
+
+  const coupe = etat.comparer && etat.look !== 0
+  if (coupe) {
+    unLook(0, 0, etat.coupe)
+    unLook(etat.look, etat.coupe, 1)
+  } else unLook(etat.look, 0, 1)
+}
+function passer(matiere, cible) {
+  feuille.material = matiere
+  rendu.setRenderTarget(cible)
+  rendu.render(plein, sansCamera)
+}
+/** Dessine un look entre `de` et `a`, en parts de la largeur. */
+function unLook(i, de, a) {
+  passer(nuanceurs[i], image)
+  const mode = LOOKS[i].apres
+  if (mode === 1) {
+    let source = image
+    halos.forEach((cible, k) => {
+      flou.uniforms.uImage.value = source.texture
+      flou.uniforms.uTri.value = k === 0 ? 1 : 0
+      flou.uniforms.uPas.value.set(k % 2 ? 0 : 1.3 / cible.width, k % 2 ? 1.3 / cible.height : 0)
+      passer(flou, cible)
+      source = cible
+    })
+  }
+  apres.uniforms.uMode.value = mode
+  const l = vue.clientWidth, h = vue.clientHeight
+  rendu.setRenderTarget(null)
+  rendu.setScissorTest(true)
+  rendu.setScissor(Math.round(de * l), 0, Math.ceil((a - de) * l), h)
+  passer(apres, null)
+  rendu.setScissorTest(false)
+}
+
+// ——— Le perso ———
+const BOUCLENT = ['Repos', 'Marche', 'Course', 'Sprint', 'Glissade', 'Garde fermee']
+const ALLURES = { Marche: 1.2, Course: 4, Sprint: 6, Glissade: 4 }
+const AIDES = { hanche: 'cuisse', genou: 'mollet', coude: 'avantbras', boule: 'bras' }
+const GESTES = [['Repos', 'Repos'], ['Marche', 'Marche'], ['Course', 'Course'], ['Sprint', 'Sprint'], ['Garde fermee', 'Garde'], ['Crochet lourd', 'Crochet'], ['Tibia haut', 'Coup de pied'], ['Reprise de volee', 'Volée'], ['Salto', 'Salto'], ['Grand swing', 'Swing']]
+
+async function charger() {
+  const r = await fetch('./deuxieme-commun.glb')
+  if (!r.ok) throw new Error('le modèle ne répond pas')
+  const [gltf] = await Promise.all([new GLTFLoader().parseAsync(await r.arrayBuffer(), ''), document.fonts.load('190px "Dela Gothic One"').catch(() => {})])
+
+  for (const objet of decor()) {
+    scene.add(objet)
+    objets.push({ objet, peint: objet.material, ombre: objet.userData.ombre ? pourLOmbre(false) : null })
+  }
+
+  const corps = gltf.scene
+  scene.add(corps)
+  const peaux = []
+  corps.traverse((o) => { if (o.isSkinnedMesh) peaux.push(o) })
+  // Pas de trait entre deux morceaux d'une même chose : son cou et sa tête, tous ses cheveux, le col et la veste.
+  const masses = []
+  const numeroDe = (masse) => 8 + 2 * (masses.includes(masse) ? masses.indexOf(masse) : masses.push(masse) - 1)
+  const peauNumero = numeroDe('peau')
+  for (const o of peaux) {
+    const infos = { ...o.parent.userData, ...o.userData }
+    const [matiere, envers, peint] = o.material.name.split('__')
+    const cartes = peint && [o.material.map, o.material.emissiveMap]
+    for (const c of cartes || []) { c.colorSpace = THREE.NoColorSpace; c.anisotropy = 8; c.needsUpdate = true }
+    const teinte = HABITS.TEINTES[matiere]
+    const cheveux = teinte.trait === 'cheveux'
+    const famille = infos.dessin ? F.dessin : matiere.startsWith('PeauBrune') ? F.peau : cheveux ? F.cheveux : F.tissu
+    const masse = famille === F.peau ? 'peau' : cheveux ? 'cheveux' : infos.meme ?? o.name
+    const reglages = { dessin: infos.dessin, couche: infos.couche, envers: HABITS.TEINTES[envers], cartes, devant: infos.devant, famille, numero: infos.dessin ? peauNumero : numeroDe(masse) }
+    o.frustumCulled = false
+    o.renderOrder = infos.couche ?? 0
+    o.material = duPerso(teinte, reglages)
+    objets.push({ objet: o, nom: o.name, peint: o.material, ombre: infos.dessin ? null : pourLOmbre(false), teinte, reglages })
+  }
+
+  const peau = peaux[0]
+  const os = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b]))
+  const repos = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b.quaternion.clone()]))
+  const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
+  corps.updateMatrixWorld(true)
+  // Les fanions en vraie toile : leur maille remplace celle du modèle.
+  const souple = new HABITS.Souplesse({ modele: corps, os: (n) => os[n] })
+  const vieux = objets.find((o) => o.nom === 'Pans2'), neuf = souple.toiles.maille
+  neuf.material = duPerso(vieux.teinte, { ...vieux.reglages, toile: true })
+  neuf.renderOrder = vieux.objet.renderOrder
+  objets.push({ objet: neuf, peint: neuf.material, ombre: pourLOmbre(true) })
+  souple.enToile = true
+  souple.oublier()
+  vieux.cache = true
+  souple.pansSouples = HABITS.EN_TOILE
+
+  const mixeur = new THREE.AnimationMixer(corps)
+  let action = null, reprise = 0, nom = ''
+  const dugeste = peau.skeleton.bones.map((b) => [b, b.quaternion.clone()])
+  function jouer(n) {
+    const a = mixeur.clipAction(clips[n])
+    a.reset()
+    a.setLoop(BOUCLENT.includes(n) ? THREE.LoopRepeat : THREE.LoopOnce)
+    a.clampWhenFinished = true
+    a.setEffectiveWeight(1)
+    if (action && action !== a) { a.fadeIn(0.25); action.fadeOut(0.25) }
+    a.play()
+    action = a
+    reprise = 0
+    nom = n
+  }
+  mixeur.addEventListener('finished', (e) => { if (e.action === action) reprise = U.uTemps.value + 0.6 })
+  for (const [n, joli] of GESTES) {
+    if (!clips[n]) continue
+    const b = bouton($('gestes'), joli, () => jouer(n), 'geste')
+    if (n === 'Repos') b.click()
+  }
+
+  const cible = new THREE.Vector3(), voulu = new THREE.Vector3()
+  let viser = 'dos'
+  const lieu = () => {
+    os[viser].getWorldPosition(voulu)
+    if (viser === 'dos') voulu.y = Math.max(0.55, voulu.y - 0.12)
+    return voulu
+  }
+  /** `a` : de quel côté on regarde, en degrés. */
+  function regarder(a, loin, sur, haut) {
+    viser = sur
+    mixeur.update(0)
+    corps.updateMatrixWorld(true)
+    cible.copy(lieu())
+    a *= Math.PI / 180
+    loin *= Math.max(1, 0.75 / camera.aspect)
+    camera.position.set(cible.x + Math.sin(a) * loin, cible.y + loin * haut, cible.z + Math.cos(a) * loin)
+    orbite.target.copy(cible)
+    orbite.update()
+  }
+  const VUES = [['En pied', 22, 4.6, 'dos', 0.06], ['Portrait', 18, 1.5, 'tete', 0.05], ['De dos', 196, 4.4, 'dos', 0.22], ['Le décor', 16, 11, 'dos', 0.13]]
+  const vues = VUES.map(([n, ...v]) => bouton($('vues'), n, () => regarder(...v), 'vue'))
+  bouton($('vues'), 'Tourne tout seul', (v) => { etat.tourner = v })
+  vues[0].click()
+
+  /** Tout ce qui bouge avance de `dt`. */
+  function bouger(dt) {
+    U.uTemps.value += dt
+    if (reprise && U.uTemps.value > reprise) jouer(nom)
+    // Le geste ne réécrit pas un os qu'il laisse immobile : sans ça, ce qu'on lui ajoute s'ajouterait à chaque image.
+    for (const [b, q] of dugeste) b.quaternion.copy(q)
+    mixeur.update(dt)
+    for (const [b, q] of dugeste) q.copy(b.quaternion)
+    for (const [aide, de] of Object.entries(AIDES)) for (const c of 'GD') os[aide + c].quaternion.slerpQuaternions(repos[de + c], os[de + c].quaternion, 0.5)
+    corps.updateMatrixWorld(true)
+    // Il court sur place : l'air qu'il traverserait arrive sur les fanions.
+    souple.toiles.vent.z += (-(ALLURES[nom] ?? 0) - souple.toiles.vent.z) * (1 - Math.exp(-dt * 4))
+    souple.avancer(dt)
+    corps.updateMatrixWorld(true)
+    lieu().sub(cible).multiplyScalar(1 - Math.exp(-dt * 7))
+    cible.add(voulu)
+    camera.position.add(voulu)
+    orbite.target.add(voulu)
+    orbite.autoRotate = etat.tourner
+    orbite.update()
+  }
+
+  $('etat').remove()
+  let avant = performance.now()
+  rendu.setAnimationLoop((t) => {
+    if (window.essai.fige) return
+    const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000))
+    avant = t
+    bouger(dt)
+    dessiner()
+  })
+  window.essai = { bouger, dessiner, regarder, jouer, etat, montrer, boutonsLooks, fige: false }
+}
+charger().catch((e) => { console.error(e); $('etat').textContent = `La page n'a pas pu se charger : ${e.message}` })
