@@ -15,7 +15,11 @@ L'heure de la journée (`lHeure` dans `looks.js`) déplace le soleil et la nuit 
 
 ## Les effets à essayer
 
-Sous la liste des looks, un interrupteur par technique de rendu demandée par Théo. Ils n'agissent que sur My Hero et sont éteints au départ. Allumé, chacun montre ses curseurs (la liste `REGLAGES` de `app.js`) ; « Copier mes réglages » en fait un texte à coller dans la discussion. « Ombres de la lampe » donne au réverbère sa propre carte d'ombre et une flaque sans palier ; « Ombres douces » élargit la pénombre avec la distance à ce qui cache (soleil et lampe). Les nuanceurs de ces deux-là ne sont compilés que sur le toit d'essai (`OMBRES_PAGE`). Les autres looks servent de point de comparaison.
+Sous la liste des looks, un interrupteur par technique de rendu demandée par Théo. Ils n'agissent que sur My Hero. Au départ, ils sont réglés comme Théo les a choisis le 30 décembre (10 h 30), tous allumés sauf le vent ; « Comme avant, sans effet » revient à l'ancien départ (`ANCIENS` dans `app.js`). Allumé, chacun montre ses curseurs (la liste `REGLAGES` de `app.js`) ; « Copier mes réglages » en fait un texte à coller dans la discussion. « Ombres de la lampe » donne au réverbère sa propre carte d'ombre et une flaque sans palier ; « Ombres douces » élargit la pénombre avec la distance à ce qui cache (soleil et lampe). Les nuanceurs de ces deux-là ne sont compilés que sur le toit d'essai (`OMBRES_PAGE`). Les autres looks servent de point de comparaison. « Lumière des fenêtres » fait éclairer chaque fenêtre allumée autour d'elle, sur sa façade.
+
+## Ce que ça coûte
+
+Le compteur en bas à droite dit ce que l'écran montre. « Mesurer le coût sur ma machine » chronomètre chaque image jusqu'à la fin du calcul et donne ce qu'on gagne en éteignant chaque effet. « Version allégée » (`uLeger`) divise environ par deux les échantillons de la lumière rebondie, de l'occlusion, des ombres et du brouillard.
 
 ## Le look My Hero et les effets
 

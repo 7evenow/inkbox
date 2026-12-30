@@ -663,6 +663,7 @@ float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
 #endif
 uniform float uAO;   // 1 : l'occlusion ambiante, les creux et les contacts
 uniform float uPBR, uBruit, uGI;   // les effets à essayer : matières, grain calculé, lumière rebondie
+uniform float uLeger;   // 1 : les effets les plus lourds prennent moins d'échantillons
 uniform sampler2D uT3;             // le point au repos de chaque surface : le grain y reste accroché
 uniform float uAOForce, uAOLarge, uPBRForce, uBruitForce, uBruitTaille, uGIForce;   // leurs curseurs
 /** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
@@ -766,8 +767,9 @@ vec3 rebond(vec2 uv, Px x, vec3 c) {
   float jour = 1. - uNuit;
   float px = clamp(.9 / (x.dist * uMaille), 6., 240. * uEch);
   vec3 recu = vec3(0.);
-  for (int i = 0; i < 40; i++) {
-    float f = (float(i) + .5) / 40., a = float(i) * 2.39996;
+  int n = uLeger > .5 ? 16 : 40;
+  for (int i = 0; i < n; i++) {
+    float f = (float(i) + .5) / float(n), a = float(i) * 2.39996;
     vec2 e = uv + vec2(cos(a), sin(a)) * px * f / uRes;
     vec4 a0 = textureLod(uT0, e, 0.), a2 = textureLod(uT2, e, 0.);
     int fam = int(a0.a + .5);
@@ -780,7 +782,7 @@ vec3 rebond(vec2 uv, Px x, vec3 c) {
     float eclaire_ = mix(smoothstep(0., .1, a2.z) * a2.w, .9 * max(0., 1. - distance(ou, uLampe) / 6.8), uNuit);
     recu += a0.rgb * (eclaire_ + allume) * recoit * envoie / (1. + d * d * 3.) * smoothstep(.02, .08, d);
   }
-  recu /= 40.;
+  recu /= float(n);
   // Le rebond du sol du toit, clair le jour, chaud sous le réverbère la nuit.
   float sous = (.55 - .45 * x.n.y) * exp(-max(x.p.y, 0.) / 1.4) * (x.fam == SOL ? 0. : 1.);
   vec3 sol = mix(vec3(1., .86, .74), vec3(1., .62, .38) * max(0., 1. - distance(x.p, uLampe) / 7.5) + vec3(.06, .07, .16), uNuit);
@@ -791,14 +793,15 @@ vec3 rebond(vec2 uv, Px x, vec3 c) {
 /** De combien ce qui est à moins de rayon mètres cache le ciel à ce point. Un tirage fixe : pas de grain qui grouille. */
 float bouche(vec2 uv, Px x, float rayon) {
   float px = clamp(rayon / (x.dist * uMaille), 3., 110. * uEch), somme = 0.;
-  for (int i = 0; i < 48; i++) {
-    float f = (float(i) + .5) / 48., a = float(i) * 2.39996;
+  int n = uLeger > .5 ? 20 : 48;
+  for (int i = 0; i < n; i++) {
+    float f = (float(i) + .5) / float(n), a = float(i) * 2.39996;
     vec2 e = uv + vec2(cos(a), sin(a)) * px * sqrt(f) / uRes;
     vec3 v = mondeDe(e, textureLod(uProf, e, 0.).r) - x.p;
     float l = length(v);
     somme += max(dot(x.n, v / max(l, 1e-4)) - .16, 0.) * (1. - smoothstep(rayon * .7, rayon * 1.3, l));
   }
-  return somme / 48.;
+  return somme / float(n);
 }
 #ifdef OMBRES_PAGE
 // Les ombres à essayer sur le toit d'essai : projetées depuis la tête du réverbère, et douces (nettes au contact,
@@ -819,14 +822,15 @@ float ombreSoleil(Px x) {
   if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
   float metres = 39.9, parMetre = 1. / 18., angle = .04 * uDouceur;
   float somme = 0., n = 0., cherche = max(.3 * uDouceur, .03) * parMetre;
-  for (int i = 0; i < 24; i++) {
-    float v = textureLod(uDistS, c.xy + enDisque(i, 24) * cherche, 0.).r;
+  int nc = uLeger > .5 ? 10 : 24, nf = uLeger > .5 ? 16 : 48;
+  for (int i = 0; i < nc; i++) {
+    float v = textureLod(uDistS, c.xy + enDisque(i, nc) * cherche, 0.).r;
     if (v > 0. && v < c.z - .0012) { somme += v; n += 1.; }
   }
   if (n < .5) return 1.;
   float rayon = max((c.z - somme / n) * metres * angle * parMetre, .7 / 2048.), vu = 0.;
-  for (int i = 0; i < 48; i++) vu += texture(uOmbreS, vec3(c.xy + enDisque(i, 48) * rayon, c.z - .0008));
-  return vu / 48.;
+  for (int i = 0; i < nf; i++) vu += texture(uOmbreS, vec3(c.xy + enDisque(i, nf) * rayon, c.z - .0008));
+  return vu / float(nf);
 }
 /** 1 si la lampe voit ce point : son ombre part d'elle, s'écarte et s'allonge avec la distance. */
 float ombreLampe(Px x) {
@@ -838,8 +842,9 @@ float ombreLampe(Px x) {
   float z = c.z - .0007;
   if (uDouces > .5) {
     float taille = .12 * uDouceur, somme = 0., n = 0., cherche = max(taille * 1.8 * parMetre, net);
-    for (int i = 0; i < 24; i++) {
-      float v = textureLod(uDistL, c.xy + enDisque(i, 24) * cherche, 0.).r;
+    int nc = uLeger > .5 ? 10 : 24;
+    for (int i = 0; i < nc; i++) {
+      float v = textureLod(uDistL, c.xy + enDisque(i, nc) * cherche, 0.).r;
       if (v > 0. && v < q.w - .06) { somme += v; n += 1.; }
     }
     if (n < .5) return 1.;
@@ -847,8 +852,9 @@ float ombreLampe(Px x) {
     rayon = clamp(taille * (q.w - cache) / cache * parMetre, net, .03);
   }
   float vu = 0.;
-  for (int i = 0; i < 64; i++) vu += texture(uOmbreL, vec3(c.xy + enDisque(i, 64) * rayon, z));
-  return vu / 64.;
+  int nf = uLeger > .5 ? 20 : 64;
+  for (int i = 0; i < nf; i++) vu += texture(uOmbreL, vec3(c.xy + enDisque(i, nf) * rayon, z));
+  return vu / float(nf);
 }
 uniform float uFenetres, uFenForce, uFenPortee;
 /** La couleur de la fenêtre dont le milieu est en m, à la case cas du mur numéro num, ou rien si elle est éteinte. */
@@ -1198,7 +1204,7 @@ uniform float uDore, uSombre, uCielSombre;   // l'heure : lumière du soir, nuit
 // Les effets à essayer, chacun avec son interrupteur.
 uniform float uTone, uEtalonne, uDebord;
 uniform sampler2D uDebord1, uDebord2;
-uniform float uBrume, uNet, uFoyer, uTemps;
+uniform float uBrume, uNet, uFoyer, uTemps, uLeger;
 // Les curseurs des effets.
 uniform float uToneForce, uToneSeuil, uToneExpo, uEtChaud, uEtSatu, uEtContr, uDebordForce;
 uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetZone;
@@ -1238,8 +1244,9 @@ vec3 brumer(vec3 c) {
   vec3 v = w.xyz / w.w - uOeil;
   float loin = length(v);
   v /= loin;
-  float nuit = uNuitApres, bout = min(loin, 48.), debut = min(uBrumeDe, bout), pas = (bout - debut) / 24., epais = 0.;
-  for (int i = 0; i < 24; i++) {
+  int n = uLeger > .5 ? 12 : 24;
+  float nuit = uNuitApres, bout = min(loin, 48.), debut = min(uBrumeDe, bout), pas = (bout - debut) / float(n), epais = 0.;
+  for (int i = 0; i < n; i++) {
     vec3 q = uOeil + v * (debut + (float(i) + .5) * pas);
     float nappe = exp(-max(q.y, 0.) / (.95 * uBrumeHaut));
     if (nappe > .02) epais += nappe * smoothstep(.38, .68, bouffee(q * vec3(.55, 1.3, .55) + vec3(uTemps * .22, 0., uTemps * .1))) * pas;
@@ -1253,8 +1260,8 @@ vec3 brumer(vec3 c) {
     if (delta > 0.) {
       float de = max(-b - sqrt(delta), 0.), a = min(-b + sqrt(delta), loin);
       if (a > de) {
-        float p2 = (a - de) / 28., lueur = 0.;
-        for (int i = 0; i < 28; i++) {
+        float p2 = (a - de) / float(n + n / 6), lueur = 0.;
+        for (int i = 0; i < n + n / 6; i++) {
           vec3 q = o + v * (de + (float(i) + .5) * p2);
           float l = length(q);
           lueur += smoothstep(.72, .9, -q.y / max(l, 1e-3)) / (1. + l * l * .3) * (.75 + .5 * bouffee(q * 1.6 + vec3(0., uTemps * .25, 0.))) * p2;

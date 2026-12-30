@@ -74,7 +74,7 @@ const U = {
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
   uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 }, uPBR: { value: 0 }, uBruit: { value: 0 }, uGI: { value: 0 },
-  uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
+  uLeger: { value: 0 }, uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
   uFenetres: { value: 0 }, uFenForce: { value: 1 }, uFenPortee: { value: 2.2 }, uOmbresLampe: { value: 0 }, uDouces: { value: 0 }, uDouceur: { value: 1 }, uFlaque: { value: 1 },
@@ -84,7 +84,7 @@ const U = {
 const nuanceurs = LOOKS.map(({ code }) => passe((code === LOOKS.find((l) => l.nom === 'My Hero').code ? '#define OMBRES_PAGE\n' : '') + COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 // Le débordement des sources : ses images à lui, serrées puis larges.
 const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
-const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNet1: { value: null }, uNet2: { value: null }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
+const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNet1: { value: null }, uNet2: { value: null }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps, uLeger: U.uLeger }
 const apres = passe(APRES, { ...EFFETS_APRES, uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
 // Profondeur de champ : deux images en plus petit, floutées un peu puis beaucoup.
@@ -617,14 +617,83 @@ async function charger() {
   }
 
   $('etat').remove()
-  let avant = performance.now()
+  let avant = performance.now(), depuis = avant, images = 0, enMesure = false
   rendu.setAnimationLoop((t) => {
-    if (window.essai.fige || window.ailleurs) return
+    if (window.essai.fige || window.ailleurs || enMesure) return
+    images++
+    if (t - depuis >= 500) {
+      // Ce que l'écran montre : il ne dépasse jamais sa propre cadence (60 le plus souvent), même si la machine a de la marge.
+      $('compteur').textContent = `${Math.round((images * 1000) / (t - depuis))} images/s`
+      depuis = t
+      images = 0
+    }
     const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000))
     avant = t
     bouger(dt)
     dessiner()
   })
-  window.essai = { bouger, dessiner, regarder, jouer, etat, montrer, boutonsLooks, fige: false }
+  // ——— Le coût ———
+  // Chaque image est chronométrée jusqu'à ce que la carte graphique l'ait finie (lire un point l'attend) : la cadence de
+  // l'écran ne masque rien. Les réglages sont passés à tour de rôle, plusieurs fois, et on garde l'image du milieu.
+  const point = new Uint8Array(4)
+  const chrono = () => {
+    const gl = rendu.getContext(), a = performance.now()
+    dessiner()
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, point)
+    return performance.now() - a
+  }
+  async function mesurer(tours = 3, parTour = 8) {
+    const gardes = { ...effets }, leger = U.uLeger.value
+    const allumes = REGLAGES.filter(([cle]) => gardes[cle])
+    const poses = [
+      { cle: 'tout', effets: gardes, leger: 0 },
+      { cle: 'leger', effets: gardes, leger: 1 },
+      { cle: 'rien', effets: Object.fromEntries(REGLAGES.map(([cle]) => [cle, 0])), leger: 0 },
+      ...allumes.map(([cle, nom]) => ({ cle, nom, effets: { ...gardes, [cle]: 0 }, leger: 0 })),
+    ]
+    const temps = poses.map(() => [])
+    enMesure = true
+    try {
+      for (let tour = 0; tour < tours; tour++) for (const [i, pose] of poses.entries()) {
+        $('mesurer').textContent = `Mesure en cours : ${tour * poses.length + i + 1} sur ${tours * poses.length}`
+        await new Promise((suite) => setTimeout(suite, 0))
+        Object.assign(effets, pose.effets)
+        U.uLeger.value = pose.leger
+        chrono()
+        chrono()
+        for (let k = 0; k < parTour; k++) temps[i].push(chrono())
+      }
+    } finally {
+      Object.assign(effets, gardes)
+      U.uLeger.value = leger
+      enMesure = false
+      $('mesurer').textContent = 'Mesurer le coût sur ma machine'
+    }
+    const milieu = temps.map((t) => t.sort((a, b) => a - b)[t.length >> 1])
+    const de = (cle) => milieu[poses.findIndex((p) => p.cle === cle)]
+    const ms = (v) => v.toFixed(1).replace('.', ',') + ' ms'
+    const ligne = (nom, v) => `${nom} : ${ms(v)}, soit ${Math.round(1000 / v)} images/s au mieux`
+    const couts = poses.slice(3).map((p) => [p.nom, de('tout') - de(p.cle)]).sort((a, b) => b[1] - a[1])
+    return [
+      `Image de ${U.uRes.value.x} × ${U.uRes.value.y}, à ${moment.texte}`,
+      ligne('Sans aucun effet', de('rien')),
+      ligne('Avec tes réglages', de('tout')),
+      ligne('Version allégée', de('leger')),
+      ...(couts.length ? ['', 'Ce qu\'on gagne en éteignant un seul effet, du plus lourd au plus léger :', ...couts.map(([nom, v]) => `${nom} : ${ms(Math.max(0, v))}`)] : []),
+    ].join('\n')
+  }
+  $('mesurer').onclick = async () => {
+    if (enMesure) return
+    if (etat.look !== MIEN) boutonsLooks[MIEN].click()
+    const zone = $('cout')
+    zone.hidden = false
+    zone.textContent = 'La page se fige quelques secondes, c\'est normal.'
+    zone.textContent = await mesurer()
+  }
+  $('leger').onclick = () => {
+    U.uLeger.value = U.uLeger.value ? 0 : 1
+    $('leger').setAttribute('aria-pressed', String(U.uLeger.value === 1))
+  }
+  window.essai = { mesurer, bouger, dessiner, regarder, jouer, etat, montrer, boutonsLooks, fige: false }
 }
 charger().catch((e) => { console.error(e); $('etat').textContent = `La page n'a pas pu se charger : ${e.message}` })
