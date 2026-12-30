@@ -1,10 +1,11 @@
 """Le squelette du corps commun, et ce que chaque os tient de peau.
 
-Les os sont ceux de tous les persos, à la même place : les animations déjà faites marchent telles quelles. Ce qui est neuf : chaque doigt a ses trois os et le pouce aussi, au lieu d'un seul bloc.
+Les os sont ceux de tous les persos, sous les mêmes noms, aux articulations du modèle de départ : les animations déjà faites se recalculent dessus. Ce qui est neuf : chaque doigt a ses trois os et le pouce aussi, au lieu d'un seul bloc.
 Neufs aussi : les os d'aide (`AIDES`), à mi-chemin d'une articulation. Ils tournent toujours de la moitié de ce que fait l'os d'après, et ce n'est jamais une animation qui les tient :
 un genou, un coude, une hanche ou une épaule pliés à fond gardent leur épaisseur au lieu de s'écraser.
-Les poids se donnent boucle par boucle sur la cage (modele.py), puis le lissage les répartit comme il répartit la peau.
+Le corps garde les poids du modèle de départ (`du_modele` les range sous nos os) ; la tête et les mains, neuves, ont les leurs, boucle par boucle. Puis le lissage les répartit comme il répartit la peau.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -28,8 +29,13 @@ def os_du_corps():
     """nom -> (parent, tête, queue), en X, D, H."""
     corps = lambda p: tuple((np.asarray(p, float) - (M.CX, M.CD, M.SOL)) * (1, 1, -1))
     r = {n: (parent, corps(a), corps(b)) for n, (parent, a, b) in commun.OS.items() if n == "racine" or n.split(".")[0] in TENUS}
+    for nom, a, b in (("bassin", 452, 520), ("dos", 520, 597), ("torse", 597, 718)):
+        r[nom] = (r[nom][0], (0, -2, a), (0, -2, b))
     for c, s in (("G", 1), ("D", -1)):
         cote = lambda p: tuple(np.asarray(p) * (s, 1, 1))
+        for nom, a, b in (("epaule", (20, -10, 706), M.EPAULE_), ("bras", M.EPAULE_, M.COUDE), ("deltoide", M.EPAULE_, (M.EPAULE_ + M.COUDE) / 2), ("avantbras", M.COUDE, M.POIGNET), ("main", M.POIGNET, M.POIGNET + M.LONG * 80),
+                          ("cuisse", M.HANCHE, M.GENOU), ("mollet", M.GENOU, M.CHEVILLE), ("pied", M.CHEVILLE, M.ORTEILS), ("pointe", M.ORTEILS, M.ORTEILS + (0, 45, 0))):
+            r[f"{nom}.{c}"] = (r[f"{nom}.{c}"][0], cote(a), cote(b))
         for nom in DOIGTS:
             pts = [cote(M.main(*M.axe_du_doigt(nom, l))) for l in M.DOIGTS[nom][3]]
             for i in range(3):
@@ -53,10 +59,43 @@ def _partage(*parts):
     return w
 
 
-# À quel point chaque boucle suit l'os d'après
-COUDE = {("bras", 2): .02, ("bras", 3): .12, ("bras", 4): .32, ("bras", 5): .5, ("avantbras", 0): .7, ("avantbras", 1): .92}
-GENOU = {2: .02, 3: .1, 4: .3, 5: .43, 6: .57, 7: .74, 8: .93}
-RACINE = {0: ((.40, .56), (.72, .10)), 1: ((.08, .77), (.42, .14)), 2: ((.0, .60), (.14, .12)), 3: ((.0, .25), (0, 0)), 4: ((.0, .06), (0, 0))}         # (torse, clavicule), dessus puis dessous ; le reste au bras
+# Ses os -> les nôtres. Sa colonne se partage par hauteur.
+SIENS = {"collar": "epaule", "upper_arm": "deltoide", "upper_arm.001": "bras", "forearm": "avantbras", "forearm.001": "avantbras", "hand": "main", "pelvis": "bassin",
+         "thigh": "cuisse", "thigh.001": "cuisse", "shin": "mollet", "shin.001": "mollet", "foot": "pied", "toe": "pointe", "heel.02": "pied", "neck": "cou", "neck.001": "cou", "head": "tete"}
+
+
+def du_modele(p, w):
+    """Les poids d'un sommet du modèle, rangés sous nos os."""
+    x, d, h = p
+    r = {}
+    for nom, q in w.items():
+        m = re.fullmatch(r"(.+?)\.([LR])(\.\d+)?", nom)
+        court, c = (m[1] + (m[3] or ""), "GD"[m[2] == "R"]) if m else (nom, "")
+        if court.startswith("spine"):
+            for n, k in _partage(("torse", degre(h, 566, 632)), ("dos", degre(h, 484, 552)), "bassin").items():
+                r[n] = r.get(n, 0) + q * k
+            continue
+        n = "main" if court.startswith(("f_", "palm")) else SIENS[court]
+        n = n if n in ("bassin", "cou", "tete") else f"{n}.{c}"
+        r[n] = r.get(n, 0) + q
+    if x < 85 and h < 660:                            # le ventre et les côtes ne suivent jamais le bras
+        r = {n: q for n, q in r.items() if n[:-2] not in ("bras", "deltoide", "avantbras", "epaule", "main")}
+        r = {n: q / sum(r.values()) for n, q in r.items()}
+    if h < 600 or x > 150:
+        return r
+    # L'épaule : chez lui, le bras emportait la poitrine. Ici le bras prend peu à peu en passant l'articulation, et la clavicule porte le dessus.
+    ici = (np.array(p) - M.EPAULE_) @ np.array([.9, 0, -.43])
+    devant = degre(d, -14, 6)                         # devant, la peau se tasse quand le bras se lève : elle change d'os sur plus long
+    b = float(degre(ici, -16 - 10 * devant, 56 + 16 * devant)) * float(degre(h, 606, 640) if x < 100 else 1)
+    haut = max(np.clip((h - 645) / 66, 0, 1), .2 * degre(d, -20, 8) * degre(h, 640, 680) * degre(x, 58, 80))
+    e = haut * (.9 * degre(x, 18, 76) * degre(h, 690, 712) + .8 * degre(x, 40, 84) * (1 - degre(h, 690, 712))) + (1 - haut) * .2 * degre(x, 50, 80)
+    coude = r.get("avantbras.G", 0) + r.get("main.G", 0) if x > 110 else 0
+    t = degre((np.array(p) - M.EPAULE_) @ (M.COUDE - M.EPAULE_) / np.linalg.norm(M.COUDE - M.EPAULE_) ** 2, .2, .75)
+    cou = min(1, r.get("cou", 0) + r.get("tete", 0)) * degre(h, 700, 735)
+    n = dict(_partage(("cou", cou), ("epaule.G", e), ("torse", degre(h, 566, 632)), "dos"))
+    n = {k: q * (1 - b) for k, q in n.items()} | {"deltoide.G": b * (1 - coude) * (1 - t), "bras.G": b * (1 - coude) * t, "avantbras.G": b * coude}
+    k = float(degre(h, 600, 625)) if x < 100 else float(degre(x, 150, 135))       # et de proche en proche on retrouve les siens
+    return {c: n.get(c, 0) * k + r.get(c, 0) * (1 - k) for c in {*n, *r}}
 
 
 def poids_d_un_sommet(p, qui):
@@ -67,62 +106,20 @@ def poids_d_un_sommet(p, qui):
     if partie in ("tete", "oreille"):
         return {"tete": 1}
     if partie == "cou":
-        haut = degre(h, 742, 772) if n < 3 else .72 + .28 * degre(d, -10, 20)
+        haut = degre(h, 742, 772) if n < 4 else .72 + .28 * degre(d, -10, 20)
         return _partage(("tete", haut), ("cou", degre(h, 706, 734)), "torse")
-    if (partie in ("tronc", "fourche") and h < 480) or (partie == "jambe" and n <= 2):
-        # la hanche : la cuisse prend peu à peu, plus vite dehors et devant ; l'entrejambe reste au bassin
-        derriere = degre(d, 10, -40)
-        q = degre(h, 446 + 22 * derriere, 352 - 14 * derriere) * degre(x, 0, 30)
-        w = _partage((o("cuisse"), q), ("dos", degre(h, 455, 520)), "bassin")
-        return w
-    if partie in ("jambe", "pied"):
-        if partie == "jambe":
-            t, cheville = GENOU.get(n, 1), {11: .05, 12: .22}.get(n, 0)
-        else:
-            t, cheville = 1, {0: .55, 1: .86}.get(n, 1)
-        w = _partage((o("mollet"), t), o("cuisse"))
-        m = w.pop(o("mollet"), 0)
-        bout = degre(d, 50, 86) if partie == "pied" else 0
-        return w | {o("mollet"): m * (1 - cheville), o("pied"): m * cheville * (1 - bout), o("pointe"): m * cheville * bout}
-    if partie == "racine" or (partie == "tronc" and x > 52 and h > 636 and 4 <= k <= 8 and 8 <= n <= 11):
-        n = n if partie == "racine" else 0
-        haut = max(np.clip((h - 645) / 66, 0, 1), .75 * degre(d, -20, 8))        # dessus et devant, la peau se tasse quand le bras se lève : elle le suit de plus loin
-        (t1, e1), (t0, e0) = RACINE[n]
-        t, e = t0 + (t1 - t0) * haut, e0 + (e1 - e0) * haut
-        b = 1 - t - e
-        return {"torse": t, o("epaule"): e, o("deltoide"): b}
-    if partie == "tronc":
-        e = .55 * degre(x, 24, 62) * degre(h, 640, 712)
-        dos = degre(h, 462, 522)
-        torse = degre(h, 536, 610)
-        w = _partage(("cou", .6 * degre(h, 712, 738)), (o("epaule"), e), ("torse", torse), ("dos", dos), "bassin")
-        return w
-    if partie in ("bras", "avantbras"):
-        q = COUDE.get((partie, n), 0 if partie == "bras" else 1)
-        haut = 1 - degre(M.BRAS[n][0], .2, .75) if partie == "bras" else 0
-        poignet = {4: .02, 5: .14}.get(n, 0) if partie == "avantbras" else 0
-        e = 0
-        if partie == "bras" and n < 2:
-            e = RACINE[n + 3][0][1] * max(0, np.cos(M.AUTOUR[k]), .7 * np.cos(M.AUTOUR[k] + np.pi / 2))
-        return {o("epaule"): e, o("deltoide"): (1 - q - e) * haut, o("bras"): (1 - q - e) * (1 - haut), o("avantbras"): q * (1 - poignet), o("main"): q * poignet}
     if partie == "paume":
-        if n <= 1:
-            q = (.55, .92)[n]
-            return {o("avantbras"): 1 - q, o("main"): q}
+        if n == 1:
+            return {o("avantbras"): .1, o("main"): .9}
         w = {}
         if n in (2, 3):                              # la base du pouce : la chair de la paume le suit un peu
-            pouce = {13: .42, 12: .34, 11: .12, 0: .26, 1: .08}.get(k, 0) * (1 if n == 2 else .8)
-            w = {o("pouce1"): pouce, o("main"): 1 - pouce}
-            if n == 3:
-                return w
-        if n >= 4:                                   # les jointures : chaque doigt prend son carreau, deux voisins partagent leur bord
-            t = {4: .42, 5: .86}[n]
-            col = k if k < 7 else 13 - k
-            i = min(2, col // 2)
-            voisins = [i] if col % 2 or col in (0, 6) else [col // 2 - 1, col // 2]
-            t *= 1 if len(voisins) == 1 else .82
-            return {o(DOIGTS[v] + "1"): t / len(voisins) for v in voisins} | {o("main"): 1 - t}
-        return w or {o("main"): 1}
+            pouce = {17: .42, 16: .34, 15: .18, 14: .06, 0: .26, 1: .08}.get(k, 0) * (1 if n == 2 else .8)
+            return {o("pouce1"): pouce, o("main"): 1 - pouce}
+        t = {4: .42, 5: .86}[n]                      # les jointures : chaque doigt prend son carreau, deux voisins partagent leur bord
+        col = k if k < 9 else 17 - k
+        voisins = [min(3, col // 2)] if col % 2 or col in (0, 8) else [col // 2 - 1, col // 2]
+        t *= 1 if len(voisins) == 1 else .82
+        return {o(DOIGTS[v] + "1"): t / len(voisins) for v in voisins} | {o("main"): 1 - t}
     if partie == "pouce":
         a, b = {0: 0, 1: .3, 2: .85}.get(n, 1), {3: .2, 4: .8}.get(n, 0 if n < 3 else 1)
         tient = .74 if n == 0 else 1
@@ -136,7 +133,7 @@ def poids_d_un_sommet(p, qui):
 def fondre(W, f, zone, tours, force=.5):
     """Étale les poids de proche en proche, là où deux parties du corps se rejoignent."""
     n = len(W)
-    aretes = np.unique(np.sort(np.stack([f, np.roll(f, -1, 1)], -1).reshape(-1, 2), 1), axis=0)
+    aretes = np.unique(np.sort(np.array([(a, b) for q in f for a, b in zip(q, (*q[1:], q[0]))]), 1), axis=0)
     val = np.zeros(n)
     for k in (0, 1):
         np.add.at(val, aretes[:, k], 1)
@@ -173,15 +170,22 @@ def peau():
     noms = [n for n in os_du_corps() if n != "racine"]
     rang = {n: i for i, n in enumerate(noms)}
     W = np.zeros((len(but), len(noms)))
+    _, _, siens, SW = M.base()
+    autre = {"G": "D", "D": "G"}
     for i, (p, q) in enumerate(zip(but, qui)):
-        for nom, w in poids_d_un_sommet(p, q).items():
-            W[i, rang[nom]] += w
-    g = np.asarray(cage_f)
-    epaules = np.array([q[0] == "racine" or (q[0] == "tronc" and q[1] >= 6) or (q[0] == "bras" and q[1] == 0) for q in qui], float)
-    hanches = np.array([(q[0] == "tronc" and q[1] <= 4) or q[0] == "fourche" or (q[0] == "jambe" and q[1] <= 2) for q in qui], float)
-    W = fondre(W, g, np.maximum(epaules, hanches), 2)
-    dessous = [q[0] in ("racine", "tronc") and p[2] > 600 and degre(p[2], 700, 650) or q[0] in ("tronc", "fourche", "jambe") and p[2] < 480 and degre(abs(p[0]), 34, 6) for p, q in zip(but, qui)]
-    W = M.lisser(np.c_[W, np.array(dessous, float)], cage_f)[0]
+        if q[0] == "base":
+            w = du_modele(np.abs(p) * (1, 0, 1) + p * (0, 1, 0), {n: k for n, k in zip(siens, SW[q[1]]) if k > 1e-4})
+            if q[3] == "D":
+                w = {n[:-1] + autre[n[-1]] if n[-2:] in (".G", ".D") else n: k for n, k in w.items()}
+        else:
+            w = poids_d_un_sommet(p, q)
+        for nom, k in w.items():
+            W[i, rang[nom]] += k
+    W /= W.sum(1, keepdims=True)
+    x, _, h = np.abs(but).T
+    W = fondre(W, cage_f, degre(h, 610, 640) * degre(x, 30, 50) * degre(x, 140, 120), 2)
+    dessous = np.maximum(degre(x, 60, 76) * degre(x, 116, 100) * degre(h, 700, 655) * degre(h, 600, 625), degre(x, 34, 6) * degre(h, 480, 440))
+    W = M.lisser(np.c_[W, dessous], cage_f)[0]
     W = aider(W[:, :-1], rang, W[:, -1])
     # les deux côtés se touchent au milieu : on garde les quatre os qui comptent
     ordre = np.argsort(-W, 1)
@@ -199,17 +203,17 @@ def tourner_autour(axe, a):
 
 
 # Une main se dit doigt par doigt : (plié à la jointure, au milieu, au bout, écarté vers le pouce). Le pouce, lui, dit où vont ses trois os : (vers le bout de la main, vers le côté du pouce, vers le dos de la main).
-_REPLIE = ((0.18, 0.33, -0.93), (0.62, -0.43, -0.65), (0.68, -0.73, 0.06))
+_REPLIE = ((0.21, 0.37, -0.9), (0.68, -0.35, -0.64), (0.73, -0.68, 0.07))
 MAINS = {
-    "naturelle": dict(index=(12, 18, 10, 0), majeur=(16, 22, 12, 0), petit=(22, 26, 14, 0), pouce=((.74, .54, -.40), (.86, .30, -.40), (.90, .12, -.42))),
-    "ouverte": dict(index=(-8, 0, 0, 13), majeur=(-10, 0, 0, 0), petit=(-8, 0, 0, -15), pouce=((.55, .82, -.15), (.60, .80, 0), (.66, .75, .05))),
-    "plate": dict(index=(-2, -3, -3, -3), majeur=(-2, -3, -3, 0), petit=(-2, -3, -3, 4), pouce=((.80, .52, -.30), (.95, .28, -.14), (.99, .10, -.08))),
-    "poing": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), petit=(86, 98, 60, 2), pouce=_REPLIE),
-    "pointe": dict(index=(-2, 4, 2, 0), majeur=(82, 98, 62, 0), petit=(86, 98, 60, 2), pouce=((0.53, 0.37, -0.76), (0.5, -0.45, -0.74), (0.26, -0.95, -0.2))),
-    "griffe": dict(index=(-14, 62, 44, 11), majeur=(-16, 62, 44, 0), petit=(-12, 62, 44, -13), pouce=((.60, .66, -.46), (.78, .30, -.55), (.82, -.12, -.56))),
-    "prise": dict(index=(48, 52, 30, 1), majeur=(52, 54, 30, 0), petit=(56, 54, 30, -1), pouce=((.64, .46, -.62), (.55, .05, -.83), (.55, -.42, -.72))),
-    "victoire": dict(index=(-4, 2, 0, 13), majeur=(-4, 2, 0, -9), petit=(84, 98, 60, 0), pouce=((0.91, -0.03, -0.41), (0.35, -0.37, -0.86), (-0.53, -0.75, -0.39))),
-    "pouce leve": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), petit=(86, 98, 60, 2), pouce=((.42, .90, -.10), (.10, 1, .02), (-.08, 1, .08))),
+    "naturelle": dict(index=(12, 18, 10, 0), majeur=(16, 22, 12, 0), annulaire=(19, 24, 13, 0), petit=(22, 26, 14, 0), pouce=((.74, .54, -.40), (.86, .30, -.40), (.90, .12, -.42))),
+    "ouverte": dict(index=(-8, 0, 0, 13), majeur=(-10, 0, 0, 0), annulaire=(-9, 0, 0, -8), petit=(-8, 0, 0, -15), pouce=((.55, .82, -.15), (.60, .80, 0), (.66, .75, .05))),
+    "plate": dict(index=(-2, -3, -3, -3), majeur=(-2, -3, -3, 0), annulaire=(-2, -3, -3, 2), petit=(-2, -3, -3, 4), pouce=((.80, .52, -.30), (.95, .28, -.14), (.99, .10, -.08))),
+    "poing": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), annulaire=(85, 98, 61, 1), petit=(86, 98, 60, 2), pouce=_REPLIE),
+    "pointe": dict(index=(-2, 4, 2, 0), majeur=(82, 98, 62, 0), annulaire=(84, 98, 61, 1), petit=(86, 98, 60, 2), pouce=((0.57, 0.47, -0.67), (0.48, -0.31, -0.82), (0.24, -0.94, -0.22))),
+    "griffe": dict(index=(-14, 62, 44, 11), majeur=(-16, 62, 44, 0), annulaire=(-14, 62, 44, -6), petit=(-12, 62, 44, -13), pouce=((.60, .66, -.46), (.78, .30, -.55), (.82, -.12, -.56))),
+    "prise": dict(index=(48, 52, 30, 1), majeur=(52, 54, 30, 0), annulaire=(54, 54, 30, 0), petit=(56, 54, 30, -1), pouce=((.64, .46, -.62), (.55, .05, -.83), (.55, -.42, -.72))),
+    "victoire": dict(index=(-4, 2, 0, 13), majeur=(-4, 2, 0, -9), annulaire=(83, 98, 62, 0), petit=(84, 98, 60, 0), pouce=((0.47, 0.16, -0.86), (0.68, -0.61, -0.41), (-0.14, -0.97, -0.2))),
+    "pouce leve": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), annulaire=(85, 98, 61, 1), petit=(86, 98, 60, 2), pouce=((.42, .90, -.10), (.10, 1, .02), (-.08, 1, .08))),
 }
 
 
