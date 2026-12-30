@@ -24,8 +24,8 @@ void flamme(vec2 p, float part) {
     float r = i == 6 ? .66 : .32 + .2 * tire(n + 13.);
     for (int k = 0; k < 5; k++) {
       float f = float(k);
-      // Le coeur se referme en vieillissant.
-      float rayon = r * (1. - .19 * f) * (k > 2 ? 1. - .7 * part : 1.);
+      // Le coeur, large et presque uni, se referme en vieillissant.
+      float rayon = r * (k == 0 ? 1. : k == 1 ? .84 : k == 2 ? .72 : k == 3 ? .6 : .3) * (k > 2 ? 1. - .7 * part : 1.);
       // Chaque bosse garde son propre coeur, un peu de travers : la masse reste faite de bouillons.
       vec2 travers = vec2(tire(n + 51.) - .5, tire(n + 61.)) * .075 * f;
       // Un bord jamais tout à fait rond.

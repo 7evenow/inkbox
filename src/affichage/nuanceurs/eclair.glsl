@@ -21,7 +21,7 @@ vec3 eclair(float famille, float piece, float loin, vec3 teinte, float trait) {
   const vec3 PAPIER = vec3(.975, .96, .93), NOIR = vec3(.05, .035, .075);
   float clarte = dot(teinte, vec3(.3, .5, .2));
   // L'étoile du choc reste telle quelle.
-  if (famille > 197.5 && famille < 198.5) return piece > 6.5 && piece < 7.5 ? teinte : NOIR;
+  if (famille > 197.5 && famille < 198.5) return piece > 6.5 && piece < 7.5 && clarte > .55 ? teinte : NOIR;
   // Eux : tout noir, et ce qui est clair chez eux reste blanc. Un trait blanc les détache l'un de l'autre.
   if (famille > 198.5) return mix(NOIR, PAPIER, clarte > .6 ? 1. - trait : .8 * trait);
   vec2 p = (vEcran - uEclair.xy) * vec2(uPixel.y / uPixel.x, 1.);

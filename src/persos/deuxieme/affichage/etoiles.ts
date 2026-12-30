@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type Loge, ORDRE } from '../../../affichage/loge'
+import EFFET from '../../../affichage/nuanceurs/effet.glsl?raw'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import { hasard } from '../../../commun/maths'
 import ENCRE_D_ETOILE from './nuanceurs/etoile-encre.frag.glsl?raw'
@@ -33,7 +34,7 @@ export class Etoiles {
   constructor(loge: Loge) {
     const carre = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     carre.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)).setIndex([0, 1, 2, 0, 2, 3])
-    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [ETOILE, COULEURS], encre: [ETOILE, ENCRE, ENCRE_D_ETOILE] }, {}, {}, LUMINEUSES)
+    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [ETOILE, COULEURS], encre: [ETOILE, ENCRE, EFFET, ENCRE_D_ETOILE] }, {}, {}, LUMINEUSES)
   }
 
   vider(): void {
