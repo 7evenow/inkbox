@@ -65,7 +65,7 @@ const U = {
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
-const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 

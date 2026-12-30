@@ -698,7 +698,7 @@ vec4 look(vec2 uv) {
         // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
         float cf = smoothstep(-.01, .01, x.s);
         // La nuit, il garde ses couleurs : on le remonte du côté de la lune, l'autre reste bleu.
-        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.72, .78, 1.16), vec3(1.1, 1.1, 1.18), cf), mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf), jour);
+        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.84, .88, 1.14), vec3(1.18, 1.14, 1.16), cf), mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf), jour);
         if (x.s > 0.) teinte *= mix(vec3(.72, .62, .72), vec3(1.), ombrePortee(x));
         // L'encre et les noirs restent noirs, même du côté de la lumière.
         teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
@@ -738,13 +738,18 @@ vec4 look(vec2 uv) {
       teinte *= mix(vec3(1.), mix(vec3(.6, .66, .91), vec3(1.01, 1.01, 1.01), au), jour);
       teinte += (1. - teinte) * .2 * au * jour * (1. - uPenombre) * smoothstep(.2, .55, lum(x.clair));
       teinte *= mix(1., mix(.82, 1.03, nappe), jour);
-      // La nuit, le jeu a ses lampes : on creuse le noir en bleu et on fait déborder ce qui est éclairé.
+      // La nuit, les lampadaires du jeu font la lumière : on la garde entière et on l'écarte du reste. Ce qu'une lampe
+      // atteint monte et chauffe, ce qu'elle n'atteint pas part vers le bleu. Rien n'est écrasé.
       float l = lum(x.clair);
-      vec3 creuse = teinte * mix(vec3(.5, .55, .98), vec3(.64, .68, .94), smoothstep(.12, .55, l));
-      // Ce que le jeu éclaire fort (le sol mouillé, les carrosseries) reste un sol de nuit, il ne vire pas au blanc.
-      creuse /= 1. + max(0., l - .4) * 1.2;
+      float eclaire_ = smoothstep(.2, .62, l);
+      vec3 creuse = teinte * mix(vec3(.8, .84, 1.14), vec3(1.08, 1., .88), eclaire_);
+      // La lune sépare les faces des murs.
+      creuse *= mix(vec3(.9, .91, 1.), vec3(1.02, 1.02, 1.03), au);
+      // Les très clairs sont retenus : la lumière se lit sans que le sol ou les voitures tournent au blanc.
+      creuse /= 1. + max(0., lum(creuse) - .7) * .7;
+      // Seules les vraies sources débordent : ce que le jeu marque comme allumé.
       float source = x.fam == ENSEIGNE || x.fam == ALLUMEE ? 1. : 0.;
-      vec3 flambe = mix(creuse, saturer(teinte, 1.45) * 1.12, source);
+      vec3 flambe = mix(creuse, saturer(teinte, 1.4) * 1.14, source);
       teinte = mix(teinte, flambe, uNuit);
       eclat = source * smoothstep(.55, .9, l) * .3 * uNuit;
     } else {
@@ -840,6 +845,7 @@ in vec2 vUv;
 out vec4 sortie;
 uniform sampler2D uImage, uHalo1, uHalo2, uHalo3;
 uniform float uRayonne;   // ce qui brille éclaire aussi ce qui est autour
+uniform float uNuitApres; // la nuit, pas de voile ajouté : les noirs restent noirs
 uniform vec2 uRes;
 uniform float uMode, uEch;
 uniform sampler2D uT0, uProf;
@@ -888,7 +894,7 @@ void main() {
     c += textureLod(uHalo1, vUv, 0.).rgb * .75 + textureLod(uHalo2, vUv, 0.).rgb * 1.05;
     // La lueur se pose sur le perso et le décor proches : multipliée, un noir reste noir.
     vec3 large = textureLod(uHalo3, vUv, 0.).rgb * uRayonne;
-    c += c * large * .9 + large * .08;
+    c += c * large * .7 + large * .08 * (1. - uNuitApres);
   }
   else if (uMode < 2.5 && uMode > 1.5) {
     c = peindre().rgb;
