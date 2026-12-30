@@ -61,7 +61,7 @@ const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 40)
 const orbite = new OrbitControls(camera, rendu.domElement)
 orbite.enableDamping = true
 orbite.minDistance = 0.35
-orbite.maxDistance = 8
+orbite.maxDistance = 12
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6d6478, 1.25))
 const soleil = new THREE.DirectionalLight(0xffffff, 2.7)
 scene.add(soleil)
@@ -134,7 +134,7 @@ const separer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMa
     const float CHEVEUX = 4. / 255.;
     bool deCheveux(float n) { return abs(n - CHEVEUX) < .002; }
     // Le numéro de la pièce, et à quelle distance elle est, en mètres.
-    vec2 n(vec2 d) { vec4 c = texelFetch(uNumeros, ivec2(gl_FragCoord.xy + d), 0); return vec2(c.r, c.r > 0. ? dot(c.gb, vec2(8., 8. / 255.)) : 99.); }
+    vec2 n(vec2 d) { vec4 c = texelFetch(uNumeros, ivec2(gl_FragCoord.xy + d), 0); return vec2(c.r, c.r > 0. ? dot(c.gb, vec2(16., 16. / 255.)) : 99.); }
     void main() {
       // Les mêmes règles que composition.frag.glsl : les cheveux sont une seule masse, au trait brun, et il leur faut plus de relief pour un trait.
       vec2 ici = n(vec2(0.)); float t = 0., brun = 0.;
@@ -164,7 +164,7 @@ const numero = (n, devant = [0, 1, 0]) => new THREE.ShaderMaterial({
       #include <begin_vertex>
       #include <skinning_vertex>
       vec4 la = modelMatrix * vec4(transformed, 1.), vue = viewMatrix * la;
-      vLoin = -vue.z / 8.; gl_Position = devant(projectionMatrix * vue, la, mat3(modelMatrix) * objectNormal);
+      vLoin = -vue.z / 16.; gl_Position = devant(projectionMatrix * vue, la, mat3(modelMatrix) * objectNormal);
     }`,
   fragmentShader: 'uniform float uNumero; varying float vLoin; void main() { float g = floor(vLoin * 255.) / 255.; gl_FragColor = vec4(uNumero + (gl_FrontFacing ? 0. : 1. / 255.), g, (vLoin - g) * 255., 1.); }',
 })

@@ -20,7 +20,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
-| `claude/project-thread-gx22t1` | Un corps commun à tous les persos (`sources-perso/commun/`) : une seule peau, de vrais doigts, des os d'aide aux articulations | Corps refait à partir d'un modèle choisi par Théo, accepté le 30 décembre. Le deuxième perso est rhabillé dessus en vraies pièces, avec os et physique des tissus, et textures, **à juger par lui** (hauteur des brassards en attente de son choix). Ensuite, après son accord seulement : les autres persos, puis le jeu. Rien n'est encore branché dans le jeu |
+| `claude/project-thread-gx22t1` | Un corps commun à tous les persos (`sources-perso/commun/`) : une seule peau, de vrais doigts, des os d'aide aux articulations | Corps refait à partir d'un modèle choisi par Théo, accepté le 30 décembre. Le deuxième perso est rhabillé dessus en vraies pièces, avec os et physique des tissus, et textures, **à juger par lui** (ses retours de 10 h 18 et son dessin d'origine sont repris ; hauteur des brassards et modèle de manchettes en attente de son choix). Ensuite, après son accord seulement : les autres persos, puis le jeu. Rien n'est encore branché dans le jeu |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
 ## En ligne, mais encore à juger
