@@ -51,7 +51,7 @@ export class Souplesse {
 }
 
 /** De combien une manche descend sous un bras à l'horizontale, en mètres ; ce qui la ramène, et ce qui la calme. */
-const [DESCEND, RAPPEL, CALME] = [0.02, 160, 15]
+const [DESCEND, RAPPEL, CALME] = [0.032, 160, 15]
 
 /** Le poids des manches : bras le long du corps, l'ampleur est la même tout autour ; plus il se lève, plus elle passe dessous. */
 class Manches {

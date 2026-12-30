@@ -417,8 +417,8 @@ class Habille:
         r = q - np.outer(t, u)
         long = np.linalg.norm(r, axis=1)
         k, haut = t / np.linalg.norm(M.COUDE - M.EPAULE_), np.sin(self.autour_du_bras(p))      # 1 sur le dessus du bras, -1 sous l'aisselle
-        dessus = np.interp(k, [0, .5, 1, 1.5], [33, 36, 40, 48])
-        dessous = np.interp(k, [.3, 1, 1.4], [40, 42, 52])
+        dessus = np.interp(k, [0, .5, 1, 1.5], [33, 37, 47, 58])
+        dessous = np.interp(k, [.3, 1, 1.4], [40, 50, 66])
         borne = np.where(haut > 0, dessus, dessous)
         serre = np.abs(haut) ** .7 * degre(k, 0, .3) * np.where(haut > 0, 1, degre(k, .3, .55)) * degre(manche, .55, 1)
         but = np.where(long > borne, borne + (long - borne) * .12, long)

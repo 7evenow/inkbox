@@ -7,10 +7,15 @@ Demandé par Théo le 30 décembre : un seul corps, d'un seul tenant, le même p
 - `squelette.py` : les os de tous les persos, sous les mêmes noms mais aux articulations du modèle (jambes plus longues d'environ 40 : les habits devront suivre), plus trois os par doigt et par pouce, plus huit os d'aide (`AIDES`) ; les poids ; les positions de main (`MAINS`).
 - `poses.py` : les douze poses extrêmes. `voir.py` : des images sans carte graphique.
 - `construire_commun.py SORTIE` : le `.glb` d'essai. `page.html` : la page où on le regarde, avec `commun.glb` à côté d'elle.
-- `habiller.py` : le deuxième perso sur ce corps. Ses pièces viennent telles quelles de `../deuxieme/`, passent de l'ancien repos au nouveau, puis s'écartent de la peau. Gants, maillot, cou et cuisses ne sont plus des pièces : c'est la peau, peinte. `mains_dehors` ouvre un peu les bras quand une main entrerait dans le pantalon.
-- `construire_habille.py SORTIE` : son `.glb` d'essai. `node page.cjs SORTIE` : sa page, avec les teintes et les étoffes souples prises dans le jeu.
+- `habiller.py` : le deuxième perso sur ce corps. Ce qui collait au corps (gants, maillot, cou, cuisses) est la peau, peinte. Le pull et le short sont recoupés dans les mailles du corps, les brassards enfilés sur la manche, les pans décollés du pantalon avec leurs os ; le reste vient de `../deuxieme/` et passe de l'ancien repos au nouveau. `mains_dehors` ouvre un peu les bras quand une main entrerait dans le pantalon.
+- `coudre.py` : les outils de couture : tailler une pièce dans le corps, enfiler une bande, reposer un dessin.
+- `texturer.py` : met les habits à plat et peint leurs dessins dans deux images, au soleil et à l'ombre.
+- `souplesse.ts` : les tissus souples de ce perso (manches, pans, veste, cordons). Il remplacera celui de `src/` quand le corps sera branché dans le jeu.
+- `construire_habille.py SORTIE [1024]` : son `.glb` d'essai. `node page.cjs SORTIE` : sa page.
 
-**Défauts connus, dans les poses les plus serrées** : en boule, la bande orange du bras ressort un peu dans le dos de la veste ; sous l'aisselle, la veste fait de petits plis anguleux.
+La méthode est dans `.claude/skills/inkbox-creer-un-perso/SKILL.md`.
+
+**Défauts connus** : dans les mouvements les plus rapides (roulade, vrille, sprint), un pan passe un court instant au-dessus de la ceinture ; un pli du pantalon peut encore le percer un instant.
 
 **Les os d'aide n'ont pas d'animation.** Le jeu devra les tourner à chaque image, après le geste : la moitié de la rotation de l'os d'après (`slerp` entre son repos et sa place, voir `page.html`). Pas encore fait dans `src/`.
 

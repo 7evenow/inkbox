@@ -13,6 +13,7 @@ Les méthodes sont dans `.claude/skills/`. Lire celle qui concerne la tâche **a
 | Tâche | Fiche |
 | --- | --- |
 | Une cinématique | `.claude/skills/inkbox-cinematique/SKILL.md` |
+| Un perso, ses vêtements, ses textures | `.claude/skills/inkbox-creer-un-perso/SKILL.md` |
 | Une animation, un geste | `.claude/skills/inkbox-animation/SKILL.md` |
 | Un combat de boss | `.claude/skills/inkbox-boss/SKILL.md` |
 | Filmer sur le PC de Théo | `.claude/skills/inkbox-tournage/SKILL.md` |
