@@ -182,7 +182,7 @@ def enfiler(tissu, axe, debut, large, epais=3.0, tours=64, rangs=9):
         lisse = np.maximum(lisse, r)
     lieu = lambda l, k: a + u * l[..., None] + vers * k[..., None]
     dessus = np.array([lieu(long[i], lisse[i] + epais) for i in range(rangs)])
-    bord = lambda i, s: [lieu(long[i] + s * p, r[i] + e) for p, e in ((.9, epais * .55), (.6, -1.))]
+    bord = lambda i, s: [lieu(long[i] + s * p, r[i] + e) for p, e in ((.9, epais * .55), (.6, .9))]      # jusqu'au tissu, jamais au travers : de l'intérieur on verrait son bord
     haut, bas = bord(0, -1), bord(-1, 1)
     tout = np.array([haut[1], haut[0], *dessus, bas[0], bas[1]])
     f = [(i * tours + j, (i + 1) * tours + j, (i + 1) * tours + (j + 1) % tours, i * tours + (j + 1) % tours) for i in range(len(tout) - 1) for j in range(tours)]

@@ -38,8 +38,9 @@ def former(v, r):
     pres = degre(np.hypot(x - axe[:, 0], d - axe[:, 1]), 62, 32)                # le genou s'affine, pas le tissu large autour
     genou = r["genoux"] * degre(h, 352, 298) * degre(h, 170, 235) * pres
     dedans = degre(x, 0, 15)                                                  # près de l'autre jambe, à peine : elles ne se touchent pas
+    ventre = degre(h, 470, 415) * degre(x, 4, 28)                             # devant, la cuisse rejoint le ventre sans le gonfler
     dx = np.where(ex > 0, cuisse + hanche + .45 * genou, .95 * cuisse * degre(h, 455, 400) + genou) * ex * dedans
-    dd = np.where(ed > 0, .5 * cuisse + .3 * genou, .7 * cuisse + fesse + .5 * genou) * ed
+    dd = np.where(ed > 0, .95 * cuisse * ventre + .6 * genou, .75 * cuisse + fesse + .85 * genou) * ed      # une cuisse est ronde : autant d'avant en arrière que d'un côté à l'autre
     return v + np.c_[np.sign(v[:, 0]) * dx * ici, dd * ici, np.zeros(len(v))]
 
 

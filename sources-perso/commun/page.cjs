@@ -6,7 +6,7 @@ const path = require('path')
 
 const sortie = path.resolve(process.argv[2])
 buildSync({
-  stdin: { contents: "export { Souplesse } from './souplesse'\nexport { TEINTES } from '../../src/persos/deuxieme/teintes'", resolveDir: __dirname, loader: 'ts' },
+  stdin: { contents: "export { Souplesse, SOUPLESSE } from './souplesse'\nexport { TEINTES } from '../../src/persos/deuxieme/teintes'", resolveDir: __dirname, loader: 'ts' },
   bundle: true, format: 'esm', external: ['three'], minify: true, outfile: path.join(sortie, 'habits.js'),
 })
 let page = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8')

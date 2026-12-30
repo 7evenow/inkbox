@@ -31,6 +31,7 @@ AMPLES = ("Pantalon2", "Dessin2_pantalon", "Languettes2", "Pans2", "Dessin2_pans
 ENVERS = {"Col2": "OrangeOmbre", "Short2": "CharbonOmbre", "Pantalon2": "CharbonOmbre", "Tiges2": "CharbonOmbre"}      # un tissu est une seule surface : la couleur de son autre côté
 DOUBLURES = ("Doublure2", "Dedans_col2", "Dedans_cloches2", "Dedans_pantalon2", "Dedans_tiges2")       # ces deuxièmes couches n'existent donc plus
 # Ses pans : deux fils de trois os chacun, l'un vers l'avant, l'autre vers l'arrière. Ils partent de la ceinture, et rien d'autre ne les tient. « manche » : le poids de la manche, qui descend sous le bras.
+MORCEAUX = 5                                   # un pan se plie en autant de morceaux, de la ceinture à la pointe
 POINTES = (.14, .68)                           # où passe chacune de ses deux pointes dans la largeur du pan
 LIBRES = ("manche", "ourlet", "macaron", "flamme", "pan", "cloche", "lien", "arriere", "cote", "frange", "toile", "bas")
 
@@ -61,7 +62,7 @@ class Habille:
             self.os["cloche." + c] = ("manche." + c, *self.os["cloche." + c][1:])
             avant = self.os["avantbras." + c]
             self.os["manchebout." + c] = ("avantbras." + c, avant[1], avant[2])      # la manche au-delà du coude : elle descend comme l'autre partie
-            self.os |= {f"pan{i}.{c}": (f"pan{i - 1}.{c}" if i > 1 else "bassin", (s * 90, 0, 480), (s * 90, 0, 420)) for i in (1, 2, 3)}      # leur place vient avec l'étoffe (pans)
+            self.os |= {f"pan{i}.{c}": (f"pan{i - 1}.{c}" if i > 1 else "bassin", (s * 90, 0, 480), (s * 90, 0, 420)) for i in range(1, MORCEAUX + 1)}      # leur place vient avec l'étoffe (pans)
         self.noms = [n for n in self.os if n != "racine"]
         rang = {n: i for i, n in enumerate(self.noms)}
         P = np.zeros((len(v), len(self.noms)))
@@ -507,7 +508,10 @@ class Habille:
         n, m = self.grille_du_pan
         G = q["v"][:n * m].reshape(n, m, 3).copy()
         avant = G.reshape(-1, 3).copy()
-        arbre = coudre.surface((toile["v"], toile["f"]))
+        short = next(p for p in self.pieces if p["nom"] == "Short2")
+        v, f, _ = self.peau
+        f = f[(np.abs(v[f][:, :, 0]).max(1) < 125) & (v[f][:, :, 2].max(1) < 480)]
+        arbre = coudre.surface((toile["v"], toile["f"]), (short["v"], short["f"]), (v, [tuple(t) for t in f]))
         hanche, genou = np.array(self.os["cuisse.G"][1]), np.array(self.os["cuisse.G"][2])
         long = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(G, axis=1), axis=2), 1)], 1)       # où l'on est le long de chaque fil du tissu
         t = long / long[:, -1:]                                               # chaque fil tombe droit de la ceinture à sa pointe, à peine galbé : ce qui bombait vers dehors rentre
@@ -531,15 +535,15 @@ class Habille:
         s = np.r_[np.linspace(0, .49, 14), np.linspace(.51, 1, 14)]
         W = np.zeros((n * m, len(self.noms)))
         fils = [int(np.abs(s - x).argmin()) for x in POINTES]
-        bouts = np.linspace(12, min(long[i, -1] for i in fils), 4)
+        bouts = np.linspace(12, min(long[i, -1] for i in fils), MORCEAUX + 1)
         la = [np.mean([[np.interp(b, long[i], G[i, :, k]) for k in range(3)] for i in fils], 0) for b in bouts]
         for c, cote in (("G", 1), ("D", -1)):
-            for e in range(3):
+            for e in range(MORCEAUX):
                 nom = f"pan{e + 1}.{c}"
                 self.os[nom] = (self.os[nom][0], tuple(la[e] * (cote, 1, 1)), tuple(la[e + 1] * (cote, 1, 1)))
-        passe = [degre(long, b - d, b + d) for b, d in zip(bouts[:3], (10, 26, 26))]
-        for e in range(3):
-            W[:, rang[f"pan{e + 1}.G"]] = (passe[e] - (passe[e + 1] if e < 2 else 0)).ravel()
+        passe = [degre(long, b - d, b + d) for b, d in zip(bouts[:-1], (10, *[18] * (MORCEAUX - 1)))]
+        for e in range(MORCEAUX):
+            W[:, rang[f"pan{e + 1}.G"]] = (passe[e] - (passe[e + 1] if e < MORCEAUX - 1 else 0)).ravel()
         W[:, rang["bassin"]] += (1 - passe[0]).ravel()
         autre = [rang[x[:-1] + {"G": "D", "D": "G"}[x[-1]]] if x[-2:] in (".G", ".D") else k for k, x in enumerate(self.noms)]
         D = np.zeros_like(W)
@@ -579,7 +583,7 @@ class Habille:
         noeuds = []
         for e, (bout, p) in enumerate(zip(bouts, la)):
             h, r, angle = cotes(p)
-            hh, rr, ang = cotes(G[np.abs(long - bout) < (14 if e == 0 else 30)])
+            hh, rr, ang = cotes(G[np.abs(long - bout) < (14 if e == 0 else 24)])
             loin = [[round(float(max(0, np.percentile(rayon[np.clip((hh - h + v - haut) / pas, 0, H - 1).round().astype(int), ((ang + np.radians(t)) / 2 / np.pi * T).round().astype(int) % T] - (rr - r), 98) + 7)), 1) for v in hauts] for t in tours]
             noeuds.append({"p": p.round(2).tolist(), "h": round(float(h), 1), "angle": round(float(np.degrees(angle)), 1), "loin": loin})
         return {"a": a.round(2).tolist(), "b": b.round(2).tolist(), "tours": tours, "hauts": hauts, "noeuds": noeuds}
@@ -683,8 +687,9 @@ class Habille:
         cote = np.where(v[:, :1] < 0, -1, 1) * (1, 0, 0) + (0, 1, 1)
         q = v * cote
         axe = np.where(k[:, None] < 1, M.EPAULE_ + k[:, None] * (M.COUDE - M.EPAULE_), M.COUDE + (k[:, None] - 1) * (M.POIGNET - M.COUDE))
-        part = .24 * degre(k, .3, .5) * (1 - degre(k, 1.15, 1.4)) * (np.abs(v[:, 0]) > 95)
-        self.peau = (q + (axe - q) * part[:, None]) * cote, f, P
+        part = .24 * degre(k, .3, .5) * (1 - degre(k, 1.15, 1.4)) * (np.abs(v[:, 0]) > np.where(v[:, 2] < 500, 140, 95))
+        creux = 3.5 * degre(v[:, 2], 605, 640) * degre(v[:, 2], 728, 712) * degre(np.abs(v[:, 0]), 130, 110)      # sous le pull, le buste et l'épaule rentrent d'un rien : aucun point ne perce
+        self.peau = (q + (axe - q) * part[:, None]) * cote - self.lisses(v, f) * creux[:, None], f, P
 
     def cacher_la_jambe(self):
         """Pareil sous le pantalon : du bas du genou à la chaussure, la jambe est plus fine que son tissu ne le laisse voir, et un genou plié ne le perce plus."""
@@ -708,7 +713,7 @@ class Habille:
         x, d, h = np.abs(c[:, 0]), c[:, 1], c[:, 2]
         t = lambda a, b: (c * (1, 1, 1) * np.where(c[:, :1] < 0, (-1, 1, 1), 1) - a) @ (b - a) / ((b - a) @ (b - a))
         bras, avant, main = t(M.EPAULE_, M.COUDE), t(M.COUDE, M.POIGNET), t(M.POIGNET, M.POIGNET + M.LONG * 80)
-        du_bras = (x > 95) & (h < 720) & (h > 300) & (x > 95 + .35 * np.maximum(0, h - 640))
+        du_bras = (x > np.where(h < 500, 140, 95)) & (h < 720) & (h > 300) & (x > 95 + .35 * np.maximum(0, h - 640))
         ton = np.full(len(f), "Charbon", object)
         ton[h > 736] = "PeauBrune"
 

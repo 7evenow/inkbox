@@ -24,7 +24,8 @@ h2{font-size:16px;font-weight:700;margin:20px 0 8px}
 button{font:700 15px/1 Figtree,system-ui,sans-serif;color:#18151e;background:#fff;border:2px solid #18151e;border-radius:9px;min-height:44px;padding:0 13px;cursor:pointer}
 button:hover{background:#ffe3cb}
 button[aria-pressed=true]{background:#fe6e08;color:#18151e}
-button:focus-visible{outline:3px solid #0b7d50;outline-offset:2px}
+#souple{margin:14px 0 0}#souple label{display:block;font-weight:700}#souple input{display:block;width:100%;height:44px;margin:0;accent-color:#fe6e08;cursor:pointer}#souple div{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+#souple input:focus-visible,button:focus-visible{outline:3px solid #0b7d50;outline-offset:2px}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:56% 44%}aside{border-left:0;border-top:3px solid #18151e;padding-top:16px}h1{font-size:24px}#nom{font-size:18px}}
 </style>
 </head>
@@ -34,6 +35,7 @@ button:focus-visible{outline:3px solid #0b7d50;outline-offset:2px}
 <h1>Le corps commun</h1>
 <p>Une seule peau, de la tête aux pieds. Glisse pour tourner, molette ou deux doigts pour t'approcher.</p>
 <div class="choix" id="reglages"></div>
+<div id="souple" hidden><label for="fanions">Souplesse des fanions</label><input id="fanions" type="range" min="0" max="100"><div><span>Plus raides</span><span id="combien"></span><span>Plus souples</span></div></div>
 <h2>Poses extrêmes</h2><div class="choix" id="poses"></div>
 <h2>Tes gestes actuels, sans retouche</h2><div class="choix" id="gestes"></div>
 <h2>Mains</h2><div class="choix" id="mains"></div>
@@ -308,6 +310,14 @@ attendre().then((gltf) => {
   for (const n of Object.keys(mains)) bouton($('mains'), JOLIS[n] ?? n[0].toUpperCase() + n.slice(1), () => { etat.main = n; if (etat.suivre !== 'main') $('pres').click() }, 'main')
   if (fil) bouton($('reglages'), 'Voir les boucles', (v) => { fil.visible = v })
   bouton($('reglages'), 'Ralenti', (v) => { etat.vitesse = v ? 0.2 : 1 })
+  if (souple) {
+    const reglage = $('fanions'), conseil = Math.round(HABITS.SOUPLESSE * 100)
+    const dire = () => { souple.pansSouples = reglage.value / 100; $('combien').textContent = Number(reglage.value) === conseil ? `${conseil}, conseillé` : reglage.value }
+    reglage.value = conseil
+    reglage.addEventListener('input', dire)
+    dire()
+    $('souple').hidden = false
+  }
   bouton($('reglages'), 'Tourne tout seul', (v) => { etat.tourner = v })
 
   const cible = new THREE.Vector3(), voulu = new THREE.Vector3()

@@ -43,6 +43,10 @@ export class Souplesse {
     this.pans.avancer(dt)
   }
 
+  /** La souplesse des pans, de 0 (raides) à 1 (très souples). */
+  get pansSouples(): number { return this.pans.souplesse }
+  set pansSouples(x: number) { this.pans.souplesse = THREE.MathUtils.clamp(x, 0, 1) }
+
   oublier(): void {
     this.manches.oublier()
     this.pans.oublier()
@@ -118,10 +122,16 @@ class Manches {
   }
 }
 
-/** Un pan : la pesanteur, ce qui freine son balancement, ce que l'air lui prend quand le corps avance, et combien il garde de l'élan d'une cuisse qui le pousse. */
-const [CHUTE, FREIN, AIR, POUSSE] = [9.81, 5, 0.9, 0.35]
-/** Jusqu'où il s'écarte de la cuisse quand elle pend, puis quand elle est levée ; jusqu'où il glisse vers l'arrière et vers l'avant ; de combien il se courbe au plus d'un morceau au suivant. En radians : il ne peut donc ni se plier sur lui-même, ni se vriller. */
-const [PENDUE, LEVEE, ARRIERE, AVANT, COURBE] = [1.15, 0.3, -0.6, 0.35, 0.16]
+/** Un pan : la pesanteur, ce que l'air lui prend quand le corps avance, et combien il garde de l'élan d'une cuisse qui le pousse. */
+const [CHUTE, AIR, POUSSE] = [9.81, 0.9, 0.35]
+/** Jusqu'où il s'écarte de la cuisse quand elle pend, puis quand elle est levée ; jusqu'où il glisse vers l'arrière et vers l'avant. En radians. */
+const [PENDUE, LEVEE, ARRIERE, AVANT] = [1.15, 0.3, -0.6, 0.35]
+/** Du plus raide au plus souple : de combien un morceau se plie et se vrille au plus sur le précédent (en radians : il ne se replie donc jamais), ce qui le ramène dans sa ligne, ce qui calme son pli, ce qui freine son balancement. */
+const TISSU = { pli: [0.05, 0.36], vrille: [0.03, 0.14], tient: [620, 45], amorti: [16, 4], frein: [5.5, 2.8] } as const
+/** À quelle vitesse il glisse autour de la cuisse au plus, en radians par seconde. */
+const TOURNE = 7
+/** La souplesse conseillée, de 0 à 1. */
+export const SOUPLESSE = 0.6
 /** Quand la cuisse est levée à l'équerre, entre quelles distances de la hanche le pantalon se met à la suivre, en pixels. */
 const SUIT = [45, 85]
 /** Un pas de calcul, en secondes. */
@@ -129,8 +139,8 @@ const PAS = 1 / 180
 
 /** Ce que habiller.py a mesuré sur le pantalon, en pixels et en degrés. */
 interface Mesures { a: number[]; b: number[]; tours: number[]; hauts: number[]; noeuds: { p: number[]; h: number; angle: number; loin: number[][] }[] }
-/** Un morceau du pan : sa longueur, et son angle au repos, écarté de la cuisse puis autour d'elle. */
-interface Morceau { os: THREE.Object3D; long: number; ecarte: number; tourne: number; versOs: THREE.Quaternion }
+/** Un morceau du pan : sa longueur, son angle au repos (écarté de la cuisse puis autour d'elle), vers où il tombe et son élan, et de combien il est écarté et tourné en plus. */
+interface Morceau { os: THREE.Object3D; long: number; ecarte: number; tourne: number; versOs: THREE.Quaternion; sens: THREE.Vector3; elan: THREE.Vector3; e: number; t: number; avant: number; vuE: number; vuT: number }
 /** Le bout d'un morceau : son angle autour de la cuisse au repos, et à quelle distance de l'axe il doit rester. */
 interface Bout { angle: number; loin: readonly number[][]; la: THREE.Vector3 }
 /** Le repère de la cuisse : son départ, puis le long d'elle, vers le dehors du pan, et sur son côté. */
@@ -139,15 +149,17 @@ interface Pan {
   cuisse: THREE.Object3D; bassin: THREE.Object3D; pend: THREE.Vector3; plie: number
   repos: Repere; ici: Repere; de: Repere; vers: Repere
   haut: THREE.Vector3; bouts: Bout[]; morceaux: Morceau[]; milieu: [number, number]; dehors: number
-  sens: THREE.Vector3; elan: THREE.Vector3; vitesse: THREE.Vector3; courbe: number; ecarte: number; tourne: number
+  vitesse: THREE.Vector3
 }
 
 /**
- * Les pans orange : cousus à la ceinture, et nulle part ailleurs. Chacun est un panneau d'étoffe lourde, qui se balance d'une pièce et se courbe un peu.
+ * Les pans orange : cousus à la ceinture, et nulle part ailleurs. Chacun est une étoffe lourde en plusieurs morceaux : raide près de la ceinture, de plus en plus souple vers la pointe. Chaque morceau tombe pour lui-même et suit le précédent avec un peu de retard.
  * Il pend, il se pose sur la cuisse qui monte, il glisse autour d'elle et prend l'élan du corps ; mais il s'écarte toujours assez de la cuisse pour rester hors du pantalon, plis compris.
  */
 class Pans {
   readonly deux: Pan[]
+  /** De 0, une planche, à 1, un foulard. */
+  souplesse = SOUPLESSE
   private readonly tours: readonly number[]
   private readonly hauts: readonly number[]
   private readonly pixel: number
@@ -170,22 +182,23 @@ class Pans {
       cote.addScaledVector(u, -cote.dot(u)).normalize()
       devant.addScaledVector(u, -devant.dot(u)).addScaledVector(cote, -devant.dot(cote)).normalize()
       const lieux = lu.noeuds.map(({ p }) => point(p)), angles = lu.noeuds.map(({ angle }) => THREE.MathUtils.degToRad(angle))
-      const dehors = (angles[1]! + angles[2]! + angles[3]!) / 3
+      const dehors = angles.slice(1).reduce((n, a) => n + a, 0) / (angles.length - 1)
       const r = cote.clone().multiplyScalar(Math.cos(dehors)).addScaledVector(devant, Math.sin(dehors))
       const t = devant.clone().multiplyScalar(Math.cos(dehors)).addScaledVector(cote, -Math.sin(dehors))
-      const morceaux = [1, 2, 3].map((i): Morceau => {
+      const morceaux = lieux.slice(1).map((_, k): Morceau => {
+        const i = k + 1
         const os = perso.os(`pan${i}${c}`), sens = new THREE.Vector3().subVectors(lieux[i]!, lieux[i - 1]!), long = sens.length()
         const [ecarte, tourne] = anglesDe(sens.normalize(), u, r, t)
         repere(sens, va.copy(r).multiplyScalar(Math.cos(ecarte)).addScaledVector(u, -Math.sin(ecarte)), tour)
-        return { os, long, ecarte, tourne, versOs: tour.clone().invert().multiply(os.getWorldQuaternion(new THREE.Quaternion())) }
+        return { os, long, ecarte, tourne, versOs: tour.clone().invert().multiply(os.getWorldQuaternion(new THREE.Quaternion())), sens: new THREE.Vector3(), elan: new THREE.Vector3(), e: 0, t: 0, avant: 0, vuE: 0, vuT: 0 }
       })
       const quatre = (): Repere => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
       return {
         cuisse, bassin, pend: u.clone().transformDirection(bassin.matrixWorld.clone().invert()), plie: 0, dehors, morceaux,
         repos: [a.clone().applyMatrix4(inverse), ...[u, r, t].map((v) => v.clone().transformDirection(inverse))] as Repere, ici: quatre(), de: quatre(), vers: quatre(),
-        milieu: anglesDe(va.subVectors(lieux[3]!, lieux[0]!).normalize(), u, r, t), haut: new THREE.Vector3(),
+        milieu: anglesDe(va.subVectors(lieux[lieux.length - 1]!, lieux[0]!).normalize(), u, r, t), haut: new THREE.Vector3(),
         bouts: lu.noeuds.slice(1).map(({ loin }, i) => ({ angle: angles[i + 1]!, loin, la: new THREE.Vector3() })),
-        sens: new THREE.Vector3(), elan: new THREE.Vector3(), vitesse: new THREE.Vector3(), courbe: 0, ecarte: 0, tourne: 0,
+        vitesse: new THREE.Vector3(),
       }
     })
   }
@@ -200,25 +213,48 @@ class Pans {
     return ((p[j]! * (1 - y) + p[j + 1]! * y) * (1 - x) + (q[j]! * (1 - y) + q[j + 1]! * y) * x) * this.pixel * THREE.MathUtils.smoothstep(h / this.pixel, -60 + SUIT[0]! * plie, SUIT[1]! * plie)
   }
 
-  /** Pose les trois bouts : écarté de la cuisse d'un angle, tourné autour d'elle d'un autre, en plus de sa forme au repos. Rend de combien le plus enfoncé entre dans le pantalon. */
-  private etendre(pan: Pan, ecarte: number, tourne: number): number {
-    const { ici: [a, u, r, t], bouts, morceaux, haut, courbe, plie, dehors } = pan
-    let manque = -Infinity
-    ici.copy(haut)
-    morceaux.forEach((m, i) => {
-      direction(va, m.ecarte + ecarte + courbe * i, m.tourne + tourne, u, r, t)
-      const b = bouts[i]!
-      b.la.copy(ici.addScaledVector(va, m.long))
-      const x = versLui.subVectors(ici, a).dot(r), y = versLui.dot(t), h = versLui.dot(u)
-      manque = Math.max(manque, this.loin(b, h, Math.atan2(y, x) + dehors - b.angle, plie) - Math.hypot(x, y))
-    })
-    return manque
+  /** De combien ce bout entre dans le pantalon si son morceau, qui part de `de`, s'écarte de cet angle. Le bout est rangé dans `la`. */
+  private enfonce(pan: Pan, i: number, de: THREE.Vector3, ecarte: number): number {
+    const [a, u, r, t] = pan.ici, m = pan.morceaux[i]!, b = pan.bouts[i]!
+    direction(va, m.ecarte + ecarte, m.tourne + m.t, u, r, t)
+    b.la.copy(de).addScaledVector(va, m.long)
+    const x = versLui.subVectors(b.la, a).dot(r), y = versLui.dot(t), h = versLui.dot(u)
+    return this.loin(b, h, Math.atan2(y, x) + pan.dehors - b.angle, pan.plie) - Math.hypot(x, y)
+  }
+
+  /** Écarte chaque morceau juste assez pour que son bout reste hors du pantalon. S'il devait se plier trop pour y arriver, ce sont ceux d'avant qui s'écartent. */
+  private sortir(pan: Pan, pli: number): void {
+    const { morceaux, bouts, haut } = pan
+    for (let essai = 0; essai < 3; essai++) {
+      let trop = 0
+      for (let i = 0; i < morceaux.length; i++) {
+        const m = morceaux[i]!, de = i ? bouts[i - 1]!.la : haut
+        if (i) m.e = THREE.MathUtils.clamp(m.e, morceaux[i - 1]!.e - pli, morceaux[i - 1]!.e + pli)
+        if (this.enfonce(pan, i, de, m.e) <= 0) continue
+        let [dedans, dehors] = [m.e, 1.5]
+        for (let k = 0; k < 9; k++) { const x = (dedans + dehors) / 2; if (this.enfonce(pan, i, de, x) > 0) dedans = x; else dehors = x }
+        m.e = dehors
+        if (i && dehors > morceaux[i - 1]!.e + pli) {
+          trop = dehors - morceaux[i - 1]!.e - pli
+          for (let j = 0; j < i; j++) morceaux[j]!.e += trop * (j + 1) / i
+          break
+        }
+        this.enfonce(pan, i, de, m.e)
+      }
+      if (!trop) return
+    }
+    // Pas assez de place pour un pli doux : il reste doux, et se décolle un peu plus.
+    for (let i = 0; i < morceaux.length; i++) {
+      if (i) morceaux[i]!.e = THREE.MathUtils.clamp(morceaux[i]!.e, morceaux[i - 1]!.e - pli, morceaux[i - 1]!.e + pli)
+      this.enfonce(pan, i, i ? bouts[i - 1]!.la : haut, morceaux[i]!.e)
+    }
   }
 
   avancer(dt: number): void {
     const temps = Math.min(dt, 0.05), pas = Math.max(1, Math.ceil(temps / PAS)), h = temps / pas
+    const [pli, vrille, tient, amorti, frein] = (['pli', 'vrille', 'tient', 'amorti', 'frein'] as const).map((n) => THREE.MathUtils.lerp(TISSU[n][0], TISSU[n][1], this.souplesse)) as [number, number, number, number, number]
     for (const pan of this.deux) {
-      const { cuisse, bassin, repos, ici: jambe, de, vers, bouts, morceaux, haut, milieu: [e0, t0], sens, elan, vitesse } = pan
+      const { cuisse, bassin, repos, ici: jambe, de, vers, bouts, morceaux, haut, milieu: [e0, t0], vitesse } = pan, dernier = morceaux.length - 1
       // Le corps avance d'image en image ; le tissu, bien plus souvent : on lui donne la jambe entre les deux.
       const depuis = place.copy(haut), arrivee = morceaux[0]!.os.getWorldPosition(but)
       vers.forEach((v, i) => {
@@ -230,54 +266,66 @@ class Pans {
       if (!this.pose || depuis.distanceTo(arrivee) > 0.6) {
         depuis.copy(arrivee)
         vers.forEach((v, i) => de[i]!.copy(v))
-        direction(sens, e0, t0, vers[1], vers[2], vers[3])
-        elan.set(0, 0, 0)
+        for (const m of morceaux) { direction(m.sens, e0, t0, vers[1], vers[2], vers[3]); m.elan.set(0, 0, 0); m.e = m.t = 0 }
         vitesse.set(0, 0, 0)
-        pan.courbe = 0
       }
-      const long = morceaux.reduce((n, m) => n + m.long, 0) * 0.6
+      const long = morceaux.reduce((n, m) => n + m.long, 0)
       // Ce qu'il ressent : la pesanteur, l'élan de la ceinture qui part sans lui, et l'air.
       const allure = pousse.subVectors(arrivee, depuis).divideScalar(Math.max(temps, 1e-3))
       const tire = axe.subVectors(vitesse, allure).divideScalar(Math.max(temps, 1e-3)).clampLength(0, 22)
       tire.addScaledVector(allure, -AIR).y -= CHUTE
       vitesse.copy(allure)
-      for (let e = 0; e < pas; e++) {
-        const part = (e + 1) / pas
+      for (let n = 0; n < pas; n++) {
+        const part = (n + 1) / pas
         haut.lerpVectors(depuis, arrivee, part)
         const [u, r, t] = [jambe[1], jambe[2], jambe[3]]
-        const avantE = pan.ecarte
         jambe.forEach((v, i) => { v.lerpVectors(de[i]!, vers[i]!, part); if (i) v.normalize() })
-        elan.addScaledVector(tire, h / long).multiplyScalar(Math.exp(-FREIN * h)).addScaledVector(sens, -elan.dot(sens))
-        sens.addScaledVector(elan, h).normalize()
-        const [vuE, vuT] = anglesDe(sens, u, r, t)
-        // Il se courbe un peu vers où il tombe, et traîne derrière son propre mouvement.
-        normale(dehorsDuPan, vuE, vuT, u, r, t)
-        const veut = THREE.MathUtils.clamp(0.012 * tire.dot(dehorsDuPan) - 0.05 * elan.dot(dehorsDuPan), -COURBE, COURBE)
-        pan.courbe += (veut - pan.courbe) * (1 - Math.exp(-14 * h))
-        const tourne = THREE.MathUtils.clamp(vuT - t0, ARRIERE, AVANT)
-        // Le plus près de la cuisse où il est tout entier hors du pantalon.
-        let [dedans, dehors] = [-0.7, 1.3]
-        if (this.etendre(pan, dedans, tourne) <= 0) dehors = dedans
-        else for (let k = 0; k < 9; k++) { const m = (dedans + dehors) / 2; if (this.etendre(pan, m, tourne) > 0) dedans = m; else dehors = m }
-        const ecarte = THREE.MathUtils.clamp(vuE - e0, dehors, Math.max(dehors, dehors + THREE.MathUtils.lerp(PENDUE, LEVEE, pan.plie)))
-        if (ecarte !== vuE - e0 || tourne !== vuT - t0) {
-          // La cuisse l'arrête et le porte ; elle ne le lance presque pas.
-          direction(sens, ecarte + e0, tourne + t0, u, r, t)
-          normale(dehorsDuPan, ecarte + e0, tourne + t0, u, r, t)
-          const allant = elan.dot(dehorsDuPan), porte = THREE.MathUtils.clamp((ecarte - avantE) / Math.max(h, 1e-4), -8, 8) * POUSSE
-          if (ecarte > vuE - e0 ? allant < porte : allant > porte) elan.addScaledVector(dehorsDuPan, porte - allant)
-          if (tourne !== vuT - t0) elan.addScaledVector(t, -elan.dot(t))
+        morceaux.forEach((m, i) => {
+          const { sens, elan } = m, loin = i / dernier, avant = morceaux[i - 1]
+          m.avant = m.e
+          elan.addScaledVector(tire, h / (long * THREE.MathUtils.lerp(0.6, 0.42, loin)))
+          if (avant) {                                    // il suit celui d'avant : fermement près de la ceinture, à peine à la pointe
+            const mou = 1.5 - 1.1 * loin
+            elan.addScaledVector(versLui.subVectors(avant.sens, sens), tient * mou * h).addScaledVector(versLui.subVectors(avant.elan, elan), Math.min(0.5, amorti * mou * h))
+          }
+          elan.multiplyScalar(Math.exp(-frein * h)).addScaledVector(sens, -elan.dot(sens))
+          sens.addScaledVector(elan, h).normalize()
+          const [vuE, vuT] = anglesDe(sens, u, r, t)
+          m.vuE = vuE - e0
+          m.vuT = vuT - t0
+          m.e = m.vuE
+          // Quand il pointe droit vers dehors, son côté ne veut plus rien dire : il garde celui qu'il avait, au lieu de sauter de l'un à l'autre.
+          const net = THREE.MathUtils.smoothstep(Math.cos(vuE), 0.12, 0.5)
+          m.t += THREE.MathUtils.clamp((m.vuT - m.t) * net, -TOURNE * h, TOURNE * h)
+          m.t = THREE.MathUtils.clamp(m.t, ARRIERE - vrille * i, AVANT + vrille * i)
+          if (avant) m.t = THREE.MathUtils.clamp(m.t, avant.t - vrille, avant.t + vrille)
+        })
+        // Le premier morceau ne s'envole pas ; les autres se plient au plus de `pli` sur lui.
+        const premier = morceaux[0]!, libreE = premier.e
+        premier.e = -0.7
+        if (this.enfonce(pan, 0, haut, premier.e) > 0) {
+          let [dedans, dehors] = [-0.7, 1.3]
+          for (let k = 0; k < 9; k++) { const x = (dedans + dehors) / 2; if (this.enfonce(pan, 0, haut, x) > 0) dedans = x; else dehors = x }
+          premier.e = dehors
         }
-        pan.ecarte = ecarte
-        pan.tourne = tourne
+        premier.e = THREE.MathUtils.clamp(libreE, premier.e, premier.e + THREE.MathUtils.lerp(PENDUE, LEVEE, pan.plie))
+        this.sortir(pan, pli)
+        for (const m of morceaux) {
+          if (Math.abs(m.e - m.vuE) < 1e-6 && m.t === m.vuT) continue
+          // La cuisse l'arrête et le porte ; elle ne le lance presque pas.
+          direction(m.sens, m.e + e0, m.t + t0, u, r, t)
+          normale(dehorsDuPan, m.e + e0, m.t + t0, u, r, t)
+          const allant = m.elan.dot(dehorsDuPan), porte = THREE.MathUtils.clamp((m.e - m.avant) / Math.max(h, 1e-4), -8, 8) * POUSSE
+          if (m.e > m.vuE ? allant < porte : allant > porte) m.elan.addScaledVector(dehorsDuPan, porte - allant)
+          if (m.t !== m.vuT) m.elan.addScaledVector(t, -m.elan.dot(t))
+        }
       }
       // Les os : chacun suit son morceau, et regarde du même côté que les autres.
-      this.etendre(pan, pan.ecarte, pan.tourne)
-      morceaux.forEach(({ os, versOs, ecarte }, i) => {
-        repere(va.subVectors(bouts[i]!.la, i ? bouts[i - 1]!.la : haut), normale(dehorsDuPan, ecarte + pan.ecarte + pan.courbe * i, morceaux[i]!.tourne + pan.tourne, jambe[1], jambe[2], jambe[3]), tour)
-        os.parent!.getWorldQuaternion(libre)
-        os.quaternion.copy(libre.invert().multiply(tour).multiply(versOs))
-        os.updateMatrixWorld(true)
+      morceaux.forEach((m, i) => {
+        repere(va.subVectors(bouts[i]!.la, i ? bouts[i - 1]!.la : haut), normale(dehorsDuPan, m.ecarte + m.e, m.tourne + m.t, jambe[1], jambe[2], jambe[3]), tour)
+        m.os.parent!.getWorldQuaternion(libre)
+        m.os.quaternion.copy(libre.invert().multiply(tour).multiply(m.versOs))
+        m.os.updateMatrixWorld(true)
       })
     }
     this.pose = true
