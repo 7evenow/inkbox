@@ -23,3 +23,10 @@ La fiche « créer un perso » viendra quand Théo aura tout testé (il l'a dema
 **Les os d'aide n'ont pas d'animation.** Le jeu devra les tourner à chaque image, après le geste : la moitié de la rotation de l'os d'après (`slerp` entre son repos et sa place, voir `page.html`). Pas encore fait dans `src/`.
 
 Quatre doigts et un pouce : Théo l'a dit, les trois doigts des dessins sont une erreur. Le réglage « poing » des gestes déjà faits pilote tous les doigts (`main_du_poing`) : aucun geste n'est à réécrire.
+
+## Dans le jeu
+
+- Le modèle : `python construire_habille.py DOSSIER 2048 revers jeu`, puis `npm run alleger-perso -- DOSSIER/deuxieme-commun.glb src/persos/deuxieme/deuxieme.glb`. Sans gestes, sauf les trois mains (plate, naturelle, poing) ; ses pans tiennent au bassin, la toile les pose.
+- `src/affichage/transposition.ts` passe chaque geste du squelette d'avant à celui-ci, au chargement (0,1 s pour les 161 du deuxième).
+- `src/affichage/articulations.ts` : os d'aide et doigts, à chaque image. `corps-commun.ts` : matières, envers, textures, pans. `toile.ts` : la toile elle-même, la même que sur la page.
+- Rien de tout ça ne nomme un perso : le suivant n'a qu'à dire `corpsCommun: true` et à construire son corps avec `new CorpsCommun(moule)`.

@@ -21,7 +21,7 @@ Sommaire : [qui a quoi](#qui-a-quoi), [ce qui se passe quand on en choisit un](#
 | Touches | bouger, sauter, glisser, et celles de la page (`commandes/touches.ts`) | `touches.ts` |
 | Réglages | course, saut, glisse, parkour, caméra, dessin… (`reglages.ts`) | `reglages.ts`, avec ses propres onglets dans le panneau |
 | Modèle, couleurs | rien | `<nom>.glb`, `teintes.ts` |
-| Animations | les 28 de base (`affichage/mouvements.glb`) | les siennes, dans son `.glb` |
+| Animations | les 28 de base (`affichage/mouvements.glb`) | les siennes, dans son `.glb` ou à part (`gestes`) |
 | Gestes, effets, caméra | ceux des mouvements de base (`affichage/`) | `affichage/` |
 | Sons | pas, sauts, réceptions, prises (`son/bruits.ts`) | `son/` |
 | HUD | rien | `interface/`, et son `hud.css` |
@@ -159,6 +159,7 @@ Jamais `if (perso === 'premier')`, nulle part. Si l'envie en vient, il manque un
 ## Son modèle
 
 - **Le squelette commun** : les 48 os de `affichage/mouvements.glb`, aux mêmes noms, au même repos, accrochés aux mêmes parents. Sinon les animations de base le tordent. `tests/persos.test.ts` compare chaque os et dit lequel a bougé. Le plus simple : partir de `sources-perso/construire_perso.py`, comme `sources-perso/deuxieme/construire_deuxieme.py`.
+- **Ou le corps commun** (`corpsCommun: true` dans son `apparence`, corps `CorpsCommun`) : une seule peau, de vrais doigts, des habits à deux faces et peints, des pans en toile. Il se construit dans `sources-perso/commun/`. Tous les gestes, faits pour le squelette d'avant, lui sont transposés au chargement (`affichage/transposition.ts`) : les pieds près du sol et les mains pliées gardent leur place. Rien à refaire ni à recopier. Un geste nouveau se fait toujours sur le squelette d'avant. C'est le cas du deuxième.
 - **Ses os à lui** (cheveux, cape, queue) : autant qu'il veut, avec des noms que la base n'a pas. Deux façons de les faire vivre : `Brins`, qui les fait traîner tout seuls (voir `persos/deuxieme/affichage/souplesse.ts`), ou des animations.
 - **Ses animations** : dans son `.glb`. À nom égal avec une de la base, la sienne la **remplace** pour lui seul : c'est ainsi qu'il court à sa façon. Sauf si elle ne bouge que ses os à lui : alors les deux se jouent **ensemble**, et ses cheveux ont leur mouvement pendant la course de tous. C'est ce que font les mèches du premier.
 - **Ses pièces**, au plus 127. Dans leurs `extras` : `formes` (les tenues où on la voit, vide : toujours), `dessin: 1` (un motif posé sur une autre pièce) et `couche` (l'ordre des motifs), `meme` (elle partage le trait d'une autre pièce).
