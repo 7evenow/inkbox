@@ -55,7 +55,7 @@ const [DESCEND, RAPPEL, CALME] = [0.064, 160, 15]
 /** Le flanc, en pixels du dessin : sa demi-largeur, sa demi-profondeur, sa profondeur au milieu, et entre quelles hauteurs. */
 const FLANC = { x: 78, y: 52, milieu: -14, bas: 560, haut: 700 }
 /** La demi-largeur d'une manche au coude, et la place que le bras y laisse. */
-const [AMPLE, JEU] = [50, 36]
+const [AMPLE, JEU] = [53, 38]
 
 interface Manche { os: THREE.Object3D; bras: THREE.Object3D; bout: number; repos: THREE.Vector3; ou: THREE.Vector3; elan: THREE.Vector3 }
 

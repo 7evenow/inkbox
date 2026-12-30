@@ -45,7 +45,7 @@ def aligner(a, b):
 
 
 class Habille:
-    def __init__(self):
+    def __init__(self, manchettes="bloc"):
         self.pieces, anciens = self.d_avant()
         v, f, self.noms_peau, W = S.peau()
         nouveaux = S.os_du_corps()
@@ -72,6 +72,7 @@ class Habille:
         self.serrer_la_taille()
         self.pull(rang)
         self.short()
+        self.border_le_pantalon()
         self.arrondir()
         self.pans(rang)
         par_nom = {q["nom"]: q for q in self.pieces}
@@ -84,9 +85,29 @@ class Habille:
                 if q["nom"].startswith(debut):
                     q["W"] = self.poids_de(par_nom[tenu], q["v"])
         self.col(par_nom, rang)
+        if manchettes != "bloc":
+            self.manchettes(manchettes, rang)
         self.une_seule_surface(par_nom)
+        self.traits_du_maillot()
         self.peindre()
         self.cacher_le_bras()
+
+    def border_le_pantalon(self):
+        """Le haut du pantalon passe sur le short : là, il plie comme lui et reste par-dessus, sinon son bord rentre dans la cuisse qui se lève."""
+        q, short = (next(p for p in self.pieces if p["nom"] == nom) for nom in ("Pantalon2", "Short2"))
+        arbre = BVHTree.FromPolygons([Vector(p) for p in short["v"]], [tuple(map(int, t)) for t in short["f"]])
+        comme = self.poids_de(short, q["v"])
+        for i, p in enumerate(q["v"]):
+            la, _, _, loin = arbre.find_nearest(Vector(p))
+            la = np.array(la)
+            axe = np.array([np.sign(p[0]) * M.HANCHE[0], M.HANCHE[1], la[2]])
+            dehors = M.unit((la - axe) * (1, 1, 0))
+            h = (p - la) @ dehors
+            if loin > 16 or p[2] < la[2] - 14:
+                continue
+            q["v"][i] = p + dehors * max(0, 4.5 - h) * degre(p[2], la[2] - 14, la[2])
+            part = degre(loin, 16, 7) * degre(p[2], 392, 425)
+            q["W"][i] = q["W"][i] * (1 - part) + comme[i] * part
 
     def arrondir(self):
         """Sa silhouette à lui (forme.json, dans son dossier) : sa peau et ses habits, du même geste."""
@@ -403,13 +424,13 @@ class Habille:
         bras = sum(q["W"][:, rang[f"{n}.{c}"]] for n in ("bras", "deltoide", "epaule", "avantbras", "cloche") for c in "GD")
         v = q["v"]
         t = degre(v[:, 2], 690, 604) * (1 - degre(bras, .15, .6))
-        v[:, 0] *= 1 - .08 * t
+        v[:, 0] *= 1 - .03 * t
         v[:, 1] *= 1 - np.where(v[:, 1] > 0, .14, .02) * t
 
     @staticmethod
     def allonger(p, part):
         """Le bas du pull descend, le dos plus que le devant."""
-        p[:, 2] -= (16 + 18 * degre(-p[:, 1], -15, 45)) * degre(-p[:, 2], -676, -600) * part
+        p[:, 2] -= (16 + 31 * degre(-p[:, 1], -15, 45)) * degre(-p[:, 2], -676, -600) * part
 
     def loin_du_buste(self, f, n):
         """1 sur la manche, 0 sur le buste, et entre les deux là où ils se rejoignent."""
@@ -444,7 +465,7 @@ class Habille:
         r = q - np.outer(t, u)
         long = np.linalg.norm(r, axis=1)
         k, haut = t / np.linalg.norm(M.COUDE - M.EPAULE_), np.sin(self.autour_du_bras(p))      # 1 sur le dessus du bras, -1 sous l'aisselle
-        rond = np.interp(k, [.2, .45, .6, .9, 1.2, 1.5], [40, 45, 49, 55, 60, 64])      # aussi haute que profonde : la même ampleur, de quelque côté que tourne le bras
+        rond = np.interp(k, [.2, .45, .6, .9, 1.2, 1.5], [38, 41, 45, 59, 70, 76])      # aussi haute que profonde : la même ampleur, de quelque côté que tourne le bras
         epaule = np.where(haut > 0, np.minimum(long, np.interp(k, [0, .5], [33, 38])), long)
         tube = degre(k, .22, .6) * degre(manche, .5, .95)
         r *= ((epaule * (1 - tube) + (rond + (long - rond) * .15) * tube) / np.maximum(long, 1e-6))[:, None]
@@ -522,6 +543,37 @@ class Habille:
             loin = [[round(float(max(0, np.percentile(rayon[np.clip((hh - h + v - haut) / pas, 0, H - 1).round().astype(int), ((ang + np.radians(t)) / 2 / np.pi * T).round().astype(int) % T] - (rr - r), 96) + 3)), 1) for v in hauts] for t in tours]
             noeuds.append({"p": p.round(2).tolist(), "h": round(float(h), 1), "angle": round(float(np.degrees(angle)), 1), "loin": loin})
         return {"a": a.round(2).tolist(), "b": b.round(2).tolist(), "tours": tours, "hauts": hauts, "noeuds": noeuds}
+
+    def manchettes(self, modele, rang):
+        """Un autre modèle à la place des blocs de son dossier, qui restent où ils sont."""
+        import manchettes
+        if modele == "sans":
+            self.pieces = [q for q in self.pieces if not q["nom"].endswith(("Manchettes2", "_manchettes"))]
+            return
+        for nom, (v, f) in zip(("Manchettes2", "Dessin2_manchettes"), manchettes.MODELES[modele]()):
+            q = next(p for p in self.pieces if p["nom"] == nom)
+            q["v"], q["f"] = np.concatenate([v, v * (-1, 1, 1)]), [*map(tuple, f), *(tuple(i + len(v) for i in t[::-1]) for t in f)]
+            q["W"] = np.zeros((len(q["v"]), len(self.noms)))
+            q["W"][:len(v), rang["avantbras.G"]] = q["W"][len(v):, rang["avantbras.D"]] = 1
+
+    def traits_du_maillot(self):
+        """Un petit trait orange de chaque côté du ventre, juste au-dessus de la ceinture, posé sur le maillot."""
+        v, f, P = self.peau
+        a = np.radians(np.linspace(8, 47, 14))                                # du flanc vers le ventre
+        grille = []
+        for bord in (3, -3):
+            for t in a:
+                h = 531 + bord + 3 * (t - a[0]) / (a[-1] - a[0])
+                d = np.array([np.cos(t), np.sin(t), 0])
+                la, n, *_ = self.arbre.ray_cast(Vector(np.array([0, -8, h]) + d * 140), Vector(-d))
+                grille.append(np.array(la) + d * .9)
+        p, m = np.array(grille), len(a)
+        quads = [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)]
+        if np.cross(p[1] - p[0], p[m] - p[0]) @ p[0] < 0:
+            quads = [q[::-1] for q in quads]
+        tout = np.concatenate([p, p * (-1, 1, 1)])
+        self.pieces.append(dict(nom="Dessin2_maillot", v=tout, f=quads + [tuple(i + 2 * m for i in q[::-1]) for q in quads], W=self.poids_de(dict(v=v, f=f, W=P), tout),
+                                matiere="Orange", dessin=True, couche=0, meme=None, angle=32))
 
     def une_seule_surface(self, pieces):
         """Le pull est orange à l'envers du buste, sombre dans les manches ; les autres tissus n'ont qu'un envers. Sans deuxième couche, rien ne perce dans un pli."""

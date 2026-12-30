@@ -69,8 +69,8 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None, uv=None):
     return ob
 
 
-def construire(sortie, taille=2048):
-    H = habiller.Habille()
+def construire(sortie, taille=2048, manchettes="bloc"):
+    H = habiller.Habille(manchettes)
     corps = H.corps()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = animations.IPS
@@ -120,4 +120,4 @@ def construire(sortie, taille=2048):
 
 
 if __name__ == "__main__":
-    construire(Path(sys.argv[1]).resolve(), *map(int, sys.argv[2:]))
+    construire(Path(sys.argv[1]).resolve(), *map(int, sys.argv[2:3]), *sys.argv[3:])
