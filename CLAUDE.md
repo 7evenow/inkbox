@@ -17,6 +17,8 @@ Les méthodes sont dans `.claude/skills/`. Lire celle qui concerne la tâche **a
 | Un combat de boss | `.claude/skills/inkbox-boss/SKILL.md` |
 | Filmer sur le PC de Théo | `.claude/skills/inkbox-tournage/SKILL.md` |
 
+**Avant d'ajouter un objet, une texture, un personnage, une lumière ou des particules : `AJOUTS.md`**, ce qu'il faut préparer à chaque fois (cartes de matière, poids de vent, lumière).
+
 ## La carte du code sur une machine neuve
 
 Chaque fil du projet démarre sur une machine neuve : avant la première recherche dans le code, lancer `bash outils/carte/installer.sh` depuis le dépôt (environ 15 secondes, aucun token). Ensuite, suivre la section `graphify` en bas de ce fichier.
