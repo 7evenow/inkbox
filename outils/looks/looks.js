@@ -555,14 +555,14 @@ const HEROS = /* glsl */ `
 /** Le ciel relevé sur les vidéos : un bleu franc, des nuages blancs bouffants au ventre lavande. La nuit, un bleu marine peint, à nuages sombres. */
 vec3 ciel(vec3 v, out float eclat) {
   float h = max(v.y, 0.);
-  vec3 jour = mix(vec3(.74, .86, .98), vec3(.33, .56, .9), smoothstep(0., .2, h));
-  jour = mix(jour, vec3(.13, .27, .7), smoothstep(.16, .7, h));
+  vec3 jour = mix(vec3(.66, .83, .99), vec3(.21, .46, .89), smoothstep(0., .17, h));
+  jour = mix(jour, vec3(.04, .17, .62), smoothstep(.13, .55, h));
   vec3 soir = mix(vec3(.2, .23, .47), vec3(.11, .13, .33), smoothstep(0., .25, h));
   soir = mix(soir, vec3(.05, .07, .21), smoothstep(.22, .75, h));
   vec2 p = v.xz / (h + .2) * 1.15 + vec2(uTemps * .007 + 4.3, 1.7);
   vec2 tord = .75 * vec2(bruit(p * 2.1 + 3.), bruit(p * 2.1 + 17.));
   // Des bords bouffants : de petites boules par-dessus la grande forme.
-  float n = fbm(p + tord) + (fbm(p * 6.5 + 2.) - .47) * .13;
+  float n = fbm(p + tord) + (fbm(p * 6.5 + 2.) - .47) * .13 + (fbm(p * 19. + 5.) - .47) * .07;
   float px = max(fwidth(n), .006);
   float corps = smoothstep(.54 - px, .54 + px, n) * smoothstep(.012, .06, v.y);
   float ventre = smoothstep(.52, .66, fbm(p + vec2(0., .16) + tord) + (fbm(p * 5. + 9.) - .47) * .16);
@@ -590,6 +590,13 @@ vec3 ciel(vec3 v, out float eclat) {
   float lisere = corps * (1. - smoothstep(.54, .6, fbm(p - vec2(0., .07) + tord) + (fbm(p * 6.5 + 2.) - .47) * .13));
   nuageJour = mix(nuageJour, vec3(1., .985, .94), lisere);
   teinte = mix(teinte, mix(nuageJour, nuageSoir, uNuit), corps * mix(1., .9, uNuit));
+  // Le jour, des rais partent du soleil et traversent le bleu.
+  vec3 autour = v - uSoleil * dot(v, uSoleil);
+  vec3 u1 = normalize(cross(uSoleil, vec3(0., 1., 0.))), u2 = cross(u1, uSoleil);
+  float angle = atan(dot(autour, u2), dot(autour, u1));
+  float rais = smoothstep(.5, .75, bruit(vec2(angle * 7., 3.))) + .6 * smoothstep(.55, .8, bruit(vec2(angle * 17., 9.)));
+  float pres = max(dot(v, uSoleil), 0.);
+  teinte += vec3(.55, .72, 1.) * (rais * .13 * smoothstep(.15, .9, pres) + pow(pres, 12.) * .28) * (1. - uNuit);
   // La touche du pinceau.
   return teinte * (1. + (fbm(vec2(atan(v.x, v.z) * 9., v.y * 26.)) - .47) * .07);
 }
@@ -611,36 +618,156 @@ float ombrePortee(Px x) {
   }
   return smoothstep(.42, .58, somme / 13.);
 }
+/** La lisière éclairée : le bord d'une forme, du côté sens de l'écran, sur large mètres. Nette, d'une largeur égale, comme un contre-jour dessiné. */
+float lisiere(vec2 uv, Px x, vec2 sens, float large) {
+  float px = clamp(large / (x.dist * uMaille), 1.6 * uEch, 15. * uEch);
+  vec2 e = uv + sens * px / uRes;
+  if (familleEn(e) == 0) return 1.;
+  return step(.14, distanceDe(textureLod(uProf, e, 0.).r) - x.dist);
+}
+/** La lumière d'une lampe : deux paliers francs, seulement sur ce qui lui fait face. */
+vec3 lampe(Px x, vec3 ou, vec3 couleur, float portee) {
+  vec3 l = ou - x.p;
+  float d = length(l), a = max(0., 1. - d / portee);
+  float face = smoothstep(-.02, .03, dot(x.n, l / d));
+  return couleur * face * (smoothstep(.02, .06, a) * .22 + smoothstep(.2, .25, a) * .3 + smoothstep(.5, .56, a) * .35);
+}
+/** Les lampes du toit d'essai : les bords corail des blocs font néon, l'enseigne éclaire, un réverbère au-dessus de lui. */
+vec3 lampes(Px x) {
+  return lampe(x, uCentre + vec3(2.4, 2.9, 1.6), vec3(1., .66, .32), 5.2)
+    + lampe(x, vec3(1.2, 1.9, -6.9), vec3(1., .34, .22), 4.4)
+    + lampe(x, vec3(-2.6, 1.6, -1.9), vec3(.25, .82, 1.), 3.4)
+    + lampe(x, vec3(3., 1.4, -2.8), vec3(1., .3, .7), 3.2)
+    + lampe(x, vec3(-6., 2.2, -5.), vec3(.3, .7, 1.), 4.2);
+}
+/** D'où vient le soleil sur l'écran : de ce côté, l'air se charge de lumière. */
+float rayon(vec2 uv) {
+  vec4 q = uVP * vec4(uOeil + uSoleil * 60., 1.);
+  vec2 ou = q.w > 0. ? clamp(q.xy / q.w * .5 + .5, vec2(-.15), vec2(1.15)) : vec2(dot(uSoleil, uDroite) > 0. ? 1.05 : -.05, 1.05);
+  vec2 large = vec2(uRes.x / uRes.y, 1.);
+  return smoothstep(1.35, .05, distance(uv * large, ou * large));
+}
+/**
+ * Un effet : la lumière d'un coup, d'une explosion, d'un pouvoir. Le jeu la marque dans le tampon de contour : famille 198,
+ * ou numéro 60 dans les familles 203 et 211. Tout nouvel effet qui écrit « numéro 60, famille 203 » est reconnu.
+ */
+bool effet(vec2 uv) {
+  if (uScene < .5) return false;
+  float k = textureLod(uT1, uv, 0.).a, f = floor(k / 512.), n = floor(mod(k, 512.) / 2.);
+  return f == 198. || (n == 60. && (f == 203. || f == 211.));
+}
+bool presDUnEffet(vec2 uv, float loin) {
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .785398;
+    if (effet(uv + vec2(cos(a), sin(a)) * loin / uRes)) return true;
+  }
+  return false;
+}
 vec4 look(vec2 uv) {
   Px x = lire(uv);
   vec2 pix = uv * uRes;
   vec3 teinte;
   float eclat = 0.;
+  float jour = 1. - uNuit;
+  // Un effet n'a ni ombre ni trait noir : sa couleur franche, un très fin liseré de la même teinte, et il rayonne.
+  if (effet(uv)) {
+    float large = max(1.6, 2.2 * uEch), dedans = 1.;
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * .785398;
+      if (!effet(uv + vec2(cos(a), sin(a)) * large / uRes)) dedans = 0.;
+    }
+    vec3 c = saturer(x.clair, 1.2);
+    // Le jeu cerne certains effets d'encre noire : ici, ce cerne prend la couleur de l'effet.
+    if (lum(x.clair) < .13) c = x.num / 512. < 199. ? vec3(.62, .46, .99) : vec3(.93, .3, .08);
+    return vec4(mix(saturer(c, 1.8) * vec3(1., .84, .8), c, dedans), mix(.42, .22, dedans));
+  }
+  // Le côté de l'écran d'où vient la lumière : la lisière la suit.
+  vec3 haut = normalize(cross(uDroite, uAvant));
+  float cote = dot(uSoleil, uDroite) >= -.15 ? 1. : -1.;
+  vec2 sens = normalize(vec2(cote, .55 + .5 * max(0., dot(uSoleil, haut))));
   if (x.fam == 0) teinte = ciel(x.vers, eclat);
-  else if (uScene > .5) {
-    // Sur le toit, les couleurs, les textures, la nuit et la pluie du jeu restent telles quelles : le look ne pose que
-    // l'ombre portée des cheveux (sur les faces au soleil, les autres sont déjà dans l'ombre du jeu), son trait et son ciel.
-    teinte = x.clair;
-    if ((x.fam == PEAU || x.fam == CHEVEUX) && x.s > 0.) teinte *= mix(x.fam == PEAU ? vec3(.8, .68, .68) : vec3(.8, .72, .68), vec3(1.), ombrePortee(x));
-    else if (!x.perso) teinte = saturer(teinte, 1.1);
-  } else if (x.perso) {
-    // Les couleurs du perso, au soleil et à l'ombre, sont les siennes : un noir reste noir.
+  else if (x.perso) {
     if (x.fam == DESSIN) teinte = x.clair;
     else {
-      // La forme de l'ombre vient de la lumière : la surface qui se détourne du soleil, et ce qui le cache.
-      float seuil = x.fam == PEAU ? -.12 : x.fam == CHEVEUX ? -.2 : 0.;
-      float t = smoothstep(seuil - .008, seuil + .008, x.s) * ombrePortee(x);
-      vec3 ombre = x.fam == CHEVEUX ? x.ombre * vec3(.93, .88, .86) : x.ombre;
-      teinte = mix(ombre, x.clair, t);
+      if (uScene > .5) {
+        // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
+        float cf = smoothstep(-.01, .01, x.s);
+        // La nuit, il garde ses couleurs : on le remonte du côté de la lune, l'autre reste bleu.
+        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.82, .88, 1.32), vec3(1.46, 1.32, 1.24), cf), mix(vec3(.64, .57, .86), vec3(1.24, 1.14, 1.), cf), jour);
+        if (x.s > 0.) teinte *= mix(vec3(.72, .62, .72), vec3(1.), ombrePortee(x));
+        // L'encre et les noirs restent noirs, même du côté de la lumière.
+        teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
+      } else {
+        // Une ombre au bord net : la surface qui se détourne du soleil, et ce qui le cache. Ses deux couleurs sont les siennes,
+        // poussées : le côté au soleil chaud, l'ombre froide et profonde. Un noir reste noir.
+        float seuil = x.fam == PEAU ? -.08 : x.fam == CHEVEUX ? -.12 : .14;
+        float t = smoothstep(seuil - .008, seuil + .008, x.s) * ombrePortee(x);
+        vec3 clair = saturer(x.clair * (x.fam == TISSU ? vec3(1.26, 1.2, 1.14) : vec3(1.08, 1.03, .97)), 1.14);
+        vec3 ombre = saturer(x.ombre * (x.fam == CHEVEUX ? vec3(.84, .7, .76) : x.fam == PEAU ? vec3(.93, .8, .88) : vec3(.6, .56, .86)), 1.14);
+        teinte = mix(ombre, clair, t);
+        teinte *= mix(.86, 1.07, smoothstep(0., 1.5, x.p.y - uCentre.y));
+        // La nuit : il s'enfonce dans le bleu, et les lampes le rattrapent.
+        vec3 lm = lampes(x);
+        teinte = teinte * mix(vec3(1.), mix(vec3(.46, .54, .86), vec3(.66, .74, .9), t), uNuit) + saturer(x.clair, 1.15) * mix(lm, vec3(lum(lm)), .45) * uNuit * .7;
+      }
+      // La lisière : chaude et large au soleil, deux couleurs la nuit (le froid du ciel d'un côté, les lampes de l'autre).
+      // Ce qui est plus fin que la lisière (un filament d'encre) n'en reçoit pas : il deviendrait clair d'un bord à l'autre.
+      float bord = lisiere(uv, x, sens, mix(.018, .022, uNuit)) * (1. - lisiere(uv, x, -sens, .018));
+      vec3 lumiere = mix(vec3(1., .9, .66), vec3(.45, .72, 1.), uNuit);
+      teinte += bord * lumiere * (.035 + x.clair * mix(.6, .65, uNuit)) * (1. - .55 * lum(teinte));
+      float autre = lisiere(uv, x, vec2(-sens.x, sens.y * .3), .011) * (1. - bord);
+      teinte += autre * mix(vec3(.55, .62, 1.) * .22, vec3(1., .52, .24) * .5, uNuit) * (.2 + x.clair);
+      eclat = bord * .3 + autre * .25 * uNuit;
     }
   } else {
-    teinte = mix(x.ombre, x.clair, eclaire(x));
-    // Un fond peint : de larges nuances très légères, sans toucher à la couleur.
+    float vive = max(x.clair.r, max(x.clair.g, x.clair.b));
     vec3 an = abs(x.n);
     vec2 st = an.y > .6 ? x.p.xz : (an.x > an.z ? x.p.zy : x.p.xy);
     float tache = fbm(st * vec2(.8, 1.2) + 1.6 * vec2(fbm(st * 2.3), fbm(st * 2.3 + 7.)));
-    teinte *= 1. + (tache - .47) * mix(.1, .05, smoothstep(10., 45., x.dist));
-    teinte = mix(teinte, vec3(.74, .86, .98), smoothstep(25., 120., x.dist) * .6);
+    // Une nappe de lumière sur le milieu de la scène, plus sombre vers les bords : l'oeil va à l'action.
+    float nappe = smoothstep(17., 3., length(x.p.xz - uCentre.xz));
+    if (uScene > .5) {
+      teinte = saturer(x.clair, 1.14);
+      // Le jour, chaque face est franchement au soleil ou à l'ombre.
+      float au = smoothstep(-.015, .015, x.s);
+      teinte *= mix(vec3(1.), mix(vec3(.6, .66, .91), vec3(1.04, 1., .94), au), jour);
+      teinte += (1. - teinte) * .2 * au * jour * smoothstep(.2, .55, lum(x.clair));
+      teinte *= mix(1., mix(.82, 1.03, nappe), jour);
+      // La nuit, le jeu a ses lampes : on creuse le noir en bleu et on fait déborder ce qui est éclairé.
+      float l = lum(x.clair);
+      vec3 creuse = teinte * mix(vec3(.48, .52, .98), vec3(1.), smoothstep(.12, .55, l));
+      vec3 flambe = saturer(creuse, 1. + .5 * smoothstep(.42, .7, l)) * (1. + .16 * smoothstep(.42, .8, l));
+      teinte = mix(teinte, flambe, uNuit);
+      eclat = smoothstep(.6, .95, l) * .25 * uNuit;
+    } else {
+      float t = smoothstep(-.012, .012, x.s) * smoothstep(.4, .6, x.vis);
+      vec3 clair = saturer(x.clair * vec3(.97, .92, .84), 1.3);
+      vec3 ombre = saturer(x.ombre * vec3(.66, .7, .9), 1.02);
+      vec3 jourT = mix(ombre, clair, t) * mix(.78, 1.03, nappe);
+      // La nuit : bleu profond sous la lune, et les lampes qui posent leurs couleurs.
+      vec3 nuitT = x.clair * mix(vec3(.07, .08, .23), vec3(.15, .2, .46), t) + saturer(x.clair, 1.2) * lampes(x) * .55;
+      teinte = mix(jourT, nuitT, uNuit);
+      // Ce qui éclaire tout seul : les néons des blocs, l'enseigne, des fenêtres.
+      if (x.fam == ACCENT) { teinte = mix(teinte, x.clair * vec3(1.25, 1.1, 1.05), uNuit); eclat = .45 * uNuit; }
+      if (x.fam == ENSEIGNE) { teinte = mix(teinte, x.clair * 1.25, uNuit); eclat = .95 * uNuit; }
+      if (x.fam == ALLUMEE || x.fam == FENETRE) {
+        vec2 case_ = floor(vec2(x.p.x + x.p.z, x.p.y) / vec2(2.1, 3.));
+        float h = hacher(case_ + 13.), k = hacher(case_);
+        if (x.fam == ALLUMEE || h > .66) {
+          teinte = mix(teinte, k < .62 ? vec3(1., .8, .42) : k < .82 ? vec3(.5, .88, 1.) : vec3(1., .5, .76), uNuit);
+          eclat = max(eclat, .45 * uNuit);
+        }
+      }
+    }
+    float peint = smoothstep(.53, .57, tache) * .055 - smoothstep(.43, .39, tache) * .085;
+    teinte *= 1. + peint * mix(1., .5, smoothstep(15., 60., x.dist));
+    teinte = mix(teinte, mix(vec3(.64, .79, .98), vec3(.09, .11, .3), uNuit), smoothstep(26., 120., x.dist) * mix(.66, .4, uNuit));
+  }
+  // La lumière du soleil qui baigne son côté de l'image : on multiplie, un noir reste noir.
+  if (x.fam != 0) {
+    teinte *= 1. + rayon(uv) * jour * vec3(.13, .08, .02);
+    // Le blanc en plein soleil déborde un peu.
+    if (!x.perso) eclat = max(eclat, smoothstep(.96, 1.08, lum(teinte)) * .1 * jour);
   }
   // Les effets (éclairs, éclats) débordent de lumière.
   if (x.fam != 0 && !x.perso) eclat = max(eclat, smoothstep(.62, .92, x.clair.r - x.clair.b) * step(.85, x.clair.r) * .6);
@@ -651,10 +778,14 @@ vec4 look(vec2 uv) {
     dedans = float(familleEn(uv + vec2(r, 0.) / uRes) == CHEVEUX && familleEn(uv - vec2(r, 0.) / uRes) == CHEVEUX
       && familleEn(uv + vec2(0., r) / uRes) == CHEVEUX && familleEn(uv - vec2(0., r) / uRes) == CHEVEUX);
   }
-  float demi = (x.perso ? mix(1.1, .72, smoothstep(5., 18., x.dist)) * mix(1., .6, dedans) : mix(.85, .45, smoothstep(6., 50., x.dist))) * uTrait * uEch;
+  // Le trait des captures : fin, de la couleur de ce qu'il cerne, discret sur le décor et absent au loin.
+  float demi = (x.perso ? mix(.72, .5, smoothstep(5., 18., x.dist)) * mix(1., .6, dedans) : mix(.55, .35, smoothstep(6., 35., x.dist))) * uTrait * uEch;
   float c = contour(uv, demi);
-  vec3 trait = x.perso ? vec3(.075, .05, .065) : teinte * vec3(.34, .32, .46);
-  float force = x.perso ? mix(1., .7, dedans) : mix(.9, .55, smoothstep(8., 60., x.dist));
+  if (c > 0. && presDUnEffet(uv, demi + 2.)) c = 0.;
+  vec3 trait = x.perso ? saturer(teinte, 1.3) * vec3(.38, .28, .36) : teinte * vec3(.56, .58, .8);
+  float force = x.perso ? mix(.92, .65, dedans) : mix(.75, 0., smoothstep(14., 55., x.dist));
+  // Au soleil, le haut des murs accroche un filet clair.
+  if (!x.perso && x.fam == MUR) teinte = mix(teinte, vec3(1., .97, .93), lisiere(uv, x, vec2(0., 1.), .05) * .4 * jour * (1. - smoothstep(20., 60., x.dist)));
   teinte = mix(teinte, trait, c * force);
   return vec4(teinte, eclat);
 }`
@@ -671,7 +802,7 @@ export const LOOKS = [
   { nom: 'Néon', dit: 'Nuit, deux lumières de couleur, sol mouillé.', code: NEON, apres: 1 },
   { nom: 'Figurine', dit: 'Lumière réaliste et douce, sans trait, comme un jouet photographié.', code: FIGURINE, apres: 3 },
   { nom: 'Pixels', dit: 'Gros pixels et couleurs comptées, comme une console d\'avant.', code: PIXELS, apres: 0 },
-  { nom: 'My Hero', dit: 'Façon My Hero Academia : couleurs vives, vraies ombres des cheveux, trait fin, ciel peint.', code: HEROS, apres: 1 },
+  { nom: 'My Hero', dit: 'Façon My Hero Academia : lumière franche, contre-jour sur les bords, ombres nettes, lampes et néons la nuit.', code: HEROS, apres: 1, saNuit: true },
 ]
 
 /** Les looks sur papier gardent leur papier : pas de lumière dorée dessus. */
@@ -700,7 +831,8 @@ export function lHeure(h) {
 export const APRES = /* glsl */ `
 in vec2 vUv;
 out vec4 sortie;
-uniform sampler2D uImage, uHalo1, uHalo2;
+uniform sampler2D uImage, uHalo1, uHalo2, uHalo3;
+uniform float uRayonne;   // ce qui brille éclaire aussi ce qui est autour
 uniform vec2 uRes;
 uniform float uMode, uEch;
 uniform sampler2D uT0, uProf;
@@ -745,7 +877,12 @@ vec4 peindre() {
 void main() {
   vec4 ici = textureLod(uImage, vUv, 0.);
   vec3 c = ici.rgb;
-  if (uMode > .5 && uMode < 1.5) c += textureLod(uHalo1, vUv, 0.).rgb * .75 + textureLod(uHalo2, vUv, 0.).rgb * 1.05;
+  if (uMode > .5 && uMode < 1.5) {
+    c += textureLod(uHalo1, vUv, 0.).rgb * .75 + textureLod(uHalo2, vUv, 0.).rgb * 1.05;
+    // La lueur se pose sur le perso et le décor proches : multipliée, un noir reste noir.
+    vec3 large = textureLod(uHalo3, vUv, 0.).rgb * uRayonne;
+    c += c * large * .9 + large * .08;
+  }
   else if (uMode < 2.5 && uMode > 1.5) {
     c = peindre().rgb;
     // Le visage garde sa netteté.

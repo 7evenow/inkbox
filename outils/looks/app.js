@@ -30,7 +30,7 @@ orbite.maxPolarAngle = Math.PI * 0.56
 const profondeur = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
 const formes = new THREE.WebGLRenderTarget(1, 1, { count: 3, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: profondeur })
 const image = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
-const halos = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+const halos = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
 const ombreProf = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType)
 ombreProf.compareFunction = THREE.LessEqualCompare
 ombreProf.minFilter = ombreProf.magFilter = THREE.LinearFilter
@@ -65,7 +65,7 @@ const U = {
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
-const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
@@ -79,7 +79,7 @@ function taille() {
   const x = Math.round(l * r), y = Math.round(h * r)
   formes.setSize(x, y)
   image.setSize(x, y)
-  halos.forEach((c, i) => c.setSize(Math.ceil(x / (i < 2 ? 4 : 12)), Math.ceil(y / (i < 2 ? 4 : 12))))
+  halos.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 12, 12, 32, 32][i]), Math.ceil(y / [4, 4, 12, 12, 32, 32][i])))
   U.uRes.value.set(x, y)
   U.uEch.value = Math.max(1, y / 1000)
   camera.aspect = l / h
@@ -225,8 +225,9 @@ function unLook(i, de, a) {
     })
   }
   apres.uniforms.uMode.value = mode
+  apres.uniforms.uRayonne.value = LOOKS[i].nom === 'My Hero' ? 1 : 0
   apres.uniforms.uDore.value = PAPIER.includes(LOOKS[i].nom) ? 0 : moment.dore
-  apres.uniforms.uSombre.value = PAPIER.includes(LOOKS[i].nom) ? 0.5 * moment.nuit : moment.nuit
+  apres.uniforms.uSombre.value = LOOKS[i].saNuit ? 0 : PAPIER.includes(LOOKS[i].nom) ? 0.5 * moment.nuit : moment.nuit
   apres.uniforms.uCielSombre.value = CIELS_A_ETEINDRE.includes(LOOKS[i].nom) ? moment.nuit : 0
   const l = vue.clientWidth, h = vue.clientHeight
   rendu.setRenderTarget(null)

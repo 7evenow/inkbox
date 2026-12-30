@@ -11,3 +11,9 @@ Il manque à côté deux fichiers construits depuis `sources-perso/commun/` (le 
 « Jeu actuel » dans la page imite le rendu du jeu, ce n'est pas son code.
 
 L'heure de la journée (`lHeure` dans `looks.js`) déplace le soleil et la nuit ; la dernière passe (`APRES`) pose la lumière dorée et la nuit sur tous les looks. My Hero lit en plus une ombre du perso au millimètre (`app.js`) : ses ombres sont de vraies ombres, jamais un motif dessiné par-dessus.
+
+## Le look My Hero et les effets
+
+Le look My Hero ne met ni trait noir ni texture sur un effet. Il le reconnaît dans le tampon de contour du jeu : famille 198,
+ou numéro 60 dans les familles 203 et 211. Un nouvel effet de lumière écrit donc `marquer(..., 60., 203.)`.
+Son trait sur les persos et le décor est fin et de la couleur de ce qu'il cerne, et il disparaît au loin.

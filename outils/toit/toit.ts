@@ -107,7 +107,7 @@ async function demarrer(): Promise<void> {
   const formes = new THREE.WebGLRenderTarget(1, 1, { ...flottant, count: 3 })
   const source = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   const image = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
-  const halos = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+  const halos = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
 
   const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
   const feuille = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(triangle)
@@ -164,6 +164,8 @@ void main() {
     else fam = peau(aplat.rgb) ? 1. : 3.;                           // peau ou tissu
   } else if (aplat.a < .9) fam = max(teinte.r, max(teinte.g, teinte.b)) - min(teinte.r, min(teinte.g, teinte.b)) > .35 ? 10. : 11.;
   else fam = n.y > .7 ? 5. : dist > 45. ? 7. : 6.;
+  // Les deux éclats des coups (éclair d'encre 198, choc 211 numéro 60) sont de la lumière : ni mèche ni mur à texturer.
+  if (d < 1. && (abs(famille - 198.) < .5 || (abs(numero - 60.) < .5 && (abs(famille - 203.) < .5 || abs(famille - 211.) < .5)))) { fam = 4.; teinte = aplat.rgb; }
   sClair = vec4(teinte, fam);
   // Deux fois le numéro : un look ne cerne que deux pièces qui diffèrent d'au moins 2.
   sOmbre = vec4(teinte * vec3(.84, .8, .9), d >= 1. ? 0. : 2. * numero + 512. * famille);
@@ -191,7 +193,7 @@ void main() {
       ? '\nvoid main() { sortie = look(vUv); if (lire(vUv).fam == 0) sortie.rgb = mix(sortie.rgb, sortie.rgb * vec3(.27, .22, .46), uNuit); }'
       : '\nvoid main() { sortie = look(vUv); }'
   const nuanceur = (i: number) => nuanceurs.get(i) ?? nuanceurs.set(i, passe(COMMUN + LOOKS[i]!.code + fin(i), U)).get(i)!
-  const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+  const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uHalo3: { value: halos[5]!.texture }, uRayonne: { value: 0 }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
     uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
   const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
@@ -200,7 +202,7 @@ void main() {
     const { x, y } = webgl.getDrawingBufferSize(taille)
     if (formes.width === x && formes.height === y) return
     for (const cible of [formes, source, image]) cible.setSize(x, y)
-    halos.forEach((c, i) => c.setSize(Math.ceil(x / (i < 2 ? 4 : 12)), Math.ceil(y / (i < 2 ? 4 : 12))))
+    halos.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 12, 12, 32, 32][i]!), Math.ceil(y / [4, 4, 12, 12, 32, 32][i]!)))
     U.uRes.value.set(x, y)
     U.uEch.value = Math.max(1, y / 1000)
   }
@@ -283,6 +285,7 @@ void main() {
       })
     }
     apres.uniforms.uMode!.value = mode
+    apres.uniforms.uRayonne!.value = LOOKS[etat.look]!.nom === 'My Hero' ? 1 : 0
     apres.uniforms.uDore!.value = PAPIER.includes(LOOKS[etat.look]!.nom) ? 0 : moment.dore
     const de = etat.comparer ? etat.coupe : 0
     webgl.setRenderTarget(null)
