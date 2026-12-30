@@ -19,6 +19,22 @@ DE_TOUS = ["Repos", "Marche", "Course", "Sprint", "Saut", "Salto", "Roulade", "G
 DU_DEUXIEME = ["Grand swing", "Crochet lourd", "Tibia haut", "Semelle", "Reprise de volee", "Garde fermee", "Parfaite vrille", "Son baillement"]
 
 
+def animer_tout(arm, corps, sans):
+    """Les gestes déjà faits, les poses extrêmes, puis les mains seules. `sans` : les os qu'aucune animation ne tient."""
+    import animations_bagarre
+    siens = animations_bagarre.clips(corps, DU_DEUXIEME)
+    tous = animations.clips()
+    commun.animer(arm, corps, {n: tous[n] for n in DE_TOUS} | {n: siens[n] for n in DU_DEUXIEME}, sans)
+    fige = lambda P: (lambda u: animations.complet(P), 2 / animations.IPS, False, 0)
+    for nom, (P, mains) in POSES.items():
+        corps.mains = dict(zip("GD", mains))
+        commun.animer(arm, corps, {f"Pose {nom}": fige(P)}, sans)
+    reste = tuple(n for n in commun.OS if not n.startswith((*S.DOIGTS, "pouce")))
+    for nom in S.MAINS:
+        corps.mains = {"G": nom, "D": nom}
+        commun.animer(arm, corps, {f"Main {nom}": fige(POSES["Debout"][0])}, reste)
+
+
 def construire(sortie):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = animations.IPS
@@ -44,19 +60,7 @@ def construire(sortie):
     ob.parent = arm
     ob.modifiers.new("Squelette", "ARMATURE").object = arm
 
-    import animations_bagarre
-    siens = animations_bagarre.clips(corps, DU_DEUXIEME)
-    tous = animations.clips()
-    aides = tuple(S.AIDES)
-    commun.animer(arm, corps, {n: tous[n] for n in DE_TOUS} | {n: siens[n] for n in DU_DEUXIEME}, aides)
-    fige = lambda P: (lambda u: animations.complet(P), 2 / animations.IPS, False, 0)
-    for nom, (P, mains) in POSES.items():
-        corps.mains = dict(zip("GD", mains))
-        commun.animer(arm, corps, {f"Pose {nom}": fige(P)}, aides)
-    reste = tuple(n for n in commun.OS if not n.rsplit(".", 1)[0][-1].isdigit())
-    for nom in S.MAINS:
-        corps.mains = {"G": nom, "D": nom}
-        commun.animer(arm, corps, {f"Main {nom}": fige(POSES["Debout"][0])}, reste)
+    animer_tout(arm, corps, tuple(S.AIDES))
     me.calc_loop_triangles()
     print("TRIANGLES", len(me.loop_triangles), "OS", len(commun.OS))
     sortie.mkdir(parents=True, exist_ok=True)

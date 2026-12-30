@@ -58,7 +58,7 @@ TOUR = np.radians([0, 13, 27, 42, 60, 76, 92, 108, 124, 140, 154, 167, 180])    
 
 # ------------------------------------------------------------------ le modèle de départ
 # Ses articulations, à notre taille : ce sont celles du corps commun.
-HANCHE, GENOU, CHEVILLE, ORTEILS = (np.array(p, float) for p in ((41.3, -5.2, 462.4), (56.6, 4.1, 259.3), (63.6, -13.1, 68.7), (63.6, 47.5, 11.3)))
+HANCHE, GENOU, CHEVILLE, ORTEILS = (np.array(p, float) for p in ((41.3, -5.2, 462.4), (56.6, 4.1, 259.3), (63.6, -13.1, 68.7), (63.6, 62, 11.3)))
 EPAULE_, COUDE, POIGNET = (np.array(p, float) for p in ((84.3, -22.9, 690.8), (165.6, -24.6, 599.3), (247.5, 2.3, 491.6)))
 LE_COU, LE_POIGNET = 746, 14                       # où on le coupe : au bas du cou, et passé le poignet
 GONFLE = .55                                       # le lissage fait fondre les membres : on lui en rend une part
