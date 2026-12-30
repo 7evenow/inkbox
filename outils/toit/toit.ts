@@ -1,4 +1,4 @@
-// La scène d'avant le premier combat, rejouée en boucle, avec une timeline et les dix looks de outils/looks.
+// La scène d'avant le premier combat, rejouée en boucle, avec une timeline et les looks de outils/looks.
 // Le jeu tourne tel quel. On lui prend seulement deux choses : le temps qui passe (pour la timeline)
 // et ses images de travail (pour redessiner chaque image dans un autre style).
 import * as THREE from 'three'
@@ -276,7 +276,7 @@ void main() {
   const boutons = LOOKS.map((l: { nom: string }, i: number) => {
     const b = document.createElement('button')
     b.type = 'button'
-    b.append(Object.assign(document.createElement('kbd'), { textContent: String((i + 1) % 10) }), l.nom)
+    b.append(Object.assign(document.createElement('kbd'), { textContent: i < 10 ? String((i + 1) % 10) : 'H' }), l.nom)
     b.onclick = () => choisir(i)
     $('looks').append(b)
     return b
@@ -349,6 +349,7 @@ void main() {
     // Le code de la touche, pas sa lettre : les chiffres marchent aussi en AZERTY sans Maj.
     const n = /^(Digit|Numpad)(\d)$/.exec(e.code)
     if (n) choisir((Number(n[2]) + 9) % 10)
+    else if (e.code === 'KeyH') choisir(10)
     else if (e.key.toLowerCase() === 'c') comparer()
     else if (e.code === 'Space') lecture()
     else if (e.code === 'ArrowLeft') sauter(partie.enCours.instant - 2)

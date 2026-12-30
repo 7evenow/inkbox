@@ -109,7 +109,7 @@ function montrer() {
 }
 const boutonsLooks = LOOKS.map((l, i) => {
   const b = bouton($('looks'), l.nom, () => { etat.look = i; retenir('look', i); montrer() }, 'look')
-  b.prepend(Object.assign(document.createElement('kbd'), { textContent: (i + 1) % 10 }))
+  b.prepend(Object.assign(document.createElement('kbd'), { textContent: i < 10 ? (i + 1) % 10 : 'H' }))
   return b
 })
 $('comparer').onclick = () => {
@@ -131,6 +131,7 @@ addEventListener('keydown', (e) => {
   // Le code de la touche, pas sa lettre : les chiffres marchent aussi en AZERTY sans Maj.
   const n = /^(Digit|Numpad)(\d)$/.exec(e.code)
   if (n) boutonsLooks[(Number(n[2]) + 9) % 10].click()
+  if (e.code === 'KeyH') boutonsLooks[10].click()
   if (e.key.toLowerCase() === 'c') $('comparer').click()
 })
 const dire = () => {
