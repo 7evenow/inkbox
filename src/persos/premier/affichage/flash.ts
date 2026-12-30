@@ -10,6 +10,8 @@ import SOMMETS from './nuanceurs/flash.vert.glsl?raw'
 
 /** Trois dessins, et le temps que chacun reste, en secondes. */
 const DESSINS = [0.05, 0.05, 0.05]
+/** La lumière qu'il jette autour de lui, et sa portée pour une taille d'un mètre. */
+const [LUMIERE, PORTEE] = [[0.55, 0.38, 1], 5] as const
 
 /** L'éclair d'un coup qui touche. Il vit au temps de la page : on le voit pendant que le jeu retient son souffle. */
 export class Flash {
@@ -25,7 +27,7 @@ export class Flash {
   private readonly sens = new THREE.Vector3()
   private age = Infinity
 
-  constructor(loge: Loge) {
+  constructor(private readonly loge: Loge) {
     this.forme.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     this.forme.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2))
     this.forme.setIndex([0, 1, 2, 0, 2, 3])
@@ -61,6 +63,8 @@ export class Flash {
     const dessin = DESSINS.findIndex((duree) => (reste -= duree) < 0)
     if (dessin < 0) return this.effacer()
     uDessin.value = dessin
+    const { x, y, z } = this.uniformes.uOu.value
+    this.loge.luire({ x, y, z, portee: PORTEE * this.uniformes.uTaille.value, couleur: LUMIERE, force: 1 - dessin / DESSINS.length })
     this.age += dt
   }
 }

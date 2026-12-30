@@ -40,8 +40,8 @@ vec3 normale(vec2 plat) {
 // Les familles de traits, de 200 à 255. Un perso demande les siennes : `trait` dans ses teintes, ou `tracer` dans ses nuanceurs.
 /** 201 : des cheveux, au trait brun. */
 vec2 cheveu(vec2 familles) { return step(vec2(200.5), familles) * step(familles, vec2(201.5)); }
-/** 203 : de la lumière. Aucun trait autour d'elle. */
-vec2 brillant(vec2 familles) { return step(vec2(202.5), familles) * step(familles, vec2(203.5)); }
+/** 203 : de la lumière, et les effets de pouvoirs. 198 : l'éclair d'un coup. Aucun trait autour d'eux. */
+vec2 brillant(vec2 familles) { return step(vec2(202.5), familles) * step(familles, vec2(203.5)) + step(vec2(197.5), familles) * step(familles, vec2(198.5)); }
 /** À partir de 205 : un corps tout en encre, cerné de clair pour se voir sur le noir. */
 vec2 possede(vec2 familles) { return step(vec2(205.), familles); }
 /** De 211 à 235 : une crinière d'encre. Où on en est le long de la mèche, de 0 à 1. Ailleurs : 1. */

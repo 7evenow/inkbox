@@ -161,8 +161,10 @@ export const ESSAI = { chaleur: true, rythme: true, forme: true, air: true, brai
 const AMORCE = 0.08
 /** Seulement pour les gros coups, à partir de cette taille : sur des petits qui se suivent, on ne verrait que l'amorce clignoter. */
 const GROS = 1.05
-/** La flamme ne grossit pas au-delà, en mètres : elle montre le coup sans cacher ce qui se passe. */
+/** La fumée ne grossit pas au-delà, en mètres, ni la flamme d'un petit coup : on voit ce qui se passe. */
 const PAS_PLUS = 1.25
+/** La masse d'un gros coup : de combien elle enfle, jusqu'où elle grossit, en mètres, et combien de temps elle tient, en secondes. */
+const [ENFLE, MASSE, TIENT] = [1.5, 1.9, 0.36] as const
 
 /** Un anneau d'air tordu qui s'ouvre. `age` : négatif tant qu'il n'est pas parti. */
 export interface Souffle {
@@ -210,7 +212,14 @@ export class Gerbes {
     // La fumée naît dessous : la flamme et les étoiles passent devant elle.
     if (ESSAI.fumee && boule) this.fumer(ou, souffle, Math.min(PAS_PLUS, boule * taille), amorce, suivi)
     // D'abord elle : les étoiles claquent par-dessus.
-    if ((ESSAI.chaleur || ESSAI.forme) && boule) this.etoiles.bouler(ou, ESSAI.forme ? souffle : undefined, Math.min(PAS_PLUS, boule * taille), 0.24, { retard: amorce, ...suivi })
+    if ((ESSAI.chaleur || ESSAI.forme) && boule) {
+      const gros = taille >= GROS
+      const rayon = gros ? Math.min(MASSE, ENFLE * boule * taille) : Math.min(PAS_PLUS, boule * taille)
+      // Près d'un sol, la masse se pose dessus au lieu d'y entrer, coupée net.
+      const sol = gros ? this.terrain.rayon(ou.x, ou.y, ou.z, 0, -1, 0, rayon) : null
+      LA.copy(ou).setY(ou.y + (sol ? Math.max(0, 0.75 * rayon - sol.distance) : 0))
+      this.etoiles.bouler(LA, ESSAI.forme ? souffle : undefined, rayon, gros ? TIENT : 0.24, { retard: amorce, ...suivi })
+    }
     if (ESSAI.air && boule && taille > 0.6) this.ondes.push({ ou: ou.clone(), rayon: boule * taille * 3.2, age: -amorce })
     anneaux.forEach((rayon, i) => this.etoiles.cercler(ou, souffle, rayon * taille, 0.26, { retard: amorce + i * 0.05, ...suivi }))
     this.orienter(souffle)

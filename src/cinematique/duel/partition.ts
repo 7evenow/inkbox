@@ -411,7 +411,7 @@ export const SIGNAUX: readonly Signal[] = [
   elle(49.5, 'explosion', { genre: 'grande', ou: { qui: 'elle', plus: [0.7, 0.7, 0] }, vers: [1, 0.1, 0], force: 1.1 }),
   elle(49.5, 'trainee', { genre: 'oui' }),
   lui(49.5, 'gicle', { ou: { qui: 'lui', plus: [-0.5, 0.4, 0] }, vers: [-1, 0.3, 0], force: 1.6 }),
-  lui(50.0, 'eclair', { ou: [-3.3, 1.3, 0.3], vers: [1, 0, 0], force: 3 }),
+  lui(50.0, 'eclair', { ou: [-3.3, 1.3, 0.3], vers: [1, 0, 0], force: 1.5 }),
   elle(50.0, 'explosion', { genre: 'portant', ou: [-3.3, 1.3, 0], vers: [0, 1, 0], force: 1.1 }),
   elle(50.0, 'explosion', { genre: 'ciel', ou: [-3.3, 1.6, -0.4], vers: [0, 1, 0], force: 0.7 }),
   elle(50.0, 'choc', { ou: [-3.3, 1.3, 0], vers: [-1, 0, 0], force: 1.5 }),
