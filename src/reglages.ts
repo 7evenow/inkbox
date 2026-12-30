@@ -137,6 +137,7 @@ export const FICHES = {
     fiches: {
       trait: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
       traitPerso: fiche('Trait du perso', 1.15, [0, 2.5, 0.05], '×', 'Un peu plus épais que le décor.'),
+      textures: fiche('Textures façon anime', 1, [0, 1, 1], '', 'Les murs peints, le carrelage, les toits et les pavés. À 0 : le décor d’avant.'),
       trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
       points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
       grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),

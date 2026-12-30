@@ -24,10 +24,12 @@ import MOUILLE from './nuanceurs/mouille.glsl?raw'
 import PEINTURE from './nuanceurs/peinture.frag.glsl?raw'
 import PEINTURE_SOMMETS from './nuanceurs/peinture.vert.glsl?raw'
 import PLEIN_ECRAN from './nuanceurs/plein-ecran.vert.glsl?raw'
+import TEXTURES from './nuanceurs/textures.glsl?raw'
 import { DEFINES_DE_NUIT, Nuit, type Phare } from './nuit'
 import { CarteOmbre } from './ombres'
 import { AIR, enUnites, MATIERES, TONS } from './palette'
 import { construirePeintures, enNeon } from './peintures'
+import { texturesDuDecor } from './textures'
 import { type Planche, Planches } from './planche'
 
 /** Hauteur d'écran pour laquelle les épaisseurs sont données. */
@@ -102,6 +104,8 @@ export class Rendu {
   private readonly lumiere: Uniformes
   /** Les matériaux du décor, l'un pour les aplats, l'autre pour le trait. */
   private decor!: DeuxPasses
+  /** Les textures du décor, et si elles se voient : lues par les aplats comme par le trait. */
+  private readonly textures: Uniformes = { uMatieres: { value: texturesDuDecor() }, uTextures: { value: 1 } }
   private morceaux!: Morceaux
   private readonly chargeAutour = (x: number, z: number, autour: number): boolean => this.morceaux.charge(x, z, autour)
   private readonly trait: THREE.ShaderMaterial
@@ -291,6 +295,7 @@ export class Rendu {
     const echelle = this.encre.height / HAUTEUR_DE_REFERENCE
     const { dessin } = reglages
     lumiere.uTrame!.value = dessin.trame
+    this.textures.uTextures!.value = dessin.textures
     lumiere.uPoints!.value = Math.max(4, dessin.points * echelle)
     trait.uTrait!.value = dessin.trait * DEMI_TRAIT * echelle
     trait.uTraitPerso!.value = dessin.traitPerso * DEMI_TRAIT * echelle
@@ -388,8 +393,8 @@ export class Rendu {
       uOmbre: { value: MATIERES.map((matiere) => new THREE.Vector3(...enUnites(TONS[matiere].ombre))) },
     }
     this.decor = {
-      aplats: materiau(DECOR_SOMMETS, [LUMIERE, DECOR], { ...this.lumiere, ...tons, ...air }),
-      encre: materiau(DECOR_SOMMETS, [ENCRE, DECOR_ENCRE]),
+      aplats: materiau(DECOR_SOMMETS, [LUMIERE, TEXTURES, DECOR], { ...this.lumiere, ...tons, ...air, ...this.textures }),
+      encre: materiau(DECOR_SOMMETS, [TEXTURES, ENCRE, DECOR_ENCRE], this.textures),
     }
     this.morceaux = new Morceaux(
       {
