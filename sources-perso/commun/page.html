@@ -73,15 +73,24 @@ encre.onBeforeCompile = (s) => {
 }
 /** Deux tons par matière, comme dans le jeu : au soleil et à l'ombre, et un liseré sur les plus sombres. */
 const versSoleil = { value: new THREE.Vector3(0, 1, 0) }
-function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, envers, cartes) {
+/** Un tissu posé sur un autre passe devant lui, vu de l'endroit : un pli du dessous ne le perce pas. `devant` : de combien, puis entre quelles hauteurs ça commence (sa couture reste sous la ceinture). En mètres. */
+const DEVANT = `uniform vec3 uDevant;
+  vec4 devant(vec4 p, vec4 la, vec3 n) {
+    vec3 vers = normalize(cameraPosition - la.xyz);
+    vec4 d = projectionMatrix * viewMatrix * (la + vec4(vers * uDevant.x * smoothstep(-uDevant.y, -uDevant.z, -position.y) * smoothstep(.0, .25, dot(normalize(n), vers)), 0.));
+    p.z = d.z / d.w * p.w;
+    return p;
+  }`
+function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, envers, cartes, devant = [0, 1, 0]) {
   const c = (t) => ({ value: new THREE.Vector3(...t).divideScalar(255) })
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     defines: { ...(dessin && { DESSIN: (0.004 + couche * 5e-5).toFixed(6) }), ...(cartes && { CARTES: 1 }), ...(envers && { ENVERS: 1 }) },
-    uniforms: { uClair: c(clair), uOmbre: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uReglage: { value: new THREE.Vector2(debut, lisere) }, uSoleil: versSoleil, uCarte: { value: cartes?.[0] ?? null }, uCarteOmbre: { value: cartes?.[1] ?? null } },
+    uniforms: { uClair: c(clair), uOmbre: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uReglage: { value: new THREE.Vector2(debut, lisere) }, uSoleil: versSoleil, uDevant: { value: new THREE.Vector3(...devant) }, uCarte: { value: cartes?.[0] ?? null }, uCarteOmbre: { value: cartes?.[1] ?? null } },
     vertexShader: `#include <common>
       #include <skinning_pars_vertex>
       varying vec3 vN; varying vec3 vO; varying vec2 vUv;
+      ${DEVANT}
       void main() {
         #ifdef CARTES
           vUv = uv;
@@ -93,7 +102,7 @@ function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche, enver
         #include <skinning_vertex>
         vec4 la = modelMatrix * vec4(transformed, 1.);
         vN = mat3(modelMatrix) * objectNormal; vO = cameraPosition - la.xyz;
-        gl_Position = projectionMatrix * viewMatrix * la;
+        gl_Position = devant(projectionMatrix * viewMatrix * la, la, vN);
         #ifdef DESSIN
           vec4 d = projectionMatrix * viewMatrix * (la + vec4(normalize(vO) * DESSIN, 0.));
           gl_Position.z = d.z / d.w * gl_Position.w;
@@ -141,18 +150,21 @@ const separer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMa
 }))
 separer.frustumCulled = false
 const calque = new THREE.Scene().add(separer)
-const numero = (n) => new THREE.ShaderMaterial({
+const numero = (n, devant = [0, 1, 0]) => new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
-  uniforms: { uNumero: { value: n / 255 } },
+  uniforms: { uNumero: { value: n / 255 }, uDevant: { value: new THREE.Vector3(...devant) } },
   vertexShader: `#include <common>
     #include <skinning_pars_vertex>
     varying float vLoin;
+    ${DEVANT}
     void main() {
+      #include <beginnormal_vertex>
       #include <skinbase_vertex>
+      #include <skinnormal_vertex>
       #include <begin_vertex>
       #include <skinning_vertex>
-      vec4 la = modelViewMatrix * vec4(transformed, 1.);
-      vLoin = -la.z / 8.; gl_Position = projectionMatrix * la;
+      vec4 la = modelMatrix * vec4(transformed, 1.), vue = viewMatrix * la;
+      vLoin = -vue.z / 8.; gl_Position = devant(projectionMatrix * vue, la, mat3(modelMatrix) * objectNormal);
     }`,
   fragmentShader: 'uniform float uNumero; varying float vLoin; void main() { float g = floor(vLoin * 255.) / 255.; gl_FragColor = vec4(uNumero + (gl_FrontFacing ? 0. : 1. / 255.), g, (vLoin - g) * 255., 1.); }',
 })
@@ -245,12 +257,12 @@ attendre().then((gltf) => {
     const [matiere, envers, peint] = o.material.name.split('__')
     const cartes = peint && [o.material.map, o.material.emissiveMap]
     for (const c of cartes || []) { c.colorSpace = THREE.NoColorSpace; c.anisotropy = 8; c.needsUpdate = true }
-    o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche, HABITS.TEINTES[envers], cartes) : argile
+    o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche, HABITS.TEINTES[envers], cartes, infos.devant) : argile
     o.renderOrder = infos.couche ?? 0
     o.frustumCulled = false
     // Pas de trait entre deux morceaux d'une même chose : son cou et sa tête, tous ses cheveux, le col et la veste.
     const masse = matiere.startsWith('PeauBrune') ? 'peau' : HABITS?.TEINTES[matiere].trait === 'cheveux' ? 'cheveux' : infos.meme ?? o.name
-    if (HABITS) pieces.push({ o, peint: o.material, numero: infos.dessin ? null : numero(masse === 'cheveux' ? 4 : numeroDe(masse)) })
+    if (HABITS) pieces.push({ o, peint: o.material, numero: infos.dessin ? null : numero(masse === 'cheveux' ? 4 : numeroDe(masse), infos.devant) })
     if (HABITS) continue
     const trait = new THREE.SkinnedMesh(o.geometry, encre)
     trait.bind(o.skeleton, o.bindMatrix)

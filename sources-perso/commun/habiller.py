@@ -466,7 +466,7 @@ class Habille:
         D[:, autre] = W
         q["v"] = np.concatenate([G.reshape(-1, 3), G.reshape(-1, 3) * (-1, 1, 1)])
         q["W"] = np.concatenate([W, D])
-        q["extras"] = {"cuisse": self.tour_de_cuisse()}
+        q["extras"] = {"cuisse": self.tour_de_cuisse(), "devant": [.022, 472, 452]}      # `devant` : vu de l'endroit, il passe devant un pli du pantalon : de combien de mètres, et entre quelles hauteurs ça commence
         for d in self.pieces:
             if d["nom"].startswith("Dessin2_pans"):
                 d["W"] = self.poids_de(q, d["v"])

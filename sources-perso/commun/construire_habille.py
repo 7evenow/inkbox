@@ -102,7 +102,7 @@ def construire(sortie, taille=2048):
         ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, matieres, None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None, uv=q.get("uv"))
         ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
         for n, valeur in q.get("extras", {}).items():
-            ob[n] = valeur
+            ob[n] = [valeur[0], *(float(commun.monde(M.en_pixels(np.array([[0., 0., h]])))[0][2]) for h in valeur[1:])] if n == "devant" else valeur
         obs.append(ob)
     arm = commun.squelette()
     total = 0
