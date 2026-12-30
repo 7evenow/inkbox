@@ -56,7 +56,7 @@ interface Lueur {
   duree: number
 }
 
-/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la lumière : ni flamme, ni fumée, ni nuage. */
+/** Ses explosions, au moment où elle les déclenche, et la lumière qu'elles jettent sur la ville. Des étoiles, des éclats, de la flamme, de la fumée et de la lumière. */
 export class Explosions {
   private readonly gerbes: Gerbes
   private readonly paumes: Paumes
