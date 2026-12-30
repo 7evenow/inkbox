@@ -65,12 +65,29 @@ Seules les vraies sources brillent : fenêtres, lampes, vrais néons, effets. Pa
 - Beaucoup à la fois : sur la carte graphique, avec `Volee`. [jeu]
 - Garder les formes validées : encre liquide, étoiles et éclats.
 
-## Ses goûts, à confirmer
+## La référence du rendu My Hero
 
-Dits pendant l'appel vocal du 30 décembre, en essayant la page des looks. Les réglages exacts viendront de son bouton « Copier mes réglages ». Aucun n'est un feu vert pour les mettre dans le jeu.
+Les réglages de Théo, copiés depuis la page des looks le 30 décembre 2026, à l'heure **10 h 30** de la page. Tels quels :
 
-- Tout avec parcimonie, dans des aplats façon My Hero.
-- À garder : occlusion ambiante, étalonnage (qui change avec l'heure et le temps qu'il fait), bloom, brouillard en volume (intensité et zones réglables), ombres de la lampe, ombres douces, illumination globale simplifiée.
-- Profondeur de champ : flou à 20, zone nette à 50.
-- PBR léger ; bruit très discret.
-- Tone mapping : en suspens, il fond les textures ensemble.
+```text
+Effets My Hero (10 h 30)
+Ombres de la lampe : Largeur de la flaque 90 %
+Ombres douces : Douceur 100 %
+Occlusion ambiante : Force 100 %, Largeur 80 %
+Tone mapping : Force 100 %, N'agit qu'au-dessus de 72 % de clarté, Exposition 100 %
+Étalonnage : Chaud et froid 100 %, Couleur 112 %, Contraste 30 %
+Bloom des sources : Force 95 %, Étendue 190 %
+Brouillard en volume : Densité 100 %, Hauteur de la nappe 120 %, Commence à 0 m, Sous le réverbère (la nuit) 110 %
+Profondeur de champ : Flou 20 %, Zone nette 50 %
+Particules : Nombre 300, Taille 80 %, Part de pétales 10 %
+Matières PBR : Force des reflets 20 %
+Bruit procédural : Force 40 %, Taille des motifs 100 %
+Illumination globale : Force 100 %
+```
+
+- Ces valeurs sont celles de la page des looks. **Rien de tout ça n'est dans le jeu**, et les copier dans le jeu demande son accord.
+- À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
+- Les **particules** ne valent que pour cette scène.
+- Le **vent** n'est pas dans sa liste : il reste éteint tant que les cheveux ne sont pas corrigés (couettes et arrière souples, dessus presque fixe).
+- L'étalonnage devra changer avec l'heure et le temps qu'il fait.
+- Il veut tout avec parcimonie, dans des aplats façon My Hero.
