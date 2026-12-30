@@ -697,31 +697,42 @@ vec4 look(vec2 uv) {
       if (uScene > .5) {
         // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
         float cf = smoothstep(-.01, .01, x.s);
-        // La nuit, il garde ses couleurs : on le remonte du côté de la lune, l'autre reste bleu.
-        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.84, .88, 1.14), vec3(1.18, 1.14, 1.16), cf), mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf), jour);
-        if (x.s > 0.) teinte *= mix(vec3(.72, .62, .72), vec3(1.), ombrePortee(x));
+        // La nuit, une grande lumière bleue et douce : peu d'écart entre clair et ombre, à peine d'ombres portées.
+        float cfNuit = smoothstep(-.4, -.1, x.s);
+        float portee_ = x.s > 0. ? ombrePortee(x) : 1.;
+        vec3 nuitC = mix(vec3(.82, .86, 1.12), vec3(1.04, 1.03, 1.14), cfNuit) * mix(vec3(.9, .86, .92), vec3(1.), mix(1., portee_, .25));
+        vec3 jourC = mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
+        teinte = saturer(x.clair, mix(1.12, 1., uNuit)) * mix(nuitC, jourC, jour);
         // L'encre et les noirs restent noirs, même du côté de la lumière.
         teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
       } else {
         // Une ombre au bord net : la surface qui se détourne du soleil, et ce qui le cache. Ses deux couleurs sont les siennes,
         // poussées : le côté au soleil chaud, l'ombre froide et profonde. Un noir reste noir.
         float seuil = x.fam == PEAU ? -.08 : x.fam == CHEVEUX ? -.12 : .14;
-        float t = smoothstep(seuil - .008, seuil + .008, x.s) * ombrePortee(x);
+        // La nuit, la lumière est large et douce : le bord de l'ombre recule, et ce qui la porte (les mèches sur le visage) ne compte presque plus.
+        float portee_ = ombrePortee(x);
+        float t = smoothstep(seuil - .008, seuil + .008, x.s) * portee_;
+        float tNuit = smoothstep(seuil - .42, seuil - .22, x.s) * mix(1., portee_, x.fam == PEAU || x.fam == CHEVEUX ? .12 : .35);
+        t = mix(t, tNuit, uNuit);
         vec3 clair = saturer(x.clair * (x.fam == TISSU ? vec3(1.2, 1.2, 1.21) : vec3(1.03, 1.03, 1.03)), 1.14);
         vec3 ombre = saturer(x.ombre * (x.fam == CHEVEUX ? vec3(.84, .7, .76) : x.fam == PEAU ? vec3(.93, .8, .88) : vec3(.6, .56, .86)), 1.14);
+        // La nuit, l'ombre se rapproche du clair : des aplats calmes.
+        ombre = mix(ombre, clair, .42 * uNuit);
         teinte = mix(ombre, clair, t);
         teinte *= mix(.86, 1.07, smoothstep(0., 1.5, x.p.y - uCentre.y));
-        // La nuit : il s'enfonce dans le bleu, et les lampes le rattrapent.
+        // La nuit : il prend le bleu du décor, un peu éteint, et la lampe ne fait que le réchauffer.
         vec3 lm = lampes(x);
-        teinte = teinte * mix(vec3(1.), mix(vec3(.46, .54, .86), vec3(.66, .74, .9), t), uNuit) + saturer(x.clair, 1.15) * mix(lm, vec3(lum(lm)), .45) * uNuit * .7;
+        teinte = mix(teinte, vec3(lum(teinte)) * vec3(.9, .96, 1.2), .07 * uNuit);
+        teinte = teinte * mix(vec3(1.), x.fam == PEAU || x.fam == CHEVEUX ? mix(vec3(.66, .64, .86), vec3(.82, .8, .82), t) : mix(vec3(.58, .63, .9), vec3(.74, .76, .92), t), uNuit) + saturer(x.clair, 1.1) * vec3(lum(lm)) * uNuit * .18;
       }
       // La lisière : chaude et large au soleil, deux couleurs la nuit (le froid du ciel d'un côté, les lampes de l'autre).
       // Ce qui est plus fin que la lisière (un filament d'encre) n'en reçoit pas : il deviendrait clair d'un bord à l'autre.
       float bord = lisiere(uv, x, sens, mix(.018, .022, uNuit)) * (1. - lisiere(uv, x, -sens, .018));
       vec3 lumiere = mix(vec3(1., .97, .93), vec3(.45, .72, 1.), uNuit);
-      teinte += bord * lumiere * (.035 + x.clair * mix(.6, .65, uNuit)) * (1. - .55 * lum(teinte));
+      teinte += bord * lumiere * (.035 + x.clair * mix(.6, .42, uNuit)) * (1. - .55 * lum(teinte));
       float autre = lisiere(uv, x, vec2(-sens.x, sens.y * .3), .011) * (1. - bord);
-      teinte += autre * mix(vec3(.55, .62, 1.) * .22, vec3(.5, .45, 1.) * .14, uNuit) * (.1 + x.clair);
+      // La nuit, le liseré opposé est la lampe : une touche chaude, d'un seul côté.
+      teinte += autre * mix(vec3(.55, .62, 1.) * .22, vec3(1., .62, .34) * .3, uNuit) * (.1 + x.clair);
       eclat = (bord * .3) * jour;
     }
   } else {
