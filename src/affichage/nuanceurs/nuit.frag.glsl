@@ -14,6 +14,8 @@ uniform vec3 uOeil;
 uniform vec3 uAirNuit;
 uniform float uNuit;
 uniform float uNeons;
+uniform float uPaliers;            // 0 : la lumière baisse sans marches ; 0.65 : deux aplats
+uniform float uDouces;             // 1 : la pénombre s'élargit loin de la lampe
 uniform mat4 uVersLampe[LAMPES];  // de la ville à ce que voit chaque lampe
 uniform sampler2DShadow uOmbres;       // ce que voient les lampes : le décor, qui ne bouge pas
 uniform sampler2DShadow uOmbresVives;  // et ceux qui bougent, pour les lampes les plus proches de lui
@@ -43,7 +45,15 @@ float lire(sampler2DShadow planche, vec3 c, vec2 rang, vec2 cases, float flou) {
     autour = vec2(-autour.y, autour.x);
     somme += textureLod(planche, vec3((rang + q) / cases, c.z), 0.);
   }
-  return somme * .25;
+  if (uDouces < .5) return somme * .25;
+  // Douces : quatre points de plus, entre les premiers et plus près, pour un bord large sans grain.
+  autour = vec2(tour.x - tour.y, tour.x + tour.y) * flou * .45;
+  for (int i = 0; i < 4; i++) {
+    vec2 q = clamp(c.xy + autour, .004, .996);
+    autour = vec2(-autour.y, autour.x);
+    somme += textureLod(planche, vec3((rang + q) / cases, c.z), 0.);
+  }
+  return somme * .125;
 }
 
 /** 1 si la lampe voit ce point, 0 s'il est dans une ombre. */
@@ -52,7 +62,7 @@ float eclaire(int i, vec3 p, float distance) {
   if (q.w <= 0.) return 1.;
   vec3 c = q.xyz / q.w;
   if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
-  float flou = .0016 + .00016 * distance;
+  float flou = .0016 + mix(.00016, .0004, uDouces) * distance;
   float vu = i >= FIXES ? 1. : lire(uOmbres, c, vec2(i % COTE, i / COTE), vec2(COTE), flou);
   for (int k = 0; k < VIVES; k++) if (uVives[k] == i) vu = min(vu, lire(uOmbresVives, c, vec2(k, 0), vec2(VIVES, 1), flou));
   return vu;
@@ -101,7 +111,7 @@ void main() {
     lumiere += uCouleurs[i] * force * (i < FIXES ? .07 : .02) * (.6 + .4 * face);
     if (devant <= 0. || (face <= 0. && corps < .5)) continue;
     // Deux paliers, comme deux aplats de peinture, adoucis juste ce qu'il faut.
-    float pale = mix(clamp(face, 0., 1.), smoothstep(.04, .16, face) * .45 + smoothstep(.42, .56, face) * .4, .65);
+    float pale = mix(clamp(face, 0., 1.), smoothstep(.04, .16, face) * .45 + smoothstep(.42, .56, face) * .4, uPaliers);
     // Trop faible pour se voir : inutile de chercher ses ombres.
     if (force * devant * max(uCouleurs[i].r, max(uCouleurs[i].g, uCouleurs[i].b)) < .002) continue;
     float vu = eclaire(i, p + n * .05 + l * .04, d);

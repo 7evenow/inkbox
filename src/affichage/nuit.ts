@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
-import type { Reglages } from '../reglages'
+import { averse, type Reglages } from '../reglages'
 import type { Lampe } from '../ville/elements'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
 import { DEFINES_DES_ECLATS } from './eclats'
+import { EFFETS } from './heros/effets'
 import ECLATS from './nuanceurs/eclats.glsl?raw'
 import HALOS from './nuanceurs/halos.frag.glsl?raw'
 import HASARD from './nuanceurs/hasard.glsl?raw'
@@ -87,7 +88,7 @@ export class Nuit {
   private readonly sansCamera = new THREE.Camera()
 
   private readonly lampes: Lampe[]
-  private readonly fixes: number
+  readonly fixes: number
   private readonly places: Places
   /** L'ombre de chaque place : à dessiner, dessinée avant que tout ce qui l'entoure soit chargé, ou finie. */
   private readonly etats: ('vide' | 'provisoire' | 'finie')[]
@@ -125,6 +126,7 @@ export class Nuit {
       uVersEcran: { value: new THREE.Matrix4() },
       uTemps: { value: 0 },
       uPluie: { value: 1 },
+      uSec: { value: 0 },
       uRefletsDuSol: { value: this.reflets.texture },
     }
     this.eclairage = materiau(
@@ -134,6 +136,8 @@ export class Nuit {
         ...image,
         ...this.partages,
         uNeons: { value: 1 },
+        uPaliers: { value: 0.65 },
+        uDouces: { value: 0 },
         uHalos: { value: this.halos.texture },
         uVersLampe: { value: this.cameras.map((camera) => VERS_IMAGE.clone().multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse)) },
         uOmbres: { value: this.ombres.depthTexture },
@@ -235,7 +239,7 @@ export class Nuit {
   }
 
   /** `vivants` : ceux qui bougent. */
-  dessiner(webgl: THREE.WebGLRenderer, vivants: THREE.Scene, perso: THREE.Vector3, { ambiance }: Reglages, nuit: number, abri: number): void {
+  dessiner(webgl: THREE.WebGLRenderer, vivants: THREE.Scene, perso: THREE.Vector3, { ambiance }: Reglages, nuit: number, abri: number, heros: boolean): void {
     this.choisir(perso)
     webgl.setRenderTarget(this.vives)
     webgl.clear()
@@ -246,10 +250,13 @@ export class Nuit {
     this.partages.uNuit!.value = nuit
     this.partages.uBrumeNuit!.value = ambiance.brume
     this.eclairage.uniforms.uNeons!.value = ambiance.neons
-    this.partages.uPluie!.value = ambiance.pluie * (1 - abri)
+    this.partages.uPluie!.value = averse(ambiance) * (1 - abri)
+    this.partages.uSec!.value = ambiance.meteo
     this.passer(webgl, this.halo, this.halos)
     this.passer(webgl, this.eclairage, this.eclairee)
-    if (ambiance.reflets > 0) this.passer(webgl, this.reflet, this.reflets)
+    this.eclairage.uniforms.uPaliers!.value = heros && EFFETS.paliers.oui ? EFFETS.paliers.force : 0.65
+    this.eclairage.uniforms.uDouces!.value = Number(heros && EFFETS.douces.oui)
+    if (ambiance.reflets > 0 && !ambiance.meteo) this.passer(webgl, this.reflet, this.reflets)
 
     let source = this.eclairee
     this.lueurs.forEach((cible, i) => {

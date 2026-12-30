@@ -724,8 +724,30 @@ kbd {
   border-top: 1px solid var(--lilas);
 }
 
-.ligne label {
+.ligne label,
+.ligne .nom {
   font-weight: 600;
+}
+
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.choix button {
+  padding: 4px 10px;
+  border: var(--trait) solid var(--encre);
+  border-radius: 6px;
+  background: var(--creme);
+  font-size: 13px;
+}
+
+.choix button[aria-checked='true'] {
+  background: var(--corail);
+  font-weight: 700;
 }
 
 .ligne output {

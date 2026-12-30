@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { enRadians } from '../commun/maths'
-import type { Reglages } from '../reglages'
+import { averse, type Reglages } from '../reglages'
 import type { Peinture, Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
 import { DEFINES_DES_ECLATS, Eclats } from './eclats'
+import { brise, EFFETS, HEURES } from './heros/effets'
+import { Heros } from './heros/heros'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, RIEN } from './loge'
 import { materiau, pleinEcran, type Uniformes } from './materiau'
 import { morceauDe, Morceaux } from './morceaux'
@@ -88,6 +90,8 @@ export class Rendu {
     depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
   })
   private readonly dessin = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  /** Le rendu My Hero : sa sortie, lissée à la place de `dessin`. */
+  private readonly peint = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private readonly ondes = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]
   private readonly ombreDecor: CarteOmbre
   private readonly ombreLoin: CarteOmbre
@@ -116,6 +120,9 @@ export class Rendu {
   private readonly nuit: Nuit | null
   private readonly traitDeNuit: THREE.ShaderMaterial | null
   private readonly feuilleDuTrait: THREE.Mesh<THREE.BufferGeometry, THREE.Material>
+  private readonly heros: Heros
+  /** Une scène se joue. */
+  cinema = false
   private tempsVu = 0
   /** Les lumières brèves des effets, à l'instant de l'image. */
   readonly eclats = new Eclats()
@@ -149,6 +156,9 @@ export class Rendu {
       uOmbreDecor: { value: this.ombreDecor.texture },
       uOmbreLoin: { value: this.ombreLoin.texture },
       uOmbrePerso: { value: this.ombrePerso.texture },
+      uDouceur: { value: 0 },
+      uFenetres: { value: 0 },
+      uPortee: { value: 2.2 },
     }
     const air = { uAir: { value: new THREE.Vector3(...enUnites(AIR)) } }
 
@@ -212,6 +222,7 @@ export class Rendu {
       return objet
     }
     this.feuilleDuTrait = feuille(this.sceneTrait, this.trait)
+    this.heros = new Heros({ composee: this.dessin.texture, couleur: this.couleur.texture, encre: this.encre.texture, profondeur: this.encre.depthTexture! }, this.soleil, this.nuit)
     feuille(this.sceneFinale, this.lissage)
   }
 
@@ -220,8 +231,9 @@ export class Rendu {
     this.webgl.setPixelRatio(nettete)
     this.webgl.setSize(largeur, hauteur, false)
     const { x, y } = this.webgl.getDrawingBufferSize(new THREE.Vector2())
-    for (const cible of [this.couleur, this.encre, this.dessin]) cible.setSize(x, y)
+    for (const cible of [this.couleur, this.encre, this.dessin, this.peint]) cible.setSize(x, y)
     this.nuit?.redimensionner(x, y)
+    this.heros.redimensionner(x, y)
     this.pixel.set(1 / x, 1 / y)
   }
 
@@ -319,7 +331,14 @@ export class Rendu {
     this.morceaux.suivre(OEIL.x, OEIL.z)
     lumiere.uNuit!.value = nuit
 
-    this.eclairer(dessin.soleil, dessin.hauteurSoleil, place)
+    const choisie = HEURES[reglages.ambiance.heure]
+    this.eclairer(choisie?.soleil ?? dessin.soleil, choisie?.hauteur ?? dessin.hauteurSoleil, place)
+    // Un grand coup claque dans ses propres dessins : ils passent tels quels.
+    const heros = reglages.ambiance.rendu === 0 && eclair.force < 0.01
+    brise.force = reglages.ambiance.rendu === 0 && EFFETS.vent.oui ? EFFETS.vent.force : 0
+    this.lumiere.uDouceur!.value = reglages.ambiance.rendu === 0 && EFFETS.douces.oui ? EFFETS.douces.douceur : 0
+    this.lumiere.uFenetres!.value = reglages.ambiance.rendu === 0 && EFFETS.fenetres.oui ? EFFETS.fenetres.force : 0
+    this.lumiere.uPortee!.value = EFFETS.fenetres.portee
     this.ombrePerso.couvrir(entoure ? ENTOURE : SEUL)
     this.ombrePerso.rendre(webgl, this.scenePerso, CENTRE_PERSO.copy(place).setY(place.y + 0.85), this.soleil)
 
@@ -332,10 +351,20 @@ export class Rendu {
     webgl.render(this.scene, oeil)
 
     this.feuilleDuTrait.material = this.trait
-    if (nuit > 0) this.tomber(nuit, oeil, place, reglages, temps, duree)
+    if (nuit > 0) this.tomber(nuit, oeil, place, reglages, temps, duree, heros)
 
+    // Le rendu My Hero pose son propre trait sur l'image du jeu, prise sans le sien.
+    if (heros) trait.uTrait!.value = trait.uTraitPerso!.value = 0
     webgl.setRenderTarget(this.dessin)
     webgl.render(this.sceneTrait, this.sansCamera)
+    if (heros) {
+      const pluie = nuit > 0 ? averse(reglages.ambiance) * (1 - this.abri) : 0
+      this.heros.dessiner(webgl, {
+        oeil, place, soleil: this.soleil, nuit, temps, pluie, orage: this.orage, scene: this.cinema,
+        dore: (choisie?.dore ?? 0) * (1 - nuit), penombre: trait.uOmbre!.value, trait: dessin.traitPerso / 1.15, textures: dessin.textures,
+      }, this.scenePerso, this.peint)
+    }
+    this.lissage.uniforms.uImage!.value = (heros ? this.peint : this.dessin).texture
 
     this.tordre(oeil)
     webgl.setRenderTarget(null)
@@ -356,7 +385,7 @@ export class Rendu {
   }
 
   /** La nuit : les lampes éclairent l'image, et la composition y ajoute la pluie et les reflets. */
-  private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number, duree: number): void {
+  private tomber(nuit: number, oeil: THREE.PerspectiveCamera, place: THREE.Vector3, reglages: Reglages, temps: number, duree: number, heros: boolean): void {
     const [lampes, trait] = [this.nuit!, this.traitDeNuit!]
     lampes.repartir(this.webgl, this.sceneDecor, OEIL, duree, this.chargeAutour)
     lampes.suivre(this.phares, OEIL)
@@ -364,7 +393,7 @@ export class Rendu {
     lampes.partages.uOeil!.value.setFromMatrixPosition(oeil.matrixWorld)
     lampes.partages.uVersEcran!.value.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)
     lampes.partages.uTemps!.value = temps
-    lampes.dessiner(this.webgl, this.scenePerso, place, reglages, nuit, this.abri)
+    lampes.dessiner(this.webgl, this.scenePerso, place, reglages, nuit, this.abri, heros)
     trait.uniforms.uReflets!.value = reglages.ambiance.reflets
     this.feuilleDuTrait.material = trait
   }

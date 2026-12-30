@@ -8,6 +8,7 @@ uniform float uTemps;
 uniform float uNuit;
 uniform float uReflets;
 uniform float uPluie;
+uniform float uSec;   // 1 : temps sec, rien n'est mouillé
 
 vec3 mondeDe(vec2 ecran, float profondeur) {
   float z = uPlans.x * uPlans.y / (uPlans.y - profondeur * (uPlans.y - uPlans.x));
@@ -17,7 +18,7 @@ vec3 mondeDe(vec2 ecran, float profondeur) {
 
 vec3 mouiller(vec3 lumiere, vec3 p, float distance) {
   // Sous terre, rien n'est mouillé.
-  if (p.y < -.9) return lumiere;
+  if (p.y < -.9 || uSec > .5) return lumiere;
   float flaque = flaques(p.xz);
   vec3 v = normalize(p - uOeil);
   vec4 reflet = agrandir(uRefletsDuSol, vEcran, distance, 3);

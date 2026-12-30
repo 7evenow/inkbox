@@ -137,6 +137,7 @@ export class Panneau {
 
   private construireLigne(reglage: Reglage): Ligne {
     const { fiche, cle } = reglage
+    if (fiche.choix) return this.construireChoix(reglage, fiche.choix)
     const id = `reglage-${idDe(cle)}`
     const { min, max, pas } = fiche
     const curseur = creer('input', { type: 'range', id, min: String(min), max: String(max), step: String(pas), 'aria-describedby': `${id}-aide` })
@@ -172,6 +173,37 @@ export class Panneau {
     // Après un réglage à la souris, les flèches et Espace doivent revenir au perso.
     curseur.addEventListener('pointerup', () => curseur.blur())
     remettre.addEventListener('click', () => changer(fiche.depart))
+    montrer()
+    return { reglage, racine, montrer }
+  }
+
+  /** Un réglage à noms : un bouton par choix, à la place du curseur. */
+  private construireChoix(reglage: Reglage, noms: readonly string[]): Ligne {
+    const { fiche, cle } = reglage
+    const id = `reglage-${idDe(cle)}`
+    const boutons = noms.map((nom) => creer('button', { type: 'button', role: 'radio' }, nom))
+    const titre = creer('span', { id, class: 'nom' }, fiche.nom)
+    const racine = creer(
+      'div',
+      { class: 'ligne' },
+      titre,
+      creer('div', { class: 'choix', role: 'radiogroup', 'aria-labelledby': id, 'aria-describedby': `${id}-aide` }, ...boutons),
+      creer('p', { id: `${id}-aide` }, fiche.aide),
+    )
+    const montrer = () => {
+      boutons.forEach((bouton, rang) => bouton.setAttribute('aria-checked', String(rang === reglage.valeur)))
+      racine.classList.toggle('change', estChange(reglage))
+    }
+    boutons.forEach((bouton, rang) =>
+      bouton.addEventListener('click', () => {
+        reglage.valeur = rang
+        this.avant = null
+        montrer()
+        this.compter()
+        this.suites.garder()
+        bouton.blur()
+      }),
+    )
     montrer()
     return { reglage, racine, montrer }
   }

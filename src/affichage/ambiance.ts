@@ -1,6 +1,7 @@
 import { borner } from '../commun/maths'
 import type { Reglages } from '../reglages'
 import type { Zone } from '../ville/elements'
+import { HEURES } from './heros/effets'
 
 /** Temps pour que la nuit tombe, ou que le jour revienne, en secondes. */
 const DUREE = 2.6
@@ -27,7 +28,8 @@ export class Ambiance {
   }
 
   avancer({ x, z }: { x: number; z: number }, { ambiance }: Reglages, dt: number): void {
-    const ici = ambiance.partout > 0 || (this.zone !== undefined && dansLaZone(this.zone, x, z))
+    const choisie = HEURES[ambiance.heure]
+    const ici = choisie ? choisie.nuit > 0 : ambiance.partout > 0 || (this.zone !== undefined && dansLaZone(this.zone, x, z))
     this.avance = borner(this.avance + ((ici ? 1 : -1) * dt) / DUREE, 0, 1)
   }
 }

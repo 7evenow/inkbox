@@ -16,6 +16,8 @@ export interface Fiche {
   pas: number
   unite: string
   aide: string
+  /** Des choix nommés, à la place d'un curseur : la valeur est leur rang. */
+  choix?: readonly string[]
 }
 
 /** Des groupes de réglages, dans l'ordre du panneau. */
@@ -31,6 +33,12 @@ export const fiche = (
   unite: string,
   aide: string,
 ): Fiche => ({ nom, depart, min, max, pas, unite, aide })
+
+/** Un réglage à choisir parmi quelques noms, le premier au départ. */
+export const choix = (nom: string, noms: readonly string[], aide: string): Fiche => ({ ...fiche(nom, 0, [0, noms.length - 1, 1], '', aide), choix: noms })
+
+/** La pluie qui tombe : aucune par temps sec. */
+export const averse = ({ meteo, pluie }: { meteo: number; pluie: number }): number => (meteo ? 0 : pluie)
 
 export const FICHES = {
   course: {
@@ -149,6 +157,9 @@ export const FICHES = {
   ambiance: {
     titre: 'Ambiance',
     fiches: {
+      heure: choix('Heure', ['Comme le jeu', 'Matin', 'Midi', 'Fin de journée', 'Soir'], 'Comme le jeu : la nuit dans la ville, le jour ailleurs.'),
+      meteo: choix('Météo', ['Pluie', 'Temps sec'], 'Au sec : ni gouttes, ni flaques, ni reflets, ni bruit de pluie.'),
+      rendu: choix('Rendu', ['My Hero', 'Celui d’avant'], 'Pour comparer le nouveau rendu à l’ancien.'),
       partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe que dans la ville. À 1, elle est partout.'),
       neons: fiche('Force des néons', 1, [0, 2.5, 0.05], '×', 'Leur éclat, et leur halo dans la brume.'),
       brume: fiche('Brume', 1, [0, 3, 0.05], '×', 'Plus haut : la rue se perd plus vite.'),
@@ -244,7 +255,8 @@ function arrondir({ min, max, pas }: Fiche, valeur: number): number {
 const decimales = (pas: number): number => (String(pas).split('.')[1] ?? '').length
 
 /** La valeur telle qu'on la lit : « 8,8 m/s ». */
-export function enTexte({ pas, unite }: Fiche, valeur: number): string {
+export function enTexte({ pas, unite, choix }: Fiche, valeur: number): string {
+  if (choix) return choix[valeur] ?? ''
   const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales(pas), maximumFractionDigits: decimales(pas) })
   if (unite === '') return nombre
   return unite === '×' ? `× ${nombre}` : `${nombre} ${unite}`
