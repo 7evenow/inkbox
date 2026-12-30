@@ -14,15 +14,17 @@ from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 import animations  # noqa: E402
 import construire_perso as commun  # noqa: E402
+import coudre  # noqa: E402
 import modele as M  # noqa: E402
 import squelette as S  # noqa: E402
-from outils import degre  # noqa: E402
+from formes import Etoffe  # noqa: E402
+from outils import degre, fusion  # noqa: E402
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d  # noqa: E402
 
 PEINTES = ("Tete2", "Cou2", "Oreilles2", "Cuisses2", "Mains2", "Sous_manches2", "Maillot2", "Col_maillot2", "Dessin2_maillot")       # la peau commune les remplace
 SERREES = ("Short2", "Ceinture2")              # au plus près du corps : il plie comme lui
 TETE = ("tete", "macaron", "flamme", "arriere", "cote", "frange")
-DEUX_FACES = {"Doublure2": "Veste2", "Dedans_col2": "Col2", "Dedans_cloches2": "Cloches2", "Dedans_pantalon2": "Pantalon2", "Dedans_tiges2": "Tiges2"}      # l'envers d'un tissu, et son endroit
+DEUX_FACES = {"Dedans_col2": "Col2", "Dedans_pantalon2": "Pantalon2", "Dedans_tiges2": "Tiges2"}      # l'envers d'un tissu, et son endroit
 LIBRES = ("ourlet", "macaron", "flamme", "pan", "cloche", "lien", "arriere", "cote", "frange", "toile", "bas")
 
 
@@ -55,17 +57,19 @@ class Habille:
         for q in self.pieces:
             self.ajuster(q, rang)
         self.serrer_la_taille()
+        self.pull(rang)
         par_nom = {q["nom"]: q for q in self.pieces}
         for q in self.pieces:
             if q["nom"] in SERREES:
                 self.plier_comme_lui(q, self.sur_la_peau(q["v"])[3], rang)
-        self.tenir_le_brassard(par_nom, rang)
-        for debut, tenu in (("Dessin2_short", "Short2"), ("Dessin2_ceinture", "Ceinture2"), ("Rivets2", "Ceinture2"), ("Dessin2_brassards", "Brassards2")):
+        self.brassards(par_nom, rang)
+        for debut, tenu in (("Dessin2_short", "Short2"), ("Dessin2_ceinture", "Ceinture2"), ("Rivets2", "Ceinture2")):
             for q in self.pieces:                                             # une couture, un motif plie avec l'étoffe qui le porte
                 if q["nom"].startswith(debut):
                     q["W"] = self.poids_de(par_nom[tenu], q["v"])
         for envers, endroit in DEUX_FACES.items():
             self.retourner(par_nom[envers], par_nom[endroit])
+        self.envers_du_pull(par_nom)
         self.peindre()
 
     def d_avant(self):
@@ -226,26 +230,101 @@ class Habille:
             v[:, 0] *= lu
             v[:, 1] = centre + (v[:, 1] - centre) * lu
 
-    def tenir_le_brassard(self, pieces, rang):
-        """Un brassard serre la manche : il suit le bras d'un seul tenant, et la manche qu'il entoure le suit aussi."""
-        def du_bras(v):
-            a = M.COUDE - M.EPAULE_
-            p = np.abs(v * (1, 0, 0)) + v * (0, 1, 1)
-            t = (p - M.EPAULE_) @ a / (a @ a)
-            haut = 1 - degre(t, .15, .6)
-            W = np.zeros((len(v), len(self.noms)))
-            for c, s in (("G", 1), ("D", -1)):
-                ici = v[:, 0] * s > 0
-                W[ici, rang["deltoide." + c]], W[ici, rang["bras." + c]] = haut[ici], 1 - haut[ici]
-            return t, W
-        q = pieces["Brassards2"]
-        q["W"] = du_bras(q["v"])[1]
-        bras = [rang[f"{n}.{c}"] for n in ("bras", "deltoide", "avantbras", "cloche") for c in "GD"]
-        for nom in ("Veste2", "Cloches2", "Dedans_cloches2"):
-            q = pieces[nom]
-            t, W = du_bras(q["v"])
-            k = (degre(q["W"][:, bras].sum(1), .35, .65) * degre(t, .1, .3) * (1 - degre(t, .6, .85)))[:, None]
-            q["W"] = q["W"] * (1 - k) + W * k
+    def bras_de(self, p):
+        """Où est un point le long d'un bras : 0 à l'épaule, 1 au coude, 2 au poignet ; et à quelle distance de lui."""
+        q = np.abs(p * (1, 0, 0)) + p * (0, 1, 1)
+        haut, bas = M.COUDE - M.EPAULE_, M.POIGNET - M.COUDE
+        t, u = (q - M.EPAULE_) @ haut / (haut @ haut), (q - M.COUDE) @ bas / (bas @ bas)
+        a, b = (np.linalg.norm(q - o - np.clip(k, 0 if o is M.COUDE else None, 1)[:, None] * w, axis=1) for o, k, w in ((M.EPAULE_, t, haut), (M.COUDE, u, bas)))
+        return np.where((u > 0) & (b < a + 4), 1 + u, np.minimum(t, 1)), np.minimum(a, b)
+
+    @staticmethod
+    def autour_du_bras(p):
+        """De quel côté du bras : 0 devant, un quart de tour vers le dehors, trois quarts sous l'aisselle. Le même angle que coudre.enfiler."""
+        u = M.unit(M.COUDE - M.EPAULE_)
+        y = M.unit(np.array([0, 1., 0]) - u[1] * u)
+        q = np.abs(p * (1, 0, 0)) + p * (0, 1, 1) - M.EPAULE_
+        return np.arctan2(q @ np.cross(u, y), q @ y)
+
+    def pull(self, rang):
+        """D'un seul tenant : du pied du col à l'ourlet, et jusqu'au bout des deux manches."""
+        v, f, P = self.peau
+        par_nom = {q["nom"]: q for q in self.pieces}
+        c = v[f].mean(1)
+        poids = P[f].mean(1)
+        bras = poids[:, [i for i, n in enumerate(self.noms) if n.split(".")[0] in ("bras", "deltoide", "boule", "avantbras", "coude", "main") or n.startswith((*S.DOIGTS, "pouce"))]].sum(1)
+        k, _ = self.bras_de(c)
+        du_bras = (np.abs(c[:, 0]) > 78) & (bras > .5)
+        pris = np.where(du_bras, k < 1.44, (c[:, 2] > 598) & (c[:, 2] < 733) & (np.abs(c[:, 0]) < 130))
+        anciens = [par_nom[n] for n in ("Veste2", "Cloches2")]
+        # le brassard cache la couture de l'ancienne manche : il en donne la forme, un peu en dedans
+        b = par_nom["Brassards2"]
+        dedans = b["v"] - coudre.normales(b["v"], b["f"]) * 2.5
+        cible = coudre.surface(*[(q["v"], q["f"]) for q in anciens], (dedans, b["f"]))
+        ourlet = coudre.ligne_de_bord(anciens[0]["v"], anciens[0]["f"], lambda p: p[2] < 625 and abs(p[0]) < 115)
+        manches = coudre.ligne_de_bord(anciens[1]["v"], anciens[1]["f"], lambda p: p[2] < 600)
+        q = coudre.tailler(v, f, P, pris, cible, ourlets=(ourlet, manches))
+        p, W = q["v"], q["W"]
+        k, _ = self.bras_de(p)
+        au_bras = np.array([any(n.startswith(x) for x in ("bras", "deltoide", "boule", "avantbras", "coude")) for n in self.noms])
+        part = W[:, au_bras].sum(1)
+        # l'ourlet pend du buste, et ballotte
+        tronc = [rang[n] for n in ("torse", "dos", "bassin")]
+        t = W[:, tronc].sum(1)
+        libre, devant = t * degre(p[:, 2], 690, 596) * .9, degre(p[:, 1], -40, 40)
+        W[:, tronc] = 0
+        W[:, rang["torse"]], W[:, rang["ourlet.devant"]], W[:, rang["ourlet.dos"]] = t - libre, libre * devant, libre * (1 - devant)
+        # le bout des manches suit à moitié l'avant-bras, et ballotte
+        for cote, s in (("G", 1), ("D", -1)):
+            m = (p[:, 0] * s > 0) & (part > .5)
+            x, pousse = degre(k, .62, 1.3) * m, degre(p[:, 1], -60, 0)
+            W *= (1 - x)[:, None]
+            W[:, rang["cloche." + cote]] += x * (.45 - .3 * pousse)
+            W[:, rang["avantbras." + cote]] += x * (.35 + .4 * pousse)
+            W[:, rang["bras." + cote]] += x * (.2 - .1 * pousse)
+        veste = anciens[0]
+        ancienne = coudre.surface(*[(a["v"], a["f"]) for a in anciens])
+        for d in self.pieces:
+            if d["nom"].startswith(("Dessin2_veste", "Dessin2_bandes")):
+                coudre.reposer(d, ancienne, p, q["f"])
+                d["W"] = self.poids_de(q, d["v"])
+        self.pieces = [a for a in self.pieces if a["nom"] not in ("Cloches2",)]
+        self.manche_du_pull = du_bras[pris]
+        veste.update(nom="Veste2", v=p, f=q["f"], W=W, angle=70)
+
+    def envers_du_pull(self, pieces):
+        """Une seule surface : orange à l'envers du buste, sombre dans les manches. Sans deuxième couche, rien ne perce dans un pli."""
+        q = pieces["Veste2"]
+        q["envers"] = ["CharbonOmbre" if m else "Orange" for m in self.manche_du_pull]
+        self.pieces = [p for p in self.pieces if p["nom"] not in ("Doublure2", "Dedans_cloches2")]
+        for nom in ("Veste2", "Brassards2"):                                  # Blender regarde ce repère dans un miroir : l'endroit s'y tourne dans l'autre sens
+            pieces[nom]["f"] = [tuple(t[::-1]) for t in pieces[nom]["f"]]
+
+    def brassards(self, pieces, rang):
+        """Une bande enfilée sur la manche finie, sous l'aisselle : même largeur tout autour, toujours par-dessus, et elle plie avec le tissu qu'elle serre."""
+        from veste import coeur
+        pull, q, d = pieces["Veste2"], pieces["Brassards2"], pieces["Dessin2_brassards"]
+        axe = M.COUDE - M.EPAULE_
+        long = np.linalg.norm(axe)
+        # la manche qu'il serre suit le bras d'un seul tenant
+        depart = lambda a: .43 - .08 * np.sin(a)
+        k, a = self.bras_de(pull["v"])[0], self.autour_du_bras(pull["v"])
+        manche = np.zeros(len(k), bool)
+        manche[np.unique(np.array(pull["f"])[self.manche_du_pull])] = True
+        tenu = (manche * degre(k - depart(a), -.24, -.04) * (1 - degre(k - depart(a), .34, .55)))[:, None]
+        T = np.zeros_like(pull["W"])
+        for c, s in (("G", 1), ("D", -1)):
+            T[pull["v"][:, 0] * s > 0, rang["bras." + c]] = 1
+        pull["W"] = pull["W"] * (1 - tenu) + T * tenu
+        # dessous, il commence plus bas : c'est là que la manche quitte le buste
+        v, f, dessus = coudre.enfiler((pull["v"], pull["f"]), (M.EPAULE_, M.COUDE), lambda a: long * depart(a), long * .36)
+        q["v"], q["f"] = coudre.en_miroir(v, f)
+        q["W"], q["angle"] = self.poids_de(pull, q["v"]), 60
+        e = Etoffe(dessus)
+        n = 11                                                                # une ligne menthe, et ses coeurs tout autour
+        motifs = fusion(e.ruban([(i / 64, .3) for i in range(65)], 4.8, .9), *[e.motif(coeur(6.2), (i + .5) / n, .66, .9, 2.4) for i in range(n)])
+        d["v"], d["f"] = coudre.en_miroir(*motifs[:2])
+        d["W"] = self.poids_de(q, d["v"])
 
     @staticmethod
     def retourner(envers, endroit):

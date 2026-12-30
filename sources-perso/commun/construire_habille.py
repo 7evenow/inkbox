@@ -25,7 +25,7 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None):
     if angle:
         me.set_sharp_from_angle(angle=math.radians(angle))
     for m in matieres:
-        me.materials.append(bpy.data.materials[m])
+        me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
     if de is not None:
         me.polygons.foreach_set("material_index", de)
     ob = bpy.data.objects.new(nom, me)
@@ -57,7 +57,8 @@ def construire(sortie):
     qui, ou = np.unique(f[garde], return_inverse=True)
     obs = [objet("Peau", v[qui], ou.reshape(-1, 4), P[qui], H.noms, tons, de=[tons.index(t) for t in ton[garde]])]
     for q in H.pieces:
-        ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, [q["matiere"]], None if q["dessin"] else q["angle"])
+        envers = sorted(set(q.get("envers", ())))                             # « endroit__envers » : un seul tissu, deux couleurs
+        ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, [f"{q['matiere']}__{e}" for e in envers] or [q["matiere"]], None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None)
         ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
         obs.append(ob)
     arm = commun.squelette()
