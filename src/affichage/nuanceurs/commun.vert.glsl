@@ -1,0 +1,20 @@
+// Le corps commun et ses habits : un tissu a deux faces, il peut être peint, et un tissu posé sur un autre passe devant lui.
+in vec3 tissu;  // peint ou non ; la matière de son envers, en comptant de 1 ; de combien il passe devant, en mètres
+
+out vec2 vUv;
+flat out vec2 vTissu;
+
+void main() {
+  vec3 la = suivre();
+  poser(la);
+  vUv = uv;
+  vTissu = tissu.xy;
+  vec3 vers = normalize(vVersOeil);
+#ifdef MOTIF
+  float avance = .006;
+#else
+  float avance = tissu.z * smoothstep(0., .25, dot(normalize(vNormale), vers));
+#endif
+  vec4 devant = projectionMatrix * viewMatrix * vec4(la + vers * avance, 1.);
+  gl_Position.z = devant.z / devant.w * gl_Position.w;
+}

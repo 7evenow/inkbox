@@ -1,6 +1,8 @@
 """Construit le deuxième perso sur le corps commun : la peau peinte, ses habits ajustés (habiller.py), le squelette et les mêmes gestes d'essai que le corps nu.
 
 Usage : python construire_habille.py DOSSIER_DE_SORTIE     (une trentaine de secondes)
+Pour le jeu : python construire_habille.py DOSSIER 2048 revers jeu, puis npm run alleger-perso -- DOSSIER/deuxieme-commun.glb src/persos/deuxieme/deuxieme.glb
+(sans les gestes d'essai : le jeu transpose ceux qui existent déjà, voir src/affichage/transposition.ts ; et les pans n'y sont que de la toile, sans leurs os).
 """
 import json
 import math
@@ -19,6 +21,7 @@ import construire_perso as commun  # noqa: E402
 import habiller  # noqa: E402
 import texturer  # noqa: E402
 from construire_commun import animer_tout  # noqa: E402
+from poses import POSES  # noqa: E402
 
 M, S = habiller.M, habiller.S
 TEINTES = ICI.parent.parent / "src" / "persos" / "deuxieme" / "teintes.ts"
@@ -74,14 +77,24 @@ def au_sol(devant):
     return [devant[0], *(float(commun.monde(M.en_pixels(np.array([[0., 0., h]])))[0][2]) for h in devant[1:])]
 
 
-def construire(sortie, taille=2048, manchettes="revers"):
+def construire(sortie, taille=2048, manchettes="revers", pour="essai"):
     H = habiller.Habille(manchettes)
+    jeu = pour == "jeu"
+    if jeu:                                                                   # la toile est posée par le jeu, en mètres depuis le bassin
+        pans = next(q for q in H.pieces if q["nom"] == "Pans2")
+        pans["W"] = np.zeros_like(pans["W"])
+        pans["W"][:, H.noms.index("bassin")] = 1
+        del pans["extras"]["pan"]
     corps = H.corps()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = animations.IPS
     commun.COULEURS = H.couleurs
     commun.matieres()
     commun.OS = {n: (p, tuple(M.en_pixels(a)), tuple(M.en_pixels(b))) for n, (p, a, b) in H.os.items()}
+    if jeu:
+        commun.OS = {n: o for n, o in commun.OS.items() if not n.startswith("pan")}
+        for c in "GD":                                                        # un os qui ne porte rien : à quel point la main est fermée, comme le disent les gestes de tous
+            commun.OS["doigts." + c] = (f"main.{c}", commun.OS[f"majeur1.{c}"][1], commun.OS[f"majeur1.{c}"][2])
     v, f, P = H.peau
     ton, garde = H.tons
     tons = list(dict.fromkeys(ton[garde]))
@@ -120,7 +133,13 @@ def construire(sortie, taille=2048, manchettes="revers"):
         total += len(ob.data.loop_triangles)
     print("TRIANGLES", total, "OS", len(commun.OS), "PIECES", len(obs))
     libres = tuple(n for n in habiller.LIBRES if n not in ("toile", "bas"))
-    animer_tout(arm, corps, (*S.AIDES, *libres))
+    if jeu:
+        reste = tuple(n for n in commun.OS if not n.startswith((*S.DOIGTS, "pouce")))
+        for nom in ("plate", "naturelle", "poing"):
+            corps.mains = {"G": nom, "D": nom}
+            commun.animer(arm, corps, {f"Main {nom}": (lambda u: animations.complet(POSES["Debout"][0]), 2 / animations.IPS, False, 0)}, reste)
+    else:
+        animer_tout(arm, corps, (*S.AIDES, *libres))
     sortie.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(sortie / "deuxieme-commun.glb"), export_format="GLB", export_yup=True, export_texcoords=True, export_extras=True, export_skins=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_optimize_animation_size=True)

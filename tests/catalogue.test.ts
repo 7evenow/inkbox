@@ -14,7 +14,7 @@ describe('le catalogue des animations', () => {
   const fichiers = [
     ['persos/premier/premier.glb', 'lui'],
     ['persos/premier/encaisses.glb', 'lui'],
-    ['persos/deuxieme/deuxieme.glb', 'elle'],
+    ['persos/deuxieme/gestes.glb', 'elle'],
     ['persos/deuxieme/boss.glb', 'elle'],
     ['persos/deuxieme/encaisses.glb', 'elle'],
     ['affichage/mouvements.glb', null],

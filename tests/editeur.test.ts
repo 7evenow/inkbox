@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { BALADE } from '../src/cinematique/balade'
 import type { Film, Retouche } from '../src/cinematique/film/format'
 import type { Cinematique } from '../src/cinematique/cinematique'
+import { Perso } from '../src/affichage/perso'
 import type { Contexte } from '../outils/editeur/contexte'
 import { PISTES } from '../outils/editeur/pistes'
 import { filmDe, SCENES } from '../outils/editeur/scenes'
@@ -160,7 +161,7 @@ describe('l’éditeur', () => {
       const corps = editeur.contexte.corps(qui)
       return corps.pleins.drawRange.count
     }
-    const nu = new (editeur.contexte.corps('elle').constructor as new (m: unknown) => { pleins: THREE.BufferGeometry })(editeur.contexte.corps('lui').moule)
+    const nu = new Perso(editeur.contexte.corps('lui').moule)
     expect(dessines('lui')).toBeGreaterThan(nu.pleins.drawRange.count)
   }, 60_000)
 

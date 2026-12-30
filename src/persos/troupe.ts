@@ -1,4 +1,4 @@
-import { lireLesMouvements, Moule, mouvementsDeBase } from '../affichage/moule'
+import { Moule, mouvementsDeBase } from '../affichage/moule'
 import { type Groupes, type Tiroir, valeursDeDepart } from '../reglages'
 import type { FicheDePerso } from './contrat'
 import { PERSOS, QUI, type Qui } from './tous'
@@ -29,9 +29,8 @@ export class Troupe {
 
   private async preparer(qui: Qui): Promise<Pret> {
     const fiche: FicheDePerso = PERSOS[qui]
-    const { gestes = [] } = fiche.apparence
-    const [moule, enPlus] = await Promise.all([Moule.lire(fiche.apparence, await mouvementsDeBase()), Promise.all(gestes.map((geste) => lireLesMouvements(geste, fiche.apparence.corrections)))])
-    return { qui, fiche, moule: enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule), reglages: this.tiroirs[qui] }
+    const moule = await Moule.entier(fiche.apparence, await mouvementsDeBase())
+    return { qui, fiche, moule, reglages: this.tiroirs[qui] }
   }
 }
 

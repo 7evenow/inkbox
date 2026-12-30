@@ -1,21 +1,14 @@
 import * as THREE from 'three'
-import { type Brin, Brins } from '../../src/affichage/brins'
+import { Brins } from '../../src/affichage/brins'
 import type { Perso } from '../../src/affichage/perso'
 import { Toiles } from './toile'
 import { Coudes } from '../../src/persos/deuxieme/affichage/coudes'
+import { lesBrins, Manches } from '../../src/persos/deuxieme/affichage/souplesse'
 
 /**
- * Les étoffes souples du deuxième perso sur le corps commun. Pour la page d'essai ; quand il passera dans le jeu, ce fichier remplacera `src/persos/deuxieme/affichage/souplesse.ts`.
+ * Les étoffes souples du deuxième perso sur le corps commun. Pour la page d'essai : celles du jeu sont dans `src/persos/deuxieme/affichage/souplesse.ts`, et ici s'ajoutent les pans d'avant, pour comparer.
  * Un pull lourd : son bas revient vite sous lui. Un pan de chaque côté, qui ne tient qu'à la ceinture. Des manches dont le poids passe toujours dessous.
  */
-const VESTE: readonly Brin[] = (['devant', 'dos'] as const).map((ou) => ({
-  os: [[`ourlet${ou}`, 0.3]], dernier: 0.195, ressort: 170, mollit: 1, calme: 11, air: 1.2, pese: 8, flotte: 0, dehors: [0, 0, ou === 'devant' ? 1 : -1], glisse: 0.12,
-}))
-const PAIRES: readonly Brin[] = [
-  { os: [['macaron', 0.14], ['flamme', 0.42]], dernier: 0.094, ressort: 620, mollit: 0.45, calme: 13, air: 1.2, pese: 5, flotte: 6 },
-  { os: [['cloche', 0.45]], dernier: 0.14, ressort: 150, mollit: 1, calme: 10, air: 1.6, pese: 9, flotte: 0 },
-  { os: [['lien', 0.8]], dernier: 0.065, ressort: 150, mollit: 1, calme: 4.5, air: 1.5, pese: 9, flotte: 0, dehors: [0, 0, 1] },
-]
 export class Souplesse {
   private readonly coudes: Coudes
   private readonly brins: Brins
@@ -27,18 +20,10 @@ export class Souplesse {
 
   constructor(perso: Perso) {
     this.coudes = new Coudes(perso)
-    this.manches = new Manches(perso)
+    this.manches = new Manches(perso, pixelDe(perso))
     this.pans = new Pans(perso)
     this.toiles = new Toiles(perso, pixelDe(perso))
-    const paires = (['G', 'D'] as const).flatMap((cote) =>
-      PAIRES.map((brin): Brin => {
-        const os = brin.os.map(([nom, plie]) => [nom + cote, plie] as const)
-        if (!brin.dehors) return { ...brin, os }
-        const [x, y, z] = brin.dehors
-        return { ...brin, os, dehors: [cote === 'G' ? x : -x, y, z] }
-      }),
-    )
-    this.brins = new Brins(perso, [...VESTE, ...paires])
+    this.brins = new Brins(perso, lesBrins())
   }
 
   avancer(dt: number): void {
@@ -58,74 +43,6 @@ export class Souplesse {
     this.pans.oublier()
     this.toiles.oublier()
     this.brins.oublier()
-  }
-}
-
-/** De combien une manche descend sous un bras à l'horizontale, en mètres : assez pour que le tissu se pose sur le bras. Ce qui la ramène, et ce qui la calme. */
-const [DESCEND, RAPPEL, CALME] = [0.064, 160, 15]
-/** Le flanc, en pixels du dessin : sa demi-largeur, sa demi-profondeur, sa profondeur au milieu, et entre quelles hauteurs. */
-const FLANC = { x: 78, y: 52, milieu: -14, bas: 560, haut: 700 }
-/** La demi-largeur d'une manche au coude, et la place que le bras y laisse. */
-const [AMPLE, JEU] = [53, 38]
-
-interface Manche { os: THREE.Object3D; bras: THREE.Object3D; bout: number; repos: THREE.Vector3; ou: THREE.Vector3; elan: THREE.Vector3 }
-
-/** Le poids des manches. Elles ne changent jamais de taille : elles se déplacent autour du bras. Levé, l'ampleur passe dessous ; baissé, elle se répartit autour et s'écarte du flanc au lieu d'y entrer. */
-class Manches {
-  private readonly toutes: Manche[]
-  private readonly torse: THREE.Object3D
-  private readonly versRepos: THREE.Matrix4
-  private readonly pixel: number
-  private pose = false
-
-  constructor(perso: Perso) {
-    perso.modele.updateMatrixWorld(true)
-    const versModele = perso.modele.matrixWorld.clone().invert()
-    this.torse = perso.os('torse')
-    this.versRepos = versModele.clone().multiply(this.torse.matrixWorld)
-    this.pixel = pixelDe(perso)
-    this.toutes = ['G', 'D'].flatMap((c) => [['manche', 'bras', 1], ['manchebout', 'avantbras', 0.25]].map(([nom, bras, bout]): Manche => {
-      const os = perso.os(`${nom}${c}`)
-      return { os, bras: perso.os(`${bras}${c}`), bout: Number(bout) * 122 * this.pixel, repos: os.position.clone(), ou: new THREE.Vector3(), elan: new THREE.Vector3() }
-    }))
-  }
-
-  oublier(): void {
-    this.pose = false
-    for (const { os, repos } of this.toutes) os.position.copy(repos)
-  }
-
-  /** De combien ce point du bras doit s'écarter pour que sa manche ne soit pas dans le flanc. */
-  private flanc(p: THREE.Vector3): THREE.Vector3 {
-    versLa.copy(this.torse.matrixWorld).invert().premultiply(this.versRepos)
-    ici.copy(p).applyMatrix4(versLa).divideScalar(this.pixel)
-    const dedans = THREE.MathUtils.smoothstep(ici.y, FLANC.bas - 40, FLANC.bas) * (1 - THREE.MathUtils.smoothstep(ici.y, FLANC.haut - 30, FLANC.haut))
-    const x = ici.x, z = ici.z - FLANC.milieu, e = Math.hypot(x / (FLANC.x + AMPLE), z / (FLANC.y + AMPLE))
-    pousse.set(0, 0, 0)
-    if (e >= 1 || e < 1e-3 || !dedans) return pousse
-    pousse.set(x, 0, z).multiplyScalar(1 / e - 1).clampLength(0, JEU)
-    const de = pousse.length() * this.pixel * dedans
-    return pousse.transformDirection(versLa.invert()).multiplyScalar(de)
-  }
-
-  avancer(dt: number): void {
-    const temps = Math.min(dt, 0.05), pas = Math.max(1, Math.ceil(temps * 240)), h = temps / pas
-    for (const { os, bras, bout, repos, ou, elan } of this.toutes) {
-      bras.matrixWorld.decompose(place, tour, taille)
-      axe.set(0, 1, 0).applyQuaternion(tour)
-      but.set(0, -1, 0).addScaledVector(axe, axe.y).multiplyScalar(DESCEND)
-      but.add(this.flanc(milieu.copy(place).addScaledVector(axe, bout).add(but)))
-      but.addScaledVector(axe, -but.dot(axe)).clampLength(0, DESCEND)
-      if (!this.pose) { ou.copy(but); elan.set(0, 0, 0) }
-      for (let i = 0; i < pas; i++) {
-        elan.addScaledVector(but, RAPPEL * h).addScaledVector(ou, -RAPPEL * h).multiplyScalar(1 - CALME * h)
-        ou.addScaledVector(elan, h)
-      }
-      ou.clampLength(0, DESCEND * 1.1)
-      os.position.copy(ou).applyQuaternion(tour.invert()).divide(taille).add(repos)
-      os.updateMatrixWorld(true)
-    }
-    this.pose = true
   }
 }
 

@@ -130,7 +130,7 @@ export class Loge {
       if (objet instanceof THREE.SkinnedMesh) objet.skeleton.dispose()
       // Le décor et la lumière sont à tout le monde. Le reste est à lui, avec les images qu'il a peintes pour ses effets.
       if (!(material instanceof THREE.ShaderMaterial) || material === decor.aplats || material === decor.encre) continue
-      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture) uniforme.value.dispose()
+      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture && !uniforme.value.userData.aTous) uniforme.value.dispose()
       rendre(material)
     }
     this.objets.length = 0

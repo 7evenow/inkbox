@@ -2,8 +2,8 @@ import type { Teinte } from '../../affichage/moule'
 
 /** Ses couleurs, une par matière de son modèle. */
 export const TEINTES: Record<string, Teinte> = {
-  PeauBrune: { clair: [191, 124, 99], ombre: [160, 94, 74], debut: -0.12 },
-  PeauBruneCou: { clair: [164, 97, 76], ombre: [148, 84, 66], debut: -0.12 },
+  PeauBrune: { clair: [191, 124, 99], ombre: [160, 94, 74], debut: -0.12, masse: 'peau' },
+  PeauBruneCou: { clair: [164, 97, 76], ombre: [148, 84, 66], debut: -0.12, masse: 'peau' },
   Sable: { clair: [229, 189, 153], ombre: [190, 143, 107], debut: -0.2, trait: 'cheveux' },
   TraitSable: { clair: [92, 62, 42], ombre: [92, 62, 42] },
   TraitBrun: { clair: [74, 36, 28], ombre: [74, 36, 28] },

@@ -149,7 +149,7 @@ export class RueDArret {
   }
 
   static async ouvrir(toile: HTMLCanvasElement): Promise<RueDArret> {
-    const moule = await Moule.lire(PERSOS.deuxieme.apparence, await mouvementsDeBase())
+    const moule = await Moule.entier(PERSOS.deuxieme.apparence, await mouvementsDeBase())
     const premier = enregistrer('face')
     return new RueDArret(toile, moule, new Rendu(toile, sol(premier.origine), 'haute'), premier)
   }
