@@ -24,9 +24,8 @@ void main() {
     teinte = mix(vec3(1., .93, .88), vive, smoothstep(.5 - froid, .85 - froid, b));
   }
   if (vAllure.w > 6.5) {
-    // Trois aplats d'un gris chaud, au bord éclairé par le feu ; à sa naissance, une langue de feu court encore dedans.
+    // Trois aplats d'un gris chaud, sans contour ; à sa naissance, une langue de feu court encore dedans.
     teinte = couches[1] > 1.5 ? vec3(.76, .63, .56) : couches[1] > .5 ? vec3(.6, .46, .44) : vec3(.47, .34, .36);
-    if (b > .9) teinte = vec3(.8, .44, .28);
     float x = vLa.x / .6, ecart = abs(vLa.y - .03 * sin(vLa.x * 19. + vAge.y * 40.));
     float large = .085 * (1. - x) * (1. - part / .38) * (.55 + .45 * abs(sin(vLa.x * 37. + vAge.y * 9.)));
     if (x > 0. && x < 1. && part < .38 && ecart < large) teinte = ecart < .35 * large ? JAUNE : ecart < .72 * large ? ORANGE : ROUGE;
