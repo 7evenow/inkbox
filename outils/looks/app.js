@@ -52,6 +52,7 @@ const U = {
   uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
+  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })
@@ -125,6 +126,7 @@ $('coupe').addEventListener('pointermove', (e) => {
   montrer()
 })
 addEventListener('keydown', (e) => {
+  if (window.ailleurs) return
   if (e.ctrlKey || e.metaKey || e.altKey) return
   // Le code de la touche, pas sa lettre : les chiffres marchent aussi en AZERTY sans Maj.
   const n = /^(Digit|Numpad)(\d)$/.exec(e.code)
@@ -329,7 +331,7 @@ async function charger() {
   $('etat').remove()
   let avant = performance.now()
   rendu.setAnimationLoop((t) => {
-    if (window.essai.fige) return
+    if (window.essai.fige || window.ailleurs) return
     const dt = Math.min(0.05, Math.max(0, (t - avant) / 1000))
     avant = t
     bouger(dt)

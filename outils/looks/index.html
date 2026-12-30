@@ -23,7 +23,7 @@ body{margin:0;background:var(--fond);color:var(--texte);font:500 15px/1.4 var(--
 #coupe::after{content:"‹ ›";position:absolute;left:0;top:50%;width:44px;height:44px;margin-top:-22px;border-radius:22px;background:#fff;color:#14121a;font:700 18px/42px var(--corps);border:1px solid #14121a}
 .cote{position:absolute;top:12px;font-weight:700;background:#14121acc;color:#fff;padding:5px 11px;border-radius:8px;pointer-events:none;display:none}
 #gauche{left:14px}#droite{right:14px}
-aside{padding:18px 16px 28px;overflow-y:auto;height:100%;border-left:1px solid var(--trait);background:var(--fond)}
+aside{padding:68px 16px 28px;overflow-y:auto;height:100%;border-left:1px solid var(--trait);background:var(--fond)}
 h1{font:400 25px/1.1 var(--titre);margin:0 0 6px;text-wrap:balance}
 aside p{margin:0 0 12px;color:var(--doux)}
 h2{font-size:14px;font-weight:700;margin:18px 0 8px;color:var(--doux)}
@@ -38,10 +38,17 @@ button[aria-pressed=true] kbd{color:#14121a}
 label{display:block;font-weight:700;margin-top:14px}
 input[type=range]{display:block;width:100%;height:36px;margin:0;accent-color:var(--accent);cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid #7be0b0;outline-offset:2px}
+#pages{position:fixed;z-index:5;top:10px;right:12px;width:306px;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--fond);border:1px solid var(--trait);border-radius:12px;padding:4px}
+#pages button{min-height:38px;border-color:transparent;background:none}
+#pages button[aria-pressed=true]{background:var(--texte);color:#14121a}
+#scene{position:fixed;z-index:4;inset:0;width:100%;height:100%;border:0;background:var(--fond)}
+#scene[hidden]{display:none}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:55% 45%}aside{border-left:0;border-top:1px solid var(--trait)}#nom{font-size:17px}#nom small{display:none}}
 </style>
 </head>
 <body>
+<nav id="pages" aria-label="Ce qu'on regarde"><button type="button" id="voir-perso" aria-pressed="true">Le perso seul</button><button type="button" id="voir-toit" aria-pressed="false">La scène du toit</button></nav>
+<iframe id="scene" title="La scène du toit, en boucle" hidden></iframe>
 <main id="vue">
 <div id="etat">Le perso arrive…</div>
 <button id="coupe" type="button" aria-label="Déplacer la séparation"></button>
@@ -60,6 +67,28 @@ button:focus-visible,input:focus-visible{outline:3px solid #7be0b0;outline-offse
 <h2>Gestes</h2><div class="choix" id="gestes"></div>
 </aside>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.185.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.185.0/examples/jsm/"}}</script>
+<script>
+// La scène du toit est une page à elle (toit/index.html), chargée la première fois qu'on la demande.
+// Celle qu'on ne regarde pas s'arrête de dessiner.
+(() => {
+  const cadre = document.getElementById('scene')
+  const boutons = { perso: document.getElementById('voir-perso'), toit: document.getElementById('voir-toit') }
+  const dire = () => cadre.contentWindow?.postMessage(window.ailleurs ? 'montre' : 'cache', '*')
+  function aller(quoi) {
+    window.ailleurs = quoi === 'toit'
+    for (const [nom, b] of Object.entries(boutons)) b.setAttribute('aria-pressed', String(nom === quoi))
+    if (window.ailleurs && !cadre.getAttribute('src')) cadre.src = 'toit/index.html'
+    cadre.hidden = !window.ailleurs
+    dire()
+    if (window.ailleurs) cadre.focus()
+    try { history.replaceState(null, '', window.ailleurs ? '#toit' : '#perso') } catch {}
+  }
+  cadre.addEventListener('load', dire)
+  boutons.perso.onclick = () => aller('perso')
+  boutons.toit.onclick = () => aller('toit')
+  if (location.hash === '#toit') aller('toit')
+})()
+</script>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

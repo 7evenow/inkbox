@@ -9,6 +9,8 @@ uniform mat4 uVP, uInvVP;
 uniform vec3 uOeil, uSoleil, uDroite, uAvant;
 uniform vec2 uRes, uPlans;
 uniform float uTemps, uTrait, uEch, uMaille;
+uniform vec3 uCentre;   // les pieds de celui qu'on regarde
+uniform float uScene;   // 1 : l'image vient de la scène du jeu, pas du toit d'essai
 
 #define PEAU 1
 #define CHEVEUX 2
@@ -322,7 +324,7 @@ vec4 look(vec2 uv) {
     teinte += t * (1. - t) * 4. * vec3(.16, .03, -.02) * vu;
     if (x.fam == DESSIN) teinte = x.clair;
     if (x.perso && x.fam != DESSIN) {
-      teinte *= mix(.84, 1.09, smoothstep(0., 1.7, x.p.y));
+      teinte *= mix(.84, 1.09, smoothstep(0., 1.7, x.p.y - uCentre.y));
       float contre = smoothstep(.56, .7, rasant(x)) * smoothstep(-.1, .35, dot(x.n, uDroite) + x.n.y * .6);
       teinte += contre * vec3(1., .82, .66) * (x.fam == CHEVEUX ? .28 : .5);
       eclat = contre * (x.fam == CHEVEUX ? .12 : .45);
@@ -379,6 +381,7 @@ vec4 look(vec2 uv) {
 const NEON = /* glsl */ `
 /** Ce qui éclaire tout seul : les fenêtres, l'enseigne, les bords des blocs. */
 vec3 lampe(Px x) {
+  if (uScene > .5) return x.fam == ENSEIGNE || x.fam == ALLUMEE ? x.clair * 1.2 : vec3(0.);
   if (x.fam == ENSEIGNE) return vec3(1., .25, .62);
   if (x.fam == ACCENT) return vec3(1., .42, .14) * .9;
   if (x.fam == ALLUMEE || x.fam == FENETRE) {
@@ -445,7 +448,7 @@ vec4 look(vec2 uv) {
       float fil = 1. - smoothstep(0., max(fwidth(x.p.x), .012) * 1.5, min(dalle.x, dalle.y));
       teinte += vec3(.3, .12, .55) * fil * .45 * (1. - smoothstep(5., 18., x.dist));
       // La flaque de lumière autour de lui.
-      teinte += (rose * smoothstep(2.4, 0., length(x.p.xz - vec2(-.9, .2))) + cyan * smoothstep(2.4, 0., length(x.p.xz - vec2(.9, -.2)))) * .1;
+      teinte += (rose * smoothstep(2.4, 0., length(x.p.xz - uCentre.xz - vec2(-.9, .2))) + cyan * smoothstep(2.4, 0., length(x.p.xz - uCentre.xz - vec2(.9, -.2)))) * .1;
     }
     if (!x.perso && x.fam != ENSEIGNE) teinte = mix(teinte, vec3(.2, .08, .28), smoothstep(12., 70., x.dist) * .7);
   }
@@ -497,7 +500,7 @@ vec4 look(vec2 uv) {
     if (!x.perso) teinte = mix(teinte, vec3(.78, .78, .84), smoothstep(14., 90., x.dist) * .7);
   }
   // L'alpha : de combien le point est flou, comme sur une photo de près.
-  float foyer = length(uOeil - vec3(0., 1., 0.));
+  float foyer = length(uOeil - uCentre - vec3(0., 1., 0.));
   float flou = x.fam == 0 ? 1. : x.perso ? 0. : clamp(abs(x.dist - foyer) / (foyer * 1.6) - .25, 0., 1.);
   return vec4(teinte, flou);
 }`

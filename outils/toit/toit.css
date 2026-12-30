@@ -1,0 +1,28 @@
+/* La scène à gauche, les looks à droite, le temps en bas. Les couleurs sont celles de outils/looks. */
+.toit { --fond: #14121a; --carte: #1f1c28; --bord: #3a3548; --texte-clair: #f3f0fa; --doux: #aaa3bd; --orange: #fe6e08; }
+.toit #jeu, .toit #toile, .toit #cinema { inset: 0 330px 76px 0; width: auto; height: auto; }
+.toit #toile { width: calc(100vw - 330px); height: calc(100vh - 76px); cursor: default; }
+.toit body { background: var(--fond); }
+/* Rien du jeu lui-même : ni menu, ni vie, ni boutons. Seule la scène et ses sous-titres. */
+.toit #jeu > :not(#toile), .toit body > :not(#jeu, #cinema, #choix, #temps, #coupe, #attente, script), .toit #cinema .passer { display: none !important; }
+
+#choix, #temps, #attente { position: fixed; z-index: 60; background: var(--fond); color: var(--texte-clair); font: 500 14px/1.4 Figtree, system-ui, sans-serif; }
+#attente { inset: 0; display: grid; place-content: center; z-index: 70; font-size: 18px; }
+#choix { top: 0; right: 0; bottom: 0; width: 330px; box-sizing: border-box; padding: 68px 16px 16px; border-left: 1px solid var(--bord); overflow-y: auto; }
+#choix h1 { margin: 0; font: 400 22px/1.2 "Dela Gothic One", Figtree, sans-serif; }
+#choix p { margin: 4px 0 14px; color: var(--doux); }
+#choix #looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#choix button, #temps button { cursor: pointer; font: 700 13px/1 Figtree, system-ui, sans-serif; color: var(--texte-clair); background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 11px 10px; }
+#choix button[aria-pressed='true'], #temps button[aria-pressed='true'] { border-color: var(--orange); background: var(--orange); color: var(--fond); }
+#choix button[aria-pressed='true'] kbd { color: var(--fond); }
+#choix kbd { display: inline-block; margin-right: 6px; color: var(--doux); font: inherit; }
+#choix #comparer { width: 100%; margin-bottom: 14px; }
+#heures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+#choix label { display: grid; gap: 4px; color: var(--doux); }
+#choix input, #temps input { accent-color: var(--orange); }
+#temps { left: 0; right: 330px; bottom: 0; height: 76px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-top: 1px solid var(--bord); }
+#temps #barre { flex: 1; min-width: 0; height: 30px; cursor: pointer; }
+#temps #lecture { width: 46px; }
+#temps output { width: 4.5em; font-variant-numeric: tabular-nums; }
+#coupe { display: none; position: fixed; z-index: 50; top: 0; bottom: 76px; width: 4px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 1px #14121a; cursor: ew-resize; touch-action: none; }
+#coupe::before { content: ''; position: absolute; inset: 0 -20px; }
