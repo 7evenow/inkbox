@@ -22,10 +22,12 @@ import squelette as S  # noqa: E402
 from formes import Etoffe  # noqa: E402
 from outils import degre, double, fusion  # noqa: E402
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d  # noqa: E402
+from scipy.spatial import cKDTree  # noqa: E402
 
 PEINTES = ("Tete2", "Cou2", "Oreilles2", "Cuisses2", "Mains2", "Sous_manches2", "Maillot2", "Col_maillot2", "Dessin2_maillot")       # la peau commune les remplace
 SERREES = ("Ceinture2",)                       # au plus près du corps : elle plie comme lui
 TETE = ("tete", "macaron", "flamme", "arriere", "cote", "frange")
+AMPLES = ("Pantalon2", "Dessin2_pantalon", "Languettes2", "Pans2", "Dessin2_pans")       # ces habits-là tombent d'eux-mêmes : la silhouette ne les pousse que si elle les touche
 ENVERS = {"Col2": "OrangeOmbre", "Short2": "CharbonOmbre", "Pantalon2": "CharbonOmbre", "Tiges2": "CharbonOmbre"}      # un tissu est une seule surface : la couleur de son autre côté
 DOUBLURES = ("Doublure2", "Dedans_col2", "Dedans_cloches2", "Dedans_pantalon2", "Dedans_tiges2")       # ces deuxièmes couches n'existent donc plus
 # Ses pans : deux fils de trois os chacun, l'un vers l'avant, l'autre vers l'arrière. Ils partent de la ceinture, et rien d'autre ne les tient. « manche » : le poids de la manche, qui descend sous le bras.
@@ -45,7 +47,7 @@ def aligner(a, b):
 
 
 class Habille:
-    def __init__(self, manchettes="bloc"):
+    def __init__(self, manchettes="revers"):
         self.pieces, anciens = self.d_avant()
         v, f, self.noms_peau, W = S.peau()
         nouveaux = S.os_du_corps()
@@ -72,8 +74,9 @@ class Habille:
         self.serrer_la_taille()
         self.pull(rang)
         self.short()
-        self.border_le_pantalon()
         self.arrondir()
+        self.tomber_droit()
+        self.border_le_pantalon()
         self.pans(rang)
         par_nom = {q["nom"]: q for q in self.pieces}
         for q in self.pieces:
@@ -91,6 +94,7 @@ class Habille:
         self.traits_du_maillot()
         self.peindre()
         self.cacher_le_bras()
+        self.cacher_la_jambe()
 
     def border_le_pantalon(self):
         """Le haut du pantalon passe sur le short : là, il plie comme lui et reste par-dessus, sinon son bord rentre dans la cuisse qui se lève."""
@@ -116,8 +120,32 @@ class Habille:
         self.peau = forme.former(v, r), f, P
         self.arbre = BVHTree.FromPolygons([Vector(p) for p in self.peau[0]], [tuple(map(int, q)) for q in f])
         self.normales = self.lisses(self.peau[0], f)
+        short = next(q for q in self.pieces if q["nom"] == "Short2")
+        dessous = [coudre.surface((v, f)), coudre.surface((short["v"], short["f"]))]
         for q in self.pieces:
-            q["v"] = forme.former(q["v"], r)
+            if q["nom"].startswith(AMPLES):
+                libre = np.array([min(a.find_nearest(Vector(p))[3] for a in dessous) for p in q["v"]])
+                q["v"] = forme.laisser_tomber(q["v"], r, libre)
+            else:
+                q["v"] = forme.former(q["v"], r)
+
+    def tomber_droit(self):
+        """Les côtés du pantalon descendent en ligne presque droite de la ceinture au genou, comme sur le dessin : ce qui bombait vers dehors rentre dans la place libre, et les pans avec."""
+        toile = next(q["v"] for q in self.pieces if q["nom"] == "Pantalon2")
+        haut, bas = 476, 322
+        hs = np.arange(bas - 12, haut + 13, 6.)
+        x = np.abs(toile[:, 0])
+        large = np.array([x[np.abs(toile[:, 2] - h) < 7].max() for h in hs])
+        for _ in range(4):
+            large[1:-1] = (large[:-2] + 2 * large[1:-1] + large[2:]) / 4
+        droit = np.interp(hs, [bas, haut], np.interp([bas, haut], hs, large)) + 3 * np.sin(np.pi * np.clip((haut - hs) / (haut - bas), 0, 1))      # à peine galbé
+        trop = np.maximum(0, large - droit)
+        for q in self.pieces:
+            if q["nom"].startswith(AMPLES):
+                v, x = q["v"], np.abs(q["v"][:, 0])
+                h = v[:, 2]
+                part = np.clip((x - 55) / (np.interp(h, hs, large) - 55), 0, 1)      # le bord de l'ouverture, plus près de la jambe, bouge à peine
+                v[:, 0] -= np.sign(v[:, 0]) * np.interp(h, hs, trop, 0, 0) * part
 
     def d_avant(self):
         """Ses pièces telles que son dossier les fait, avec leurs poids sur l'ancien squelette."""
@@ -329,6 +357,8 @@ class Habille:
         moyenne, _ = coudre.voisins(len(W), neuf["f"])
         for _ in range(4):
             W = W * .5 + moyenne @ W * .5
+        x, h = np.abs(neuf["v"][:, 0]), neuf["v"][:, 2]                       # entre les deux jambes du short, une fente fine qui se ferme en pointe, pas une encoche carrée
+        neuf["v"][:, 0] *= 1 - .8 * degre(h, 403, 420) * degre(h, 436, 428) * degre(x, 13, 7)
         q.update(v=neuf["v"], f=neuf["f"], W=W, angle=70)
 
     @staticmethod
@@ -475,12 +505,14 @@ class Habille:
         """Deux étoffes à part, cousues sous la ceinture et nulle part ailleurs : décollées du pantalon, elles pendent, ballottent, et glissent sur la cuisse."""
         q, toile = (next(p for p in self.pieces if p["nom"] == nom) for nom in ("Pans2", "Pantalon2"))
         n, m = self.grille_du_pan
-        G = q["v"][:n * m].reshape(n, m, 3)
+        G = q["v"][:n * m].reshape(n, m, 3).copy()
+        avant = G.reshape(-1, 3).copy()
         arbre = coudre.surface((toile["v"], toile["f"]))
         hanche, genou = np.array(self.os["cuisse.G"][1]), np.array(self.os["cuisse.G"][2])
         long = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(G, axis=1), axis=2), 1)], 1)       # où l'on est le long de chaque fil du tissu
-        for i, j in np.ndindex(n, m):                                         # à quelques pixels du pantalon, de plus en plus en descendant
-            p = G[i, j]
+        t = long / long[:, -1:]                                               # chaque fil tombe droit de la ceinture à sa pointe, à peine galbé : ce qui bombait vers dehors rentre
+        G[..., 0] = np.minimum(G[..., 0], G[:, :1, 0] + (G[:, -1:, 0] - G[:, :1, 0]) * t + 5 * np.sin(np.pi * t))
+        def sortir(p, garde):                                                 # à quelques pixels du pantalon, de plus en plus en descendant
             axe = hanche + (genou - hanche) * (p[2] - hanche[2]) / (genou[2] - hanche[2])
             vers = (p - axe) * (1, 1, 0)
             loin = np.linalg.norm(vers)
@@ -489,9 +521,13 @@ class Habille:
             while (la := arbre.ray_cast(Vector(axe + vers * dehors), Vector(vers), reste))[0] is not None:
                 dehors += la[3] + .1
                 reste = 160 - dehors
-            G[i, j] = axe + vers * max(loin, dehors + 1.5 + 6 * degre(long[i, j], 8, 60))
-        for _ in range(3):
-            G[:, 1:-1] = (G[:, :-2] + 2 * G[:, 1:-1] + G[:, 2:]) / 4
+            return axe + vers * max(loin, dehors + garde)
+        depart = avant.reshape(n, m, 3)
+        for tour in range(4):                                                 # c'est le déplacement qu'on lisse, dans les deux sens : le tissu reste d'une pièce, sans pli ni pointe
+            G = np.array([[sortir(G[i, j], 2 + 6 * degre(long[i, j], 8, 60)) for j in range(m)] for i in range(n)])
+            if tour < 3:
+                G = depart + gaussian_filter1d(gaussian_filter1d(G - depart, 2.2, axis=0, mode="nearest"), 1.3, axis=1, mode="nearest")
+        long = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(G, axis=1), axis=2), 1)], 1)
         s = np.r_[np.linspace(0, .49, 14), np.linspace(.51, 1, 14)]
         W = np.zeros((n * m, len(self.noms)))
         fils = [int(np.abs(s - x).argmin()) for x in POINTES]
@@ -512,7 +548,11 @@ class Habille:
         q["W"] = np.concatenate([W, D])
         q["extras"] = {"pan": json.dumps(self.glisse_du_pan(G, long, bouts, la, toile)), "devant": [.022, 472, 452]}      # `devant` : vu de l'endroit, il passe devant un pli du pantalon : de combien de mètres, et entre quelles hauteurs ça commence
         for d in self.pieces:
-            if d["nom"].startswith("Dessin2_pans"):
+            if d["nom"].startswith("Dessin2_pans"):                           # ses bandes et son bord bougent avec le tissu
+                miroir = np.where(d["v"][:, :1] < 0, -1, 1) * (1, 0, 0) + (0, 1, 1)
+                loin, k = cKDTree(avant).query(d["v"] * miroir, 4)
+                part = 1 / (loin + .1) ** 2
+                d["v"] = d["v"] + ((G.reshape(-1, 3) - avant)[k] * (part / part.sum(1, keepdims=True))[..., None]).sum(1) * miroir
                 d["W"] = self.poids_de(q, d["v"])
 
     def glisse_du_pan(self, G, long, bouts, la, toile):
@@ -540,7 +580,7 @@ class Habille:
         for e, (bout, p) in enumerate(zip(bouts, la)):
             h, r, angle = cotes(p)
             hh, rr, ang = cotes(G[np.abs(long - bout) < (14 if e == 0 else 30)])
-            loin = [[round(float(max(0, np.percentile(rayon[np.clip((hh - h + v - haut) / pas, 0, H - 1).round().astype(int), ((ang + np.radians(t)) / 2 / np.pi * T).round().astype(int) % T] - (rr - r), 96) + 3)), 1) for v in hauts] for t in tours]
+            loin = [[round(float(max(0, np.percentile(rayon[np.clip((hh - h + v - haut) / pas, 0, H - 1).round().astype(int), ((ang + np.radians(t)) / 2 / np.pi * T).round().astype(int) % T] - (rr - r), 98) + 7)), 1) for v in hauts] for t in tours]
             noeuds.append({"p": p.round(2).tolist(), "h": round(float(h), 1), "angle": round(float(np.degrees(angle)), 1), "loin": loin})
         return {"a": a.round(2).tolist(), "b": b.round(2).tolist(), "tours": tours, "hauts": hauts, "noeuds": noeuds}
 
@@ -554,7 +594,12 @@ class Habille:
             q = next(p for p in self.pieces if p["nom"] == nom)
             q["v"], q["f"] = np.concatenate([v, v * (-1, 1, 1)]), [*map(tuple, f), *(tuple(i + len(v) for i in t[::-1]) for t in f)]
             q["W"] = np.zeros((len(q["v"]), len(self.noms)))
-            q["W"][:len(v), rang["avantbras.G"]] = q["W"][len(v):, rang["avantbras.D"]] = 1
+            main = .35 * degre((v - M.POIGNET) @ manchettes.AXE, -14, 6)          # le bord du bas suit un peu la main
+            for c, ici in (("G", slice(None, len(v))), ("D", slice(len(v), None))):
+                q["W"][ici, rang["avantbras." + c]], q["W"][ici, rang["main." + c]] = 1 - main, main
+        if modele == "revers":                                                # une seule surface, comme le pull : sombre à l'intérieur (endroit retourné, voir une_seule_surface)
+            q = next(p for p in self.pieces if p["nom"] == "Manchettes2")
+            q["f"], q["envers"] = [tuple(t[::-1]) for t in q["f"]], ["OrangeOmbre"] * len(q["f"])
 
     def traits_du_maillot(self):
         """Un petit trait orange de chaque côté du ventre, juste au-dessus de la ceinture, posé sur le maillot."""
@@ -640,6 +685,21 @@ class Habille:
         axe = np.where(k[:, None] < 1, M.EPAULE_ + k[:, None] * (M.COUDE - M.EPAULE_), M.COUDE + (k[:, None] - 1) * (M.POIGNET - M.COUDE))
         part = .24 * degre(k, .3, .5) * (1 - degre(k, 1.15, 1.4)) * (np.abs(v[:, 0]) > 95)
         self.peau = (q + (axe - q) * part[:, None]) * cote, f, P
+
+    def cacher_la_jambe(self):
+        """Pareil sous le pantalon : du bas du genou à la chaussure, la jambe est plus fine que son tissu ne le laisse voir, et un genou plié ne le perce plus."""
+        v, f, P = self.peau
+        x, h = np.abs(v[:, 0]), v[:, 2]
+        jambe = x < 125
+        hs = np.arange(90, 300, 10.)
+        axe = np.array([(lambda t: [(x[t].min() + x[t].max()) / 2, (v[t, 1].min() + v[t, 1].max()) / 2])(jambe & (np.abs(h - k) < 9)) for k in hs])
+        for _ in range(2):
+            axe[1:-1] = (axe[:-2] + 2 * axe[1:-1] + axe[2:]) / 4
+        part = .3 * degre(h, 284, 256) * degre(h, 118, 136) * jambe
+        q = v.copy()
+        q[:, 0] += (np.interp(h, hs, axe[:, 0]) * np.sign(v[:, 0]) - v[:, 0]) * part
+        q[:, 1] += (np.interp(h, hs, axe[:, 1]) - v[:, 1]) * part
+        self.peau = q, f, P
 
     def peindre(self):
         """La peau, découpée en couleurs, sans ce que les habits cachent toujours."""
@@ -747,7 +807,7 @@ def mains_dehors(Base):
                     i0, j0 = np.floor(i).astype(int), np.floor(j).astype(int)
                     lu = sum(self.large[c][np.clip(i0 + di, 0, HAUTEURS - 1), (j0 + dj) % TOURS] * np.abs(1 - di - (i - i0)) * np.abs(1 - dj - (j - j0)) for di in (0, 1) for dj in (0, 1))
                     bord = np.clip((t + .4) / .1, 0, 1) * np.clip((1.2 - t) / .1, 0, 1) * np.clip(np.cos(ang) * 2 + .6, 0, 1)      # du côté dehors seulement
-                    entre = float(((lu + [16, 16, 13, 9] - r) * bord).max())
+                    entre = float(((lu + [18, 19, 18, 16] - r) * bord).max())
                     if entre < .5 or ouvert >= AU_PLUS:
                         break
                     angle = min(np.degrees(entre / np.linalg.norm(T[m] - T["bras." + c])), AU_PLUS - ouvert)

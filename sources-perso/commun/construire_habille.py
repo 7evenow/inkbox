@@ -69,7 +69,7 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None, uv=None):
     return ob
 
 
-def construire(sortie, taille=2048, manchettes="bloc"):
+def construire(sortie, taille=2048, manchettes="revers"):
     H = habiller.Habille(manchettes)
     corps = H.corps()
     bpy.ops.wm.read_factory_settings(use_empty=True)

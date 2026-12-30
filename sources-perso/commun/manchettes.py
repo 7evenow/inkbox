@@ -37,10 +37,15 @@ def _coque(cles, n, carre, epais=1.6):
 
 
 def revers():
-    """Celle du dessin, en tissu : serrée au poignet, elle s'ouvre vers l'avant-bras, quatre pointes au bord."""
-    d, tissu = _coque([(5, 27, 27, 5), (-3, 23, 23.5, 2), (-13, 21.5, 22, 0), (-28, 24, 24.5, -1), (-44, 30, 30, -5), (-55, 35, 34.5, -11)], 20, 2.9)
+    """Celle du dessin, choisie par Théo : une seule épaisseur de tissu, serrée au poignet, ouverte vers l'avant-bras, quatre pointes à chaque bord. Le zigzag en haut, deux traits à chaque coin du bas."""
+    d = _rangs([(7, 29, 29, 7), (-2, 24, 24.5, 3), (-13, 21.5, 22, 0), (-28, 24, 24.5, -1), (-44, 30, 30, -5), (-55, 35, 34.5, -11)], 26, 2.9)
+    v, f = tube(d)
+    dehors = v - np.repeat([r.mean(0) for r in d], SEG, 0)
+    if sum(np.dot(dehors[q[0]], np.cross(v[q[1]] - v[q[0]], v[q[2]] - v[q[0]])) for q in f) < 0:
+        f = [tuple(q[::-1]) for q in f]
     e = Etoffe(d)
-    return tissu, fusion(zigzag(e, .8, .1, 12, 3.6, 1.1), e.ruban([(k / 40, .1) for k in range(41)], 2.6, 1.1, pas=5))
+    coins = [e.ruban([(k / 4 + .125 - .5 / SEG + c * x, y) for x, y in ((.085, .01), (.012, bas))], 2.6, 1.1, pas=3) for k in range(4) for c in (-1, 1) for bas in (.2, .1)]
+    return (v, f), fusion(zigzag(e, .8, .1, 12, 3.6, 1.1), *coins)
 
 
 def bracelet():
