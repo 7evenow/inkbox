@@ -14,7 +14,8 @@ void main() {
   float part = (uTemps - vie.x) / vie.y;
   // Plus large que lui : ses lambeaux partent au-delà.
   vLa = coin * 1.3;
-  vEtat = vec4(part, sens.w, vie.w, 0.);
+  // Son hasard change à chaque dessin : il crépite comme les étoiles.
+  vEtat = vec4(part, fract(sens.w + floor(max(uTemps - vie.x, 0.) * 15.) * .618), vie.w, 0.);
   if (part < 0. || part >= 1.) {
     gl_Position = vec4(2., 2., 2., 1.);
     return;

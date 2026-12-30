@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Perso } from '../../../affichage/perso'
 import type { EffetsDeScene, Instant, OutilsDeScene, Signe } from '../../../affichage/scene-effets'
-import { hasard } from '../../../commun/maths'
+import { hasard, lisser } from '../../../commun/maths'
 import type { Evenement } from '../simulation/evenements'
 import { BruitsDuDeuxieme } from '../son/bruits'
 import { Chocs } from './chocs'
@@ -20,7 +20,7 @@ const RUBAN: Ruban = { large: 0.11, reste: 0.3 }
 /**
  * Ses explosions dans une cinématique, commandées par le scénario.
  * Les signaux : `explosion` (genre : voir `GERBES` ; `ou`, sinon sa main droite ; `vers` : où part le souffle), `marque` (le sol ou un mur, soufflé),
- * `choc` (un de ses coups porte), `trainee` (genre : oui, non), `crepite` (ses paumes, à la force donnée ; 0 les calme), `bruit`.
+ * `annonce` (un trait file de sa main droite vers `ou`, avant que ça éclate là), `choc` (un de ses coups porte), `trainee` (genre : oui, non), `crepite` (ses paumes, à la force donnée ; 0 les calme), `bruit`.
  */
 export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
   private readonly gerbes: Gerbes
@@ -32,6 +32,7 @@ export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
   private file = false
   private crepite = 0
   private attente = 0
+  private noir = 0
   private temps = 0
 
   constructor(
@@ -51,6 +52,7 @@ export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
     if (nom === 'trainee') this.file = genre === 'oui'
     else if (nom === 'crepite') this.crepite = force
     else if (nom === 'explosion') this.exploser(genre, ou ?? this.main('D'), vers, force)
+    else if (nom === 'annonce' && ou) this.gerbes.annoncer(this.main('D'), ou)
     else if (nom === 'marque' && ou) this.gerbes.frapper(ou, VERS.copy(vers).normalize(), force, 9)
     else if (nom === 'choc' && ou) {
       const camera = { secouer: (s: number) => this.outils.secouer(s) }
@@ -61,6 +63,9 @@ export class EffetsDeSceneDuDeuxieme implements EffetsDeScene {
 
   avancer({ sol, dt }: Instant): void {
     this.temps += dt
+    // Quand elle charge à fond, la ville s'éteint autour d'elle.
+    this.noir = lisser(this.noir, this.crepite > 0.5 ? 0.65 * this.crepite : 0, 7, dt)
+    if (this.noir > 0.004) this.outils.loge.assombrir(this.noir)
     this.gerbes.avancer(dt)
     this.chocs.avancer(dt)
     for (const { main, trainee } of this.trainees) trainee.avancer(this.main(main), this.file ? 1 : 0, dt, RUBAN)

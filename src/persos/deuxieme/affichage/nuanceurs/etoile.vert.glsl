@@ -13,9 +13,14 @@ out vec2 vLa;             // où l'on est, compté en branches
 flat out vec4 vAllure;
 flat out vec2 vAge;       // de 0 à 1, et son hasard
 flat out float vEpais;    // d'un anneau, de combien il s'épaissit
+flat out float vDessin;   // le hasard du dessin en cours : il change à chaque dessin
 
 /** Sa lueur déborde d'elle de tant. */
 const float LUEUR = 1.6;
+/** Dessins par seconde : une forme ne fond pas en douceur, elle est redessinée, comme dans un film d'animation. */
+const float CADENCE = 15.;
+
+float sorte(float k) { return fract(sin((vDessin * 91.7 + k * 7.13) * 12.9898) * 43758.5453); }
 
 void main() {
   float age = uTemps - vie.x;
@@ -24,6 +29,7 @@ void main() {
   vAllure = allure;
   vAge = vec2(part, vie.w);
   vEpais = 0.;
+  vDessin = fract(vie.w + floor(max(age, 0.) * CADENCE) * .618);
   if (part < 0. || part >= 1.) {
     gl_Position = vec4(2., 2., 2., 1.);
     return;
@@ -100,14 +106,22 @@ void main() {
     return;
   }
   la += jet * (1. - reste * reste * reste);
-  // Elle jaillit d'un coup, un peu trop grande, puis se referme. Les petites scintillent.
+  // Elle jaillit d'un coup, un peu trop grande, puis se referme. Et elle crépite : à chaque dessin une autre,
+  // à côté, d'une autre taille et d'un autre angle. Les petites manquent parfois, ou passent en losange.
+  bool petite = taille < .35;
+  if (petite && part > .12 && sorte(1.) < .28) {
+    gl_Position = vec4(2., 2., 2., 1.);
+    return;
+  }
   float ouverte = min(1., .35 + part * 6.) + .18 * sin(min(1., part * 4.) * 3.14159);
-  ouverte *= 1. - .45 * part * part;
-  if (taille < .35) ouverte *= .62 + .38 * sin(age * 55. + vie.w * 40.);
+  ouverte *= (1. - .45 * part * part) * (petite ? .65 + .7 * sorte(2.) : .84 + .32 * sorte(2.));
+  if (petite && sorte(3.) < .14) vAllure.z = 1.;
   vec3 droite = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 haut = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vLa = coin * vec2(max(allure.y, .3), 1.) * LUEUR;
-  float c = cos(allure.x), s = sin(allure.x);
+  la += (droite * (sorte(4.) - .5) + haut * (sorte(5.) - .5)) * taille * (petite ? 1.5 : .14);
+  vLa = coin * vec2(max(allure.y, .3), 1.) * LUEUR * 1.25;
+  float penche = allure.x + (sorte(6.) - .5) * (petite ? 1.3 : .45);
+  float c = cos(penche), s = sin(penche);
   vec2 q = mat2(c, s, -s, c) * vLa * taille * ouverte * pres;
   la += droite * q.x + haut * q.y;
   gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);

@@ -72,6 +72,11 @@ export class Loge {
     this.plateau.eclats.allumer(eclat)
   }
 
+  /** Un gros pouvoir plonge la ville dans la pénombre, de 0 à 1, le temps de cette image. */
+  assombrir(force: number): void {
+    this.plateau.eclats.assombrir(force)
+  }
+
   /** Un de ses effets tord l'air autour de lui, le temps de cette image. */
   onder(onde: Onde): void {
     this.plateau.eclats.ondes.push(onde)
