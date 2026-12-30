@@ -1,6 +1,6 @@
 # Idées de rendu pour plus tard
 
-Liste dictée par Théo le 30 décembre 2026. **Rien n'est à coder tant qu'il n'a pas dit d'y aller.** Ce fichier dit ce que le jeu a déjà, ce que chaque idée apporterait et ce à quoi faire attention.
+Liste dictée par Théo le 30 décembre 2026. **Rien n'est à coder dans le jeu tant qu'il n'a pas dit d'y aller.** Le soir même, la liste a commencé à s'essayer sur la page des looks (branche `9wdxe6`). Ce qu'il faut préparer à chaque ajout est dans `AJOUTS.md`. Ce fichier dit ce que le jeu a déjà, ce que chaque idée apporterait et ce à quoi faire attention.
 
 État des lieux lu dans le code de `main` (30610b0) et des branches pas encore fusionnées : `9wdxe6` (page des looks, textures, effets), `gx22t1` (corps commun, toile). Rien n'a été mesuré sur la carte graphique de Théo : les coûts sont des estimations. Le mobile ne compte pas.
 
