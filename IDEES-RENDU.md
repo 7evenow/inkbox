@@ -1,6 +1,6 @@
 # Idées de rendu pour plus tard
 
-Liste dictée par Théo le 30 décembre 2026. **Rien n'est à coder dans le jeu tant qu'il n'a pas dit d'y aller.** Le soir même, la liste a commencé à s'essayer sur la page des looks (branche `9wdxe6`). Ce qu'il faut préparer à chaque ajout est dans `AJOUTS.md`. Ce fichier dit ce que le jeu a déjà, ce que chaque idée apporterait et ce à quoi faire attention.
+Liste dictée par Théo le 30 décembre 2026. Le soir même, la liste a commencé à s'essayer sur la page des looks (branche `9wdxe6`), puis il a demandé d'intégrer au jeu les effets essayés sur cette page. Ce qu'il faut préparer à chaque ajout est dans `AJOUTS.md`. Ce fichier dit ce que le jeu a déjà, ce que chaque idée apporterait et ce à quoi faire attention.
 
 État des lieux lu dans le code de `main` (30610b0) et des branches pas encore fusionnées : `9wdxe6` (page des looks, textures, effets), `gx22t1` (corps commun, toile). Rien n'a été mesuré sur la carte graphique de Théo : les coûts sont des estimations. Le mobile ne compte pas.
 
@@ -16,6 +16,15 @@ Liste dictée par Théo le 30 décembre 2026. **Rien n'est à coder dans le jeu 
 8. Brouillard volumétrique
 9. Profondeur de champ
 10. Amortissement de la caméra
+
+## Plus tard : des réglages de rendu pour le joueur
+
+Demandé par Théo le 30 décembre 2026, **à faire plus tard** :
+
+- dans les paramètres du jeu, le joueur peut désactiver ou régler les effets, un réglage par effet ;
+- des presets tout faits : **maximum, moyen, faible**.
+
+Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pas un frein pour intégrer les effets maintenant. En intégrant un effet, garder de quoi le couper séparément.
 
 ## Comment l'image se fait aujourd'hui (à connaître avant tout)
 

@@ -85,7 +85,8 @@ Bruit procédural : Force 40 %, Taille des motifs 100 %
 Illumination globale : Force 100 %
 ```
 
-- Ces valeurs sont celles de la page des looks. **Rien de tout ça n'est dans le jeu**, et les copier dans le jeu demande son accord.
+- Ces valeurs sont celles de la page des looks. Il a demandé le 30 décembre au soir de les intégrer au jeu : au moment où ceci est écrit, elles n'y sont pas encore.
+- Plus tard, le joueur pourra couper ou régler chaque effet, avec des presets maximum, moyen et faible (voir `IDEES-RENDU.md`).
 - À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
 - Les **particules** ne valent que pour cette scène.
 - Le **vent** n'est pas dans sa liste : il reste éteint tant que les cheveux ne sont pas corrigés (couettes et arrière souples, dessus presque fixe).
