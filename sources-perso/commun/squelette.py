@@ -199,16 +199,16 @@ def tourner_autour(axe, a):
 
 
 # Une main se dit doigt par doigt : (plié à la jointure, au milieu, au bout, écarté vers le pouce). Le pouce, lui, dit où vont ses trois os : (vers le bout de la main, vers le côté du pouce, vers le dos de la main).
-_REPLIE = ((.72, .62, -.31), (.30, -.10, -.95), (.20, -.85, -.48))
+_REPLIE = ((0.18, 0.33, -0.93), (0.62, -0.43, -0.65), (0.68, -0.73, 0.06))
 MAINS = {
     "naturelle": dict(index=(12, 18, 10, 0), majeur=(16, 22, 12, 0), petit=(22, 26, 14, 0), pouce=((.74, .54, -.40), (.86, .30, -.40), (.90, .12, -.42))),
     "ouverte": dict(index=(-8, 0, 0, 13), majeur=(-10, 0, 0, 0), petit=(-8, 0, 0, -15), pouce=((.55, .82, -.15), (.60, .80, 0), (.66, .75, .05))),
     "plate": dict(index=(-2, -3, -3, -3), majeur=(-2, -3, -3, 0), petit=(-2, -3, -3, 4), pouce=((.80, .52, -.30), (.95, .28, -.14), (.99, .10, -.08))),
     "poing": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), petit=(86, 98, 60, 2), pouce=_REPLIE),
-    "pointe": dict(index=(-2, 4, 2, 0), majeur=(82, 98, 62, 0), petit=(86, 98, 60, 2), pouce=((.72, .56, -.42), (.36, -.38, -.85), (.20, -.86, -.46))),
+    "pointe": dict(index=(-2, 4, 2, 0), majeur=(82, 98, 62, 0), petit=(86, 98, 60, 2), pouce=((0.53, 0.37, -0.76), (0.5, -0.45, -0.74), (0.26, -0.95, -0.2))),
     "griffe": dict(index=(-14, 62, 44, 11), majeur=(-16, 62, 44, 0), petit=(-12, 62, 44, -13), pouce=((.60, .66, -.46), (.78, .30, -.55), (.82, -.12, -.56))),
     "prise": dict(index=(48, 52, 30, 1), majeur=(52, 54, 30, 0), petit=(56, 54, 30, -1), pouce=((.64, .46, -.62), (.55, .05, -.83), (.55, -.42, -.72))),
-    "victoire": dict(index=(-4, 2, 0, 13), majeur=(-4, 2, 0, -9), petit=(84, 98, 60, 0), pouce=((.70, .46, -.54), (.30, -.50, -.81), (.16, -.92, -.36))),
+    "victoire": dict(index=(-4, 2, 0, 13), majeur=(-4, 2, 0, -9), petit=(84, 98, 60, 0), pouce=((0.91, -0.03, -0.41), (0.35, -0.37, -0.86), (-0.53, -0.75, -0.39))),
     "pouce leve": dict(index=(82, 98, 62, -2), majeur=(84, 98, 62, 0), petit=(86, 98, 60, 2), pouce=((.42, .90, -.10), (.10, 1, .02), (-.08, 1, .08))),
 }
 
@@ -236,30 +236,58 @@ def main_posee(nom, c):
     return L
 
 
+def main_du_poing(f):
+    """La main qui répond au réglage « poing » des animations déjà faites : 0, tendue ; 0,35, naturelle ; 1, fermée."""
+    a, b, t = ("plate", "naturelle", f / .35) if f < .35 else ("naturelle", "poing", (f - .35) / .65)
+    t = float(np.clip(t, 0, 1))
+    A, B = MAINS[a], MAINS[b]
+    r = {d: tuple(np.array(A[d]) * (1 - t) + np.array(B[d]) * t) for d in DOIGTS}
+    return r | {"pouce": tuple(M.unit(np.array(p) * (1 - t) + np.array(q) * t) for p, q in zip(A["pouce"], B["pouce"]))}
+
+
 def moitie(R):
     import articulations
     return articulations.rot(articulations.vecteur(R) / 2)
 
 
+def corps_anime(v=None, noms=(), W=None):
+    """Le squelette de calcul des animations : celui de tous, avec ses vrais doigts et ses os d'aide. `v`, `W` : la peau, pour trouver le point le plus bas."""
+    import animations
+
+    class Corps(animations.Corps):
+        mains = {}                                    # « G » ou « D » -> le nom d'une main ; sinon, celle que dit la pose
+
+        def un_bras(self, P, c, s):
+            L = super().un_bras(P, c, s)
+            return L | main_posee(self.mains.get(c) or main_du_poing(float(np.clip(P["poing" + c][0], 0, 1))), c)
+
+        def monde(self, L, base):
+            L.update({f"{aide}.{c}": moitie(L[f"{de}.{c}"]) for aide, de in AIDES.items() for c in "GD" if f"{de}.{c}" in L})
+            return super().monde(L, base)
+
+    monde = lambda p: np.array([p[0], -p[1], p[2]], float)
+    en_corps = lambda p: monde((np.asarray(p, float) - (M.CX, M.CD, M.SOL)) * (1, 1, -1))
+    os_ = {n: (parent, monde(a), monde(b)) for n, (parent, a, b) in os_du_corps().items()}
+    os_ |= {n: (parent, en_corps(a), en_corps(b)) for n, (parent, a, b) in commun.OS.items() if n.startswith("toile")}       # le calcul des jambes les demande
+    if v is None:
+        return Corps(os_, np.zeros((1, 3)), {"bassin": np.zeros(1)})
+    return Corps(os_, (v * (1, -1, 1))[::7], {n: W[::7, i] for i, n in enumerate(noms)})
+
+
 class Mannequin:
     def __init__(self):
-        import animations
         self.v, self.f, self.noms, self.W = peau()
-        monde = lambda p: np.array([p[0], -p[1], p[2]], float)
-        self.os = {n: (parent, monde(a), monde(b)) for n, (parent, a, b) in os_du_corps().items()}
-        en_corps = lambda p: monde((np.asarray(p, float) - (M.CX, M.CD, M.SOL)) * (1, 1, -1))
-        toiles = {n: (parent, en_corps(a), en_corps(b)) for n, (parent, a, b) in commun.OS.items() if n.startswith("toile")}      # le calcul des jambes les demande
-        self.corps = animations.Corps(self.os | toiles, np.zeros((1, 3)), {"bassin": np.zeros(1)})
+        self.corps = corps_anime()
+        self.os = self.corps.os
         self.repos = self.v * (1, -1, 1)
 
-    def poser(self, P, mains=("naturelle", "naturelle")):
-        """La peau dans cette pose (celles d'animations.py), en X, D, H."""
+    def poser(self, P, mains=(None, None)):
+        """La peau dans cette pose (celles d'animations.py), en X, D, H. `mains` : leurs noms dans MAINS, à gauche puis à droite."""
         import animations
-        L, base = self.corps.poser(animations.complet(P))
-        for c, m in zip("GD", mains):
-            L |= main_posee(m, c)
-            for aide, de in AIDES.items():
-                L[f"{aide}.{c}"] = moitie(L[f"{de}.{c}"])
+        self.corps.mains = dict(zip("GD", mains))
+        return self.peau(*self.corps.poser(animations.complet(P)))
+
+    def peau(self, L, base):
         R, T = self.corps.monde(L, base)
         v = np.zeros_like(self.repos)
         for j, n in enumerate(self.noms):

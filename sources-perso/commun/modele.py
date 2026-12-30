@@ -96,7 +96,7 @@ def main(l, p, o):
 PAUME_ = [(0, 0, 14.4, 10.6, -10.6, 0), (9, .6, 16.4, 10.6, -11.6, .35), (21, 1, 20.4, 10.4, -13, .8), (33, .4, 22.6, 10.2, -12.6, 1), (43, 0, 23, 10.4, -10.6, 1), (50.5, 0, 22.6, 7.6, -8, 1)]
 # Chaque doigt : (sa place vers le pouce, là-bas au bout, son rayon) ; puis où sont ses trois articulations et son bout, le long de la main
 DOIGTS = {"index": (15.4, 18.2, 7.5, (43.5, 66, 80.5, 93)), "majeur": (0, 0, 7.7, (44.5, 69, 84.5, 98)), "petit": (-15.2, -18.6, 7, (42.5, 62.5, 75.5, 87))}
-POUCE = dict(racine=(12, 9, -3), vers=(.70, .64, -.31), jointures=(27, 43.5), bout=59.5)
+POUCE = dict(racine=(12, 9, -3), vers=(.62, .72, -.31), jointures=(28, 45.5), bout=61.5)
 PENTE = .055                                       # au repos, les doigts se courbent un peu vers la paume
 
 
@@ -149,7 +149,7 @@ def faire_la_main(C, poignet):
     haut = np.cross(sens, large)
     haut *= np.sign(haut[2])
     j1, j2 = POUCE["jointures"]
-    for n, (t, rl, rh, biais) in enumerate(((21.5, 9.8, 9, 7.5), (28, 9, 8.6, 3), (j1 + 6.5, 8.6, 8.2, .5), (j2 - 3.4, 8.2, 7.9, 0), (j2 + 3.4, 8.1, 7.6, 0), (POUCE["bout"] - 5, 6.8, 6.4, 0), (POUCE["bout"] - .4, 3.4, 3.2, 0))):     # le biais : la peau entre le pouce et l'index
+    for n, (t, rl, rh, biais) in enumerate(((21, 9.8, 9, 10), (29.5, 8.6, 8.4, 5), (j1 + 8, 8.6, 8.2, 2), (j2 - 3.4, 8.2, 7.9, 0), (j2 + 3.4, 8.1, 7.6, 0), (POUCE["bout"] - 5, 6.8, 6.4, 0), (POUCE["bout"] - .4, 3.4, 3.2, 0))):     # le biais : la peau entre le pouce et l'index
         o = racine + sens * t
         b = C.points([main(*(o - sens * x * biais - large * x * rl + haut * y * rh)) for x, y in HEXA], ("pouce", n))
         C.bande(avant, b)
