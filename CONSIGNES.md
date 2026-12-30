@@ -58,6 +58,11 @@ Il est « assez impressionné » : la ville « très belle », les lumières, le
 - **Des PNJ légers et tous différents** (fait le 26 décembre, à juger par lui) : un stock de pièces assemblées au hasard. **Ils doivent coller exactement au style des persos principaux** : il a refusé une première version « en pâte à modeler » (bras mal connectés, visages, yeux et cheveux qui n'ont « rien à voir »). Ils ont leur dossier, comme un perso, avec leurs éléments visuels et toutes leurs réactions et animations, partagées selon la situation : c'est son idée, `src/pnj/`.
 - **Des voitures qu'on reconnaît à leur silhouette** (accordé à 7 h 28, fait le 26 décembre, à juger par lui) : d'après des photos des vraies, sans logo ni marque ni vrai nom, les belles plus rares. **Deux lui tiennent à cœur et doivent être parfaites : la Nissan Skyline R34 et la Toyota Supra MK4.** Puis une sportive (911, peut-être une Ferrari), le Kangoo, une citadine façon Twingo, une vieille berline, un van, le taxi.
 
+Mis de côté par lui le 30 décembre, **à lui rappeler le moment venu** :
+
+- **Le retour à la même pose entre les gestes** (9 h 24 et 9 h 25), quand on reprendra les animations avec le nouveau corps, après les vêtements. En combat comme dans les cinématiques, il trouve ce retour « absolument dégueulasse » : « si ça se voit pas dans d'autres jeux, il y a pas de raison que ça se voit chez nous ». Presque chaque coup du deuxième finit sur `finit()` / `FIN` (`sources-perso/deuxieme/bagarre.py`). Piste proposée : faire partir le geste suivant avant que cette pose soit atteinte, et varier les fins. Pour les cinématiques, la cause n'a pas été cherchée.
+- **Des décors plus détaillés**, toujours stylisés, sans alourdir le jeu (8 h 07 : « tu me feras penser à revenir sur ça »). À lui en reparler une fois le corps commun validé.
+
 ## Garder une grande ville fluide (le plan, 26 décembre, 6 h 40)
 
 > « Pour qu'on garde une fluidité max, même sur une ville qui serait très très grande. »
