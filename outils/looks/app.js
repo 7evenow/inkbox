@@ -357,7 +357,6 @@ boutonsLooks[Number(retenu('look')) || 0].click()
 const objets = []   // { objet, peint, ombre : sa matière vue du soleil, ou rien, cache }
 function dessiner() {
   if (tete) tete.getWorldPosition(U.uTete.value).y += 0.1
-  partages.uTete.value.copy(U.uTete.value)
   partages.uHeure.value = U.uTemps.value
   regler()
   // Sans ombres de lampe, la nuit, les ombres penchent comme si elles venaient du réverbère. Avec, la lune reste la
@@ -490,6 +489,55 @@ const ALLURES = { Marche: 1.2, Course: 4, Sprint: 6, Glissade: 4 }
 const AIDES = { hanche: 'cuisse', genou: 'mollet', coude: 'avantbras', boule: 'bras' }
 const GESTES = [['Repos', 'Repos'], ['Marche', 'Marche'], ['Course', 'Course'], ['Sprint', 'Sprint'], ['Garde fermee', 'Garde'], ['Crochet lourd', 'Crochet'], ['Tibia haut', 'Coup de pied'], ['Reprise de volee', 'Volée'], ['Salto', 'Salto'], ['Grand swing', 'Swing']]
 
+/**
+ * De combien chaque point des cheveux cède au vent. Rien à la racine, tout à la pointe, et chaque morceau à sa mesure :
+ * les couettes (les flammes qui sortent des macarons) et les mèches de la nuque sont souples, la frange cède peu, les
+ * boucles courtes du dessus presque pas, les macarons pas du tout.
+ */
+function assouplir(peaux) {
+  const nomDe = (o) => o.userData.meme ?? o.parent.userData.meme ?? o.name
+  const points = (g) => Array.from({ length: g.attributes.position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(g.attributes.position, i))
+  const boite = (p) => new THREE.Box3().setFromPoints(p)
+  const lisse = THREE.MathUtils.smoothstep
+  /** Les morceaux d'un seul tenant : une mèche chacun. */
+  function meches(g, p) {
+    const chef = p.map((_, i) => i), de = (i) => { while (chef[i] !== i) i = chef[i] = chef[chef[i]]; return i }
+    const lier = (a, b) => { chef[de(a)] = de(b) }
+    const ou = new Map()
+    p.forEach((v, i) => { const k = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`; if (ou.has(k)) lier(i, ou.get(k)); else ou.set(k, i) })
+    const n = g.index ? g.index.count : p.length, coin = (i) => (g.index ? g.index.getX(i) : i)
+    for (let i = 0; i < n; i += 3) { lier(coin(i), coin(i + 1)); lier(coin(i + 1), coin(i + 2)) }
+    const tas = new Map()
+    p.forEach((_, i) => { const c = de(i); if (!tas.has(c)) tas.set(c, []); tas.get(c).push(i) })
+    return [...tas.values()].sort((a, b) => b.length - a.length)
+  }
+  const macarons = {}
+  for (const o of peaux) if (/^Macaron2_/.test(nomDe(o))) macarons[nomDe(o).slice(-1)] = boite(points(o.geometry)).getCenter(new THREE.Vector3())
+  const crane = new THREE.Vector3(0, 1.48, 0)
+  for (const o of peaux) {
+    const nom = nomDe(o)
+    if (!/^(Cheveux2|Boucles2|Frange2|Flammes2_)/.test(nom)) continue
+    const g = o.geometry, p = points(g), vent = new Float32Array(p.length * 2)
+    meches(g, p).forEach((m, rang) => {
+      const b = boite(m.map((i) => p[i])), haut = b.max.y - b.min.y || 1
+      const loin = m.map((i) => p[i].distanceTo(crane)), pres = Math.min(...loin), long = Math.max(...loin) - pres || 1
+      const phase = (rang * 2.39996 + nom.length) % (Math.PI * 2)
+      m.forEach((i, k) => {
+        const v = p[i], tombe = (b.max.y - v.y) / haut, pointe = (loin[k] - pres) / long
+        let cede
+        if (nom.startsWith('Flammes2_')) cede = lisse(v.distanceTo(macarons[nom.slice(-1)]), 0.06, 0.2)
+        // Le gros morceau est la calotte : seul ce qui pend sous les oreilles bouge. Les autres sont les mèches de la nuque.
+        else if (nom === 'Cheveux2') cede = rang === 0 ? 0.6 * (1 - lisse(v.y, 1.36, 1.5)) : 0.9 * tombe ** 1.4
+        else if (nom === 'Frange2') cede = 0.22 * tombe ** 1.5
+        else cede = 0.1 * pointe ** 2
+        vent[2 * i] = cede
+        vent[2 * i + 1] = phase
+      })
+    })
+    g.setAttribute('aVent', new THREE.BufferAttribute(vent, 2))
+  }
+}
+
 async function charger() {
   const r = await fetch('./deuxieme-commun.glb')
   if (!r.ok) throw new Error('le modèle ne répond pas')
@@ -527,6 +575,7 @@ async function charger() {
     objets.push({ objet: o, nom: o.name, peint: o.material, ombre: infos.dessin ? null : pourLOmbre(false, famille === F.cheveux), teinte, reglages })
   }
 
+  assouplir(peaux)
   const peau = peaux[0]
   const os = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b]))
   hanches = os.dos

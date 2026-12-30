@@ -14,7 +14,6 @@ export const partages = {
   uDoux: { value: 1 },
   uVent: { value: 0 },
   uHeure: { value: 0 },
-  uTete: { value: new THREE.Vector3() },
   uOrtho: { value: 1 },   // la vue d'ombre en cours : 1 parallèle (le soleil), 0 depuis une lampe
 }
 
@@ -38,7 +37,7 @@ out vec3 vN; out vec3 vP; out vec2 vUv; out vec3 vRepos;
 ${DEVANT}
 #ifdef VENT
   uniform float uVent, uHeure;
-  uniform vec3 uTete;   // le milieu de la tête
+  in vec2 aVent;   // de combien ce point cède (0 à la racine), et le décalage propre à sa mèche
 #endif
 void main() {
   vUv = uv;
@@ -57,10 +56,11 @@ void main() {
     vRepos = la.xyz;
   #endif
   #ifdef VENT
-    // Le vent dans les cheveux : plus une pointe est loin du crâne, plus elle plie. Par rafales.
-    float bout = smoothstep(.1, .27, distance(la.xyz, uTete)) * uVent * (.65 + .35 * sin(uHeure * 1.3) * sin(uHeure * .57 + 1.));
-    float onde = sin(uHeure * 6.3 + dot(la.xyz, vec3(11., 8., 9.)));
-    la.xyz += vec3(.02 + .016 * onde, .009 * sin(uHeure * 5.1 + la.x * 17.), .009 * onde) * bout;
+    // Le vent dans les cheveux : chaque mèche plie depuis sa racine, à son propre rythme, et la pointe suit en retard
+    // (app.js, assouplir). Par rafales.
+    float souffle = uVent * (.65 + .35 * sin(uHeure * 1.3) * sin(uHeure * .57 + 1.));
+    float w = aVent.x, t = uHeure * 3.6 + aVent.y - w * 2.4;
+    la.xyz += vec3(.028 + .009 * sin(t), .011 * sin(t * 1.17 + 1.3) + .006 * w, .014 * sin(t * .83 + 2.1)) * w * souffle;
   #endif
   vP = la.xyz; vN = mat3(modelMatrix) * objectNormal;
   gl_Position = devant(projectionMatrix * viewMatrix * la, la, vN);
@@ -102,7 +102,7 @@ void ecrire(vec3 clair, vec3 ombre, float famille, float numero, vec3 n, vec3 p,
   sRepos = vec4(vRepos, 1.);
 }`
 
-const vent = () => ({ uVent: partages.uVent, uHeure: partages.uHeure, uTete: partages.uTete })
+const vent = () => ({ uVent: partages.uVent, uHeure: partages.uHeure })
 const commun = () => ({ uSoleil: partages.uSoleil, uOmbre: partages.uOmbre, uVersOmbre: partages.uVersOmbre, uDoux: partages.uDoux })
 const c = (t) => ({ value: new THREE.Vector3(...t).divideScalar(255) })
 

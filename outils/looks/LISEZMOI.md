@@ -26,3 +26,7 @@ Le compteur en bas à droite dit ce que l'écran montre. « Mesurer le coût sur
 Le look My Hero ne met ni trait noir ni texture sur un effet. Il le reconnaît dans le tampon de contour du jeu : famille 198,
 ou numéro 60 dans les familles 203 et 211. Un nouvel effet de lumière écrit donc `marquer(..., 60., 203.)`.
 Son trait sur les persos et le décor est fin et de la couleur de ce qu'il cerne, et il disparaît au loin.
+
+## Le vent dans les cheveux
+
+`assouplir` (`app.js`) donne à chaque point sa souplesse, nulle à la racine : couettes et mèches de la nuque souples, frange peu, boucles du dessus presque fixes, macarons fixes. Chaque mèche a son propre décalage, pour que la chevelure n'ondule pas d'un bloc.
