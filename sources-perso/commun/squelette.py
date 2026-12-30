@@ -243,6 +243,9 @@ def main_posee(nom, c):
 def main_du_poing(f):
     """La main qui répond au réglage « poing » des animations déjà faites : 0, tendue ; 0,35, naturelle ; 1, fermée."""
     a, b, t = ("plate", "naturelle", f / .35) if f < .35 else ("naturelle", "poing", (f - .35) / .65)
+    if a == "naturelle":                                                      # entre les deux, la main fait un tube : elle se ferme vite, un poing de garde (0,6) est déjà plein
+        t = float(np.clip((f - .38) / .22, 0, 1))
+        t = t * t * (3 - 2 * t)
     t = float(np.clip(t, 0, 1))
     A, B = MAINS[a], MAINS[b]
     r = {d: tuple(np.array(A[d]) * (1 - t) + np.array(B[d]) * t) for d in DOIGTS}

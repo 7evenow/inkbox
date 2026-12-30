@@ -108,18 +108,25 @@ function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche) {
 const numeros = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter })
 const separer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   transparent: true, depthTest: false, depthWrite: false,
-  uniforms: { uNumeros: { value: numeros.texture }, uPas: { value: 1 } },
+  uniforms: { uNumeros: { value: numeros.texture }, uPas: { value: 1 }, uMaille: { value: 0.001 } },
   vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `uniform sampler2D uNumeros; uniform float uPas;
+    uniform float uMaille;
+    const float CHEVEUX = 4. / 255.;
+    bool deCheveux(float n) { return abs(n - CHEVEUX) < .002; }
     // Le numéro de la pièce, et à quelle distance elle est, en mètres.
     vec2 n(vec2 d) { vec4 c = texelFetch(uNumeros, ivec2(gl_FragCoord.xy + d), 0); return vec2(c.r, c.r > 0. ? dot(c.gb, vec2(8., 8. / 255.)) : 99.); }
     void main() {
-      vec2 ici = n(vec2(0.)); float t = 0.;
+      // Les mêmes règles que composition.frag.glsl : les cheveux sont une seule masse, au trait brun, et il leur faut plus de relief pour un trait.
+      vec2 ici = n(vec2(0.)); float t = 0., brun = 0.;
+      float seuil = max(.01, 2.6 * uPas * uMaille * min(ici.y, 9.)) * (deCheveux(ici.x) ? 2.4 : 1.);
       for (int i = 0; i < 8; i++) {
         vec2 d = vec2(cos(float(i) * .7854), sin(float(i) * .7854)) * uPas, b = n(d), c = n(-d);
-        t += float(b.x > ici.x + .002 || b.y + c.y - 2. * ici.y < -.045);
+        bool autre = b.x > ici.x + .002, saut = b.y + c.y - 2. * ici.y < -seuil * 1.35;
+        t += float(autre || saut);
+        brun += float(deCheveux(ici.x) || deCheveux(b.x));
       }
-      gl_FragColor = vec4(.03, .027, .043, smoothstep(.5, 2.5, t));
+      gl_FragColor = vec4(mix(vec3(.043, .035, .058), vec3(.27, .22, .2), clamp(brun / 4., 0., 1.)), smoothstep(.5, 2.5, t));
     }`,
 }))
 separer.frustumCulled = false
@@ -140,6 +147,8 @@ const numero = (n) => new THREE.ShaderMaterial({
   fragmentShader: 'uniform float uNumero; varying float vLoin; void main() { float g = floor(vLoin * 255.) / 255.; gl_FragColor = vec4(uNumero, g, (vLoin - g) * 255., 1.); }',
 })
 const pieces = []
+const masses = []
+const numeroDe = (masse) => 8 + 2 * (masses.includes(masse) ? masses.indexOf(masse) : masses.push(masse) - 1)
 const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.34, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x18151e, transparent: true, opacity: 0.16 }))
 ombre.position.y = 0.002
 scene.add(ombre)
@@ -150,6 +159,7 @@ function taille() {
   const r = rendu.getPixelRatio()
   numeros.setSize(l * r, h * r)
   separer.material.uniforms.uPas.value = 1.1 * r
+  separer.material.uniforms.uMaille.value = 2 * Math.tan(camera.fov * Math.PI / 360) / (h * r)
   camera.aspect = l / h
   camera.updateProjectionMatrix()
 }
@@ -225,8 +235,9 @@ attendre().then((gltf) => {
     o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche) : argile
     o.renderOrder = infos.couche ?? 0
     o.frustumCulled = false
-    // Son cou n'est qu'une teinte plus sombre de sa peau : pas de trait entre les deux.
-    if (HABITS) pieces.push({ o, peint: o.material, numero: infos.dessin ? null : numero(matiere.startsWith('PeauBrune') ? 8 : pieces.length * 2 + 10) })
+    // Pas de trait entre deux morceaux d'une même chose : son cou et sa tête, tous ses cheveux, le col et la veste.
+    const masse = matiere.startsWith('PeauBrune') ? 'peau' : HABITS?.TEINTES[matiere].trait === 'cheveux' ? 'cheveux' : infos.meme ?? o.name
+    if (HABITS) pieces.push({ o, peint: o.material, numero: infos.dessin ? null : numero(masse === 'cheveux' ? 4 : numeroDe(masse)) })
     if (HABITS) continue
     const trait = new THREE.SkinnedMesh(o.geometry, encre)
     trait.bind(o.skeleton, o.bindMatrix)
@@ -242,6 +253,7 @@ attendre().then((gltf) => {
   const souple = HABITS && new HABITS.Souplesse({ modele: corps, os: (n) => os[n] })
   const mixeur = new THREE.AnimationMixer(corps)
   let action = null, reprise = 0
+  const dugeste = peau.skeleton.bones.map((b) => [b, b.quaternion.clone()])
 
   function jouer(nom) {
     const c = clips[nom]
@@ -300,7 +312,10 @@ attendre().then((gltf) => {
     const dt = Math.min(0.05, (t - avant) / 1000)
     avant = t
     if (reprise && performance.now() > reprise) jouer(etat.nom)
+    // Le geste ne réécrit pas un os qu'il laisse immobile : sans ça, ce qu'on lui ajoute plus bas (coude, main choisie) s'ajouterait à chaque image, et la main ferait la toupie.
+    for (const [b, q] of dugeste) b.quaternion.copy(q)
     mixeur.update(dt * etat.vitesse)
+    for (const [b, q] of dugeste) q.copy(b.quaternion)
     if (etat.main) for (const [b, q] of mains[etat.main]) b.quaternion.copy(q)
     for (const [aide, de] of Object.entries(AIDES)) for (const c of 'GD') os[aide + c].quaternion.slerpQuaternions(repos[de + c], os[de + c].quaternion, 0.5)
     corps.updateMatrixWorld(true)

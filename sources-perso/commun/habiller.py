@@ -20,8 +20,9 @@ from outils import degre  # noqa: E402
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d  # noqa: E402
 
 PEINTES = ("Tete2", "Cou2", "Oreilles2", "Cuisses2", "Mains2", "Sous_manches2", "Maillot2", "Col_maillot2", "Dessin2_maillot")       # la peau commune les remplace
-SERREES = ("Short2",)              # au plus près du corps : il plie comme lui
+SERREES = ("Short2", "Ceinture2")              # au plus près du corps : il plie comme lui
 TETE = ("tete", "macaron", "flamme", "arriere", "cote", "frange")
+DEUX_FACES = {"Doublure2": "Veste2", "Dedans_col2": "Col2", "Dedans_cloches2": "Cloches2", "Dedans_pantalon2": "Pantalon2", "Dedans_tiges2": "Tiges2"}      # l'envers d'un tissu, et son endroit
 LIBRES = ("ourlet", "macaron", "flamme", "pan", "cloche", "lien", "arriere", "cote", "frange", "toile", "bas")
 
 
@@ -53,10 +54,18 @@ class Habille:
         self.normales = self.lisses(v, f)
         for q in self.pieces:
             self.ajuster(q, rang)
-        short = next(q for q in self.pieces if q["nom"] == "Short2")
-        for q in self.pieces:                                                 # ses coutures plient avec lui
-            if q["nom"].startswith("Dessin2_short"):
-                q["W"] = self.poids_de(short, q["v"])
+        self.serrer_la_taille()
+        par_nom = {q["nom"]: q for q in self.pieces}
+        for q in self.pieces:
+            if q["nom"] in SERREES:
+                self.plier_comme_lui(q, self.sur_la_peau(q["v"])[3], rang)
+        self.tenir_le_brassard(par_nom, rang)
+        for debut, tenu in (("Dessin2_short", "Short2"), ("Dessin2_ceinture", "Ceinture2"), ("Rivets2", "Ceinture2"), ("Dessin2_brassards", "Brassards2")):
+            for q in self.pieces:                                             # une couture, un motif plie avec l'étoffe qui le porte
+                if q["nom"].startswith(debut):
+                    q["W"] = self.poids_de(par_nom[tenu], q["v"])
+        for envers, endroit in DEUX_FACES.items():
+            self.retourner(par_nom[envers], par_nom[endroit])
         self.peindre()
 
     def d_avant(self):
@@ -172,8 +181,6 @@ class Habille:
         loin, pres = (3.4, .5) if tete else (11, 2.5)
         k = dist < loin
         q["v"][k] = lieu[k] + nor[k] * (pres + (loin - pres) * np.exp((dist[k] - loin) / (loin - pres)))[:, None]
-        if q["nom"] in SERREES:
-            self.plier_comme_lui(q, Wp, rang)
 
     def plier_comme_lui(self, q, Wp, rang):
         libre = np.array([n.startswith(LIBRES) for n in self.noms])
@@ -189,6 +196,85 @@ class Habille:
             W = W * .4 + T / val * .6
         q["W"] = W
 
+    def serrer_la_taille(self):
+        """Sa taille est plus fine qu'avant, surtout devant : tout ce qui l'entoure se resserre ensemble, pour que la ceinture touche le ventre."""
+        TOURS, MARGE = 48, 3.5
+        angle = lambda p, c: (np.arctan2(p[:, 0], p[:, 1] - c) / 2 / np.pi * TOURS) % TOURS
+        peau, short = self.peau[0], next(q for q in self.pieces if q["nom"] == "Short2")["v"]
+        centre = -8.
+
+        def tour(p, h):                                                       # à quelle distance de l'axe est cette étoffe, tout autour, à cette hauteur
+            p = p[(np.abs(p[:, 2] - h) < 9) & (np.abs(p[:, 0]) < 120)]
+            a, r = angle(p, centre), np.hypot(p[:, 0], p[:, 1] - centre)
+            o = np.argsort(a)
+            brut = np.array([r[np.abs((a - k + TOURS / 2) % TOURS - TOURS / 2) < 1.6].max(initial=0) for k in range(TOURS)])
+            vide = brut == 0
+            brut[vide] = np.interp(np.nonzero(vide)[0], np.nonzero(~vide)[0], brut[~vide], period=TOURS)
+            for _ in range(3):
+                brut = (np.roll(brut, 1) + 2 * brut + np.roll(brut, -1)) / 4
+            return brut
+        H = np.arange(450, 521, 10)
+        k = np.array([np.minimum(1, (tour(peau, h) + MARGE) / tour(short, min(h, 495))) for h in H])
+        for q in self.pieces:
+            if not q["nom"].startswith(("Short2", "Dessin2_short", "Ceinture2", "Dessin2_ceinture", "Rivets2", "Pans2", "Dessin2_pans", "Pantalon2", "Dedans_pantalon2", "Dessin2_pantalon")):
+                continue
+            v = q["v"]
+            i, j = np.clip((v[:, 2] - H[0]) / 10, 0, len(H) - 1.001), angle(v, centre)
+            i0, j0 = i.astype(int), j.astype(int)
+            lu = sum(k[i0 + di, (j0 + dj) % TOURS] * np.abs(1 - di - (i - i0)) * np.abs(1 - dj - (j - j0)) for di in (0, 1) for dj in (0, 1))
+            lu = 1 + (lu - 1) * degre(v[:, 2], 425, 478)
+            v[:, 0] *= lu
+            v[:, 1] = centre + (v[:, 1] - centre) * lu
+
+    def tenir_le_brassard(self, pieces, rang):
+        """Un brassard serre la manche : il suit le bras d'un seul tenant, et la manche qu'il entoure le suit aussi."""
+        def du_bras(v):
+            a = M.COUDE - M.EPAULE_
+            p = np.abs(v * (1, 0, 0)) + v * (0, 1, 1)
+            t = (p - M.EPAULE_) @ a / (a @ a)
+            haut = 1 - degre(t, .15, .6)
+            W = np.zeros((len(v), len(self.noms)))
+            for c, s in (("G", 1), ("D", -1)):
+                ici = v[:, 0] * s > 0
+                W[ici, rang["deltoide." + c]], W[ici, rang["bras." + c]] = haut[ici], 1 - haut[ici]
+            return t, W
+        q = pieces["Brassards2"]
+        q["W"] = du_bras(q["v"])[1]
+        bras = [rang[f"{n}.{c}"] for n in ("bras", "deltoide", "avantbras", "cloche") for c in "GD"]
+        for nom in ("Veste2", "Cloches2", "Dedans_cloches2"):
+            q = pieces[nom]
+            t, W = du_bras(q["v"])
+            k = (degre(q["W"][:, bras].sum(1), .35, .65) * degre(t, .1, .3) * (1 - degre(t, .6, .85)))[:, None]
+            q["W"] = q["W"] * (1 - k) + W * k
+
+    @staticmethod
+    def retourner(envers, endroit):
+        """L'envers d'un tissu devient l'endroit lui-même, vu de l'autre côté : les mêmes points et les mêmes poids, à un cheveu dedans. L'un ne peut plus traverser l'autre."""
+        v, f = endroit["v"], endroit["f"]
+        tri = [t for q in envers["f"] for t in ((q[0], q[i], q[i + 1]) for i in range(1, len(q) - 1))]
+        arbre = BVHTree.FromPolygons([Vector(x) for x in envers["v"]], tri)
+        bas, haut = envers["v"][:, 2].min() - 3, envers["v"][:, 2].max() + 3
+        pris, vers = [], []
+        for t in f:
+            c = v[list(t)].mean(0)
+            if bas <= c[2] <= haut:
+                la, _, _, loin = arbre.find_nearest(Vector(c))
+                if loin < 20:
+                    pris.append(t)
+                    vers.append(np.array(la) - c)
+        n = np.zeros_like(v)
+        faces = np.array([np.cross(v[t[1]] - v[t[0]], v[t[2]] - v[t[0]]) for t in pris])
+        for t, m in zip(pris, faces):
+            n[list(t)] += m
+        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+        dedans = np.sign((faces * np.array(vers)).sum())
+        qui, ou = np.unique(np.concatenate([np.array(t) for t in pris]), return_inverse=True)
+        plat, k = [], 0
+        for t in pris:
+            plat.append(tuple(int(i) for i in ou[k:k + len(t)][::-1]))
+            k += len(t)
+        envers.update(v=v[qui] + 1.2 * dedans * n[qui], f=plat, W=endroit["W"][qui].copy(), angle=endroit["angle"])
+
     @staticmethod
     def poids_de(q, p):
         """Les poids de la pièce `q`, là où elle passe le plus près de chaque point."""
@@ -201,28 +287,6 @@ class Habille:
             part = np.linalg.lstsq(np.stack([np.append(e, 200) for e in (a, b, c)], 1), np.append(la, 200), rcond=None)[0]
             W[i] = np.clip(part, 0, 1) @ q["W"][tri[k]]
         return W / W.sum(1, keepdims=True)
-
-    def cachee(self, c, ou):
-        """Les carreaux de peau d'où l'on ne voit dehors dans aucune direction. Leurs voisins aussi doivent l'être : au bord d'un habit, la peau continue dessous."""
-        v, f, _ = self.peau
-        pts, tri, n = [], [], 0
-        for q in self.pieces:
-            if not q["dessin"]:
-                pts.append(q["v"])
-                tri += [tuple(i + n for i in t) for t in q["f"]]
-                n += len(q["v"])
-        habits = BVHTree.FromPolygons([Vector(p) for p in np.concatenate(pts)], tri)
-        k = np.arange(48) + .5
-        a, z = np.pi * (1 + 5 ** .5) * k, 1 - 2 * k / 48
-        dirs = np.stack([np.cos(a) * np.sqrt(1 - z * z), np.sin(a) * np.sqrt(1 - z * z), z], -1)
-        nor = self.normales[f].mean(1)
-        r = np.zeros(len(f), bool)
-        for i in np.nonzero(ou)[0]:
-            o = Vector(c[i] + nor[i] * .3)
-            r[i] = all(habits.ray_cast(o, Vector(d))[0] is not None for d in dirs[dirs @ nor[i] > .12])
-        libre = np.zeros(len(v), bool)
-        libre[f[~r & ou]] = True
-        return r & ~libre[f].any(1)
 
     def peindre(self):
         """La peau, découpée en couleurs, sans ce que les habits cachent toujours."""
@@ -239,14 +303,11 @@ class Habille:
             _, ys, fd, fy, bd, by = M.COU[rang]
             return h < np.interp(d, [bd - M.CD, (fd + bd) / 2 - M.CD, fd - M.CD], M.SOL - np.array([by, ys, fy]))
         ton[(h > 736) & (x < 60) & sous(2)] = "PeauBruneCou"
-        ton[(h > 700) & (x < 40) & sous(1)] = "Nuit"
+        ton[(h > 620) & sous(1)] = "Nuit"                                     # tout ce que le col et le bas de la veste laissent voir
         ton[du_bras & (main < .06)] = "Nuit"
         ton[(h < 470) & ~du_bras] = "PeauBrune"
-        garde = ~((h > 640) & (h < 722) & ~du_bras & (x > 34) | (h > 640) & (h < 712) & ~du_bras)
-        garde &= ~(du_bras & (bras < .5))
-        garde &= ~(~du_bras & (h < 500) & (h > 432))                          # sous le short
-        garde &= ~(self.cachee(c, (h < 430) & ~du_bras & garde))             # au fond du pantalon
-        garde &= ~(~du_bras & (h < 262))                                      # passé le genou, le pantalon et les chaussures cachent tout
+        # Il ne manque que ce qu'aucune ouverture ne montre : sous le short, et dans les chaussures.
+        garde = ~(~du_bras & (h < 484) & (h > 436)) & ~(h < 128)
         self.tons = ton, garde
 
     def toutes(self):

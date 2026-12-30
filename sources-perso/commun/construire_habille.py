@@ -58,7 +58,7 @@ def construire(sortie):
     obs = [objet("Peau", v[qui], ou.reshape(-1, 4), P[qui], H.noms, tons, de=[tons.index(t) for t in ton[garde]])]
     for q in H.pieces:
         ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, [q["matiere"]], None if q["dessin"] else q["angle"])
-        ob["dessin"], ob["couche"] = int(q["dessin"]), q["couche"]
+        ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
         obs.append(ob)
     arm = commun.squelette()
     total = 0
