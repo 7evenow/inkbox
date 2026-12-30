@@ -17,7 +17,7 @@
 #choix button[aria-pressed='true'] kbd { color: var(--fond); }
 #choix kbd { display: inline-block; margin-right: 6px; color: var(--doux); font: inherit; }
 #choix #comparer { width: 100%; margin-bottom: 14px; }
-#heures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+#heures, #textures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
 #choix label { display: grid; gap: 4px; color: var(--doux); }
 #choix input, #temps input { accent-color: var(--orange); }
 #choisir-heure { margin-bottom: 8px; }

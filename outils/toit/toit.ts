@@ -25,6 +25,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <div id="looks"></div>
   <p id="dit"></p>
   <button type="button" id="comparer" aria-pressed="false">Moitié jeu actuel (C)</button>
+  <div id="textures" role="group" aria-label="Textures de la ville"><button type="button" id="avec">Textures neuves</button><button type="button" id="sans">Décor d'avant</button></div>
   <label id="choisir-heure">Heure de la journée : <output id="quelle"></output><input type="range" id="horloge" min="0" max="24" step="0.25"></label>
   <div id="heures"><button type="button" id="nuit">Nuit et pluie, comme en jeu</button><button type="button" id="jour">Plein jour</button></div>
   <label>Contour <input type="range" id="trait" min="0" max="200" value="100"></label>
@@ -38,7 +39,7 @@ document.body.insertAdjacentHTML('beforeend', `
   <button type="button" id="son" aria-pressed="false">Son</button>
 </div>`)
 
-const etat = { look: 0, comparer: false, coupe: 0.5, lecture: true, vitesse: 1, son: false, trait: 1, heure: 22 }
+const etat = { look: 0, comparer: false, coupe: 0.5, lecture: true, vitesse: 1, son: false, trait: 1, heure: 22, textures: true }
 /** La place que la scène prend dans la page : tout sauf la colonne des looks et la barre du temps. */
 const place = () => ({ l: Math.max(320, innerWidth - 330), h: Math.max(240, innerHeight - 76) })
 
@@ -182,6 +183,7 @@ void main() {
     uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
     uCentre: { value: new THREE.Vector3() }, uScene: { value: 1 }, uNuit: { value: 1 },
     uOmbreP: { value: null as THREE.Texture | null }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 14 },
+    uTextures: { value: 1 },
   }
   // Les ombres portées des persos : la carte d'ombre du jeu, en plus fine et cadrée sur la scène.
   const persos = new (rendu.ombrePerso.constructor)(4096, 7, 3)
@@ -215,6 +217,7 @@ void main() {
     rendu.ambiance.avance = moment.nuit
     reglages.dessin.soleil = 108 + moment.azimut - (moment.nuit < 1 ? 28 * (1 - moment.nuit) : 0)
     reglages.dessin.hauteurSoleil = (moment.hauteur * 180) / Math.PI
+    reglages.dessin.textures = U.uTextures.value = etat.textures ? 1 : 0
     dessiner()
     // Matin et soir, le jeu actuel aussi passe par la dernière passe, qui pose la lumière dorée.
     if (etat.look === 0 && moment.dore < 0.01) return
@@ -307,6 +310,8 @@ void main() {
     $('son').setAttribute('aria-pressed', String(etat.son))
     $<HTMLInputElement>('horloge').value = String(etat.heure)
     $('quelle').textContent = lHeure(etat.heure).texte
+    $('avec').setAttribute('aria-pressed', String(etat.textures))
+    $('sans').setAttribute('aria-pressed', String(!etat.textures))
     $('nuit').setAttribute('aria-pressed', String(etat.heure === 22))
     $('jour').setAttribute('aria-pressed', String(etat.heure === 12))
   }
@@ -339,6 +344,13 @@ void main() {
     retenir('heure', String(h))
     montrer()
   }
+  const poserLesTextures = (avec: boolean) => {
+    etat.textures = avec
+    retenir('textures', avec ? '1' : '0')
+    montrer()
+  }
+  $('avec').onclick = () => poserLesTextures(true)
+  $('sans').onclick = () => poserLesTextures(false)
   $('nuit').onclick = () => mettreLHeure(22)
   $('jour').onclick = () => mettreLHeure(12)
   $<HTMLInputElement>('horloge').oninput = (e) => mettreLHeure(Number((e.target as HTMLInputElement).value))
@@ -411,6 +423,7 @@ void main() {
   })
 
   etat.heure = Number(retenu('heure') ?? 22)
+  etat.textures = retenu('textures') !== '0'
   choisir(Number(retenu('look')) || 0)
   $('attente').remove()
   ;(window as any).toit = { etat, choisir, aller, montrer }

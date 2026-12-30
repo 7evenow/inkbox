@@ -604,6 +604,7 @@ int familleEn(vec2 uv) { return int(textureLod(uT0, uv, 0.).a + .5); }
 uniform highp sampler2DShadow uOmbreP;   // la profondeur du perso vue du soleil, au millimètre
 uniform mat4 uVersOmbreP;
 uniform float uOmbreFlou;   // cinq millimètres, à l'échelle de cette carte
+uniform float uTextures;    // le jeu a ses murs peints : le look ne pose pas ses taches par-dessus
 /** La vraie ombre portée : 1 au soleil, 0 quand une mèche, la tête ou un habit est entre ce point et le soleil. Bord net. */
 float ombrePortee(Px x) {
   vec3 p = x.p + x.n * .004;
@@ -763,7 +764,7 @@ vec4 look(vec2 uv) {
       }
     }
     float peint = smoothstep(.53, .57, tache) * .03 - smoothstep(.43, .39, tache) * .05;
-    teinte *= 1. + peint * mix(1., .5, smoothstep(15., 60., x.dist)) * (an.y > .6 ? mix(.8, .35, uNuit) : 1.);
+    teinte *= 1. + (1. - uTextures) * peint * mix(1., .5, smoothstep(15., 60., x.dist)) * (an.y > .6 ? mix(.8, .35, uNuit) : 1.);
     teinte = mix(teinte, mix(vec3(.64, .79, .98), vec3(.09, .11, .3), uNuit), smoothstep(26., 120., x.dist) * mix(.66, .4, uNuit));
   }
   // La lumière du soleil qui baigne son côté de l'image : on multiplie, un noir reste noir.
