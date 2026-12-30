@@ -15,7 +15,7 @@ L'heure de la journée (`lHeure` dans `looks.js`) déplace le soleil et la nuit 
 
 ## Les effets à essayer
 
-Sous la liste des looks, un interrupteur par technique de rendu demandée par Théo. Ils n'agissent que sur My Hero et sont éteints au départ (`app.js` les pose avant chaque dessin). Les autres looks servent de point de comparaison.
+Sous la liste des looks, un interrupteur par technique de rendu demandée par Théo. Ils n'agissent que sur My Hero et sont éteints au départ. Allumé, chacun montre ses curseurs (la liste `REGLAGES` de `app.js`) ; « Copier mes réglages » en fait un texte à coller dans la discussion. Les autres looks servent de point de comparaison.
 
 ## Le look My Hero et les effets
 

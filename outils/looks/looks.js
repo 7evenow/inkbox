@@ -664,11 +664,12 @@ float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
 uniform float uAO;   // 1 : l'occlusion ambiante, les creux et les contacts
 uniform float uPBR, uBruit, uGI;   // les effets à essayer : matières, grain calculé, lumière rebondie
 uniform sampler2D uT3;             // le point au repos de chaque surface : le grain y reste accroché
+uniform float uAOForce, uAOLarge, uPBRForce, uBruitForce, uBruitTaille, uGIForce;   // leurs curseurs
 /** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
-float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille); }
+float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille / uBruitTaille); }
 /** Bruit procédural : des taches et un grain sur le béton, une trame sur les tissus, des fibres dans les cheveux. */
 vec3 grener(vec2 uv, Px x, vec3 c) {
-  vec3 q = textureLod(uT3, uv, 0.).xyz;
+  vec3 q = textureLod(uT3, uv, 0.).xyz / uBruitTaille;
   float g = 0.;
   if (x.fam == SOL || x.fam == MUR || x.fam == VILLE) {
     float taches = bruit3(q * 1.3) * .6 + bruit3(q * 4.1 + 3.) * .4;
@@ -687,7 +688,7 @@ vec3 grener(vec2 uv, Px x, vec3 c) {
   } else if (x.fam == ACCENT) {
     g = (bruit3(q * 9.) - .5) * .12 - step(.7, bruit3(q * 23.)) * .08 * tient(x, .04);
   }
-  return c * (1. + g);
+  return c * max(1. + g * uBruitForce, 0.);
 }
 /**
  * Matières PBR, gardées en aplats : chaque matière renvoie la lumière à sa façon (rugosité, reflet du ciel et du sol,
@@ -986,16 +987,16 @@ vec4 look(vec2 uv) {
   // Les effets à essayer sur la surface : son grain, sa matière, puis la lumière qui rebondit.
   if (x.fam != 0 && x.fam != DESSIN && x.fam != ENSEIGNE && x.fam != ALLUMEE) {
     if (uBruit > .5) teinte = grener(uv, x, teinte);
-    if (uPBR > .5) teinte = matiere(uv, x, teinte);
-    if (uGI > .5) teinte = rebond(uv, x, teinte);
+    if (uPBR > .5) teinte = max(mix(teinte, matiere(uv, x, teinte), uPBRForce), 0.);
+    if (uGI > .5) teinte = mix(teinte, rebond(uv, x, teinte), uGIForce);
   }
   // L'occlusion ambiante, à la manière d'un dessin : un aplat teinté, net mais léger. Le serré pour le menton, la cape et les
   // plis, le large pour le contact des pieds et le bas des murs. Ni sur les yeux, ni sur ce qui éclaire, ni au loin.
   if (uAO > .5 && x.fam != 0 && x.fam != DESSIN && x.fam != ENSEIGNE && x.fam != ALLUMEE && x.dist < 40.) {
-    float serre = smoothstep(.07, .13, bouche(uv, x, .14));
-    float large = smoothstep(.01, .2, bouche(uv, x, .34));
+    float serre = smoothstep(.07, .13, bouche(uv, x, .14 * uAOLarge));
+    float large = smoothstep(.01, .2, bouche(uv, x, .34 * uAOLarge));
     float ombre_ = max(serre * (x.fam == CHEVEUX ? .35 : 1.), large * (x.perso ? .6 : 1.)) * (1. - smoothstep(25., 40., x.dist));
-    teinte *= mix(vec3(1.), mix(vec3(.66, .6, .82), vec3(.6, .6, .86), uNuit), ombre_);
+    teinte *= max(mix(vec3(1.), mix(vec3(.66, .6, .82), vec3(.6, .6, .86), uNuit), ombre_ * uAOForce), 0.);
   }
   // La lumière du soleil qui baigne son côté de l'image : on multiplie, un noir reste noir.
   if (x.fam != 0) {
@@ -1077,13 +1078,16 @@ uniform float uDore, uSombre, uCielSombre;   // l'heure : lumière du soir, nuit
 uniform float uTone, uEtalonne, uDebord;
 uniform sampler2D uDebord1, uDebord2;
 uniform float uBrume, uNet, uFoyer, uTemps;
+// Les curseurs des effets.
+uniform float uToneForce, uToneSeuil, uToneExpo, uEtChaud, uEtSatu, uEtContr, uDebordForce;
+uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetFlou, uNetZone;
 uniform vec2 uPlans;
 uniform vec3 uLampe;
 
 /** De 0 (net) à 1 : de combien un point est flou quand l'objectif fait le point sur le perso. */
 float flouEn(vec2 uv) {
   float d = textureLod(uProf, uv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
-  return clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - .2, 0., 1.);
+  return clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - uNetZone, 0., 1.);
 }
 /** Profondeur de champ : ce qui est loin du perso, devant ou derrière, se floute. Lui reste net et ne bave pas sur le fond. */
 vec3 objectif(vec3 c) {
@@ -1093,7 +1097,7 @@ vec3 objectif(vec3 c) {
   float poids = 1.;
   for (int i = 0; i < 40; i++) {
     float f = sqrt((float(i) + .5) / 40.), a = float(i) * 2.39996;
-    vec2 e = vUv + vec2(cos(a), sin(a)) * f * ici * 12. * uEch / uRes;
+    vec2 e = vUv + vec2(cos(a), sin(a)) * f * ici * 12. * uNetFlou * uEch / uRes;
     float p = min(1., flouEn(e) / ici + .04);
     somme += textureLod(uImage, e, 0.).rgb * p;
     poids += p;
@@ -1114,13 +1118,13 @@ vec3 brumer(vec3 c) {
   vec3 v = w.xyz / w.w - uOeil;
   float loin = length(v);
   v /= loin;
-  float nuit = uNuitApres, bout = min(loin, 48.), pas = bout / 24., epais = 0.;
+  float nuit = uNuitApres, bout = min(loin, 48.), debut = min(uBrumeDe, bout), pas = (bout - debut) / 24., epais = 0.;
   for (int i = 0; i < 24; i++) {
-    vec3 q = uOeil + v * (float(i) + .5) * pas;
-    float nappe = exp(-max(q.y, 0.) / .95);
+    vec3 q = uOeil + v * (debut + (float(i) + .5) * pas);
+    float nappe = exp(-max(q.y, 0.) / (.95 * uBrumeHaut));
     if (nappe > .02) epais += nappe * smoothstep(.38, .68, bouffee(q * vec3(.55, 1.3, .55) + vec3(uTemps * .22, 0., uTemps * .1))) * pas;
   }
-  float voile = 1. - exp(-epais * mix(.11, .22, nuit) - loin * mix(.006, .009, nuit) * step(d, .99999));
+  float voile = 1. - exp(-(epais * mix(.11, .22, nuit) + max(loin - debut, 0.) * mix(.006, .009, nuit) * step(d, .99999)) * uBrumeDens);
   c = mix(c, mix(vec3(.76, .84, .99), vec3(.2, .21, .44), nuit), voile * .85);
   if (nuit > 0.) {
     vec3 tete = uLampe - vec3(0., .22, 0.), o = uOeil - tete;
@@ -1135,26 +1139,28 @@ vec3 brumer(vec3 c) {
           float l = length(q);
           lueur += smoothstep(.72, .9, -q.y / max(l, 1e-3)) / (1. + l * l * .3) * (.75 + .5 * bouffee(q * 1.6 + vec3(0., uTemps * .25, 0.))) * p2;
         }
-        c += (1. - c) * vec3(1., .7, .38) * min(lueur * .42, .7) * nuit;
+        c += (1. - c) * vec3(1., .7, .38) * min(lueur * .42 * uBrumeLampe, .85) * nuit;
       }
     }
   }
   return c;
 }
 
-/** Tone mapping : sous 0,72 rien ne bouge, au-dessus les très clairs sont repliés au lieu d'être coupés au blanc. */
+/** Tone mapping : sous le seuil rien ne bouge, au-dessus les très clairs sont repliés au lieu d'être coupés au blanc. */
 vec3 courbe(vec3 c) {
-  c *= 1.08;
-  float m = max(c.r, max(c.g, c.b));
-  return m > .72 ? c * ((.72 + .28 * (1. - exp(-(m - .72) / .28))) / m) : c;
+  vec3 e = c * uToneExpo;
+  float m = max(e.r, max(e.g, e.b)), reste = 1. - uToneSeuil;
+  if (m > uToneSeuil) e *= (uToneSeuil + reste * (1. - exp(-(m - uToneSeuil) / reste))) / m;
+  return mix(c, e, uToneForce);
 }
 /** Étalonnage : ombres froides, lumières chaudes, un peu plus de contraste et de couleur. Un noir reste noir. */
 vec3 etalonner(vec3 c) {
   float l = dot(c, vec3(.299, .587, .114));
-  c = mix(vec3(l), c, 1.12);
+  c = mix(vec3(l), c, uEtSatu);
   vec3 ombres = mix(vec3(.9, .97, 1.1), vec3(.92, 1.01, 1.04), uNuitApres), clairs = mix(vec3(1.04, .995, .93), vec3(1.1, .99, .88), uNuitApres);
-  c *= mix(ombres, clairs, smoothstep(.15, .75, l));
-  return clamp(mix(c, c * c * (3. - 2. * c), .3), 0., 1.);
+  c *= mix(vec3(1.), mix(ombres, clairs, smoothstep(.15, .75, l)), uEtChaud);
+  c = clamp(c, 0., 1.);
+  return clamp(mix(c, c * c * (3. - 2. * c), uEtContr), 0., 1.);
 }
 
 /** La lumière de l'heure, posée de la même façon sur tous les looks. Un noir reste noir. */
@@ -1223,7 +1229,7 @@ void main() {
   if (uNet > .5) c = objectif(c);
   if (uBrume > .5) c = brumer(c);
   // Le débordement des vraies sources : serré, puis large.
-  if (uDebord > .5) c += clamp(textureLod(uDebord1, vUv, 0.).rgb * .55 + textureLod(uDebord2, vUv, 0.).rgb * .8, 0., 1.) * (1. - clamp(c, 0., 1.));
+  if (uDebord > .5) c += clamp((textureLod(uDebord1, vUv, 0.).rgb * .55 + textureLod(uDebord2, vUv, 0.).rgb * .8) * uDebordForce, 0., 1.) * (1. - clamp(c, 0., 1.));
   if (uTone > .5) c = courbe(c);
   c = clamp(heure(clamp(c, 0., 1.)), 0., 1.);
   if (uEtalonne > .5) c = etalonner(c);

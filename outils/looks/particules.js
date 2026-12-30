@@ -2,7 +2,7 @@
 // par la carte graphique, dans les sommets : en ajouter des milliers ne coûte presque rien au processeur.
 import * as THREE from 'three'
 
-export function particules(uniforms, combien = 900) {
+export function particules(uniforms, combien = 3000) {
   const forme = new THREE.BufferGeometry()
   let graine = 11
   const sort = () => (graine = (graine * 16807) % 2147483647) / 2147483647
@@ -15,17 +15,17 @@ export function particules(uniforms, combien = 900) {
     depthWrite: false,
     uniforms,
     vertexShader: `in vec4 graine;
-      uniform float uTemps, uEch, uNuit; uniform vec2 uRes; uniform vec3 uLampe;
+      uniform float uTemps, uEch, uNuit, uTaille, uPetales; uniform vec2 uRes; uniform vec3 uLampe;
       out float vPetale, vTourne, vLampe;
       void main() {
-        vPetale = step(.9, graine.w);
+        vPetale = step(1. - uPetales, graine.w);
         vec3 boite = vec3(10., 3.2, 10.);
         vec3 allure = vec3(.3 + .3 * graine.w, mix(.05 * (graine.y - .5), -.24, vPetale), .07);
         vec3 p = fract(graine.xyz + allure * uTemps / boite) * boite - vec3(5., 0., 5.);
         p += vec3(sin(uTemps * .9 + graine.w * 40.), sin(uTemps * 1.3 + graine.x * 40.), cos(uTemps * .7 + graine.z * 40.)) * vec3(.18, .12, .18);
         vec4 vue = viewMatrix * vec4(p, 1.);
         gl_Position = projectionMatrix * vue;
-        gl_PointSize = clamp(mix(.032, .11, vPetale) * projectionMatrix[1][1] * uRes.y * .5 / -vue.z, 2.5 * uEch, 30. * uEch);
+        gl_PointSize = clamp(mix(.032, .11, vPetale) * uTaille * projectionMatrix[1][1] * uRes.y * .5 / -vue.z, 2.5 * uEch * uTaille, 30. * uEch * uTaille);
         vTourne = uTemps * (1. + 2. * graine.x) + graine.z * 20.;
         vec3 q = p - uLampe;
         vLampe = smoothstep(.55, .9, -q.y / max(length(q), 1e-3)) / (1. + dot(q, q) * .12) * uNuit;

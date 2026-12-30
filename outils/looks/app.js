@@ -65,16 +65,17 @@ const U = {
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
   uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 }, uPBR: { value: 0 }, uBruit: { value: 0 }, uGI: { value: 0 },
+  uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 // Le débordement des sources : ses images à lui, serrées puis larges.
 const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
-const EFFETS_APRES = { uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
+const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNetFlou: { value: 0 }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
 const apres = passe(APRES, { ...EFFETS_APRES, uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
-const grains = particules({ uTemps: U.uTemps, uNuit: U.uNuit, uEch: U.uEch, uRes: U.uRes, uLampe: U.uLampe, uProf: U.uProf })
+const grains = particules({ uTemps: U.uTemps, uNuit: U.uNuit, uEch: U.uEch, uRes: U.uRes, uLampe: U.uLampe, uProf: U.uProf, uTaille: { value: 1 }, uPetales: { value: 0.1 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
 function taille() {
@@ -133,17 +134,36 @@ const boutonsLooks = LOOKS.map((l, i) => {
   b.prepend(Object.assign(document.createElement('kbd'), { textContent: i < 10 ? (i + 1) % 10 : 'H' }))
   return b
 })
-// Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, retenu d'une visite à l'autre.
-const effets = {}
+// Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, et ses curseurs quand il est allumé.
+// Un curseur : [clé, nom, mini, maxi, pas, réglage d'origine, unité].
+const REGLAGES = [
+  ['ao', 'Occlusion ambiante', [['force', 'Force', 0, 180, 5, 100, ' %'], ['largeur', 'Largeur', 50, 200, 5, 100, ' %']]],
+  ['tone', 'Tone mapping', [['force', 'Force', 0, 100, 5, 100, ' %'], ['seuil', "N'agit qu'au-dessus de", 60, 96, 1, 72, ' % de clarté'], ['expo', 'Exposition', 90, 120, 1, 108, ' %']]],
+  ['etalonnage', 'Étalonnage', [['chaud', 'Chaud et froid', 0, 200, 5, 100, ' %'], ['satu', 'Couleur', 80, 140, 1, 112, ' %'], ['contraste', 'Contraste', 0, 80, 2, 30, ' %']]],
+  ['bloom', 'Bloom des sources', [['force', 'Force', 0, 250, 5, 100, ' %'], ['etendue', 'Étendue', 40, 220, 5, 100, ' %']]],
+  ['brume', 'Brouillard en volume', [['densite', 'Densité', 0, 300, 5, 100, ' %'], ['hauteur', 'Hauteur de la nappe', 30, 300, 5, 100, ' %'], ['depuis', 'Commence à', 0, 20, 0.5, 0, ' m'], ['lampe', 'Sous le réverbère (la nuit)', 0, 250, 5, 100, ' %']]],
+  ['champ', 'Profondeur de champ', [['flou', 'Flou', 0, 250, 5, 100, ' %'], ['zone', 'Zone nette', 0, 80, 2, 20, ' %']]],
+  ['vent', 'Vent', [['force', 'Force', 0, 300, 5, 100, ' %']]],
+  ['grains', 'Particules', [['nombre', 'Nombre', 100, 3000, 50, 900, ''], ['taille', 'Taille', 40, 250, 5, 100, ' %'], ['petales', 'Part de pétales', 0, 100, 2, 10, ' %']]],
+  ['pbr', 'Matières PBR', [['force', 'Force des reflets', 0, 200, 5, 100, ' %']]],
+  ['bruit', 'Bruit procédural', [['force', 'Force', 0, 200, 5, 100, ' %'], ['taille', 'Taille des motifs', 50, 300, 5, 100, ' %']]],
+  ['gi', 'Illumination globale', [['force', 'Force', 0, 300, 5, 100, ' %']]],
+]
+const effets = {}, reglages = {}
 const MIEN = LOOKS.findIndex((l) => l.nom === 'My Hero')
-for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources'], ['brume', 'Brouillard en volume'], ['champ', 'Profondeur de champ'], ['vent', 'Vent'], ['grains', 'Particules'], ['pbr', 'Matières PBR'], ['bruit', 'Bruit procédural'], ['gi', 'Illumination globale']]) {
+for (const [cle, nom, curseurs] of REGLAGES) {
+  const bloc = document.createElement('div')
+  bloc.className = 'fx'
   const b = document.createElement('button')
   b.type = 'button'
   b.id = 'fx-' + cle
   b.textContent = nom
+  const sous = document.createElement('div')
+  sous.className = 'curseurs'
   const poser = (v) => {
     effets[cle] = v
     b.setAttribute('aria-pressed', String(v === 1))
+    bloc.classList.toggle('allume', v === 1)
   }
   poser(Number(retenu('fx.' + cle) ?? 0))
   b.onclick = () => {
@@ -151,7 +171,84 @@ for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping']
     retenir('fx.' + cle, String(effets[cle]))
     if (effets[cle] && etat.look !== MIEN) $('looks').children[MIEN].click()
   }
-  $('effets').append(b)
+  reglages[cle] = {}
+  const remises = []
+  for (const [k, titre, mini, maxi, pas, origine, unite] of curseurs) {
+    const label = document.createElement('label')
+    label.htmlFor = `r-${cle}-${k}`
+    const dit = document.createElement('output')
+    label.append(titre + ' : ', dit)
+    const c = document.createElement('input')
+    Object.assign(c, { type: 'range', id: label.htmlFor, min: mini, max: maxi, step: pas })
+    c.value = retenu(`r.${cle}.${k}`) ?? origine
+    const lire = () => {
+      reglages[cle][k] = Number(c.value)
+      dit.textContent = String(Number(c.value)).replace('.', ',') + unite
+    }
+    lire()
+    c.oninput = () => {
+      lire()
+      retenir(`r.${cle}.${k}`, c.value)
+    }
+    remises.push(() => {
+      c.value = origine
+      c.oninput()
+    })
+    sous.append(label, c)
+  }
+  const origine = document.createElement('button')
+  origine.type = 'button'
+  origine.className = 'origine'
+  origine.textContent = "Réglages d'origine"
+  origine.onclick = () => remises.forEach((r) => r())
+  sous.append(origine)
+  bloc.append(b, sous)
+  $('effets').append(bloc)
+}
+// Ce qui est allumé et comment, à coller dans la discussion.
+$('copier').onclick = async () => {
+  const lignes = REGLAGES.filter(([cle]) => effets[cle]).map(([cle, nom, curseurs]) => `${nom} : ${curseurs.map(([k, titre, , , , , unite]) => `${titre} ${reglages[cle][k]}${unite}`).join(', ')}`)
+  const texte = lignes.length ? `Effets My Hero (${moment.texte})\n${lignes.join('\n')}` : 'Aucun effet allumé.'
+  const zone = $('copie')
+  try {
+    await navigator.clipboard.writeText(texte)
+    $('copier').textContent = 'Copié'
+    zone.hidden = true
+  } catch {
+    // Pas le droit d'écrire dans le presse-papiers : le texte reste à l'écran, déjà choisi.
+    zone.hidden = false
+    zone.value = texte
+    zone.select()
+    $('copier').textContent = 'Texte à copier ci-dessous'
+  }
+  setTimeout(() => ($('copier').textContent = 'Copier mes réglages'), 2500)
+}
+/** Les curseurs, traduits pour les nuanceurs. */
+function regler() {
+  const r = reglages
+  U.uAOForce.value = r.ao.force / 100
+  U.uAOLarge.value = r.ao.largeur / 100
+  U.uPBRForce.value = r.pbr.force / 100
+  U.uBruitForce.value = r.bruit.force / 100
+  U.uBruitTaille.value = r.bruit.taille / 100
+  U.uGIForce.value = r.gi.force / 100
+  const a = EFFETS_APRES
+  a.uToneForce.value = r.tone.force / 100
+  a.uToneSeuil.value = r.tone.seuil / 100
+  a.uToneExpo.value = r.tone.expo / 100
+  a.uEtChaud.value = r.etalonnage.chaud / 100
+  a.uEtSatu.value = r.etalonnage.satu / 100
+  a.uEtContr.value = r.etalonnage.contraste / 100
+  a.uDebordForce.value = r.bloom.force / 100
+  a.uBrumeDens.value = r.brume.densite / 100
+  a.uBrumeHaut.value = r.brume.hauteur / 100
+  a.uBrumeDe.value = r.brume.depuis
+  a.uBrumeLampe.value = r.brume.lampe / 100
+  a.uNetFlou.value = r.champ.flou / 100
+  a.uNetZone.value = r.champ.zone / 100
+  grains.geometry.setDrawRange(0, r.grains.nombre)
+  grains.material.uniforms.uTaille.value = r.grains.taille / 100
+  grains.material.uniforms.uPetales.value = r.grains.petales / 100
 }
 $('comparer').onclick = () => {
   etat.comparer = !etat.comparer
@@ -209,7 +306,8 @@ function dessiner() {
   if (tete) tete.getWorldPosition(U.uTete.value).y += 0.1
   partages.uTete.value.copy(U.uTete.value)
   partages.uHeure.value = U.uTemps.value
-  partages.uVent.value = etat.look === MIEN ? effets.vent : 0
+  regler()
+  partages.uVent.value = etat.look === MIEN ? (effets.vent * reglages.vent.force) / 100 : 0
   for (const o of objets) { o.objet.visible = !!o.ombre && !o.cache; if (o.ombre) o.objet.material = o.ombre }
   const vers = partages.uSoleil.value
   soleilVoit.position.copy(vers).multiplyScalar(18)
@@ -287,7 +385,8 @@ function unLook(i, de, a) {
     debords.forEach((cible, k) => {
       flou.uniforms.uImage.value = source.texture
       flou.uniforms.uTri.value = k === 0 ? 2 : 0
-      flou.uniforms.uPas.value.set(k % 2 ? 0 : 1.3 / cible.width, k % 2 ? 1.3 / cible.height : 0)
+      const ecart = (1.3 * reglages.bloom.etendue) / 100
+      flou.uniforms.uPas.value.set(k % 2 ? 0 : ecart / cible.width, k % 2 ? ecart / cible.height : 0)
       passer(flou, cible)
       source = cible
     })
@@ -426,7 +525,7 @@ async function charger() {
     // Il court sur place : l'air qu'il traverserait arrive sur les fanions.
     souple.toiles.vent.z += (-(ALLURES[nom] ?? 0) - souple.toiles.vent.z) * (1 - Math.exp(-dt * 4))
     // Le même vent que dans les cheveux soulève les fanions, par rafales.
-    const rafale = etat.look === MIEN && effets.vent ? 2.2 + 1.4 * Math.sin(U.uTemps.value * 1.3) * Math.sin(U.uTemps.value * 0.57 + 1) : 0
+    const rafale = etat.look === MIEN && effets.vent ? (reglages.vent.force / 100) * (2.2 + 1.4 * Math.sin(U.uTemps.value * 1.3) * Math.sin(U.uTemps.value * 0.57 + 1)) : 0
     souple.toiles.vent.x += (rafale - souple.toiles.vent.x) * (1 - Math.exp(-dt * 4))
     souple.avancer(dt)
     corps.updateMatrixWorld(true)
