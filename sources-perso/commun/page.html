@@ -43,6 +43,8 @@ button:focus-visible{outline:3px solid #0b7d50;outline-offset:2px}
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+// Un perso habillé (page.cjs) met ici ses teintes et ce que son étoffe a de souple. Le corps nu n'en a pas.
+const HABITS = null
 
 const $ = (id) => document.getElementById(id)
 const vue = $('vue')
@@ -69,6 +71,75 @@ const encre = new THREE.MeshBasicMaterial({ color: 0x18151e, side: THREE.BackSid
 encre.onBeforeCompile = (s) => {
   s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * clamp(distance(cameraPosition, (modelMatrix * vec4(position, 1.)).xyz) * .00085, .0006, .0045);')
 }
+/** Deux tons par matière, comme dans le jeu : au soleil et à l'ombre, et un liseré sur les plus sombres. */
+const versSoleil = { value: new THREE.Vector3(0, 1, 0) }
+function peinture({ clair, ombre, debut = 0, lisere = 0 }, dessin, couche) {
+  const c = (t) => ({ value: new THREE.Vector3(...t).divideScalar(255) })
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    defines: dessin ? { DESSIN: (0.004 + couche * 5e-5).toFixed(6) } : {},
+    uniforms: { uClair: c(clair), uOmbre: c(ombre), uReglage: { value: new THREE.Vector2(debut, lisere) }, uSoleil: versSoleil },
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      varying vec3 vN; varying vec3 vO;
+      void main() {
+        #include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vec4 la = modelMatrix * vec4(transformed, 1.);
+        vN = mat3(modelMatrix) * objectNormal; vO = cameraPosition - la.xyz;
+        gl_Position = projectionMatrix * viewMatrix * la;
+        #ifdef DESSIN
+          vec4 d = projectionMatrix * viewMatrix * (la + vec4(normalize(vO) * DESSIN, 0.));
+          gl_Position.z = d.z / d.w * gl_Position.w;
+        #endif
+      }`,
+    fragmentShader: `uniform vec3 uClair, uOmbre, uSoleil; uniform vec2 uReglage; varying vec3 vN; varying vec3 vO;
+      void main() {
+        vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
+        float s = dot(n, uSoleil), bord = 1. - abs(dot(n, normalize(vO)));
+        gl_FragColor = vec4(mix(uOmbre, uClair, smoothstep(uReglage.x, uReglage.x + .03, s)) + smoothstep(.66, .72, bord) * step(.12, s) * uReglage.y * vec3(.24, .19, .36), 1.);
+      }`,
+  })
+}
+/** Comme dans le jeu : là où deux pièces se touchent à l'écran, un trait les sépare. Chaque pièce se dessine d'abord d'une couleur à elle. */
+const numeros = new THREE.WebGLRenderTarget(1, 1, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter })
+const separer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  transparent: true, depthTest: false, depthWrite: false,
+  uniforms: { uNumeros: { value: numeros.texture }, uPas: { value: 1 } },
+  vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `uniform sampler2D uNumeros; uniform float uPas;
+    // Le numéro de la pièce, et à quelle distance elle est, en mètres.
+    vec2 n(vec2 d) { vec4 c = texelFetch(uNumeros, ivec2(gl_FragCoord.xy + d), 0); return vec2(c.r, c.r > 0. ? dot(c.gb, vec2(8., 8. / 255.)) : 99.); }
+    void main() {
+      vec2 ici = n(vec2(0.)); float t = 0.;
+      for (int i = 0; i < 8; i++) {
+        vec2 d = vec2(cos(float(i) * .7854), sin(float(i) * .7854)) * uPas, b = n(d), c = n(-d);
+        t += float(b.x > ici.x + .002 || b.y + c.y - 2. * ici.y < -.045);
+      }
+      gl_FragColor = vec4(.03, .027, .043, smoothstep(.5, 2.5, t));
+    }`,
+}))
+separer.frustumCulled = false
+const calque = new THREE.Scene().add(separer)
+const numero = (n) => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: { uNumero: { value: n / 255 } },
+  vertexShader: `#include <common>
+    #include <skinning_pars_vertex>
+    varying float vLoin;
+    void main() {
+      #include <skinbase_vertex>
+      #include <begin_vertex>
+      #include <skinning_vertex>
+      vec4 la = modelViewMatrix * vec4(transformed, 1.);
+      vLoin = -la.z / 8.; gl_Position = projectionMatrix * la;
+    }`,
+  fragmentShader: 'uniform float uNumero; varying float vLoin; void main() { float g = floor(vLoin * 255.) / 255.; gl_FragColor = vec4(uNumero, g, (vLoin - g) * 255., 1.); }',
+})
+const pieces = []
 const ombre = new THREE.Mesh(new THREE.CircleGeometry(0.34, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x18151e, transparent: true, opacity: 0.16 }))
 ombre.position.y = 0.002
 scene.add(ombre)
@@ -76,6 +147,9 @@ scene.add(ombre)
 function taille() {
   const l = vue.clientWidth, h = vue.clientHeight
   rendu.setSize(l, h, false)
+  const r = rendu.getPixelRatio()
+  numeros.setSize(l * r, h * r)
+  separer.material.uniforms.uPas.value = 1.1 * r
   camera.aspect = l / h
   camera.updateProjectionMatrix()
 }
@@ -142,19 +216,30 @@ attendre().then((gltf) => {
   $('etat').remove()
   const corps = gltf.scene
   scene.add(corps)
-  let peau
-  corps.traverse((o) => { if (o.isSkinnedMesh) peau = o })
-  peau.material = argile
-  peau.frustumCulled = false
-  const trait = new THREE.SkinnedMesh(peau.geometry, encre)
-  trait.bind(peau.skeleton, peau.bindMatrix)
-  trait.frustumCulled = false
-  const fil = boucles(peau)
-  fil.visible = false
-  peau.parent.add(trait, fil)
+  const peaux = []
+  corps.traverse((o) => { if (o.isSkinnedMesh) peaux.push(o) })
+  const peau = peaux[0]
+  for (const o of peaux) {
+    const infos = { ...o.parent.userData, ...o.userData }
+    const matiere = o.material.name
+    o.material = HABITS ? peinture(HABITS.TEINTES[matiere], infos.dessin, infos.couche) : argile
+    o.renderOrder = infos.couche ?? 0
+    o.frustumCulled = false
+    // Son cou n'est qu'une teinte plus sombre de sa peau : pas de trait entre les deux.
+    if (HABITS) pieces.push({ o, peint: o.material, numero: infos.dessin ? null : numero(matiere.startsWith('PeauBrune') ? 8 : pieces.length * 2 + 10) })
+    if (HABITS) continue
+    const trait = new THREE.SkinnedMesh(o.geometry, encre)
+    trait.bind(o.skeleton, o.bindMatrix)
+    trait.frustumCulled = false
+    o.parent.add(trait)
+  }
+  const fil = HABITS ? null : boucles(peau)
+  if (fil) { fil.visible = false; peau.parent.add(fil) }
   const os = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b]))
   const repos = Object.fromEntries(peau.skeleton.bones.map((b) => [b.name, b.quaternion.clone()]))
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
+  corps.updateMatrixWorld(true)
+  const souple = HABITS && new HABITS.Souplesse({ modele: corps, os: (n) => os[n] })
   const mixeur = new THREE.AnimationMixer(corps)
   let action = null, reprise = 0
 
@@ -184,12 +269,12 @@ attendre().then((gltf) => {
   }
   bouton($('mains'), 'Celles du geste', () => { etat.main = '' }, 'main').click()
   for (const n of Object.keys(mains)) bouton($('mains'), JOLIS[n] ?? n[0].toUpperCase() + n.slice(1), () => { etat.main = n; if (etat.suivre !== 'main') $('pres').click() }, 'main')
-  bouton($('reglages'), 'Voir les boucles', (v) => { fil.visible = v })
+  if (fil) bouton($('reglages'), 'Voir les boucles', (v) => { fil.visible = v })
   bouton($('reglages'), 'Ralenti', (v) => { etat.vitesse = v ? 0.2 : 1 })
   bouton($('reglages'), 'Tourne tout seul', (v) => { etat.tourner = v })
 
   const cible = new THREE.Vector3(), voulu = new THREE.Vector3()
-  const lieu = () => (etat.suivre === 'main' ? os.majeur1G : os.dos).getWorldPosition(voulu)
+  const lieu = () => (os[etat.viser] ?? (etat.suivre === 'main' ? os.majeur1G : os.dos)).getWorldPosition(voulu)
   /** `a` : de quel côté on regarde, en degrés. */
   function regarder(a, loin) {
     corps.updateMatrixWorld(true)
@@ -208,7 +293,7 @@ attendre().then((gltf) => {
   const pres = bouton($('oeil'), 'Main de près', (v) => { etat.suivre = v ? 'main' : 'corps'; regarder(cote, v ? 0.85 : LOIN()) })
   pres.id = 'pres'
   regarder(35, LOIN())
-  window.essai = { jouer, regarder, etat, mixeur, os, LOIN }
+  window.essai = { jouer, regarder, etat, mixeur, os, LOIN, pieces }
 
   let avant = performance.now()
   rendu.setAnimationLoop((t) => {
@@ -219,6 +304,7 @@ attendre().then((gltf) => {
     if (etat.main) for (const [b, q] of mains[etat.main]) b.quaternion.copy(q)
     for (const [aide, de] of Object.entries(AIDES)) for (const c of 'GD') os[aide + c].quaternion.slerpQuaternions(repos[de + c], os[de + c].quaternion, 0.5)
     corps.updateMatrixWorld(true)
+    if (souple) { souple.avancer(dt * etat.vitesse); corps.updateMatrixWorld(true) }
     lieu()
     voulu.sub(cible).multiplyScalar(1 - Math.exp(-dt * 7))
     cible.add(voulu)
@@ -227,11 +313,26 @@ attendre().then((gltf) => {
     orbite.autoRotate = etat.tourner
     orbite.update()
     soleil.position.copy(camera.position).sub(orbite.target).applyAxisAngle(camera.up, 0.95).setY(2.4).add(orbite.target)
+    versSoleil.value.copy(soleil.position).sub(orbite.target).normalize()
     soleil.target.position.copy(orbite.target)
     soleil.target.updateMatrixWorld()
     os.bassin.getWorldPosition(voulu)
     ombre.position.set(voulu.x, 0.002, voulu.z)
+    if (pieces.length) {
+      for (const { o, numero } of pieces) if (numero) o.material = numero; else o.visible = false
+      ombre.visible = false
+      rendu.setRenderTarget(numeros)
+      rendu.render(scene, camera)
+      rendu.setRenderTarget(null)
+      ombre.visible = true
+      for (const { o, peint } of pieces) { o.visible = true; if (peint) o.material = peint }
+    }
     rendu.render(scene, camera)
+    if (pieces.length) {
+      rendu.autoClear = false
+      rendu.render(calque, camera)
+      rendu.autoClear = true
+    }
   })
 }).catch((e) => { $('etat').textContent = `Le corps n'a pas pu se charger : ${e.message}` })
 </script>

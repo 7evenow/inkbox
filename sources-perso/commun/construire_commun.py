@@ -24,11 +24,12 @@ def animer_tout(arm, corps, sans):
     import animations_bagarre
     siens = animations_bagarre.clips(corps, DU_DEUXIEME)
     tous = animations.clips()
-    commun.animer(arm, corps, {n: tous[n] for n in DE_TOUS} | {n: siens[n] for n in DU_DEUXIEME}, sans)
+    doucement = getattr(corps, "doucement", lambda clip: clip)                # habillé, il écarte ses mains de son pantalon
+    commun.animer(arm, corps, {n: doucement(tous[n]) for n in DE_TOUS} | {n: doucement(siens[n]) for n in DU_DEUXIEME}, sans)
     fige = lambda P: (lambda u: animations.complet(P), 2 / animations.IPS, False, 0)
     for nom, (P, mains) in POSES.items():
         corps.mains = dict(zip("GD", mains))
-        commun.animer(arm, corps, {f"Pose {nom}": fige(P)}, sans)
+        commun.animer(arm, corps, {f"Pose {nom}": doucement(fige(P))}, sans)
     reste = tuple(n for n in commun.OS if not n.startswith((*S.DOIGTS, "pouce")))
     for nom in S.MAINS:
         corps.mains = {"G": nom, "D": nom}

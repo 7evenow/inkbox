@@ -12,10 +12,12 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
+import animations  # noqa: E402
 import construire_perso as commun  # noqa: E402
 import modele as M  # noqa: E402
 import squelette as S  # noqa: E402
 from outils import degre  # noqa: E402
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d  # noqa: E402
 
 PEINTES = ("Tete2", "Cou2", "Oreilles2", "Cuisses2", "Mains2", "Sous_manches2", "Maillot2", "Col_maillot2", "Dessin2_maillot")       # la peau commune les remplace
 SERREES = ("Short2",)              # au plus près du corps : il plie comme lui
@@ -51,6 +53,10 @@ class Habille:
         self.normales = self.lisses(v, f)
         for q in self.pieces:
             self.ajuster(q, rang)
+        short = next(q for q in self.pieces if q["nom"] == "Short2")
+        for q in self.pieces:                                                 # ses coutures plient avec lui
+            if q["nom"].startswith("Dessin2_short"):
+                q["W"] = self.poids_de(short, q["v"])
         self.peindre()
 
     def d_avant(self):
@@ -176,12 +182,25 @@ class Habille:
         # d'un point à l'autre, le plus proche de la peau peut sauter : on étale
         a = np.unique(np.sort(np.array([(x, y) for f in q["f"] for x, y in zip(f, f[1:] + f[:1])]), 1), axis=0)
         val = np.maximum(np.bincount(a.ravel(), minlength=len(W)), 1)[:, None]
-        for _ in range(6):
+        for _ in range(24):
             T = np.zeros_like(W)
             np.add.at(T, a[:, 0], W[a[:, 1]])
             np.add.at(T, a[:, 1], W[a[:, 0]])
             W = W * .4 + T / val * .6
         q["W"] = W
+
+    @staticmethod
+    def poids_de(q, p):
+        """Les poids de la pièce `q`, là où elle passe le plus près de chaque point."""
+        tri = np.array([t for f in q["f"] for t in ((f[0], f[i], f[i + 1]) for i in range(1, len(f) - 1))])
+        arbre = BVHTree.FromPolygons([Vector(x) for x in q["v"]], tri.tolist())
+        W = np.zeros((len(p), q["W"].shape[1]))
+        for i, x in enumerate(p):
+            la, _, k, _ = arbre.find_nearest(Vector(x))
+            a, b, c = q["v"][tri[k]]
+            part = np.linalg.lstsq(np.stack([np.append(e, 200) for e in (a, b, c)], 1), np.append(la, 200), rcond=None)[0]
+            W[i] = np.clip(part, 0, 1) @ q["W"][tri[k]]
+        return W / W.sum(1, keepdims=True)
 
     def cachee(self, c, ou):
         """Les carreaux de peau d'où l'on ne voit dehors dans aucune direction. Leurs voisins aussi doivent l'être : au bord d'un habit, la peau continue dessous."""
@@ -215,9 +234,12 @@ class Habille:
         du_bras = (x > 95) & (h < 720) & (h > 300) & (x > 95 + .35 * np.maximum(0, h - 640))
         ton = np.full(len(f), "Charbon", object)
         ton[h > 736] = "PeauBrune"
-        cou = (h > 736) & (x < 30) & (d < 34) & (h < 775 + .0 * d) & (np.hypot(x, d + 2) < 31)
-        ton[cou] = "PeauBruneCou"
-        ton[(h > 700) & (h <= 742) & (x < 40)] = "Nuit"
+
+        def sous(rang):                                                       # sous ce tour du cou (modele.COU) : la couleur change le long d'une boucle, sans escalier
+            _, ys, fd, fy, bd, by = M.COU[rang]
+            return h < np.interp(d, [bd - M.CD, (fd + bd) / 2 - M.CD, fd - M.CD], M.SOL - np.array([by, ys, fy]))
+        ton[(h > 736) & (x < 60) & sous(2)] = "PeauBruneCou"
+        ton[(h > 700) & (x < 40) & sous(1)] = "Nuit"
         ton[du_bras & (main < .06)] = "Nuit"
         ton[(h < 470) & ~du_bras] = "PeauBrune"
         garde = ~((h > 640) & (h < 722) & ~du_bras & (x > 34) | (h > 640) & (h < 712) & ~du_bras)
@@ -249,4 +271,92 @@ class Habille:
                 pts.append((v * (1, -1, 1))[::9])
                 poids.append(W[::9])
         W = np.concatenate(poids)
-        return type(c)({n: (p, monde(a), monde(b)) for n, (p, a, b) in self.os.items()}, np.concatenate(pts), {n: W[:, i] for i, n in enumerate(self.noms) if W[:, i].any()})
+        larges = np.concatenate([q["v"] for q in self.pieces if q["nom"] in ("Pantalon2", "Pans2", "Ceinture2")]) * (1, -1, 1)
+        return mains_dehors(type(c))({n: (p, monde(a), monde(b)) for n, (p, a, b) in self.os.items()}, np.concatenate(pts), {n: W[:, i] for i, n in enumerate(self.noms) if W[:, i].any()}, larges)
+
+
+def mains_dehors(Base):
+    """Ses gestes sont faits pour une taille mince, et son pantalon est large : une main qui y entrerait s'en écarte, le bras s'ouvre depuis l'épaule."""
+    HAUTEURS, TOURS, AU_PLUS = 14, 24, 12                                     # découpage autour de la cuisse, et de combien un bras s'ouvre au plus, en degrés
+
+    class Corps(Base):
+        def __init__(self, os_, points, poids, larges):
+            super().__init__(os_, points, poids)
+            self.large = {}
+            for c, s in (("G", 1), ("D", -1)):
+                _, a, b = os_["cuisse." + c]
+                t, ang, r = self.autour(larges[larges[:, 0] * s > 0], a, np.eye(3), b - a, s)
+                g = np.zeros((HAUTEURS, TOURS))
+                np.maximum.at(g, (np.clip((t + .4) / 1.6 * HAUTEURS, 0, HAUTEURS - 1).astype(int), (ang / 2 / np.pi * TOURS).astype(int) % TOURS), r * (np.abs(t - .4) < .8))
+                for _ in range(2):                                            # sans marche d'une case à l'autre
+                    g = np.maximum(g, (np.roll(g, 1, 1) + 2 * g + np.roll(g, -1, 1)) / 4)
+                    g[1:-1] = np.maximum(g[1:-1], (g[:-2] + 2 * g[1:-1] + g[2:]) / 4)
+                self.large[c] = g
+
+        @staticmethod
+        def autour(p, a, R, axe, s):
+            """Où sont ces points autour de la cuisse : le long d'elle (0 : la hanche, 1 : le genou), de quel côté (0 : dehors) et à quelle distance."""
+            q = (p - a) @ R
+            u = axe / np.linalg.norm(axe)
+            t = q @ u
+            x = np.array([s, 0, 0]) - s * u[0] * u
+            x /= np.linalg.norm(x)
+            y = np.cross(u, x)
+            return t / np.linalg.norm(axe), np.arctan2(q @ y, q @ x) % (2 * np.pi), np.hypot(q @ x, q @ y)
+
+        def ouvrir(self, L, base, R, c, s, angle):
+            e = "epaule." + c
+            L["bras." + c] = R[e].T @ R["torse"] @ animations.ry(-s * angle) @ R["torse"].T @ R["bras." + c]
+
+        def poser(self, P):
+            L, base = super().poser(P)
+            for c, s in (("G", 1), ("D", -1)):
+                if P.get("ouvre" + c, 0) > .01:
+                    self.ouvrir(L, base, self.monde(L, base)[0], c, s, P["ouvre" + c])
+            return L, base
+
+        def a_ouvrir(self, P):
+            """De combien chaque bras doit s'ouvrir dans cette pose pour que sa main sorte du pantalon."""
+            L, base = super().poser(P)
+            ouverts = {}
+            for c, s in (("G", 1), ("D", -1)):
+                ouvert = 0
+                for _ in range(5):
+                    R, T = self.monde(L, base)
+                    m = "main." + c
+                    long = R[m] @ self.dir[m]
+                    p = np.stack([T[m] - 26 * long, T[m] + 8 * long, T[m] + 34 * long, T[m] + 62 * long])
+                    _, a, b = self.os["cuisse." + c]
+                    t, ang, r = self.autour(p, T["cuisse." + c], R["cuisse." + c], b - a, s)
+                    i, j = (t + .4) / 1.6 * HAUTEURS - .5, ang / 2 / np.pi * TOURS - .5
+                    i0, j0 = np.floor(i).astype(int), np.floor(j).astype(int)
+                    lu = sum(self.large[c][np.clip(i0 + di, 0, HAUTEURS - 1), (j0 + dj) % TOURS] * np.abs(1 - di - (i - i0)) * np.abs(1 - dj - (j - j0)) for di in (0, 1) for dj in (0, 1))
+                    bord = np.clip((t + .4) / .1, 0, 1) * np.clip((1.2 - t) / .1, 0, 1) * np.clip(np.cos(ang) * 2 + .6, 0, 1)      # du côté dehors seulement
+                    entre = float(((lu + [16, 16, 13, 9] - r) * bord).max())
+                    if entre < .5 or ouvert >= AU_PLUS:
+                        break
+                    angle = min(np.degrees(entre / np.linalg.norm(T[m] - T["bras." + c])), AU_PLUS - ouvert)
+                    ouvert += angle
+                    self.ouvrir(L, base, R, c, s, angle)
+                ouverts[c] = ouvert
+            return ouverts
+
+        def doucement(self, clip):
+            """Le même geste, les bras ouverts juste ce qu'il faut : ils s'ouvrent avant d'en avoir besoin et se referment après, sans à-coup."""
+            fn, duree, boucle, vitesse = clip
+            n = max(2, round(duree * animations.IPS))
+            faut = np.array([list(self.a_ouvrir(fn(i / n)).values()) for i in range(n + (0 if boucle else 1))])
+            if not faut.any():
+                return clip
+            mode = "wrap" if boucle else "nearest"
+            courbe = gaussian_filter1d(maximum_filter1d(faut, 11, axis=0, mode=mode), 3, axis=0, mode=mode)
+
+            def ouvert(u):
+                x = u * n
+                i = int(np.floor(x))
+                lu = lambda k: courbe[k % n if boucle else min(max(k, 0), len(courbe) - 1)]
+                g, d = lu(i) + (x - i) * (lu(i + 1) - lu(i))
+                return fn(u) | {"ouvreG": g, "ouvreD": d}
+            return ouvert, duree, boucle, vitesse
+
+    return Corps
