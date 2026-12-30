@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as HABITS from './habits.js'
 import { decor } from './decor.js'
 import { duPerso, FAMILLES as F, partages, pourLOmbre } from './matieres.js'
+import { particules } from './particules.js'
 import { APRES, CIELS_A_ETEINDRE, COMMUN, FLOU, LOOKS, PAPIER, lHeure } from './looks.js'
 
 THREE.ColorManagement.enabled = false
@@ -70,9 +71,10 @@ const U = {
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 // Le débordement des sources : ses images à lui, serrées puis larges.
 const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
-const EFFETS_APRES = { uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture } }
+const EFFETS_APRES = { uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
 const apres = passe(APRES, { ...EFFETS_APRES, uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
+const grains = particules({ uTemps: U.uTemps, uNuit: U.uNuit, uEch: U.uEch, uRes: U.uRes, uLampe: U.uLampe, uProf: U.uProf })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
 function taille() {
@@ -134,7 +136,7 @@ const boutonsLooks = LOOKS.map((l, i) => {
 // Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, retenu d'une visite à l'autre.
 const effets = {}
 const MIEN = LOOKS.findIndex((l) => l.nom === 'My Hero')
-for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources']]) {
+for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources'], ['brume', 'Brouillard en volume'], ['champ', 'Profondeur de champ'], ['vent', 'Vent'], ['grains', 'Particules']]) {
   const b = document.createElement('button')
   b.type = 'button'
   b.id = 'fx-' + cle
@@ -205,6 +207,9 @@ boutonsLooks[Number(retenu('look')) || 0].click()
 const objets = []   // { objet, peint, ombre : sa matière vue du soleil, ou rien, cache }
 function dessiner() {
   if (tete) tete.getWorldPosition(U.uTete.value).y += 0.1
+  partages.uTete.value.copy(U.uTete.value)
+  partages.uHeure.value = U.uTemps.value
+  partages.uVent.value = etat.look === MIEN ? effets.vent : 0
   for (const o of objets) { o.objet.visible = !!o.ombre && !o.cache; if (o.ombre) o.objet.material = o.ombre }
   const vers = partages.uSoleil.value
   soleilVoit.position.copy(vers).multiplyScalar(18)
@@ -271,6 +276,9 @@ function unLook(i, de, a) {
   EFFETS_APRES.uTone.value = mien ? effets.tone : 0
   EFFETS_APRES.uEtalonne.value = mien ? effets.etalonnage : 0
   EFFETS_APRES.uDebord.value = mien ? effets.bloom : 0
+  EFFETS_APRES.uBrume.value = mien ? effets.brume : 0
+  EFFETS_APRES.uNet.value = mien ? effets.champ : 0
+  EFFETS_APRES.uFoyer.value = camera.position.distanceTo(orbite.target)
   if (mien && effets.bloom) {
     let source = image
     debords.forEach((cible, k) => {
@@ -291,6 +299,7 @@ function unLook(i, de, a) {
   rendu.setScissorTest(true)
   rendu.setScissor(Math.round(de * l), 0, Math.ceil((a - de) * l), h)
   passer(apres, null)
+  if (mien && effets.grains) rendu.render(grains, camera)
   rendu.setScissorTest(false)
 }
 
@@ -334,7 +343,7 @@ async function charger() {
     o.frustumCulled = false
     o.renderOrder = infos.couche ?? 0
     o.material = duPerso(teinte, reglages)
-    objets.push({ objet: o, nom: o.name, peint: o.material, ombre: infos.dessin ? null : pourLOmbre(false), teinte, reglages })
+    objets.push({ objet: o, nom: o.name, peint: o.material, ombre: infos.dessin ? null : pourLOmbre(false, famille === F.cheveux), teinte, reglages })
   }
 
   const peau = peaux[0]
@@ -413,6 +422,9 @@ async function charger() {
     corps.updateMatrixWorld(true)
     // Il court sur place : l'air qu'il traverserait arrive sur les fanions.
     souple.toiles.vent.z += (-(ALLURES[nom] ?? 0) - souple.toiles.vent.z) * (1 - Math.exp(-dt * 4))
+    // Le même vent que dans les cheveux soulève les fanions, par rafales.
+    const rafale = etat.look === MIEN && effets.vent ? 2.2 + 1.4 * Math.sin(U.uTemps.value * 1.3) * Math.sin(U.uTemps.value * 0.57 + 1) : 0
+    souple.toiles.vent.x += (rafale - souple.toiles.vent.x) * (1 - Math.exp(-dt * 4))
     souple.avancer(dt)
     corps.updateMatrixWorld(true)
     lieu().sub(cible).multiplyScalar(1 - Math.exp(-dt * 7))

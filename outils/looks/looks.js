@@ -954,6 +954,71 @@ uniform float uDore, uSombre, uCielSombre;   // l'heure : lumière du soir, nuit
 // Les effets à essayer, chacun avec son interrupteur.
 uniform float uTone, uEtalonne, uDebord;
 uniform sampler2D uDebord1, uDebord2;
+uniform float uBrume, uNet, uFoyer, uTemps;
+uniform vec2 uPlans;
+uniform vec3 uLampe;
+
+/** De 0 (net) à 1 : de combien un point est flou quand l'objectif fait le point sur le perso. */
+float flouEn(vec2 uv) {
+  float d = textureLod(uProf, uv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
+  return clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - .2, 0., 1.);
+}
+/** Profondeur de champ : ce qui est loin du perso, devant ou derrière, se floute. Lui reste net et ne bave pas sur le fond. */
+vec3 objectif(vec3 c) {
+  float ici = flouEn(vUv);
+  if (ici < .03) return c;
+  vec3 brut = textureLod(uImage, vUv, 0.).rgb, somme = brut;
+  float poids = 1.;
+  for (int i = 0; i < 40; i++) {
+    float f = sqrt((float(i) + .5) / 40.), a = float(i) * 2.39996;
+    vec2 e = vUv + vec2(cos(a), sin(a)) * f * ici * 12. * uEch / uRes;
+    float p = min(1., flouEn(e) / ici + .04);
+    somme += textureLod(uImage, e, 0.).rgb * p;
+    poids += p;
+  }
+  return somme / poids + (c - brut);
+}
+float grainAir(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
+float bouffee(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(mix(grainAir(i), grainAir(i + vec3(1, 0, 0)), f.x), mix(grainAir(i + vec3(0, 1, 0)), grainAir(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(grainAir(i + vec3(0, 0, 1)), grainAir(i + vec3(1, 0, 1)), f.x), mix(grainAir(i + vec3(0, 1, 1)), grainAir(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+/** Brouillard en volume : une nappe qui traîne au ras du toit et dérive, et la nuit le cône de lumière du réverbère dans l'air. */
+vec3 brumer(vec3 c) {
+  float d = textureLod(uProf, vUv, 0.).r;
+  vec4 w = uInvVP * vec4(vUv * 2. - 1., min(d, .99999) * 2. - 1., 1.);
+  vec3 v = w.xyz / w.w - uOeil;
+  float loin = length(v);
+  v /= loin;
+  float nuit = uNuitApres, bout = min(loin, 48.), pas = bout / 24., epais = 0.;
+  for (int i = 0; i < 24; i++) {
+    vec3 q = uOeil + v * (float(i) + .5) * pas;
+    float nappe = exp(-max(q.y, 0.) / .95);
+    if (nappe > .02) epais += nappe * smoothstep(.38, .68, bouffee(q * vec3(.55, 1.3, .55) + vec3(uTemps * .22, 0., uTemps * .1))) * pas;
+  }
+  float voile = 1. - exp(-epais * mix(.11, .22, nuit) - loin * mix(.006, .009, nuit) * step(d, .99999));
+  c = mix(c, mix(vec3(.76, .84, .99), vec3(.2, .21, .44), nuit), voile * .85);
+  if (nuit > 0.) {
+    vec3 tete = uLampe - vec3(0., .22, 0.), o = uOeil - tete;
+    // Le rayon ne compte que dans la boule éclairée autour de la lampe.
+    float b = dot(o, v), delta = b * b - dot(o, o) + 30.;
+    if (delta > 0.) {
+      float de = max(-b - sqrt(delta), 0.), a = min(-b + sqrt(delta), loin);
+      if (a > de) {
+        float p2 = (a - de) / 28., lueur = 0.;
+        for (int i = 0; i < 28; i++) {
+          vec3 q = o + v * (de + (float(i) + .5) * p2);
+          float l = length(q);
+          lueur += smoothstep(.72, .9, -q.y / max(l, 1e-3)) / (1. + l * l * .3) * (.75 + .5 * bouffee(q * 1.6 + vec3(0., uTemps * .25, 0.))) * p2;
+        }
+        c += (1. - c) * vec3(1., .7, .38) * min(lueur * .42, .7) * nuit;
+      }
+    }
+  }
+  return c;
+}
 
 /** Tone mapping : sous 0,72 rien ne bouge, au-dessus les très clairs sont repliés au lieu d'être coupés au blanc. */
 vec3 courbe(vec3 c) {
@@ -1033,6 +1098,8 @@ void main() {
     }
     c *= 1. - .35 * pow(length(vUv - .5) * 1.15, 3.);
   }
+  if (uNet > .5) c = objectif(c);
+  if (uBrume > .5) c = brumer(c);
   // Le débordement des vraies sources : serré, puis large.
   if (uDebord > .5) c += clamp(textureLod(uDebord1, vUv, 0.).rgb * .55 + textureLod(uDebord2, vUv, 0.).rgb * .8, 0., 1.) * (1. - clamp(c, 0., 1.));
   if (uTone > .5) c = courbe(c);

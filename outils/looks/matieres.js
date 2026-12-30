@@ -12,6 +12,9 @@ export const partages = {
   uOmbre: { value: null },
   uVersOmbre: { value: new THREE.Matrix4() },
   uDoux: { value: 1 },
+  uVent: { value: 0 },
+  uHeure: { value: 0 },
+  uTete: { value: new THREE.Vector3() },
 }
 
 /** Un tissu posé sur un autre passe devant lui, vu de l'endroit : un pli du dessous ne le perce pas. */
@@ -32,6 +35,10 @@ const SOMMETS = `#include <common>
 #include <skinning_pars_vertex>
 out vec3 vN; out vec3 vP; out vec2 vUv;
 ${DEVANT}
+#ifdef VENT
+  uniform float uVent, uHeure;
+  uniform vec3 uTete;   // le milieu de la tête
+#endif
 void main() {
   vUv = uv;
   #include <beginnormal_vertex>
@@ -40,6 +47,12 @@ void main() {
   #include <begin_vertex>
   #include <skinning_vertex>
   vec4 la = modelMatrix * vec4(transformed, 1.);
+  #ifdef VENT
+    // Le vent dans les cheveux : plus une pointe est loin du crâne, plus elle plie. Par rafales.
+    float bout = smoothstep(.1, .27, distance(la.xyz, uTete)) * uVent * (.65 + .35 * sin(uHeure * 1.3) * sin(uHeure * .57 + 1.));
+    float onde = sin(uHeure * 6.3 + dot(la.xyz, vec3(11., 8., 9.)));
+    la.xyz += vec3(.02 + .016 * onde, .009 * sin(uHeure * 5.1 + la.x * 17.), .009 * onde) * bout;
+  #endif
   vP = la.xyz; vN = mat3(modelMatrix) * objectNormal;
   gl_Position = devant(projectionMatrix * viewMatrix * la, la, vN);
   #ifdef DESSIN
@@ -77,6 +90,7 @@ void ecrire(vec3 clair, vec3 ombre, float famille, float numero, vec3 n, vec3 p,
   sForme = vec4(plier(n), dot(n, uSoleil) - debut, auSoleil(p, n));
 }`
 
+const vent = () => ({ uVent: partages.uVent, uHeure: partages.uHeure, uTete: partages.uTete })
 const commun = () => ({ uSoleil: partages.uSoleil, uOmbre: partages.uOmbre, uVersOmbre: partages.uVersOmbre, uDoux: partages.uDoux })
 const c = (t) => ({ value: new THREE.Vector3(...t).divideScalar(255) })
 
@@ -85,8 +99,8 @@ export function duPerso({ clair, ombre, debut = 0 }, { dessin, couche = 0, enver
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
-    defines: { ...(dessin && { DESSIN: (0.004 + couche * 5e-5).toFixed(6) }), ...(cartes && { CARTES: 1 }), ...(envers && { ENVERS: 1 }), ...(toile && { TOILE: 1 }) },
-    uniforms: { ...commun(), uClair: c(clair), uOmbreT: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uDebut: { value: debut }, uDevant: { value: new THREE.Vector3(...devant) }, uFamille: { value: famille }, uNumero: { value: numero }, uCarte: { value: cartes?.[0] ?? null }, uCarteOmbre: { value: cartes?.[1] ?? null } },
+    defines: { ...(dessin && { DESSIN: (0.004 + couche * 5e-5).toFixed(6) }), ...(cartes && { CARTES: 1 }), ...(envers && { ENVERS: 1 }), ...(toile && { TOILE: 1 }), ...(famille === FAMILLES.cheveux && { VENT: 1 }) },
+    uniforms: { ...commun(), ...vent(), uClair: c(clair), uOmbreT: c(ombre), uClairE: c((envers ?? { clair }).clair), uOmbreE: c((envers ?? { ombre }).ombre), uDebut: { value: debut }, uDevant: { value: new THREE.Vector3(...devant) }, uFamille: { value: famille }, uNumero: { value: numero }, uCarte: { value: cartes?.[0] ?? null }, uCarteOmbre: { value: cartes?.[1] ?? null } },
     vertexShader: SOMMETS,
     fragmentShader: `uniform vec3 uClair, uOmbreT, uClairE, uOmbreE; uniform float uDebut, uFamille, uNumero; uniform sampler2D uCarte, uCarteOmbre;
       in vec3 vN; in vec3 vP; in vec2 vUv;
@@ -153,12 +167,12 @@ export function duDecor(clair, ombre, famille, numero, motif = 0, carte = null) 
 }
 
 /** Ce que voit le soleil : seule la profondeur compte. */
-export function pourLOmbre(toile) {
+export function pourLOmbre(toile, auVent) {
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
-    defines: toile ? { TOILE: 1 } : {},
-    uniforms: { uDevant: { value: new THREE.Vector3(0, 1, 0) } },
+    defines: { ...(toile && { TOILE: 1 }), ...(auVent && { VENT: 1 }) },
+    uniforms: { uDevant: { value: new THREE.Vector3(0, 1, 0) }, ...vent() },
     vertexShader: SOMMETS,
     fragmentShader: 'out vec4 rien; void main() { rien = vec4(1.); }',
   })
