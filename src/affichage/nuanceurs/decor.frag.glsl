@@ -118,6 +118,8 @@ void habiller(inout vec3 clair, inout vec3 ombre, int couche, vec4 lu) {
 }
 
 /** Des rangées de fenêtres tracées à l'encre. `soleil` : vers lui, dans le repère du mur. `creux` rend la part de vitre. */
+uniform float uFenetres, uPortee;  // la lueur des fenêtres sur le mur : sa force, et jusqu'où elle porte en mètres
+
 void percerFenetres(inout vec3 clair, inout vec3 ombre, inout float brille, vec3 soleil, out float creux) {
   creux = 0.;
   const float ETAGE = 3.5;
@@ -200,6 +202,27 @@ void percerFenetres(inout vec3 clair, inout vec3 ombre, inout float brille, vec3
     creux = max(creux, dalle);
   }
   brille = max(brille, allumee * vitre * (1. - max(trait, montant)) * mix(.45, .4, store) * mix(.55, 1., net));
+  // La nuit, chaque fenêtre allumée éclaire le mur autour d'elle, de sa couleur.
+  if (uNuit > 0. && uFenetres > 0.) {
+    vec3 lueur = vec3(0.);
+    float force = 0.;
+    for (int i = -1; i <= 1; i++) {
+      for (int j = -1; j <= 1; j++) {
+        vec2 autre = place + vec2(i, j);
+        if (autre.y < 0. || hacher(autre * 1.7 + vNumero * 9.1) < (baies ? .6 : .66)) continue;
+        float part = max(0., 1. - length(max(abs(d - vec2(i, j) * travee) - demi, 0.)) / uPortee);
+        lueur += piece(hacher(autre + vNumero * 5.3)) * part * part;
+        force += part * part;
+      }
+    }
+    if (force > 0.) {
+      float k = min(force, 1.) * uFenetres * uNuit * (1. - vitre);
+      vec3 teinte = lueur / force;
+      clair = mix(clair, clair * teinte * 1.25 + teinte * .12, k);
+      ombre = mix(ombre, ombre * teinte * 1.25 + teinte * .1, k);
+      brille = max(brille, k * .3);
+    }
+  }
   clair = mix(mix(clair, vec3(.85, .85, .93), .3), mix(mix(clair, verreClair, vitre), encre, max(trait, montant)), net);
   ombre = mix(mix(ombre, vec3(.6, .57, .8), .3), mix(mix(ombre, verreOmbre, vitre), encre, max(trait, montant)), net);
 }
@@ -259,7 +282,7 @@ void main() {
   if (vMatiere >= NEONS) brille = 1.;
 
   float face = smoothstep(.0, .02, dot(n, uSoleil));
-  float soleil = face * ensoleillement(vPosition, n);
+  float soleil = face * ensoleillementDoux(vPosition, n);
   // La trame se serre vers le bas des murs, comme sur une planche.
   float bas = n.y > .5 ? .26 : mix(.36, .15, smoothstep(0., 7., vPosition.y));
   float points = trame(vSurface, vMatiere == IMMEUBLE ? .22 : bas);

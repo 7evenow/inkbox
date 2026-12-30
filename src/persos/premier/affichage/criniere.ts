@@ -20,7 +20,7 @@ const BOULES: readonly Boule[] = [
   ['torse', 0, 1.21, -0.13, 0.165],
   ['torse', 0, 0.95, -0.02, 0.2],
 ]
-const CRIN: Omit<Brin, 'os' | 'ressort'> = { dernier: 0.2, mollit: 0.8, calme: 16, air: 1.4, pese: 5.5, flotte: 7, boules: BOULES }
+const CRIN: Omit<Brin, 'os' | 'ressort'> = { dernier: 0.2, mollit: 0.8, calme: 16, air: 1.4, pese: 5.5, flotte: 7, brise: 5, boules: BOULES }
 
 /** Fait vivre la crinière qu'il a dans son territoire. À créer tant qu'il est au repos. */
 export function criniere(perso: Perso): Brins {

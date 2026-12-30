@@ -38,7 +38,7 @@ export const HEURES = [
   null,
   { nuit: 0, soleil: 87, hauteur: 50, dore: 0 },
   { nuit: 0, soleil: 115, hauteur: 57, dore: 0 },
-  { nuit: 0, soleil: 192, hauteur: 15, dore: 0.9 },
+  { nuit: 0, soleil: 192, hauteur: 27, dore: 0.9 },
   { nuit: 1, soleil: 108, hauteur: 46, dore: 0 },
 ] as const
 

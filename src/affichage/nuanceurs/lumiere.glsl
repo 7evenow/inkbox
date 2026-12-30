@@ -10,6 +10,7 @@ uniform mat4 uVersPerso;
 uniform sampler2DShadow uOmbreDecor;  // le décor autour de lui, en détail
 uniform sampler2DShadow uOmbreLoin;   // toute la ville
 uniform sampler2DShadow uOmbrePerso;  // le perso, qui bouge
+uniform float uDouceur;               // 0 : ombres nettes ; 1 : la pénombre s'élargit loin de ce qui fait l'ombre
 
 float hacher(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * .1031);
@@ -46,6 +47,51 @@ float ensoleillement(vec3 p, vec3 n) {
   if (dansLaCarte(pres)) soleil = lireOmbre(uOmbreDecor, pres, pasPres);
   else if (dansLaCarte(loin)) soleil = lireOmbre(uOmbreLoin, loin, pasLoin);
   if (dansLaCarte(perso)) soleil = min(soleil, lireOmbre(uOmbrePerso, perso, pasPerso));
+  return soleil;
+}
+
+/**
+ * Une ombre portée qui naît nette au pied de ce qui la fait et s'adoucit en s'éloignant. Trois lectures, la référence avancée
+ * vers le soleil, disent à peu près à quelle distance est l'obstacle ; seize autres, en spirale, floutent à la largeur voulue.
+ */
+float lireDoux(sampler2DShadow carte, mat4 vers, vec3 c, float parPixel) {
+  float uvParMetre = length(vec3(vers[0][0], vers[1][0], vers[2][0]));
+  float zParMetre = length(vec3(vers[0][2], vers[1][2], vers[2][2]));
+  float cherche = .3 * uvParMetre;
+  float cache = 0., haut = 0., loinDessus = 0.;
+  for (int i = 0; i < 4; i++) {
+    vec2 q = c.xy + (vec2(i & 1, i >> 1) * 2. - 1.) * cherche;
+    cache += 1. - textureLod(carte, vec3(q, c.z), 0.);
+    haut += 1. - textureLod(carte, vec3(q, c.z - 2.5 * zParMetre), 0.);
+    loinDessus += 1. - textureLod(carte, vec3(q, c.z - 8. * zParMetre), 0.);
+  }
+  float net = lireOmbre(carte, c, parPixel);
+  if (cache < .01) return net;
+  float distance = .8 + 4. * haut / cache + 8. * loinDessus / cache;
+  float rayon = clamp(distance * .022 * uDouceur, 0., .35) * uvParMetre;
+  float texel = 1. / float(textureSize(carte, 0).x);
+  if (rayon < 2. * texel) return net;
+  float somme = 0.;
+  for (int i = 0; i < 16; i++) {
+    float a = float(i) * 2.39996, r = sqrt((float(i) + .5) / 16.) * rayon;
+    somme += textureLod(carte, vec3(c.xy + vec2(cos(a), sin(a)) * r, c.z), 0.);
+  }
+  return somme / 16.;
+}
+
+/** L'ensoleillement du décor, avec ses ombres douces. */
+float ensoleillementDoux(vec3 p, vec3 n) {
+  if (uDouceur <= 0.) return ensoleillement(p, n);
+  vec3 pres = (uVersDecor * vec4(p + n * .09, 1.)).xyz;
+  vec3 loin = (uVersLoin * vec4(p + n * .4, 1.)).xyz;
+  vec3 perso = (uVersPerso * vec4(p + n * .02, 1.)).xyz;
+  float pasPres = length(fwidth(pres.xy));
+  float pasLoin = length(fwidth(loin.xy));
+  float pasPerso = length(fwidth(perso.xy));
+  float soleil = 1.;
+  if (dansLaCarte(pres)) soleil = lireDoux(uOmbreDecor, uVersDecor, pres, pasPres);
+  else if (dansLaCarte(loin)) soleil = lireOmbre(uOmbreLoin, loin, pasLoin);
+  if (dansLaCarte(perso)) soleil = min(soleil, lireDoux(uOmbrePerso, uVersPerso, perso, pasPerso));
   return soleil;
 }
 
