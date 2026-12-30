@@ -667,26 +667,35 @@ uniform sampler2D uT3;             // le point au repos de chaque surface : le g
 uniform float uAOForce, uAOLarge, uPBRForce, uBruitForce, uBruitTaille, uGIForce;   // leurs curseurs
 /** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
 float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille / uBruitTaille); }
+/** Un bruit en volume : sur un mur comme au sol, des taches rondes et pas des coulures. */
+float grain3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  float n = dot(i, vec3(1., 57., 113.));
+  vec4 a = fract(sin(n + vec4(0., 1., 57., 58.)) * 43758.5453), b = fract(sin(n + vec4(113., 114., 170., 171.)) * 43758.5453);
+  vec4 m = mix(a, b, f.z);
+  return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.y);
+}
 /** Bruit procédural : des taches et un grain sur le béton, une trame sur les tissus, des fibres dans les cheveux. */
 vec3 grener(vec2 uv, Px x, vec3 c) {
   vec3 q = textureLod(uT3, uv, 0.).xyz / uBruitTaille;
   float g = 0.;
   if (x.fam == SOL || x.fam == MUR || x.fam == VILLE) {
-    float taches = bruit3(q * 1.3) * .6 + bruit3(q * 4.1 + 3.) * .4;
-    g = (smoothstep(.36, .66, taches) - .5) * .17 + (bruit3(q * 28.) - .5) * .2 * tient(x, .05) + (step(.72, bruit3(q * 11. + 7.)) * -.09) * tient(x, .1);
+    float taches = grain3(q * 1.3) * .6 + grain3(q * 4.1 + 3.) * .4;
+    g = (smoothstep(.36, .66, taches) - .5) * .17 + (grain3(q * 28.) - .5) * .2 * tient(x, .05) + (step(.72, grain3(q * 11. + 7.)) * -.09) * tient(x, .1);
     // Des fissures fines sur le sol.
     if (x.fam == SOL) {
       float f = abs(bruit(q.xz * 1.7 + 1.4 * vec2(bruit(q.xz * 3.), bruit(q.xz * 3. + 5.))) - .5);
       g -= smoothstep(.012, .003, f) * smoothstep(.45, .62, bruit(q.xz * .6 + 9.)) * .24 * tient(x, .03);
     }
   } else if (x.fam == TISSU) {
-    g = (bruit3(q * 190.) - .5) * .3 * tient(x, .009) + (bruit3(q * 26.) - .5) * .17;
+    g = (grain3(q * 190.) - .5) * .3 * tient(x, .009) + (grain3(q * 26.) - .5) * .17;
   } else if (x.fam == CHEVEUX) {
     g = (bruit(vec2(atan(q.x, q.z) * 70., q.y * 9.)) - .5) * .22 * tient(x, .012);
   } else if (x.fam == PEAU) {
-    g = (bruit3(q * 45.) - .5) * .07;
+    g = (grain3(q * 45.) - .5) * .07;
   } else if (x.fam == ACCENT) {
-    g = (bruit3(q * 9.) - .5) * .12 - step(.7, bruit3(q * 23.)) * .08 * tient(x, .04);
+    g = (grain3(q * 9.) - .5) * .12 - step(.7, grain3(q * 23.)) * .08 * tient(x, .04);
   }
   return c * max(1. + g * uBruitForce, 0.);
 }
@@ -840,6 +849,39 @@ float ombreLampe(Px x) {
   float vu = 0.;
   for (int i = 0; i < 64; i++) vu += texture(uOmbreL, vec3(c.xy + enDisque(i, 64) * rayon, z));
   return vu / 64.;
+}
+uniform float uFenetres, uFenForce, uFenPortee;
+/** La couleur de la fenêtre dont le milieu est en m, à la case cas du mur numéro num, ou rien si elle est éteinte. */
+vec3 fenetreEn(vec3 m, vec2 cas, float num) {
+  vec2 k_ = floor(vec2(m.x + m.z, m.y) / vec2(2.1, 3.));
+  if (hacher(cas + num) <= .68 && hacher(k_ + 13.) <= .66) return vec3(0.);
+  float k = hacher(k_);
+  return k < .62 ? vec3(1., .8, .42) : k < .82 ? vec3(.5, .88, 1.) : vec3(1., .5, .76);
+}
+/**
+ * La lumière des fenêtres voisines sur une façade : la même loi que le réverbère, sans palier, avec la couleur de chacune.
+ * Les fenêtres sont posées en grille (matieres.js) : on retrouve les neuf qui entourent le point.
+ */
+vec3 lueurFenetres(Px x) {
+  if (abs(x.n.y) > .5) return vec3(0.);
+  bool enZ = abs(x.n.x) > .5;
+  float le = enZ ? x.p.z : x.p.x, penche = enZ ? x.n.x : x.n.z, etire = 1. / max(abs(penche), .5);
+  // Le bandeau noir en haut d'un immeuble porte le numéro d'après : ses fenêtres sont celles du dessous.
+  float num = x.num - (distance(x.clair, vec3(.204, .18, .267)) < .03 ? 1. : 0.);
+  vec2 ici = floor(vec2(le, x.p.y) / vec2(2.1, 3.));
+  vec3 somme = vec3(0.);
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+    vec2 cas = ici + vec2(i, j), milieu = (cas + .5) * vec2(2.1, 3.);
+    vec2 ecart = max(abs(vec2(le, x.p.y) - milieu) - vec2(.58, .95), 0.) * vec2(etire, 1.);
+    float a = max(0., 1. - length(ecart) / uFenPortee);
+    if (a <= 0.) continue;
+    float autre = (enZ ? x.p.x : x.p.z) - (enZ ? x.n.z : x.n.x) * (milieu.x - le) / penche;
+    vec3 m = enZ ? vec3(autre, milieu.y, milieu.x) : vec3(milieu.x, milieu.y, autre);
+    vec3 c = fenetreEn(m, cas, num);
+    somme += c * c * a * a;   // au carré : sa teinte reste franche sur le mur au lieu de le blanchir
+  }
+  // Plusieurs fenêtres voisines s'ajoutent sans que le mur ne vire au clair.
+  return somme / (1. + .7 * lum(somme));
 }
 /** La flaque de la lampe : une lumière qui baisse sans palier, jusqu'à s'éteindre en douceur. */
 float flaque(Px x) {
@@ -1054,6 +1096,11 @@ vec4 look(vec2 uv) {
         }
       }
     }
+#ifdef OMBRES_PAGE
+    // Les fenêtres éclairent leur façade. Celles qui sont allumées brillent déjà : elles n'en reçoivent pas.
+    if (uFenetres > .5 && uNuit > 0. && uScene < .5 && (x.fam == VILLE || (x.fam == FENETRE && eclat == 0.)))
+      teinte += (x.clair * .9 + .06) * lueurFenetres(x) * .24 * uFenForce * uNuit;
+#endif
     float peint = smoothstep(.53, .57, tache) * .03 - smoothstep(.43, .39, tache) * .05;
     teinte *= 1. + (1. - uTextures) * peint * mix(1., .5, smoothstep(15., 60., x.dist)) * (an.y > .6 ? mix(.8, .35, uNuit) : 1.);
     teinte = mix(teinte, mix(vec3(.64, .79, .98), vec3(.09, .11, .3), uNuit), smoothstep(26., 120., x.dist) * mix(.66, .4, uNuit));
@@ -1154,7 +1201,8 @@ uniform sampler2D uDebord1, uDebord2;
 uniform float uBrume, uNet, uFoyer, uTemps;
 // Les curseurs des effets.
 uniform float uToneForce, uToneSeuil, uToneExpo, uEtChaud, uEtSatu, uEtContr, uDebordForce;
-uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetFlou, uNetZone;
+uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetZone;
+uniform sampler2D uNet1, uNet2;
 uniform vec2 uPlans;
 uniform vec3 uLampe;
 
@@ -1163,20 +1211,18 @@ float flouEn(vec2 uv) {
   float d = textureLod(uProf, uv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
   return clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - uNetZone, 0., 1.);
 }
-/** Profondeur de champ : ce qui est loin du perso, devant ou derrière, se floute. Lui reste net et ne bave pas sur le fond. */
+/**
+ * Profondeur de champ : ce qui est loin du perso, devant ou derrière, se fond dans deux images floutées en continu (un peu,
+ * puis beaucoup). Ce qui est net n'y pèse presque rien : le perso ne bave pas sur le fond.
+ */
 vec3 objectif(vec3 c) {
   float ici = flouEn(vUv);
-  if (ici < .03) return c;
-  vec3 brut = textureLod(uImage, vUv, 0.).rgb, somme = brut;
-  float poids = 1.;
-  for (int i = 0; i < 40; i++) {
-    float f = sqrt((float(i) + .5) / 40.), a = float(i) * 2.39996;
-    vec2 e = vUv + vec2(cos(a), sin(a)) * f * ici * 12. * uNetFlou * uEch / uRes;
-    float p = min(1., flouEn(e) / ici + .04);
-    somme += textureLod(uImage, e, 0.).rgb * p;
-    poids += p;
-  }
-  return somme / poids + (c - brut);
+  if (ici < .005) return c;
+  vec3 brut = textureLod(uImage, vUv, 0.).rgb;
+  vec4 a = textureLod(uNet1, vUv, 0.), b = textureLod(uNet2, vUv, 0.);
+  vec3 peu = a.rgb / max(a.a, 1e-4), tres = b.rgb / max(b.a, 1e-4);
+  vec3 flou = ici < .5 ? mix(brut, peu, ici * 2.) : mix(peu, tres, ici * 2. - 1.);
+  return flou + (c - brut);
 }
 float grainAir(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.5); }
 float bouffee(vec3 p) {
@@ -1311,6 +1357,38 @@ void main() {
 }
 `
 
+/** Profondeur de champ, premier temps : chaque point pèse dans le flou autant qu'il est flou lui-même. */
+export const NET_PRE = /* glsl */ `
+in vec2 vUv;
+out vec4 sortie;
+uniform sampler2D uImage, uProf;
+uniform vec2 uPlans, uPas;
+uniform float uFoyer, uNetZone;
+void main() {
+  float d = textureLod(uProf, vUv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
+  float w = clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - uNetZone, 0., 1.) + .002;
+  vec3 s = vec3(0.);
+  for (int i = 0; i < 4; i++) s += textureLod(uImage, vUv + uPas * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1), 0.).rgb;
+  sortie = vec4(s * .25 * w, w);
+}
+`
+/** Puis un flou doux dans un sens, à pas serrés : ni copies décalées ni traînées. */
+export const NET_FLOU = /* glsl */ `
+in vec2 vUv;
+out vec4 sortie;
+uniform sampler2D uImage;
+uniform vec2 uPas;
+void main() {
+  vec4 s = vec4(0.);
+  float poids = 0.;
+  for (int i = -7; i <= 7; i++) {
+    float w = exp(-.5 * float(i * i) / 7.8);
+    s += textureLod(uImage, vUv + uPas * float(i), 0.) * w;
+    poids += w;
+  }
+  sortie = s / poids;
+}
+`
 /** Un flou dans un sens, pour le halo. Au premier passage, on ne garde que ce qui brille. */
 export const FLOU = /* glsl */ `
 in vec2 vUv;

@@ -7,7 +7,7 @@ import * as HABITS from './habits.js'
 import { decor } from './decor.js'
 import { duPerso, FAMILLES as F, partages, pourLOmbre } from './matieres.js'
 import { particules } from './particules.js'
-import { APRES, CIELS_A_ETEINDRE, COMMUN, FLOU, LOOKS, PAPIER, lHeure } from './looks.js'
+import { APRES, CIELS_A_ETEINDRE, COMMUN, FLOU, LOOKS, NET_FLOU, NET_PRE, PAPIER, lHeure } from './looks.js'
 
 THREE.ColorManagement.enabled = false
 const $ = (id) => document.getElementById(id)
@@ -77,16 +77,34 @@ const U = {
   uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
-  uOmbresLampe: { value: 0 }, uDouces: { value: 0 }, uDouceur: { value: 1 }, uFlaque: { value: 1 },
+  uFenetres: { value: 0 }, uFenForce: { value: 1 }, uFenPortee: { value: 2.2 }, uOmbresLampe: { value: 0 }, uDouces: { value: 0 }, uDouceur: { value: 1 }, uFlaque: { value: 1 },
   uOmbreS: { value: ombreProf }, uDistS: { value: ombre.texture }, uVersSoleil: partages.uVersOmbre,
   uOmbreL: { value: lampeProf }, uDistL: { value: lampeOmbre.texture }, uVersLampeM: { value: new THREE.Matrix4() },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe((code === LOOKS.find((l) => l.nom === 'My Hero').code ? '#define OMBRES_PAGE\n' : '') + COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 // Le débordement des sources : ses images à lui, serrées puis larges.
 const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
-const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNetFlou: { value: 0 }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
+const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNet1: { value: null }, uNet2: { value: null }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
 const apres = passe(APRES, { ...EFFETS_APRES, uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
+// Profondeur de champ : deux images en plus petit, floutées un peu puis beaucoup.
+const nets = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+const netPre = passe(NET_PRE, { uImage: { value: image.texture }, uProf: U.uProf, uPlans: U.uPlans, uPas: { value: new THREE.Vector2() }, uFoyer: EFFETS_APRES.uFoyer, uNetZone: EFFETS_APRES.uNetZone })
+const netFlou = passe(NET_FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() } })
+EFFETS_APRES.uNet1.value = nets[0].texture
+EFFETS_APRES.uNet2.value = nets[2].texture
+/** La force du flou règle l'écart entre ses points, à pas serrés. */
+function flouter(force) {
+  netPre.uniforms.uPas.value.set(0.5 / image.width, 0.5 / image.height)
+  passer(netPre, nets[0])
+  const ecart = Math.min(2.2, 0.6 * U.uEch.value * force)
+  // Un peu : en travers puis en hauteur, au demi. Beaucoup : la même chose sur ce résultat, au quart.
+  for (const [de, vers, x, y, mesure] of [[0, 1, 1, 0, 0], [1, 0, 0, 1, 0], [0, 2, 0, 0, 2], [2, 3, 1, 0, 2], [3, 2, 0, 1, 2]]) {
+    netFlou.uniforms.uImage.value = nets[de].texture
+    netFlou.uniforms.uPas.value.set((x * ecart) / nets[mesure].width, (y * ecart) / nets[mesure].height)
+    passer(netFlou, nets[vers])
+  }
+}
 const grains = particules({ uTemps: U.uTemps, uNuit: U.uNuit, uEch: U.uEch, uRes: U.uRes, uLampe: U.uLampe, uProf: U.uProf, uTaille: { value: 1 }, uPetales: { value: 0.1 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
@@ -101,6 +119,7 @@ function taille() {
   formes.setSize(x, y)
   image.setSize(x, y)
   halos.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 12, 12, 32, 32][i]), Math.ceil(y / [4, 4, 12, 12, 32, 32][i])))
+  nets.forEach((c, i) => c.setSize(Math.ceil(x / [2, 2, 4, 4][i]), Math.ceil(y / [2, 2, 4, 4][i])))
   debords.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 9, 9][i]), Math.ceil(y / [4, 4, 9, 9][i])))
   U.uRes.value.set(x, y)
   U.uEch.value = Math.max(1, y / 1000)
@@ -149,20 +168,26 @@ const boutonsLooks = LOOKS.map((l, i) => {
 // Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, et ses curseurs quand il est allumé.
 // Un curseur : [clé, nom, mini, maxi, pas, réglage d'origine, unité].
 const REGLAGES = [
-  ['lampe', 'Ombres de la lampe', [['flaque', 'Largeur de la flaque', 50, 160, 5, 100, ' %']]],
+  ['lampe', 'Ombres de la lampe', [['flaque', 'Largeur de la flaque', 50, 160, 5, 90, ' %']]],
+  ['fenetres', 'Lumière des fenêtres', [['force', 'Force', 0, 250, 5, 100, ' %'], ['portee', 'Portée', 80, 300, 10, 220, ' cm']]],
   ['douces', 'Ombres douces', [['douceur', 'Douceur', 0, 300, 10, 100, ' %']]],
-  ['ao', 'Occlusion ambiante', [['force', 'Force', 0, 180, 5, 100, ' %'], ['largeur', 'Largeur', 50, 200, 5, 100, ' %']]],
-  ['tone', 'Tone mapping', [['force', 'Force', 0, 100, 5, 100, ' %'], ['seuil', "N'agit qu'au-dessus de", 60, 96, 1, 72, ' % de clarté'], ['expo', 'Exposition', 90, 120, 1, 108, ' %']]],
+  ['ao', 'Occlusion ambiante', [['force', 'Force', 0, 180, 5, 100, ' %'], ['largeur', 'Largeur', 50, 200, 5, 80, ' %']]],
+  ['tone', 'Tone mapping', [['force', 'Force', 0, 100, 5, 100, ' %'], ['seuil', "N'agit qu'au-dessus de", 60, 96, 1, 72, ' % de clarté'], ['expo', 'Exposition', 90, 120, 1, 100, ' %']]],
   ['etalonnage', 'Étalonnage', [['chaud', 'Chaud et froid', 0, 200, 5, 100, ' %'], ['satu', 'Couleur', 80, 140, 1, 112, ' %'], ['contraste', 'Contraste', 0, 80, 2, 30, ' %']]],
-  ['bloom', 'Bloom des sources', [['force', 'Force', 0, 250, 5, 100, ' %'], ['etendue', 'Étendue', 40, 220, 5, 100, ' %']]],
-  ['brume', 'Brouillard en volume', [['densite', 'Densité', 0, 300, 5, 100, ' %'], ['hauteur', 'Hauteur de la nappe', 30, 300, 5, 100, ' %'], ['depuis', 'Commence à', 0, 20, 0.5, 0, ' m'], ['lampe', 'Sous le réverbère (la nuit)', 0, 250, 5, 100, ' %']]],
-  ['champ', 'Profondeur de champ', [['flou', 'Flou', 0, 250, 5, 100, ' %'], ['zone', 'Zone nette', 0, 80, 2, 20, ' %']]],
+  ['bloom', 'Bloom des sources', [['force', 'Force', 0, 250, 5, 95, ' %'], ['etendue', 'Étendue', 40, 220, 5, 190, ' %']]],
+  ['brume', 'Brouillard en volume', [['densite', 'Densité', 0, 300, 5, 100, ' %'], ['hauteur', 'Hauteur de la nappe', 30, 300, 5, 120, ' %'], ['depuis', 'Commence à', 0, 20, 0.5, 0, ' m'], ['lampe', 'Sous le réverbère (la nuit)', 0, 250, 5, 110, ' %']]],
+  ['champ', 'Profondeur de champ', [['flou', 'Flou', 0, 250, 5, 20, ' %'], ['zone', 'Zone nette', 0, 80, 2, 50, ' %']]],
   ['vent', 'Vent', [['force', 'Force', 0, 300, 5, 100, ' %']]],
-  ['grains', 'Particules', [['nombre', 'Nombre', 100, 3000, 50, 900, ''], ['taille', 'Taille', 40, 250, 5, 100, ' %'], ['petales', 'Part de pétales', 0, 100, 2, 10, ' %']]],
-  ['pbr', 'Matières PBR', [['force', 'Force des reflets', 0, 200, 5, 100, ' %']]],
-  ['bruit', 'Bruit procédural', [['force', 'Force', 0, 200, 5, 100, ' %'], ['taille', 'Taille des motifs', 50, 300, 5, 100, ' %']]],
+  ['grains', 'Particules', [['nombre', 'Nombre', 100, 3000, 50, 300, ''], ['taille', 'Taille', 40, 250, 5, 80, ' %'], ['petales', 'Part de pétales', 0, 100, 2, 10, ' %']]],
+  ['pbr', 'Matières PBR', [['force', 'Force des reflets', 0, 200, 5, 20, ' %']]],
+  ['bruit', 'Bruit procédural', [['force', 'Force', 0, 200, 5, 40, ' %'], ['taille', 'Taille des motifs', 50, 300, 5, 100, ' %']]],
   ['gi', 'Illumination globale', [['force', 'Force', 0, 300, 5, 100, ' %']]],
 ]
+// Le départ est celui que Théo a réglé le 30 décembre : tout allumé sauf le vent. Les particules y sont un réglage de
+// cette scène, pas du jeu. ANCIENS garde les valeurs d'avant, pour y revenir d'un bouton.
+const ANCIENS = { 'lampe.flaque': 100, 'ao.largeur': 100, 'tone.expo': 108, 'bloom.force': 100, 'bloom.etendue': 100, 'brume.hauteur': 100, 'brume.lampe': 100, 'champ.flou': 100, 'champ.zone': 20, 'grains.nombre': 900, 'grains.taille': 100, 'pbr.force': 100, 'bruit.force': 100 }
+const ETEINTS = ['vent']
+const tousLes = []   // de quoi tout reposer d'un coup : (anciens) => …
 const effets = {}, reglages = {}
 const MIEN = LOOKS.findIndex((l) => l.nom === 'My Hero')
 for (const [cle, nom, curseurs] of REGLAGES) {
@@ -179,10 +204,15 @@ for (const [cle, nom, curseurs] of REGLAGES) {
     b.setAttribute('aria-pressed', String(v === 1))
     bloc.classList.toggle('allume', v === 1)
   }
-  poser(Number(retenu('fx.' + cle) ?? 0))
+  const depart = ETEINTS.includes(cle) ? 0 : 1
+  poser(Number(retenu('fx2.' + cle) ?? depart))
+  tousLes.push((anciens) => {
+    poser(anciens ? 0 : depart)
+    retenir('fx2.' + cle, String(effets[cle]))
+  })
   b.onclick = () => {
     poser(effets[cle] ? 0 : 1)
-    retenir('fx.' + cle, String(effets[cle]))
+    retenir('fx2.' + cle, String(effets[cle]))
     if (effets[cle] && etat.look !== MIEN) $('looks').children[MIEN].click()
   }
   reglages[cle] = {}
@@ -194,7 +224,7 @@ for (const [cle, nom, curseurs] of REGLAGES) {
     label.append(titre + ' : ', dit)
     const c = document.createElement('input')
     Object.assign(c, { type: 'range', id: label.htmlFor, min: mini, max: maxi, step: pas })
-    c.value = retenu(`r.${cle}.${k}`) ?? origine
+    c.value = retenu(`r2.${cle}.${k}`) ?? origine
     const lire = () => {
       reglages[cle][k] = Number(c.value)
       dit.textContent = String(Number(c.value)).replace('.', ',') + unite
@@ -202,10 +232,14 @@ for (const [cle, nom, curseurs] of REGLAGES) {
     lire()
     c.oninput = () => {
       lire()
-      retenir(`r.${cle}.${k}`, c.value)
+      retenir(`r2.${cle}.${k}`, c.value)
     }
     remises.push(() => {
       c.value = origine
+      c.oninput()
+    })
+    tousLes.push((anciens) => {
+      c.value = anciens ? (ANCIENS[`${cle}.${k}`] ?? origine) : origine
       c.oninput()
     })
     sous.append(label, c)
@@ -213,12 +247,14 @@ for (const [cle, nom, curseurs] of REGLAGES) {
   const origine = document.createElement('button')
   origine.type = 'button'
   origine.className = 'origine'
-  origine.textContent = "Réglages d'origine"
+  origine.textContent = 'Réglages de départ'
   origine.onclick = () => remises.forEach((r) => r())
   sous.append(origine)
   bloc.append(b, sous)
   $('effets').append(bloc)
 }
+$('mes-reglages').onclick = () => tousLes.forEach((poser) => poser(false))
+$('anciens-reglages').onclick = () => tousLes.forEach((poser) => poser(true))
 // Ce qui est allumé et comment, à coller dans la discussion.
 $('copier').onclick = async () => {
   const lignes = REGLAGES.filter(([cle]) => effets[cle]).map(([cle, nom, curseurs]) => `${nom} : ${curseurs.map(([k, titre, , , , , unite]) => `${titre} ${reglages[cle][k]}${unite}`).join(', ')}`)
@@ -243,6 +279,8 @@ function regler() {
   U.uAOForce.value = r.ao.force / 100
   U.uAOLarge.value = r.ao.largeur / 100
   U.uDouceur.value = r.douces.douceur / 100
+  U.uFenForce.value = r.fenetres.force / 100
+  U.uFenPortee.value = r.fenetres.portee / 100
   U.uFlaque.value = r.lampe.flaque / 100
   U.uPBRForce.value = r.pbr.force / 100
   U.uBruitForce.value = r.bruit.force / 100
@@ -260,7 +298,6 @@ function regler() {
   a.uBrumeHaut.value = r.brume.hauteur / 100
   a.uBrumeDe.value = r.brume.depuis
   a.uBrumeLampe.value = r.brume.lampe / 100
-  a.uNetFlou.value = r.champ.flou / 100
   a.uNetZone.value = r.champ.zone / 100
   grains.geometry.setDrawRange(0, r.grains.nombre)
   grains.material.uniforms.uTaille.value = r.grains.taille / 100
@@ -397,6 +434,7 @@ function unLook(i, de, a) {
   U.uAO.value = i === MIEN ? effets.ao : 0
   U.uOmbresLampe.value = i === MIEN ? effets.lampe : 0
   U.uDouces.value = i === MIEN ? effets.douces : 0
+  U.uFenetres.value = i === MIEN ? effets.fenetres : 0
   U.uPBR.value = i === MIEN ? effets.pbr : 0
   U.uBruit.value = i === MIEN ? effets.bruit : 0
   U.uGI.value = i === MIEN ? effets.gi : 0
@@ -420,16 +458,18 @@ function unLook(i, de, a) {
   EFFETS_APRES.uNet.value = mien ? effets.champ : 0
   EFFETS_APRES.uFoyer.value = camera.position.distanceTo(orbite.target)
   if (mien && effets.bloom) {
-    let source = image
-    debords.forEach((cible, k) => {
-      flou.uniforms.uImage.value = source.texture
+    // Au-delà, les points du flou s'écartent trop et font des traînées : le halo large est alors flouté une deuxième fois.
+    const etendue = reglages.bloom.etendue / 100, ecart = 1.3 * Math.min(1.35, etendue)
+    const passes = [[null, 0], [0, 1], [1, 2], [2, 3], ...(etendue > 1.35 ? [[3, 2], [2, 3]] : [])]
+    passes.forEach(([de, vers], k) => {
+      const cible = debords[vers]
+      flou.uniforms.uImage.value = (de === null ? image : debords[de]).texture
       flou.uniforms.uTri.value = k === 0 ? 2 : 0
-      const ecart = (1.3 * reglages.bloom.etendue) / 100
       flou.uniforms.uPas.value.set(k % 2 ? 0 : ecart / cible.width, k % 2 ? ecart / cible.height : 0)
       passer(flou, cible)
-      source = cible
     })
   }
+  if (mien && effets.champ) flouter(reglages.champ.flou / 100)
   apres.uniforms.uMode.value = mode
   apres.uniforms.uRayonne.value = LOOKS[i].nom === 'My Hero' ? 1 : 0
   apres.uniforms.uDore.value = PAPIER.includes(LOOKS[i].nom) ? 0 : moment.dore
