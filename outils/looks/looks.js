@@ -662,6 +662,122 @@ float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
 }
 #endif
 uniform float uAO;   // 1 : l'occlusion ambiante, les creux et les contacts
+uniform float uPBR, uBruit, uGI;   // les effets à essayer : matières, grain calculé, lumière rebondie
+uniform sampler2D uT3;             // le point au repos de chaque surface : le grain y reste accroché
+/** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
+float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille); }
+/** Bruit procédural : des taches et un grain sur le béton, une trame sur les tissus, des fibres dans les cheveux. */
+vec3 grener(vec2 uv, Px x, vec3 c) {
+  vec3 q = textureLod(uT3, uv, 0.).xyz;
+  float g = 0.;
+  if (x.fam == SOL || x.fam == MUR || x.fam == VILLE) {
+    float taches = bruit3(q * 1.3) * .6 + bruit3(q * 4.1 + 3.) * .4;
+    g = (smoothstep(.36, .66, taches) - .5) * .17 + (bruit3(q * 28.) - .5) * .2 * tient(x, .05) + (step(.72, bruit3(q * 11. + 7.)) * -.09) * tient(x, .1);
+    // Des fissures fines sur le sol.
+    if (x.fam == SOL) {
+      float f = abs(bruit(q.xz * 1.7 + 1.4 * vec2(bruit(q.xz * 3.), bruit(q.xz * 3. + 5.))) - .5);
+      g -= smoothstep(.012, .003, f) * smoothstep(.45, .62, bruit(q.xz * .6 + 9.)) * .24 * tient(x, .03);
+    }
+  } else if (x.fam == TISSU) {
+    g = (bruit3(q * 190.) - .5) * .3 * tient(x, .009) + (bruit3(q * 26.) - .5) * .17;
+  } else if (x.fam == CHEVEUX) {
+    g = (bruit(vec2(atan(q.x, q.z) * 70., q.y * 9.)) - .5) * .22 * tient(x, .012);
+  } else if (x.fam == PEAU) {
+    g = (bruit3(q * 45.) - .5) * .07;
+  } else if (x.fam == ACCENT) {
+    g = (bruit3(q * 9.) - .5) * .12 - step(.7, bruit3(q * 23.)) * .08 * tient(x, .04);
+  }
+  return c * (1. + g);
+}
+/**
+ * Matières PBR, gardées en aplats : chaque matière renvoie la lumière à sa façon (rugosité, reflet du ciel et du sol,
+ * éclat net du soleil ou du réverbère). Peau, cheveux, tissu mat, cuir, métal, verre, béton.
+ */
+vec3 matiere(vec2 uv, Px x, vec3 c) {
+  float jour = 1. - uNuit;
+  vec3 n = x.n, v = -x.vers;
+  vec3 l = uSoleil, lumiere = vec3(1., .96, .88);
+  float vu = x.perso ? ombrePortee(x) : smoothstep(.35, .65, x.vis), force = 1.;
+  if (uScene < .5 && uNuit > .5) {
+    vec3 vers = uLampe - vec3(0., .25, 0.) - x.p;
+    float d = length(vers);
+    l = vers / d;
+    lumiere = vec3(1., .72, .42);
+    force = smoothstep(-.02, .62, max(0., 1. - d / 6.8));
+    vu = x.perso ? ombreLarge(x) : smoothstep(.35, .65, x.vis);
+  }
+  float nl = smoothstep(-.02, .06, dot(n, l)) * vu * force;
+  float nv = clamp(dot(n, v), 0., 1.), nh = max(dot(n, normalize(l + v)), 0.), rasant_ = pow(1. - nv, 4.);
+  vec3 r = reflect(x.vers, n);
+  vec3 haut = mix(mix(vec3(.66, .83, .99), vec3(.16, .36, .85), smoothstep(0., .5, r.y)), mix(vec3(.2, .23, .47), vec3(.05, .07, .21), smoothstep(0., .5, r.y)), uNuit);
+  vec3 bas = mix(vec3(.62, .57, .68), vec3(.12, .1, .2), uNuit);
+  vec3 reflet = mix(bas, haut, smoothstep(-.12, .12, r.y));
+  // rugosité, éclat, part de reflet, métal
+  float rude = .8, eclat_ = .05, miroir = 0., metal = 0.;
+  vec3 q = textureLod(uT3, uv, 0.).xyz;
+  if (x.fam == PEAU) { rude = .55; eclat_ = .28; }
+  else if (x.fam == CHEVEUX) {
+    // L'anneau de lumière des cheveux, cassé mèche par mèche.
+    vec3 t = normalize(x.p - uTete);
+    float cran = (bruit(vec2(atan(t.x, t.z) * 24., 1.)) - .5) * .28;
+    float anneau = smoothstep(.1, .06, abs(t.y - .52 + cran - v.y * .25));
+    return c + anneau * lumiere * (.16 + c * .7) * (.35 + .65 * nl) * (1. - .5 * lum(c));
+  }
+  else if (x.fam == TISSU) {
+    bool orange = chaud(x.clair), turquoise = x.clair.g > x.clair.r * 1.2, noir = lum(x.clair) < .24;
+    if (turquoise) { rude = .18; eclat_ = .9; miroir = .55; metal = 1.; }
+    else if (orange) { rude = .34; eclat_ = .75; miroir = .2; }
+    else if (noir && x.p.y < .32) { rude = .28; eclat_ = .8; miroir = .34; }   // le cuir des chaussures
+    else {
+      // Tissu mat : pas d'éclat, un duvet de lumière sur les bords.
+      return c + rasant_ * (haut * .55 + .1) * (.6 + .4 * jour);
+    }
+  }
+  else if (x.fam == ACCENT) { rude = .22; eclat_ = .8; miroir = .4; metal = 1.; }
+  else if (x.fam == FENETRE) { rude = .06; eclat_ = 1.; miroir = .8 * (1. - .75 * uNuit); }
+  else if (x.fam == SOL) { rude = .7; eclat_ = .14; miroir = .1; }
+  else if (x.fam == MUR || x.fam == VILLE) { rude = .85; eclat_ = .06; }
+  // L'éclat : une tache au bord net, d'autant plus petite et forte que la matière est lisse.
+  float seuil = cos(mix(.05, .55, rude));
+  float tache = smoothstep(seuil - .006, seuil + .006, nh) * nl;
+  vec3 teint = mix(vec3(1.), x.clair * 1.5 + .15, metal);
+  float f = miroir * mix(mix(.12, .5, metal), 1., rasant_);
+  if (x.fam == FENETRE) reflet += (bruit(vec2((x.p.x + x.p.z) * .9, x.p.y * .5 + 4.)) - .5) * .25;
+  c = mix(c, reflet * teint, f);
+  // Le métal est contrasté : sombre là où il ne renvoie rien.
+  if (metal > .5) c *= mix(.72, 1.12, smoothstep(-.3, .5, r.y));
+  return c + tache * lumiere * teint * eclat_ * (1. - .5 * lum(c));
+}
+/**
+ * Illumination globale, en simplifié : la lumière rebondit. Le sol éclaire le dessous des choses, et chaque surface proche
+ * renvoie un peu de sa couleur sur sa voisine.
+ */
+vec3 rebond(vec2 uv, Px x, vec3 c) {
+  float jour = 1. - uNuit;
+  float px = clamp(.9 / (x.dist * uMaille), 6., 240. * uEch);
+  vec3 recu = vec3(0.);
+  for (int i = 0; i < 40; i++) {
+    float f = (float(i) + .5) / 40., a = float(i) * 2.39996;
+    vec2 e = uv + vec2(cos(a), sin(a)) * px * f / uRes;
+    vec4 a0 = textureLod(uT0, e, 0.), a2 = textureLod(uT2, e, 0.);
+    int fam = int(a0.a + .5);
+    if (fam == 0) continue;
+    vec3 ou = mondeDe(e, textureLod(uProf, e, 0.).r), vers = ou - x.p;
+    float d = length(vers);
+    vers /= max(d, 1e-4);
+    float recoit = max(dot(x.n, vers), 0.), envoie = max(dot(deplier(a2.xy), -vers), 0.);
+    float allume = fam == ENSEIGNE || fam == ALLUMEE ? 1.6 : 0.;
+    float eclaire_ = mix(smoothstep(0., .1, a2.z) * a2.w, .9 * max(0., 1. - distance(ou, uLampe) / 6.8), uNuit);
+    recu += a0.rgb * (eclaire_ + allume) * recoit * envoie / (1. + d * d * 3.) * smoothstep(.02, .08, d);
+  }
+  recu /= 40.;
+  // Le rebond du sol du toit, clair le jour, chaud sous le réverbère la nuit.
+  float sous = (.55 - .45 * x.n.y) * exp(-max(x.p.y, 0.) / 1.4) * (x.fam == SOL ? 0. : 1.);
+  vec3 sol = mix(vec3(1., .86, .74), vec3(1., .62, .38) * max(0., 1. - distance(x.p, uLampe) / 7.5) + vec3(.06, .07, .16), uNuit);
+  vec3 ajoute = sol * sous * mix(.5, .7, uNuit) + recu * 6.;
+  // Il se voit dans les ombres, pas sur ce qui est déjà en plein soleil. Un noir reste noir.
+  return c + c * ajoute * (1. - .9 * smoothstep(.3, .8, lum(c))) + recu * .3 * smoothstep(.1, .3, lum(c)) * (1. - smoothstep(.4, .75, lum(c)));
+}
 /** De combien ce qui est à moins de rayon mètres cache le ciel à ce point. Un tirage fixe : pas de grain qui grouille. */
 float bouche(vec2 uv, Px x, float rayon) {
   float px = clamp(rayon / (x.dist * uMaille), 3., 110. * uEch), somme = 0.;
@@ -866,6 +982,12 @@ vec4 look(vec2 uv) {
     float peint = smoothstep(.53, .57, tache) * .03 - smoothstep(.43, .39, tache) * .05;
     teinte *= 1. + (1. - uTextures) * peint * mix(1., .5, smoothstep(15., 60., x.dist)) * (an.y > .6 ? mix(.8, .35, uNuit) : 1.);
     teinte = mix(teinte, mix(vec3(.64, .79, .98), vec3(.09, .11, .3), uNuit), smoothstep(26., 120., x.dist) * mix(.66, .4, uNuit));
+  }
+  // Les effets à essayer sur la surface : son grain, sa matière, puis la lumière qui rebondit.
+  if (x.fam != 0 && x.fam != DESSIN && x.fam != ENSEIGNE && x.fam != ALLUMEE) {
+    if (uBruit > .5) teinte = grener(uv, x, teinte);
+    if (uPBR > .5) teinte = matiere(uv, x, teinte);
+    if (uGI > .5) teinte = rebond(uv, x, teinte);
   }
   // L'occlusion ambiante, à la manière d'un dessin : un aplat teinté, net mais léger. Le serré pour le menton, la cape et les
   // plis, le large pour le contact des pieds et le bas des murs. Ni sur les yeux, ni sur ce qui éclaire, ni au loin.

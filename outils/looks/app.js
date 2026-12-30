@@ -29,7 +29,7 @@ orbite.maxPolarAngle = Math.PI * 0.56
 
 // Les images de travail.
 const profondeur = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)
-const formes = new THREE.WebGLRenderTarget(1, 1, { count: 3, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: profondeur })
+const formes = new THREE.WebGLRenderTarget(1, 1, { count: 4, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: profondeur })
 const image = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
 const halos = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
 const ombreProf = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType)
@@ -59,12 +59,12 @@ const SOMMETS = 'out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Pos
 const passe = (fragment, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SOMMETS, fragmentShader: fragment, uniforms, depthTest: false, depthWrite: false })
 
 const U = {
-  uT0: { value: formes.textures[0] }, uT1: { value: formes.textures[1] }, uT2: { value: formes.textures[2] }, uProf: { value: profondeur },
+  uT0: { value: formes.textures[0] }, uT1: { value: formes.textures[1] }, uT2: { value: formes.textures[2] }, uT3: { value: formes.textures[3] }, uProf: { value: profondeur },
   uVP: { value: new THREE.Matrix4() }, uInvVP: { value: new THREE.Matrix4() }, uOeil: { value: new THREE.Vector3() },
   uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
-  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 },
+  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 }, uPBR: { value: 0 }, uBruit: { value: 0 }, uGI: { value: 0 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
@@ -136,7 +136,7 @@ const boutonsLooks = LOOKS.map((l, i) => {
 // Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, retenu d'une visite à l'autre.
 const effets = {}
 const MIEN = LOOKS.findIndex((l) => l.nom === 'My Hero')
-for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources'], ['brume', 'Brouillard en volume'], ['champ', 'Profondeur de champ'], ['vent', 'Vent'], ['grains', 'Particules']]) {
+for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources'], ['brume', 'Brouillard en volume'], ['champ', 'Profondeur de champ'], ['vent', 'Vent'], ['grains', 'Particules'], ['pbr', 'Matières PBR'], ['bruit', 'Bruit procédural'], ['gi', 'Illumination globale']]) {
   const b = document.createElement('button')
   b.type = 'button'
   b.id = 'fx-' + cle
@@ -260,6 +260,9 @@ function passer(matiere, cible) {
 /** Dessine un look entre `de` et `a`, en parts de la largeur. */
 function unLook(i, de, a) {
   U.uAO.value = i === MIEN ? effets.ao : 0
+  U.uPBR.value = i === MIEN ? effets.pbr : 0
+  U.uBruit.value = i === MIEN ? effets.bruit : 0
+  U.uGI.value = i === MIEN ? effets.gi : 0
   passer(nuanceurs[i], image)
   const mode = LOOKS[i].apres
   if (mode === 1) {

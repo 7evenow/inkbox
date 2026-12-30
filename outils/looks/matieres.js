@@ -33,7 +33,7 @@ vec4 devant(vec4 p, vec4 la, vec3 n) {
 
 const SOMMETS = `#include <common>
 #include <skinning_pars_vertex>
-out vec3 vN; out vec3 vP; out vec2 vUv;
+out vec3 vN; out vec3 vP; out vec2 vUv; out vec3 vRepos;
 ${DEVANT}
 #ifdef VENT
   uniform float uVent, uHeure;
@@ -47,6 +47,14 @@ void main() {
   #include <begin_vertex>
   #include <skinning_vertex>
   vec4 la = modelMatrix * vec4(transformed, 1.);
+  // Le point au repos, avant tout mouvement : un grain accroché là ne glisse pas sur la surface.
+  #ifdef TOILE
+    vRepos = vec3(uv * .5, 0.);
+  #elif defined(USE_SKINNING)
+    vRepos = position;
+  #else
+    vRepos = la.xyz;
+  #endif
   #ifdef VENT
     // Le vent dans les cheveux : plus une pointe est loin du crâne, plus elle plie. Par rafales.
     float bout = smoothstep(.1, .27, distance(la.xyz, uTete)) * uVent * (.65 + .35 * sin(uHeure * 1.3) * sin(uHeure * .57 + 1.));
@@ -65,6 +73,8 @@ const SORTIE = `
 layout(location = 0) out highp vec4 sClair;
 layout(location = 1) out highp vec4 sOmbre;
 layout(location = 2) out highp vec4 sForme;
+layout(location = 3) out highp vec4 sRepos;
+in vec3 vRepos;
 uniform vec3 uSoleil;
 uniform highp sampler2DShadow uOmbre;
 uniform mat4 uVersOmbre;
@@ -88,6 +98,7 @@ void ecrire(vec3 clair, vec3 ombre, float famille, float numero, vec3 n, vec3 p,
   sClair = vec4(clair, famille);
   sOmbre = vec4(ombre, numero);
   sForme = vec4(plier(n), dot(n, uSoleil) - debut, auSoleil(p, n));
+  sRepos = vec4(vRepos, 1.);
 }`
 
 const vent = () => ({ uVent: partages.uVent, uHeure: partages.uHeure, uTete: partages.uTete })
