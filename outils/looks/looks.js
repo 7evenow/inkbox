@@ -661,6 +661,19 @@ float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
   return total;
 }
 #endif
+uniform float uAO;   // 1 : l'occlusion ambiante, les creux et les contacts
+/** De combien ce qui est à moins de rayon mètres cache le ciel à ce point. Un tirage fixe : pas de grain qui grouille. */
+float bouche(vec2 uv, Px x, float rayon) {
+  float px = clamp(rayon / (x.dist * uMaille), 3., 110. * uEch), somme = 0.;
+  for (int i = 0; i < 48; i++) {
+    float f = (float(i) + .5) / 48., a = float(i) * 2.39996;
+    vec2 e = uv + vec2(cos(a), sin(a)) * px * sqrt(f) / uRes;
+    vec3 v = mondeDe(e, textureLod(uProf, e, 0.).r) - x.p;
+    float l = length(v);
+    somme += max(dot(x.n, v / max(l, 1e-4)) - .16, 0.) * (1. - smoothstep(rayon * .7, rayon * 1.3, l));
+  }
+  return somme / 48.;
+}
 /** La lisière éclairée : le bord d'une forme, du côté sens de l'écran, sur large mètres. Nette, d'une largeur égale, comme un contre-jour dessiné. */
 float lisiere(vec2 uv, Px x, vec2 sens, float large) {
   float px = clamp(large / (x.dist * uMaille), 1.6 * uEch, 15. * uEch);
@@ -854,6 +867,14 @@ vec4 look(vec2 uv) {
     teinte *= 1. + (1. - uTextures) * peint * mix(1., .5, smoothstep(15., 60., x.dist)) * (an.y > .6 ? mix(.8, .35, uNuit) : 1.);
     teinte = mix(teinte, mix(vec3(.64, .79, .98), vec3(.09, .11, .3), uNuit), smoothstep(26., 120., x.dist) * mix(.66, .4, uNuit));
   }
+  // L'occlusion ambiante, à la manière d'un dessin : un aplat teinté, net mais léger. Le serré pour le menton, la cape et les
+  // plis, le large pour le contact des pieds et le bas des murs. Ni sur les yeux, ni sur ce qui éclaire, ni au loin.
+  if (uAO > .5 && x.fam != 0 && x.fam != DESSIN && x.fam != ENSEIGNE && x.fam != ALLUMEE && x.dist < 40.) {
+    float serre = smoothstep(.07, .13, bouche(uv, x, .14));
+    float large = smoothstep(.01, .2, bouche(uv, x, .34));
+    float ombre_ = max(serre * (x.fam == CHEVEUX ? .35 : 1.), large * (x.perso ? .6 : 1.)) * (1. - smoothstep(25., 40., x.dist));
+    teinte *= mix(vec3(1.), mix(vec3(.66, .6, .82), vec3(.6, .6, .86), uNuit), ombre_);
+  }
   // La lumière du soleil qui baigne son côté de l'image : on multiplie, un noir reste noir.
   if (x.fam != 0) {
     teinte *= 1. + rayon(uv) * jour * vec3(.055, .052, .048);
@@ -930,6 +951,24 @@ uniform sampler2D uT0, uProf;
 uniform mat4 uInvVP;
 uniform vec3 uOeil;
 uniform float uDore, uSombre, uCielSombre;   // l'heure : lumière du soir, nuit à poser sur le perso et le décor, ciel à éteindre
+// Les effets à essayer, chacun avec son interrupteur.
+uniform float uTone, uEtalonne, uDebord;
+uniform sampler2D uDebord1, uDebord2;
+
+/** Tone mapping : sous 0,72 rien ne bouge, au-dessus les très clairs sont repliés au lieu d'être coupés au blanc. */
+vec3 courbe(vec3 c) {
+  c *= 1.08;
+  float m = max(c.r, max(c.g, c.b));
+  return m > .72 ? c * ((.72 + .28 * (1. - exp(-(m - .72) / .28))) / m) : c;
+}
+/** Étalonnage : ombres froides, lumières chaudes, un peu plus de contraste et de couleur. Un noir reste noir. */
+vec3 etalonner(vec3 c) {
+  float l = dot(c, vec3(.299, .587, .114));
+  c = mix(vec3(l), c, 1.12);
+  vec3 ombres = mix(vec3(.9, .97, 1.1), vec3(.92, 1.01, 1.04), uNuitApres), clairs = mix(vec3(1.04, .995, .93), vec3(1.1, .99, .88), uNuitApres);
+  c *= mix(ombres, clairs, smoothstep(.15, .75, l));
+  return clamp(mix(c, c * c * (3. - 2. * c), .3), 0., 1.);
+}
 
 /** La lumière de l'heure, posée de la même façon sur tous les looks. Un noir reste noir. */
 vec3 heure(vec3 c) {
@@ -994,7 +1033,12 @@ void main() {
     }
     c *= 1. - .35 * pow(length(vUv - .5) * 1.15, 3.);
   }
-  sortie = vec4(clamp(heure(clamp(c, 0., 1.)), 0., 1.), 1.);
+  // Le débordement des vraies sources : serré, puis large.
+  if (uDebord > .5) c += clamp(textureLod(uDebord1, vUv, 0.).rgb * .55 + textureLod(uDebord2, vUv, 0.).rgb * .8, 0., 1.) * (1. - clamp(c, 0., 1.));
+  if (uTone > .5) c = courbe(c);
+  c = clamp(heure(clamp(c, 0., 1.)), 0., 1.);
+  if (uEtalonne > .5) c = etalonner(c);
+  sortie = vec4(c, 1.);
 }
 `
 
@@ -1005,7 +1049,8 @@ out vec4 sortie;
 uniform sampler2D uImage;
 uniform vec2 uPas;
 uniform float uTri;
-vec3 lire(vec2 p) { vec4 c = textureLod(uImage, p, 0.); return uTri > .5 ? c.rgb * c.a : c.rgb; }
+// À 2, pour le débordement des sources : seules les vraies, pas les contre-jours ni la lueur de l'enseigne.
+vec3 lire(vec2 p) { vec4 c = textureLod(uImage, p, 0.); return uTri > 1.5 ? c.rgb * smoothstep(.32, .45, c.a) : uTri > .5 ? c.rgb * c.a : c.rgb; }
 void main() {
   vec3 s = lire(vUv) * .227;
   s += (lire(vUv + uPas * 1.385) + lire(vUv - uPas * 1.385)) * .316;

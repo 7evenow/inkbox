@@ -63,12 +63,15 @@ const U = {
   uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
-  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 },
+  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
-const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
+// Le débordement des sources : ses images à lui, serrées puis larges.
+const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+const EFFETS_APRES = { uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture } }
+const apres = passe(APRES, { ...EFFETS_APRES, uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uHalo3: { value: halos[5].texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
   uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
 const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })
 
@@ -83,6 +86,7 @@ function taille() {
   formes.setSize(x, y)
   image.setSize(x, y)
   halos.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 12, 12, 32, 32][i]), Math.ceil(y / [4, 4, 12, 12, 32, 32][i])))
+  debords.forEach((c, i) => c.setSize(Math.ceil(x / [4, 4, 9, 9][i]), Math.ceil(y / [4, 4, 9, 9][i])))
   U.uRes.value.set(x, y)
   U.uEch.value = Math.max(1, y / 1000)
   camera.aspect = l / h
@@ -127,6 +131,26 @@ const boutonsLooks = LOOKS.map((l, i) => {
   b.prepend(Object.assign(document.createElement('kbd'), { textContent: i < 10 ? (i + 1) % 10 : 'H' }))
   return b
 })
+// Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, retenu d'une visite à l'autre.
+const effets = {}
+const MIEN = LOOKS.findIndex((l) => l.nom === 'My Hero')
+for (const [cle, nom] of [['ao', 'Occlusion ambiante'], ['tone', 'Tone mapping'], ['etalonnage', 'Étalonnage'], ['bloom', 'Bloom des sources']]) {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.id = 'fx-' + cle
+  b.textContent = nom
+  const poser = (v) => {
+    effets[cle] = v
+    b.setAttribute('aria-pressed', String(v === 1))
+  }
+  poser(Number(retenu('fx.' + cle) ?? 0))
+  b.onclick = () => {
+    poser(effets[cle] ? 0 : 1)
+    retenir('fx.' + cle, String(effets[cle]))
+    if (effets[cle] && etat.look !== MIEN) $('looks').children[MIEN].click()
+  }
+  $('effets').append(b)
+}
 $('comparer').onclick = () => {
   etat.comparer = !etat.comparer
   $('comparer').setAttribute('aria-pressed', String(etat.comparer))
@@ -230,6 +254,7 @@ function passer(matiere, cible) {
 }
 /** Dessine un look entre `de` et `a`, en parts de la largeur. */
 function unLook(i, de, a) {
+  U.uAO.value = i === MIEN ? effets.ao : 0
   passer(nuanceurs[i], image)
   const mode = LOOKS[i].apres
   if (mode === 1) {
@@ -237,6 +262,20 @@ function unLook(i, de, a) {
     halos.forEach((cible, k) => {
       flou.uniforms.uImage.value = source.texture
       flou.uniforms.uTri.value = k === 0 ? 1 : 0
+      flou.uniforms.uPas.value.set(k % 2 ? 0 : 1.3 / cible.width, k % 2 ? 1.3 / cible.height : 0)
+      passer(flou, cible)
+      source = cible
+    })
+  }
+  const mien = i === MIEN
+  EFFETS_APRES.uTone.value = mien ? effets.tone : 0
+  EFFETS_APRES.uEtalonne.value = mien ? effets.etalonnage : 0
+  EFFETS_APRES.uDebord.value = mien ? effets.bloom : 0
+  if (mien && effets.bloom) {
+    let source = image
+    debords.forEach((cible, k) => {
+      flou.uniforms.uImage.value = source.texture
+      flou.uniforms.uTri.value = k === 0 ? 2 : 0
       flou.uniforms.uPas.value.set(k % 2 ? 0 : 1.3 / cible.width, k % 2 ? 1.3 / cible.height : 0)
       passer(flou, cible)
       source = cible
