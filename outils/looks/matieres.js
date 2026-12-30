@@ -15,6 +15,7 @@ export const partages = {
   uVent: { value: 0 },
   uHeure: { value: 0 },
   uTete: { value: new THREE.Vector3() },
+  uOrtho: { value: 1 },   // la vue d'ombre en cours : 1 parallèle (le soleil), 0 depuis une lampe
 }
 
 /** Un tissu posé sur un autre passe devant lui, vu de l'endroit : un pli du dessous ne le perce pas. */
@@ -183,8 +184,9 @@ export function pourLOmbre(toile, auVent) {
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
     defines: { ...(toile && { TOILE: 1 }), ...(auVent && { VENT: 1 }) },
-    uniforms: { uDevant: { value: new THREE.Vector3(0, 1, 0) }, ...vent() },
+    uniforms: { uDevant: { value: new THREE.Vector3(0, 1, 0) }, uOrtho: partages.uOrtho, ...vent() },
     vertexShader: SOMMETS,
-    fragmentShader: 'out vec4 rien; void main() { rien = vec4(1.); }',
+    // La couleur garde la distance à la source : les ombres douces s'en servent pour trouver ce qui cache, et à quelle distance.
+    fragmentShader: 'uniform float uOrtho; out vec4 loin; void main() { loin = vec4(uOrtho > .5 ? gl_FragCoord.z : 1. / gl_FragCoord.w); }',
   })
 }

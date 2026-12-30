@@ -35,7 +35,16 @@ const halos = [0, 1, 2, 3, 4, 5].map(() => new THREE.WebGLRenderTarget(1, 1, { t
 const ombreProf = new THREE.DepthTexture(2048, 2048, THREE.UnsignedIntType)
 ombreProf.compareFunction = THREE.LessEqualCompare
 ombreProf.minFilter = ombreProf.magFilter = THREE.LinearFilter
-const ombre = new THREE.WebGLRenderTarget(2048, 2048, { depthTexture: ombreProf })
+const ombre = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: ombreProf })
+// Et ce que voit la lampe, pour les ombres qui partent d'elle.
+const lampeProf = new THREE.DepthTexture(1024, 1024, THREE.UnsignedIntType)
+lampeProf.compareFunction = THREE.LessEqualCompare
+lampeProf.minFilter = lampeProf.magFilter = THREE.LinearFilter
+const lampeOmbre = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: lampeProf })
+const lampeVoit = new THREE.PerspectiveCamera(140, 1, 0.3, 14)
+lampeVoit.up.set(0, 0, -1)
+// Prête avant le premier dessin : une profondeur jamais dessinée ne se lit pas, et l'image entière sauterait.
+rendu.initRenderTarget(lampeOmbre)
 const soleilVoit = new THREE.OrthographicCamera(-9, 9, 9, -9, 0.1, 40)
 // Une deuxième vue du soleil, serrée sur le perso : un point de l'image y vaut un millimètre, assez pour qu'une
 // mèche pose son ombre sur sa voisine (look My Hero).
@@ -68,8 +77,11 @@ const U = {
   uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },
+  uOmbresLampe: { value: 0 }, uDouces: { value: 0 }, uDouceur: { value: 1 }, uFlaque: { value: 1 },
+  uOmbreS: { value: ombreProf }, uDistS: { value: ombre.texture }, uVersSoleil: partages.uVersOmbre,
+  uOmbreL: { value: lampeProf }, uDistL: { value: lampeOmbre.texture }, uVersLampeM: { value: new THREE.Matrix4() },
 }
-const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
+const nuanceurs = LOOKS.map(({ code }) => passe((code === LOOKS.find((l) => l.nom === 'My Hero').code ? '#define OMBRES_PAGE\n' : '') + COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 // Le débordement des sources : ses images à lui, serrées puis larges.
 const debords = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
 const EFFETS_APRES = { uToneForce: { value: 0 }, uToneSeuil: { value: 0 }, uToneExpo: { value: 0 }, uEtChaud: { value: 0 }, uEtSatu: { value: 0 }, uEtContr: { value: 0 }, uDebordForce: { value: 0 }, uBrumeDens: { value: 0 }, uBrumeHaut: { value: 0 }, uBrumeDe: { value: 0 }, uBrumeLampe: { value: 0 }, uNetFlou: { value: 0 }, uNetZone: { value: 0 }, uTone: { value: 0 }, uEtalonne: { value: 0 }, uDebord: { value: 0 }, uDebord1: { value: debords[1].texture }, uDebord2: { value: debords[3].texture }, uBrume: { value: 0 }, uNet: { value: 0 }, uFoyer: { value: 4 }, uPlans: U.uPlans, uLampe: U.uLampe, uTemps: U.uTemps }
@@ -137,6 +149,8 @@ const boutonsLooks = LOOKS.map((l, i) => {
 // Les effets à essayer, tous sur le look My Hero : un interrupteur chacun, et ses curseurs quand il est allumé.
 // Un curseur : [clé, nom, mini, maxi, pas, réglage d'origine, unité].
 const REGLAGES = [
+  ['lampe', 'Ombres de la lampe', [['flaque', 'Largeur de la flaque', 50, 160, 5, 100, ' %']]],
+  ['douces', 'Ombres douces', [['douceur', 'Douceur', 0, 300, 10, 100, ' %']]],
   ['ao', 'Occlusion ambiante', [['force', 'Force', 0, 180, 5, 100, ' %'], ['largeur', 'Largeur', 50, 200, 5, 100, ' %']]],
   ['tone', 'Tone mapping', [['force', 'Force', 0, 100, 5, 100, ' %'], ['seuil', "N'agit qu'au-dessus de", 60, 96, 1, 72, ' % de clarté'], ['expo', 'Exposition', 90, 120, 1, 108, ' %']]],
   ['etalonnage', 'Étalonnage', [['chaud', 'Chaud et froid', 0, 200, 5, 100, ' %'], ['satu', 'Couleur', 80, 140, 1, 112, ' %'], ['contraste', 'Contraste', 0, 80, 2, 30, ' %']]],
@@ -228,6 +242,8 @@ function regler() {
   const r = reglages
   U.uAOForce.value = r.ao.force / 100
   U.uAOLarge.value = r.ao.largeur / 100
+  U.uDouceur.value = r.douces.douceur / 100
+  U.uFlaque.value = r.lampe.flaque / 100
   U.uPBRForce.value = r.pbr.force / 100
   U.uBruitForce.value = r.bruit.force / 100
   U.uBruitTaille.value = r.bruit.taille / 100
@@ -274,6 +290,8 @@ addEventListener('keydown', (e) => {
 })
 let moment = lHeure(10)
 const VERS_LAMPE = new THREE.Vector3()
+const LUNE = new THREE.Vector3(), MELEE = new THREE.Vector3()
+let faitLOmbre = 0
 const dire = () => {
   moment = lHeure(Number($('horloge').value))
   $('quelle').textContent = moment.texte
@@ -285,12 +303,10 @@ const dire = () => {
   U.uLampe.value.x = dx
   // Ses ombres à lui viennent de ce réverbère : les autres looks gardent leur lune.
   const t = LOOKS[etat.look].nom === 'My Hero' ? Math.min(1, Math.max(0, (moment.nuit - 0.3) / 0.5)) : 0
-  for (const { objet, x, entree, ombre } of reverbere) {
-    objet.position.x = x + dx - 3
-    // La lumière part de lui : la nuit, il ne se fait pas d'ombre à lui-même.
-    entree.ombre = t > 0 ? null : ombre
-  }
-  partages.uSoleil.value.lerp(VERS_LAMPE.set(dx, U.uLampe.value.y - 0.25 - 1, U.uLampe.value.z).normalize(), t * t * (3 - 2 * t)).normalize()
+  for (const { objet, x } of reverbere) objet.position.x = x + dx - 3
+  faitLOmbre = t
+  LUNE.copy(partages.uSoleil.value)
+  MELEE.copy(LUNE).lerp(VERS_LAMPE.set(dx, U.uLampe.value.y - 0.25 - 1, U.uLampe.value.z).normalize(), t * t * (3 - 2 * t)).normalize()
   U.uTrait.value = Number($('trait').value) / 100
 }
 $('soleil').addEventListener('input', dire)
@@ -307,6 +323,12 @@ function dessiner() {
   partages.uTete.value.copy(U.uTete.value)
   partages.uHeure.value = U.uTemps.value
   regler()
+  // Sans ombres de lampe, la nuit, les ombres penchent comme si elles venaient du réverbère. Avec, la lune reste la
+  // lune et la lampe projette les siennes depuis sa vraie place.
+  const depuisLaLampe = etat.look === MIEN && effets.lampe === 1
+  partages.uSoleil.value.copy(depuisLaLampe ? LUNE : MELEE)
+  // La lumière part du réverbère : la nuit, il ne se fait pas d'ombre à lui-même.
+  for (const { entree, ombre } of reverbere) entree.ombre = faitLOmbre > 0 && !depuisLaLampe ? null : ombre
   partages.uVent.value = etat.look === MIEN ? (effets.vent * reglages.vent.force) / 100 : 0
   for (const o of objets) { o.objet.visible = !!o.ombre && !o.cache; if (o.ombre) o.objet.material = o.ombre }
   const vers = partages.uSoleil.value
@@ -315,15 +337,30 @@ function dessiner() {
   soleilVoit.updateMatrixWorld()
   partages.uVersOmbre.value.multiplyMatrices(soleilVoit.projectionMatrix, soleilVoit.matrixWorldInverse)
   partages.uOmbre.value = null
+  partages.uOrtho.value = 1
   rendu.setRenderTarget(ombre)
   rendu.clear()
   rendu.render(scene, soleilVoit)
+  if (depuisLaLampe) {
+    const l = U.uLampe.value
+    lampeVoit.position.set(l.x, l.y - 0.25, l.z)
+    lampeVoit.lookAt(l.x, 0, l.z)
+    lampeVoit.updateMatrixWorld()
+    U.uVersLampeM.value.multiplyMatrices(lampeVoit.projectionMatrix, lampeVoit.matrixWorldInverse)
+    // Le mât cache sa propre lampe, pas la tête ni le bras, qui sont à sa hauteur et au-dessus.
+    partages.uOrtho.value = 0
+    rendu.setRenderTarget(lampeOmbre)
+    rendu.clear()
+    rendu.render(scene, lampeVoit)
+    partages.uOrtho.value = 1
+  }
   partages.uOmbre.value = ombreProf
 
   if (hanches && LOOKS[etat.look].nom === 'My Hero') {
     for (const o of objets) if (!o.teinte) o.objet.visible = false   // le décor n'y est pas
     hanches.getWorldPosition(auMilieu)
-    soleilPerso.position.copy(vers).multiplyScalar(3).add(auMilieu)
+    // Sur le perso, la grande ombre du visage et des habits suit toujours la lampe, la nuit.
+    soleilPerso.position.copy(MELEE).multiplyScalar(3).add(auMilieu)
     soleilPerso.lookAt(auMilieu)
     soleilPerso.updateMatrixWorld()
     U.uVersOmbreP.value.multiplyMatrices(soleilPerso.projectionMatrix, soleilPerso.matrixWorldInverse)
@@ -358,6 +395,8 @@ function passer(matiere, cible) {
 /** Dessine un look entre `de` et `a`, en parts de la largeur. */
 function unLook(i, de, a) {
   U.uAO.value = i === MIEN ? effets.ao : 0
+  U.uOmbresLampe.value = i === MIEN ? effets.lampe : 0
+  U.uDouces.value = i === MIEN ? effets.douces : 0
   U.uPBR.value = i === MIEN ? effets.pbr : 0
   U.uBruit.value = i === MIEN ? effets.bruit : 0
   U.uGI.value = i === MIEN ? effets.gi : 0

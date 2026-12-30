@@ -791,6 +791,63 @@ float bouche(vec2 uv, Px x, float rayon) {
   }
   return somme / 48.;
 }
+#ifdef OMBRES_PAGE
+// Les ombres à essayer sur le toit d'essai : projetées depuis la tête du réverbère, et douces (nettes au contact,
+// floues en s'éloignant de ce qui les porte).
+uniform float uOmbresLampe, uDouces, uDouceur, uFlaque;
+uniform highp sampler2DShadow uOmbreS, uOmbreL;   // la profondeur vue du soleil, et vue de la lampe
+uniform sampler2D uDistS, uDistL;                  // les mêmes distances, à lire telles quelles
+uniform mat4 uVersSoleil, uVersLampeM;
+#define VUE_LAMPE 2.747   // la tangente de la demi-ouverture de la lampe (140 degrés)
+vec2 enDisque(int i, int n) {
+  float f = sqrt((float(i) + .5) / float(n)), a = float(i) * 2.39996;
+  return vec2(cos(a), sin(a)) * f;
+}
+/** 1 si le soleil (ou la lune) voit ce point, avec une pénombre qui s'élargit loin de ce qui cache. */
+float ombreSoleil(Px x) {
+  vec4 q = uVersSoleil * vec4(x.p + x.n * .025, 1.);
+  vec3 c = q.xyz / q.w * .5 + .5;
+  if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
+  float metres = 39.9, parMetre = 1. / 18., angle = .04 * uDouceur;
+  float somme = 0., n = 0., cherche = max(.3 * uDouceur, .03) * parMetre;
+  for (int i = 0; i < 24; i++) {
+    float v = textureLod(uDistS, c.xy + enDisque(i, 24) * cherche, 0.).r;
+    if (v > 0. && v < c.z - .0012) { somme += v; n += 1.; }
+  }
+  if (n < .5) return 1.;
+  float rayon = max((c.z - somme / n) * metres * angle * parMetre, .7 / 2048.), vu = 0.;
+  for (int i = 0; i < 48; i++) vu += texture(uOmbreS, vec3(c.xy + enDisque(i, 48) * rayon, c.z - .0008));
+  return vu / 48.;
+}
+/** 1 si la lampe voit ce point : son ombre part d'elle, s'écarte et s'allonge avec la distance. */
+float ombreLampe(Px x) {
+  vec4 q = uVersLampeM * vec4(x.p + x.n * .025, 1.);
+  if (q.w <= 0.) return 1.;
+  vec3 c = q.xyz / q.w * .5 + .5;
+  if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
+  float parMetre = 1. / (2. * q.w * VUE_LAMPE), net = 1. / 1024., rayon = net;
+  float z = c.z - .0007;
+  if (uDouces > .5) {
+    float taille = .12 * uDouceur, somme = 0., n = 0., cherche = max(taille * 1.8 * parMetre, net);
+    for (int i = 0; i < 24; i++) {
+      float v = textureLod(uDistL, c.xy + enDisque(i, 24) * cherche, 0.).r;
+      if (v > 0. && v < q.w - .06) { somme += v; n += 1.; }
+    }
+    if (n < .5) return 1.;
+    float cache = somme / n;
+    rayon = clamp(taille * (q.w - cache) / cache * parMetre, net, .03);
+  }
+  float vu = 0.;
+  for (int i = 0; i < 64; i++) vu += texture(uOmbreL, vec3(c.xy + enDisque(i, 64) * rayon, z));
+  return vu / 64.;
+}
+/** La flaque de la lampe : une lumière qui baisse sans palier, jusqu'à s'éteindre en douceur. */
+float flaque(Px x) {
+  vec3 l = uLampe - vec3(0., .25, 0.) - x.p;
+  float d = length(l), a = max(0., 1. - d / (6.8 * uFlaque));
+  return .87 * smoothstep(0., .47, a) * smoothstep(-.04, .28, dot(x.n, l / d));
+}
+#endif
 /** La lisière éclairée : le bord d'une forme, du côté sens de l'écran, sur large mètres. Nette, d'une largeur égale, comme un contre-jour dessiné. */
 float lisiere(vec2 uv, Px x, vec2 sens, float large) {
   float px = clamp(large / (x.dist * uMaille), 1.6 * uEch, 15. * uEch);
@@ -857,6 +914,12 @@ vec4 look(vec2 uv) {
   vec3 haut = normalize(cross(uDroite, uAvant));
   float cote = dot(uSoleil, uDroite) >= -.15 ? 1. : -1.;
   vec2 sens = normalize(vec2(cote, .55 + .5 * max(0., dot(uSoleil, haut))));
+#ifdef OMBRES_PAGE
+  if (uOmbresLampe > .5 && x.perso && uNuit > .5) {
+    vec3 vl = normalize(uLampe - x.p);
+    sens = normalize(vec2(dot(vl, uDroite) >= -.15 ? 1. : -1., .55 + .5 * max(0., dot(vl, haut))));
+  }
+#endif
   // Sur le toit, la nuit, un perso est éclairé par les lampes de la scène : leur côté, leur force, leur teinte.
   vec3 versLampe = vec3(0., 1., 0.), couleurLampe = vec3(1.);
   float sousLampe = 0.;
@@ -962,11 +1025,22 @@ vec4 look(vec2 uv) {
       eclat = source * smoothstep(.55, .9, l) * .3 * uNuit;
     } else {
       float t = smoothstep(-.012, .012, x.s) * smoothstep(.4, .6, x.vis);
+#ifdef OMBRES_PAGE
+      if (uDouces > .5) t = smoothstep(-.012, .012, x.s) * ombreSoleil(x);
+#endif
       vec3 clair = saturer(x.clair * vec3(.9, .915, .93), 1.18);
       vec3 ombre = saturer(x.ombre * vec3(.66, .7, .9), 1.02);
       vec3 jourT = mix(ombre, clair, t) * mix(.78, 1.03, nappe);
       // La nuit : bleu profond sous la lune, et les lampes qui posent leurs couleurs.
       vec3 nuitT = x.clair * mix(vec3(.07, .08, .23), vec3(.15, .2, .46), t) + saturer(x.clair, 1.2) * lampes(x) * .55;
+#ifdef OMBRES_PAGE
+      if (uOmbresLampe > .5 && uNuit > 0.) {
+        // Sous la lampe c'est elle qui fait les ombres : celle de la lune s'y efface, et reprend hors de la flaque.
+        float f = flaque(x), sous = smoothstep(0., .6, f);
+        nuitT = x.clair * mix(vec3(.07, .08, .23), vec3(.15, .2, .46), mix(t, .55, sous));
+        if (f > 0.) nuitT += saturer(x.clair, 1.2) * vec3(1., .72, .42) * f * ombreLampe(x) * .82;
+      }
+#endif
       teinte = mix(jourT, nuitT, uNuit);
       // Ce qui éclaire tout seul : la tête du réverbère et les fenêtres allumées. L'enseigne n'a que la légère lueur du jeu.
       if (x.fam == ENSEIGNE) { teinte = mix(teinte, x.clair * .9, .7 * uNuit); eclat = .1 * uNuit; }
