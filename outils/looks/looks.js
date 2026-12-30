@@ -11,6 +11,7 @@ uniform vec2 uRes, uPlans;
 uniform float uTemps, uTrait, uEch, uMaille;
 uniform vec3 uCentre;   // les pieds de celui qu'on regarde
 uniform float uScene;   // 1 : l'image vient de la scène du jeu, pas du toit d'essai
+uniform float uNuit;    // 0 le jour, 1 la nuit : la brume du lointain et les ciels en papier s'éteignent avec
 
 #define PEAU 1
 #define CHEVEUX 2
@@ -164,6 +165,7 @@ vec4 look(vec2 uv) {
     float h = hacher(vec2(floor(a), floor(uTemps * 10.)));
     float fil = step(.62, h) * smoothstep(.45 + .35 * hacher(vec2(floor(a), 3.)), 1.05, r) * smoothstep(.5, .1, abs(fract(a) - .5));
     teinte = mix(papier, noir, max(fil, points(pix, 7. * uEch, .22 * smoothstep(.05, .6, x.vers.y))));
+    teinte = mix(teinte, mix(noir, papier, points(pix, 7. * uEch, .1)), uNuit);
   } else {
     float l = lum(x.clair), lit = eclaire(x);
     float v = l * mix(.5, 1., lit);
@@ -177,7 +179,7 @@ vec4 look(vec2 uv) {
     if (x.perso && v < .17 && rasant(x) > .72 && dot(x.n, uSoleil) > 0.) teinte = papier;
     // Une seule couleur gardée : son orange.
     if (chaud(x.clair) && x.fam != PEAU) teinte = mix(vec3(.66, .22, .06), vec3(.96, .42, .1), lit);
-    if (!x.perso) teinte = mix(teinte, papier, smoothstep(20., 75., x.dist) * .65);
+    if (!x.perso) teinte = mix(teinte, mix(papier, mix(noir, papier, .22), uNuit), smoothstep(20., 75., x.dist) * .65);
   }
   float demi = (x.perso ? 1.9 : mix(1.6, .6, smoothstep(6., 60., x.dist))) * uTrait * uEch;
   teinte = mix(teinte, noir, contour(uv, demi));
@@ -202,7 +204,7 @@ vec3 aplat(vec2 uv, vec2 pix) {
   if (t > .5 && x.s > .78 && x.fam != DESSIN) teinte = mix(teinte, min(vec3(1.), clair * 1.18 + .07), points(pix, 7. * uEch, .5));
   if (t < .5 && x.fam != DESSIN) teinte = mix(teinte, teinte * .5, hachures(pix, -.75, 7. * uEch, .2 * smoothstep(-.05, -.5, x.s) + (vu < .5 ? .22 : 0.)));
   if (x.perso && rasant(x) > .7 && dot(x.n, uDroite) > .25) teinte = mix(teinte, vec3(.35, .95, 1.), .7);
-  if (!x.perso) teinte = mix(teinte, vec3(.62, .5, .86), smoothstep(16., 75., x.dist) * .75);
+  if (!x.perso) teinte = mix(teinte, mix(vec3(.62, .5, .86), vec3(.17, .1, .34), uNuit), smoothstep(16., 75., x.dist) * .75);
   return teinte;
 }
 vec4 look(vec2 uv) {
@@ -232,6 +234,7 @@ vec4 look(vec2 uv) {
   if (x.fam == 0) {
     float t = bruit(mat2(.8, -.6, .6, .8) * pix * vec2(.012, .22) + temps);
     teinte = mix(papier, vec3(.62, .74, .86), smoothstep(.45, .8, t) * smoothstep(0., .5, x.vers.y) * .8);
+    teinte = mix(teinte, mix(papier, vec3(.13, .16, .36), .68 + .3 * t), uNuit);
   } else {
     float lit = eclaire(x);
     vec3 couleur = saturer(mix(x.ombre, x.clair, .35 + .65 * lit), 1.05);
@@ -246,7 +249,9 @@ vec4 look(vec2 uv) {
     h = max(h, hachures(q, .2, 5., .24) * smoothstep(.74, .86, noirceur));
     if (x.fam != DESSIN) teinte = mix(teinte, mine, h * (.35 + .5 * grain));
     else teinte = mix(papier, x.clair, .9);
-    if (!x.perso) teinte = mix(teinte, papier, smoothstep(14., 70., x.dist) * .7);
+    if (!x.perso) teinte = mix(teinte, mix(papier, vec3(.33, .34, .52), uNuit), smoothstep(14., 70., x.dist) * .7);
+    // La nuit, le papier du décor s'éteint : sinon les façades restent blanches.
+    if (!x.perso) teinte *= mix(vec3(1.), vec3(.62, .63, .82), uNuit);
   }
   float demi = (x.perso ? 1.1 : .75) * uTrait * uEch;
   float t1 = contour(uv + tremble * 4. / uRes, demi);
@@ -275,15 +280,17 @@ vec4 look(vec2 uv) {
     // Un soleil rouge, devant soi.
     vec3 la = normalize(uAvant * vec3(1., 0., 1.) - uDroite * .42 + vec3(0., .2, 0.));
     float disque = smoothstep(.0852, .0832, length(x.vers - la) + (bruit(pix / 9.) - .5) * .004);
-    teinte = mix(teinte, vec3(.76, .22, .14), disque * (.82 + .18 * nuage));
+    teinte = mix(teinte, mix(papier, encre, .68 + .22 * nuage), uNuit);
+    teinte = mix(teinte, mix(vec3(.76, .22, .14), papier, uNuit), disque * (.82 + .18 * nuage));
   } else {
     float lit = eclaire(y);
     float v = lum(mix(y.ombre * .9, y.clair, lit));
     float a = clamp((1. - v) * 1.12 - .06 + (nuage - .5) * .5, 0., 1.);
     // Trois lavis, pas un dégradé.
     float lavis = (smoothstep(.16, .24, a) * .26 + smoothstep(.45, .53, a) * .3 + smoothstep(.73, .8, a) * .36);
-    if (!y.perso) lavis *= .72 * (1. - smoothstep(9., 55., y.dist) * .75);
+    if (!y.perso) lavis *= .72 * (1. - smoothstep(9., 55., y.dist) * mix(.75, .25, uNuit));
     lavis *= .8 + .4 * fbm(pix / 14.);
+    if (!y.perso) lavis += uNuit * .24 * (1. - smoothstep(.55, .85, v)) * (.7 + .6 * nuage);
     if (y.fam == PEAU) lavis = (1. - lit) * .22;
     teinte = mix(papier, encre, clamp(lavis, 0., 1.));
     if (chaud(y.clair) && y.fam != PEAU) teinte = mix(papier, vec3(.74, .2, .12), (.6 + .35 * (1. - lit)) * (.75 + .5 * nuage));
@@ -337,8 +344,8 @@ vec4 look(vec2 uv) {
     if (!x.perso) {
       teinte = x.clair * mix(vec3(.55, .64, .98), vec3(1.02, .95, .84), t) + t * (1. - t) * vec3(.3, .1, 0.);
       if (x.fam == SOL && x.n.y > .5) teinte *= mix(.86, 1.02, fbm(x.p.xz * .18 + 2.));
-      teinte = mix(teinte, vec3(.62, .78, 1.), smoothstep(10., 80., x.dist) * .72);
-      if (x.fam == ALLUMEE) teinte = mix(teinte, vec3(.85, .94, 1.), .35);
+      teinte = mix(teinte, mix(vec3(.62, .78, 1.), vec3(.1, .12, .3), uNuit), smoothstep(10., 80., x.dist) * mix(.72, .5, uNuit));
+      if (x.fam == ALLUMEE) teinte = mix(teinte, vec3(.85, .94, 1.), .35 * (1. - uNuit));
     }
   }
   float demi = (x.perso ? .85 : mix(.8, .3, smoothstep(6., 50., x.dist))) * uTrait * uEch;
@@ -371,7 +378,7 @@ vec4 look(vec2 uv) {
     if (x.fam != DESSIN) teinte *= 1. + b * (x.perso ? .3 : .24) + c * vec3(.2, 0., -.2);
     if (x.fam == DESSIN) teinte = x.clair * mix(.85, 1.05, t);
     if (x.perso) teinte += smoothstep(.55, .85, rasant(x)) * vec3(.9, .45, .25) * .45 * smoothstep(-.2, .3, dot(x.n, uDroite));
-    else teinte = mix(teinte, vec3(.88, .62, .66), smoothstep(8., 70., x.dist) * .72);
+    else teinte = mix(teinte, mix(vec3(.88, .62, .66), vec3(.2, .13, .3), uNuit), smoothstep(8., 70., x.dist) * mix(.72, .55, uNuit));
     if (x.fam == ALLUMEE) teinte = mix(teinte, vec3(1., .76, .42), .7);
   }
   teinte = mix(teinte, teinte * vec3(.6, .45, .62), contour(uv + touche * 5. / uRes, .7 * uTrait * uEch) * .45);
@@ -497,7 +504,7 @@ vec4 look(vec2 uv) {
     if (x.fam == DESSIN) teinte = matiere * (vec3(.95, .9, .85) * (.55 + .7 * doux * vu) + .15);
     teinte = teinte / (1. + teinte * .22) * 1.12;
     teinte = pow(clamp(teinte, 0., 1.), vec3(1. / 2.2));
-    if (!x.perso) teinte = mix(teinte, vec3(.78, .78, .84), smoothstep(14., 90., x.dist) * .7);
+    if (!x.perso) teinte = mix(teinte, mix(vec3(.78, .78, .84), vec3(.12, .12, .22), uNuit), smoothstep(14., 90., x.dist) * .7);
   }
   // L'alpha : de combien le point est flou, comme sur une photo de près.
   float foyer = length(uOeil - uCentre - vec3(0., 1., 0.));
@@ -528,7 +535,7 @@ vec4 look(vec2 uv) {
     float t = smoothstep(-.12, .12, x.s) * step(.5, x.vis);
     teinte = t + seuil * .5 > .5 ? x.clair : x.ombre;
     if (x.perso && rasant(x) > .72 && dot(x.n, uDroite) > .2) teinte = mix(teinte, vec3(1., .75, .55), .55);
-    if (!x.perso) teinte = mix(teinte, vec3(.62, .45, .7), smoothstep(10., 70., x.dist) * .7);
+    if (!x.perso) teinte = mix(teinte, mix(vec3(.62, .45, .7), vec3(.19, .13, .36), uNuit), smoothstep(10., 70., x.dist) * .7);
     teinte = floor(clamp(saturer(teinte, 1.15), 0., 1.) * 7. + .5 + seuil * .6) / 7.;
     if (x.fam == DESSIN) teinte = x.clair;
   }

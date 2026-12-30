@@ -184,7 +184,7 @@ void main() {
   const CIELS_A_ETEINDRE = ['Comics', 'Anime', 'Gouache', 'Figurine', 'Pixels']
   const fin = (i: number) =>
     CIELS_A_ETEINDRE.includes(LOOKS[i]!.nom)
-      ? '\nuniform float uNuit;\nvoid main() { sortie = look(vUv); if (lire(vUv).fam == 0) sortie.rgb = mix(sortie.rgb, sortie.rgb * vec3(.27, .22, .46), uNuit); }'
+      ? '\nvoid main() { sortie = look(vUv); if (lire(vUv).fam == 0) sortie.rgb = mix(sortie.rgb, sortie.rgb * vec3(.27, .22, .46), uNuit); }'
       : '\nvoid main() { sortie = look(vUv); }'
   const nuanceur = (i: number) => nuanceurs.get(i) ?? nuanceurs.set(i, passe(COMMUN + LOOKS[i]!.code + fin(i), U)).get(i)!
   const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })

@@ -52,7 +52,7 @@ const U = {
   uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
-  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 },
+  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 },
 }
 const nuanceurs = LOOKS.map(({ code }) => passe(COMMUN + code + '\nvoid main() { sortie = look(vUv); }', U))
 const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1].texture }, uHalo2: { value: halos[3].texture }, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 } })
