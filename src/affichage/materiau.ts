@@ -27,6 +27,7 @@ export function materiau(
       BRIQUE: numeroDeMatiere('brique'),
       BRIQUE_SOMBRE: numeroDeMatiere('briqueSombre'),
       CREPI: numeroDeMatiere('crepi'),
+      BETON: numeroDeMatiere('beton'),
       VERRE: numeroDeMatiere('verre'),
       VITRINE: numeroDeMatiere('vitrine'),
       ASPHALTE: numeroDeMatiere('asphalte'),
