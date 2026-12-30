@@ -17,6 +17,10 @@ Les méthodes sont dans `.claude/skills/`. Lire celle qui concerne la tâche **a
 | Un combat de boss | `.claude/skills/inkbox-boss/SKILL.md` |
 | Filmer sur le PC de Théo | `.claude/skills/inkbox-tournage/SKILL.md` |
 
+## Chercher dans le code
+
+Pour se repérer dans un gros fichier TypeScript ou Python sans le lire en entier : `outils/carte/carte.sh outline <fichier>` (ses fonctions et leurs lignes), `def NOM`, `callers NOM`, puis ne lire que les lignes utiles. Pour un mot ou un texte en français, `grep` reste meilleur. La carte ne voit pas les `.glsl`.
+
 ## Travailler avec Théo
 
 - Français, tutoiement, court, sans jargon. Ses messages sont souvent dictés : deviner le mot mal transcrit, et demander si le sens reste flou.
