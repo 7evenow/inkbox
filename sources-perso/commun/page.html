@@ -312,6 +312,10 @@ attendre().then((gltf) => {
   rendu.setAnimationLoop((t) => {
     const dt = Math.min(0.05, (t - avant) / 1000)
     avant = t
+    if (!etat.main_libre) { bouger(dt); dessiner() }
+  })
+  /** Tout ce qui bouge avance de `dt`. À part du dessin : un essai peut faire tourner un geste à 60 images par seconde sans rien afficher. */
+  function bouger(dt) {
     if (reprise && performance.now() > reprise) jouer(etat.nom)
     // Le geste ne réécrit pas un os qu'il laisse immobile : sans ça, ce qu'on lui ajoute plus bas (coude, main choisie) s'ajouterait à chaque image, et la main ferait la toupie.
     for (const [b, q] of dugeste) b.quaternion.copy(q)
@@ -334,6 +338,8 @@ attendre().then((gltf) => {
     soleil.target.updateMatrixWorld()
     os.bassin.getWorldPosition(voulu)
     ombre.position.set(voulu.x, 0.002, voulu.z)
+  }
+  function dessiner() {
     if (pieces.length) {
       for (const { o, numero } of pieces) if (numero) o.material = numero; else o.visible = false
       ombre.visible = false
@@ -349,7 +355,8 @@ attendre().then((gltf) => {
       rendu.render(calque, camera)
       rendu.autoClear = true
     }
-  })
+  }
+  Object.assign(window.essai, { bouger, dessiner, souple })
 }).catch((e) => { $('etat').textContent = `Le corps n'a pas pu se charger : ${e.message}` })
 </script>
 </body>

@@ -1,4 +1,4 @@
-// La page d'un perso habillé : celle du corps nu, plus ses teintes et ses étoffes souples, prises telles quelles dans le jeu.
+// La page d'un perso habillé : celle du corps nu, plus ses teintes et ses étoffes souples, (souplesse.ts).
 // Usage : node page.cjs DOSSIER     (à côté de deuxieme-commun.glb ; demande `npm i --no-save esbuild`)
 const { buildSync } = require('esbuild')
 const fs = require('fs')
@@ -6,7 +6,7 @@ const path = require('path')
 
 const sortie = path.resolve(process.argv[2])
 buildSync({
-  stdin: { contents: "export { Souplesse } from './affichage/souplesse'\nexport { TEINTES } from './teintes'", resolveDir: path.join(__dirname, '../../src/persos/deuxieme'), loader: 'ts' },
+  stdin: { contents: "export { Souplesse } from './souplesse'\nexport { TEINTES } from '../../src/persos/deuxieme/teintes'", resolveDir: __dirname, loader: 'ts' },
   bundle: true, format: 'esm', external: ['three'], minify: true, outfile: path.join(sortie, 'habits.js'),
 })
 let page = fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8')

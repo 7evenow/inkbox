@@ -44,7 +44,7 @@ def normales(v, f):
 def voisins(n, f):
     """La moyenne des voisins : au bord, seulement ceux du bord, pour qu'il ne rétrécisse pas vers le milieu."""
     a = np.unique(np.sort(np.array([(x, y) for q in f for x, y in zip(q, (*q[1:], q[0]))]), 1), axis=0)
-    b = np.array(bords(f))
+    b = np.array(bords(f), int).reshape(-1, 2)
     au_bord = np.zeros(n, bool)
     au_bord[b.ravel()] = True
     a = np.concatenate([a, a[:, ::-1]])

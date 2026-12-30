@@ -60,6 +60,8 @@ def construire(sortie):
         envers = sorted(set(q.get("envers", ())))                             # « endroit__envers » : un seul tissu, deux couleurs
         ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, [f"{q['matiere']}__{e}" for e in envers] or [q["matiere"]], None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None)
         ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
+        for n, valeur in q.get("extras", {}).items():
+            ob[n] = valeur
         obs.append(ob)
     arm = commun.squelette()
     total = 0
