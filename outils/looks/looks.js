@@ -552,48 +552,72 @@ vec4 look(vec2 uv) {
 }`
 
 const HEROS = /* glsl */ `
-/** Le ciel des références : un bleu franc, de gros nuages blancs à l'ombre lavande, au bord net. La nuit, bleu profond et lune. */
+/** Le ciel relevé sur les vidéos : un bleu franc, des nuages blancs bouffants au ventre lavande. La nuit, un bleu marine peint, à nuages sombres. */
 vec3 ciel(vec3 v, out float eclat) {
   float h = max(v.y, 0.);
-  vec3 jour = mix(vec3(.72, .87, .99), vec3(.27, .57, .93), smoothstep(0., .2, h));
-  jour = mix(jour, vec3(.08, .29, .72), smoothstep(.18, .75, h));
-  vec3 soir = mix(vec3(.2, .22, .52), vec3(.07, .08, .3), smoothstep(0., .25, h));
-  soir = mix(soir, vec3(.02, .03, .14), smoothstep(.22, .75, h));
+  vec3 jour = mix(vec3(.74, .86, .98), vec3(.33, .56, .9), smoothstep(0., .2, h));
+  jour = mix(jour, vec3(.13, .27, .7), smoothstep(.16, .7, h));
+  vec3 soir = mix(vec3(.2, .23, .47), vec3(.11, .13, .33), smoothstep(0., .25, h));
+  soir = mix(soir, vec3(.05, .07, .21), smoothstep(.22, .75, h));
   vec2 p = v.xz / (h + .2) * 1.15 + vec2(uTemps * .007 + 4.3, 1.7);
-  float n = fbm(p + .75 * vec2(bruit(p * 2.1 + 3.), bruit(p * 2.1 + 17.)));
-  float seuil = .54;
-  float px = max(fwidth(n), 1e-4);
-  float corps = smoothstep(seuil - px, seuil + px, n) * smoothstep(.012, .06, v.y);
-  float dessous = smoothstep(-px, px, fbm(p + vec2(.0, .2) + .75 * vec2(bruit(p * 2.1 + 3.), bruit(p * 2.1 + 17.))) - seuil - .045);
-  vec3 nuageJour = mix(vec3(1., 1., 1.), vec3(.68, .76, .95), dessous);
-  vec3 nuageSoir = mix(vec3(.3, .33, .66), vec3(.14, .15, .4), dessous);
+  vec2 tord = .75 * vec2(bruit(p * 2.1 + 3.), bruit(p * 2.1 + 17.));
+  // Des bords bouffants : de petites boules par-dessus la grande forme.
+  float n = fbm(p + tord) + (fbm(p * 6.5 + 2.) - .47) * .13;
+  float px = max(fwidth(n), .006);
+  float corps = smoothstep(.54 - px, .54 + px, n) * smoothstep(.012, .06, v.y);
+  float ventre = smoothstep(.52, .66, fbm(p + vec2(0., .16) + tord) + (fbm(p * 5. + 9.) - .47) * .16);
+  vec3 nuageJour = mix(vec3(.99, .99, 1.), vec3(.66, .72, .93), ventre * .9);
+  vec3 nuageSoir = mix(vec3(.17, .2, .42), vec3(.08, .09, .24), ventre);
   vec3 teinte = mix(jour, soir, uNuit);
   eclat = 0.;
   if (uNuit > 0.) {
     vec2 q = vec2(atan(v.x, v.z), v.y) * 130.;
-    teinte += step(.975, hacher(floor(q))) * smoothstep(.3, .08, length(fract(q) - .5)) * smoothstep(.08, .3, v.y) * uNuit * .9;
+    teinte += step(.988, hacher(floor(q))) * smoothstep(.3, .08, length(fract(q) - .5)) * smoothstep(.1, .35, v.y) * uNuit * .55;
     vec3 la = normalize(uAvant * vec3(1., 0., 1.) - uDroite * .38 + vec3(0., .34, 0.));
     float l = length(v - la);
-    teinte += vec3(.45, .55, .95) * smoothstep(.22, .03, l) * .45 * uNuit;
-    float lune = smoothstep(.047, .045, l) * uNuit;
-    teinte = mix(teinte, vec3(.97, .98, 1.), lune);
-    eclat = lune * .9;
+    teinte += vec3(.4, .5, .9) * smoothstep(.2, .03, l) * .3 * uNuit;
+    float lune = smoothstep(.045, .042, l) * uNuit;
+    teinte = mix(teinte, vec3(.93, .95, 1.), lune);
+    eclat = lune * .7;
   }
-  return mix(teinte, mix(nuageJour, nuageSoir, uNuit), corps * mix(1., .85, uNuit));
+  teinte = mix(teinte, mix(nuageJour, nuageSoir, uNuit), corps * mix(1., .9, uNuit));
+  // La touche du pinceau.
+  return teinte * (1. + (fbm(vec2(atan(v.x, v.z) * 9., v.y * 26.)) - .47) * .07);
 }
-/** Ce qui passe devant, un peu au-dessus : la mèche sur le front, la tête sur le cou. L'ombre portée d'un dessin animé. */
+int familleEn(vec2 uv) { return int(textureLod(uT0, uv, 0.).a + .5); }
+/** Ce qui passe devant, un peu au-dessus : la mèche sur le front, la tête sur le cou. */
 float surplomb(vec2 uv, Px x) {
   vec3 haut = normalize(cross(uDroite, uAvant));
   vec2 sens = normalize(vec2(dot(uSoleil, uDroite) * .5, abs(dot(uSoleil, haut)) + .7));
-  float portee = clamp(.045 / (x.dist * uMaille), 2., 70. * uEch);
+  float portee = clamp(.04 / (x.dist * uMaille), 2., 80. * uEch);
   float ombre = 0.;
-  for (int i = 1; i <= 7; i++) {
-    vec2 e = uv + sens * portee * float(i) / 7. / uRes;
+  for (int i = 1; i <= 8; i++) {
+    vec2 e = uv + sens * portee * float(i) / 8. / uRes;
     float devant = x.dist - distanceDe(textureLod(uProf, e, 0.).r);
-    int f = int(textureLod(uT0, e, 0.).a + .5);
-    if (f >= PEAU && f <= TISSU && devant > .03 && devant < .22) ombre = 1.;
+    int f = familleEn(e);
+    if (f >= PEAU && f <= TISSU && devant > .025 && devant < .22) ombre = 1.;
   }
   return ombre;
+}
+/** La grande ombre des cheveux : tout le bas de la masse, découpé en pointes qui remontent dans la partie claire. */
+float basDesCheveux(vec2 uv, Px x) {
+  float u = dot(x.p - uCentre, uDroite);
+  float a = u / .058 + bruit(vec2(u * 11., 2.)) * .7, b = u / .026 + .37;
+  float grande = pow(1. - abs(fract(a) - .5) * 2., 1.7) * (.45 + .75 * hacher(vec2(floor(a), 4.)));
+  float petite = pow(1. - abs(fract(b) - .5) * 2., 2.) * hacher(vec2(floor(b), 9.));
+  float haut = (.038 + .085 * grande + .03 * petite) / (x.dist * uMaille);
+  // Un jour de quelques pixels entre deux mèches ne compte pas : sinon l'ombre se raye.
+  vec2 marge = vec2(0., 9. * uEch) / uRes;
+  for (int i = 1; i <= 24; i++) {
+    vec2 e = uv - vec2(0., haut * float(i) / 24.) / uRes;
+    if (familleEn(e) != CHEVEUX && familleEn(e - marge) != CHEVEUX) return 1.;
+  }
+  return 0.;
+}
+/** De longues pointes verticales : ce qui décale le bord d'une ombre pour le casser en coins, comme un pli dessiné. */
+float pans(vec3 q) {
+  float a = dot(q, vec3(8., 1.3, 6.)) + bruit(q.xy * 4.) * .6;
+  return pow(1. - abs(fract(a) - .5) * 2., 1.6) * (.4 + .6 * hacher(vec2(floor(a), 7.))) - .3;
 }
 vec4 look(vec2 uv) {
   Px x = lire(uv);
@@ -602,57 +626,81 @@ vec4 look(vec2 uv) {
   float eclat = 0.;
   if (x.fam == 0) teinte = ciel(x.vers, eclat);
   else if (x.perso) {
-    vec3 base = saturer(x.clair * 1.04, 1.1);
-    // Les noirs sont peints en gris bleuté : sinon leurs ombres ne se lisent pas.
-    if (x.fam != DESSIN) base += vec3(.055, .065, .11) * smoothstep(.34, .08, lum(base));
-    // Des aplats francs : la base, une ombre au bord net, et un creux plus sombre.
-    float t = smoothstep(.015, .03, x.s - .06) * smoothstep(.4, .6, x.vis);
-    if (x.fam != DESSIN && x.fam != CHEVEUX) t *= 1. - surplomb(uv, x);
-    vec3 k = x.fam == PEAU ? vec3(.8, .7, .72) : x.fam == CHEVEUX ? vec3(.77, .65, .6) : vec3(.62, .58, .76);
-    // Dans la scène du toit, la couleur du jeu porte déjà son ombre : on n'en rajoute qu'une part, sinon le blond vire à l'orange.
-    vec3 ombre = mix(saturer(base * k, x.fam == PEAU ? .94 : 1.12), base, (x.fam == CHEVEUX ? .9 : .5) * uScene);
+    vec3 base = saturer(x.clair * 1.03, 1.06);
+    // Les noirs sont un bleu nuit : sinon leur ombre ne se lit pas.
+    if (x.fam != DESSIN) base = mix(base, max(base, vec3(.225, .235, .32)), smoothstep(.34, .12, lum(base)));
+    float t;
+    vec3 ombre;
+    // Comme dans un dessin, la lumière d'un perso vient toujours un peu de devant et de côté : il garde une face claire sous tous les angles.
+    float s = dot(x.n, normalize(uSoleil * .45 - uAvant * .35 + uDroite * .4 + vec3(0., .55, 0.))) - .04;
+    if (x.fam == PEAU) {
+      // La peau reste presque à plat : l'ombre ne vient que de ce qui la couvre, ou loin du soleil.
+      t = smoothstep(-.008, .008, s + .32 - .25 * uNuit) * (1. - surplomb(uv, x));
+      ombre = base * vec3(.76, .6, .58);
+    } else if (x.fam == CHEVEUX) {
+      t = (1. - basDesCheveux(uv, x)) * smoothstep(-.008, .008, s + .4);
+      // Une seule ombre, franche, chaude : ni reflet ni dégradé.
+      ombre = mix(base * vec3(.73, .56, .45), base * vec3(.42, .4, .55), smoothstep(.45, .2, lum(base)));
+    } else {
+      t = smoothstep(-.008, .008, s + pans(x.p - uCentre) * .3 - .1 - .12 * uNuit);
+      if (x.fam != DESSIN) t *= 1. - surplomb(uv, x);
+      ombre = saturer(base * vec3(.56, .54, .7), 1.06);
+    }
+    // Dans la scène du toit, la couleur du jeu porte déjà son ombre : on n'en rajoute qu'une part.
+    ombre = mix(ombre, base, (x.fam == CHEVEUX ? .3 : .45) * uScene);
     base = min(vec3(1.), base * (1. + .07 * uScene));
     teinte = mix(ombre, base, t);
-    if (x.fam != DESSIN && !(uScene > .5 && x.fam == CHEVEUX)) teinte = mix(teinte, ombre * vec3(.74, .7, .8), smoothstep(.02, -.02, x.s + .52));
-    if (x.fam == CHEVEUX) {
-      // Le reflet des cheveux : une bande en dents de scie, rare et nette.
-      float dent = abs(fract(pix.x / (13. * uEch)) - .5) * .09 + bruit(vec2(pix.x / (31. * uEch), 3.)) * .05;
-      float a = dot(x.n, normalize(-x.vers + vec3(0., 1.05, 0.)));
-      float bande = step(abs(a - .9 - dent * .6), .028 + dent * .14) * t;
-      teinte = mix(teinte, min(vec3(1.), base * 1.18 + .24), bande);
-    }
-    // Les petits traits en biais au bord de l'ombre, sur la peau.
-    if (x.fam == PEAU) teinte = mix(teinte, ombre * vec3(.55, .42, .45), hachures(pix, .85, 5. * uEch, .2) * step(abs(x.s - .1), .06) * step(.62, bruit(pix / (17. * uEch))) * .7);
-    if (x.fam == DESSIN) teinte = saturer(x.clair, 1.15);
+    if (x.fam == DESSIN) teinte = saturer(x.clair, 1.12);
     else {
-      // Le liseré : discret le jour, bleu électrique la nuit.
-      float bord = smoothstep(mix(.66, .56, uNuit), mix(.7, .6, uNuit), rasant(x)) * step(.05, dot(x.n, uDroite) + x.n.y * .25);
-      teinte = mix(teinte, mix(min(vec3(1.), base * 1.15 + .2), vec3(.38, .72, 1.), uNuit), bord * mix(.35, .85, uNuit));
-      eclat = bord * .5 * uNuit;
+      // La nuit seulement : un bord de lumière froide, d'un côté.
+      float bord = smoothstep(.6, .63, rasant(x)) * step(.1, dot(x.n, uDroite) + x.n.y * .25) * uNuit;
+      teinte = mix(teinte, vec3(.52, .7, .93), bord * .55);
     }
-    // La nuit, les persos restent lisibles : un peu plus clairs que le décor, à peine froids.
-    teinte = min(vec3(1.), teinte * mix(vec3(1.), vec3(1.26, 1.24, 1.38), uNuit));
+    teinte = min(vec3(1.), teinte * mix(vec3(1.), vec3(1.14, 1.15, 1.32), uNuit));
   } else {
     float t = smoothstep(-.02, .03, x.s) * smoothstep(.4, .6, x.vis);
-    vec3 base = saturer(x.clair, 1.16);
-    // Les décors sont peints plus froids que les persos, et l'ombre tire sur le bleu.
-    teinte = base * mix(vec3(.58, .66, .9), vec3(.9, .91, .93), t);
-    if (x.fam == SOL && x.n.y > .5) teinte *= mix(.95, 1.04, bruit(x.p.xz * .35));
-    // La nuit : des façades bleu marine, et des fenêtres qui percent.
-    teinte = mix(teinte, saturer(x.clair, 1.2) * vec3(.74, .82, 1.16), uNuit);
+    vec3 base = x.clair;
+    // La scène du jeu a des trames dans ses aplats : un fond peint n'en a pas.
+    if (uScene > .5 && x.fam != ALLUMEE && x.fam != ENSEIGNE) {
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * .785398;
+        vec2 e = uv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 5. : 9.) * uEch / uRes;
+        base += familleEn(e) == x.fam ? textureLod(uT0, e, 0.).rgb : x.clair;
+      }
+      base /= 9.;
+    }
+    base = saturer(base, x.fam == SOL ? .7 : .95);
+    // Les décors sont peints : ombre froide, taches larges, grain.
+    teinte = base * mix(vec3(.63, .69, .9), vec3(.91, .91, .92), t);
+    vec3 an = abs(x.n);
+    vec2 st = an.y > .6 ? x.p.xz : (an.x > an.z ? x.p.zy : x.p.xy);
+    float tache = fbm(st * vec2(.8, 1.2) + 1.6 * vec2(fbm(st * 2.3), fbm(st * 2.3 + 7.)));
+    float loin = smoothstep(10., 45., x.dist);
+    teinte *= 1. + (tache - .47) * mix(.2, .12, loin) + (bruit(st * 11.) - .5) * .025 * (1. - loin);
+    // Le jour, le fond est plus pâle que les persos, pour les laisser ressortir.
+    teinte = mix(teinte, vec3(.85, .89, .97), .03 * (1. - uNuit));
+    // La nuit : tout le décor tombe dans un même bleu marine, les fenêtres percent.
+    teinte = mix(teinte, mix(saturer(teinte, .55), vec3(lum(teinte)), .2) * vec3(.72, .8, 1.22), uNuit);
     float vive = max(x.clair.r, max(x.clair.g, x.clair.b));
     float clarte = smoothstep(.5, .8, vive) * float(x.fam == ALLUMEE || x.fam == ENSEIGNE) * uNuit;
     teinte = mix(teinte, min(vec3(1.), x.clair * 1.3 + .08), clarte);
     eclat = clarte * .7;
-    teinte = mix(teinte, mix(vec3(.66, .81, .98), vec3(.09, .12, .33), uNuit), smoothstep(12., 90., x.dist) * mix(.62, .45, uNuit));
+    teinte = mix(teinte, mix(vec3(.7, .83, .98), vec3(.11, .14, .34), uNuit), smoothstep(mix(25., 12., uNuit), mix(140., 90., uNuit), x.dist) * mix(.35, .45, uNuit));
   }
   // Les effets (éclairs, éclats) débordent de lumière.
   if (x.fam != 0 && !x.perso) eclat = max(eclat, smoothstep(.62, .92, x.clair.r - x.clair.b) * step(.85, x.clair.r) * .6);
-  float demi = (x.perso ? mix(1.25, .8, smoothstep(5., 18., x.dist)) : mix(.75, .35, smoothstep(6., 50., x.dist))) * uTrait * uEch;
-  vec3 trait = x.perso ? vec3(.09, .045, .06) : mix(teinte * vec3(.3, .26, .42), teinte * .6, smoothstep(15., 70., x.dist));
-  teinte = mix(teinte, trait, contour(uv, demi));
-  // Un contraste un peu poussé sur les persos, comme à l'étalonnage.
-  if (x.perso && x.fam != CHEVEUX) teinte = mix(teinte, smoothstep(0., 1., teinte), .2);
+  // Le trait : fin, presque noir sur les persos ; à l'intérieur des cheveux, à peine. Le fond, lui, n'a pas de noir.
+  float dedans = 0.;
+  if (x.fam == CHEVEUX) {
+    float r = 5. * uEch;
+    dedans = float(familleEn(uv + vec2(r, 0.) / uRes) == CHEVEUX && familleEn(uv - vec2(r, 0.) / uRes) == CHEVEUX
+      && familleEn(uv + vec2(0., r) / uRes) == CHEVEUX && familleEn(uv - vec2(0., r) / uRes) == CHEVEUX);
+  }
+  float demi = (x.perso ? mix(1.1, .72, smoothstep(5., 18., x.dist)) * mix(1., .6, dedans) : mix(.6, .3, smoothstep(6., 50., x.dist))) * uTrait * uEch;
+  float c = contour(uv, demi);
+  vec3 trait = x.perso ? vec3(.075, .05, .065) : teinte * vec3(.55, .55, .72);
+  float force = x.perso ? mix(1., .7, dedans) : mix(.75, .35, smoothstep(5., 40., x.dist));
+  teinte = mix(teinte, trait, c * force);
   return vec4(teinte, eclat);
 }`
 
@@ -668,7 +716,7 @@ export const LOOKS = [
   { nom: 'Néon', dit: 'Nuit, deux lumières de couleur, sol mouillé.', code: NEON, apres: 1 },
   { nom: 'Figurine', dit: 'Lumière réaliste et douce, sans trait, comme un jouet photographié.', code: FIGURINE, apres: 3 },
   { nom: 'Pixels', dit: 'Gros pixels et couleurs comptées, comme une console d\'avant.', code: PIXELS, apres: 0 },
-  { nom: 'My Hero', dit: 'Façon My Hero Academia : aplats francs, ombres nettes, trait sombre, grand ciel bleu.', code: HEROS, apres: 1 },
+  { nom: 'My Hero', dit: 'Façon My Hero Academia : aplats francs, grandes ombres à pointes, décor peint sans trait noir.', code: HEROS, apres: 1 },
 ]
 
 /** Ce qui se fait sur l'image déjà dessinée. */
