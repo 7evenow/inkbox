@@ -185,6 +185,10 @@ void main() {
     uOmbreP: { value: null as THREE.Texture | null }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 14 },
     uTextures: { value: 1 }, uPenombre: { value: 0 },
   }
+  // Les lampes de la scène, pour que le look éclaire les persos d'où elles sont : les mêmes tableaux que le jeu tient à jour.
+  const nuit = rendu.nuit
+  const lampes: number = nuit?.partages.uLampes.value.length ?? 0
+  if (lampes) Object.assign(U, { uLampesJeu: { value: nuit.partages.uLampes.value }, uCouleursJeu: { value: nuit.partages.uCouleurs.value }, uVersJeu: { value: nuit.partages.uVers.value } })
   // Les ombres portées des persos : la carte d'ombre du jeu, en plus fine et cadrée sur la scène.
   const persos = new (rendu.ombrePerso.constructor)(4096, 7, 3)
   const nuanceurs = new Map<number, THREE.ShaderMaterial>()
@@ -194,7 +198,7 @@ void main() {
     CIELS_A_ETEINDRE.includes(LOOKS[i]!.nom)
       ? '\nvoid main() { sortie = look(vUv); if (lire(vUv).fam == 0) sortie.rgb = mix(sortie.rgb, sortie.rgb * vec3(.27, .22, .46), uNuit); }'
       : '\nvoid main() { sortie = look(vUv); }'
-  const nuanceur = (i: number) => nuanceurs.get(i) ?? nuanceurs.set(i, passe(COMMUN + LOOKS[i]!.code + fin(i), U)).get(i)!
+  const nuanceur = (i: number) => nuanceurs.get(i) ?? nuanceurs.set(i, passe((lampes ? `#define LAMPES_JEU ${lampes}\n#define LAMPES_FIXES ${nuit.fixes}\n` : '') + COMMUN + LOOKS[i]!.code + fin(i), U)).get(i)!
   const apres = passe(APRES, { uImage: { value: image.texture }, uHalo1: { value: halos[1]!.texture }, uHalo2: { value: halos[3]!.texture }, uHalo3: { value: halos[5]!.texture }, uRayonne: { value: 0 }, uNuitApres: U.uNuit, uRes: U.uRes, uEch: U.uEch, uMode: { value: 0 },
     uT0: U.uT0, uProf: U.uProf, uInvVP: U.uInvVP, uOeil: U.uOeil, uDore: { value: 0 }, uSombre: { value: 0 }, uCielSombre: { value: 0 } })
   const flou = passe(FLOU, { uImage: { value: null }, uPas: { value: new THREE.Vector2() }, uTri: { value: 0 } })

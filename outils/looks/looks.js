@@ -634,6 +634,33 @@ float ombreLarge(Px x) {
   }
   return smoothstep(.36, .62, somme / 24.);
 }
+#ifdef LAMPES_JEU
+// Les lampes allumées de la scène, telles que le jeu les donne à sa nuit (nuit.frag).
+uniform vec4 uLampesJeu[LAMPES_JEU];   // où elles sont, et jusqu'où elles portent
+uniform vec3 uCouleursJeu[LAMPES_JEU], uVersJeu[LAMPES_JEU];
+/** Ce que les lampes du jeu envoient en ce point : vers dit d'où ça vient, couleur leur teinte. Rend leur force. */
+float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
+  vec3 somme = vec3(0.), teinte = vec3(0.);
+  float total = 0.;
+  for (int i = 0; i < LAMPES_JEU; i++) {
+    vec3 l = uLampesJeu[i].xyz - p;
+    float d = length(l);
+    if (d >= uLampesJeu[i].w) continue;
+    l /= d;
+    float portee = 1. - d / uLampesJeu[i].w;
+    float dedans_ = dot(-l, uVersJeu[i]);
+    // Les dernières sont les phares des voitures : un faisceau devant elles.
+    float force = i < LAMPES_FIXES ? portee * portee * 42. / (6. + d * d * .46) * smoothstep(-.25, .45, dedans_) : portee * 9. / (4. + d * d * .035) * smoothstep(.8, .94, dedans_);
+    float eclat_ = force * lum(uCouleursJeu[i]);
+    somme += l * eclat_;
+    teinte += uCouleursJeu[i] * force;
+    total += eclat_;
+  }
+  vers = total > 0. ? normalize(somme) : vec3(0., 1., 0.);
+  couleur = sqrt(teinte / max(max(teinte.r, max(teinte.g, teinte.b)), 1e-5));
+  return total;
+}
+#endif
 /** La lisière éclairée : le bord d'une forme, du côté sens de l'écran, sur large mètres. Nette, d'une largeur égale, comme un contre-jour dessiné. */
 float lisiere(vec2 uv, Px x, vec2 sens, float large) {
   float px = clamp(large / (x.dist * uMaille), 1.6 * uEch, 15. * uEch);
@@ -700,6 +727,15 @@ vec4 look(vec2 uv) {
   vec3 haut = normalize(cross(uDroite, uAvant));
   float cote = dot(uSoleil, uDroite) >= -.15 ? 1. : -1.;
   vec2 sens = normalize(vec2(cote, .55 + .5 * max(0., dot(uSoleil, haut))));
+  // Sur le toit, la nuit, un perso est éclairé par les lampes de la scène : leur côté, leur force, leur teinte.
+  vec3 versLampe = vec3(0., 1., 0.), couleurLampe = vec3(1.);
+  float sousLampe = 0.;
+#ifdef LAMPES_JEU
+  if (x.perso && uNuit > 0.) {
+    sousLampe = smoothstep(.03, .6, lampesDuJeu(x.p, versLampe, couleurLampe));
+    sens = normalize(mix(sens, normalize(vec2(dot(versLampe, uDroite), dot(versLampe, haut)) + vec2(0., .15)), uNuit));
+  }
+#endif
   if (x.fam == 0) {
     teinte = ciel(x.vers, eclat);
     teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), lum(teinte)), uPenombre * mix(1., .65, uNuit));
@@ -711,9 +747,17 @@ vec4 look(vec2 uv) {
       if (uScene > .5) {
         // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
         float cf = smoothstep(-.01, .01, x.s);
-        // La nuit, il garde ses couleurs : on le remonte du côté de la lune, l'autre reste bleu.
-        teinte = saturer(x.clair, 1.12) * mix(mix(vec3(.84, .88, 1.14), vec3(1.18, 1.14, 1.16), cf), mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf), jour);
-        if (x.s > 0.) teinte *= mix(vec3(.72, .62, .72), vec3(1.), ombrePortee(x));
+        // La nuit, le jeu a déjà posé ses lampes et leurs ombres : on creuse le même partage. Le côté tourné vers elles monte
+        // et chauffe, l'autre tombe dans le bleu sombre, d'autant plus que la lampe est proche.
+        float face = smoothstep(-.06, .14, dot(x.n, versLampe));
+        // Là où aucune lampe ne porte, c'est la lune : son côté, et ses ombres.
+        float portee_ = x.s > 0. ? ombrePortee(x) : 1.;
+        vec3 lune = mix(vec3(.7, .76, 1.08), vec3(1.18, 1.14, 1.18), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
+        vec3 nuitC = mix(lune, mix(vec3(.46, .5, .88), mix(vec3(1.), couleurLampe, .45) * 1.34, face), sousLampe);
+        vec3 jourC = mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
+        teinte = saturer(x.clair, 1.12) * mix(nuitC, jourC, jour);
+        // Les clairs sous la lampe gardent leur couleur au lieu de virer au blanc.
+        teinte /= 1. + max(0., lum(teinte) - .68) * .8 * uNuit;
         // L'encre et les noirs restent noirs, même du côté de la lumière.
         teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
       } else {
@@ -751,7 +795,8 @@ vec4 look(vec2 uv) {
       float bord = lisiere(uv, x, sens, mix(.018, .022, uNuit)) * (1. - lisiere(uv, x, -sens, .018));
       vec3 lumiere = mix(vec3(1., .97, .93), vec3(.45, .72, 1.), uNuit);
       // La nuit, sur le toit d'essai, le contre-jour vient de la lampe (chaud, et faible loin d'elle), le bleu du ciel est de l'autre côté.
-      if (uScene < .5) lumiere = mix(vec3(1., .97, .93), vec3(1., .74, .46) * 1.3 * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
+      if (uScene > .5) lumiere = mix(vec3(1., .97, .93), mix(vec3(.45, .72, 1.), couleurLampe * 1.25, sousLampe), uNuit);
+      else lumiere = mix(vec3(1., .97, .93), vec3(1., .74, .46) * 1.3 * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
       teinte += bord * lumiere * (.035 + x.clair * mix(.6, .6, uNuit)) * (1. - .55 * lum(teinte));
       float autre = lisiere(uv, x, vec2(-sens.x, sens.y * .3), .011) * (1. - bord);
       teinte += autre * mix(vec3(.55, .62, 1.) * .22, mix(vec3(.4, .55, 1.) * .14, vec3(.5, .45, 1.) * .14, uScene), uNuit) * (.1 + x.clair);
