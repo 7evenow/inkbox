@@ -605,6 +605,7 @@ uniform highp sampler2DShadow uOmbreP;   // la profondeur du perso vue du soleil
 uniform mat4 uVersOmbreP;
 uniform float uOmbreFlou;   // cinq millimètres, à l'échelle de cette carte
 uniform float uTextures;    // le jeu a ses murs peints : le look ne pose pas ses taches par-dessus
+uniform float uPenombre;    // un gros pouvoir : la ville s'assombrit (le jeu l'a déjà fait sur le décor, pas sur le ciel du look)
 /** La vraie ombre portée : 1 au soleil, 0 quand une mèche, la tête ou un habit est entre ce point et le soleil. Bord net. */
 float ombrePortee(Px x) {
   vec3 p = x.p + x.n * .004;
@@ -686,7 +687,10 @@ vec4 look(vec2 uv) {
   vec3 haut = normalize(cross(uDroite, uAvant));
   float cote = dot(uSoleil, uDroite) >= -.15 ? 1. : -1.;
   vec2 sens = normalize(vec2(cote, .55 + .5 * max(0., dot(uSoleil, haut))));
-  if (x.fam == 0) teinte = ciel(x.vers, eclat);
+  if (x.fam == 0) {
+    teinte = ciel(x.vers, eclat);
+    teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), lum(teinte)), uPenombre * mix(1., .65, uNuit));
+  }
   else if (x.perso) {
     if (x.fam == DESSIN) teinte = x.clair;
     else {
@@ -732,7 +736,7 @@ vec4 look(vec2 uv) {
       // Le jour, chaque face est franchement au soleil ou à l'ombre.
       float au = smoothstep(-.015, .015, x.s);
       teinte *= mix(vec3(1.), mix(vec3(.6, .66, .91), vec3(1.01, 1.01, 1.01), au), jour);
-      teinte += (1. - teinte) * .2 * au * jour * smoothstep(.2, .55, lum(x.clair));
+      teinte += (1. - teinte) * .2 * au * jour * (1. - uPenombre) * smoothstep(.2, .55, lum(x.clair));
       teinte *= mix(1., mix(.82, 1.03, nappe), jour);
       // La nuit, le jeu a ses lampes : on creuse le noir en bleu et on fait déborder ce qui est éclairé.
       float l = lum(x.clair);
@@ -788,7 +792,7 @@ vec4 look(vec2 uv) {
   vec3 trait = x.perso ? saturer(teinte, 1.3) * vec3(.38, .28, .36) : teinte * vec3(.56, .58, .8);
   float force = x.perso ? mix(.92, .65, dedans) : mix(.75, 0., smoothstep(14., 55., x.dist));
   // Au soleil, le haut des murs accroche un filet clair.
-  if (!x.perso && x.fam == MUR) teinte = mix(teinte, vec3(.99, .99, .98), lisiere(uv, x, vec2(0., 1.), .05) * .4 * jour * (1. - smoothstep(20., 60., x.dist)));
+  if (!x.perso && x.fam == MUR) teinte = mix(teinte, vec3(.99, .99, .98), lisiere(uv, x, vec2(0., 1.), .05) * .4 * jour * (1. - uPenombre) * (1. - smoothstep(20., 60., x.dist)));
   teinte = mix(teinte, trait, c * force);
   return vec4(teinte, eclat);
 }`

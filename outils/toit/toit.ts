@@ -183,7 +183,7 @@ void main() {
     uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
     uCentre: { value: new THREE.Vector3() }, uScene: { value: 1 }, uNuit: { value: 1 },
     uOmbreP: { value: null as THREE.Texture | null }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 14 },
-    uTextures: { value: 1 },
+    uTextures: { value: 1 }, uPenombre: { value: 0 },
   }
   // Les ombres portées des persos : la carte d'ombre du jeu, en plus fine et cadrée sur la scène.
   const persos = new (rendu.ombrePerso.constructor)(4096, 7, 3)
@@ -261,6 +261,7 @@ void main() {
     if (scene) U.uCentre.value.set(scene.vise.x, scene.milieu.y, scene.vise.z)
 
     U.uNuit.value = rendu.nuitTombee
+    U.uPenombre.value = rendu.trait.uniforms.uOmbre!.value
     if (LOOKS[etat.look]?.nom === 'My Hero') {
       persos.rendre(webgl, rendu.scenePerso, U.uCentre.value.clone().setY(U.uCentre.value.y + 0.85), rendu.soleil)
       U.uOmbreP.value = persos.texture
