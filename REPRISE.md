@@ -38,7 +38,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 3. Refaire les animations du tir à distance (L2).
 4. Une fois le boss validé, compléter la fiche `inkbox-boss` avec ce qu'on aura appris : il veut des skills pour faire les suivants.
 
-Les autres idées en attente sont dans `CONSIGNES.md`.
+Les autres idées en attente sont dans `CONSIGNES.md`. Les techniques de rendu qu'il veut pour plus tard (instancing, vent, particules, lumière, caméra) sont dans `IDEES-RENDU.md`.
 
 ## Versions d'essai
 
