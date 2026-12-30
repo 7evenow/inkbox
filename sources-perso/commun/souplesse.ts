@@ -89,7 +89,7 @@ class Manches {
 }
 
 /** Une étoffe qui pend : ce qui la freine, ce qui la ramène à sa forme, et de combien elle reste au-dessus du pantalon, en pixels du dessin. */
-const [FREIN, FORME, DESSUS, CHUTE] = [7, 40, 5, 9.81]
+const [FREIN, FORME, DESSUS, CHUTE] = [7, 40, 8, 9.81]
 /** Il reste du côté dehors de la cuisse : jusqu'où il peut aller vers l'avant, puis vers l'arrière, en radians. */
 const [AVANT, ARRIERE] = [1.75, -2.1]
 /** Il ne remonte pas par-dessus la ceinture : de combien chaque morceau peut monter, selon sa longueur. */

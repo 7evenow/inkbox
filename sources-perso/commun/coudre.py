@@ -106,6 +106,36 @@ def tailler(v, f, P, pris, cible, marge=2.5, loin=80, ourlets=(), lisse=14):
     return dict(v=p, f=[tuple(map(int, q)) for q in f2], W=P[qui].copy(), qui=qui, bord=au_bord)
 
 
+def pres_du_corps(v, f, P, pris, epais, ourlets, lisse=10):
+    """La pièce qui suit la peau, à `epais` pixels d'elle, sans prendre modèle sur un ancien habit. Entre les deux jambes, elle reste de son côté."""
+    f = np.asarray(f)
+    if ((v[f].mean(1) - v.mean(0)) * np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])).sum() < 0:
+        f = f[:, ::-1]
+    qui, ou = np.unique(f[pris], return_inverse=True)
+    f2 = ou.reshape(-1, 4)
+    p0, n0 = v[qui], normales(v, f)[qui]
+    moyenne, au_bord = voisins(len(qui), f2)
+    n = n0.copy()
+    for _ in range(4):
+        n = n * .5 + moyenne @ n * .5
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+    cote = np.sign(np.round(p0[:, 0]))
+    vers_l_autre = np.maximum(-n[:, 0] * cote, 0)
+    d = np.minimum(epais[qui], np.where(vers_l_autre > .05, .75 * np.abs(p0[:, 0]) / np.maximum(vers_l_autre, .05), 1e9))
+    p = p0 + n * d[:, None]
+    bord = np.nonzero(au_bord)[0]
+    lignes = [(cKDTree(l), bord[cote[bord] == np.sign(l[:, 0].mean())]) for l in ourlets]      # chaque jambe a son ourlet
+    lignes = [(l, b[np.min(np.linalg.norm(p0[b][:, None] - l.data[None], axis=2), 1) < 30]) for l, b in lignes]
+    for _ in range(lisse):
+        p = p * .5 + moyenne @ p * .5
+        e = ((p - p0) * n0).sum(1)
+        p += n0 * np.maximum(0, .6 * d - e)[:, None]
+        p[:, 0] = np.where(cote == 0, 0, cote * np.maximum(p[:, 0] * cote, np.minimum(np.abs(p0[:, 0]) * .2, 3)))
+        for l, b in lignes:
+            p[b] = l.data[l.query(p[b])[1]]
+    return dict(v=p, f=[tuple(map(int, q)) for q in f2], W=P[qui].copy(), qui=qui, bord=au_bord)
+
+
 def ligne_de_bord(v, f, garde, pas=1.5):
     """Le bord d'un habit déjà fait, en points serrés."""
     r = []

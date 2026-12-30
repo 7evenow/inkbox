@@ -263,20 +263,31 @@ class Habille:
         """Taillé dans les mailles du corps, de la taille au haut des cuisses : une jambe qui monte ne peut plus passer au travers."""
         v, f, P = self.peau
         q = next(p for p in self.pieces if p["nom"] == "Short2")
-        vieux, c, axe = q["v"], v[f].mean(1), np.array([51, -5.])
+        vieux, c, axe = q["v"], v[f].mean(1), np.array([48, -3.])
+        epais = 2.5 + 5.5 * degre(-v[:, 2], -490, -450)                       # serré sous la ceinture, plus large en bas
+        dehors = np.cos(np.arctan2(v[:, 1] - axe[1], np.abs(v[:, 0]) - axe[0]))
+        epais -= 4 * degre(dehors, .3, .8) * degre(epais, 3, 7)               # sur le côté, le pantalon passe par-dessus
+        ample = v + self.normales * epais[:, None]
+        cible = coudre.surface((ample, [tuple(t) for t in f[(c[:, 2] < 520) & (c[:, 2] > 360) & (np.abs(c[:, 0]) < 100)]]))
         autour = lambda p: np.degrees(np.arctan2(p[:, 1] - axe[1], np.abs(p[:, 0]) - axe[0])) % 360
-        bas, tours = vieux, np.arange(0, 360, 6)
-        a = autour(bas)
-        ourlet = np.array([min(bas[np.abs((a - t + 180) % 360 - 180) < 7], key=lambda p: p[2]) for t in tours])
-        ourlet[:, 0] = np.abs(ourlet[:, 0])
+        tours = np.arange(0, 360, 6)
+        hauteur = 410 + 7 * np.sin(np.radians(tours)) + 5 * np.cos(np.radians(tours))      # devant et dehors un peu plus haut, sans une dent
+        ourlet = []
+        for t, h in zip(np.radians(tours), hauteur):                          # l'ourlet : une boucle nette, à la même distance de la cuisse partout
+            vers = np.array([np.cos(t), np.sin(t), 0])
+            ourlet.append(np.array(cible.ray_cast(Vector((*axe, h)), Vector(vers))[0]) + vers)
+        ourlet = np.array(ourlet)
         for _ in range(2):
             ourlet = (np.roll(ourlet, 1, 0) + 2 * ourlet + np.roll(ourlet, -1, 0)) / 4
+        ourlet[:, 0] = np.maximum(ourlet[:, 0], 3)
         fin = np.concatenate([ourlet + (np.roll(ourlet, -1, 0) - ourlet) * t for t in np.linspace(0, 1, 6)[:-1]])
-        pris = (c[:, 2] < 506) & (c[:, 2] > np.interp(autour(c), np.append(tours, 360), np.append(ourlet[:, 2], ourlet[0, 2])) - 2) & (np.abs(c[:, 0]) < 130) & (c[:, 2] > 380)
+        pris = (c[:, 2] < 501) & (c[:, 2] > np.interp(autour(c), np.append(tours, 360), np.append(ourlet[:, 2], ourlet[0, 2])) - 2) & (np.abs(c[:, 0]) < 130) & (c[:, 2] > 380)
         du_bras = P[f][:, :, [i for i, n in enumerate(self.noms) if n.startswith(("bras", "avantbras", "main", "coude", *S.DOIGTS, "pouce"))]].sum((1, 2)) > .1
-        neuf = coudre.tailler(v, f, P, pris & ~du_bras, coudre.surface((vieux, q["f"])), loin=30, ourlets=(fin, fin * (-1, 1, 1)))
+        neuf = coudre.pres_du_corps(v, f, P, pris & ~du_bras, epais, (fin, fin * (-1, 1, 1)))
         ancien = coudre.surface((vieux, q["f"]))
         for d in self.pieces:
+            if d["nom"] == "Dessin2_short":                                   # sans les plis de l'entrejambe : ils étaient ceux d'un short froissé
+                d["f"] = [t for t in d["f"] if (lambda m: m[2] > 447 or abs(m[0]) > 56)(d["v"][list(t)].mean(0))]
             if d["nom"].startswith("Dessin2_short"):
                 coudre.reposer(d, ancien, neuf["v"], neuf["f"])
         W = self.sur_la_peau(neuf["v"])[3]                                    # ses poids sont ceux de la peau qu'il a juste dessous, là où il a fini
