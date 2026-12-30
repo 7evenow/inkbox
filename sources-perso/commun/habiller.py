@@ -21,7 +21,7 @@ import modele as M  # noqa: E402
 import squelette as S  # noqa: E402
 from formes import Etoffe  # noqa: E402
 from outils import degre, double, fusion  # noqa: E402
-from scipy.ndimage import gaussian_filter1d, maximum_filter1d  # noqa: E402
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter, maximum_filter1d  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
 
 PEINTES = ("Tete2", "Cou2", "Oreilles2", "Cuisses2", "Mains2", "Sous_manches2", "Maillot2", "Col_maillot2", "Dessin2_maillot")       # la peau commune les remplace
@@ -95,7 +95,6 @@ class Habille:
         self.traits_du_maillot()
         self.peindre()
         self.cacher_le_bras()
-        self.cacher_la_jambe()
 
     def border_le_pantalon(self):
         """Le haut du pantalon passe sur le short : là, il plie comme lui et reste par-dessus, sinon son bord rentre dans la cuisse qui se lève."""
@@ -550,7 +549,7 @@ class Habille:
         D[:, autre] = W
         q["v"] = np.concatenate([G.reshape(-1, 3), G.reshape(-1, 3) * (-1, 1, 1)])
         q["W"] = np.concatenate([W, D])
-        q["extras"] = {"pan": json.dumps(self.glisse_du_pan(G, long, bouts, la, toile)), "devant": [.022, 472, 452]}      # `devant` : vu de l'endroit, il passe devant un pli du pantalon : de combien de mètres, et entre quelles hauteurs ça commence
+        q["extras"] = {"pan": json.dumps(self.glisse_du_pan(G, long, bouts, la, toile)), "toile": json.dumps(self.toile_du_pan(G)), "devant": [.022, 472, 452]}      # `devant` : vu de l'endroit, il passe devant un pli du pantalon : de combien de mètres, et entre quelles hauteurs ça commence
         for d in self.pieces:
             if d["nom"].startswith("Dessin2_pans"):                           # ses bandes et son bord bougent avec le tissu
                 miroir = np.where(d["v"][:, :1] < 0, -1, 1) * (1, 0, 0) + (0, 1, 1)
@@ -558,6 +557,42 @@ class Habille:
                 part = 1 / (loin + .1) ** 2
                 d["v"] = d["v"] + ((G.reshape(-1, 3) - avant)[k] * (part / part.sum(1, keepdims=True))[..., None]).sum(1) * miroir
                 d["W"] = self.poids_de(q, d["v"])
+
+    def toile_du_pan(self, G):
+        """Ce que toile.ts doit savoir : le tissu, fil par fil, et la surface du pantalon et du short sur laquelle il se pose (des rangs le long de la cuisse, de l'avant vers l'arrière), chaque point avec les os qui le portent."""
+        a, b = (np.array(self.os["cuisse.G"][i], float) for i in (1, 2))
+        u = M.unit(b - a)
+        x = M.unit(np.array([1., 0, 0]) - u[0] * u)
+        y = np.cross(u, x) * np.sign(np.cross(u, x)[1])
+        habits = [p for p in self.pieces if p["nom"] in ("Pantalon2", "Short2")]
+        arbres = [coudre.surface((p["v"], p["f"])) for p in habits]
+        hauts, tours = np.arange(-22, 291, 14.), np.radians(np.arange(115, -126, -10.))
+        rayon, qui = np.zeros((len(hauts), len(tours))), np.zeros((len(hauts), len(tours)), int)
+        for i, j in np.ndindex(rayon.shape):
+            o, d = a + u * hauts[i], np.cos(tours[j]) * x + np.sin(tours[j]) * y
+            for k, arbre in enumerate(arbres):
+                loin = 0.
+                while loin < 110 and (t := arbre.ray_cast(Vector(o + d * loin), Vector(d), 110 - loin))[0] is not None:
+                    loin += t[3] + .1
+                    if loin > rayon[i, j]:
+                        rayon[i, j], qui[i, j] = loin, k
+            if not rayon[i, j]:
+                rayon[i, j], qui[i, j] = (rayon[i - 1, j], qui[i - 1, j]) if i else (70, 1)
+        large = gaussian_filter(maximum_filter(rayon, 3, mode="nearest"), 1, mode="nearest")       # une enveloppe douce : un tissu posé passe d'un pli à l'autre, et du pantalon au short, sans tomber dans la marche
+        rayon = np.maximum(rayon, large)
+        P = a + u * hauts[:, None, None] + rayon[..., None] * (np.cos(tours)[:, None] * x + np.sin(tours)[:, None] * y)
+        P, qui = P.reshape(-1, 3), qui.ravel()
+        W = np.zeros((len(P), len(self.noms)))
+        for k, p in enumerate(habits):
+            W[qui == k] = self.poids_de(p, P[qui == k])
+        ordre = np.argsort(-W, 1)[:, :4]
+        w = np.take_along_axis(W, ordre, 1)
+        w[w < .02] = 0
+        w /= w.sum(1, keepdims=True)
+        os = sorted(set(ordre[w > 0].tolist()))
+        n, m = self.grille_du_pan
+        return {"fils": n, "long": m, "fente": [n // 2 - 1, 12], "grille": G.reshape(-1).round(2).tolist(), "rangs": len(hauts), "tours": len(tours), "surface": P.reshape(-1).round(1).tolist(),
+                "os": [self.noms[k].replace(".", "") for k in os], "qui": [os.index(k) if v > 0 else 0 for k, v in zip(ordre.ravel(), w.ravel())], "poids": w.ravel().round(3).tolist()}
 
     def glisse_du_pan(self, G, long, bouts, la, toile):
         """Ce que souplesse.ts doit savoir pour que le pan repose sur le vrai pantalon, plis compris : autour de la cuisse, à quelle distance de son axe chaque bout doit rester,
@@ -690,21 +725,6 @@ class Habille:
         part = .24 * degre(k, .3, .5) * (1 - degre(k, 1.15, 1.4)) * (np.abs(v[:, 0]) > np.where(v[:, 2] < 500, 140, 95))
         creux = 3.5 * degre(v[:, 2], 605, 640) * degre(v[:, 2], 728, 712) * degre(np.abs(v[:, 0]), 130, 110)      # sous le pull, le buste et l'épaule rentrent d'un rien : aucun point ne perce
         self.peau = (q + (axe - q) * part[:, None]) * cote - self.lisses(v, f) * creux[:, None], f, P
-
-    def cacher_la_jambe(self):
-        """Pareil sous le pantalon : du bas du genou à la chaussure, la jambe est plus fine que son tissu ne le laisse voir, et un genou plié ne le perce plus."""
-        v, f, P = self.peau
-        x, h = np.abs(v[:, 0]), v[:, 2]
-        jambe = x < 125
-        hs = np.arange(90, 300, 10.)
-        axe = np.array([(lambda t: [(x[t].min() + x[t].max()) / 2, (v[t, 1].min() + v[t, 1].max()) / 2])(jambe & (np.abs(h - k) < 9)) for k in hs])
-        for _ in range(2):
-            axe[1:-1] = (axe[:-2] + 2 * axe[1:-1] + axe[2:]) / 4
-        part = .3 * degre(h, 284, 256) * degre(h, 118, 136) * jambe
-        q = v.copy()
-        q[:, 0] += (np.interp(h, hs, axe[:, 0]) * np.sign(v[:, 0]) - v[:, 0]) * part
-        q[:, 1] += (np.interp(h, hs, axe[:, 1]) - v[:, 1]) * part
-        self.peau = q, f, P
 
     def peindre(self):
         """La peau, découpée en couleurs, sans ce que les habits cachent toujours."""

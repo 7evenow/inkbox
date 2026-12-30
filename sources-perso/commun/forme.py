@@ -11,7 +11,7 @@ import numpy as np
 import modele as M
 from outils import degre
 
-REGLAGES = {"hanches": 0, "fesses": 0, "cuisses": 0, "genoux": 0}
+REGLAGES = {"hanches": 0, "fesses": 0, "cuisses": 0, "genoux": 0, "mollets": 0}
 
 
 def lire(dossier):
@@ -36,11 +36,12 @@ def former(v, r):
     hanche = r["hanches"] * degre(h, 335, 420) * degre(h, 520, 455)
     fesse = r["fesses"] * degre(h, 355, 432) * degre(h, 520, 462)
     pres = degre(np.hypot(x - axe[:, 0], d - axe[:, 1]), 62, 32)                # le genou s'affine, pas le tissu large autour
-    genou = r["genoux"] * degre(h, 352, 298) * degre(h, 170, 235) * pres
+    genou = r["genoux"] * degre(h, 352, 298) * degre(h, 216, 248) * pres      # le genou seul : juste dessous, le mollet reprend sa forme
+    mollet = r["mollets"] * degre(h, 252, 212) * degre(h, 138, 200) * pres     # son galbe : plein au tiers du haut, derrière et sur les côtés, et rien à la cheville
     dedans = degre(x, 0, 15)                                                  # près de l'autre jambe, à peine : elles ne se touchent pas
     ventre = degre(h, 470, 415) * degre(x, 4, 28)                             # devant, la cuisse rejoint le ventre sans le gonfler
-    dx = np.where(ex > 0, cuisse + hanche + .45 * genou, .95 * cuisse * degre(h, 455, 400) + genou) * ex * dedans
-    dd = np.where(ed > 0, .95 * cuisse * ventre + .6 * genou, .75 * cuisse + fesse + .85 * genou) * ed      # une cuisse est ronde : autant d'avant en arrière que d'un côté à l'autre
+    dx = np.where(ex > 0, cuisse + hanche + .45 * genou + .7 * mollet, .95 * cuisse * degre(h, 455, 400) + genou + .7 * mollet) * ex * dedans
+    dd = np.where(ed > 0, .95 * cuisse * ventre + .6 * genou, .75 * cuisse + fesse + .85 * genou + mollet) * ed      # une cuisse est ronde : autant d'avant en arrière que d'un côté à l'autre
     return v + np.c_[np.sign(v[:, 0]) * dx * ici, dd * ici, np.zeros(len(v))]
 
 

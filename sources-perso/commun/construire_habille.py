@@ -69,6 +69,11 @@ def objet(nom, v, f, W, noms, matieres, angle=None, de=None, uv=None):
     return ob
 
 
+def au_sol(devant):
+    """`devant` : de combien de mètres, puis entre quelles hauteurs, du dessin vers le monde."""
+    return [devant[0], *(float(commun.monde(M.en_pixels(np.array([[0., 0., h]])))[0][2]) for h in devant[1:])]
+
+
 def construire(sortie, taille=2048, manchettes="revers"):
     H = habiller.Habille(manchettes)
     corps = H.corps()
@@ -82,6 +87,8 @@ def construire(sortie, taille=2048, manchettes="revers"):
     tons = list(dict.fromkeys(ton[garde]))
     qui, ou = np.unique(f[garde], return_inverse=True)
     obs = [objet("Peau", v[qui], ou.reshape(-1, 4), P[qui], H.noms, tons, de=[tons.index(t) for t in ton[garde]])]
+    # Sous le pantalon, la jambe garde sa vraie forme ; vue de l'extérieur, elle passe derrière lui : un genou plié ne le perce pas.
+    obs[0]["devant"] = au_sol([-.025, 322, 292])
     dessins, pieces, _ = texturer.texturer(H.pieces, teintes(), taille)
     images = []
     with tempfile.TemporaryDirectory() as ici:
@@ -102,7 +109,7 @@ def construire(sortie, taille=2048, manchettes="revers"):
         ob = objet(q["nom"], q["v"], q["f"], q["W"], H.noms, matieres, None if q["dessin"] else q["angle"], de=[envers.index(e) for e in q["envers"]] if envers else None, uv=q.get("uv"))
         ob["dessin"], ob["couche"], ob["meme"] = int(q["dessin"]), q["couche"], q["meme"] or q["nom"]
         for n, valeur in q.get("extras", {}).items():
-            ob[n] = [valeur[0], *(float(commun.monde(M.en_pixels(np.array([[0., 0., h]])))[0][2]) for h in valeur[1:])] if n == "devant" else valeur
+            ob[n] = au_sol(valeur) if n == "devant" else valeur
         obs.append(ob)
     arm = commun.squelette()
     total = 0

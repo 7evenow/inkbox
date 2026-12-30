@@ -24,7 +24,7 @@ h2{font-size:16px;font-weight:700;margin:20px 0 8px}
 button{font:700 15px/1 Figtree,system-ui,sans-serif;color:#18151e;background:#fff;border:2px solid #18151e;border-radius:9px;min-height:44px;padding:0 13px;cursor:pointer}
 button:hover{background:#ffe3cb}
 button[aria-pressed=true]{background:#fe6e08;color:#18151e}
-#souple{margin:14px 0 0}#souple label{display:block;font-weight:700}#souple input{display:block;width:100%;height:44px;margin:0;accent-color:#fe6e08;cursor:pointer}#souple div{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+#souple label{margin-top:12px}#souple .choix{justify-content:flex-start}#souple label{display:block;font-weight:700}#souple input{display:block;width:100%;height:44px;margin:0;accent-color:#fe6e08;cursor:pointer}#souple div{display:flex;justify-content:space-between;align-items:center;font-size:15px}
 #souple input:focus-visible,button:focus-visible{outline:3px solid #0b7d50;outline-offset:2px}
 @media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:56% 44%}aside{border-left:0;border-top:3px solid #18151e;padding-top:16px}h1{font-size:24px}#nom{font-size:18px}}
 </style>
@@ -35,7 +35,7 @@ button[aria-pressed=true]{background:#fe6e08;color:#18151e}
 <h1>Le corps commun</h1>
 <p>Une seule peau, de la tête aux pieds. Glisse pour tourner, molette ou deux doigts pour t'approcher.</p>
 <div class="choix" id="reglages"></div>
-<div id="souple" hidden><label for="fanions">Souplesse des fanions</label><input id="fanions" type="range" min="0" max="100"><div><span>Plus raides</span><span id="combien"></span><span>Plus souples</span></div></div>
+<div id="souple" hidden><h2>Fanions</h2><div class="choix" id="lesquels"></div><label for="fanions">Souplesse des fanions</label><input id="fanions" type="range" min="0" max="100"><div><span>Plus raides</span><span id="combien"></span><span>Plus souples</span></div></div>
 <h2>Poses extrêmes</h2><div class="choix" id="poses"></div>
 <h2>Tes gestes actuels, sans retouche</h2><div class="choix" id="gestes"></div>
 <h2>Mains</h2><div class="choix" id="mains"></div>
@@ -52,6 +52,7 @@ const $ = (id) => document.getElementById(id)
 const vue = $('vue')
 const JOLIS = { 'Reprise de volee': 'Reprise de volée', 'Garde fermee': 'Garde fermée', 'Son baillement': 'Son bâillement', 'pouce leve': 'Pouce levé' }
 const BOUCLENT = ['Repos', 'Marche', 'Course', 'Sprint', 'Glissade', 'Garde fermee']
+const ALLURES = { Marche: 1.2, Course: 4, Sprint: 6, Glissade: 4 }      // en mètres par seconde
 // Les os d'aide font la moitié du chemin de l'os d'après : genoux, coudes, hanches et épaules gardent leur épaisseur.
 const AIDES = { hanche: 'cuisse', genou: 'mollet', coude: 'avantbras', boule: 'bras' }
 
@@ -77,9 +78,14 @@ encre.onBeforeCompile = (s) => {
 const versSoleil = { value: new THREE.Vector3(0, 1, 0) }
 /** Un tissu posé sur un autre passe devant lui, vu de l'endroit : un pli du dessous ne le perce pas. `devant` : de combien, puis entre quelles hauteurs ça commence (sa couture reste sous la ceinture). En mètres. */
 const DEVANT = `uniform vec3 uDevant;
+  #ifdef TOILE
+    attribute float aHaut;                 // une toile simulée n'a plus sa position de repos : sa hauteur est à part
+  #else
+    #define aHaut position.y
+  #endif
   vec4 devant(vec4 p, vec4 la, vec3 n) {
     vec3 vers = normalize(cameraPosition - la.xyz);
-    vec4 d = projectionMatrix * viewMatrix * (la + vec4(vers * uDevant.x * smoothstep(-uDevant.y, -uDevant.z, -position.y) * smoothstep(.0, .25, dot(normalize(n), vers)), 0.));
+    vec4 d = projectionMatrix * viewMatrix * (la + vec4(vers * uDevant.x * smoothstep(-uDevant.y, -uDevant.z, -aHaut) * smoothstep(.0, .25, dot(normalize(n), vers)), 0.));
     p.z = d.z / d.w * p.w;
     return p;
   }`
@@ -278,6 +284,15 @@ attendre().then((gltf) => {
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]))
   corps.updateMatrixWorld(true)
   const souple = HABITS && new HABITS.Souplesse({ modele: corps, os: (n) => os[n] })
+  // Les fanions en toile : la même matière que ceux d'avant, sur une maille que la simulation redessine. `enToile` choisit lesquels on voit.
+  let enToile = () => {}
+  if (souple) {
+    const vieux = pieces.find(({ o }) => o.name === 'Pans2'), neuf = souple.toiles.maille
+    const pour = (m) => { const c = m.clone(); c.defines = { ...m.defines, TOILE: 1 }; c.uniforms = m.uniforms; return c }
+    pieces.push({ o: neuf, peint: neuf.material = pour(vieux.peint), numero: pour(vieux.numero) })
+    neuf.renderOrder = vieux.o.renderOrder
+    enToile = (oui) => { souple.enToile = oui; souple.oublier(); vieux.cache = oui; pieces.at(-1).cache = !oui }
+  }
   const mixeur = new THREE.AnimationMixer(corps)
   let action = null, reprise = 0
   const dugeste = peau.skeleton.bones.map((b) => [b, b.quaternion.clone()])
@@ -311,11 +326,13 @@ attendre().then((gltf) => {
   if (fil) bouton($('reglages'), 'Voir les boucles', (v) => { fil.visible = v })
   bouton($('reglages'), 'Ralenti', (v) => { etat.vitesse = v ? 0.2 : 1 })
   if (souple) {
-    const reglage = $('fanions'), conseil = Math.round(HABITS.SOUPLESSE * 100)
+    const reglage = $('fanions')
+    let conseil = 0
     const dire = () => { souple.pansSouples = reglage.value / 100; $('combien').textContent = Number(reglage.value) === conseil ? `${conseil}, conseillé` : reglage.value }
-    reglage.value = conseil
     reglage.addEventListener('input', dire)
-    dire()
+    const montrer = (toile) => { enToile(toile); conseil = Math.round((toile ? HABITS.EN_TOILE : HABITS.SOUPLESSE) * 100); reglage.value = conseil; dire() }
+    bouton($('lesquels'), 'En toile', () => montrer(true), 'fanions').click()
+    bouton($('lesquels'), "Ceux d'avant", () => montrer(false), 'fanions')
     $('souple').hidden = false
   }
   bouton($('reglages'), 'Tourne tout seul', (v) => { etat.tourner = v })
@@ -358,6 +375,8 @@ attendre().then((gltf) => {
     if (etat.main) for (const [b, q] of mains[etat.main]) b.quaternion.copy(q)
     for (const [aide, de] of Object.entries(AIDES)) for (const c of 'GD') os[aide + c].quaternion.slerpQuaternions(repos[de + c], os[de + c].quaternion, 0.5)
     corps.updateMatrixWorld(true)
+    // Il court sur place : l'air qu'il traverserait en avançant vraiment arrive sur les fanions.
+    if (souple) souple.toiles.vent.z += (-(ALLURES[etat.nom] ?? 0) - souple.toiles.vent.z) * (1 - Math.exp(-dt * etat.vitesse * 4))
     if (souple) { souple.avancer(dt * etat.vitesse); corps.updateMatrixWorld(true) }
     lieu()
     voulu.sub(cible).multiplyScalar(1 - Math.exp(-dt * 7))
@@ -375,13 +394,13 @@ attendre().then((gltf) => {
   }
   function dessiner() {
     if (pieces.length) {
-      for (const { o, numero } of pieces) if (numero) o.material = numero; else o.visible = false
+      for (const { o, numero, cache } of pieces) { o.visible = !!numero && !cache; if (numero) o.material = numero }
       ombre.visible = false
       rendu.setRenderTarget(numeros)
       rendu.render(scene, camera)
       rendu.setRenderTarget(null)
       ombre.visible = true
-      for (const { o, peint } of pieces) { o.visible = true; if (peint) o.material = peint }
+      for (const { o, peint, cache } of pieces) { o.visible = !cache; if (peint) o.material = peint }
     }
     rendu.render(scene, camera)
     if (pieces.length) {
@@ -390,7 +409,7 @@ attendre().then((gltf) => {
       rendu.autoClear = true
     }
   }
-  Object.assign(window.essai, { bouger, dessiner, souple })
+  Object.assign(window.essai, { bouger, dessiner, souple, enToile })
 }).catch((e) => { $('etat').textContent = `Le corps n'a pas pu se charger : ${e.message}` })
 </script>
 </body>

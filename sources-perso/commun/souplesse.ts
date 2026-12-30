@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { type Brin, Brins } from '../../src/affichage/brins'
 import type { Perso } from '../../src/affichage/perso'
+import { Toiles } from './toile'
 import { Coudes } from '../../src/persos/deuxieme/affichage/coudes'
 
 /**
@@ -20,11 +21,15 @@ export class Souplesse {
   private readonly brins: Brins
   private readonly manches: Manches
   private readonly pans: Pans
+  /** Les pans en vraie toile (toile.ts). `enToile` à faux : ceux d'avant, en cinq morceaux, gardés pour comparer. */
+  readonly toiles: Toiles
+  enToile = true
 
   constructor(perso: Perso) {
     this.coudes = new Coudes(perso)
     this.manches = new Manches(perso)
     this.pans = new Pans(perso)
+    this.toiles = new Toiles(perso, pixelDe(perso))
     const paires = (['G', 'D'] as const).flatMap((cote) =>
       PAIRES.map((brin): Brin => {
         const os = brin.os.map(([nom, plie]) => [nom + cote, plie] as const)
@@ -40,16 +45,18 @@ export class Souplesse {
     this.coudes.ecarter()
     this.manches.avancer(dt)
     this.brins.avancer(dt)
-    this.pans.avancer(dt)
+    if (this.enToile) this.toiles.avancer(dt)
+    else this.pans.avancer(dt)
   }
 
   /** La souplesse des pans, de 0 (raides) à 1 (très souples). */
-  get pansSouples(): number { return this.pans.souplesse }
-  set pansSouples(x: number) { this.pans.souplesse = THREE.MathUtils.clamp(x, 0, 1) }
+  get pansSouples(): number { return this.enToile ? this.toiles.souplesse : this.pans.souplesse }
+  set pansSouples(x: number) { (this.enToile ? this.toiles : this.pans).souplesse = THREE.MathUtils.clamp(x, 0, 1) }
 
   oublier(): void {
     this.manches.oublier()
     this.pans.oublier()
+    this.toiles.oublier()
     this.brins.oublier()
   }
 }
