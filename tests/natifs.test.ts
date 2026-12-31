@@ -31,6 +31,15 @@ describe('les gestes natifs', () => {
     expect(doigts).toEqual(expect.arrayContaining(['index1G', 'petit3G', 'pouce1D']))
   })
 
+  it('ses occupations gardent les pieds de son attente : rien ne saute de l’une à l’autre', async () => {
+    const moule = await Moule.entier(deuxieme.apparence, communs)
+    const depart = (nom: string) => new Map(moule.animations.get(nom)!.tracks.map((piste) => [piste.name, Array.from(piste.values.slice(0, piste.getValueSize()))]))
+    const repos = depart('Repos')
+    for (const nom of ['Son poing dans la paume', 'Ses petards', 'Son baillement']) {
+      for (const [piste, pose] of depart(nom)) if (/^(bassin|cuisse|mollet|pied)/.test(piste)) expect(pose).toEqual(repos.get(piste))
+    }
+  })
+
   it('un geste absent arrête le chargement', async () => {
     await expect(avec(['Pas un geste'])).rejects.toThrow('introuvable')
   })

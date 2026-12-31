@@ -52,7 +52,12 @@ export interface Apparence {
 export interface Natifs {
   readonly fichier: Fichier
   readonly noms: readonly string[]
+  /** Des gestes d'avant qui se font debout sur place : ils gardent leur haut du corps, et prennent les appuis du geste `de`, pour que ses pieds ne bougent pas en passant de l'un à l'autre. */
+  readonly appuis?: { readonly de: string; readonly gestes: readonly string[] }
 }
+
+/** Les os qui la posent sur le sol. */
+const APPUIS = /^(bassin|cuisse|mollet|pied|orteil)/
 
 export interface InfosGeste {
   duree: number
@@ -149,14 +154,14 @@ export class Moule implements Mouvements {
     const [moule, enPlus] = await Promise.all([Moule.lire(apparence, communs), Promise.all((apparence.gestes ?? []).map((geste) => lireLesMouvements(geste, apparence.corrections)))])
     const complet = enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule)
     const { natifs } = apparence
-    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs.noms) : complet
+    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs.noms, natifs.appuis) : complet
   }
 
   /**
    * Le même, avec ces gestes-là remplacés par des gestes faits pour son squelette. Ils se posent en dernier, tels quels.
    * Un geste absent, ou sans sa durée et sa vitesse, arrête le chargement : une vitesse d'avant ferait glisser ses pieds.
    */
-  avecNatifs({ animations, infos }: Mouvements, noms: readonly string[]): Moule {
+  avecNatifs({ animations, infos }: Mouvements, noms: readonly string[], appuis?: Natifs['appuis']): Moule {
     const [gestes, notes] = [new Map(this.animations), { ...this.infos }]
     for (const nom of noms) {
       const [geste, info] = [animations.get(nom), infos[nom]]
@@ -166,6 +171,22 @@ export class Moule implements Mouvements {
       this.transposition?.garder({ animations: new Map([[nom, geste]]), infos: {} })
       gestes.set(nom, geste)
       notes[nom] = info
+    }
+    if (appuis) {
+      const modele = gestes.get(appuis.de)
+      if (!modele) throw new Error(`Geste d'appui introuvable : ${appuis.de}`)
+      // Sa première pose, tenue tout le long.
+      const tenus = modele.tracks.filter(({ name }) => APPUIS.test(name)).map((piste) => {
+        const fixe = piste.clone()
+        fixe.times = piste.times.slice(0, 1)
+        fixe.values = piste.values.slice(0, piste.getValueSize())
+        return fixe
+      })
+      for (const nom of appuis.gestes) {
+        const geste = gestes.get(nom)
+        if (!geste) throw new Error(`Geste introuvable : ${nom}`)
+        gestes.set(nom, new THREE.AnimationClip(nom, geste.duration, [...geste.tracks.filter(({ name }) => !APPUIS.test(name)), ...tenus]))
+      }
     }
     return new Moule(gestes, notes, this.sommets, this.pieces, this.teintes, this.modele, this.squelette, this.transposition, this.cartes, this.surfaces)
   }

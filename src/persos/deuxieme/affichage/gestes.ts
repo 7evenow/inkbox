@@ -28,6 +28,9 @@ const SIENNES = [...GESTES_DE_CHOC, ...SES_ATTENTES, ...LES_FIGURES, 'File', ...
 const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
+/** Le temps d'une transition entre l'arrêt, ses occupations, la marche et la course, en secondes. */
+const PAS_A_PAS = 0.28
+
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
 const [SE_COUVRE, SECOUEE, S_EFFACE, PREND_SON_PAS] = [0.09, 0.05, 0.6, 14]
 /**
@@ -117,6 +120,7 @@ export class GestesDuDeuxieme extends Gestes {
   /** Ce qui claque dans ses mains à cette image, quand elle s'occupe. */
   readonly claquements: Claquement[] = []
   private readonly attentes = new Attentes()
+  private aPied = false
   /** Elle est restée tranquille à cette image. */
   private tranquille = false
   private readonly armer: Calque
@@ -271,6 +275,7 @@ export class GestesDuDeuxieme extends Gestes {
     // Tout ce qui l'occupe ailleurs la sort de son attente.
     if (!this.tranquille) this.attentes.oublier()
     this.tranquille = false
+    this.aPied = false
     this.suivreSaRoute(vue, dt)
     if (this.prendreUnChoc(vue)) return
     if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) return
@@ -580,7 +585,14 @@ export class GestesDuDeuxieme extends Gestes {
     return place
   }
 
+  protected override courir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
+    this.aPied = true
+    super.courir(vue, reglages, dt)
+  }
+
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
+    // D'un geste à l'autre sur ses deux pieds (arrêt, occupations, marche, course), elle prend le temps de passer.
+    if (this.aPied) return Math.max(PAS_A_PAS, super.fondu(vue, reglages))
     if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
   }

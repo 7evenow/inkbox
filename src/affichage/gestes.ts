@@ -312,7 +312,7 @@ export class Gestes {
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
-  private courir(vue: Vue, reglages: Reglages, dt: number): void {
+  protected courir(vue: Vue, reglages: Reglages, dt: number): void {
     const { vitesse } = vue
     const demiTour = vue.mouvement === 'demi-tour'
     this.vole = false

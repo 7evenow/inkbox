@@ -61,7 +61,7 @@ def tables_de_marche():
 def marcher(arm, t, p):
     """À la phase `p` (0 à 8) : à 0 le pied gauche touche, à 4 le droit."""
     jambe, bras, cheville, _ = poses.mesures(arm)
-    poses.placer(arm, np.array([t["cote"](p), 0, jambe + cheville - .045 + t["haut"](p)]), poses.angles(penche=2, tourne=t["tour"](p), cote=t["roulis"](p)))
+    poses.placer(arm, np.array([.55 * t["cote"](p), 0, jambe + cheville - .045 + t["haut"](p)]), poses.angles(penche=2, tourne=t["tour"](p), cote=t["roulis"](p)))
     tour, roulis = t["tour"](p - .3), t["roulis"](p - .3)
     poses.tourner(arm, "dos", poses.angles(penche=3, tourne=-tour * .2, cote=-roulis * .4))
     poses.tourner(arm, "torse", poses.angles(penche=3, tourne=-tour * .8, cote=-roulis * .7))
@@ -74,7 +74,9 @@ def marcher(arm, t, p):
             y, h, pointe = float(np.interp(q, *t["appui"])), 0, t["pointe"](q)
         else:
             y, h, pointe = t["y"](q), max(0, t["h"](q)), t["pointe"](q)
-        poses.poser_pied(arm, c, np.array([SIGNE[c] * .052, y, cheville + h]), pointe, SIGNE[c] * 8, releve=55)
+        # Ses pieds se posent l'un devant l'autre, sur une ligne. Celui qui avance contourne l'autre.
+        x = .012 + (0 if q <= 4 else .08 * math.sin(math.pi * (q - 4) / 4))
+        poses.poser_pied(arm, c, np.array([SIGNE[c] * x, y, cheville + h]), pointe, SIGNE[c] * 6, releve=55)
         poses.au_sol(arm, c, pose=q <= 4, mini=h)
     for c in "GD":
         bpy.context.view_layer.update()
@@ -107,17 +109,20 @@ def tables_de_course():
             mollet.append(a2)
             pointe.append(tangage if posee else min(max(tangage, -a2 - 40), -a2 + 40))
         t[f"cuisse.{c}"], t[f"mollet.{c}"], t[f"pointe.{c}"] = boucle(cuisse), boucle(mollet), boucle(pointe)
-        bras = []
-        for k in range(8):
-            r, s = img[k % 4], "G" if k < 4 else "D"
-            devant = {"s": s, "o": "D" if s == "G" else "G"}[course.AVANT[k % 4]]
-            bras.append((*r["avant"], .03, .1) if c == devant else (*r["arriere"], .055, .06))
-        for i, nom in enumerate(("haut", "bas", "coude", "dedans")):
-            t[f"{nom}.{c}"] = boucle([v[i] for v in bras])
     t["buste"] = boucle([r["buste"] for r in img] * 2)
     t["monte"] = boucle([r["haut"] for r in img] * 2)
     t["tourne"] = boucle([r["tourne"] for r in img] + [-r["tourne"] for r in img])
     return t
+
+
+def balancier(p, c):
+    """Où en est le bras `c` à la phase `p` : 0 tout en arrière, 1 tout devant. Il va et vient sans s'arrêter,
+    à l'opposé de sa jambe, avec un léger retard."""
+    return (1 - math.cos(2 * math.pi * (p - (1 if c == "G" else 5)) / 8)) / 2
+
+
+# Ses bras à la course, aux deux bouts du balancier : (haut du bras, avant-bras, coude écarté, poignet rentré). Relevés sur le dessin.
+DERRIERE, DEVANT = (-66, -4, .055, .06), (48, 122, .03, .1)
 
 
 def courir(arm, t, p):
@@ -143,8 +148,12 @@ def courir(arm, t, p):
         pied.rotation_quaternion = (poses.m(rot) @ os[f"pied.{c}"].matrix_local.to_3x3()).to_quaternion()
     for c in "GD":
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        coude = epaule + course.angle(t[f"haut.{c}"](p - .25)) * os[f"bras.{c}"].length + [SIGNE[c] * t[f"coude.{c}"](p - .25), 0, 0]
-        poignet = coude + course.angle(t[f"bas.{c}"](p - .35)) * os[f"avantbras.{c}"].length - [SIGNE[c] * t[f"dedans.{c}"](p - .35), 0, 0]
+        # L'avant-bras suit le haut du bras avec un temps de retard : le coude se plie et se déplie en passant.
+        w, suit = balancier(p, c), balancier(p - .5, c)
+        haut, ecarte = (a + (b - a) * w for a, b in ((DERRIERE[0], DEVANT[0]), (DERRIERE[2], DEVANT[2])))
+        bas, rentre = (a + (b - a) * suit for a, b in ((DERRIERE[1], DEVANT[1]), (DERRIERE[3], DEVANT[3])))
+        coude = epaule + course.angle(haut) * os[f"bras.{c}"].length + [SIGNE[c] * ecarte, 0, 0]
+        poignet = coude + course.angle(bas) * os[f"avantbras.{c}"].length - [SIGNE[c] * rentre, 0, 0]
         poses.viser(arm, c, poignet, coude)
     for _ in range(2):
         bpy.context.view_layer.update()
@@ -188,14 +197,14 @@ def main(blend, sortie):
     foulee = cuire(arm, ips, lambda u: marcher(arm, tm, 8 * u))
     attente = cuire(arm, round(6.4 * ips), lambda u: attendre(arm, u))
     # La course commence sur l'appui gauche, comme les gestes du jeu : ils se mélangent pied à pied.
-    courses = {nom: cuire(arm, n, lambda u: courir(arm, tc, 8 * u + 1)) for nom, n in (("Course", 30), ("Sprint", 25))}
+    courses = {nom: cuire(arm, n, lambda u: courir(arm, tc, 8 * u + 1)) for nom, n in (("Course", 36), ("Sprint", 30))}
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
-        "Course": (courses["Course"], 30 / ips, True, 5.6),
+        "Course": (courses["Course"], 36 / ips, True, 6.5),
         # En attendant un sprint à elle : la même course, plus vite.
-        "Sprint": (courses["Sprint"], 25 / ips, True, 11.43),
+        "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.
     for b in arm.pose.bones:
