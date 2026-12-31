@@ -42,6 +42,8 @@ export interface Instant {
   /** Les pieds de celui qu'on suit, et le milieu de son corps. */
   place: THREE.Vector3
   hanches: THREE.Vector3
+  /** Autour de qui l'ombre du soleil est la plus fine : les hanches de celui qu'on suit, ou de celui qu'une scène montre de plus près. */
+  vedette: THREE.Vector3
   /** Les têtes de ceux qu'on voit. */
   tetes: readonly THREE.Vector3[]
   nuit: number
@@ -211,7 +213,7 @@ export class Heros {
   /** Éclaire l'image et la pose à l'écran. `vivants` : ceux qui ont une ombre et qui bougent. */
   dessiner(webgl: THREE.WebGLRenderer, instant: Instant, vivants: THREE.Scene, persos: CarteOmbre): void {
     const { U, S, A } = this
-    const { oeil, place, hanches, tetes, nuit, eclair, ondes } = instant
+    const { oeil, place, hanches, vedette, tetes, nuit, eclair, ondes } = instant
     this.regler(instant)
     // Sur celui qu'on suit, la grande ombre du visage et des habits vient de la lampe la plus forte, la nuit.
     this.melee.copy(this.soleil)
@@ -219,7 +221,7 @@ export class Heros {
       const t = Math.min(1, Math.max(0, (nuit - 0.3) / 0.5)) * this.nuit.poids
       this.melee.lerp(this.nuit.dominante, t * t * (3 - 2 * t)).normalize()
     }
-    this.serree.rendre(webgl, vivants, hanches, this.melee)
+    this.serree.rendre(webgl, vivants, vedette, this.melee)
     this.formes.uniforms.uMesPersos!.value.set(2 * persos.demi, 2 * persos.recul)
 
     U.uVP!.value.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse)

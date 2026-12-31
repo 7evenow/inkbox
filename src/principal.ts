@@ -3,6 +3,7 @@ import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
 import { lireLesMouvements, Moule, mouvementsDeBase } from './affichage/moule'
+import { EFFETS } from './affichage/heros/effets'
 import { Nettete } from './affichage/nettete'
 import { Perso } from './affichage/perso'
 import type { Choix } from './affichage/presence'
@@ -242,7 +243,7 @@ async function lancer(): Promise<void> {
   }
 
   // Pendant le développement, la partie se manipule aussi depuis la console du navigateur.
-  if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete } })
+  if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete, EFFETS } })
 
   addEventListener('resize', redimensionner)
   // Quand une manette parle, la page montre ses boutons, et plus les touches du clavier.

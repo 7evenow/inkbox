@@ -35,9 +35,9 @@ vec3 feuDansLAir(vec3 vers, float loin) {
   vec3 somme = vec3(0.);
   for (int i = 0; i < uAllumes; i++) {
     float b = dot(uEclats[i].xyz, vers);
-    if (b < 0.) continue;
     float h = length(uEclats[i].xyz - vers * b) / uEclats[i].w;
-    somme += uFeux[i] * smoothstep(-.12, .05, (loin - b) / uEclats[i].w) * pow(max(0., 1. - h * 1.9), 2.5);
+    // Derrière la caméra, elle s'efface en douceur : sinon l'image se couperait en deux.
+    somme += uFeux[i] * smoothstep(-.1, .25, b / uEclats[i].w) * smoothstep(-.12, .05, (loin - b) / uEclats[i].w) * pow(max(0., 1. - h * 1.9), 2.5);
   }
   return somme;
 }

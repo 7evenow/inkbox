@@ -114,7 +114,7 @@ export class Loge {
     const aplats = materiau(sommets, tons, eclaires, deuxFaces)
     // Un motif est posé sur une pièce : ses nuanceurs le tirent vers la caméra pour qu'il ne s'y enfonce pas.
     const aplatsMotifs = materiau(sommets, tons, eclaires, { ...deuxFaces, depthWrite: false, ...nuanceurs.motifs, defines: { ...defines, ...nuanceurs.motifs.defines, POSE: 1 } })
-    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], { ...couleurs, ...uniformes }, deuxFaces)
+    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], { ...couleurs, ...uniformes, uAuRepos: { value: perso.moule.auRepos } }, deuxFaces)
     const ombre = materiau(sommets, ['in vec3 vPosition;', OMBRE, ...nuanceurs.ombre], uniformes, { ...OPTIONS_OMBRE, ...deuxFaces })
 
     const pleins = this.poser(plateau.image, perso.objet(perso.pleins, aplats))

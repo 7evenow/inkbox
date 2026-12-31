@@ -112,6 +112,13 @@ export class Moule implements Mouvements {
     return new Moule(new Map([...this.animations, ...animations]), { ...this.infos, ...infos }, this.sommets, this.pieces, this.teintes, this.modele, this.squelette)
   }
 
+  /** Passe d'un sommet du fichier à sa vraie place au repos, en mètres : le grain et les matières du look se mesurent là. */
+  get auRepos(): THREE.Matrix4 {
+    const { modele, squelette } = this.tirer()
+    modele.updateMatrixWorld(true)
+    return squelette.bones[0]!.matrixWorld.clone().multiply(squelette.boneInverses[0]!)
+  }
+
   /** Un squelette tout neuf, au repos. */
   tirer(): { modele: THREE.Object3D; squelette: THREE.Skeleton } {
     const modele = clone(this.modele)

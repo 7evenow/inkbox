@@ -57,6 +57,8 @@ export const sansEclair = (): Eclair => ({ force: 0, dessin: 0, x: 0.5, y: 0.5 }
 export interface Sujet {
   readonly place: THREE.Vector3
   readonly eclair: Eclair
+  /** Une scène suit plusieurs persos, et `place` est entre eux. */
+  readonly scene?: boolean
 }
 
 /**
@@ -205,7 +207,7 @@ export class Rendu {
     return Promise.all(attentes)
   }
 
-  dessiner(oeil: THREE.PerspectiveCamera, { place, eclair }: Sujet, reglages: Reglages, temps: number): void {
+  dessiner(oeil: THREE.PerspectiveCamera, { place, eclair, scene = false }: Sujet, reglages: Reglages, temps: number): void {
     const { webgl, lumiere, ambiance } = this
     const { dessin } = reglages
     const duree = Math.max(0, temps - this.tempsVu)
@@ -244,6 +246,7 @@ export class Rendu {
     const pluie = averse(reglages.ambiance) * (1 - this.abri)
     this.heros.dessiner(webgl, {
       oeil, place, hanches, nuit, temps, pluie,
+      vedette: scene ? this.vedette(oeil, hanches) : hanches,
       tetes: this.visages(),
       dore: (choisie?.dore ?? 0) * (1 - nuit),
       trait: dessin.contour,
@@ -258,6 +261,24 @@ export class Rendu {
       ondes: this.tordre(oeil),
     }, this.scenePerso, this.ombrePersos)
   }
+
+  /** Dans une scène, celui qu'on voit de plus près a l'ombre la plus fine. On n'en change que si un autre est nettement plus près. */
+  private vedette(oeil: THREE.PerspectiveCamera, milieu: THREE.Vector3): THREE.Vector3 {
+    CHAMP.setFromProjectionMatrix(VERS_L_ECRAN.multiplyMatrices(oeil.projectionMatrix, oeil.matrixWorldInverse))
+    let [meilleur, proche] = [null as Perso | null, Infinity]
+    for (const perso of this.persos) {
+      if (!perso.visible || !perso.place.visible || !perso.tete) continue
+      CORPS.center.setFromMatrixPosition(perso.tete.matrixWorld).y -= TETE_AUX_HANCHES
+      if (!CHAMP.intersectsSphere(CORPS)) continue
+      const loin = CORPS.center.distanceTo(OEIL) * (perso === this.suivi ? 0.7 : 1)
+      if (loin < proche) [meilleur, proche] = [perso, loin]
+    }
+    this.suivi = meilleur
+    if (!meilleur?.tete) return milieu
+    VEDETTE.setFromMatrixPosition(meilleur.tete.matrixWorld).y -= TETE_AUX_HANCHES
+    return VEDETTE
+  }
+  private suivi: Perso | null = null
 
   /** Les têtes les plus proches de l'œil, parmi ceux qu'on voit. */
   private visages(): readonly THREE.Vector3[] {
@@ -361,6 +382,12 @@ const HANCHES_ICI = new THREE.Vector3()
 const OEIL = new THREE.Vector3()
 const SOLEIL_AVANT = new THREE.Vector3()
 const TETE = new THREE.Vector3()
+const VEDETTE = new THREE.Vector3()
+const CHAMP = new THREE.Frustum()
+const VERS_L_ECRAN = new THREE.Matrix4()
+const TETE_AUX_HANCHES = 0.55
+/** Assez grand pour un corps entier. */
+const CORPS = new THREE.Sphere(new THREE.Vector3(), 0.8)
 const ONDE = new THREE.Vector3()
 /** De l'os de la tête au milieu du crâne. En mètres. */
 const HAUT_DU_CRANE = new THREE.Vector3(0, 0.1, 0)

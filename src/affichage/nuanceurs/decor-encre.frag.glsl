@@ -13,6 +13,9 @@ void main() {
   repere(n, t, b);
   vec2 pente = reliefDe(lireMatiere(max(couche, 0))).xy;
   if (couche >= 0) n = normalize(n + (t * pente.x + b * pente.y) * min(1., .22 / max(length(pente), 1e-6)));
+  // Un sol fait de plusieurs morceaux est un seul sol : à la même hauteur, ils ont le même numéro, et pas de trait entre eux.
+  bool plat = forme.y > .99 && (vMatiere == SOL || vMatiere == ASPHALTE || vMatiere == TROTTOIR);
+  float numero = plat ? 40000. + mod(floor(vPosition.y * 25. + .3), 10000.) : vNumero;
   // Les familles 1 à 199 sont au décor : elles portent le début du numéro.
-  couleur = marquer(n, mod(vNumero, 256.), 1. + floor(vNumero / 256.));
+  couleur = marquer(n, mod(numero, 256.), 1. + floor(numero / 256.));
 }
