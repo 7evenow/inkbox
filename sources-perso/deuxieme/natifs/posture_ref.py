@@ -28,7 +28,7 @@ def reperer(long_, dos):
     return Matrix((a, b, a.cross(b))).transposed()
 
 
-def main_dessinee(arm, c, long_, dos, plis, ecarts=(0, 0, 0, 0)):
+def main_dessinee(arm, c, long_, dos, plis, ecarts=(0, 0, 0, 0), pouce=None):
     """La main `c` : ses doigts vont vers `long_`, son dos regarde `dos`, chaque doigt plié (0 tendu, 1 fermé) et écarté (degrés)."""
     os = arm.data.bones
     s = 1 if c == "G" else -1
@@ -39,14 +39,29 @@ def main_dessinee(arm, c, long_, dos, plis, ecarts=(0, 0, 0, 0)):
     for d, t, e in zip(DOIGTS, plis, ecarts):
         for i in (1, 2, 3):
             n = f"{d}{i}.{c}"
-            q = Quaternion(mains["plate"][n]).slerp(Quaternion(mains["poing"][n]), t)
+            pli = t[i - 1] if isinstance(t, tuple) else t  # un pli par phalange, ou le même pour les trois
+            q = Quaternion(mains["plate"][n]).slerp(Quaternion(mains["poing"][n]), pli)
             if i == 1 and e:
                 axe = os[n].matrix_local.to_3x3().inverted() @ repos.col[1]
                 q = Quaternion(axe, np.radians(e * s)) @ q
             arm.pose.bones[n].rotation_quaternion = q
-    pouce = mains["naturelle"]
     for i in (1, 2, 3):
-        arm.pose.bones[f"pouce{i}.{c}"].rotation_quaternion = pouce[f"pouce{i}.{c}"]
+        arm.pose.bones[f"pouce{i}.{c}"].rotation_quaternion = mains["plate" if pouce else "naturelle"][f"pouce{i}.{c}"]
+    if pouce:  # le pouce entier tourne à sa base pour viser `pouce`
+        b = os[f"pouce1.{c}"]
+        vise = tour.inverted() @ Vector(pouce).normalized()
+        base = b.matrix_local.to_quaternion()
+        arm.pose.bones[f"pouce1.{c}"].rotation_quaternion = base.inverted() @ (b.tail_local - b.head_local).rotation_difference(vise) @ base
+
+
+def viser_doigt(arm, doigt, *vers):
+    """Le doigt `doigt` (« index.G ») : ses trois phalanges vont chacune vers la direction donnée, dans le monde."""
+    nom, c = doigt.split(".")
+    for i, v in enumerate(vers, 1):
+        bpy.context.view_layer.update()
+        os = arm.pose.bones[f"{nom}{i}.{c}"]
+        tour = (os.tail - os.head).rotation_difference(Vector(v)).to_matrix().to_4x4()
+        os.matrix = Matrix.Translation(os.head) @ tour @ Matrix.Translation(-os.head) @ os.matrix
 
 
 def poser(arm):
@@ -71,11 +86,16 @@ def poser(arm):
         poses.poser_pied(arm, c, np.array([x, y, cheville]), 0, ouvert, releve=45)
         poses.au_sol(arm, c)
     bpy.context.view_layer.update()
-    # La main gauche, comme sur la photo de Théo : à la taille, juste au-dessus de la ceinture, les quatre doigts devant
-    # vers l'intérieur, le pouce dans le dos ; l'avant-bras en diagonale, le coude dehors.
+    # La main gauche, comme sur la photo de Théo : à la taille, juste au-dessus de la ceinture, le dos vers l'avant,
+    # les quatre doigts longs et séparés posés devant vers l'intérieur, à peine courbés, le pouce parti dans le dos.
     epaule = np.array(arm.pose.bones["bras.G"].head)
-    poses.viser(arm, "G", np.array([.25, -.02, .912]), epaule + [.3, .07, -.22])
-    main_dessinee(arm, "G", (-.55, -.82, -.12), (.55, -.3, .78), (.14, .22, .3, .38), (10, 2, -6, -14))
+    poses.viser(arm, "G", np.array([.252, -.028, .94]), epaule + [.3, .07, -.22])
+    main_dessinee(arm, "G", (-.82, -.48, -.31), (.4, -.88, .26), (0, 0, 0, 0), pouce=(-.35, .9, .15))
+    # Les quatre doigts en éventail, l'index en haut : chaque phalange a sa direction, les bouts reviennent vers la taille.
+    viser_doigt(arm, "index.G", (-.72, -.55, .38), (-.83, -.53, .15), (-.87, -.38, -.14))
+    viser_doigt(arm, "majeur.G", (-.82, -.56, .12), (-.86, -.5, -.08), (-.84, -.34, -.38))
+    viser_doigt(arm, "annulaire.G", (-.8, -.58, -.12), (-.8, -.54, -.27), (-.74, -.36, -.56))
+    viser_doigt(arm, "petit.G", (-.7, -.64, -.3), (-.68, -.62, -.4), (-.64, -.45, -.62))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
