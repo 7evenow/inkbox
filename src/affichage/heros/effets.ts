@@ -20,7 +20,7 @@ export const EFFETS = {
   /** Le débordement des sources : néons, fenêtres, pouvoirs. */
   bloom: { oui: true, force: 0.95, etendue: 1.9 },
   /** Une nappe de brouillard au ras du sol où l'on se tient, et les cônes des lampes dedans. Voir aussi LIEUX. */
-  brume: { oui: true, densite: 1, hauteur: 1.2, depuis: 0, lampe: 1.1 },
+  brume: { oui: true, densite: 1, bas: 0, sommet: 3, plafond: 0.65, depuis: 0, lampe: 1.1 },
   /**
    * Profondeur de champ. Lui et ses adversaires sont toujours nets. En jeu, seul le lointain se floute : à partir de `loin`
    * mètres derrière lui. Dans les scènes, c'est le réglage de la page, `zone`, une part de la distance à l'objectif.
@@ -56,7 +56,7 @@ export const CURSEURS: readonly (readonly [effet: Effet, nom: string, curseurs: 
   ['tone', 'Tone mapping', [['force', 'Force', [0, 100, 5], '%', 100, 'Replie les très clairs au lieu de les couper au blanc.'], ['seuil', 'N’agit qu’au-dessus de', [60, 96, 1], '%', 100, 'De clarté. En dessous, rien ne change.'], ['exposition', 'Exposition', [90, 120, 1], '%', 100, 'Toute l’image, plus ou moins claire.']]],
   ['bloom', 'Bloom des sources', [['force', 'Force', [0, 250, 5], '%', 100, 'Le débordement des néons, des fenêtres et des pouvoirs.'], ['etendue', 'Étendue', [40, 220, 5], '%', 100, 'Jusqu’où il déborde.']]],
   ['champ', 'Profondeur de champ', [['flou', 'Flou', [0, 250, 5], '%', 100, 'La force du flou au loin.'], ['loin', 'Commence à', [5, 150, 5], 'm', 1, 'En jeu, derrière le perso. Tout ce qui est plus près reste net.']]],
-  ['brume', 'Brouillard en volume', [['densite', 'Densité', [0, 300, 5], '%', 100, 'Dosé ensuite selon le lieu et la pluie.'], ['hauteur', 'Hauteur de la nappe', [30, 300, 5], '%', 100, 'Jusqu’où elle monte.'], ['depuis', 'Commence à', [0, 20, 0.5], 'm', 1, 'Devant la caméra, rien avant cette distance.'], ['lampe', 'Sous le réverbère', [0, 250, 5], '%', 100, 'La nuit : le cône de lumière dans le brouillard.']]],
+  ['brume', 'Brouillard en volume', [['densite', 'Densité', [0, 300, 5], '%', 100, 'Dosé ensuite selon le lieu et la pluie.'], ['bas', 'Commence à la hauteur', [0, 40, 0.5], 'm', 1, 'Au-dessus de la rue. 0 : au ras du sol.'], ['sommet', 'S’arrête à la hauteur', [0.5, 60, 0.5], 'm', 1, 'Plus haut que le début : le brouillard est entre les deux.'], ['plafond', 'Opacité maximale', [10, 100, 5], '%', 100, 'Ce qu’il cache au plus, même épais et loin.'], ['depuis', 'Commence à la distance', [0, 40, 0.5], 'm', 1, 'Devant la caméra, rien avant cette distance.'], ['lampe', 'Sous le réverbère', [0, 250, 5], '%', 100, 'La nuit : le cône de lumière dans le brouillard.']]],
   ['grains', 'Particules', [['nombre', 'Nombre', [100, 3000, 50], '', 1, 'Dosé ensuite selon le lieu et la pluie.'], ['taille', 'Taille', [40, 250, 5], '%', 100, 'De chaque poussière et de chaque pétale.'], ['petales', 'Part de pétales', [0, 100, 2], '%', 100, 'Le reste est de la poussière.']]],
   ['vent', 'Vent', [['force', 'Force', [0, 300, 5], '%', 100, 'Dans les mèches.']]],
 ]

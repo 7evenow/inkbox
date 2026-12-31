@@ -92,6 +92,8 @@ Illumination globale : Force 100 %
 ```
 
 - Ces valeurs sont celles de la page des looks. Elles sont dans le jeu, avec un interrupteur par effet, dans `src/affichage/heros/effets.ts`. Le brouillard et les particules y sont ceux de la page, mais leur quantité dépend du lieu (`LIEUX` : salle, rue, toit, sous-sol) et de la pluie (`SOUS_LA_PLUIE`). Un pouvoir ou une scène peut les changer.
+- Dans le jeu, le brouillard est une nappe entre deux hauteurs comptées depuis la rue (« Commence à » et « S’arrête à la hauteur »), avec une « Opacité maximale ». La « Hauteur de la nappe » de la page n’y existe plus.
+- **Sol mouillé** : tout perso posé par `Loge.habiter` s'y reflète tout seul, par un vrai miroir (`heros/miroir.ts`). Le décor et les lumières se reflètent d'après ce que montre l'image. Aucun des deux n'est tramé : ne pas y remettre de tirage au sort par point.
 - Dans le jeu, onglet « Ambiance », chaque effet a son interrupteur et ses curseurs (`CURSEURS` dans `effets.ts`) : ce sont les outils de réglage de Théo. Un effet de plus y ajoute sa ligne. Plus tard, des presets maximum, moyen et faible pour le joueur (voir `IDEES-RENDU.md`).
 - En jeu, le flou ne commence que loin derrière le perso (`champ.loin`, en mètres) : tout ce avec quoi on joue reste net. Les scènes gardent le réglage de la page.
 - À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
