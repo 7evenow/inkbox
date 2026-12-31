@@ -44,6 +44,8 @@ export interface Immeuble {
   cap?: number
   /** Posé sur un autre, à cette hauteur. */
   bas?: number
+  /** Un muret dépasse du toit. Sans lui, le bord est au ras : on y court d'un trait. */
+  muret?: true
 }
 
 export type Cote = 'est' | 'ouest' | 'nord' | 'sud'
@@ -58,27 +60,33 @@ export function facade({ x, z, cap = 0 }: Immeuble, cote: Cote): Facade {
 /** Hauteur d'un étage, et du rez-de-chaussée. */
 export const ETAGE = 3.5
 export const REZ = 4.4
+/** De combien le bord d'un toit dépasse : un muret, ou juste un liseré qu'on ne sent pas sous le pied. */
+const [MURET, LISERE] = [0.7, 0.04]
+/** La hauteur du dessus de ce bord. */
+export const sommet = ({ haut, muret }: Immeuble): number => haut + (muret ? MURET : LISERE)
 const DECOR = { role: 'decor', fin: true } as const
 
-/** Le corps d'un immeuble : un pied en béton, des murs percés de fenêtres, des corniches, et un parapet autour du toit. */
-export function batir({ x: [x1, x2], z: [z1, z2], haut, matiere, cap = 0, bas = 0 }: Immeuble): Element[] {
+/** Le corps d'un immeuble : un pied en béton, des murs percés de fenêtres, des corniches, et un bord gris autour du toit. */
+export function batir(immeuble: Immeuble): Element[] {
+  const { x: [x1, x2], z: [z1, z2], haut, matiere, cap = 0, bas = 0, muret } = immeuble
   const [x, z, l, p] = [(x1 + x2) / 2, (z1 + z2) / 2, x2 - x1, z2 - z1]
-  const parapet = 0.7
+  // Au ras, le bord mord un peu sur le mur : il se voit de la rue, sans rien qui dépasse sur le toit.
+  const [dessous, dessus] = [muret ? haut : haut - 0.21, sommet(immeuble)]
   const [ep, bord] = [0.4, 0.04]
   const milieu: Facade = { x, z, cap, largeur: l }
   const tourne = cap ? { cap } : {}
   const piece = (y: number, taille: [number, number, number], quoi: Matiere, plus = {}) => boite([x, y, z], taille, quoi, { ...tourne, ...plus })
-  const muret = (dx: number, dz: number, largeur: number, profondeur: number) => boite(devant(milieu, dx, haut, dz), [largeur, parapet, profondeur], 'trottoir', tourne)
+  const rive = (dx: number, dz: number, largeur: number, profondeur: number) => boite(devant(milieu, dx, dessous, dz), [largeur, dessus - dessous, profondeur], 'trottoir', tourne)
   const [cx, cz] = [(l - ep) / 2 + bord, (p - ep) / 2 + bord]
   const pied = bas > 0 ? 0 : REZ
   return [
     ...(pied ? [piece(0, [l, REZ, p], 'beton'), piece(REZ - 0.12, [l + 0.36, 0.34, p + 0.36], 'trottoir', DECOR)] : []),
     piece(bas + pied, [l, haut - bas - pied, p], matiere),
     ...(haut - bas > 16 ? [piece(haut - 2.6, [l + 0.24, 0.22, p + 0.24], 'trottoir', DECOR)] : []),
-    muret(-cx, 0, ep, p + 2 * bord),
-    muret(cx, 0, ep, p + 2 * bord),
-    muret(0, -cz, l - 2 * ep + 2 * bord, ep),
-    muret(0, cz, l - 2 * ep + 2 * bord, ep),
+    rive(-cx, 0, ep, p + 2 * bord),
+    rive(cx, 0, ep, p + 2 * bord),
+    rive(0, -cz, l - 2 * ep + 2 * bord, ep),
+    rive(0, cz, l - 2 * ep + 2 * bord, ep),
   ]
 }
 
