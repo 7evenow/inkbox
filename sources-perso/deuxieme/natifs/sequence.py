@@ -23,7 +23,7 @@ import foulee as foulee_  # noqa: E402
 import marche_ref as marche  # noqa: E402
 import poses_cles as poses  # noqa: E402
 import posture_ref as posture  # noqa: E402
-from mathutils import Matrix, Quaternion  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 SIGNE = {"G": 1, "D": -1}
 # De combien l'os « doigts » tourne pour fermer la main au point voulu (voir `src/affichage/articulations.ts`).
@@ -135,6 +135,21 @@ def de_theo(arm, geste, images, debut):
     return neuves + neuves[:1]
 
 
+def attente_de_theo(arm, nombre):
+    """L'attente telle que Théo l'a posée (`relire.py`) : `nombre` intervalles, plus la première image redite."""
+    ses_os, images = json.loads((ICI / "attente.json").read_text()), []
+    for k in range(nombre):
+        image = {}
+        for b in arm.data.bones:  # les parents d'abord
+            suite = ses_os[b.name]
+            ou = k / nombre * len(suite)
+            a, z = suite[int(ou)], suite[(int(ou) + 1) % len(suite)]
+            propre = Matrix.LocRotScale(Vector(a[:3]).lerp(Vector(z[:3]), ou % 1), Quaternion(a[3:]).slerp(Quaternion(z[3:]), ou % 1), None)
+            image[b.name] = image[b.parent.name] @ propre if b.parent else propre
+        images.append(image)
+    return images + images[:1]
+
+
 def main(blend, sortie):
     arm = atelier.ouvrir(blend)
     ips = atelier.IPS
@@ -142,7 +157,7 @@ def main(blend, sortie):
     # La marche : son cycle dure une seconde, comme la vidéo ; elle avance de deux pas.
     pas = tm["appui"][1][-1] - tm["appui"][1][0]
     foulee = cuire(arm, ips, lambda u: marcher(arm, tm, 8 * u))
-    attente = cuire(arm, round(6.4 * ips), lambda u: attendre(arm, u))
+    attente = attente_de_theo(arm, round(6.4 * ips))
     # La course commence le pied gauche sous elle, comme les gestes du jeu : ils se mélangent pied à pied.
     def cycle(allure, main_):
         def a(u):
@@ -164,11 +179,7 @@ def main(blend, sortie):
         "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.
-    for b in arm.pose.bones:
-        b.matrix_basis = Matrix()
-    attendre(arm, 0)
-    bpy.context.view_layer.update()
-    main_ = atelier.poser(arm)
+    main_ = attente[0]
     gestes["Main posture"] = ([main_, main_], 1 / ips, False, 0)
     print(f"marche {2 * pas:.2f} m/s")
     atelier.exporter(arm, gestes, sortie, des_doigts=("Main posture",))
