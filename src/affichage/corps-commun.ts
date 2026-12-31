@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { Articulations } from './articulations'
-import { EFFETS } from './heros/effets'
+import { brise, EFFETS } from './heros/effets'
+import { BALANCEMENT, DIRECTION, rafale } from './heros/vent.js'
 import { attributVif } from './materiau'
 import type { Moule, Piece } from './moule'
 import COULEUR from './nuanceurs/commun.frag.glsl?raw'
@@ -11,7 +12,7 @@ import type { Repos } from './repos'
 import { EN_TOILE, type Releve, Toile } from './toile'
 
 const LES_SIENS: Nuanceurs = {
-  sommets: [SOMMETS],
+  sommets: [BALANCEMENT, SOMMETS],
   aplats: [COULEUR],
   trait: [TRAIT],
   ombre: ['void main() { noter(); }'],
@@ -29,6 +30,10 @@ export class CorpsCommun extends Perso {
   readonly pans: Pans | null
   /** Combien mesure un pixel du dessin dont il est tiré, en mètres. */
   readonly pixel: number
+  /** À quelle vitesse l'air arrive sur lui par le vent, en mètres par seconde. */
+  readonly air = new THREE.Vector3()
+  /** Depuis combien de temps il vit, et la force du vent à cette image. */
+  private readonly vent = new THREE.Vector2()
 
   constructor(moule: Moule) {
     super(moule.avec('tissu', 3, (repos) => tissus(moule, repos)))
@@ -39,14 +44,33 @@ export class CorpsCommun extends Perso {
     this.uniformes = {
       uHabitsAuSoleil: { value: soleil }, uHabitsALOmbre: { value: ombre },
       uMatieresHabits: { value: surfaces?.matieres ?? null }, uRelief: { value: surfaces?.relief ?? null },
-      // Ce que chaque carte pèse, lu à chaque image : les creux suivent les réglages de l'occlusion, la brillance ceux des matières.
-      uCartes: { get value() { return CARTES.set(surfaces ? CorpsCommun.cartes.relief : 0, EFFETS.occlusion.oui ? CorpsCommun.cartes.creux * EFFETS.occlusion.force : 0, CorpsCommun.cartes.matiere, surfaces ? 1 : 0) } },
+      uVentDeLui: { value: this.vent }, uDirection: { value: new THREE.Vector2(DIRECTION[0], DIRECTION[1]) },
+      // Ce que chaque carte pèse, lu à chaque image, selon le réglage des tenues.
+      uCartes: { get value() { const { oui, force } = EFFETS.habits, un = oui ? 1 : 0; return CARTES.set((surfaces ? un * Math.min(force, 1) : 0) * CorpsCommun.cartes.relief, un * force * CorpsCommun.cartes.creux, un * CorpsCommun.cartes.matiere, surfaces ? 1 : 0) } },
     }
     this.modele.updateMatrixWorld(true)
     this.articulations = new Articulations(this)
     this.pixel = this.os('cuisseG').getWorldPosition(new THREE.Vector3()).y / HANCHE
     const pans = moule.pieces.find(({ notes }) => notes.toile)
     this.pans = pans ? new Pans(this, pans) : null
+  }
+
+  /** Ce qui cède au vent sur ses sommets, posé une fois sur son moule par celui qui la fait vivre. */
+  peserAuVent(peser: (repos: Repos) => (sommet: number) => ArrayLike<number>): void {
+    this.moule.avec('auVent', 2, peser)
+    for (const forme of [this.pleins, this.motifs]) forme.setAttribute('auVent', this.moule.sommets.getAttribute('auVent'))
+  }
+
+  /** Le vent avance : à appeler une fois par image, avant ses étoffes. */
+  souffler(dt: number): void {
+    const heure = this.vent.x + dt
+    this.vent.set(heure, brise.force)
+    this.air.set(DIRECTION[0]!, 0, DIRECTION[1]!).multiplyScalar(brise.force * rafale(heure))
+  }
+
+  /** Depuis combien de temps le vent souffle sur lui. */
+  get heure(): number {
+    return this.vent.x
   }
 }
 
@@ -86,11 +110,13 @@ export class Pans {
   private readonly range: THREE.Matrix4
   private readonly ou = new THREE.Vector3()
   private poses = false
+  private readonly air: THREE.Vector3
 
   /** À créer tant qu'il est au repos. */
   constructor(perso: CorpsCommun, { notes, triangles }: Piece) {
     const { moule, modele, pixel } = perso, lu = JSON.parse(notes.toile as string) as Releve
     const bassin = this.bassin = perso.os('bassin')
+    this.air = perso.air
     const repos = ([a, d, h]: readonly number[]): THREE.Vector3 => new THREE.Vector3(a, h, d).multiplyScalar(pixel).applyMatrix4(modele.matrixWorld)
     this.deux = ([1, -1] as const).map((cote) => new Toile(lu, cote, lu.os.map((nom) => perso.os(cote === 1 ? nom : nom.replace(/[GD]$/, (c) => (c === 'G' ? 'D' : 'G')))), bassin, repos, pixel))
     // Ses sommets se suivent. Il a les siens : un autre corps du même moule n'a pas ses pans au même endroit.
@@ -139,7 +165,7 @@ export class Pans {
     }
     this.ou.setFromMatrixPosition(bassin.matrixWorld)
     for (const toile of deux) {
-      if (dt > 0) toile.avancer(Math.min(dt, 0.05), this.souplesse, CALME)
+      if (dt > 0) toile.avancer(Math.min(dt, 0.05), this.souplesse, SUR_LA_TOILE.copy(this.air).multiplyScalar(PRISE))
       toile.tisser()
     }
     VERS_LUI.multiplyMatrices(bassin.matrixWorld, this.range).invert()
@@ -159,7 +185,10 @@ export class Pans {
 
 /** Il a sauté d'un endroit à un autre : sa toile repart de sa place. En mètres. */
 const AILLEURS = 2
-/** Dans le jeu, il avance vraiment : l'air ne vient que de lui. */
+/** Ce que ses toiles prennent du vent : dans le jeu, il ne les attaque pas toujours de côté comme sur la page des looks, il faut le forcer pour qu'elles bougent autant. */
+const PRISE = 1.6
+const SUR_LA_TOILE = new THREE.Vector3()
+/** Le temps de se poser : sans vent. */
 const CALME = new THREE.Vector3()
 const ICI = new THREE.Vector3()
 const VERS_LUI = new THREE.Matrix4()

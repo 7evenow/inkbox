@@ -1,10 +1,10 @@
 {
   "matieres": {
     "PeauBrune": [0.62, 0], "PeauBruneCou": [0.62, 0], "Charbon": [0.92, 0], "CharbonOmbre": [0.92, 0], "Nuit": [0.9, 0],
-    "Orange": [0.8, 0], "OrangeOmbre": [0.8, 0], "Menthe": [0.5, 0], "MentheOmbre": [0.5, 0], "Cuir": [0.42, 0]
+    "Orange": [0.6, 0], "OrangeOmbre": [0.6, 0], "Menthe": [0.3, 0], "MentheOmbre": [0.3, 0], "Cuir": [0.3, 0]
   },
   "pieces": {
     "Rivets2": [0.28, 1], "Boutons2": [0.3, 1], "Attaches2": [0.32, 1],
-    "Chaussures2": [0.38, 0], "Tiges2": [0.45, 0], "Semelles2": [0.72, 0], "Brides2": [0.36, 0], "Ceinture2": [0.4, 0], "Embleme2": [0.45, 0]
+    "Chaussures2": [0.55, 0], "Tiges2": [0.34, 0], "Semelles2": [0.7, 0], "Brides2": [0.28, 0], "Ceinture2": [0.3, 0], "Embleme2": [0.3, 1]
   }
 }

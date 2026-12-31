@@ -4,6 +4,7 @@
 //   image 2 : sa normale (2 nombres), de combien elle est tournée vers le soleil, et si le soleil la voit
 // Les looks (looks.js) ne travaillent que sur ces trois images et la profondeur.
 import * as THREE from 'three'
+import { BALANCEMENT } from '../../src/affichage/heros/vent.js'
 
 export const FAMILLES = { ciel: 0, peau: 1, cheveux: 2, tissu: 3, dessin: 4, sol: 5, mur: 6, ville: 7, accent: 8, fenetre: 9, enseigne: 10, allumee: 11 }
 
@@ -38,6 +39,7 @@ ${DEVANT}
 #ifdef VENT
   uniform float uVent, uHeure;
   in vec2 aVent;   // de combien ce point cède (0 à la racine), et le décalage propre à sa mèche
+  ${BALANCEMENT}
 #endif
 void main() {
   vUv = uv;
@@ -58,9 +60,7 @@ void main() {
   #ifdef VENT
     // Le vent dans les cheveux : chaque mèche plie depuis sa racine, à son propre rythme, et la pointe suit en retard
     // (app.js, assouplir). Par rafales.
-    float souffle = uVent * (.65 + .35 * sin(uHeure * 1.3) * sin(uHeure * .57 + 1.));
-    float w = aVent.x, t = uHeure * 3.6 + aVent.y - w * 2.4;
-    la.xyz += vec3(.028 + .009 * sin(t), .011 * sin(t * 1.17 + 1.3) + .006 * w, .014 * sin(t * .83 + 2.1)) * w * souffle;
+    la.xyz += balancement(aVent, uVent, uHeure);
   #endif
   vP = la.xyz; vN = mat3(modelMatrix) * objectNormal;
   gl_Position = devant(projectionMatrix * viewMatrix * la, la, vN);

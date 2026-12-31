@@ -262,6 +262,7 @@ uniform float uLeger;   // 1 : les effets les plus lourds prennent moins d'écha
 #endif
 uniform sampler2D uT3;             // le point au repos de chaque surface : le grain y reste accroché
 uniform float uAOForce, uAOLarge, uPBRForce, uBruitForce, uBruitTaille, uGIForce;   // leurs curseurs
+uniform float uHabits;   // la force des tenues de qui a ses cartes (le jeu seulement)
 /** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
 float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille / uBruitTaille); }
 /** Un bruit en volume : sur un mur comme au sol, des taches rondes et pas des coulures. */
@@ -308,7 +309,10 @@ vec3 grener(vec2 uv, Px x, vec3 c) {
  * Matières PBR, gardées en aplats : chaque matière renvoie la lumière à sa façon (rugosité, reflet du ciel et du sol,
  * éclat net du soleil ou du réverbère). Peau, cheveux, tissu mat, cuir, métal, verre, béton.
  */
+/** De combien la matière pèse à ce point : son curseur, ou nettement plus pour le satin et le métal de qui a ses cartes (elles disent vrai, et à 20 % elles ne se voient pas). */
+float doseMatiere;
 vec3 matiere(vec2 uv, Px x, vec3 c) {
+  doseMatiere = uPBRForce;
   float jour = 1. - uNuit;
   vec3 n = x.n, v = -x.vers;
   vec3 l = uSoleil, lumiere = vec3(1., .96, .88);
@@ -345,6 +349,7 @@ vec3 matiere(vec2 uv, Px x, vec3 c) {
     if (metal > .5) { eclat_ = .8; miroir = .45; }
     else if (rude > .74) return x.fam == PEAU ? c : c + rasant_ * (haut * .55 + .1) * (.6 + .4 * jour);   // mat : un duvet de lumière sur les bords
     else { eclat_ = .9 * smoothstep(.85, .25, rude); miroir = .4 * smoothstep(.55, .2, rude); }
+    doseMatiere = min(.85 * uHabits, 1.);   // ce qui brille : le satin et le métal
   }
   else if (x.fam == PEAU) { rude = .55; eclat_ = .28; }
   else if (x.fam == CHEVEUX) {
@@ -869,7 +874,7 @@ vec4 look(vec2 uv) {
   // Les effets à essayer sur la surface : son grain, sa matière, puis la lumière qui rebondit.
   if (x.fam != 0 && x.fam != DESSIN && x.fam != ENSEIGNE && x.fam != ALLUMEE) {
     if (uBruit > .5) teinte = grener(uv, x, teinte);
-    if (uPBR > .5) teinte = max(mix(teinte, matiere(uv, x, teinte), uPBRForce), 0.);
+    if (uPBR > .5) { vec3 faite = matiere(uv, x, teinte); teinte = max(mix(teinte, faite, doseMatiere), 0.); }
     if (uGI > .5) teinte = mix(teinte, rebond(uv, x, teinte), uGIForce);
   }
   // L'occlusion ambiante, à la manière d'un dessin : un aplat teinté, net mais léger. Le serré pour le menton, la cape et les

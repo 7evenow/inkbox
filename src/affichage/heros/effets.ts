@@ -30,6 +30,8 @@ export const EFFETS = {
   vent: { oui: true, force: 1 },
   /** Des poussières et des pétales dans l'air autour de lui. Voir aussi LIEUX. */
   grains: { oui: true, nombre: 300, taille: 0.8, petales: 0.1 },
+  /** Les tenues de qui a ses cartes : coutures, plis, satin et métal. */
+  habits: { oui: true, force: 1 },
   /** Reflets des matières : métal, cuir, verre, cheveux. */
   pbr: { oui: true, force: 0.2 },
   /** Le grain calculé des murs, des sols, des tissus et des cheveux. */
@@ -50,6 +52,7 @@ export const CURSEURS: readonly (readonly [effet: Effet, nom: string, curseurs: 
   ['fenetres', 'Lumière des fenêtres', [['force', 'Force', [0, 250, 5], '%', 100, 'La nuit : ce que les fenêtres allumées jettent sur leur mur.'], ['portee', 'Portée', [80, 300, 10], 'cm', 100, 'Jusqu’où elles l’éclairent.']]],
   ['occlusion', 'Occlusion ambiante', [['force', 'Force', [0, 180, 5], '%', 100, 'Les creux et les contacts.'], ['largeur', 'Largeur', [50, 200, 5], '%', 100, 'Jusqu’où ils s’étalent.']]],
   ['rebond', 'Illumination globale', [['force', 'Force', [0, 300, 5], '%', 100, 'La couleur qui rebondit d’une surface à l’autre.']]],
+  ['habits', 'Tenues en relief', [['force', 'Force', [0, 200, 5], '%', 100, 'Coutures, plis, satin et métal des habits.']]],
   ['pbr', 'Matières PBR', [['force', 'Force des reflets', [0, 200, 5], '%', 100, 'Métal, cuir, verre et cheveux.']]],
   ['bruit', 'Bruit procédural', [['force', 'Force', [0, 200, 5], '%', 100, 'Le grain des murs, des sols et des tissus.'], ['taille', 'Taille des motifs', [50, 300, 5], '%', 100, 'Plus haut : des motifs plus gros.']]],
   ['etalonnage', 'Étalonnage', [['chaud', 'Chaud et froid', [0, 200, 5], '%', 100, 'Ombres froides, lumières chaudes.'], ['couleur', 'Couleur', [80, 140, 1], '%', 100, 'À 100 : les couleurs telles quelles.'], ['contraste', 'Contraste', [0, 80, 2], '%', 100, 'Des noirs plus noirs, des clairs plus clairs.']]],
