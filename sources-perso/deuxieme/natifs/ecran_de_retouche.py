@@ -13,6 +13,15 @@ def ranger():
     fenetre = bpy.context.window_manager.windows[0]
     ecran = fenetre.screen
     vues = sorted((a for a in ecran.areas if a.type == "VIEW_3D"), key=lambda a: a.width)
+    # À droite, à la place des réglages : le perso seul, sans les poignées. Il suit la lecture et les retouches.
+    droite = next((a for a in ecran.areas if a.type == "PROPERTIES"), None)
+    if droite:
+        droite.type = "VIEW_3D"
+        n = droite.spaces.active
+        n.overlay.show_overlays = n.show_gizmo = n.show_region_ui = n.show_region_toolbar = n.show_region_tool_header = False
+        n.shading.type, n.shading.light, n.shading.color_type = "SOLID", "STUDIO", "MATERIAL"
+        n.region_3d.view_perspective, n.region_3d.view_location, n.region_3d.view_distance = "PERSP", (0, 0, .72), 2.9
+        n.region_3d.view_rotation = (Matrix.Rotation(math.radians(50), 3, "Z") @ Matrix.Rotation(math.radians(82), 3, "X")).to_quaternion()
     if len(vues) > 1:
         vues[0].type = "TEXT_EDITOR"
         t = vues[0].spaces.active

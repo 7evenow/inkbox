@@ -11,7 +11,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(RACINE / "sources-perso" / "commun")]
 import bpy  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 IPS = 60
 MEMBRES = {"pied": "mollet", "main": "avantbras"}
@@ -76,10 +76,12 @@ def en_unites(couleur):
 
 
 def fermer(arm, cote, main):
-    """La main `cote` (G ou D) prend la pose « plate », « naturelle » ou « poing »."""
-    for nom, q in json.loads(arm["mains"])[main].items():
+    """La main `cote` (G ou D) prend la pose « plate », « naturelle », « poing », ou « souple » : à demi fermée."""
+    mains = json.loads(arm["mains"])
+    for nom, q in mains["poing" if main == "souple" else main].items():
         if nom.endswith("." + cote):
-            arm.pose.bones[nom].rotation_quaternion = q
+            q = Quaternion(q)
+            arm.pose.bones[nom].rotation_quaternion = Quaternion(mains["naturelle"][nom]).slerp(q, .55) if main == "souple" else q
 
 
 def ouvrir(fichier):

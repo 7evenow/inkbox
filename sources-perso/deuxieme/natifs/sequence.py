@@ -19,6 +19,7 @@ sys.path[:0] = [str(ICI)]
 import atelier  # noqa: E402
 import bpy  # noqa: E402
 import course  # noqa: E402
+import foulee as foulee_  # noqa: E402
 import marche_ref as marche  # noqa: E402
 import poses_cles as poses  # noqa: E402
 import posture_ref as posture  # noqa: E402
@@ -26,7 +27,7 @@ from mathutils import Matrix, Quaternion  # noqa: E402
 
 SIGNE = {"G": 1, "D": -1}
 # De combien l'os « doigts » tourne pour fermer la main au point voulu (voir `src/affichage/articulations.ts`).
-FERME = {"naturelle": .35, "poing": 1.0}
+FERME = {"naturelle": .35, "souple": .7, "poing": 1.0}
 
 
 def boucle(v):
@@ -112,8 +113,8 @@ def cuire(arm, nombre, poser):
     return images + images[:1]
 
 
-def du_sprint_de_theo(arm, images, debut, part):
-    """Le haut du corps retouché par Théo (`relire.py`), posé sur ces images : entier au sprint (`part` 1), à moitié à la course, pour que l'un mène à l'autre."""
+def du_sprint_de_theo(arm, images, debut):
+    """Le haut du corps retouché par Théo (`relire.py`), posé sur ces images."""
     haut = {nom: [Quaternion(q) for q in qs] for nom, qs in json.loads((ICI / "sprint.json").read_text()).items()}
     nombre, neuves = len(images) - 1, []
     for k, vieille in enumerate(images[:-1]):
@@ -126,9 +127,9 @@ def du_sprint_de_theo(arm, images, debut, part):
                 continue
             propre = vieille[b.parent.name].inverted() @ vieille[b.name]
             if b.name in haut:
-                place, q, _ = propre.decompose()
+                place = propre.translation
                 voulu = haut[b.name][i].slerp(haut[b.name][(i + 1) % 80], reste)
-                propre = Matrix.LocRotScale(place, q.slerp(voulu, part), None)
+                propre = Matrix.LocRotScale(place, voulu, None)
             neuve[b.name] = neuve[b.parent.name] @ propre
         neuves.append(neuve)
     return neuves + neuves[:1]
@@ -143,21 +144,19 @@ def main(blend, sortie):
     foulee = cuire(arm, ips, lambda u: marcher(arm, tm, 8 * u))
     attente = cuire(arm, round(6.4 * ips), lambda u: attendre(arm, u))
     # La course commence le pied gauche sous elle, comme les gestes du jeu : ils se mélangent pied à pied.
-    def cycle(fort):
+    def cycle(allure, main_):
         def a(u):
-            course.courir(arm, u + .12, fort)
-            doigts(arm, "poing")
+            allure.courir(arm, u + .12)
+            doigts(arm, main_)
         return a
 
-    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, .72), ("Sprint", 30, 1.0))}
-    for nom, part in (("Course", .5), ("Sprint", 1)):
-        courses[nom] = du_sprint_de_theo(arm, courses[nom], .12, part)
+    courses = {"Course": cuire(arm, 37, cycle(foulee_, "souple")), "Sprint": du_sprint_de_theo(arm, cuire(arm, 30, cycle(course, "poing")), .12)}
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
-        # La course tranquille (le jeu la mêle au sprint quand elle accélère).
-        "Course": (courses["Course"], 30 / ips, True, 7.0),
+        # La course de tous les jours, avec ses propres poses (le jeu la mêle à la marche en dessous, au sprint au-dessus).
+        "Course": (courses["Course"], 37 / ips, True, 7.4),
         # Le sprint : les jambes de `course.py` à fond, et le haut du corps tel que Théo l'a posé.
         "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
     }

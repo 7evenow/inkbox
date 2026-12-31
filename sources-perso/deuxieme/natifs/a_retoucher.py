@@ -1,6 +1,6 @@
-"""Le sprint dans un fichier Blender que Théo peut retoucher : huit poses clés sur la timeline, une poignée de couleur par partie du corps.
+"""Le sprint ou la course, dans un fichier Blender que Théo peut retoucher : huit poses clés sur la timeline, une poignée de couleur par partie du corps.
 
-Usage : python a_retoucher.py ATELIER.blend SORTIE.blend     écrit le fichier, et dit de combien le chemin entre les poses s'écarte du sprint du jeu
+Usage : python a_retoucher.py ATELIER.blend SORTIE.blend [sprint|course]     écrit le fichier, et dit de combien le chemin entre les poses s'écarte du sprint du jeu
 L'écran se range ensuite dans un vrai Blender (`ecran_de_retouche.py`), qui sait changer ses panneaux.
 Les poignées sont des os du squelette, pour que tout tienne dans une seule action. Le corps se relit avec `atelier.cuire`.
 """
@@ -13,11 +13,13 @@ sys.path[:0] = [str(ICI)]
 import atelier  # noqa: E402
 import bpy  # noqa: E402
 import course  # noqa: E402
+import foulee  # noqa: E402
 import sequence as s  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 ECART = 10  # images entre deux poses : les huit poses tombent sur 0, 10, 20...
-DUREE = .5  # secondes pour une foulée (deux pas), comme dans le jeu
+# geste : (son module, secondes pour une foulée de deux pas comme dans le jeu, main)
+GESTES = {"sprint": (course, .5, "poing"), "course": (foulee, .62, "souple")}
 COTES = {"G": "gauche", "D": "droite"}
 LIBELLES = {"bassin": "Bassin", "dos": "Dos", "torse": "Buste", "cou": "Cou", "tete": "Tête", "epaule.G": "Épaule gauche", "epaule.D": "Épaule droite"}
 CORPS = {"bassin": .17, "dos": .15, "torse": .19, "cou": .08, "tete": .2}
@@ -160,13 +162,14 @@ def relever(arm):
     return ({b.name: b.matrix_basis.copy() for b in arm.pose.bones}, {o.name: o.matrix_world.copy() for o in bpy.data.objects if o.type == "EMPTY"}, atelier.poser(arm))
 
 
-def main(blend, sortie):
+def main(blend, sortie, geste="sprint"):
+    allure, duree, main_ = GESTES[geste]
     arm = atelier.ouvrir(blend)
     total = 8 * ECART
     vrai = []
     for k in range(total):
-        course.courir(arm, k / total)
-        s.doigts(arm, "poing")
+        allure.courir(arm, k / total)
+        s.doigts(arm, main_)
         vrai.append(relever(arm))
     reperes = installer(arm)
     noms = habiller(arm, reperes)
@@ -198,7 +201,7 @@ def main(blend, sortie):
                 b.keyframe_insert(q_, frame=k * ECART, group=LIBELLES.get(nom, nom),
                                   keytype="KEYFRAME" if k < 4 or k == 8 else "BREAKDOWN")
     act = arm.animation_data.action
-    act.name = "Sprint"
+    act.name = geste.capitalize()
     act.use_frame_range, act.use_cyclic, act.frame_start, act.frame_end = True, True, 0, total
     for fc in act.layers[0].strips[0].channelbags[0].fcurves:
         for p in fc.keyframe_points:
@@ -218,20 +221,20 @@ def main(blend, sortie):
             pire["aux poses"] = max(pire.get("aux poses", 0), max((ici[n].translation - vrai[k][2][n].translation).length * 100 for n in ici if n in vrai[k][2]))
     print("ECARTS cm", pire)
 
-    presenter(arm, scene, total)
+    presenter(arm, scene, total, geste, allure, duree)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(sortie), compress=True)
 
 
-def presenter(arm, scene, total):
+def presenter(arm, scene, total, geste, allure, duree):
     """Ce qu'il voit en ouvrant : la pose 1, les poignées, toutes les poses en bas, le mode d'emploi à côté."""
-    scene.name = "Sprint à retoucher"
-    scene.render.fps = round(total / DUREE)
+    scene.name = f"{geste.capitalize()} à retoucher"
+    scene.render.fps = round(total / duree)
     scene.sync_mode = "FRAME_DROP"
     scene.frame_start, scene.frame_end = 0, total - 1
     scene.timeline_markers.clear()
     for k in range(8):
-        scene.timeline_markers.new(f"{k + 1} {course.CLES[k % 4]['nom']}" + (" bis" if k > 3 else ""), frame=k * ECART)
+        scene.timeline_markers.new(f"{k + 1} {allure.CLES[k % 4]['nom']}" + (" bis" if k > 3 else ""), frame=k * ECART)
     ts = scene.tool_settings
     ts.use_keyframe_insert_auto = True
     ts.use_keyframe_cycle_aware = True
@@ -245,4 +248,4 @@ def presenter(arm, scene, total):
 
 
 if __name__ == "__main__":
-    main(*(Path(a).resolve() for a in sys.argv[1:3]))
+    main(*(Path(a).resolve() for a in sys.argv[1:3]), *sys.argv[3:4])

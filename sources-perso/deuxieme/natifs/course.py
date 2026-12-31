@@ -30,20 +30,21 @@ def boucle(v):
     return lambda p: float(s(p % len(v)))
 
 
-def _tables():
-    t = {nom: boucle([r[nom] for r in CLES] * 2) for nom in ("haut", "penche")}
+def tables(cles):
+    """Les courbes d'une foulée entière, à partir des quatre poses d'un pas."""
+    t = {nom: boucle([r[nom] for r in cles] * 2) for nom in ("haut", "penche")}
     for nom, signe in (("cote", 1), ("roulis", -1), ("tour", -1)):
-        t[nom] = boucle([signe * r[nom] for r in CLES] + [-signe * r[nom] for r in CLES])
+        t[nom] = boucle([signe * r[nom] for r in cles] + [-signe * r[nom] for r in cles])
     for i, nom in enumerate(("y", "h", "pointe")):
-        t[nom] = boucle([r["s"][i] for r in CLES] + [r["o"][i] for r in CLES])
+        t[nom] = boucle([r["s"][i] for r in cles] + [r["o"][i] for r in cles])
     # Le bras d'en face de la jambe d'appui, puis l'autre : un balancier, l'un le miroir de l'autre.
-    libre = [r["bras"] for r in CLES]
+    libre = [r["bras"] for r in cles]
     autre = [-v for v in libre]
     t["bras.D"], t["bras.G"] = boucle(libre + autre), boucle(autre + libre)
     return t
 
 
-T = _tables()
+T = tables(CLES)
 APPUI = (np.arange(3), [r["s"][0] for r in CLES[:3]])
 
 
