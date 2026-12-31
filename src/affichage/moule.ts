@@ -38,9 +38,20 @@ export interface Apparence {
   trait?: Trait
   /** Son modèle a le squelette du corps commun : les gestes, faits pour celui d'avant, lui sont transposés. Ceux de son modèle, eux, sont déjà les siens. */
   corpsCommun?: boolean
+  /** Ses gestes faits directement pour son squelette. */
+  natifs?: Natifs
   /** Sur le corps commun, les cartes de ses habits peints : en chaque point le creux, la rugosité et le métal ; et le relief (normal map). Rangées comme leurs couleurs. */
   matieres?: Fichier
   relief?: Fichier
+}
+
+/**
+ * Des gestes faits directement pour le squelette de ce perso : ils ne sont ni transposés ni retouchés.
+ * Seuls les noms listés remplacent ceux d'avant. Sans ce champ dans la fiche, rien ne change.
+ */
+export interface Natifs {
+  readonly fichier: Fichier
+  readonly noms: readonly string[]
 }
 
 export interface InfosGeste {
@@ -136,7 +147,27 @@ export class Moule implements Mouvements {
   /** Son modèle, avec ses gestes rangés à part. */
   static async entier(apparence: Apparence, communs: Mouvements): Promise<Moule> {
     const [moule, enPlus] = await Promise.all([Moule.lire(apparence, communs), Promise.all((apparence.gestes ?? []).map((geste) => lireLesMouvements(geste, apparence.corrections)))])
-    return enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule)
+    const complet = enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule)
+    const { natifs } = apparence
+    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs.noms) : complet
+  }
+
+  /**
+   * Le même, avec ces gestes-là remplacés par des gestes faits pour son squelette. Ils se posent en dernier, tels quels.
+   * Un geste absent, ou sans sa durée et sa vitesse, arrête le chargement : une vitesse d'avant ferait glisser ses pieds.
+   */
+  avecNatifs({ animations, infos }: Mouvements, noms: readonly string[]): Moule {
+    const [gestes, notes] = [new Map(this.animations), { ...this.infos }]
+    for (const nom of noms) {
+      const [geste, info] = [animations.get(nom), infos[nom]]
+      if (!geste) throw new Error(`Geste natif introuvable : ${nom}`)
+      if (!info || !(info.duree > 0) || typeof info.boucle !== 'boolean' || !(info.vitesse >= 0)) throw new Error(`Geste natif sans durée, boucle ou vitesse : ${nom}`)
+      if ((this.infos[nom]?.vitesse ?? 0) > 0 && info.vitesse === 0) throw new Error(`Geste natif sans vitesse de foulée : ${nom}`)
+      this.transposition?.garder({ animations: new Map([[nom, geste]]), infos: {} })
+      gestes.set(nom, geste)
+      notes[nom] = info
+    }
+    return new Moule(gestes, notes, this.sommets, this.pieces, this.teintes, this.modele, this.squelette, this.transposition, this.cartes, this.surfaces)
   }
 
   /** Le même, avec ces mouvements en plus : ceux d'une scène, qu'il ne fait nulle part ailleurs. */

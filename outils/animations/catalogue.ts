@@ -139,7 +139,9 @@ async function ouvrir(qui: QuiJoue): Promise<Modele> {
   ranger([...deScene.animations.keys()], 'scenes')
   ranger([...mannequin.animations.keys()].filter((nom) => enScene.has(nom)), 'mannequin')
   ranger(communs.animations.keys(), 'commun')
-  return { qui, moule: modele.avecMouvements(mannequin).avecMouvements(modele).avecMouvements(gestes).avecMouvements(deScene), animations: liste }
+  const complet = modele.avecMouvements(mannequin).avecMouvements(modele).avecMouvements(gestes).avecMouvements(deScene)
+  const { natifs } = apparence
+  return { qui, moule: natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs.noms) : complet, animations: liste }
 }
 
 const ouverts = new Map<QuiJoue, Promise<Modele>>()

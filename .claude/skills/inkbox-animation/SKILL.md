@@ -5,6 +5,8 @@ description: Créer ou corriger une animation d'un personnage d'Inkbox (coup, ge
 
 # Animer dans Inkbox
 
+**Refonte du deuxième perso (31 décembre) : ses gestes se font dans Blender, voir `sources-perso/deuxieme/natifs/LISEZMOI.md`.** Les essais Blender abandonnés ne concernaient que la modélisation (Théo). Ce qui suit vaut pour les autres.
+
 Les animations sont **écrites en Python** dans `sources-perso/`, puis converties en `.glb`. Pas de logiciel d'animation : Blender a été essayé comme outil de retouche et abandonné (le module `bpy` sert seulement à construire les fichiers).
 
 ## Lire d'abord
