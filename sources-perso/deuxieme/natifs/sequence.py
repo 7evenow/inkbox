@@ -153,7 +153,7 @@ def attente_de_theo(arm, nombre):
 def freinage_de_theo(arm):
     """Le freinage tel que Théo l'a posé (`relire.py`), image par image. Il se joue une fois."""
     ses_os, images = json.loads((ICI / "frein.json").read_text()), []
-    for k in range(61):
+    for k in range(49):
         image = {}
         for b in arm.data.bones:  # les parents d'abord
             suite = ses_os[b.name]
@@ -191,8 +191,8 @@ def main(blend, sortie):
         "Course": (courses["Course"], 37 / ips, True, 7.4),
         # Le sprint : les jambes de `course.py` à fond, et le haut du corps tel que Théo l'a posé.
         "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
-        # De son sprint à son attente, en une seconde.
-        "Freinage": (freinage_de_theo(arm), 1.0, False, 0),
+        # De son sprint à son redressement : le jeu glisse ensuite vers son attente.
+        "Freinage": (freinage_de_theo(arm), 48 / ips, False, 0),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.
     main_ = attente[0]

@@ -34,13 +34,13 @@ const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07
 /** Le temps d'une transition entre la marche et la course, et celui, plus posé, de son retour à l'attente, en secondes. */
 const [PAS_A_PAS, RETOUR] = [0.24, 0.6]
 /**
- * Son freinage, joué une fois quand on lâche la direction : elle plante, bloque, puis se relève sur place.
+ * Son freinage, joué une fois quand on lâche la direction : elle plante, bloque, se relève sur place, et glisse vers son attente.
  * Rien à une vitesse de marche, tout entier à partir de sa course au clavier (voir `palier`). Repartir, sauter ou frapper le coupe.
  */
 const FREINAGE = 'Freinage'
 const [SANS_FREINAGE, FREINAGE_ENTIER] = [3, 8.5]
-/** Le fondu pendant le freinage, assez court pour que l'arrêt reste franc, et le temps que met sa fin à s'effacer. En secondes. */
-const [FRANC, FINIT_DE_FREINER] = [0.08, 0.15]
+/** Le fondu pendant le freinage, assez court pour que l'arrêt reste franc, en secondes. Sa fin, elle, se fond comme toute arrivée à l'attente. */
+const FRANC = 0.08
 /** Une occupation s'installe en ce temps-là, et rend la place à son attente en celui-ci, en secondes. */
 const [ENTREE, SORTIE] = [0.4, 0.9]
 
@@ -650,7 +650,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (!freinage) return
     const piste = this.piste(FREINAGE)
     piste.place = Math.min(0.999, freinage.depuis / piste.duree)
-    this.animations.remplacer(FREINAGE, freinage.poids * palier(0, FINIT_DE_FREINER, piste.duree - freinage.depuis))
+    this.animations.remplacer(FREINAGE, freinage.poids)
   }
 
   /** Son freinage, tant qu'il se joue : depuis quand, et à quel point il se voit. */

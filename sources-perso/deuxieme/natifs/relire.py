@@ -44,8 +44,8 @@ def tout(blend, nom="attente", pas=4, fin=None):
 def main(blend, atelier_, geste="sprint"):
     if geste == "attente":
         return tout(blend)
-    if geste == "frein":  # une seconde, image par image ; après elle reste posée
-        return tout(blend, "frein", 1, 60)
+    if geste == "frein":  # image par image, jusqu'à la fin de son redressement ; après, elle reste posée
+        return tout(blend, "frein", 1, 48)
     import autour_d_envol as envol
     from a_retoucher import GESTES
     bpy.ops.wm.open_mainfile(filepath=str(blend))

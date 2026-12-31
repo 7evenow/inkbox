@@ -38,9 +38,10 @@ describe('son freinage', () => {
   it('se joue en entier après un arrêt lancé : le blocage et la remontée se voient, debout sur place', () => {
     const a = arret(12)
     expect(a(0.45).part).toBeGreaterThan(0.9)
-    expect(a(0.45).place).toBeCloseTo(0.45, 1)
+    expect(a(0.45).place).toBeCloseTo(0.45 / 0.8, 1) // le geste dure 0,8 s
     expect(a(0.75).part).toBeGreaterThan(0.9)
-    expect(a(1.4).part).toBeLessThan(0.05)
+    expect(a(0.8).place).toBeGreaterThan(0.95)
+    expect(a(1.4).part).toBeLessThan(0.1)
   })
 
   it('ne se joue pas après la marche, et à moitié depuis un petit trot', () => {
@@ -52,16 +53,16 @@ describe('son freinage', () => {
 
   it('repartir pendant la remontée le coupe', () => {
     const a = arret(12, (vue, t) => {
-      if (t < 0.65) return
+      if (t < 0.6) return
       vue.force = 1
       vue.vz = vue.vitesse = 5
     })
-    expect(a(0.6).part).toBeGreaterThan(0.9)
+    expect(a(0.55).part).toBeGreaterThan(0.9)
     expect(a(1.1).part).toBeLessThan(0.05)
   })
 
   it('sauter pendant le blocage ou la remontée le coupe tout de suite', () => {
-    for (const quand of [0.45, 0.65]) {
+    for (const quand of [0.45, 0.6]) {
       const a = arret(12, (vue, t) => {
         if (t < quand) return
         vue.auSol = false
