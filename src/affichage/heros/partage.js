@@ -262,6 +262,7 @@ uniform float uLeger;   // 1 : les effets les plus lourds prennent moins d'écha
 #endif
 uniform sampler2D uT3;             // le point au repos de chaque surface : le grain y reste accroché
 uniform float uAOForce, uAOLarge, uPBRForce, uBruitForce, uBruitTaille, uGIForce;   // leurs curseurs
+uniform float uHabits;   // la force des tenues de qui a ses cartes (le jeu seulement)
 /** Ce qu'un grain de taille mètres garde de sa force à cette distance : plus petit qu'un point d'image, il s'efface au lieu de grouiller. */
 float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * .9, x.dist * uMaille / uBruitTaille); }
 /** Un bruit en volume : sur un mur comme au sol, des taches rondes et pas des coulures. */
@@ -348,7 +349,7 @@ vec3 matiere(vec2 uv, Px x, vec3 c) {
     if (metal > .5) { eclat_ = .8; miroir = .45; }
     else if (rude > .74) return x.fam == PEAU ? c : c + rasant_ * (haut * .55 + .1) * (.6 + .4 * jour);   // mat : un duvet de lumière sur les bords
     else { eclat_ = .9 * smoothstep(.85, .25, rude); miroir = .4 * smoothstep(.55, .2, rude); }
-    doseMatiere = min(uPBRForce * 4., 1.);   // ce qui brille : le satin et le métal
+    doseMatiere = min(.85 * uHabits, 1.);   // ce qui brille : le satin et le métal
   }
   else if (x.fam == PEAU) { rude = .55; eclat_ = .28; }
   else if (x.fam == CHEVEUX) {

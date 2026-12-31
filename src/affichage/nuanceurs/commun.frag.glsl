@@ -2,7 +2,7 @@
 uniform sampler2D uHabitsAuSoleil;
 uniform sampler2D uHabitsALOmbre;
 uniform sampler2D uMatieresHabits;  // le creux, la rugosité, le métal
-uniform vec4 uCartes;               // le poids du relief, des creux, des matières ; et 1 si ses habits ont leurs cartes
+uniform vec4 uCartes;               // le poids du relief, des creux et des liserés, des matières ; et 1 si ses habits ont leurs cartes
 
 in vec2 vUv;
 flat in vec2 vTissu;
@@ -23,7 +23,13 @@ void main() {
   if (vTissu.x < .5 || uCartes.w < .5) cuit = vCuit;
   // Les creux s'assombrissent, surtout à l'ombre : au soleil, la couleur reste franche.
   float creux = (1. - cuit.r) * uCartes.y;
-  colorier(clair * (1. - .55 * creux), ombre * (1. - .75 * creux), uReglage[vMatiere].x);
+  clair *= 1. - min(.55 * creux, .9);
+  ombre *= 1. - min(.75 * creux, .9);
+  // Le liseré clair d'une couture ou d'un pli : sur un noir, c'est lui qui dessine l'habit, de jour comme de nuit.
+  float lisere = (cuit.b < .5 ? cuit.b * 2. : 0.) * uCartes.y;
+  clair = mix(clair, vec3(.55, .62, .85), min(.3 * lisere, .6));
+  ombre = mix(ombre, vec3(.34, .4, .66), min(.24 * lisere, .5));
+  colorier(clair, ombre, uReglage[vMatiere].x);
   // La rugosité et le métal vont au look : voir `matiere` dans heros/partage.js. 0 : il juge lui-même.
   if (cuit.g >= 0. && uCartes.z > .5) nature.z = 1. + .9 * clamp(cuit.g, 0., 1.) + 2. * step(.5, cuit.b);
 }

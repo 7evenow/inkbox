@@ -20,7 +20,9 @@ from texturer import dans_le_triangle, triangles
 RAYONS, PORTEE, CREUX = 64, 30, 1.25        # par sommet ; jusqu'où on cherche ce qui le couvre, en pixels du dessin ; la force
 PLUS_SOMBRE = .35                           # un creux n'est jamais plus noir que ça
 # Le dessin, dans la même voie que les creux : à la distance du jeu, c'est lui qu'on voit (une normal map seule ne bouge presque rien sous des ombres à deux tons).
-CONTRASTE, COUTURE, PLI = 1.6, .45, .5      # l'occlusion mesurée, plus marquée ; l'assombrissement d'une couture et d'un pli
+CONTRASTE, COUTURE, PLI = 1.6, .55, .55     # l'occlusion mesurée, plus marquée ; l'assombrissement d'une couture et d'un pli
+# Sur un habit noir, un trait sombre ne se voit pas : chaque couture et chaque pli a aussi son liseré clair, rangé dans la voie du métal (moins de la moitié : un liseré ; 1 : du métal).
+LISERE = .45
 # Là où la moindre pente abîme l'image : des taches sur les pans qui volent, une ombre déchirée sur les manches, un reflet en morceaux sur les chaussures.
 SANS_RELIEF = ("Pans2", "Veste2", "Chaussures2")
 
@@ -92,7 +94,7 @@ def occlusion(morceaux):
 
 
 def plis(piece, v):
-    """Les plis d'un vêtement ample, tirés de la place au repos de chaque point (`v` : à droite, en profondeur, en hauteur, en pixels du dessin) : de 0 à 1.
+    """Les plis d'un vêtement ample, tirés de la place au repos de chaque point (`v` : à droite, en profondeur, en hauteur, en pixels du dessin) : leur creux et leur crête, de 0 à 1.
     Des arcs longs et peu nombreux, jamais un grain : (axe qui les traverse, où, autour de quoi ils tournent, sur quelle partie)."""
     a, d, h = v[:, 0], v[:, 1], v[:, 2]
     manche = np.abs(a) > 105
@@ -104,12 +106,12 @@ def plis(piece, v):
         autour = np.arctan2(d, np.abs(a) - 45)
         lignes = [(h, x, autour, np.ones(len(h), bool)) for x in (150, 172, 244, 266, 405)]
     else:
-        return np.zeros(len(a))
-    somme = np.zeros(len(a))
+        return np.zeros((len(a), 2))
+    somme = np.zeros((len(a), 2))
     for k, (le_long, ou, autour, ici) in enumerate(lignes):
         ecart = le_long - ou - 9 * np.sin(autour + 2.3 * k)                      # de travers, pas en anneau
         arc = np.clip(1.6 * np.sin(autour * 2 + 1.9 * k) + .7, 0, 1)             # une partie du tour seulement
-        somme = np.maximum(somme, np.exp(-(ecart / 4) ** 2) * arc * ici)
+        somme = np.maximum(somme, np.stack([np.exp(-(ecart / 6) ** 2), np.exp(-((ecart - 11) / 5) ** 2)], 1) * (arc * ici)[:, None])
     return somme
 
 
@@ -120,7 +122,7 @@ def images(pieces, ao, noms, fond, taille):
     couvert = np.zeros((taille, taille), np.int32)                               # quelle pièce couvre ce point, en comptant de 1
     hauteur = np.zeros((taille, taille), np.float32)
     bande = np.zeros((taille, taille), bool)
-    pli = np.zeros((taille, taille), np.float32)
+    pli = np.zeros((taille, taille, 2), np.float32)
     a_plat = np.zeros((taille, taille), bool)
     valeurs = np.array([MATIERES.get(n, AUTRES) for n in noms], np.float32)
     for i, p in enumerate(pieces):
@@ -150,9 +152,13 @@ def images(pieces, ao, noms, fond, taille):
     hauteur += .9 * np.clip(distance_transform_edt(bande) / 5, 0, 1)            # ce qui est cousu dessus a son épaisseur
     # La couture se voit là où un morceau cousu rencontre son fond : un trait fin, à cheval sur le bord.
     lisiere = np.where(bande, distance_transform_edt(bande), distance_transform_edt(~bande))
-    couture = np.exp(-((lisiere - 1) / 1.3) ** 2) * (distance_transform_edt(~bande) < 6) * dedans
-    orm[..., 0] *= (1 - COUTURE * couture) * (1 - PLI * gaussian_filter(pli, 1))
-    hauteur -= 1.2 * pli
+    dehors = distance_transform_edt(~bande)
+    couture = np.exp(-((lisiere - 1) / 2.4) ** 2) * (dehors < 9) * dedans
+    le_long = np.exp(-((dehors - 8) / 3) ** 2) * ~bande * dedans                  # sur le fond, à côté du trait
+    creux, crete = gaussian_filter(pli[..., 0], 1), gaussian_filter(pli[..., 1], 1)
+    orm[..., 0] *= (1 - COUTURE * couture) * (1 - PLI * creux)
+    orm[..., 2] = np.maximum(orm[..., 2], LISERE * np.maximum(.8 * le_long, crete))
+    hauteur -= 1.2 * pli[..., 0]
     hauteur = gaussian_filter(np.where(dedans & ~a_plat, hauteur, 0), 1.6)
     dy, dx = np.gradient(hauteur)
     # Rangée comme les couleurs : retournée. La pente se prend ensuite dans l'image telle qu'elle sera lue, x vers la droite et v vers le bas.

@@ -44,9 +44,9 @@ export class CorpsCommun extends Perso {
     this.uniformes = {
       uHabitsAuSoleil: { value: soleil }, uHabitsALOmbre: { value: ombre },
       uMatieresHabits: { value: surfaces?.matieres ?? null }, uRelief: { value: surfaces?.relief ?? null },
-      // Ce que chaque carte pèse, lu à chaque image : les creux suivent les réglages de l'occlusion, la brillance ceux des matières.
       uVentDeLui: { value: this.vent }, uDirection: { value: new THREE.Vector2(DIRECTION[0], DIRECTION[1]) },
-      uCartes: { get value() { return CARTES.set(surfaces ? CorpsCommun.cartes.relief : 0, EFFETS.occlusion.oui ? CorpsCommun.cartes.creux * EFFETS.occlusion.force : 0, CorpsCommun.cartes.matiere, surfaces ? 1 : 0) } },
+      // Ce que chaque carte pèse, lu à chaque image, selon le réglage des tenues.
+      uCartes: { get value() { const { oui, force } = EFFETS.habits, un = oui ? 1 : 0; return CARTES.set((surfaces ? un * Math.min(force, 1) : 0) * CorpsCommun.cartes.relief, un * force * CorpsCommun.cartes.creux, un * CorpsCommun.cartes.matiere, surfaces ? 1 : 0) } },
     }
     this.modele.updateMatrixWorld(true)
     this.articulations = new Articulations(this)

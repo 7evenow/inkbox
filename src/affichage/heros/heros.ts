@@ -145,7 +145,7 @@ export class Heros {
       uCentre: v(new THREE.Vector3()), uTetes: v(Array.from({ length: TETES }, () => new THREE.Vector3())), uNbTetes: v(), uVersMelee: v(this.melee),
       uVersOmbreP: v(this.serree.versCarte), uOmbreP: v(this.serree.texture), uOmbreFlou: v(0.005 / (2 * AUTOUR)),
       uTemps: v(), uTrait: v(1), uEch: v(1), uMaille: v(0.001), uNuit: v(), uPenombre: v(), uSol: v(),
-      uAO: v(), uAOForce: v(), uAOLarge: v(), uPBR: v(), uPBRForce: v(), uBruit: v(), uBruitForce: v(), uBruitTaille: v(1), uGI: v(), uGIForce: v(),
+      uAO: v(), uAOForce: v(), uAOLarge: v(), uPBR: v(), uPBRForce: v(), uBruit: v(), uBruitForce: v(), uBruitTaille: v(1), uGI: v(), uGIForce: v(), uHabits: v(1),
       uOmbresLampe: v(), uFlaque: v(1), uDouces: v(), uDouceur: v(), uLeger: v(), uFenetres: v(),
       ...lampes,
     }
@@ -205,13 +205,13 @@ export class Heros {
   /** Les effets, tels que réglés dans effets.ts, et le brouillard et les particules de ce moment. */
   private regler({ air, scene }: Instant): void {
     const { U, A, G } = this
-    const { lampe, douces, occlusion, tone, etalonnage, bloom, brume, champ, grains, pbr, bruit, rebond, leger } = EFFETS
+    const { lampe, douces, occlusion, tone, etalonnage, bloom, brume, champ, grains, pbr, bruit, rebond, leger, habits } = EFFETS
     const mettre = (ou: Uniformes, valeurs: Record<string, number | boolean>) => {
       for (const [nom, valeur] of Object.entries(valeurs)) ou[nom]!.value = Number(valeur)
     }
     mettre(U, {
       uOmbresLampe: lampe.oui, uFlaque: lampe.flaque, uDouces: douces.oui, uDouceur: douces.douceur, uAO: occlusion.oui, uAOForce: occlusion.force, uAOLarge: occlusion.largeur,
-      uPBR: pbr.oui, uPBRForce: pbr.force, uBruit: bruit.oui, uBruitForce: bruit.force, uBruitTaille: bruit.taille, uGI: rebond.oui, uGIForce: rebond.force, uLeger: leger,
+      uPBR: pbr.oui, uPBRForce: pbr.force, uBruit: bruit.oui, uBruitForce: bruit.force, uBruitTaille: bruit.taille, uGI: rebond.oui, uGIForce: rebond.force, uLeger: leger, uHabits: habits.oui ? habits.force : 0,
     })
     mettre(A, {
       uTone: tone.oui, uToneForce: tone.force, uToneSeuil: tone.seuil, uToneExpo: tone.exposition, uEtalonne: etalonnage.oui, uEtChaud: etalonnage.chaud, uEtSatu: etalonnage.couleur, uEtContr: etalonnage.contraste,
