@@ -38,6 +38,8 @@ const [PAS_A_PAS, RETOUR] = [0.24, 0.6]
  * Rien à une vitesse de marche, tout entier à partir de sa course au clavier (voir `palier`). Repartir, sauter ou frapper le coupe.
  */
 const FREINAGE = 'Freinage'
+/** Après le freinage, elle reste un instant debout, puis revient à son attente en deux petits pas. L'instant, en secondes. */
+const [RETOUR_DE_FREINAGE, SOUFFLE] = ['Retour de freinage', 0.15]
 const [SANS_FREINAGE, FREINAGE_ENTIER] = [3, 8.5]
 /** Le fondu pendant le freinage, assez court pour que l'arrêt reste franc, en secondes. Sa fin, elle, se fond comme toute arrivée à l'attente. */
 const FRANC = 0.08
@@ -208,7 +210,7 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly allure = new THREE.Vector3()
 
   constructor(perso: Perso) {
-    super(perso, [...SIENNES, ...DE_COMBAT, ...(perso.moule.animations.has(FREINAGE) ? [FREINAGE] : [])])
+    super(perso, [...SIENNES, ...DE_COMBAT, ...(perso.moule.animations.has(FREINAGE) ? [FREINAGE, RETOUR_DE_FREINAGE] : [])])
     this.aSonFreinage = perso.moule.animations.has(FREINAGE)
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
@@ -648,9 +650,12 @@ export class GestesDuDeuxieme extends Gestes {
     super.courir(vue, reglages, dt)
     const { freinage } = this
     if (!freinage) return
-    const piste = this.piste(FREINAGE)
-    piste.place = Math.min(0.999, freinage.depuis / piste.duree)
-    this.animations.remplacer(FREINAGE, freinage.poids)
+    const { duree } = this.piste(FREINAGE)
+    const revient = freinage.depuis >= duree
+    const nom = revient ? RETOUR_DE_FREINAGE : FREINAGE
+    const piste = this.piste(nom)
+    piste.place = borner((freinage.depuis - (revient ? duree + SOUFFLE : 0)) / piste.duree, 0, 0.999)
+    this.animations.remplacer(nom, freinage.poids)
   }
 
   /** Son freinage, tant qu'il se joue : depuis quand, et à quel point il se voit. */
@@ -668,7 +673,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (this.elanAvant > SANS_FREINAGE) this.freinage = { depuis: 0, poids: palier(SANS_FREINAGE, FREINAGE_ENTIER, this.elanAvant) }
     else if (this.freinage) {
       this.freinage.depuis += dt
-      if (this.freinage.depuis >= this.piste(FREINAGE).duree) this.freinage = null
+      if (this.freinage.depuis >= this.piste(FREINAGE).duree + SOUFFLE + this.piste(RETOUR_DE_FREINAGE).duree) this.freinage = null
     }
     this.elanAvant = 0
   }

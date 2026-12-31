@@ -18,12 +18,12 @@ HAUT = ["dos", "torse", "cou", "tete", *(f"{os}.{c}" for os in ("epaule", "bras"
 IMAGES = 80
 
 
-def tout(blend, nom="attente", pas=4, fin=None):
+def tout(blend, nom="attente", pas=4, fin=None, debut=0):
     """Chaque os sous son parent, une image sur `pas` jusqu'à `fin` ; un os qui ne bouge pas n'est noté qu'une fois."""
     import autour_d_envol as envol
     bpy.ops.wm.open_mainfile(filepath=str(blend))
     arm = bpy.data.objects["Perso"]
-    poses = [envol.montrer(arm, k) for k in range(0, (bpy.context.scene.frame_end if fin is None else fin) + 1, pas)]
+    poses = [envol.montrer(arm, k) for k in range(debut, (bpy.context.scene.frame_end if fin is None else fin) + 1, pas)]
     ses_os = {}
     for b in arm.data.bones:
         if b.name.startswith(("Main ", "Pied ", "Coude ", "Genou ")):  # les poignées
