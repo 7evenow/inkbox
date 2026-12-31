@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appliquer, EFFETS } from '../src/affichage/heros/effets'
 import { garder, garderLePerso, reprendre, reprendreLePerso } from '../src/interface/memoire'
 import { Troupe } from '../src/persos/troupe'
 import { enTexte, estChange, FICHES, lister, reglagesDeDepart, type Tiroir } from '../src/reglages'
@@ -124,6 +125,18 @@ describe('la mémoire des réglages', () => {
     const apres = tiroirs()
     reprendre(apres)
     expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12, 'premier.combat.portee': 5, 'adversaires.attaque': 2, 'premier.effets.mots': 0.5 })
+  })
+
+  it('posent dans le rendu ce qui est réglé à la main, et sans rien changer on a les valeurs de Théo', () => {
+    const avant = structuredClone(EFFETS)
+    const { ambiance } = reglagesDeDepart()
+    appliquer(ambiance)
+    expect(EFFETS).toEqual(avant)
+    appliquer({ ...ambiance, douces: 1, champLoin: 60, champFlou: 80 })
+    expect(EFFETS.douces.oui).toBe(false)
+    expect(EFFETS.champ).toMatchObject({ loin: 60, flou: 0.8 })
+    appliquer(ambiance)
+    expect(EFFETS).toEqual(avant)
   })
 
   it('oublie ce qui a été gardé du temps de l’ancien rendu : tout le monde a celui de maintenant', () => {

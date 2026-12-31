@@ -183,12 +183,13 @@ export class Panneau {
     const id = `reglage-${idDe(cle)}`
     const boutons = noms.map((nom) => creer('button', { type: 'button', role: 'radio' }, nom))
     const titre = creer('span', { id, class: 'nom' }, fiche.nom)
+    // L'interrupteur d'un effet ouvre sa section : pas de phrase sous lui.
     const racine = creer(
       'div',
-      { class: 'ligne' },
+      { class: fiche.aide ? 'ligne' : 'ligne tete' },
       titre,
       creer('div', { class: 'choix', role: 'radiogroup', 'aria-labelledby': id, 'aria-describedby': `${id}-aide` }, ...boutons),
-      creer('p', { id: `${id}-aide` }, fiche.aide),
+      ...(fiche.aide ? [creer('p', { id: `${id}-aide` }, fiche.aide)] : []),
     )
     const montrer = () => {
       boutons.forEach((bouton, rang) => bouton.setAttribute('aria-checked', String(rang === reglage.valeur)))
@@ -239,7 +240,7 @@ export class Panneau {
   private async copier(): Promise<void> {
     const lignes = this.lignes
       .filter(({ reglage }) => estChange(reglage))
-      .map(({ reglage: { titre, fiche, valeur } }) => `${titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
+      .map(({ reglage: { titre, fiche, valeur } }) => `${fiche.effet ?? titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
     const texte = ['Mes réglages Inkbox', ...lignes].join('\n')
     this.boutonCopier.blur()
     try {

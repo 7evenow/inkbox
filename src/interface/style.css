@@ -724,6 +724,17 @@ kbd {
   border-top: 1px solid var(--lilas);
 }
 
+/* L'interrupteur d'un effet du rendu : il ouvre sa section de curseurs. */
+.ligne.tete {
+  margin-top: 10px;
+  border-top: var(--trait) solid var(--encre);
+}
+
+.ligne.tete .nom {
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
 .ligne label,
 .ligne .nom {
   font-weight: 600;

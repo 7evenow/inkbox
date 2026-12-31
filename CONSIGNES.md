@@ -15,6 +15,8 @@ Dernière mise à jour : 26 décembre 2026, 6 h 55.
 - **Jamais de points dans les ombres**, même au loin : loin, une ombre plus simple mais lisse et de la bonne couleur.
 - **Le brouillard et les particules sont « situationnels »** : le même dessin, dosé selon le lieu, l'heure, la météo, la scène et le pouvoir.
 - **L'heure** se choisit par matin, midi, fin de journée ou soir, sans curseur ; la **météo** se coupe.
+- **Le flou ne commence qu'au loin** (Théo, 31 décembre : « le flou, là, il est beaucoup trop proche »). Tout ce avec quoi on joue reste net.
+- **Un curseur pour chaque effet**, dans le jeu, pour qu'il les règle lui-même (31 décembre).
 - Plus tard : des réglages maximum, moyen et faible pour le joueur.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)

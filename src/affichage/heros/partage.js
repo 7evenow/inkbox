@@ -929,6 +929,10 @@ uniform float uDore, uSombre, uCielSombre;   // l'heure : lumière du soir, nuit
 uniform float uTone, uEtalonne, uDebord;
 uniform sampler2D uDebord1, uDebord2;
 uniform float uBrume, uNet, uFoyer, uTemps, uLeger;
+#ifdef JEU
+  // En jeu, le flou commence à tant de mètres derrière le perso. Sous zéro : celui de la page, pour les scènes.
+  uniform float uNetDe;
+#endif
 // Les curseurs des effets.
 uniform float uToneForce, uToneSeuil, uToneExpo, uEtChaud, uEtSatu, uEtContr, uDebordForce;
 uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetZone;
@@ -951,6 +955,9 @@ float flouEn(vec2 uv) {
   if (fam >= 1 && fam <= 4) return 0.;   // lui et ses adversaires sont toujours nets
 #endif
   float d = textureLod(uProf, uv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
+#ifdef JEU
+  if (uNetDe >= 0.) return clamp((dist - uFoyer - uNetDe) / (uNetDe * 1.5 + 10.), 0., 1.);
+#endif
   return clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - uNetZone, 0., 1.);
 }
 /**
@@ -1125,6 +1132,7 @@ out vec4 sortie;
 uniform sampler2D uImage, uProf;
 #ifdef JEU
   uniform sampler2D uT0;
+  uniform float uNetDe;
 #endif
 uniform vec2 uPlans, uPas;
 uniform float uFoyer, uNetZone;
@@ -1132,6 +1140,7 @@ void main() {
   float d = textureLod(uProf, vUv, 0.).r, dist = uPlans.x * uPlans.y / (uPlans.y - d * (uPlans.y - uPlans.x));
   float w = clamp(abs(dist - uFoyer) / (uFoyer * 1.7) - uNetZone, 0., 1.) + .002;
 #ifdef JEU
+  if (uNetDe >= 0.) w = clamp((dist - uFoyer - uNetDe) / (uNetDe * 1.5 + 10.), 0., 1.) + .002;
   int fam = int(textureLod(uT0, vUv, 0.).a + .5);
   if (fam >= 1 && fam <= 4) w = .002;
 #endif

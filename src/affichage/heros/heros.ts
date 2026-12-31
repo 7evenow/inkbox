@@ -53,9 +53,8 @@ export interface Instant {
   trait: number
   /** Le brouillard et les particules d'ici. */
   air: Air
-  /** La force des néons, et celle de la brume : les réglages. */
-  neons: number
-  brume: number
+  /** Une scène se joue : le flou y garde le réglage de la page. */
+  scene: boolean
   pluie: number
   /** De combien le sol mouillé renvoie la rue. 0 : il est sec. */
   reflets: number
@@ -158,11 +157,11 @@ export class Heros {
       uCones: U.uCones!, uConesTeinte: U.uConesTeinte!, uConesVers: U.uConesVers!, uNbCones: U.uNbCones!,
       uMode: v(1), uRayonne: v(1), uDore: v(), uSombre: v(), uCielSombre: v(), uFoyer: v(4),
       uTone: v(), uToneForce: v(), uToneSeuil: v(), uToneExpo: v(), uEtalonne: v(), uEtChaud: v(), uEtSatu: v(), uEtContr: v(), uDebord: v(), uDebordForce: v(),
-      uBrume: v(), uBrumeDens: v(), uBrumeHaut: v(), uBrumeDe: v(), uBrumeLampe: v(), uNet: v(), uNetZone: v(),
+      uBrume: v(), uBrumeDens: v(), uBrumeHaut: v(), uBrumeDe: v(), uBrumeLampe: v(), uNet: v(), uNetZone: v(), uNetDe: v(),
     }
     this.apres = passe(APRES, this.A, communs)
     this.flou = passe(FLOU, { uImage: v(null), uPas: v(new THREE.Vector2()), uTri: v() })
-    this.netPre = passe(NET_PRE, { uImage: this.A.uImage!, uT0: U.uT0!, uProf: U.uProf!, uPlans: U.uPlans!, uPas: v(new THREE.Vector2()), uFoyer: this.A.uFoyer!, uNetZone: this.A.uNetZone! }, communs)
+    this.netPre = passe(NET_PRE, { uImage: this.A.uImage!, uT0: U.uT0!, uProf: U.uProf!, uPlans: U.uPlans!, uPas: v(new THREE.Vector2()), uFoyer: this.A.uFoyer!, uNetZone: this.A.uNetZone!, uNetDe: this.A.uNetDe! }, communs)
     this.netFlou = passe(NET_FLOU, { uImage: v(null), uPas: v(new THREE.Vector2()) })
     this.onde = passe(ONDES, { uImage: v(this.finie.texture), uRes: U.uRes!, uOndes: v([new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]), uNbOndes: v() })
 
@@ -191,7 +190,7 @@ export class Heros {
   }
 
   /** Les effets, tels que réglés dans effets.ts, et le brouillard et les particules de ce moment. */
-  private regler({ air, neons, brume: epaisse }: Instant): void {
+  private regler({ air, scene }: Instant): void {
     const { U, A, G } = this
     const { lampe, douces, occlusion, tone, etalonnage, bloom, brume, champ, grains, pbr, bruit, rebond, leger } = EFFETS
     const mettre = (ou: Uniformes, valeurs: Record<string, number | boolean>) => {
@@ -203,8 +202,8 @@ export class Heros {
     })
     mettre(A, {
       uTone: tone.oui, uToneForce: tone.force, uToneSeuil: tone.seuil, uToneExpo: tone.exposition, uEtalonne: etalonnage.oui, uEtChaud: etalonnage.chaud, uEtSatu: etalonnage.couleur, uEtContr: etalonnage.contraste,
-      uDebord: bloom.oui, uDebordForce: bloom.force * neons, uBrume: brume.oui && air.brume * epaisse > 0.01, uBrumeDens: brume.densite * air.brume * epaisse, uBrumeHaut: brume.hauteur, uBrumeDe: brume.depuis, uBrumeLampe: brume.lampe * Math.min(1, air.brume * epaisse),
-      uNet: champ.oui, uNetZone: champ.zone,
+      uDebord: bloom.oui, uDebordForce: bloom.force, uBrume: brume.oui && air.brume * brume.densite > 0.01, uBrumeDens: brume.densite * air.brume, uBrumeHaut: brume.hauteur, uBrumeDe: brume.depuis, uBrumeLampe: brume.lampe * Math.min(1, air.brume * brume.densite),
+      uNet: champ.oui, uNetZone: champ.zone, uNetDe: scene ? -1 : champ.loin,
     })
     mettre(G, { uTaille: grains.taille, uPetales: grains.petales * air.petales })
     this.grains.geometry.setDrawRange(0, grains.oui ? Math.min(GRAINS_MAX, Math.round(grains.nombre * air.grains)) : 0)

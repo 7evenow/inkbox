@@ -4,7 +4,7 @@ import { averse, type Reglages } from '../reglages'
 import type { Peinture, Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
 import { Eclats } from './eclats'
-import { brise, EFFETS, HEURES } from './heros/effets'
+import { brise, EFFETS, appliquer, HEURES } from './heros/effets'
 import { Heros, TETES } from './heros/heros'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, SANS_COULEUR } from './loge'
 import { materiau, type Uniformes } from './materiau'
@@ -212,6 +212,7 @@ export class Rendu {
     const { dessin } = reglages
     const duree = Math.max(0, temps - this.tempsVu)
     this.tempsVu = temps
+    appliquer(reglages.ambiance)
     ambiance.avancer(place, reglages, duree)
     const nuit = this.nuit ? ambiance.nuit : 0
     this.eclats.placer(OEIL.setFromMatrixPosition(oeil.matrixWorld))
@@ -251,8 +252,7 @@ export class Rendu {
       dore: (choisie?.dore ?? 0) * (1 - nuit),
       trait: dessin.contour,
       air: ambiance.air,
-      neons: reglages.ambiance.eclat,
-      brume: reglages.ambiance.brouillard,
+      scene,
       reflets: reglages.ambiance.meteo ? 0 : reglages.ambiance.reflets,
       penombre: Math.max(eclair.ombre ?? 0, this.eclats.penombre),
       orage: this.orage,

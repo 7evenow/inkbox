@@ -92,7 +92,8 @@ Illumination globale : Force 100 %
 ```
 
 - Ces valeurs sont celles de la page des looks. Elles sont dans le jeu, avec un interrupteur par effet, dans `src/affichage/heros/effets.ts`. Le brouillard et les particules y sont ceux de la page, mais leur quantité dépend du lieu (`LIEUX` : salle, rue, toit, sous-sol) et de la pluie (`SOUS_LA_PLUIE`). Un pouvoir ou une scène peut les changer.
-- Plus tard, le joueur pourra couper ou régler chaque effet, avec des presets maximum, moyen et faible (voir `IDEES-RENDU.md`).
+- Dans le jeu, onglet « Ambiance », chaque effet a son interrupteur et ses curseurs (`CURSEURS` dans `effets.ts`) : ce sont les outils de réglage de Théo. Un effet de plus y ajoute sa ligne. Plus tard, des presets maximum, moyen et faible pour le joueur (voir `IDEES-RENDU.md`).
+- En jeu, le flou ne commence que loin derrière le perso (`champ.loin`, en mètres) : tout ce avec quoi on joue reste net. Les scènes gardent le réglage de la page.
 - À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
 - Le nombre de **particules** et la densité du **brouillard** ne valent que pour cette scène : « c'est situationnel ».
 - Le **vent** : allumé dans le jeu, fort sur les couettes, léger sur les côtés et la nuque, presque rien sur la frange.

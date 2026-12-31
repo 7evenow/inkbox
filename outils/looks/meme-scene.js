@@ -2,7 +2,7 @@
 // L'écart entre les deux images dit si le jeu rend bien ce que la page montre. Voir LISEZMOI.md.
 // Le corps est celui du jeu : il n'est pas monté comme celui de la page (voir LISEZMOI.md). Tout le reste doit être pareil.
 import * as THREE from 'three'
-import { EFFETS, HEURES, LIEUX } from '../../src/affichage/heros/effets'
+import { EFFETS, HEURES, LIEUX, CURSEURS } from '../../src/affichage/heros/effets'
 import { materiau } from '../../src/affichage/materiau'
 import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
 import ENCRE from '../../src/affichage/nuanceurs/encre.glsl?raw'
@@ -98,14 +98,16 @@ export async function ouvrir(toile, { l, h, fov }, nuit) {
       const heure = nuit ? 4 : 1
       Object.assign(HEURES[heure], { soleil: (Math.atan2(x, z) * 180) / Math.PI, hauteur: (Math.asin(y) * 180) / Math.PI })
       Object.assign(reglages.ambiance, { heure, meteo: 1 })
-      for (const [cle, effet] of Object.entries(EFFETS)) if (typeof effet === 'object') effet.oui = !coupes.includes(cle)
+      // Le jeu pose dans EFFETS ce que disent les réglages : c'est là qu'on coupe un effet (0, allumé).
+      for (const [effet] of CURSEURS) reglages.ambiance[effet] = coupes.includes(effet) ? 1 : 0
       Object.assign(LIEUX.rue, { brume: 1, grains: 1, petales: 1 })
       oeil.position.fromArray(cam)
       oeil.quaternion.fromArray(quat)
       oeil.updateMatrixWorld(true)
       oeil.updateProjectionMatrix()
       // Assez pour que la nuit tombe et que les lampes s'allument.
-      for (const avant of [15, 10, 5, 0]) rendu.dessiner(oeil, { place: corps.place.position, eclair: sansEclair() }, reglages, fin - avant)
+      // `scene` : le flou de la page, et pas celui du jeu, qui ne commence qu'au loin.
+      for (const avant of [15, 10, 5, 0]) rendu.dessiner(oeil, { place: corps.place.position, eclair: sansEclair(), scene: true }, reglages, fin - avant)
       return toile.toDataURL('image/png')
     },
   }
