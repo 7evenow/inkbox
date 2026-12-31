@@ -29,6 +29,7 @@ Travailler dans une copie à part du dépôt, sur le commit à filmer (avec `JEU
 | Script | Ce qu'il fait |
 | --- | --- |
 | `sonde.mjs` | dit si Chrome dessine avec la carte graphique, en WebGL et en WebGPU |
+| `filmer-camera.mjs [sortie.mp4] [noms] [dynamisme]` | la caméra du jeu en mouvement sur des parcours (`scenes-camera.mjs`), au format large, avec ce qu'elle a fait en chiffres |
 | `filmer-balade.mjs [secondes] [sortie.mp4]` | la première cinématique, du pont au toit |
 | `filmer-duel.mjs [secondes] [sortie.mp4]` | la scène du toit du parking, avec ses vérifications |
 | `filmer-fuite.mjs [sortie.mp4] [secondes]` | la fin du final puis la fuite du boss |

@@ -155,6 +155,7 @@ export const FICHES = {
       suiviHauteur: fiche('Suivi en hauteur', 9, [2, 40, 0.5], '', 'Pendant les sauts et les chutes.'),
       souris: fiche('Vitesse de la souris', 1, [0.2, 3, 0.05], '×', 'Sensibilité du regard.'),
       retour: fiche('Retour derrière lui', 1.5, [0, 6, 0.1], '', '0 : la caméra ne tourne jamais seule.'),
+      dynamisme: fiche('Dynamisme', 100, [0, 200, 10], '%', 'Avec la vitesse : elle recule, le laisse filer, se décale dans les virages et élargit le champ. À 0 : rien de tout ça.'),
       souplesse: fiche('Souplesse', 100, [0, 200, 10], '%', 'Pour ses reculs, son champ et ses tours d’elle-même. Le regard reste direct.'),
     },
   },

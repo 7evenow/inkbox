@@ -190,6 +190,8 @@ pourChaquePerso((Robot) => {
 
     it('garde sa distance en ligne droite, même quand les images arrivent irrégulièrement', () => {
       const robot = new Robot(terrainVague())
+      // Sans le recul que la vitesse lui ajoute : il a son test plus bas.
+      robot.reglages.camera.dynamisme = 0
       const film = new Tournage(robot)
       robot.jeu.diriger(0, 1)
       for (let i = 0; i < 60 * 5; i++) film.image()
@@ -235,7 +237,15 @@ describe('la souplesse de la caméra', () => {
     const jouer = (parSeconde: number, duree: number) => {
       for (let i = 0; i < Math.round(duree * parSeconde); i++) camera.avancer(vue, reglages, consignes, 1 / parSeconde)
     }
-    return { camera, vue, reglages, jouer }
+    /** Comme `jouer`, mais il avance vraiment à sa vitesse. */
+    const filer = (parSeconde: number, duree: number) => {
+      for (let i = 0; i < Math.round(duree * parSeconde); i++) {
+        vue.x += vue.vx / parSeconde
+        vue.z += vue.vz / parSeconde
+        camera.avancer(vue, reglages, consignes, 1 / parSeconde)
+      }
+    }
+    return { camera, vue, reglages, jouer, filer }
   }
 
   const courir = (vue: Vue, vx: number, vz: number) => Object.assign(vue, { vx, vz, vitesse: Math.hypot(vx, vz) })
@@ -289,6 +299,46 @@ describe('la souplesse de la caméra', () => {
     expect(large - camera.oeil.fov).toBeLessThan(0.2)
     jouer(60, 2)
     expect(camera.oeil.fov).toBeCloseTo(62, 0)
+  })
+
+  it('à pleine vitesse, recule et ouvre le champ, et le laisse filer au départ', () => {
+    const mesurer = (dynamisme: number, parSeconde: number) => {
+      const { camera, vue, reglages, filer } = seule()
+      reglages.camera.dynamisme = dynamisme
+      const ecart = () => vue.z - camera.oeil.position.z
+      courir(vue, 0, 12.2)
+      filer(parSeconde, 1 / 2)
+      const depart = ecart()
+      filer(parSeconde, 4)
+      return { depart, croisiere: ecart(), champ: camera.oeil.fov }
+    }
+    const [sans, avec] = [mesurer(0, 60), mesurer(100, 60)]
+    expect(avec.croisiere - sans.croisiere).toBeGreaterThan(0.5)
+    expect(avec.champ - sans.champ).toBeGreaterThan(4)
+    // Au départ, l'avance s'ajoute au recul de la vitesse.
+    expect(avec.depart - sans.depart).toBeGreaterThan(avec.croisiere - sans.croisiere)
+    for (const parSeconde of [30, 144]) {
+      const autre = mesurer(100, parSeconde)
+      expect(autre.depart).toBeCloseTo(avec.depart, 0)
+      expect(autre.croisiere).toBeCloseTo(avec.croisiere, 2)
+    }
+  })
+
+  it('dans un virage rapide, le laisse se décaler du côté où il va', () => {
+    const place = (dynamisme: number, vx: number) => {
+      const { camera, vue, reglages, filer } = seule()
+      reglages.camera.dynamisme = dynamisme
+      reglages.camera.retour = 0
+      courir(vue, vx, 6)
+      filer(60, 2)
+      // Sa place dans la largeur de l'image : 0,5 au milieu.
+      return camera.situer(vue.x, 1.4, vue.z)!.x
+    }
+    expect(place(100, 0)).toBeCloseTo(0.5, 3)
+    expect(place(0, -10)).toBeCloseTo(0.5, 3)
+    // Vers sa droite (x négatif quand on regarde vers +z), puis vers sa gauche.
+    expect(place(100, -10)).toBeGreaterThan(0.58)
+    expect(place(100, 10)).toBeLessThan(0.42)
   })
 
   it('plus haut le réglage, plus elle prend son temps, et le regard reste direct', () => {
