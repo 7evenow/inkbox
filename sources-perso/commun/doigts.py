@@ -1,11 +1,12 @@
 """Les mains du corps commun dans Blender : des plis propres, des os qu'on ne peut pas disloquer, et une poignée au bout de chaque doigt (IK).
 
-    blender COPIE.blend --background --python doigts.py                       les plis, les limites et les poignées, puis enregistre
+    blender COPIE.blend --background --python doigts.py                       les plis, les limites et les poignées, puis enregistre (copie `-avant-doigts`)
     blender COPIE.blend --background --python doigts.py -- --seule MAIN.blend la main gauche seule, à essayer, dans un autre fichier
 
 Sur chaque poignée `doigt_...`, la propriété `IK` : 1, on déplace la poignée et le doigt se plie ; 0, on tourne les phalanges une à une.
 Le jeu ne voit que les rotations des os des doigts : les os de commande (`cmd_`, `rel_`, `doigt_`) ne déforment rien.
 """
+import shutil
 import sys
 from math import degrees, radians
 from pathlib import Path
@@ -248,5 +249,9 @@ if __name__ == "__main__":
     if "--seule" in args:
         main_seule(arm, Path(args[args.index("--seule") + 1]).resolve())
     elif bpy.data.filepath:
+        fichier = Path(bpy.data.filepath)                      # le fichier d'avant reste à côté
+        copie = fichier.with_name(fichier.stem + "-avant-doigts.blend")
+        if not copie.exists():
+            shutil.copy2(fichier, copie)
         bpy.context.preferences.filepaths.save_version = 0
         bpy.ops.wm.save_mainfile(compress=True)
