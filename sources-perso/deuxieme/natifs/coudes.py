@@ -1,7 +1,7 @@
 """Essai : des articulations qui ne déforment plus le membre d'au-dessus, et des coudes de pull qui ne s'écrasent plus, sur une copie, avec l'ancien pli à côté pour comparer.
 
 Le pli mêlait le haut du bras et l'avant-bras sur une bande étroite, et le ballant du bord (« cloche ») retenait le bas de la manche avec le haut du bras.
-Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Sur le corps, dessous (`Peau`), coudes, poignets, genoux et chevilles passent d'un os à l'autre sur quelques centimètres seulement (`PLIS`). Seuls les poids de `Veste2` et de `Peau` changent : ni le modèle, ni les os, ni les gestes.
+Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Sur le corps, dessous (`Peau`), coudes et poignets passent d'un os à l'autre sur quelques centimètres seulement (`PLIS`). Seuls les poids de `Veste2` et de `Peau` changent : ni le modèle, ni les os, ni les gestes.
 
 Usage : blender FICHIER.blend --background --python coudes.py -- COPIE.blend [IMAGES]
 Le fichier d'origine n'est jamais enregistré. Avec IMAGES : des vues de près des deux coudes pliés (avant, après), de face, de dos et de profil.
@@ -64,8 +64,9 @@ def corriger(arm, o, demi=.5, bout=.12, haut="manche", bas="manchebout"):
             elif W[v,k]>0: g.remove([v])
     return len(change)
 
+# Les bras seulement : sur les jambes, Théo préfère les poids d'origine (31 décembre).
 # Sur la peau : (os du haut, os d'aide, os du bas, demi-largeur du pli en mètres). Au-delà, rien ne bouge quand l'articulation plie.
-PLIS = (("bras", "coude", "avantbras", .05), ("avantbras", None, "main", .045), ("cuisse", "genou", "mollet", .07), ("mollet", None, "pied", .04))
+PLIS = (("bras", "coude", "avantbras", .05), ("avantbras", None, "main", .045))
 
 
 def articulations(arm, o):
@@ -265,20 +266,22 @@ def photographier(arm, dossier):
 
 def principal():
     args = sys.argv[sys.argv.index("--") + 1:]
-    origine, copie = Path(bpy.data.filepath).resolve(), Path(args[0]).resolve()
+    positions = [a for a in args if not a.startswith("--")]
+    origine, copie = Path(bpy.data.filepath).resolve(), Path(positions[0]).resolve()
     if origine == copie:
         raise SystemExit("La copie doit avoir un autre nom que le fichier d'origine.")
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     a_cote(arm)
     print("COUDES manche", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
     print("ARTICULATIONS peau", articulations(arm, bpy.data.objects["Peau"]), "sommets repesés")
-    forme_du_coude(arm, bpy.data.objects["Peau"])
+    if "--forme" in args:  # essai, pas encore jugé
+        forme_du_coude(arm, bpy.data.objects["Peau"])
     etiquette("APRÈS", 0)
     etiquette("AVANT", ECART)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(copie), compress=True, copy=True)
-    if len(args) > 1:
-        photographier(arm, Path(args[1]))
+    if len(positions) > 1:
+        photographier(arm, Path(positions[1]))
 
 
 if __name__ == "__main__":
