@@ -37,6 +37,10 @@ const [A_L_AISE, COINCEE] = [2.6, 1.1]
 const RETENUE = 18
 /** Au plus près, quand un mur est juste derrière lui. */
 const DISTANCE_MIN = 0.7
+/** Un rayon de côté arrêté d'aussi près, en mètres, ne fait que raser un rebord collé à lui : un vrai mur arrêterait aussi celui du milieu. */
+const RASE = 0.35
+/** En pleine chute, elle mesure aussi la place là où il sera dans ce temps-là, en secondes : un rebord qu'il dépasse ne surgit pas devant elle. */
+const ANTICIPE = 0.12
 
 /** Elle s'approche vite d'un mur qui arrive, et recule doucement. Mais elle attend un peu avant de reculer : devant une suite d'obstacles, elle ferait des allers-retours. Et elle prend son élan à cette vivacité. */
 const [APPROCHE, ELOIGNE, PATIENTE, PREND_SON_ELAN] = [26, 7, 0.22, 12]
@@ -359,7 +363,8 @@ export class Camera {
     const autour = lacet + detour
     const dx = -Math.sin(autour) * cp
     const dz = -Math.cos(autour) * cp
-    const permis = Math.min(this.permis.suivre(this.mesurerLeRecul(autour, tangage), recul, dt), this.avantLeSol)
+    const libre = this.libreEnTombant(autour, tangage, vue)
+    const permis = Math.min(this.permis.suivre(libre, recul, dt), this.avantLeSol)
     const distance = Math.max(DISTANCE_MIN, Math.min(recul * (1 - SE_COLLE * pres), permis))
 
     const claque = borner(gagne * CLAQUE_PAR_M_S, 0, CLAQUE_MAX) * dose * consignes.vitesseSentie
@@ -466,6 +471,27 @@ export class Camera {
     return detour * palier(0, GAGNE, gagne)
   }
 
+  /** La place derrière lui, et s'il tombe vite, celle qu'il y aura un instant plus loin sur sa lancée. */
+  private libreEnTombant(lacet: number, tangage: number, { x, y, z, vx, vy, vz, auSol }: Vue): number {
+    let temps = auSol ? 0 : ANTICIPE * palier(9, 16, -vy)
+    let ensuite = Infinity
+    if (temps > 0) {
+      // Il ne tombera pas plus bas que ce qu'il a sous les pieds.
+      const sol = this.terrain.rayon(x, y + 0.1, z, 0, -1, 0, 0.1 - vy * temps, gene)
+      if (sol) temps = Math.max(0, sol.distance - 0.1) / -vy
+      const [ax, ay, az] = [vx * temps, vy * temps, vz * temps]
+      this.cible.x += ax
+      this.cible.y += ay
+      this.cible.z += az
+      ensuite = this.mesurerLeRecul(lacet, tangage)
+      this.cible.x -= ax
+      this.cible.y -= ay
+      this.cible.z -= az
+    }
+    // Mesurée là où il est en dernier : le sol à ne pas traverser est celui de maintenant.
+    return Math.min(this.mesurerLeRecul(lacet, tangage), ensuite)
+  }
+
   /** Jusqu'où reculer sans entrer dans un mur. */
   private mesurerLeRecul(lacet: number, tangage: number): number {
     const cx = Math.cos(lacet)
@@ -478,7 +504,7 @@ export class Camera {
       const oy = this.cible.y + haut
       const oz = this.cible.z + cz * cote
       const impact = this.terrain.rayon(ox, oy, oz, dx, dy, dz, this.loin + MARGE_MUR, gene)
-      if (!impact) continue
+      if (!impact || (impact.distance < RASE && (cote !== 0 || haut !== 0))) continue
       libre = Math.min(libre, impact.distance - MARGE_MUR)
       if (impact.ny > 0.5) this.avantLeSol = Math.min(this.avantLeSol, impact.distance - MARGE_SOL)
     }
