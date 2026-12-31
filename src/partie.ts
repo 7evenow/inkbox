@@ -556,9 +556,12 @@ export class Partie {
 
   private get sujet(): Sujet {
     const { presence } = this.enJeu
-    if (this.enCours?.tourne) return { place: this.enCours.milieu, scene: true, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
-    return { place: presence.parties.corps.place.position, eclair: this.calme ? JAMAIS : presence.eclair }
+    if (this.enCours?.tourne) return { place: this.enCours.milieu, scene: true, sol: this.solSous, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
+    return { place: presence.parties.corps.place.position, sol: this.solSous, eclair: this.calme ? JAMAIS : presence.eclair }
   }
+
+  /** Le sol sous les pieds, pour ceux que la pluie fait se refléter. */
+  private readonly solSous = (x: number, z: number, sous: number) => this.jeu.terrain.sol(x, z, 0, sous)
 
   dessiner(): void {
     // Ici, pour que l'image d'après efface aussitôt celle qui montre tout.

@@ -150,7 +150,12 @@ vec3 ciel(vec3 v, out float eclat) {
   if (uNuit > 0.) {
     vec2 q = vec2(atan(v.x, v.z), v.y) * 130.;
     teinte += step(.988, hacher(floor(q))) * smoothstep(.3, .08, length(fract(q) - .5)) * smoothstep(.1, .35, v.y) * uNuit * .55;
+#ifdef JEU
+    // Dans la ville la lune a sa place : du côté d'où viennent ses ombres, et assez basse pour se voir entre les toits.
+    vec3 la = normalize(vec3(uSoleil.x, length(uSoleil.xz) * clamp(uSoleil.y / length(uSoleil.xz), .26, .4), uSoleil.z));
+#else
     vec3 la = normalize(uAvant * vec3(1., 0., 1.) - uDroite * .38 + vec3(0., .34, 0.));
+#endif
     float l = length(v - la);
     teinte += vec3(.4, .5, .9) * smoothstep(.2, .03, l) * .3 * uNuit;
     float lune = smoothstep(.045, .042, l) * uNuit;
@@ -951,7 +956,8 @@ uniform float uBrumeDens, uBrumeHaut, uBrumeDe, uBrumeLampe, uNetZone;
 uniform sampler2D uNet1, uNet2;
 uniform vec2 uPlans;
 #ifdef JEU
-  uniform float uSol;                  // la nappe est posée sur le sol où il se tient
+  uniform float uSol;                  // la hauteur du sol où il se tient
+  uniform float uBrumeBas, uBrumeSommet, uBrumePlafond;   // la nappe : entre quelles hauteurs, et ce qu'elle cache au plus
   uniform vec4 uCones[CONES];          // les lampes dont la lumière se voit dans l'air : où, et leur échelle (1 : le réverbère de la page)
   uniform vec3 uConesTeinte[CONES], uConesVers[CONES];
   uniform int uNbCones;
@@ -1000,14 +1006,44 @@ vec3 brumer(vec3 c) {
   float loin = length(v);
   v /= loin;
   int n = uLeger > .5 ? 12 : 24;
-  float nuit = uNuitApres, bout = min(loin, 48.), debut = min(uBrumeDe, bout), pas = (bout - debut) / float(n), epais = 0.;
+  float nuit = uNuitApres, epais = 0.;
+  vec3 teinte = mix(vec3(.76, .84, .99), vec3(.2, .21, .44), nuit);
+#ifdef JEU
+  // Une nappe entre deux hauteurs, comptées depuis la rue (sous terre, depuis le sol où il se tient) : elle ne voile que ce
+  // qui la traverse. Au ras du sol si elle commence à zéro, sinon ses deux bords sont doux.
+  float rue = uSol < -1. ? uSol : 0.;
+  float bas = rue + uBrumeBas, haut = rue + max(uBrumeSommet, uBrumeBas + .5), mou = clamp((haut - bas) * .3, .25, 3.);
+  float posee = step(uBrumeBas, .25);
+  // La part du regard qui est dans la nappe. Le ciel est compté comme un mur à 250 m.
+  float de = uBrumeDe, a = min(loin, d < .99999 ? 500. : 250.);
+  float t0 = (mix(bas - mou, -1e4, posee) - uOeil.y) / (abs(v.y) < 1e-4 ? 1e-4 : v.y), t1 = (haut + mou - uOeil.y) / (abs(v.y) < 1e-4 ? 1e-4 : v.y);
+  de = max(de, min(t0, t1));
+  a = min(a, max(t0, t1));
+  if (a > de) {
+    float pas = (a - de) / float(n);
+    for (int i = 0; i < n; i++) {
+      float t = de + (float(i) + .5) * pas;
+      vec3 q = uOeil + v * t;
+      float nappe = mix(smoothstep(bas - mou, bas + mou, q.y), 1., posee) * (1. - smoothstep(haut - mou, haut + mou, q.y));
+      // De près, des bouffées qui dérivent ; au loin, leur moyenne.
+      float pres = smoothstep(60., 25., t);
+      float gros = pres > 0. ? .35 + 1.3 * smoothstep(.38, .68, bouffee(q * vec3(.55, 1.3, .55) + vec3(uTemps * .22, 0., uTemps * .1))) : 1.;
+      epais += nappe * mix(1., gros, pres) * pas;
+    }
+    // Elle arrive en douceur à la distance choisie.
+    epais *= smoothstep(uBrumeDe - .5, uBrumeDe + 4., min(loin, a));
+  }
+  c = mix(c, teinte, uBrumePlafond * (1. - exp(-epais * uBrumeDens * mix(.016, .02, nuit))));
+#else
+  float bout = min(loin, 48.), debut = min(uBrumeDe, bout), pas = (bout - debut) / float(n);
   for (int i = 0; i < n; i++) {
     vec3 q = uOeil + v * (debut + (float(i) + .5) * pas);
     float nappe = exp(-max(q.y - uSol, 0.) / (.95 * uBrumeHaut));
     if (nappe > .02) epais += nappe * smoothstep(.38, .68, bouffee(q * vec3(.55, 1.3, .55) + vec3(uTemps * .22, 0., uTemps * .1))) * pas;
   }
   float voile = 1. - exp(-(epais * mix(.11, .22, nuit) + max(loin - debut, 0.) * mix(.006, .009, nuit) * step(d, .99999)) * uBrumeDens);
-  c = mix(c, mix(vec3(.76, .84, .99), vec3(.2, .21, .44), nuit), voile * .85);
+  c = mix(c, teinte, voile * .85);
+#endif
 #ifdef JEU
   for (int k = 0; k < uNbCones; k++) {
     float e = uCones[k].w, bout_ = loin / e;

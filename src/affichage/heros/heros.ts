@@ -5,6 +5,8 @@ import { pleinEcran, type Uniformes } from '../materiau'
 import type { Nuit } from '../nuit'
 import { CarteOmbre } from '../ombres'
 import { type Air, EFFETS } from './effets'
+import { Miroir, PIEDS, type Reflechi, type SolSous } from './miroir'
+import ETIRER from './nuanceurs/etirer.frag.glsl?raw'
 import FLAQUES from './nuanceurs/flaques.glsl?raw'
 import FORMES from './nuanceurs/formes.frag.glsl?raw'
 import ONDES from './nuanceurs/ondes.frag.glsl?raw'
@@ -58,6 +60,9 @@ export interface Instant {
   pluie: number
   /** De combien le sol mouillé renvoie la rue. 0 : il est sec. */
   reflets: number
+  /** Ceux qui s'y reflètent, et le sol sous leurs pieds. */
+  reflechis: Iterable<Reflechi>
+  sol?: SolSous
   penombre: number
   /** Le ciel d'un boss : sa force, et l'éclair du moment. */
   orage: number
@@ -101,6 +106,8 @@ export class Heros {
   /** La dernière image, quand l'air tordu doit encore passer dessus. */
   private readonly finie = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   private readonly petite = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+  private readonly etiree = this.petite.clone()
+  private readonly miroir = new Miroir()
   private readonly halos = Array.from({ length: 6 }, cible)
   private readonly debords = Array.from({ length: 4 }, cible)
   private readonly nets = Array.from({ length: 4 }, cible)
@@ -109,6 +116,7 @@ export class Heros {
   private readonly look: THREE.ShaderMaterial
   private readonly situation: THREE.ShaderMaterial
   private readonly reflet: THREE.ShaderMaterial
+  private readonly etirer: THREE.ShaderMaterial
   private readonly apres: THREE.ShaderMaterial
   private readonly flou: THREE.ShaderMaterial
   private readonly netPre: THREE.ShaderMaterial
@@ -146,9 +154,12 @@ export class Heros {
     const vues = { uVersDecor: v(decor.versCarte), uVersMoyen: v(moyen.versCarte), uVersLoin: v(loin.versCarte), uVersPersos: v(persos.versCarte), uOmbreDecor: v(decor.texture), uOmbreMoyen: v(moyen.texture), uOmbreLoin: v(loin.texture), uOmbrePersos: v(persos.texture), uDistDecor: v(decor.distances), uDistMoyen: v(moyen.distances), uDistPersos: v(persos.distances), uMesDecor: mesures(decor), uMesMoyen: mesures(moyen), uMesLoin: mesures(loin), uMesPersos: v(new THREE.Vector2()) }
     this.formes = passe(FORMES, { ...U, ...vues, uClairs: clair, uOmbres_: ombre, uEncre: v(images.encre[0]) }, nuit?.defines)
     this.look = passe(`${COMMUN}${HEROS}\nvoid main() { sortie = look(vUv); }`, U, communs)
-    this.S = { ...U, uImage: v(this.peinte.texture), uBrume: v(new THREE.Vector2(-1e4, -1e5)), uOrage: v(new THREE.Vector3()), uEclair: v(new THREE.Vector4()), uTeinteEclair: v(new THREE.Vector3()), uPluie: v(), uReflets: v(), uRefletsDuSol: v(this.petite.texture), ...eclats.uniformes }
+    this.S = { ...U, uImage: v(this.peinte.texture), uBrume: v(new THREE.Vector2(-1e4, -1e5)), uOrage: v(new THREE.Vector3()), uEclair: v(new THREE.Vector4()), uTeinteEclair: v(new THREE.Vector3()), uPluie: v(), uReflets: v(), uRefletsDuSol: v(this.etiree.texture), ...eclats.uniformes }
     this.situation = passe(`${COMMUN}${FLAQUES}${SITUATION}`, this.S, { ...communs, ...DEFINES_DES_ECLATS })
-    this.reflet = passe(`${COMMUN}${FLAQUES}${REFLETS}`, this.S, communs)
+    const { cible: miroir, pieds } = this.miroir
+    Object.assign(this.S, { uMiroir: v(miroir.texture), uMiroirProf: v(miroir.depthTexture), uPieds: v(pieds), uNbPieds: v() })
+    this.reflet = passe(`${COMMUN}${FLAQUES}${REFLETS}`, this.S, { ...communs, PIEDS })
+    this.etirer = passe(ETIRER, { uImage: v(this.petite.texture), uPas: v() })
 
     this.A = {
       uImage: v(this.peinte.texture), uHalo1: v(this.halos[1]!.texture), uHalo2: v(this.halos[3]!.texture), uHalo3: v(this.halos[5]!.texture),
@@ -157,7 +168,7 @@ export class Heros {
       uCones: U.uCones!, uConesTeinte: U.uConesTeinte!, uConesVers: U.uConesVers!, uNbCones: U.uNbCones!,
       uMode: v(1), uRayonne: v(1), uDore: v(), uSombre: v(), uCielSombre: v(), uFoyer: v(4),
       uTone: v(), uToneForce: v(), uToneSeuil: v(), uToneExpo: v(), uEtalonne: v(), uEtChaud: v(), uEtSatu: v(), uEtContr: v(), uDebord: v(), uDebordForce: v(),
-      uBrume: v(), uBrumeDens: v(), uBrumeHaut: v(), uBrumeDe: v(), uBrumeLampe: v(), uNet: v(), uNetZone: v(), uNetDe: v(),
+      uBrume: v(), uBrumeDens: v(), uBrumeBas: v(), uBrumeSommet: v(), uBrumePlafond: v(), uBrumeDe: v(), uBrumeLampe: v(), uNet: v(), uNetZone: v(), uNetDe: v(),
     }
     this.apres = passe(APRES, this.A, communs)
     this.flou = passe(FLOU, { uImage: v(null), uPas: v(new THREE.Vector2()), uTri: v() })
@@ -179,7 +190,9 @@ export class Heros {
     this.halos.forEach((c, i) => reduire(c, [4, 4, 12, 12, 32, 32][i]!))
     this.debords.forEach((c, i) => reduire(c, i < 2 ? 4 : 9))
     this.nets.forEach((c, i) => reduire(c, i < 2 ? 2 : 4))
-    reduire(this.petite, 2)
+    for (const cible of [this.petite, this.etiree, this.miroir.cible]) reduire(cible, 2)
+    // Le reflet s'allonge d'autant de points que l'image est grande.
+    this.etirer.uniforms.uPas!.value = Math.max(1, this.etiree.height / 360) / this.etiree.height
     this.U.uRes!.value.set(x, y)
     this.U.uEch!.value = Math.max(1, y / 1000)
   }
@@ -202,7 +215,7 @@ export class Heros {
     })
     mettre(A, {
       uTone: tone.oui, uToneForce: tone.force, uToneSeuil: tone.seuil, uToneExpo: tone.exposition, uEtalonne: etalonnage.oui, uEtChaud: etalonnage.chaud, uEtSatu: etalonnage.couleur, uEtContr: etalonnage.contraste,
-      uDebord: bloom.oui, uDebordForce: bloom.force, uBrume: brume.oui && air.brume * brume.densite > 0.01, uBrumeDens: brume.densite * air.brume, uBrumeHaut: brume.hauteur, uBrumeDe: brume.depuis, uBrumeLampe: brume.lampe * Math.min(1, air.brume * brume.densite),
+      uDebord: bloom.oui, uDebordForce: bloom.force, uBrume: brume.oui && air.brume * brume.densite > 0.01, uBrumeDens: brume.densite * air.brume, uBrumeBas: brume.bas, uBrumeSommet: brume.sommet, uBrumePlafond: brume.plafond, uBrumeDe: brume.depuis, uBrumeLampe: brume.lampe * Math.min(1, air.brume * brume.densite),
       uNet: champ.oui, uNetZone: champ.zone, uNetDe: scene ? -1 : champ.loin,
     })
     mettre(G, { uTaille: grains.taille, uPetales: grains.petales * air.petales })
@@ -253,7 +266,12 @@ export class Heros {
       S.uOrage!.value.set(instant.orage, instant.temps % 600, instant.foudre)
       S.uEclair!.value.set(eclair.x, eclair.y, eclair.force, eclair.dessin)
       S.uTeinteEclair!.value.set(...eclair.teinte)
-      if (nuit > 0 && instant.reflets > 0) this.passer(webgl, this.reflet, this.petite)
+      if (nuit > 0 && instant.reflets > 0) {
+        this.miroir.rendre(webgl, instant.reflechis, oeil, instant.sol)
+        S.uNbPieds!.value = this.miroir.nombre
+        this.passer(webgl, this.reflet, this.petite)
+        this.passer(webgl, this.etirer, this.etiree)
+      }
       this.passer(webgl, this.situation, this.situee)
       image = this.situee
     }

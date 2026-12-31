@@ -4,6 +4,7 @@ import { averse, type Reglages } from '../reglages'
 import type { Peinture, Ville } from '../ville/elements'
 import { Ambiance } from './ambiance'
 import { Eclats } from './eclats'
+import type { Reflechi, SolSous } from './heros/miroir'
 import { brise, EFFETS, appliquer, HEURES } from './heros/effets'
 import { Heros, TETES } from './heros/heros'
 import { type DeuxPasses, Loge, OPTIONS_OMBRE, ORDRE, SANS_COULEUR } from './loge'
@@ -59,6 +60,8 @@ export interface Sujet {
   readonly eclair: Eclair
   /** Une scène suit plusieurs persos, et `place` est entre eux. */
   readonly scene?: boolean
+  /** Le sol sous les pieds de ceux que le sol mouillé reflète. Sans lui, leur place en tient lieu. */
+  readonly sol?: SolSous
 }
 
 /**
@@ -100,6 +103,7 @@ export class Rendu {
   private readonly nuit: Nuit | null
   private readonly heros: Heros
   private readonly persos = new Set<Perso>()
+  private readonly reflechis = new Set<Reflechi>()
   private readonly tetes = Array.from({ length: TETES }, () => new THREE.Vector3())
   private tempsVu = 0
   /** Les lumières brèves des effets, à l'instant de l'image. */
@@ -145,8 +149,8 @@ export class Rendu {
 
   /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
   ouvrir(): Loge {
-    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor, eclats, persos } = this
-    return new Loge({ image, encre, ombre, lumiere, decor, eclats, persos, rendre: (materiau) => this.rendre(materiau) })
+    const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor, eclats, persos, reflechis } = this
+    return new Loge({ image, encre, ombre, lumiere, decor, eclats, persos, reflechis, rendre: (materiau) => this.rendre(materiau) })
   }
 
   /**
@@ -207,7 +211,7 @@ export class Rendu {
     return Promise.all(attentes)
   }
 
-  dessiner(oeil: THREE.PerspectiveCamera, { place, eclair, scene = false }: Sujet, reglages: Reglages, temps: number): void {
+  dessiner(oeil: THREE.PerspectiveCamera, { place, eclair, scene = false, sol }: Sujet, reglages: Reglages, temps: number): void {
     const { webgl, lumiere, ambiance } = this
     const { dessin } = reglages
     const duree = Math.max(0, temps - this.tempsVu)
@@ -254,6 +258,8 @@ export class Rendu {
       air: ambiance.air,
       scene,
       reflets: reglages.ambiance.meteo ? 0 : reglages.ambiance.reflets,
+      reflechis: this.reflechis,
+      sol,
       penombre: Math.max(eclair.ombre ?? 0, this.eclats.penombre),
       orage: this.orage,
       foudre: this.eclair,
