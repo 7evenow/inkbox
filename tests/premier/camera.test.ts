@@ -31,7 +31,7 @@ describe('la caméra suit ses pouvoirs', () => {
     const avant = suivre(() => jeu.mouvement === 'fusée').at(-1)!
     const pendant = suivre(() => jeu.mouvement !== 'fusée' || jeu.depuisDebut > 0.6)
     expect(Math.max(...pendant.map(({ loin }) => loin))).toBeGreaterThan(avant.loin + 0.5)
-    expect(Math.max(...pendant.map(({ champ }) => champ))).toBeGreaterThan(avant.champ + 12)
+    expect(Math.max(...pendant.map(({ champ }) => champ))).toBeGreaterThan(avant.champ + 14)
     expect(pendant.at(-1)!.loin).toBeLessThan(avant.loin)
   })
 

@@ -12,8 +12,6 @@ const [CLAQUE, COUP_DE_LA_FUSEE] = [0.2, 1.4]
 const [DISTANCEE, RATTRAPE] = [5, [0.1, 0.5]] as const
 /** Tout le temps qu'il file, le champ garde cette part, et elle vient plus près de lui, de tant de mètres : c'est la ville qui défile, pas lui qui rapetisse. */
 const [FILE, PLUS_PRES, Y_VA] = [0.7, 2.2, 5]
-/** Ces départs-là ont leur propre mise en scène de la vitesse : la caméra n'y ajoute rien. */
-const DEJA_EN_SCENE = ['catapulte', 'propulsion', 'fusée']
 /** Juste avant, dès qu'il a retenu son départ, l'image se resserre de cette part : elle n'en claque que plus. */
 const SE_RESSERRE = 0.7
 /** Quand son fouet se décroche et l'emporte, le champ s'ouvre aussi, un peu moins. */
@@ -59,7 +57,6 @@ export class ConsignesDuPremier extends Consignes {
     this.emporte = file ? rattrape : L_EMPORTENT.includes(mouvement) || (liquide && vue.vy > 4) ? 1 : null
     this.monte = liquide || mouvement === 'rail'
     this.facade = mouvement === 'mur d’encre'
-    this.vitesseSentie = DEJA_EN_SCENE.includes(mouvement) ? 0 : 1
     this.grand = (mouvement === 'coup' || mouvement === 'écrasement') && GRANDS_COUPS.includes(frappe.nom)
 
     const retient = mouvement === 'coup' && frappe.retenu !== null && !this.grand

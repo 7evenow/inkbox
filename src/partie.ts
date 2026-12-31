@@ -23,7 +23,7 @@ import { RendezVous } from './cinematique/rendez-vous'
 import type { Scene } from './cinematique/scene'
 import { MUR_DE_LA_CAGE } from './ville/grand-quartier/toit-du-parking'
 import type { Demande } from './commandes/commandes'
-import { lisser } from './commun/maths'
+import { angleCourt, lisser } from './commun/maths'
 import { Incarnation } from './incarnation'
 import { Annonce } from './interface/annonce'
 import { BarreDeBoss } from './interface/barre-de-boss'
@@ -438,7 +438,10 @@ export class Partie {
   /** Il lance une voiture : le regard se tourne vers elle, pour qu'on la voie venir. */
   private suivreLaVoiture(dt: number): void {
     const voiture = this.jeu.boss?.voiture
-    this.camera.suivreDesYeux(voiture && voiture.etat !== 'renvoyee' ? voiture.ou : null, this.jeu.corps, this.reglages, dt)
+    if (!voiture || voiture.etat === 'renvoyee') return
+    const { corps } = this.jeu
+    const ecart = angleCourt(Math.atan2(voiture.ou.x - corps.x, voiture.ou.z - corps.z) - this.camera.lacet)
+    this.camera.regarder(ecart * Math.min(1, dt * 7), 0)
   }
 
   /** La pluie d'encre et les éclairs de son dernier combat. */

@@ -34,9 +34,6 @@ export class Consignes {
   champ = 0
   champVite: number = VIVACITES.champ
 
-  /** La part que la vitesse prend d'elle-même sur l'image (réglage « Dynamisme ») : 0 quand le perso met déjà la sienne en scène. */
-  vitesseSentie = 1
-
   /** À chaque image, juste avant qu'elle bouge : c'est là qu'il demande. */
   donner(_vue: Vue, _camera: Camera, _dt: number): void {}
 
