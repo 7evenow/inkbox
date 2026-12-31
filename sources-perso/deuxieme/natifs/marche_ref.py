@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial.transform import Rotation as R
 
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI)]
@@ -18,12 +19,12 @@ from mathutils import Matrix  # noqa: E402
 
 # s : la jambe d'appui, o : l'autre : (avant(-) ou arrière(+) en m, hauteur de la semelle, pointe vers le bas en degrés).
 # haut : le bassin monte ou descend. cote : les hanches vers la jambe d'appui. roulis : la hanche libre tombe. tour : le bassin tourne.
-# bras : où va la main d'en face de la jambe d'appui, puis l'autre (devant -, derrière +).
+# libre, autre : la main d'en face de la jambe d'appui, puis l'autre : (devant(-) ou derrière(+), écartée de l'épaule), en m.
 PAS = [
-    dict(nom="Contact", s=(-.27, 0, -18), o=(.27, 0, 32), haut=-.005, cote=.012, roulis=2, tour=9, bras=(-.15, .11)),
-    dict(nom="Le corps descend", s=(-.13, 0, 0), o=(.30, .085, 48), haut=-.03, cote=.035, roulis=7, tour=6, bras=(-.11, .08)),
-    dict(nom="Passage", s=(.02, 0, 0), o=(.05, .10, 28), haut=.004, cote=.042, roulis=6, tour=0, bras=(-.01, .01)),
-    dict(nom="Le corps monte", s=(.15, 0, 4), o=(-.17, .06, -8), haut=.022, cote=.022, roulis=3, tour=-6, bras=(.08, -.08)),
+    dict(nom="Contact", s=(-.26, 0, -18), o=(.26, 0, 32), haut=-.005, cote=.02, roulis=4, tour=10, libre=(-.15, .17), autre=(.14, .06)),
+    dict(nom="Le corps descend", s=(-.13, 0, 0), o=(.29, .085, 48), haut=-.032, cote=.05, roulis=10, tour=7, libre=(-.17, .21), autre=(.15, .05)),
+    dict(nom="Passage", s=(.02, 0, 0), o=(.04, .10, 28), haut=.004, cote=.058, roulis=9, tour=0, libre=(-.08, .17), autre=(.07, .065)),
+    dict(nom="Le corps monte", s=(.14, 0, 4), o=(-.17, .06, -8), haut=.022, cote=.03, roulis=4, tour=-7, libre=(.02, .09), autre=(-.05, .11)),
 ]
 
 
@@ -40,13 +41,19 @@ def poser(arm, r, s):
     poses.tourner(arm, "tete", poses.angles(penche=8, tourne=5, cote=-3))
     bpy.context.view_layer.update()
     for c, (y, h, pointe) in ((s, r["s"]), (o, r["o"])):
-        poses.poser_pied(arm, c, np.array([signe[c] * .062, y, cheville + h]), pointe, signe[c] * 8, releve=55)
+        poses.poser_pied(arm, c, np.array([signe[c] * .052, y, cheville + h]), pointe, signe[c] * 8, releve=55)
         poses.au_sol(arm, c, pose=h == 0, mini=h)
-    for c, devant in ((o, r["bras"][0]), (s, r["bras"][1])):
+    for c, (devant, dehors) in ((o, r["libre"]), (s, r["autre"])):
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        main = epaule + [signe[c] * .115, devant, -(bras * .955 - abs(devant) * .25)]
-        poses.viser(arm, c, main, (epaule + main) / 2 + [signe[c] * .1, .16, 0])
+        chute = np.sqrt(max(0, (bras * .965) ** 2 - devant ** 2 - dehors ** 2))
+        main = epaule + [signe[c] * dehors, devant, -chute]
+        # Le coude reste près du corps : la main s'écarte plus que lui, en souplesse.
+        poses.viser(arm, c, main, (epaule + main) / 2 + [signe[c] * .03, .16, 0])
+        # Le poignet relevé, la main évasée vers l'extérieur, d'autant plus qu'elle est loin du corps.
+        poignee = bpy.data.objects[f"main.{c}"]
+        evase = R.from_euler("y", -signe[c] * dehors * 190, degrees=True)
+        poignee.rotation_quaternion = poses.m(evase).to_quaternion() @ poignee.rotation_quaternion
         atelier.fermer(arm, c, "naturelle")
 
 

@@ -18,21 +18,22 @@ import poses_cles as poses  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 # s : la jambe qui vient de se poser ; o : l'autre. avant, arriere : le bras en avant et en arrière (lequel des deux côtés, voir AVANT).
-# jambe : (hanche, genou, cheville, pointe du pied vers le bas en degrés, posée). bras : (épaule, coude, poignet).
+# jambe : (hanche, genou, cheville, pointe du pied vers le bas en degrés, posée).
+# bras : (le haut du bras, l'avant-bras), en degrés depuis la verticale vers le bas, + vers l'avant. Relevés puis repliés : sur elle, un coude presque tendu fait raide.
 # buste : de combien il penche. haut : à quelle hauteur passe la semelle la plus basse, en mètres.
 IMAGES = [
     dict(nom="Contact", buste=26, haut=0, tourne=9,
          s=((385, 400), (465, 560), (508, 718), -28, True), o=((385, 400), (255, 550), (88, 478), 102, False),
-         avant=((450, 250), (556, 322), (608, 232)), arriere=((405, 228), (318, 238), (258, 292))),
+         avant=(45, 128), arriere=(-72, -6)),
     dict(nom="Appui", buste=27, haut=0, tourne=7,
          s=((390, 420), (458, 622), (386, 742), 0, True), o=((375, 420), (308, 628), (170, 522), 165, False),
-         avant=((440, 282), (550, 358), (612, 262)), arriere=((405, 260), (298, 318), (252, 376))),
+         avant=(42, 122), arriere=(-64, 0)),
     dict(nom="Passage", buste=21, haut=0, tourne=0,
          s=((330, 405), (298, 582), (190, 716), 20, True), o=((335, 400), (432, 518), (272, 494), 140, False),
-         avant=((372, 248), (382, 352), (496, 326)), arriere=((372, 248), (316, 336), (392, 366))),
+         avant=(8, 95), arriere=(-34, 48)),
     dict(nom="Envol", buste=29, haut=.085, tourne=-9,
          s=((335, 405), (218, 538), (84, 630), 108, False), o=((350, 400), (502, 480), (362, 568), 35, False),
-         avant=((452, 252), (548, 322), (638, 250)), arriere=((398, 220), (274, 218), (286, 326))),
+         avant=(55, 128), arriere=(-80, -8)),
 ]
 # De quel côté est le bras qui est devant, sur la première moitié : à l'opposé de la jambe posée, sauf à l'envol où les bras ont croisé.
 AVANT = ("o", "o", "o", "s")
@@ -42,6 +43,11 @@ def vers(a, b):
     """La direction d'un point du dessin à un autre, dans l'atelier : elle avance vers -y, le haut est z."""
     d = np.array([0, -(b[0] - a[0]), -(b[1] - a[1])], float)
     return d / np.linalg.norm(d)
+
+
+def angle(a):
+    """La direction d'un bras à `a` degrés de la verticale vers le bas, + vers l'avant."""
+    return np.array([0, -math.sin(math.radians(a)), -math.cos(math.radians(a))])
 
 
 def poser(arm, r, k, s):
@@ -74,10 +80,10 @@ def poser(arm, r, k, s):
         pied.rotation_quaternion = (poses.m(rot) @ os[f"pied.{c}"].matrix_local.to_3x3()).to_quaternion()
     devant = cotes[AVANT[k]]
     for c in ("G", "D"):
-        epaule_d, coude_d, poignet_d = r["avant" if c == devant else "arriere"]
+        haut, bas_ = r["avant" if c == devant else "arriere"]
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        coude = epaule + vers(epaule_d, coude_d) * os[f"bras.{c}"].length + [signe[c] * .07, 0, 0]
-        poignet = coude + vers(coude_d, poignet_d) * os[f"avantbras.{c}"].length + [signe[c] * .03, 0, 0]
+        coude = epaule + angle(haut) * os[f"bras.{c}"].length + [signe[c] * .07, 0, 0]
+        poignet = coude + angle(bas_) * os[f"avantbras.{c}"].length + [signe[c] * .03, 0, 0]
         poses.viser(arm, c, poignet, coude)
         atelier.fermer(arm, c, "poing")
     # Tout le corps monte ou descend pour que la semelle la plus basse soit à sa hauteur. Les poignées suivent le bassin.
