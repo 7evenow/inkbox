@@ -33,6 +33,14 @@ const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE,
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
 /** Le temps d'une transition entre la marche et la course, et celui, plus posé, de son retour à l'attente, en secondes. */
 const [PAS_A_PAS, RETOUR] = [0.24, 0.6]
+/**
+ * Son freinage, joué une fois quand on lâche la direction : elle plante, bloque, puis se relève sur place.
+ * Rien à une vitesse de marche, tout entier à partir de sa course au clavier (voir `palier`). Repartir, sauter ou frapper le coupe.
+ */
+const FREINAGE = 'Freinage'
+const [SANS_FREINAGE, FREINAGE_ENTIER] = [3, 8.5]
+/** Le fondu pendant le freinage, assez court pour que l'arrêt reste franc, et le temps que met sa fin à s'effacer. En secondes. */
+const [FRANC, FINIT_DE_FREINER] = [0.08, 0.15]
 /** Une occupation s'installe en ce temps-là, et rend la place à son attente en celui-ci, en secondes. */
 const [ENTREE, SORTIE] = [0.4, 0.9]
 
@@ -126,6 +134,11 @@ export class GestesDuDeuxieme extends Gestes {
   readonly claquements: Claquement[] = []
   private readonly attentes = new Attentes()
   private aPied = false
+  /** Sa vitesse tant qu'elle pousse, et le freinage en cours : depuis quand, et à quel point il se voit. */
+  private elanAvant = 0
+  private freinage: { depuis: number; poids: number } | null = null
+  /** Faux si elle a ses anciens gestes : elle freine alors comme avant. */
+  private readonly aSonFreinage: boolean
   private readonly appuis: Appuis
   private readonly reprise: Reprise
   private readonly buste: Buste
@@ -195,7 +208,8 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly allure = new THREE.Vector3()
 
   constructor(perso: Perso) {
-    super(perso, [...SIENNES, ...DE_COMBAT])
+    super(perso, [...SIENNES, ...DE_COMBAT, ...(perso.moule.animations.has(FREINAGE) ? [FREINAGE] : [])])
+    this.aSonFreinage = perso.moule.animations.has(FREINAGE)
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
     this.souple = new CorpsSouple(perso)
@@ -287,7 +301,7 @@ export class GestesDuDeuxieme extends Gestes {
     this.buste.retirer()
     this.pasDeTemps = dt
     super.avancer(vue, reglages, dt)
-    this.buste.ajouter(this.aPied && vue.auSol, vue.vitesse, dt)
+    this.buste.ajouter(this.aPied && vue.auSol && !this.freinage, vue.vitesse, dt)
   }
 
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
@@ -296,6 +310,11 @@ export class GestesDuDeuxieme extends Gestes {
     // Tout ce qui l'occupe ailleurs la sort de son attente.
     if (!this.tranquille) this.attentes.oublier()
     this.tranquille = false
+    // Autre chose l'a occupée à l'image d'avant (coup, saut, choc) : ce freinage-là est fini.
+    if (!this.aPied) {
+      this.freinage = null
+      this.elanAvant = 0
+    }
     this.aPied = false
     this.suivreSaRoute(vue, dt)
     if (this.prendreUnChoc(vue)) return
@@ -350,6 +369,14 @@ export class GestesDuDeuxieme extends Gestes {
   protected override attendre(vue: VueDuDeuxieme, dt: number): void {
     if (!this.arrete(vue)) return
     this.tranquille = true
+    // Elle se relève de son freinage : son attente commencera là où il la laisse, sa première pose.
+    if (this.freinage) {
+      this.piste(ATTENTE).place = 0
+      this.piste(ATTENTE).but += this.piste('Repos').but
+      this.piste('Repos').but = 0
+      this.reprise.oublier()
+      return
+    }
     if (!this.etaitPosee) this.reprise.commencer()
     const [repos, sienne] = [this.piste('Repos'), this.piste(ATTENTE)]
     sienne.but += repos.but
@@ -617,11 +644,38 @@ export class GestesDuDeuxieme extends Gestes {
 
   protected override courir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     this.aPied = true
+    this.suivreLeFreinage(vue, dt)
     super.courir(vue, reglages, dt)
+    const { freinage } = this
+    if (!freinage) return
+    const piste = this.piste(FREINAGE)
+    piste.place = Math.min(0.999, freinage.depuis / piste.duree)
+    this.animations.remplacer(FREINAGE, freinage.poids * palier(0, FINIT_DE_FREINER, piste.duree - freinage.depuis))
+  }
+
+  /** Il commence quand on lâche la direction en courant, et s'arrête si on repart. */
+  private suivreLeFreinage({ mouvement, auSol, force, vitesse }: VueDuDeuxieme, dt: number): void {
+    if (!this.aSonFreinage || mouvement !== 'course' || !auSol || force > 0) {
+      this.freinage = null
+      this.elanAvant = mouvement === 'course' && auSol ? vitesse : 0
+      return
+    }
+    if (this.elanAvant > SANS_FREINAGE) this.freinage = { depuis: 0, poids: palier(SANS_FREINAGE, FREINAGE_ENTIER, this.elanAvant) }
+    else if (this.freinage) {
+      this.freinage.depuis += dt
+      if (this.freinage.depuis >= this.piste(FREINAGE).duree) this.freinage = null
+    }
+    this.elanAvant = 0
+  }
+
+  /** Lâcher la direction, c'est son freinage à elle (ou rien, au pas) ; le demi-tour garde l'ancien. */
+  protected override freiner(vue: VueDuDeuxieme, dt: number): void {
+    if (!this.aSonFreinage || vue.mouvement === 'demi-tour') super.freiner(vue, dt)
   }
 
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
     // D'un geste à l'autre sur ses deux pieds (arrêt, occupations, marche, course), elle prend le temps de passer.
+    if (this.freinage) return FRANC
     if (this.aPied) return Math.max(this.tranquille ? RETOUR : PAS_A_PAS, super.fondu(vue, reglages))
     if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
@@ -639,7 +693,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Lancée, c'est `Assiette` qui la penche. */
   protected override estTenu(vue: VueDuDeuxieme): boolean {
-    return super.estTenu(vue) || vue.choc !== null || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
+    return super.estTenu(vue) || this.freinage !== null || vue.choc !== null || this.combat !== null || this.eclipsee || this.aLaVoiture || vue.mouvement === 'charge murale' || (this.lancee && !EN_CHARGE.includes(vue.mouvement))
   }
 
   /** Quand elle arme son saut, son corps reste ferme : la force se voit dans ses mains. */

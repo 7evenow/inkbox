@@ -352,14 +352,18 @@ export class Gestes {
     for (const nom of ['Marche', 'Course', 'Sprint']) this.piste(nom).place = this.phase
     this.piste('Repos').boucler(dt)
 
-    // Il freine : le corps en arrière, tant qu'il glisse encore.
-    if (demiTour) this.animations.remplacer('Frein', 1)
-    else if (vue.force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
-    this.piste('Frein').boucler(dt)
+    this.freiner(vue, dt)
 
     this.attendre(vue, dt)
     this.seRelever(vue, dt)
     this.sortirDuBas(vue, dt)
+  }
+
+  /** Il freine : le corps en arrière, tant qu'il glisse encore. */
+  protected freiner({ mouvement, force, vitesse }: Vue, dt: number): void {
+    if (mouvement === 'demi-tour') this.animations.remplacer('Frein', 1)
+    else if (force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
+    this.piste('Frein').boucler(dt)
   }
 
   protected arrete({ mouvement, auSol, vitesse, force }: Vue): boolean {

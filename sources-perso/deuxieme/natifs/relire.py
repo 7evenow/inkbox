@@ -1,8 +1,8 @@
 """Relit le fichier que Théo a retouché (`a_retoucher.py`) et en garde le haut du corps dans `sprint.json` ou `course.json`, que `sequence.py` met dans le jeu.
 
-Usage : python relire.py RETOUCHE.blend ATELIER.blend [sprint|course|attente]
+Usage : python relire.py RETOUCHE.blend ATELIER.blend [sprint|course|attente|frein]
 Les jambes et le bassin restent ceux de `course.py` (sprint) et de `foulee.py` (course), qui les posent au sol image par image. S'ils ont été retouchés, le script s'arrête : il faudra les relire aussi.
-L'attente se relit entière, bassin et jambes compris : ses pieds ne bougent pas.
+L'attente et le freinage se relisent entiers, bassin et jambes compris.
 """
 import json
 import sys
@@ -18,12 +18,12 @@ HAUT = ["dos", "torse", "cou", "tete", *(f"{os}.{c}" for os in ("epaule", "bras"
 IMAGES = 80
 
 
-def tout(blend):
-    """Chaque os sous son parent, une image sur quatre ; un os qui ne bouge pas n'est noté qu'une fois."""
+def tout(blend, nom="attente", pas=4, fin=None):
+    """Chaque os sous son parent, une image sur `pas` jusqu'à `fin` ; un os qui ne bouge pas n'est noté qu'une fois."""
     import autour_d_envol as envol
     bpy.ops.wm.open_mainfile(filepath=str(blend))
     arm = bpy.data.objects["Perso"]
-    poses = [envol.montrer(arm, k) for k in range(0, bpy.context.scene.frame_end + 1, 4)]
+    poses = [envol.montrer(arm, k) for k in range(0, (bpy.context.scene.frame_end if fin is None else fin) + 1, pas)]
     ses_os = {}
     for b in arm.data.bones:
         if b.name.startswith(("Main ", "Pied ", "Coude ", "Genou ")):  # les poignées
@@ -37,13 +37,15 @@ def tout(blend):
             suite.append([round(v, 5) for v in (*place, *q)])
         fixe = all(abs(x - y) < 3e-5 for s in suite for x, y in zip(s, suite[0]))
         ses_os[b.name] = suite[:1] if fixe else suite
-    (ICI / "attente.json").write_text(json.dumps(ses_os, separators=(",", ":")))
+    (ICI / f"{nom}.json").write_text(json.dumps(ses_os, separators=(",", ":")))
     print("relu", len(ses_os), "os, dont", sum(len(s) > 1 for s in ses_os.values()), "bougent")
 
 
 def main(blend, atelier_, geste="sprint"):
     if geste == "attente":
         return tout(blend)
+    if geste == "frein":  # une seconde, image par image ; après elle reste posée
+        return tout(blend, "frein", 1, 60)
     import autour_d_envol as envol
     from a_retoucher import GESTES
     bpy.ops.wm.open_mainfile(filepath=str(blend))
