@@ -5,6 +5,7 @@ Puis  : npm run alleger-gestes -- SORTIE-brut.glb src/persos/deuxieme/natifs.glb
 Entre deux poses clés, chaque valeur suit une courbe fermée. Le buste, la tête et les mains suivent les hanches avec un léger retard.
 Un pied posé recule à la vitesse annoncée au jeu : il ne glisse pas à la marche.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -111,6 +112,28 @@ def cuire(arm, nombre, poser):
     return images + images[:1]
 
 
+def du_sprint_de_theo(arm, images, debut, part):
+    """Le haut du corps retouché par Théo (`relire.py`), posé sur ces images : entier au sprint (`part` 1), à moitié à la course, pour que l'un mène à l'autre."""
+    haut = {nom: [Quaternion(q) for q in qs] for nom, qs in json.loads((ICI / "sprint.json").read_text()).items()}
+    nombre, neuves = len(images) - 1, []
+    for k, vieille in enumerate(images[:-1]):
+        ou = (debut + k / nombre) * 80
+        i, reste = int(ou) % 80, ou % 1
+        neuve = {}
+        for b in arm.data.bones:  # les parents d'abord
+            if not b.parent:
+                neuve[b.name] = vieille[b.name]
+                continue
+            propre = vieille[b.parent.name].inverted() @ vieille[b.name]
+            if b.name in haut:
+                place, q, _ = propre.decompose()
+                voulu = haut[b.name][i].slerp(haut[b.name][(i + 1) % 80], reste)
+                propre = Matrix.LocRotScale(place, q.slerp(voulu, part), None)
+            neuve[b.name] = neuve[b.parent.name] @ propre
+        neuves.append(neuve)
+    return neuves + neuves[:1]
+
+
 def main(blend, sortie):
     arm = atelier.ouvrir(blend)
     ips = atelier.IPS
@@ -126,15 +149,17 @@ def main(blend, sortie):
             doigts(arm, "poing")
         return a
 
-    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, .72), ("Sprint", 27, 1.0))}
+    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, .72), ("Sprint", 30, 1.0))}
+    for nom, part in (("Course", .5), ("Sprint", 1)):
+        courses[nom] = du_sprint_de_theo(arm, courses[nom], .12, part)
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
         # La course tranquille (le jeu la mêle au sprint quand elle accélère).
         "Course": (courses["Course"], 30 / ips, True, 7.0),
-        # Le sprint : les mêmes poses clés, à fond.
-        "Sprint": (courses["Sprint"], 27 / ips, True, 11.43),
+        # Le sprint : les jambes de `course.py` à fond, et le haut du corps tel que Théo l'a posé.
+        "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.
     for b in arm.pose.bones:

@@ -17,7 +17,7 @@ import sequence as s  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 ECART = 10  # images entre deux poses : les huit poses tombent sur 0, 10, 20...
-DUREE = .56  # secondes pour une foulée (deux pas) ; le jeu est encore à 0,45, trop court pour des bras aussi amples
+DUREE = .5  # secondes pour une foulée (deux pas), comme dans le jeu
 COTES = {"G": "gauche", "D": "droite"}
 LIBELLES = {"bassin": "Bassin", "dos": "Dos", "torse": "Buste", "cou": "Cou", "tete": "Tête", "epaule.G": "Épaule gauche", "epaule.D": "Épaule droite"}
 CORPS = {"bassin": .17, "dos": .15, "torse": .19, "cou": .08, "tete": .2}
