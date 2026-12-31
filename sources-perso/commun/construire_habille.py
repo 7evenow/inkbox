@@ -19,7 +19,8 @@ from PIL import Image  # noqa: E402
 import animations  # noqa: E402
 import cartes  # noqa: E402
 import construire_perso as commun  # noqa: E402
-import habiller  # noqa: E402
+import habiller
+import plis  # noqa: E402
 import texturer  # noqa: E402
 from construire_commun import animer_tout  # noqa: E402
 from poses import POSES  # noqa: E402
@@ -145,6 +146,7 @@ def construire(sortie, taille=2048, manchettes="revers", pour="essai"):
         ob.modifiers.new("Squelette", "ARMATURE").object = arm
         ob.data.calc_loop_triangles()
         total += len(ob.data.loop_triangles)
+    plis.appliquer(arm)                                                      # coudes, poignets et manches qui ne s'écrasent plus
     print("TRIANGLES", total, "OS", len(commun.OS), "PIECES", len(obs))
     libres = tuple(n for n in habiller.LIBRES if n not in ("toile", "bas"))
     if jeu:
