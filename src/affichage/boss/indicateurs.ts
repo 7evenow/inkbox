@@ -15,10 +15,8 @@ const [PARAIT, S_EFFACE] = [0.16, 0.22]
 /** Elle flotte à peine au-dessus du sol, en mètres. */
 const AU_RAS = 0.035
 
-/** La nuit, ce qui est au sol brille en partie : ni la pluie ni les lampadaires ne l'effacent. */
-const ADOUCIE = 0.4
 /** Elle se fond dans l'image, sans trait autour, et ne cache rien. */
-const LUEUR = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
+const LUEUR = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending } as const
 
 /** D'un bord à l'autre du toit, en x et en z. */
 interface Bords {

@@ -278,7 +278,6 @@ vec4 look(vec2 uv) {
 const NEON = /* glsl */ `
 /** Ce qui éclaire tout seul : les fenêtres, l'enseigne, les bords des blocs. */
 vec3 lampe(Px x) {
-  if (uScene > .5) return x.fam == ENSEIGNE || x.fam == ALLUMEE ? x.clair * 1.2 : vec3(0.);
   if (x.fam == ENSEIGNE) return vec3(1., .25, .62);
   if (x.fam == ACCENT) return vec3(1., .42, .14) * .9;
   if (x.fam == ALLUMEE || x.fam == FENETRE) {

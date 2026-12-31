@@ -7,7 +7,6 @@ flat in int vMatiere;
 flat in float vNumero;
 
 uniform mediump sampler2DArray uMatieres;
-uniform float uTextures;            // 0 : le décor comme avant
 
 // Les couches de `textures.ts`, et ce que chacune couvre en mètres.
 const int PEINT = 0, CARRELAGE = 1, PANNEAUX = 2, TOIT = 3, PAVES = 4, BRIQUES = 5;
@@ -24,7 +23,6 @@ bool estUnMurDImmeuble(int m) {
 
 /** La couche d'une face, ou -1 si elle n'en a pas. */
 int coucheDe(int m, vec3 n, float hauteur) {
-  if (uTextures < .5) return -1;
   if (n.y > .7) {
     if (m == TROTTOIR && hauteur < .6 && hauteur > -.6) return PAVES;
     if ((estUnMurDImmeuble(m) || m == VERRE) && hauteur > 2.) return TOIT;

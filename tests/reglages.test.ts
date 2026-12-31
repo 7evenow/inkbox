@@ -87,7 +87,7 @@ describe('le panneau', () => {
 
   it('écrit les nombres à la française', () => {
     expect(enTexte(FICHES.course.fiches.croisiere, 8.8)).toBe('8,8 m/s')
-    expect(enTexte(FICHES.dessin.fiches.trait, 1)).toBe('× 1,00')
+    expect(enTexte(FICHES.dessin.fiches.contour, 1)).toBe('× 1,00')
     expect(enTexte(FICHES.camera.fiches.suivi, 12.5)).toBe('12,5')
   })
 })

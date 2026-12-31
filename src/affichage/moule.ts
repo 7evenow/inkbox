@@ -4,22 +4,21 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { appliquer, type Corrections } from './corrections'
 import CORRECTIONS from './corrections.json'
-import { type Couleur, enUnites } from './palette'
+import { type Couleur, enUnites, FAMILLES } from './palette'
 import { Repos } from './repos'
 
 /** Un fichier `.glb`, rangé dans le code du jeu : `() => import('./lui.glb?inline')`. */
 export type Fichier = () => Promise<{ default: string }>
 
-/** Les traits que sait faire `composition.frag.glsl` autour d'une pièce : noir ; brun et plus fin ; noir aussi sur un tissu anthracite, où les autres s'éclaircissent. */
+/** Le trait d'une pièce. `cheveux` : le look les traite à part, avec leur anneau de lumière et un trait très discret. */
 const TRAITS = { noir: 0, cheveux: 1, 'sur sombre': 2 } as const
 type Trait = keyof typeof TRAITS
 
-/** Une matière : son ton au soleil et à l'ombre, où commence l'ombre, un liseré clair pour les plus sombres, et son trait si ce n'est pas celui des autres pièces. */
+/** Une matière : son ton au soleil et à l'ombre, où commence l'ombre, et son trait si ce n'est pas celui des autres pièces. */
 export interface Teinte {
   clair: Couleur
   ombre: Couleur
   debut?: number
-  lisere?: number
   trait?: Trait
 }
 
@@ -58,7 +57,7 @@ export interface Piece {
   readonly triangles: Uint32Array
 }
 
-const DEBUT_OMBRE = 0.06
+const DEBUT_OMBRE = 0
 
 /** Les mouvements d'un fichier qui n'a qu'un squelette. */
 export async function lireLesMouvements(fichier: Fichier, corrections?: Corrections): Promise<Mouvements> {
@@ -85,11 +84,11 @@ export class Moule implements Mouvements {
     private readonly modele: THREE.Object3D,
     private readonly squelette: THREE.Skeleton,
   ) {
-    const tons = Object.values(teintes)
+    const tons = Object.entries(teintes).map(([nom, teinte]) => ({ ...teinte, famille: teinte.trait === 'cheveux' ? FAMILLES.cheveux : nom.startsWith('Peau') ? FAMILLES.peau : FAMILLES.tissu }))
     this.couleurs = {
       uClair: { value: tons.map(({ clair }) => new THREE.Vector3(...enUnites(clair))) },
       uOmbre: { value: tons.map(({ ombre }) => new THREE.Vector3(...enUnites(ombre))) },
-      uReglage: { value: tons.map(({ debut = DEBUT_OMBRE, lisere = 0 }) => new THREE.Vector2(debut, lisere)) },
+      uReglage: { value: tons.map(({ debut = DEBUT_OMBRE, famille }) => new THREE.Vector2(debut, famille)) },
     }
   }
 

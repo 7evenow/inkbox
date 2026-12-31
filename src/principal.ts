@@ -32,7 +32,7 @@ import { salleEssai } from './ville/salle-essai'
 /** Au-delà, la page était en pause : on ne rattrape pas ce temps. */
 const IMAGE_LA_PLUS_LONGUE = 0.1
 /** Un téléphone dessine moins de pixels qu'un ordinateur. */
-const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
+const PIXELS_MAX = { ordinateur: 4_500_000, telephone: 1_700_000 }
 
 /** À l'accueil, le regard va et vient autour de lui : de combien, en radians, et à quelle allure. */
 const BALANCE = { angle: 0.3, allure: 0.35 }
@@ -75,7 +75,7 @@ async function lancer(): Promise<void> {
   const { camera, jeu, mesures, son, carte } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
-  const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
+  const nettete = new Nettete(tactile ? Math.min(devicePixelRatio, 2) : Math.min(2, Math.max(1.5, devicePixelRatio)), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
   let enJeu = false
 
   const noms = Object.fromEntries(QUI.map((qui) => [qui, PERSOS[qui].nom])) as Record<Qui, string>

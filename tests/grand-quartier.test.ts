@@ -164,7 +164,7 @@ describe('le plan du quartier', () => {
 
 describe('la nuit', () => {
   const passer = (ambiance: Ambiance, x: number, duree: number, reglages = reglagesDeDepart()) => {
-    for (let t = 0; t < duree; t += 1 / 60) ambiance.avancer({ x, z: ORIGINE.z }, reglages, 1 / 60)
+    for (let t = 0; t < duree; t += 1 / 60) ambiance.avancer({ x, y: 0, z: ORIGINE.z }, reglages, 1 / 60)
     return ambiance.nuit
   }
 

@@ -556,8 +556,8 @@ export class Partie {
 
   private get sujet(): Sujet {
     const { presence } = this.enJeu
-    if (this.enCours?.tourne) return { place: this.enCours.milieu, entoure: true, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
-    return { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    if (this.enCours?.tourne) return { place: this.enCours.milieu, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
+    return { place: presence.parties.corps.place.position, eclair: this.calme ? JAMAIS : presence.eclair }
   }
 
   dessiner(): void {
@@ -567,7 +567,6 @@ export class Partie {
       this.chauffer()
     }
     this.rendu.phares = [...(this.rue?.phares ?? []), ...(this.rames?.phares ?? [])]
-    this.rendu.cinema = Boolean(this.enCours?.tourne)
     this.rendu.dessiner(this.camera.oeil, this.sujet, this.reglages, this.temps)
   }
 }

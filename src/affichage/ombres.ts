@@ -17,13 +17,14 @@ export class CarteOmbre {
   constructor(
     taille: number,
     demi: number,
-    private readonly recul: number,
+    readonly recul: number,
   ) {
     const profondeur = new THREE.DepthTexture(taille, taille, THREE.UnsignedIntType)
     profondeur.compareFunction = THREE.LessEqualCompare
     profondeur.minFilter = profondeur.magFilter = THREE.LinearFilter
     this.cible = new THREE.WebGLRenderTarget(taille, taille, {
       format: THREE.RedFormat,
+      type: THREE.FloatType,
       depthTexture: profondeur,
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
@@ -42,6 +43,16 @@ export class CarteOmbre {
 
   get texture(): THREE.DepthTexture {
     return this.cible.depthTexture!
+  }
+
+  /** Les mêmes distances, à lire telles quelles : une ombre douce cherche ce qui la porte. */
+  get distances(): THREE.Texture {
+    return this.cible.texture
+  }
+
+  /** La moitié de la largeur couverte, en mètres. */
+  get demi(): number {
+    return this.camera.right
   }
 
   rendre(rendu: THREE.WebGLRenderer, scene: THREE.Scene, centre: THREE.Vector3, soleil: THREE.Vector3): void {

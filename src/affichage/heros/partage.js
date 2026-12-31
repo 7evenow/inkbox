@@ -16,11 +16,6 @@ uniform vec3 uOeil, uSoleil, uDroite, uAvant;
 uniform vec2 uRes, uPlans;
 uniform float uTemps, uTrait, uEch, uMaille;
 uniform vec3 uCentre;   // les pieds de celui qu'on regarde
-#ifdef JEU
-  const float uScene = 0.;
-#else
-  uniform float uScene;   // 1 : l'image vient de la scène du jeu, pas du toit d'essai
-#endif
 uniform float uNuit;    // 0 le jour, 1 la nuit : la brume du lointain et les ciels en papier s'éteignent avec
 #ifdef JEU
   vec3 uTete;               // la tête de celui qu'on dessine en ce point (choisirTete)
@@ -254,33 +249,6 @@ float ombreLarge(Px x) {
   }
   return smoothstep(.36, .62, somme / 24.);
 }
-#ifdef LAMPES_JEU
-// Les lampes allumées de la scène, telles que le jeu les donne à sa nuit (nuit.frag).
-uniform vec4 uLampesJeu[LAMPES_JEU];   // où elles sont, et jusqu'où elles portent
-uniform vec3 uCouleursJeu[LAMPES_JEU], uVersJeu[LAMPES_JEU];
-/** Ce que les lampes du jeu envoient en ce point : vers dit d'où ça vient, couleur leur teinte. Rend leur force. */
-float lampesDuJeu(vec3 p, out vec3 vers, out vec3 couleur) {
-  vec3 somme = vec3(0.), teinte = vec3(0.);
-  float total = 0.;
-  for (int i = 0; i < LAMPES_JEU; i++) {
-    vec3 l = uLampesJeu[i].xyz - p;
-    float d = length(l);
-    if (d >= uLampesJeu[i].w) continue;
-    l /= d;
-    float portee = 1. - d / uLampesJeu[i].w;
-    float dedans_ = dot(-l, uVersJeu[i]);
-    // Les dernières sont les phares des voitures : un faisceau devant elles.
-    float force = i < LAMPES_FIXES ? portee * portee * 42. / (6. + d * d * .46) * smoothstep(-.25, .45, dedans_) : portee * 9. / (4. + d * d * .035) * smoothstep(.8, .94, dedans_);
-    float eclat_ = force * lum(uCouleursJeu[i]);
-    somme += l * eclat_;
-    teinte += uCouleursJeu[i] * force;
-    total += eclat_;
-  }
-  vers = total > 0. ? normalize(somme) : vec3(0., 1., 0.);
-  couleur = sqrt(teinte / max(max(teinte.r, max(teinte.g, teinte.b)), 1e-5));
-  return total;
-}
-#endif
 uniform float uAO;   // 1 : l'occlusion ambiante, les creux et les contacts
 uniform float uPBR, uBruit, uGI;   // les effets à essayer : matières, grain calculé, lumière rebondie
 uniform float uLeger;   // 1 : les effets les plus lourds prennent moins d'échantillons
@@ -295,7 +263,7 @@ float tient(Px x, float taille) { return 1. - smoothstep(taille * .35, taille * 
 float grain3(vec3 p) {
   vec3 i = floor(p), f = fract(p);
 #ifdef JEU
-  i = mod(i, 256.);   // loin du milieu de la ville, les grands nombres feraient des rayures
+  i -= 512. * floor(i / 512. + .5);   // loin du milieu de la ville, les grands nombres feraient des rayures
 #endif
   f = f * f * (3. - 2. * f);
   float n = dot(i, vec3(1., 57., 113.));
@@ -340,7 +308,7 @@ vec3 matiere(vec2 uv, Px x, vec3 c) {
   vec3 n = x.n, v = -x.vers;
   vec3 l = uSoleil, lumiere = vec3(1., .96, .88);
   float vu = x.perso ? ombrePortee(x) : smoothstep(.35, .65, x.vis), force = 1.;
-  if (uScene < .5 && uNuit > .5) {
+  if (uNuit > .5) {
 #ifdef JEU
     force = principale(x.p, l, lumiere);
 #else
@@ -471,17 +439,20 @@ uniform highp sampler2DShadow uOmbres, uOmbresVives;   // ce qu'elles voient : l
 uniform highp sampler2D uDistO, uDistV;                // les mêmes distances, en mètres
 uniform int uVives[VIVES], uProches[LAMPES], uNombre;
 #define VUE_LAMPE 2.904   // la tangente de la demi-ouverture d'une lampe (142 degrés)
+#define VUE_PHARE 1.192   // et celle d'un phare (100 degrés)
+#define PRES_LAMPE .12    // elles voient à partir de là, en mètres
 /** Le soleil, calculé avec les formes : décor et persos ensemble. */
 float ombreSoleil(Px x) { return textureLod(uT3, vUv, 0.).x; }
 /** Une enseigne éclaire toute la rue, un phare seulement devant lui. */
 float devant_(int i, vec3 l) { float d = dot(-l, uVers[i]); return i < FIXES ? smoothstep(-.25, .45, d) : smoothstep(.8, .94, d); }
 float forte(vec3 c) { return max(c.r, max(c.g, c.b)); }
 /** Une case d'une planche d'ombres : 1 si la lampe voit ce point, avec une pénombre qui s'élargit. */
-float ombreCase(highp sampler2DShadow ombre, highp sampler2D dist, vec2 rang, vec2 cases, vec4 q, float portee) {
+float ombreCase(highp sampler2DShadow ombre, highp sampler2D dist, vec2 rang, vec2 cases, vec4 q, float portee, float ouverte) {
   vec3 c = q.xyz / q.w;
   if (max(abs(c.x - .5), abs(c.y - .5)) > .5 || c.z > 1.) return 1.;
-  float parMetre = 1. / (2. * q.w * VUE_LAMPE), net = cases.x / float(textureSize(dist, 0).x), rayon = net;
-  float z = c.z - .00027;
+  float parMetre = 1. / (2. * q.w * ouverte), net = cases.x / float(textureSize(dist, 0).x), rayon = net;
+  // Quatre centimètres de marge, à la profondeur de ce point : une surface ne se fait pas d'ombre à elle-même.
+  float z = c.z - .04 * PRES_LAMPE / (q.w * q.w);
   if (uDouces > .5) {
     float taille = .12 * uDouceur * portee / 6.8, somme = 0., n = 0., cherche = max(taille * 1.8 * parMetre, net);
     int nc = uLeger > .5 ? 10 : 24;
@@ -502,8 +473,8 @@ float ombreCase(highp sampler2DShadow ombre, highp sampler2D dist, vec2 rang, ve
 float ombreLampe(int i, Px x, bool vivants) {
   vec4 q = uVersLampe[i] * vec4(x.p + x.n * .025, 1.);
   if (q.w <= 0.) return 1.;
-  float vu = i < FIXES ? ombreCase(uOmbres, uDistO, vec2(i % COTE, i / COTE), vec2(COTE), q, uLampes[i].w) : 1.;
-  if (vivants) for (int k = 0; k < VIVES; k++) if (uVives[k] == i) vu = min(vu, ombreCase(uOmbresVives, uDistV, vec2(k, 0), vec2(VIVES, 1), q, uLampes[i].w));
+  float vu = i < FIXES ? ombreCase(uOmbres, uDistO, vec2(i % COTE, i / COTE), vec2(COTE), q, uLampes[i].w, VUE_LAMPE) : 1.;
+  if (vivants) for (int k = 0; k < VIVES; k++) if (uVives[k] == i) vu = min(vu, ombreCase(uOmbresVives, uDistV, vec2(k, 0), vec2(VIVES, 1), q, uLampes[i].w, i < FIXES ? VUE_LAMPE : VUE_PHARE));
   return vu;
 }
 /** Plusieurs lampes s'ajoutent sans brûler ce qu'elles éclairent : une seule garde toute sa force. */
@@ -681,11 +652,11 @@ float rayon(vec2 uv) {
  * ou numéro 60 dans les familles 203 et 211. Tout nouvel effet qui écrit « numéro 60, famille 203 » est reconnu.
  */
 bool effet(vec2 uv) {
-#ifndef JEU
-  if (uScene < .5) return false;
+#ifdef JEU
+  return textureLod(uT1, uv, 0.).a < -1.;   // le jeu a déjà fait le tri (formes.frag.glsl)
+#else
+  return false;
 #endif
-  float k = textureLod(uT1, uv, 0.).a, f = floor(k / 512.), n = floor(mod(k, 512.) / 2.);
-  return f == 198. || (n == 60. && (f == 203. || f == 211.));
 }
 bool presDUnEffet(vec2 uv, float loin) {
   for (int i = 0; i < 8; i++) {
@@ -712,7 +683,11 @@ vec4 look(vec2 uv) {
       float a = float(i) * .785398;
       if (!effet(uv + vec2(cos(a), sin(a)) * large / uRes)) dedans = 0.;
     }
+#ifdef JEU
+    float famille = -x.num;
+#else
     float famille = floor(x.num / 512.);
+#endif
     float vif = max(x.clair.r, max(x.clair.g, x.clair.b)), pale = vif - min(x.clair.r, min(x.clair.g, x.clair.b));
     // La fumée et la poussière des explosions ne sont pas de la lumière : leurs gris, un bord doux dans le même gris, ni
     // liseré de feu ni halo. L'explosion voisine les teinte par sa lueur.
@@ -736,20 +711,11 @@ vec4 look(vec2 uv) {
     sens = normalize(vec2(dot(vl, uDroite) >= -.15 ? 1. : -1., .55 + .5 * max(0., dot(vl, haut))));
   }
 #endif
-  // Sur le toit, la nuit, un perso est éclairé par les lampes de la scène : leur côté, leur force, leur teinte.
-  vec3 versLampe = vec3(0., 1., 0.), couleurLampe = vec3(1.);
-  float sousLampe = 0.;
-#ifdef LAMPES_JEU
-  if (x.perso && uNuit > 0.) {
-    sousLampe = smoothstep(.03, .6, lampesDuJeu(x.p, versLampe, couleurLampe));
-    sens = normalize(mix(sens, normalize(vec2(dot(versLampe, uDroite), dot(versLampe, haut)) + vec2(0., .15)), uNuit));
-  }
-#endif
   if (x.fam == 0) {
     teinte = ciel(x.vers, eclat);
 #ifdef JEU
     // Un grillage ou une lueur devant le ciel : ce qu'il en laisse passer, et sa couleur.
-    teinte = teinte * x.ombre + x.clair;
+    teinte = teinte * clamp(x.ombre - x.clair, 0., 1.) + x.clair * mix(1., .35, uNuit);
 #endif
     teinte = mix(teinte, teinte * mix(vec3(.2, .17, .42), vec3(.3, .27, .6), lum(teinte)), uPenombre * mix(1., .65, uNuit));
   }
@@ -758,26 +724,10 @@ vec4 look(vec2 uv) {
 #ifdef JEU
     if (x.fam == DESSIN) teinte = x.clair * mix(vec3(1.), vec3(.62, .64, .82) + mix(teinteP, vec3(.65), .2) * .3 * niveauP, uNuit);
 #else
-    if (x.fam == DESSIN) teinte = x.clair * mix(vec3(1.), vec3(.62, .64, .82) + vec3(.3, .2, .1) * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit * (1. - uScene));
+    if (x.fam == DESSIN) teinte = x.clair * mix(vec3(1.), vec3(.62, .64, .82) + vec3(.3, .2, .1) * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
 #endif
     else {
-      if (uScene > .5) {
-        // Sur le toit, on part de l'image du jeu (ses couleurs, sa nuit, sa pluie) et on y pose une lumière franche.
-        float cf = smoothstep(-.01, .01, x.s);
-        // La nuit, le jeu a déjà posé ses lampes et leurs ombres : on creuse le même partage. Le côté tourné vers elles monte
-        // et chauffe, l'autre tombe dans le bleu sombre, d'autant plus que la lampe est proche.
-        float face = smoothstep(-.06, .14, dot(x.n, versLampe));
-        // Là où aucune lampe ne porte, c'est la lune : son côté, et ses ombres.
-        float portee_ = x.s > 0. ? ombrePortee(x) : 1.;
-        vec3 lune = mix(vec3(.7, .76, 1.08), vec3(1.18, 1.14, 1.18), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
-        vec3 nuitC = mix(lune, mix(vec3(.46, .5, .88), mix(vec3(1.), couleurLampe, .45) * 1.34, face), sousLampe);
-        vec3 jourC = mix(vec3(.64, .57, .86), vec3(1.15, 1.13, 1.11), cf) * mix(vec3(.72, .62, .72), vec3(1.), portee_);
-        teinte = saturer(x.clair, 1.12) * mix(nuitC, jourC, jour);
-        // Les clairs sous la lampe gardent leur couleur au lieu de virer au blanc.
-        teinte /= 1. + max(0., lum(teinte) - .68) * .8 * uNuit;
-        // L'encre et les noirs restent noirs, même du côté de la lumière.
-        teinte = mix(teinte, min(teinte, x.clair), smoothstep(.26, .12, lum(x.clair)));
-      } else {
+      {
         // Une ombre au bord net : la surface qui se détourne du soleil, et ce qui le cache. Ses deux couleurs sont les siennes,
         // poussées : le côté au soleil chaud, l'ombre froide et profonde. Un noir reste noir.
         float seuil = x.fam == PEAU ? -.08 : x.fam == CHEVEUX ? -.12 : .14;
@@ -824,15 +774,14 @@ vec4 look(vec2 uv) {
       float bord = lisiere(uv, x, sens, mix(.018, .022, uNuit)) * (1. - lisiere(uv, x, -sens, .018));
       vec3 lumiere = mix(vec3(1., .97, .93), vec3(.45, .72, 1.), uNuit);
       // La nuit, sur le toit d'essai, le contre-jour vient de la lampe (chaud, et faible loin d'elle), le bleu du ciel est de l'autre côté.
-      if (uScene > .5) lumiere = mix(vec3(1., .97, .93), mix(vec3(.45, .72, 1.), couleurLampe * 1.25, sousLampe), uNuit);
 #ifdef JEU
       lumiere = mix(vec3(1., .97, .93), mix(teinteP, vec3(1.), .06) * 1.3 * niveauP, uNuit);
 #else
-      else lumiere = mix(vec3(1., .97, .93), vec3(1., .74, .46) * 1.3 * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
+      lumiere = mix(vec3(1., .97, .93), vec3(1., .74, .46) * 1.3 * smoothstep(-.02, .62, max(0., 1. - distance(x.p, uLampe) / 6.8)), uNuit);
 #endif
       teinte += bord * lumiere * (.035 + x.clair * mix(.6, .6, uNuit)) * (1. - .55 * lum(teinte));
       float autre = lisiere(uv, x, vec2(-sens.x, sens.y * .3), .011) * (1. - bord);
-      teinte += autre * mix(vec3(.55, .62, 1.) * .22, mix(vec3(.4, .55, 1.) * .14, vec3(.5, .45, 1.) * .14, uScene), uNuit) * (.1 + x.clair);
+      teinte += autre * mix(vec3(.55, .62, 1.) * .22, vec3(.4, .55, 1.) * .14, uNuit) * (.1 + x.clair);
       eclat = (bord * .3) * jour;
     }
   } else {
@@ -842,28 +791,7 @@ vec4 look(vec2 uv) {
     float tache = fbm(st * vec2(.8, 1.2) + 1.6 * vec2(fbm(st * 2.3), fbm(st * 2.3 + 7.)));
     // Une nappe de lumière sur le milieu de la scène, plus sombre vers les bords : l'oeil va à l'action.
     float nappe = smoothstep(17., 3., length(x.p.xz - uCentre.xz));
-    if (uScene > .5) {
-      teinte = saturer(x.clair, 1.14);
-      // Le jour, chaque face est franchement au soleil ou à l'ombre.
-      float au = smoothstep(-.015, .015, x.s);
-      teinte *= mix(vec3(1.), mix(vec3(.6, .66, .91), vec3(1.01, 1.01, 1.01), au), jour);
-      teinte += (1. - teinte) * .2 * au * jour * (1. - uPenombre) * smoothstep(.2, .55, lum(x.clair));
-      teinte *= mix(1., mix(.82, 1.03, nappe), jour);
-      // La nuit, les lampadaires du jeu font la lumière : on la garde entière et on l'écarte du reste. Ce qu'une lampe
-      // atteint monte et chauffe, ce qu'elle n'atteint pas part vers le bleu. Rien n'est écrasé.
-      float l = lum(x.clair);
-      float eclaire_ = smoothstep(.2, .62, l);
-      vec3 creuse = teinte * mix(vec3(.8, .84, 1.14), vec3(1.08, 1., .88), eclaire_);
-      // La lune sépare les faces des murs.
-      creuse *= mix(vec3(.9, .91, 1.), vec3(1.02, 1.02, 1.03), au);
-      // Les très clairs sont retenus : la lumière se lit sans que le sol ou les voitures tournent au blanc.
-      creuse /= 1. + max(0., lum(creuse) - .7) * .7;
-      // Seules les vraies sources débordent : ce que le jeu marque comme allumé.
-      float source = x.fam == ENSEIGNE || x.fam == ALLUMEE ? 1. : 0.;
-      vec3 flambe = mix(creuse, saturer(teinte, 1.4) * 1.14, source);
-      teinte = mix(teinte, flambe, uNuit);
-      eclat = source * smoothstep(.55, .9, l) * .3 * uNuit;
-    } else {
+    {
       float t = smoothstep(-.012, .012, x.s) * smoothstep(.4, .6, x.vis);
 #ifdef OMBRES_PAGE
       if (uDouces > .5) t = smoothstep(-.012, .012, x.s) * ombreSoleil(x);
@@ -910,7 +838,7 @@ vec4 look(vec2 uv) {
     }
 #if defined(OMBRES_PAGE) && !defined(JEU)
     // Les fenêtres éclairent leur façade. Celles qui sont allumées brillent déjà : elles n'en reçoivent pas.
-    if (uFenetres > .5 && uNuit > 0. && uScene < .5 && (x.fam == VILLE || (x.fam == FENETRE && eclat == 0.)))
+    if (uFenetres > .5 && uNuit > 0. && (x.fam == VILLE || (x.fam == FENETRE && eclat == 0.)))
       teinte += (x.clair * .9 + .06) * lueurFenetres(x) * .24 * uFenForce * uNuit;
 #endif
     float peint = smoothstep(.53, .57, tache) * .03 - smoothstep(.43, .39, tache) * .05;
@@ -959,9 +887,10 @@ vec4 look(vec2 uv) {
   if (!x.perso && x.fam == MUR) teinte = mix(teinte, vec3(.99, .99, .98), lisiere(uv, x, vec2(0., 1.), .05) * .4 * jour * (1. - uPenombre) * (1. - smoothstep(20., 60., x.dist)));
   teinte = mix(teinte, trait, c * force);
 #ifdef JEU
-  vec3 lueur = textureLod(uLueur, uv, 0.).rgb;
-  teinte += lueur;
-  eclat = max(eclat, lum(lueur) * .6);
+  // La lumière des effets et des fenêtres, posée par-dessus : l'alpha dit ce qu'elle laisse voir de la surface.
+  vec4 lueur = textureLod(uLueur, uv, 0.);
+  teinte = teinte * lueur.a + lueur.rgb;
+  eclat = max(eclat * lueur.a, smoothstep(.25, .8, lum(lueur.rgb)) * .42);
 #endif
   return vec4(teinte, eclat);
 }`
@@ -1228,6 +1157,71 @@ void main() {
   sortie = s / poids;
 }
 `
+/**
+ * Les particules : des pétales et des poussières qui flottent. Tout leur mouvement est calculé par la carte graphique, dans les sommets.
+ * Dans le jeu, elles suivent celui qu'on regarde, et chaque lampe proche les éclaire.
+ */
+export const GRAINS_SOMMETS = /* glsl */ `in vec4 graine;
+uniform float uTemps, uEch, uNuit, uTaille, uPetales; uniform vec2 uRes;
+#ifdef JEU
+  uniform vec4 uCones[CONES];
+  uniform vec3 uConesVers[CONES], uCentre;
+  uniform int uNbCones;
+  uniform float uSol;
+#else
+  uniform vec3 uLampe;
+  const vec3 uCentre = vec3(0.);
+  const float uSol = 0.;
+#endif
+out float vPetale, vTourne, vLampe;
+void main() {
+  vPetale = step(1. - uPetales, graine.w);
+  vec3 boite = vec3(10., 3.2, 10.), ici = vec3(uCentre.x, 0., uCentre.z);
+  vec3 allure = vec3(.3 + .3 * graine.w, mix(.05 * (graine.y - .5), -.24, vPetale), .07);
+  vec3 p = fract(graine.xyz + (allure * uTemps - ici) / boite) * boite - vec3(5., 0., 5.) + ici + vec3(0., uSol, 0.);
+  p += vec3(sin(uTemps * .9 + graine.w * 40.), sin(uTemps * 1.3 + graine.x * 40.), cos(uTemps * .7 + graine.z * 40.)) * vec3(.18, .12, .18);
+  vec4 vue = viewMatrix * vec4(p, 1.);
+  gl_Position = projectionMatrix * vue;
+  gl_PointSize = clamp(mix(.032, .11, vPetale) * uTaille * projectionMatrix[1][1] * uRes.y * .5 / -vue.z, 2.5 * uEch * uTaille, 30. * uEch * uTaille);
+  vTourne = uTemps * (1. + 2. * graine.x) + graine.z * 20.;
+#ifdef JEU
+  vLampe = 0.;
+  for (int k = 0; k < uNbCones; k++) {
+    vec3 q = (p - uCones[k].xyz) / uCones[k].w;
+    vLampe = max(vLampe, smoothstep(.55, .9, dot(q, uConesVers[k]) / max(length(q), 1e-3)) / (1. + dot(q, q) * .12) * uNuit);
+  }
+#else
+  vec3 q = p - uLampe;
+  vLampe = smoothstep(.55, .9, -q.y / max(length(q), 1e-3)) / (1. + dot(q, q) * .12) * uNuit;
+#endif
+}`
+export const GRAINS = /* glsl */ `uniform sampler2D uProf; uniform vec2 uRes; uniform float uNuit;
+in float vPetale, vTourne, vLampe;
+out vec4 sortie;
+void main() {
+  // Cachée par ce qui est devant.
+  if (textureLod(uProf, gl_FragCoord.xy / uRes, 0.).r < gl_FragCoord.z) discard;
+  vec2 p = gl_PointCoord * 2. - 1.;
+  p = mat2(cos(vTourne), sin(vTourne), -sin(vTourne), cos(vTourne)) * p;
+  if (vPetale > .5) {
+    // Un pétale qui tourne sur lui-même : plus ou moins de face.
+    p.y *= 1.9 + .9 * sin(vTourne * 1.7);
+    float a = smoothstep(1., .75, length(p));
+    vec3 c = mix(vec3(1., .5, .42), vec3(1., .74, .66), step(0., p.x));
+    c = mix(c, c * vec3(.4, .38, .7), uNuit * (1. - min(vLampe * 2.5, 1.)));
+    sortie = vec4(c, a);
+  } else {
+    float a = smoothstep(1., .2, length(p));
+    vec3 c = mix(vec3(1., .97, .86), mix(vec3(.55, .66, 1.), vec3(1., .78, .42), min(vLampe * 2.5, 1.)), uNuit);
+    sortie = vec4(c, a * mix(.75, .35 + min(vLampe * 2., .6), uNuit));
+  }
+}`
+/** Des grains tirés au sort, toujours les mêmes : quatre nombres chacun, de 0 à 1. */
+export function semer(combien) {
+  let graine = 11
+  return Float32Array.from({ length: combien * 4 }, () => (graine = (graine * 16807) % 2147483647) / 2147483647)
+}
+
 /** Un flou dans un sens, pour le halo. Au premier passage, on ne garde que ce qui brille. */
 export const FLOU = /* glsl */ `
 in vec2 vUv;

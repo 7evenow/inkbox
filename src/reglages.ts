@@ -143,12 +143,7 @@ export const FICHES = {
   dessin: {
     titre: 'Dessin',
     fiches: {
-      trait: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
-      traitPerso: fiche('Trait du perso', 1.15, [0, 2.5, 0.05], '×', 'Un peu plus épais que le décor.'),
-      textures: fiche('Textures façon anime', 1, [0, 1, 1], '', 'Les murs peints, le carrelage, les toits et les pavés. À 0 : le décor d’avant.'),
-      trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
-      points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
-      grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),
+      contour: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
       poussiere: fiche('Poussière', 1, [0, 2.5, 0.05], '×', 'Les petits nuages sous ses pieds.'),
       soleil: fiche('Direction du soleil', 108, [0, 360, 1], '°', 'Fait tourner les ombres.'),
       hauteurSoleil: fiche('Hauteur du soleil', 52, [15, 88, 1], '°', 'Plus bas : des ombres plus longues.'),
@@ -159,10 +154,9 @@ export const FICHES = {
     fiches: {
       heure: choix('Heure', ['Comme le jeu', 'Matin', 'Midi', 'Fin de journée', 'Soir'], 'Comme le jeu : la nuit dans la ville, le jour ailleurs.'),
       meteo: choix('Météo', ['Pluie', 'Temps sec'], 'Au sec : ni gouttes, ni flaques, ni reflets, ni bruit de pluie.'),
-      rendu: choix('Rendu', ['My Hero', 'Celui d’avant'], 'Pour comparer le nouveau rendu à l’ancien.'),
       partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe que dans la ville. À 1, elle est partout.'),
-      neons: fiche('Force des néons', 1, [0, 2.5, 0.05], '×', 'Leur éclat, et leur halo dans la brume.'),
-      brume: fiche('Brume', 1, [0, 3, 0.05], '×', 'Plus haut : la rue se perd plus vite.'),
+      eclat: fiche('Éclat des lumières', 1, [0, 2.5, 0.05], '×', 'Le débordement des néons, des fenêtres et des pouvoirs.'),
+      brouillard: fiche('Brouillard', 1, [0, 3, 0.05], '×', 'La nappe au ras du sol. À 0 : il n’y en a pas.'),
       pluie: fiche('Pluie', 1, [0, 2, 0.05], '×', 'À 0 : il ne pleut plus.'),
       reflets: fiche('Sol mouillé', 1, [0, 1.8, 0.05], '×', 'Force des reflets dans les flaques.'),
     },

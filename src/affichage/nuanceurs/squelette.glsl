@@ -8,6 +8,7 @@ in float numero;
 out vec3 vPosition;
 out vec3 vNormale;
 out vec3 vVersOeil;
+out vec3 vAuRepos;
 flat out int vMatiere;
 flat out float vNumero;
 
@@ -26,6 +27,7 @@ vec3 suivre() {
 void poser(vec3 la) {
   vPosition = la;
   vVersOeil = cameraPosition - la;
+  vAuRepos = position;
   vMatiere = int(matiere);
   vNumero = numero;
   gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);

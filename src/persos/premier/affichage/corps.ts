@@ -13,7 +13,7 @@ const LES_SIENS: Nuanceurs = {
   sommets: [SOMMETS],
   aplats: [FILETS, FONDU, LIQUIDE, COULEUR],
   trait: [FILETS, FONDU, TRAIT],
-  ombre: [FILETS, FONDU, 'void main() { fondre(vPosition); couleur = vec4(1.); }'],
+  ombre: [FILETS, FONDU, 'void main() { fondre(vPosition); noter(); }'],
   motifs: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3000 },
 }
 

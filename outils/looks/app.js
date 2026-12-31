@@ -73,7 +73,7 @@ const U = {
   uSoleil: partages.uSoleil, uDroite: { value: new THREE.Vector3() }, uAvant: { value: new THREE.Vector3() },
   uRes: { value: new THREE.Vector2() }, uPlans: { value: new THREE.Vector2(camera.near, camera.far) },
   uTemps: { value: 0 }, uTrait: { value: 1 }, uEch: { value: 1 }, uMaille: { value: 0.001 },
-  uCentre: { value: new THREE.Vector3() }, uScene: { value: 0 }, uNuit: { value: 0 }, uAO: { value: 0 }, uPBR: { value: 0 }, uBruit: { value: 0 }, uGI: { value: 0 },
+  uCentre: { value: new THREE.Vector3() }, uNuit: { value: 0 }, uAO: { value: 0 }, uPBR: { value: 0 }, uBruit: { value: 0 }, uGI: { value: 0 },
   uLeger: { value: 0 }, uAOForce: { value: 1 }, uAOLarge: { value: 1 }, uPBRForce: { value: 1 }, uBruitForce: { value: 1 }, uBruitTaille: { value: 1 }, uGIForce: { value: 1 },
   uLampe: { value: new THREE.Vector3(3, 3.2, 0.6) }, uTete: { value: new THREE.Vector3(0, 1.4, 0) },
   uOmbreP: { value: persoProf }, uVersOmbreP: { value: new THREE.Matrix4() }, uOmbreFlou: { value: 0.005 / 2.2 },

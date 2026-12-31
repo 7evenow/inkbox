@@ -2,13 +2,10 @@
 
 in vec3 vRepos;
 
-uniform vec3 uClair[MATIERES];
-uniform vec3 uOmbre[MATIERES];
-uniform vec2 uReglage[MATIERES];  // où commence l'ombre, et force du liseré
 uniform float uMenace;  // de 0 à 1 : il va frapper
 uniform vec3 uAura;     // la couleur de son aura, qui le borde
 
-const vec3 REFLET = vec3(.24, .19, .36), PAPIER = vec3(.98, .97, .95), VIOLET = vec3(.65, .53, .98);
+const vec3 PAPIER = vec3(.98, .97, .95), VIOLET = vec3(.65, .53, .98);
 
 void main() {
   defaire(vPosition);
@@ -18,9 +15,10 @@ void main() {
     couleur = vec4(gl_FrontFacing || veine > .05 ? PAPIER : VIOLET, 1.);
     return;
   }
-  vec3 n = versDehors();
-  vec2 reglage = uReglage[vMatiere];
-  vec3 teinte = mix(uOmbre[vMatiere], uClair[vMatiere], auSoleil(n, reglage.x)) + lisere(n) * reglage.y * REFLET;
-  float bord = 1. - abs(dot(n, normalize(vVersOeil)));
-  couleur = vec4(mix(teinte, uAura, uMenace * smoothstep(.35, .85, bord) * smoothstep(.75, 1.25, vRepos.y) * .85), 1.);
+  colorier();
+  float bord = 1. - abs(dot(versDehors(), normalize(vVersOeil)));
+  float aura = uMenace * smoothstep(.35, .85, bord) * smoothstep(.75, 1.25, vRepos.y) * .85;
+  couleur.rgb *= 1. - aura;
+  aLOmbre *= 1. - aura;
+  lueur = uAura * aura;
 }

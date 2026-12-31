@@ -7,11 +7,8 @@ import { SANS_TRAIT, Volee } from './volee'
 const PLACES = 48
 /** Pour chacun : où il est, sa naissance, sa durée et son rayon, et sa couleur. */
 const CHAMPS = { ou: 3, vie: 3, teinte: 3 } as const
-/**
- * Sa lumière s'ajoute à ce qui est derrière, sans toucher à l'alpha : celui-ci dit ce qui brille tout seul,
- * et le changer assombrirait la nuit une surface qu'un feu éclaire.
- */
-const AJOUTE = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const
+/** Sa lumière s'ajoute à ce qui est derrière. */
+const AJOUTE = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor } as const
 
 /** Le halo de ses éclats et de ses explosions : un rond de lumière de leur couleur, qui teinte ce qu'il y a autour. */
 export class Halos {
