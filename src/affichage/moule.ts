@@ -56,8 +56,8 @@ export interface Natifs {
   readonly appuis?: { readonly de: string; readonly gestes: readonly string[] }
 }
 
-/** Les os qui la posent sur le sol. */
-const APPUIS = /^(racine|bassin|cuisse|mollet|pied|pointe)/
+/** Les os qui la posent sur le sol, et le bas de son pantalon qui allait avec : ses anciens gestes le resserraient pour leurs appuis à eux. */
+const APPUIS = /^(racine|bassin|cuisse|mollet|pied|pointe|toile|bas[GD])/
 
 export interface InfosGeste {
   duree: number

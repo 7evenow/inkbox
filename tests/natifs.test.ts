@@ -39,6 +39,8 @@ describe('les gestes natifs', () => {
     const repos = depart('Repos')
     for (const nom of ['Son poing dans la paume', 'Ses petards', 'Son baillement']) {
       for (const [piste, pose] of depart(nom)) if (/^(bassin|cuisse|mollet|pied)/.test(piste)) expect(pose).toEqual(repos.get(piste))
+      // Le bas de son pantalon suivait les anciens appuis : resté, il rétrécissait au rythme du geste.
+      expect([...depart(nom).keys()].filter((piste) => /^(toile|bas[GD])/.test(piste))).toEqual([])
     }
   })
 

@@ -129,6 +129,7 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly appuis: Appuis
   private readonly reprise: Reprise
   private readonly buste: Buste
+  private pasDeTemps = 0
   private etaitPosee = false
   private occupee = false
   /** Elle est restée tranquille à cette image. */
@@ -284,6 +285,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   override avancer(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
     this.buste.retirer()
+    this.pasDeTemps = dt
     super.avancer(vue, reglages, dt)
     this.buste.ajouter(this.aPied && vue.auSol, vue.vitesse, dt)
   }
@@ -631,6 +633,7 @@ export class GestesDuDeuxieme extends Gestes {
     if (!this.aPied || !vue.auSol) return
     this.corps.updateMatrixWorld(true)
     const vol = this.piste('Course').part.valeur + this.piste('Sprint').part.valeur
+    this.buste.rebondir(this.pasDeTemps)
     this.appuis.poser(this.corps, 1 - Math.max(0, Math.min(1, vol)))
   }
 

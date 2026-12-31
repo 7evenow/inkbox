@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { tourner } from '../../../affichage/mains'
 import type { Perso } from '../../../affichage/perso'
+import { essai, montrerCurseurs } from './curseurs'
 
 /**
  * Le buste vivant pendant qu'elle se déplace à pied : ce que les gestes ne disent pas, le jeu l'ajoute.
@@ -22,6 +23,9 @@ export class Buste {
   private tour = 0
   private readonly os: { nom: string; os: THREE.Object3D; part: number; avant: THREE.Quaternion; ecrit: THREE.Quaternion }[]
   private vitesse = 0
+  /** Le balancement des bras : chaque os, sa position moyenne, et ce qu'on a écrit par-dessus. */
+  private readonly bras: { os: THREE.Object3D; moyen: THREE.Quaternion; avant: THREE.Quaternion; ecrit: THREE.Quaternion }[]
+  private readonly bassin: { os: THREE.Object3D; moyen: number | null; avant: THREE.Vector3; ecrit: THREE.Vector3 }
   private allure = 0
   private force = 0
   private readonly place = new THREE.Vector3()
@@ -33,11 +37,33 @@ export class Buste {
     const un = (nom: string, part: number) => ({ nom, os: perso.os(nom), part, avant: perso.os(nom).quaternion.clone(), ecrit: perso.os(nom).quaternion.clone() })
     this.os = [...PARTS.map(([nom, part]) => un(nom, part)), un('epauleG', 0), un('epauleD', 0)]
     this.mains = [perso.os('mainG'), perso.os('mainD')]
+    this.bras = ['brasG', 'brasD', 'avantbrasG', 'avantbrasD'].map((nom) => {
+      const q = perso.os(nom).quaternion
+      return { os: perso.os(nom), moyen: q.clone(), avant: q.clone(), ecrit: q.clone() }
+    })
+    const bassin = perso.os('bassin')
+    this.bassin = { os: bassin, moyen: null, avant: bassin.position.clone(), ecrit: bassin.position.clone() }
   }
 
   /** Avant d'écrire les gestes : on retire ce qu'on avait ajouté, pour que rien ne s'accumule. */
   retirer(): void {
-    for (const { os, avant, ecrit } of this.os) if (os.quaternion.equals(ecrit)) os.quaternion.copy(avant)
+    for (const { os, avant, ecrit } of [...this.os, ...this.bras]) if (os.quaternion.equals(ecrit)) os.quaternion.copy(avant)
+    const { os, avant, ecrit } = this.bassin
+    if (os.position.equals(ecrit)) os.position.copy(avant)
+  }
+
+  /** Avant que les pieds ne soient posés : le curseur du rebond monte et descend le bassin plus ou moins. */
+  rebondir(dt: number): void {
+    const b = this.bassin
+    b.ecrit.copy(b.avant.copy(b.os.position))
+    const la = b.os.getWorldPosition(this.place)
+    const y = la.y - this.perso.place.position.y
+    b.moyen = b.moyen === null ? y : b.moyen + (y - b.moyen) * (1 - Math.exp(-2.5 * dt))
+    const plus = (y - b.moyen) * (essai.rebond - 1) * this.force
+    if (Math.abs(plus) < 1e-4) return
+    la.y += plus
+    b.ecrit.copy(b.os.position.copy(b.os.parent!.worldToLocal(la)))
+    b.os.updateMatrixWorld(true)
   }
 
   /** La pose écrite et le corps à sa place. `aPied` : elle se tient, marche ou court, au sol. */
@@ -53,11 +79,18 @@ export class Buste {
     this.tour = suivre(this.tour, borner((g - d) * TORSION, TORDU) * this.force, VIF)
     const elan = borner(this.allure * 0.7, 9) * (aPied ? 1 : 0)
     this.perso.place.getWorldQuaternion(this.sens)
+    if (this.force > 0.5) montrerCurseurs()
+    const ample = 1 + (essai.bras - 1) * this.force
+    for (const b of this.bras) {
+      b.ecrit.copy(b.avant.copy(b.os.quaternion))
+      b.moyen.slerp(b.os.quaternion, 1 - Math.exp(-2 * dt))
+      if (Math.abs(ample - 1) > 1e-3) b.ecrit.copy(b.os.quaternion.copy(this.rotation.copy(b.moyen).slerp(b.avant, ample)))
+    }
     for (const o of this.os) {
       // Autour de son travers, pour se pencher : + vers l'avant.
-      this.pivoter(o.os, this.axe.set(1, 0, 0), o.part > 0 ? o.part * elan : 0)
+      this.pivoter(o.os, this.axe.set(1, 0, 0), (o.part > 0 ? o.part * elan : 0) + o.part * essai.penche * this.force)
       // Debout, pour se tordre : la main gauche devant, l'épaule gauche avance (elle est du côté +x).
-      this.pivoter(o.os, this.axe.set(0, 1, 0), -this.tour * TOURS[o.nom]!)
+      this.pivoter(o.os, this.axe.set(0, 1, 0), -this.tour * TOURS[o.nom]! * (2 * essai.torsion - 1))
       o.ecrit.copy(o.os.quaternion)
     }
   }
