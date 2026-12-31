@@ -57,7 +57,9 @@ def _le_pied(i):
     return courbe([(c["moment"] / 2, c["appui"][i]) for c in CLES] + [(.5 + c["moment"] / 2, c["libre"][i]) for c in CLES])
 
 
-HAUTEUR, PENCHE = _un_pas("bas"), _un_pas("penche")
+HAUTEUR, _PENCHE = _un_pas("bas"), _un_pas("penche")
+# Le buste garde presque le même angle : il ne hoche pas à chaque pas.
+PENCHE = lambda x: 44 + .35 * (_PENCHE(x % 1) - 44)
 PIED_Y, PIED_H, POINTE = _le_pied(0), _le_pied(1), _le_pied(2)
 POSE = .27
 
@@ -73,13 +75,13 @@ def courir(arm, u, fort=1.0):
     # Du côté de la jambe en l'air, la hanche tombe ; les épaules compensent. +1 : appui à gauche.
     appui = onde(u, .12)
     plus = 50 * (fort - 1)
-    penche, bas = PENCHE(pas) + plus, HAUTEUR(pas) * (1.4 - .4 * fort)
+    penche, bas = PENCHE(pas) + plus, HAUTEUR(pas) * .5
     poses.placer(arm, np.array([.012 * appui, .06, jambe + cheville - .10 + .08 * (1 - fort) + bas]), poses.angles(penche=penche * .45, tourne=-hanches, cote=-6 * appui))
     poses.tourner(arm, "dos", poses.angles(penche=PENCHE(pas - .03) * .75 + plus, tourne=-hanches * .1, cote=-appui))
     poses.tourner(arm, "torse", poses.angles(penche=PENCHE(pas - .07) + plus, tourne=buste, cote=3 * onde(u, .17)))
     poses.tourner(arm, "cou", poses.angles(penche=PENCHE(pas - .12) * .5, tourne=buste * .15, cote=onde(u, .2)))
     # La tête regarde devant, et hoche un peu après le choc.
-    poses.tourner(arm, "tete", poses.angles(penche=8 + 3 * onde(pas, .36), tourne=0, cote=0))
+    poses.tourner(arm, "tete", poses.angles(penche=8, tourne=0, cote=0))
     bpy.context.view_layer.update()
 
     for c in "GD":
@@ -102,7 +104,7 @@ def courir(arm, u, fort=1.0):
         ecart = .045 + .03 * (1 - devant) + .02 * (1 - a * a)
         rentre = .035 + .085 * max(0, b)
         # L'épaule accompagne : elle s'avance avec le bras qui monte devant, se lève avec celui qui tire en arrière.
-        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=-SIGNE[c] * 10 * a) * R.from_euler("y", -SIGNE[c] * (7 * max(0, -a) + 4 * onde(pas, .25)), degrees=True))
+        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=-SIGNE[c] * 10 * a) * R.from_euler("y", -SIGNE[c] * (7 * max(0, -a)), degrees=True))
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
         vers = lambda d: np.array([0, -math.sin(math.radians(d)), -math.cos(math.radians(d))])

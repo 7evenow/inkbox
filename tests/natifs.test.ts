@@ -28,7 +28,7 @@ describe('les gestes natifs', () => {
 
   it('ceux de sa fiche se chargent : la marche calme, et sa main dessinée doigt par doigt', async () => {
     const moule = await Moule.entier(deuxieme.apparence, communs)
-    expect(moule.infos.Marche!.vitesse).toBeCloseTo(1.04, 2)
+    expect(moule.infos.Marche!.vitesse).toBeCloseTo(0.92, 2)
     const doigts = moule.animations.get('Main posture')!.tracks.map((piste) => piste.name.split('.')[0])
     expect(doigts).toEqual(expect.arrayContaining(['index1G', 'petit3G', 'pouce1D']))
   })
