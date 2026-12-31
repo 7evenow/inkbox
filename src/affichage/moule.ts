@@ -38,6 +38,9 @@ export interface Apparence {
   trait?: Trait
   /** Son modèle a le squelette du corps commun : les gestes, faits pour celui d'avant, lui sont transposés. Ceux de son modèle, eux, sont déjà les siens. */
   corpsCommun?: boolean
+  /** Sur le corps commun, les cartes de ses habits peints : en chaque point le creux, la rugosité et le métal ; et le relief (normal map). Rangées comme leurs couleurs. */
+  matieres?: Fichier
+  relief?: Fichier
 }
 
 export interface InfosGeste {
@@ -69,6 +72,11 @@ export interface Piece {
 
 /** Ses habits peints : leurs couleurs au soleil, puis à l'ombre. */
 export type Cartes = readonly [soleil: THREE.Texture, ombre: THREE.Texture]
+/** Les cartes de leurs matières, si ce perso en a : voir `Apparence`. */
+export interface Surfaces {
+  readonly matieres: THREE.Texture
+  readonly relief: THREE.Texture
+}
 
 const DEBUT_OMBRE = 0
 
@@ -98,6 +106,7 @@ export class Moule implements Mouvements {
     private readonly squelette: THREE.Skeleton,
     private readonly transposition: Transposition | null = null,
     readonly cartes: Cartes | null = null,
+    readonly surfaces: Surfaces | null = null,
   ) {
     const tons = Object.entries(teintes).map(([nom, teinte]) => ({ ...teinte, famille: teinte.trait === 'cheveux' ? FAMILLES.cheveux : nom.startsWith('Peau') ? FAMILLES.peau : FAMILLES.tissu }))
     this.couleurs = {
@@ -121,7 +130,7 @@ export class Moule implements Mouvements {
     const transposition = apparence.corpsCommun && communs?.origine ? new Transposition(communs.origine, scene) : null
     transposition?.garder(siens)
     const { animations, infos } = communs ? marier(pourLui(communs, transposition), siens) : siens
-    return new Moule(animations, infos, sommets, pieces, apparence.teintes, scene, skeleton, transposition, cartesDe(maillages))
+    return new Moule(animations, infos, sommets, pieces, apparence.teintes, scene, skeleton, transposition, cartesDe(maillages), await surfacesDe(apparence))
   }
 
   /** Son modèle, avec ses gestes rangés à part. */
@@ -133,7 +142,7 @@ export class Moule implements Mouvements {
   /** Le même, avec ces mouvements en plus : ceux d'une scène, qu'il ne fait nulle part ailleurs. */
   avecMouvements(enPlus: Mouvements): Moule {
     const { animations, infos } = pourLui(enPlus, this.transposition)
-    return new Moule(new Map([...this.animations, ...animations]), { ...this.infos, ...infos }, this.sommets, this.pieces, this.teintes, this.modele, this.squelette, this.transposition, this.cartes)
+    return new Moule(new Map([...this.animations, ...animations]), { ...this.infos, ...infos }, this.sommets, this.pieces, this.teintes, this.modele, this.squelette, this.transposition, this.cartes, this.surfaces)
   }
 
   /** Le rang d'une matière dans ses couleurs. -1 : elle n'y est pas. */
@@ -237,6 +246,22 @@ function cartesDe(maillages: readonly THREE.SkinnedMesh[]): Cartes | null {
   return null
 }
 
+async function surfacesDe({ matieres, relief }: Apparence): Promise<Surfaces | null> {
+  // Sans navigateur (les tests), pas d'images à ouvrir.
+  if (!matieres || !relief || typeof Image === 'undefined') return null
+  const ouvrir = async (fichier: Fichier): Promise<THREE.Texture> => {
+    const carte = await new THREE.TextureLoader().loadAsync((await fichier()).default)
+    // Rangées comme dans le modèle : la première ligne en haut. Ce sont des nombres, pas des couleurs.
+    carte.flipY = false
+    carte.colorSpace = THREE.NoColorSpace
+    carte.anisotropy = 8
+    carte.userData.aTous = true
+    return carte
+  }
+  const [lues, pentes] = await Promise.all([ouvrir(matieres), ouvrir(relief)])
+  return { matieres: lues, relief: pentes }
+}
+
 /** Réunit toutes les pièces : une seule liste de sommets, et les triangles de chacune. */
 function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noir' }: Apparence): { sommets: THREE.BufferGeometry; pieces: Piece[] } {
   const total = maillages.reduce((somme, { geometry }) => somme + geometry.getAttribute('position').count, 0)
@@ -245,6 +270,7 @@ function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noi
   const os = new Uint8Array(total * 4)
   const poids = new Float32Array(total * 4)
   const uv = new Float32Array(total * 2)
+  const cuit = new Float32Array(total * 3)
   const matiere = new Uint8Array(total)
   const numero = new Uint16Array(total)
   const matieres = Object.keys(teintes)
@@ -259,6 +285,7 @@ function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noi
     const j = geometry.getAttribute('skinIndex')
     const w = geometry.getAttribute('skinWeight')
     const t = geometry.getAttribute('uv')
+    const c3 = geometry.getAttribute('_cuit')
     // « Charbon__Orange__peint » : un tissu charbon à l'endroit, orange à l'envers, et peint.
     const nomEntier = (material as THREE.Material).name
     const nomMatiere = nomEntier.split('__')[0]!
@@ -269,6 +296,8 @@ function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noi
       position.set([p.getX(i), p.getY(i), p.getZ(i)], k * 3)
       normale.set([n.getX(i), n.getY(i), n.getZ(i)], k * 3)
       if (t) uv.set([t.getX(i), t.getY(i)], k * 2)
+      // Sans rien de mesuré : à l'air, et comme le look l'entend.
+      cuit.set(c3 ? [c3.getX(i), c3.getY(i), c3.getZ(i)] : [1, -1, 0], k * 3)
       for (let c = 0; c < 4; c++) os[k * 4 + c] = j.getComponent(i, c)
       const somme = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i) || 1
       poids.set([w.getX(i) / somme, w.getY(i) / somme, w.getZ(i) / somme, w.getW(i) / somme], k * 4)
@@ -291,6 +320,7 @@ function reunir(maillages: readonly THREE.SkinnedMesh[], { teintes, trait = 'noi
   sommets.setAttribute('position', new THREE.BufferAttribute(position, 3))
   sommets.setAttribute('normal', new THREE.BufferAttribute(normale, 3))
   sommets.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  sommets.setAttribute('cuit', new THREE.BufferAttribute(cuit, 3))
   sommets.setAttribute('skinIndex', new THREE.BufferAttribute(os, 4))
   sommets.setAttribute('skinWeight', new THREE.BufferAttribute(poids, 4))
   sommets.setAttribute('matiere', new THREE.BufferAttribute(matiere, 1))

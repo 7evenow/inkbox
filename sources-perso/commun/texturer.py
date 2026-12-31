@@ -126,7 +126,7 @@ def peindre_une(args):
 
 
 def texturer(pieces, teintes, taille=2048):
-    """Donne `uv` à chaque tissu, rend les deux images et les pièces sans leurs dessins."""
+    """Donne `uv` à chaque tissu, rend les deux images, les pièces sans leurs dessins, et la matière peinte en chaque point (la première ligne en bas)."""
     tissus = [p for p in pieces if p["nom"] in PORTE]
     noms = list(teintes)
     travaux, partis = [], set()
@@ -149,4 +149,4 @@ def texturer(pieces, teintes, taille=2048):
         plan = np.array([teintes[n][ton] for n in noms], np.float32)[image]
         plan = plan.reshape(taille, FIN, taille, FIN, 3).mean((1, 3))
         sorties.append(Image.fromarray(np.round(plan[::-1]).astype(np.uint8)))
-    return sorties, [p for p in pieces if p["nom"] not in partis], 1 - vide.mean()
+    return sorties, [p for p in pieces if p["nom"] not in partis], image

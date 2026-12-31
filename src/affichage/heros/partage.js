@@ -334,7 +334,19 @@ vec3 matiere(vec2 uv, Px x, vec3 c) {
   // rugosité, éclat, part de reflet, métal
   float rude = .8, eclat_ = .05, miroir = 0., metal = 0.;
   vec3 q = textureLod(uT3, uv, 0.).xyz;
-  if (x.fam == PEAU) { rude = .55; eclat_ = .28; }
+  float carte = 0.;
+#ifdef JEU
+  // Un perso qui a ses cartes dit lui-même ce que ce point renvoie : 1 + 0,9 × rugosité, et 2 de plus pour le métal (nuanceurs/commun.frag.glsl).
+  if (x.perso && x.fam != CHEVEUX) carte = textureLod(uNature, uv, 0.).z;
+#endif
+  if (carte > .5) {
+    metal = step(2.5, carte);
+    rude = clamp((carte - 1. - 2. * metal) / .9, 0., 1.);
+    if (metal > .5) { eclat_ = .8; miroir = .45; }
+    else if (rude > .74) return x.fam == PEAU ? c : c + rasant_ * (haut * .55 + .1) * (.6 + .4 * jour);   // mat : un duvet de lumière sur les bords
+    else { eclat_ = .9 * smoothstep(.85, .25, rude); miroir = .4 * smoothstep(.55, .2, rude); }
+  }
+  else if (x.fam == PEAU) { rude = .55; eclat_ = .28; }
   else if (x.fam == CHEVEUX) {
     // L'anneau de lumière des cheveux, cassé mèche par mèche.
     vec3 t = normalize(x.p - uTete);

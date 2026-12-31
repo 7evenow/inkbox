@@ -42,6 +42,7 @@ Travailler dans une copie à part du dépôt, sur le commit à filmer (avec `JEU
 | `fluidite-lancement.mjs [premier\|deuxieme] [essais]` | ce que coûtent l'appui sur F et les six premières secondes |
 | `fluidite-accueil.mjs` | les blocages pendant que l'accueil s'affiche |
 | `semelles.mjs` | la hauteur des semelles pendant la glissade finale |
+| `cartes.mjs [dossier]` | les cartes de matière du deuxième perso : chacune seule, avec et sans, de jour et de nuit, et leur coût |
 | `commun.mjs` | ce que tous partagent |
 
 `filmer-balade.mjs` et `filmer-duel.mjs` : `999` secondes pour la scène entière, `5` pour un essai rapide. Chaque tournage écrit des planches de vignettes dans `planches/`. **Les regarder toutes avant d'envoyer la vidéo** : c'est là que se voient les défauts.

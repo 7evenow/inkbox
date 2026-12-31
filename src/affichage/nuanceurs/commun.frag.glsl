@@ -1,9 +1,12 @@
 // Ses habits peints, et l'envers de ses tissus : deux tons comme toute matière, que le look éclaire.
 uniform sampler2D uHabitsAuSoleil;
 uniform sampler2D uHabitsALOmbre;
+uniform sampler2D uMatieresHabits;  // le creux, la rugosité, le métal
+uniform vec4 uCartes;               // le poids du relief, des creux, des matières ; et 1 si ses habits ont leurs cartes
 
 in vec2 vUv;
 flat in vec2 vTissu;
+in vec3 vCuit;
 
 void main() {
   vec3 clair = uClair[vMatiere], ombre = uOmbre[vMatiere];
@@ -15,5 +18,12 @@ void main() {
     clair = uClair[envers];
     ombre = uOmbre[envers];
   }
-  colorier(clair, ombre, uReglage[vMatiere].x);
+  // Peint et cartographié : point par point. Sinon, ce qui est noté sur ses sommets.
+  vec3 cuit = texture(uMatieresHabits, vUv).rgb;
+  if (vTissu.x < .5 || uCartes.w < .5) cuit = vCuit;
+  // Les creux s'assombrissent, surtout à l'ombre : au soleil, la couleur reste franche.
+  float creux = (1. - cuit.r) * uCartes.y;
+  colorier(clair * (1. - .42 * creux), ombre * (1. - .68 * creux), uReglage[vMatiere].x);
+  // La rugosité et le métal vont au look : voir `matiere` dans heros/partage.js. 0 : il juge lui-même.
+  if (cuit.g >= 0. && uCartes.z > .5) nature.z = 1. + .9 * clamp(cuit.g, 0., 1.) + 2. * step(.5, cuit.b);
 }

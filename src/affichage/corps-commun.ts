@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { Articulations } from './articulations'
+import { EFFETS } from './heros/effets'
 import { attributVif } from './materiau'
 import type { Moule, Piece } from './moule'
 import COULEUR from './nuanceurs/commun.frag.glsl?raw'
 import SOMMETS from './nuanceurs/commun.vert.glsl?raw'
+import TRAIT from './nuanceurs/commun-encre.frag.glsl?raw'
 import { type Nuanceurs, Perso } from './perso'
 import type { Repos } from './repos'
 import { EN_TOILE, type Releve, Toile } from './toile'
@@ -11,13 +13,15 @@ import { EN_TOILE, type Releve, Toile } from './toile'
 const LES_SIENS: Nuanceurs = {
   sommets: [SOMMETS],
   aplats: [COULEUR],
-  trait: ['void main() { tracer(pieceDe(vNumero), familleDe(vNumero)); }'],
+  trait: [TRAIT],
   ombre: ['void main() { noter(); }'],
   motifs: { defines: { MOTIF: 1 } },
 }
 
 /** Quelqu'un sur le corps commun (`sources-perso/commun`) : une seule peau, de vrais doigts, des habits à deux faces et peints, et des étoffes en toile. */
 export class CorpsCommun extends Perso {
+  /** Chaque carte, de 0 (sans) à 1 : pour les montrer une à une. */
+  static readonly cartes = { relief: 1, creux: 1, matiere: 1 }
   override readonly nuanceurs = LES_SIENS
   override readonly uniformes
   /** À faire suivre une fois sa pose choisie, avant ses étoffes. */
@@ -31,7 +35,13 @@ export class CorpsCommun extends Perso {
     // Ses pans réécrivent leurs positions : celles du moule restent au repos.
     for (const forme of [this.pleins, this.motifs]) forme.setAttribute('fixe', this.moule.sommets.getAttribute('position'))
     const [soleil, ombre] = moule.cartes ?? [null, null]
-    this.uniformes = { uHabitsAuSoleil: { value: soleil }, uHabitsALOmbre: { value: ombre } }
+    const surfaces = moule.surfaces
+    this.uniformes = {
+      uHabitsAuSoleil: { value: soleil }, uHabitsALOmbre: { value: ombre },
+      uMatieresHabits: { value: surfaces?.matieres ?? null }, uRelief: { value: surfaces?.relief ?? null },
+      // Ce que chaque carte pèse, lu à chaque image : les creux suivent les réglages de l'occlusion, la brillance ceux des matières.
+      uCartes: { get value() { return CARTES.set(surfaces ? CorpsCommun.cartes.relief : 0, EFFETS.occlusion.oui ? CorpsCommun.cartes.creux * EFFETS.occlusion.force : 0, CorpsCommun.cartes.matiere, surfaces ? 1 : 0) } },
+    }
     this.modele.updateMatrixWorld(true)
     this.articulations = new Articulations(this)
     this.pixel = this.os('cuisseG').getWorldPosition(new THREE.Vector3()).y / HANCHE
@@ -39,6 +49,8 @@ export class CorpsCommun extends Perso {
     this.pans = pans ? new Pans(this, pans) : null
   }
 }
+
+const CARTES = new THREE.Vector4()
 
 /** La hanche est à cette hauteur sur le dessin, en pixels. */
 const HANCHE = 462.4

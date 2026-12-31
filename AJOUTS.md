@@ -14,9 +14,9 @@ Trois états, à vérifier dans le code avant de s'y fier (la liste date du 30 d
 | À préparer | État |
 | --- | --- |
 | Couleur **sans lumière ni ombre peintes** dedans | [jeu] deux tons par matière, au soleil et à l'ombre (`palette.ts`, `teintes.ts` d'un perso) |
-| Normal map (relief) | [jeu] textures du décor avec relief (`textures.ts`). [à construire] pour les persos |
-| Rugosité, métal | [jeu] devinés par famille (`affichage/heros`). [à construire] comme donnée de la matière |
-| Occlusion, si les creux le demandent | [jeu] calculée à l'image (`affichage/heros`) |
+| Normal map (relief) | [jeu] textures du décor avec relief (`textures.ts`). [essai, branche `gx22t1`] persos sur le corps commun : habits peints (`relief.webp`). Formes larges et lisses seulement : un grain fin fait des points dans les ombres |
+| Rugosité, métal | [jeu] devinés par famille (`affichage/heros`). [essai, `gx22t1`] donnée de la matière et de la pièce sur le corps commun (`sources-perso/<perso>/matieres.json`, `matieres.webp`) |
+| Occlusion, si les creux le demandent | [jeu] calculée à l'image (`affichage/heros`). [essai, `gx22t1`] en plus, mesurée par `cartes.py` sur le corps commun |
 | Ce qui émet de la lumière | [jeu] les matières `neon…`, et l'alpha « brille » de l'image |
 
 Proposition pour les aplats : une seule valeur de rugosité et de métal par matière, une carte seulement si la matière varie. PBR léger, surtout les métaux et les vêtements.
