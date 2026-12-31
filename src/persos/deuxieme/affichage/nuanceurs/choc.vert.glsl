@@ -12,8 +12,10 @@ flat out vec4 vEtat;   // de 0 à 1, son hasard, 1 sur une garde, et l'angle du 
 
 void main() {
   float part = (uTemps - vie.x) / vie.y;
-  vLa = coin;
-  vEtat = vec4(part, sens.w, vie.w, 0.);
+  // Plus large que lui : ses lambeaux partent au-delà.
+  vLa = coin * 1.3;
+  // Son hasard change à chaque dessin : il crépite comme les étoiles.
+  vEtat = vec4(part, fract(sens.w + floor(max(uTemps - vie.x, 0.) * 15.) * .618), vie.w, 0.);
   if (part < 0. || part >= 1.) {
     gl_Position = vec4(2., 2., 2., 1.);
     return;
@@ -23,7 +25,7 @@ void main() {
   vEtat.w = atan(dot(sens.xyz, haut) + .02, dot(sens.xyz, droite));
   // Déjà grand dès sa première image, il s'ouvre à peine plus.
   float taille = vie.z * 1.5 * (.8 + .35 * sqrt(part));
-  vec3 la = ou + (droite * coin.x + haut * coin.y) * taille;
+  vec3 la = ou + (droite * vLa.x + haut * vLa.y) * taille;
   gl_Position = projectionMatrix * viewMatrix * vec4(la, 1.);
   // Devant les deux corps : vue de dos, elle cacherait ce qu'elle frappe.
   vec3 oeil = cameraPosition - ou;

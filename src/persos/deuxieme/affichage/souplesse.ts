@@ -8,9 +8,17 @@ import { Coudes } from './coudes'
 export const VESTE: readonly Brin[] = (['devant', 'dos'] as const).map((ou) => ({
   os: [[`ourlet${ou}`, 0.3]], dernier: 0.195, ressort: 170, mollit: 1, calme: 11, air: 1.2, pese: 8, flotte: 0, dehors: [0, 0, ou === 'devant' ? 1 : -1], glisse: 0.12,
 }))
-/** Ce qu'elle a de souple des deux côtés : ses macarons et leurs mèches, le bord de ses manches, les cordons de son col. `dehors` : vu du côté gauche. */
+/** Ses cheveux du milieu : la nuque et la frange. Ils ne rentrent jamais dans sa tête. */
+const CHEVEUX: readonly Brin[] = [
+  { os: [['arriere', 0.25]], dernier: 0.2, ressort: 260, mollit: 1, calme: 10, air: 1.6, pese: 4, flotte: 0, dehors: [0, 0, -1], brise: 5 },
+  { os: [['frange', 0.12]], dernier: 0.09, ressort: 340, mollit: 1, calme: 12, air: 1.5, pese: 3, flotte: 0, dehors: [0, 0, 1], brise: 3 },
+]
+/** Ce qu'elle a de souple des deux côtés : ses macarons et leurs mèches, les mèches de côté, le bord de ses manches, les cordons de son col. `dehors` : vu du côté gauche. */
 export const PAIRES: readonly Brin[] = [
-  { os: [['macaron', 0.14], ['flamme', 0.42]], dernier: 0.094, ressort: 620, mollit: 0.45, calme: 13, air: 1.2, pese: 5, flotte: 6 },
+  // Ses macarons tiennent bien à sa tête ; les mèches qui en sortent bougent comme des flammes.
+  { os: [['macaron', 0.14], ['flamme', 0.42]], dernier: 0.094, ressort: 620, mollit: 0.45, calme: 13, air: 1.2, pese: 5, flotte: 6, brise: 15 },
+  // Les mèches qui tombent de chaque côté du visage.
+  { os: [['cote', 0.22]], dernier: 0.14, ressort: 300, mollit: 1, calme: 11, air: 1.6, pese: 4, flotte: 0, dehors: [1, 0, 0], brise: 6 },
   { os: [['cloche', 0.45]], dernier: 0.14, ressort: 150, mollit: 1, calme: 10, air: 1.6, pese: 9, flotte: 0 },
   { os: [['lien', 0.8]], dernier: 0.065, ressort: 150, mollit: 1, calme: 4.5, air: 1.5, pese: 9, flotte: 0, dehors: [0, 0, 1] },
 ]
@@ -18,6 +26,7 @@ export const PAIRES: readonly Brin[] = [
 /** Tous les brins, des deux côtés. */
 export const lesBrins = (): Brin[] => [
   ...VESTE,
+  ...CHEVEUX,
   ...(['G', 'D'] as const).flatMap((cote) =>
     PAIRES.map((brin): Brin => {
       const os = brin.os.map(([nom, plie]) => [nom + cote, plie] as const)

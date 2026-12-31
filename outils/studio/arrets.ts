@@ -211,7 +211,7 @@ export class RueDArret {
   }
 
   dessiner(oeil: Oeil, reglages: Reglages, temps: number): void {
-    this.rendu.dessiner(oeil.camera, { place: this.presence.parties.corps.place.position, entoure: false, eclair: AUCUN }, reglages, temps)
+    this.rendu.dessiner(oeil.camera, { place: this.presence.parties.corps.place.position, eclair: AUCUN }, reglages, temps)
   }
 }
 const AUCUN = sansEclair()

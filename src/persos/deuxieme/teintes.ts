@@ -17,7 +17,7 @@ export const TEINTES: Record<string, Teinte> = {
   Menthe: { clair: [119, 249, 175], ombre: [66, 190, 138] },
   MentheOmbre: { clair: [40, 150, 104], ombre: [40, 150, 104] },
   Cuir: { clair: [76, 43, 14], ombre: [50, 27, 9] },
-  Charbon: { clair: [56, 53, 57], ombre: [34, 32, 37], lisere: 0.32 },
+  Charbon: { clair: [56, 53, 57], ombre: [34, 32, 37] },
   CharbonOmbre: { clair: [25, 23, 27], ombre: [18, 16, 21] },
-  Nuit: { clair: [22, 20, 26], ombre: [10, 9, 13], lisere: 0.6 },
+  Nuit: { clair: [22, 20, 26], ombre: [10, 9, 13] },
 }

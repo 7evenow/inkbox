@@ -5,7 +5,7 @@ import { CHEVEUX, ETOFFES, type Peau, PEAUX, plie, TEINTES as DES_PNJ } from '..
 /** La couleur de leur bande : on la voit sur chacun d'eux, et sur personne d'autre dans la rue. */
 const CORAIL: Couleur = [255, 92, 62]
 const vif = (clair: Couleur, ombre: Couleur): Teinte => ({ clair, ombre })
-const etoffe = (clair: Couleur, lisere = 0): Teinte => ({ clair, ombre: [clair[0] * 0.5, clair[1] * 0.46, clair[2] * 0.58 + 6], lisere })
+const etoffe = (clair: Couleur): Teinte => ({ clair, ombre: [clair[0] * 0.5, clair[1] * 0.46, clair[2] * 0.58 + 6] })
 
 /** Un crâne rasé : l'ombre des cheveux sur la peau. */
 export const rase = ({ Peau: { clair, ombre } }: Peau, cheveux: Teinte): Teinte => {
@@ -14,9 +14,9 @@ export const rase = ({ Peau: { clair, ombre } }: Peau, cheveux: Teinte): Teinte 
 }
 
 /** Leurs vêtements : sombres, usés, jamais gais. */
-export const CUIRS_ET_JEANS: readonly Teinte[] = [etoffe([46, 42, 56], 0.55), etoffe([60, 54, 62], 0.5), etoffe([84, 88, 70]), etoffe([98, 44, 54]), etoffe([58, 70, 108], 0.4), etoffe([112, 82, 62]), etoffe([92, 88, 104])]
-export const MAILLOTS: readonly Teinte[] = [etoffe([206, 200, 192]), etoffe([54, 50, 62], 0.5), etoffe([138, 132, 142]), etoffe([120, 48, 56])]
-export const NOIR: Teinte = etoffe([40, 36, 48], 0.6)
+export const CUIRS_ET_JEANS: readonly Teinte[] = [etoffe([46, 42, 56]), etoffe([60, 54, 62]), etoffe([84, 88, 70]), etoffe([98, 44, 54]), etoffe([58, 70, 108]), etoffe([112, 82, 62]), etoffe([92, 88, 104])]
+export const MAILLOTS: readonly Teinte[] = [etoffe([206, 200, 192]), etoffe([54, 50, 62]), etoffe([138, 132, 142]), etoffe([120, 48, 56])]
+export const NOIR: Teinte = etoffe([40, 36, 48])
 
 export const SIGNE: Teinte = vif(CORAIL, [206, 52, 58])
 
@@ -33,8 +33,8 @@ export const TEINTES: Record<string, Teinte> = {
   Crete: SIGNE,
   Marque: SIGNE,
   Tatouage: vif([58, 54, 88], [40, 34, 64]),
-  Acier: { clair: [150, 152, 168], ombre: [88, 86, 112], lisere: 0.6 },
-  Lame: { clair: [236, 242, 250], ombre: [158, 166, 196], lisere: 0.5 },
+  Acier: { clair: [150, 152, 168], ombre: [88, 86, 112] },
+  Lame: { clair: [236, 242, 250], ombre: [158, 166, 196] },
   Bois: vif([206, 158, 104], [150, 100, 82]),
   Ruban: ETOFFES[8]!,
   Laiton: vif([240, 196, 92], [184, 128, 72]),

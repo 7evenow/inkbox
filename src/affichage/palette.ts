@@ -62,4 +62,14 @@ export const aDesFenetres = (matiere: Matiere): boolean => ['immeuble', 'brique'
 
 export const numeroDeMatiere = (matiere: Matiere): number => MATIERES.indexOf(matiere)
 
+/** Ce qu'est une surface, pour le look : il ne traite pas de la même façon une peau, un tissu, un mur. Les numéros sont ceux de `heros/partage.js`. */
+export const FAMILLES = { peau: 1, cheveux: 2, tissu: 3, dessin: 4, sol: 5, mur: 6, ville: 7, accent: 8, fenetre: 9, enseigne: 10, allumee: 11 } as const
+
+/** Les façades, ce qui a une couleur franche ou du métal, et les vitres. Tout le reste est un mur. Le sol se reconnaît à sa face, dans `decor.frag.glsl`. */
+export const familleDeMatiere = (matiere: Matiere): number => {
+  if (aDesFenetres(matiere)) return FAMILLES.ville
+  if (['verreAuto', 'vitreAuto', 'vitrine'].includes(matiere)) return FAMILLES.fenetre
+  return ['corail', 'jaune', 'violet', 'metal', 'laiton'].includes(matiere) || matiere.endsWith('Auto') ? FAMILLES.accent : FAMILLES.mur
+}
+
 export const enUnites = (couleur: Couleur): [number, number, number] => [couleur[0] / 255, couleur[1] / 255, couleur[2] / 255]

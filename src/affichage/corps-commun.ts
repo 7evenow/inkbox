@@ -12,7 +12,7 @@ const LES_SIENS: Nuanceurs = {
   sommets: [SOMMETS],
   aplats: [COULEUR],
   trait: ['void main() { tracer(pieceDe(vNumero), familleDe(vNumero)); }'],
-  ombre: ['void main() { couleur = vec4(1.); }'],
+  ombre: ['void main() { noter(); }'],
   motifs: { defines: { MOTIF: 1 } },
 }
 
@@ -28,6 +28,8 @@ export class CorpsCommun extends Perso {
 
   constructor(moule: Moule) {
     super(moule.avec('tissu', 3, (repos) => tissus(moule, repos)))
+    // Ses pans réécrivent leurs positions : celles du moule restent au repos.
+    for (const forme of [this.pleins, this.motifs]) forme.setAttribute('fixe', this.moule.sommets.getAttribute('position'))
     const [soleil, ombre] = moule.cartes ?? [null, null]
     this.uniformes = { uHabitsAuSoleil: { value: soleil }, uHabitsALOmbre: { value: ombre } }
     this.modele.updateMatrixWorld(true)

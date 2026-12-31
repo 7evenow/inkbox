@@ -292,7 +292,7 @@ export class Vue {
     this.poser(instant, dt)
     this.armer(this.acteur, instant, dt)
     const { corps } = this.acteur.figurant
-    this.rendu.dessiner(this.camera, { place: corps.place.position, entoure: false, eclair: sansEclair() }, REGLAGES, this.temps)
+    this.rendu.dessiner(this.camera, { place: corps.place.position, eclair: sansEclair() }, REGLAGES, this.temps)
     this.reperer(instant)
     this.dessus.render(this.scene, this.camera)
   }

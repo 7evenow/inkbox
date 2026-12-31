@@ -109,7 +109,7 @@ class Modele {
     oeil.position.set(x + s * Math.cos(hausse) * distance, haut + Math.sin(hausse) * distance, z + c * Math.cos(hausse) * distance)
     oeil.lookAt(x, haut, z)
     oeil.updateMatrixWorld(true)
-    this.rendu.dessiner(oeil, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, temps)
+    this.rendu.dessiner(oeil, { place: this.corps.place.position, eclair: AUCUN }, reglages, temps)
   }
 }
 

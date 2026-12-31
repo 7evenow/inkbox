@@ -214,6 +214,6 @@ export class Acteur {
   }
 
   dessiner(oeil: Oeil, reglages: Reglages): void {
-    this.rendu.dessiner(oeil.camera, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, 0)
+    this.rendu.dessiner(oeil.camera, { place: this.corps.place.position, eclair: AUCUN }, reglages, 0)
   }
 }

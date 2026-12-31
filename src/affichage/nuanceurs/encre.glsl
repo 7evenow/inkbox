@@ -1,5 +1,5 @@
 // Prépare le tracé des contours : la direction de la surface et le numéro de la pièce.
-// La composition trace ensuite l'encre là où l'un des deux change d'un coup.
+// Le look trace ensuite un contour fin là où l'un des deux change d'un coup.
 
 vec4 marquer(vec3 n, float numero, float famille) {
   n /= abs(n.x) + abs(n.y) + abs(n.z);

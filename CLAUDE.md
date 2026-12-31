@@ -17,6 +17,8 @@ Les méthodes sont dans `.claude/skills/`. Lire celle qui concerne la tâche **a
 | Un combat de boss | `.claude/skills/inkbox-boss/SKILL.md` |
 | Filmer sur le PC de Théo | `.claude/skills/inkbox-tournage/SKILL.md` |
 
+**Avant d'ajouter un objet, une texture, un personnage, une lumière ou des particules : `AJOUTS.md`**, ce qu'il faut préparer à chaque fois (cartes de matière, poids de vent, lumière).
+
 ## La carte du code sur une machine neuve
 
 Chaque fil du projet démarre sur une machine neuve : avant la première recherche dans le code, lancer `bash outils/carte/installer.sh` depuis le dépôt (environ 15 secondes, aucun token). Ensuite, suivre la section `graphify` en bas de ce fichier.
@@ -38,7 +40,9 @@ Il est très exigeant sur l'allure et les animations. Ces règles viennent de se
 - **Fluide, jamais rigide.** Chaque geste part d'où finit le précédent. Tout le corps participe, pas seulement le bras. Il veut « l'impression que c'est une scène de film ».
 - **Une action nouvelle a son geste à elle.** Un tir sans le bras tendu ni la pose de charge a été refusé. Un effet lancé sans que le corps le lance ne passe pas.
 - **Cinématiques : la ligne Spider-Man.** Une seule prise qui suit l'action, des angles vivants, du dynamisme, jamais de champ contre champ. Détail et méthode dans la fiche `inkbox-cinematique`.
-- **Rester dans le style déjà validé.** Les explosions du deuxième perso sont des étoiles à quatre branches et des éclats, jamais du feu ni de la fumée. L'encre du premier est liquide, noire, en coulées et en flaques, jamais des petites boules ni une couleur grise.
+- **My Hero est la base, et le seul rendu** (Théo, 31 décembre : « l'ancien style, il n'existe plus »). Le jeu doit ressembler un pour un à la page des looks (`outils/looks/`), avec tous ses effets : ombres douces, lumière rebondie, matières, grain, étalonnage, bloom, profondeur de champ. Jamais de points, de hachures ni d'ombre violette plate. La page et le jeu partagent le même code (`src/affichage/heros/partage.js`) et les mêmes valeurs (`effets.ts`) : ne pas en écrire une deuxième version.
+- **Le brouillard et les particules se dosent selon la situation** : lieu, heure, météo, scène, pouvoir. Même dessin que sur la page, mais leur quantité se règle dans `LIEUX` et `SOUS_LA_PLUIE` (`effets.ts`).
+- **Rester dans le style déjà validé.** Les explosions du deuxième perso sont des étoiles à quatre branches et des éclats, et peuvent avoir de la flamme et de la fumée (l'ancienne règle « jamais de feu ni de fumée » est levée, Théo, 30 décembre). L'encre du premier est liquide, noire, en coulées et en flaques, jamais des petites boules ni une couleur grise.
 - **Rien d'inutile.** Une figure, un effet ou un marqueur doit servir. « Faut pas trop en faire. »
 - **Crédible.** Les pieds ne glissent pas et touchent le sol, rien ne traverse un corps, un mur ou une voiture, les personnages se regardent quand ils se parlent, un décor n'a pas l'air posé exprès (voitures alignées sur des places, une vraie cage d'escalier).
 - **Lisible en combat.** Chaque grosse attaque s'annonce, se voit et s'esquive.

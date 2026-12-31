@@ -1,32 +1,14 @@
 // Ce que le sol mouillé reflète, en petit : un point sur deux dans chaque sens suffit à un reflet.
-// La composition le remet à la taille de l'image, sans déborder sur ce qui est devant.
+// `situation.frag.glsl` le remet à la taille de l'image, sans déborder sur ce qui est devant.
 
-in vec2 vEcran;
+// Se place après COMMUN (partage.js) et flaques.glsl.
 
-uniform sampler2D uCouleur;
-uniform sampler2D uEncre;
-uniform sampler2D uProfondeur;
-uniform vec2 uPlans;
-uniform mat4 uVersMonde;
-uniform vec3 uOeil;
-uniform vec3 uAirNuit;
-uniform mat4 uVersEcran;      // de la ville à l'écran
-uniform float uTemps;
+uniform sampler2D uImage;     // l'image du look
 uniform float uPluie;
+uniform vec4 uLampes[LAMPES];
+uniform vec3 uTeintes[LAMPES], uVers[LAMPES];
 
-out vec4 couleur;             // l'alpha : à quelle distance est ce sol. 0 : pas de sol ici
-
-vec3 normale(vec2 plat) {
-  vec2 p = plat * 2. - 1.;
-  vec3 n = vec3(p, 1. - abs(p.x) - abs(p.y));
-  float t = max(-n.z, 0.);
-  n.xy -= t * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
-  return normalize(n);
-}
-
-float distanceDe(float profondeur) {
-  return uPlans.x * uPlans.y / (uPlans.y - profondeur * (uPlans.y - uPlans.x));
-}
+const vec3 AIR_NUIT = vec3(.04, .026, .088);
 
 /** Les ronds que font les gouttes dans une flaque. */
 vec2 ronds(vec2 p) {
@@ -48,23 +30,24 @@ vec4 suivre(vec3 p, vec3 r, float hasard) {
   float pas = .22, loin = pas * (.4 + hasard);
   vec3 trouve = vec3(0.);
   for (int i = 0; i < 26; i++) {
-    vec4 q = uVersEcran * vec4(p + r * loin, 1.);
+    vec4 q = uVP * vec4(p + r * loin, 1.);
     if (q.w <= 0.) break;
     vec2 e = q.xy / q.w * .5 + .5;
     if (e.x < 0. || e.x > 1. || e.y > 1. || e.y < 0.) break;
-    float la = distanceDe(textureLod(uProfondeur, e, 0.).r);
+    float la = distanceDe(textureLod(uProf, e, 0.).r);
     float ecart = q.w - la;
     if (ecart > 0. && ecart < pas * 1.6 + .25) {
       // Entre ce pas et le précédent, on cherche le bord exact.
       float a = loin - pas, b = loin;
       for (int k = 0; k < 4; k++) {
         float m = (a + b) * .5;
-        q = uVersEcran * vec4(p + r * m, 1.);
+        q = uVP * vec4(p + r * m, 1.);
         e = q.xy / q.w * .5 + .5;
-        if (q.w > distanceDe(textureLod(uProfondeur, e, 0.).r)) b = m; else a = m;
+        if (q.w > distanceDe(textureLod(uProf, e, 0.).r)) b = m; else a = m;
       }
       vec2 marge = smoothstep(vec2(0.), vec2(.06), e) * smoothstep(vec2(0.), vec2(.06), 1. - e);
-      return vec4(min(textureLod(uCouleur, e, 0.).rgb, vec3(4.)), marge.x * marge.y);
+      vec3 vu = textureLod(uImage, e, 0.).rgb;
+      return vec4(min(vu * vu, vec3(4.)), marge.x * marge.y);
     }
     pas *= 1.17;
     loin += pas;
@@ -85,20 +68,17 @@ vec3 neonsVus(vec3 p, vec3 r) {
     vec3 travers = normalize(vec3(r.z, 0., -r.x));
     float large = dot(ecart, travers);
     float haut = dot(ecart, ecart) - large * large;
-    somme += uCouleurs[i] * exp(-large * large * 1.6 - haut * .09) * smoothstep(-.1, .3, dot(-l, uVers[i]));
+    somme += uTeintes[i] * uTeintes[i] * exp(-large * large * 1.6 - haut * .09) * smoothstep(-.1, .3, dot(-l, uVers[i]));
   }
   return somme * .8;
 }
 
 void main() {
-  couleur = vec4(0.);
-  vec4 encre = textureLod(uEncre, vEcran, 0.);
-  if (encre.w * 255. > 199.5 || normale(encre.xy).y < .9) return;
-  float profondeur = textureLod(uProfondeur, vEcran, 0.).r;
-  if (profondeur >= 1.) return;
-  float distance = distanceDe(profondeur);
-  vec4 fond = uVersMonde * vec4(vEcran * 2. - 1., 1., 1.);
-  vec3 p = uOeil + fond.xyz / fond.w * (distance / uPlans.y);
+  sortie = vec4(0.);   // l'alpha : à quelle distance est ce sol. 0 : pas de sol ici
+  Px x = lire(vUv);
+  if (x.fam != SOL || x.n.y < .9) return;
+  float distance = x.dist;
+  vec3 p = x.p;
   // Sous terre, le sol est sec.
   if (p.y < -.9) return;
   float flaque = flaques(p.xz);
@@ -117,7 +97,7 @@ void main() {
     r.y = max(r.y, .02);
     vec4 vu = suivre(p + vec3(0., .03, 0.), r, tirage);
     reflet += vu.rgb * vu.a * .5;
-    if (vu.a < .99) reflet += (neonsVus(p, r) + uAirNuit * .8) * (1. - vu.a) * .5;
+    if (vu.a < .99) reflet += (neonsVus(p, r) + AIR_NUIT * .8) * (1. - vu.a) * .5;
   }
-  couleur = vec4(reflet, distance);
+  sortie = vec4(reflet, distance);
 }

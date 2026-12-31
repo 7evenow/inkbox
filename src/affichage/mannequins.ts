@@ -19,8 +19,6 @@ const LOIN = 70
 const SIMPLE = 16
 /** Autour du milieu de son corps, rien de lui ne dépasse cette distance, en mètres. */
 const AMPLE = 2.4
-/** Plus près que ça, leur ombre se dessine aussi. */
-const PROCHE = 13
 /** Ils se défont en encre en ce temps, en secondes. Achevé au milieu d'une scène, il éclate : c'est presque aussitôt. */
 const [SE_DEFAIT, ECLATE] = [0.4, 0.09]
 /** Il est entier à cette part de son retour : la suite, c'est lui qui se relève. */
@@ -116,8 +114,6 @@ interface Corps {
 /** Les adversaires à l'image : les mannequins d'encre, et ceux de la bande. */
 export class Mannequins {
   private readonly corps: Corps[]
-  /** L'un d'eux est tout près du perso. */
-  entoure = false
   /** Un seul se fait couper en deux à la fois. Tous les mannequins d'encre se ressemblent, un double leur suffit ; les autres ont chacun le leur, fait la première fois. */
   private readonly moities = new Map<CorpsDeMannequin | null, Moities>()
   /** Un seul attaque à la fois : un seul trait suffit. */
@@ -173,14 +169,12 @@ export class Mannequins {
   avancer({ x, z, mannequins: tous }: Vue, cache: (n: number) => boolean, dt: number): void {
     // Un boss s'ajoute à la fin de la liste : il a son image à lui.
     const mannequins = tous.length > this.corps.length ? tous.slice(0, this.corps.length) : tous
-    this.entoure = false
     if (!mannequins.some(({ coupe, jambes }) => coupe || jambes)) for (const moities of this.moities.values()) moities.effacer()
     this.corps.forEach((corps, n) => {
       const mannequin = mannequins[n]!
       const parti = mannequin.etat === 'défait' && mannequin.depuis > dureeDuCorps(corps, mannequin)
       const loin = Math.hypot(mannequin.x - x, mannequin.z - z)
       const visible = !parti && loin < LOIN && !cache(n)
-      if (visible && loin < PROCHE) this.entoure = true
       corps.montrer(visible, loin > SIMPLE ? corps.perso.legers : undefined)
       if (visible) this.animer(corps, mannequin, dt)
       if (mannequin.coupe || mannequin.jambes) this.moitiesDe(corps).montrer(visible)

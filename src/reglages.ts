@@ -7,6 +7,8 @@
  * Unités : mètres, secondes, degrés.
  */
 
+import { CURSEURS, EFFETS, nomDuCurseur } from './affichage/heros/effets'
+
 export interface Fiche {
   nom: string
   /** Valeur de départ. */
@@ -16,6 +18,10 @@ export interface Fiche {
   pas: number
   unite: string
   aide: string
+  /** Des choix nommés, à la place d'un curseur : la valeur est leur rang. */
+  choix?: readonly string[]
+  /** L'effet du rendu dont il fait partie. Son interrupteur, lui, porte le nom de l'effet et ouvre la section. */
+  effet?: string
 }
 
 /** Des groupes de réglages, dans l'ordre du panneau. */
@@ -31,6 +37,25 @@ export const fiche = (
   unite: string,
   aide: string,
 ): Fiche => ({ nom, depart, min, max, pas, unite, aide })
+
+/** Un réglage à choisir parmi quelques noms, le premier au départ. */
+export const choix = (nom: string, noms: readonly string[], aide: string): Fiche => ({ ...fiche(nom, 0, [0, noms.length - 1, 1], '', aide), choix: noms })
+
+/** Pour chaque effet du rendu, son interrupteur puis ses curseurs. Leur départ est ce que dit effets.ts, et le jeu les y remet (`appliquer`). */
+function reglagesDesEffets(): Record<string, Fiche> {
+  const fiches: Record<string, Fiche> = {}
+  for (const [effet, nomDeLEffet, curseurs] of CURSEURS) {
+    fiches[effet] = choix(nomDeLEffet, ['Allumé', 'Éteint'], '')
+    for (const [cle, nom, bornes, unite, par, aide] of curseurs) {
+      const depart = Number((((EFFETS[effet] as unknown as Record<string, number>)[cle]! * par).toFixed(2)))
+      fiches[nomDuCurseur(effet, cle)] = { ...fiche(nom, depart, bornes, unite, aide), effet: nomDeLEffet }
+    }
+  }
+  return fiches
+}
+
+/** La pluie qui tombe : aucune par temps sec. */
+export const averse = ({ meteo, pluie }: { meteo: number; pluie: number }): number => (meteo ? 0 : pluie)
 
 export const FICHES = {
   course: {
@@ -135,11 +160,7 @@ export const FICHES = {
   dessin: {
     titre: 'Dessin',
     fiches: {
-      trait: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
-      traitPerso: fiche('Trait du perso', 1.15, [0, 2.5, 0.05], '×', 'Un peu plus épais que le décor.'),
-      trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
-      points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
-      grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),
+      contour: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
       poussiere: fiche('Poussière', 1, [0, 2.5, 0.05], '×', 'Les petits nuages sous ses pieds.'),
       soleil: fiche('Direction du soleil', 108, [0, 360, 1], '°', 'Fait tourner les ombres.'),
       hauteurSoleil: fiche('Hauteur du soleil', 52, [15, 88, 1], '°', 'Plus bas : des ombres plus longues.'),
@@ -148,11 +169,13 @@ export const FICHES = {
   ambiance: {
     titre: 'Ambiance',
     fiches: {
+      heure: choix('Heure', ['Comme le jeu', 'Matin', 'Midi', 'Fin de journée', 'Soir'], 'Comme le jeu : la nuit dans la ville, le jour ailleurs.'),
+      meteo: choix('Météo', ['Pluie', 'Temps sec'], 'Au sec : ni gouttes, ni flaques, ni reflets, ni bruit de pluie.'),
       partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe que dans la ville. À 1, elle est partout.'),
-      neons: fiche('Force des néons', 1, [0, 2.5, 0.05], '×', 'Leur éclat, et leur halo dans la brume.'),
-      brume: fiche('Brume', 1, [0, 3, 0.05], '×', 'Plus haut : la rue se perd plus vite.'),
       pluie: fiche('Pluie', 1, [0, 2, 0.05], '×', 'À 0 : il ne pleut plus.'),
       reflets: fiche('Sol mouillé', 1, [0, 1.8, 0.05], '×', 'Force des reflets dans les flaques.'),
+      // Le rendu My Hero, effet par effet.
+      ...reglagesDesEffets(),
     },
   },
   perso: {
@@ -243,7 +266,8 @@ function arrondir({ min, max, pas }: Fiche, valeur: number): number {
 const decimales = (pas: number): number => (String(pas).split('.')[1] ?? '').length
 
 /** La valeur telle qu'on la lit : « 8,8 m/s ». */
-export function enTexte({ pas, unite }: Fiche, valeur: number): string {
+export function enTexte({ pas, unite, choix }: Fiche, valeur: number): string {
+  if (choix) return choix[valeur] ?? ''
   const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales(pas), maximumFractionDigits: decimales(pas) })
   if (unite === '') return nombre
   return unite === '×' ? `× ${nombre}` : `${nombre} ${unite}`

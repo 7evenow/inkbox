@@ -3,6 +3,10 @@
 in vec3 vPosition;
 in vec3 vNormale;
 flat in float vNumero;
+flat in int vMatiere;
+in vec3 vAuRepos;
+
+uniform vec2 uReglage[MATIERES];  // où commence l'ombre, et la famille
 
 out vec4 couleur;
 
@@ -12,5 +16,7 @@ float pieceDe(float numero) { return mod(numero, 256.); }
 float familleDe(float numero) { return 200. + floor(numero / 256.); }
 
 void tracer(float piece, float famille) {
+  // Le point au repos : le grain de la matière y reste accroché. Et de quoi est faite cette pièce.
+  forme = vec4(vAuRepos, uReglage[vMatiere].y);
   couleur = marquer(normalize(vNormale) * (gl_FrontFacing ? 1. : -1.), piece, famille);
 }

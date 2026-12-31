@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { brise } from './heros/effets'
 import type { Perso } from './perso'
 
 /** L'os qui la porte, puis à droite, au-dessus du sol, devant, et son rayon. Au repos, en mètres. */
@@ -19,6 +20,8 @@ export interface Brin {
   readonly pese: number
   /** Immobile, il flotte. */
   readonly flotte: number
+  /** La prise du vent qui souffle sur la ville (voir `brise`). Sans elle, il n'y est pas sensible. */
+  readonly brise?: number
   /** Il glisse sur ces boules au lieu d'y entrer. */
   readonly boules?: readonly Boule[]
   /** Posé contre son corps, il ne peut s'en écarter que de ce côté : à droite, en haut, devant. */
@@ -112,6 +115,12 @@ export class Brins {
         vise.copy(debut).addScaledVector(droit, un.long)
         const onde = this.temps * VAGUE - n * 0.9 + k * 1.9
         vent.set(Math.sin(onde), 0.5 + 0.8 * Math.sin(onde * 0.83 + 2), Math.sin(onde * 0.71 + 4)).multiplyScalar(brin.flotte * (0.6 + 0.4 * n)).add(pesanteur)
+        if (brin.brise && brise.force > 0) {
+          // Des rafales qui montent et retombent, et chaque mèche qui frémit à son rythme.
+          const rafale = 0.65 + 0.35 * Math.sin(this.temps * 1.3) * Math.sin(this.temps * 0.57 + 1)
+          const frisson = 0.3 * Math.sin(this.temps * 7.3 + k * 1.7 - n * 0.8)
+          vent.addScaledVector(SOUFFLE, brin.brise * brise.force * (rafale + frisson))
+        }
         this.balancer(un, brin, brin.ressort * brin.mollit ** n, dt)
         tenir(un, boules)
       })
@@ -166,6 +175,8 @@ function tenir({ os, long, plie, dehors, glisse, bout }: Os, boules: Pret['boule
 }
 
 const HAUT = new THREE.Vector3(0, 1, 0)
+/** D'où souffle le vent : le même partout. */
+const SOUFFLE = new THREE.Vector3(1, 0.15, 0.3).normalize()
 const DROIT = new THREE.Quaternion()
 // Rien n'est créé d'une image à l'autre. Pour l'os en cours : d'où il part, son sens au repos, où son bout devrait être.
 const debut = new THREE.Vector3(), droit = new THREE.Vector3(), vise = new THREE.Vector3()

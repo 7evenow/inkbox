@@ -8,6 +8,17 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 
 Dernière mise à jour : 26 décembre 2026, 6 h 55.
 
+## Le rendu du jeu : My Hero (décidé le 31 décembre 2026)
+
+- **My Hero est la base, et le seul rendu.** « L'ancien style, il n'existe plus, c'est-à-dire qu'on ne l'utilisera plus. La base, c'est My Hero avec tous les effets. » Cette règle l'emporte sur tout ce que les pages plus bas disent de l'ancien dessin.
+- **Le jeu ressemble un pour un à la page des looks**, avec tous ses effets : étalonnage, tone mapping, matières, grain, lumière rebondie, ombres douces, ombres des lampes, fenêtres, occlusion, bloom, profondeur de champ, vent.
+- **Jamais de points dans les ombres**, même au loin : loin, une ombre plus simple mais lisse et de la bonne couleur.
+- **Le brouillard et les particules sont « situationnels »** : le même dessin, dosé selon le lieu, l'heure, la météo, la scène et le pouvoir.
+- **L'heure** se choisit par matin, midi, fin de journée ou soir, sans curseur ; la **météo** se coupe.
+- **Le flou ne commence qu'au loin** (Théo, 31 décembre : « le flou, là, il est beaucoup trop proche »). Tout ce avec quoi on joue reste net.
+- **Un curseur pour chaque effet**, dans le jeu, pour qu'il les règle lui-même (31 décembre).
+- Plus tard : des réglages maximum, moyen et faible pour le joueur.
+
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.
@@ -297,5 +308,6 @@ Théo la trouve « assez brouillon visuellement ». La direction ci-dessous lui 
    - **Une seule touche** (27 décembre, 20 h 52), après essai : « le fait que ce soit avec L1 et R1, ça j'apprécie pas. […] on ait juste besoin d'appuyer sur une touche […] un truc au-dessus de la voiture […] la touche du device utilisé […] si on se trouve au-dessus, on fait exploser le moteur, si on se trouve devant, on arrête la voiture. Et peut-être qu'on pourra en ajouter un ou 2 autres. » Fait avec △ / Y / F, et deux manières de plus (par derrière, sur le flanc). À juger par lui.
    - **Après les avoir vus au studio** (27 décembre, 21 h 51) : explosions à la mesure du geste, qui montrent le pouvoir sans cacher la voiture ; aucun bras à travers le corps. La poussée procédurale des bras (`affichage/bras.ts`) est coupée face à une voiture : les bras sont ceux du dessin. Pour juger un bras, mesurer dans le rejeu, pas seulement le clip seul.
    - **Ses explosions, refaites** (27 décembre, 22 h à 22 h 45), et mises dans le jeu : « des étoiles seules, ça manque du côté feu ». Références envoyées : flamme en aplats du rouge sombre au jaune pâle, masses en bouillons, longues langues, et une fumée qui **prend la direction de l'explosion et a du souffle**. Refusés : braises en losanges ou en gouttes, point net qui clignote, petits nuages de fumée ronds (« dégueulasse »). Toujours à la mesure du geste.
+   - **Le feu et la fumée sont permis** (30 décembre) : « j'avais dit : jamais de fumée et de feu. Alors ça […] on n'a plus besoin de […] rester dessus ». Les passages plus haut qui l'interdisent ne valent plus.
   - **La nuit** (27 décembre, 23 h) : les explosions éblouissaient, et les têtes avaient un contour plus clair que le visage (« effet dégueu »). La nuit, le trait d’un perso reste noir, à peine brun aux cheveux ; le bord aux couleurs des néons ne se pose que sur les tissus presque noirs ; le souffle d’une explosion éclaire la rue bien moins fort (`nuit.frag.glsl`), et sa flamme brille moins (`ADOUCIE`).
    - **Puis son oui pour le deuxième perso** (27 décembre, 19 h 37) : « juste se poser sur le toit pour qu'il s'arrête, c'est nul », « une ou deux manières, que ce soit pas hyper redondant ». Fait, à juger par lui : de face à deux paumes, et le moteur crevé d'une main. Pour le premier perso, rien n'est décidé : lui demander.
