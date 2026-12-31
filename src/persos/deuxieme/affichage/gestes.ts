@@ -16,6 +16,7 @@ import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
 import { Appuis } from '../../../affichage/appuis'
+import { Reprise } from './reprise'
 import { ATTENTE, Attentes, type Claquement, SES_ATTENTES } from './attentes'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
 import { CorpsSouple, type Partout, type Vie } from './corps-souple'
@@ -29,8 +30,10 @@ const SIENNES = [...GESTES_DE_CHOC, ...SES_ATTENTES, ...LES_FIGURES, 'File', ...
 const DE_COMBAT = [...[...TOUS_LES_COUPS, ...TOUTES_LES_ESQUIVES, GRANDE_VRILLE, ...SCENES.poings, ...SCENES.pieds].map(({ nom }) => nom), 'Garde de rue', 'Bond de rue', 'Garde fermee', 'Garde avance', 'Garde encaisse', 'Tir', 'Tir charge', 'Eclipse', 'Arrete une voiture', 'Creve le moteur', 'Retient une voiture', 'Frappe le flanc'].flatMap((nom) => [nom, cote(nom, true)])
 /** D'un coup au suivant, elle ne s'arrête pas : le premier s'efface en ce temps-là. Elle entre dans le premier un peu plus doucement, et se remet en garde en celui-ci. Une esquive l'arrache à ce qu'elle faisait en ce dernier. En secondes. */
 const [D_UN_COUP_A_L_AUTRE, SE_BAT, SE_REMET, S_ARRACHE] = [0.12, 0.1, 0.2, 0.07]
-/** Le temps d'une transition entre l'arrêt, ses occupations, la marche et la course, en secondes. */
-const PAS_A_PAS = 0.28
+/** Le temps d'une transition entre la marche et la course, et celui, plus posé, de son retour à l'attente, en secondes. */
+const [PAS_A_PAS, RETOUR] = [0.24, 0.6]
+/** Une occupation s'installe en ce temps-là, et rend la place à son attente en celui-ci, en secondes. */
+const [ENTREE, SORTIE] = [0.4, 0.9]
 
 /** Elle rentre la tête en ce temps-là, et un coup arrêté la secoue en celui-ci, en secondes. Son geste s'efface à partir de cette part. Elle prend son pas à cette vivacité. */
 const [SE_COUVRE, SECOUEE, S_EFFACE, PREND_SON_PAS] = [0.09, 0.05, 0.6, 14]
@@ -123,6 +126,9 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly attentes = new Attentes()
   private aPied = false
   private readonly appuis: Appuis
+  private readonly reprise: Reprise
+  private etaitPosee = false
+  private occupee = false
   /** Elle est restée tranquille à cette image. */
   private tranquille = false
   private readonly armer: Calque
@@ -191,6 +197,7 @@ export class GestesDuDeuxieme extends Gestes {
     this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
     this.souple = new CorpsSouple(perso)
     this.appuis = new Appuis(perso)
+    this.reprise = new Reprise(perso)
     this.bras = new Bras(perso)
   }
 
@@ -332,14 +339,23 @@ export class GestesDuDeuxieme extends Gestes {
   protected override attendre(vue: VueDuDeuxieme, dt: number): void {
     if (!this.arrete(vue)) return
     this.tranquille = true
+    if (!this.etaitPosee) this.reprise.commencer()
     const [repos, sienne] = [this.piste('Repos'), this.piste(ATTENTE)]
     sienne.but += repos.but
     repos.but = 0
     sienne.boucler(dt)
     const fait = this.attentes.avancer(dt, (nom) => this.piste(nom).duree, (claquement) => this.claquements.push(claquement))
-    if (!fait) return
+    if (!fait) {
+      if (this.occupee) this.reprise.commencer()
+      this.occupee = false
+      return
+    }
+    this.occupee = true
+    this.reprise.oublier()
+    const { duree } = this.piste(fait.nom)
     this.piste(fait.nom).place = fait.place
-    this.animations.remplacer(fait.nom, 1)
+    // Elle entre dans son geste et en sort en douceur : sa fin ne la repose pas d'un coup.
+    this.animations.remplacer(fait.nom, palier(0, ENTREE, fait.place * duree) * palier(0, SORTIE, (1 - fait.place) * duree))
   }
 
   /** Ses mains s'allument, puis claquent en arrière. Ensuite, plus personne ne la voit. */
@@ -595,7 +611,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
     // D'un geste à l'autre sur ses deux pieds (arrêt, occupations, marche, course), elle prend le temps de passer.
-    if (this.aPied) return Math.max(PAS_A_PAS, super.fondu(vue, reglages))
+    if (this.aPied) return Math.max(this.tranquille ? RETOUR : PAS_A_PAS, super.fondu(vue, reglages))
     if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
   }
@@ -648,6 +664,13 @@ export class GestesDuDeuxieme extends Gestes {
     const libre = this.lancee && !EN_CHARGE.includes(vue.mouvement)
     this.assiette.avancer(libre ? dvx * Math.cos(vue.cap) - dvz * Math.sin(vue.cap) : 0, this.surSaPente(vue), dt)
     allure.set(vx, vy, vz)
+    // Elle n'est plus posée : ses gestes reprennent la main, sans retard.
+    if (!this.tranquille) {
+      this.reprise.oublier()
+      this.occupee = false
+    }
+    this.etaitPosee = this.tranquille
+    this.reprise.avancer(dt)
   }
 
   /** À quel point cette partie de son corps balance pendant qu'elle se bat. */
