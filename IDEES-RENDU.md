@@ -156,6 +156,8 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 **Hors du curseur, exprès** : le suivi du perso, qui a ses réglages (« Suivi », « Suivi en hauteur »). Plus mou, la caméra passe derrière le bord d'un toit et saute.
 
+**Sensation de vitesse** (demandée le 31 décembre : « une caméra dynamique ») : avec la vitesse, elle recule, élargit le champ, le laisse filer quand il accélère d'un coup, et le décale dans l'image dans les virages. Réglage « Dynamisme », 0 pour l'enlever. Les départs du premier (fouet, fusée) gardent leur propre cadrage (`vitesseSentie` dans les consignes).
+
 **Ce qui reste à faire** : régler au ressenti avec lui (course, saut, combat, visée), manette en main.
 
 ## Par quoi commencer (proposition, à discuter avec lui)
