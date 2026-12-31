@@ -34,7 +34,7 @@ import { BarreDeVie } from './interface/barre-de-vie'
 import { RENDEZ_VOUS } from './persos/tous'
 import type { FicheDePerso } from './persos/contrat'
 import type { Pret } from './persos/troupe'
-import type { Reglages } from './reglages'
+import { averse, type Reglages } from './reglages'
 import { deLaBase, type Evenement } from './simulation/evenements'
 import { Horloge, PAS } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
@@ -405,7 +405,7 @@ export class Partie {
     this.rames?.placer(camera.oeil.position, part)
     this.objets?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
-    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
+    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && averse(reglages.ambiance) > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.auLarge = jeu.boss !== null
@@ -427,7 +427,7 @@ export class Partie {
     const arene = this.adversaire?.boss.combat.arene
     if (jeu.boss && jeu.boss.depuisLaFin !== null) this.arrivee.vaincu()
     if (this.prochain && arene && this.arrivee.franchie(jeu.corps, arene) && !jeu.boss) this.lancerLeDuel()
-    if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+    if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, averse(reglages.ambiance))
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position
     this.rendu.abri = lisser(this.rendu.abri, this.jeu.terrain.plafond(x, z, 0, y) < y + TOIT ? 1 : 0, 6, dt)
@@ -499,7 +499,7 @@ export class Partie {
       const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
       this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dt)
       this.rames?.placer(camera.oeil.position, 1)
-      if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+      if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, averse(reglages.ambiance))
       this.rendu.abri = lisser(this.rendu.abri, 0, 6, dt)
       this.temps += dt
       if (scene === this.mue?.scene) this.remplirSaBarre(this.mue.scene.instant)
@@ -556,9 +556,12 @@ export class Partie {
 
   private get sujet(): Sujet {
     const { presence } = this.enJeu
-    if (this.enCours?.tourne) return { place: this.enCours.milieu, entoure: true, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
-    return { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    if (this.enCours?.tourne) return { place: this.enCours.milieu, scene: true, sol: this.solSous, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
+    return { place: presence.parties.corps.place.position, sol: this.solSous, eclair: this.calme ? JAMAIS : presence.eclair }
   }
+
+  /** Le sol sous les pieds, pour ceux que la pluie fait se refléter. */
+  private readonly solSous = (x: number, z: number, sous: number) => this.jeu.terrain.sol(x, z, 0, sous)
 
   dessiner(): void {
     // Ici, pour que l'image d'après efface aussitôt celle qui montre tout.

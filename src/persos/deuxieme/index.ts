@@ -1,5 +1,5 @@
 import CORRECTIONS from './corrections.json'
-import { Perso } from '../../affichage/perso'
+import { CorpsCommun } from '../../affichage/corps-commun'
 import type { FicheDePerso } from '../contrat'
 import { EffetsDeSceneDuDeuxieme } from './affichage/cinema'
 import { PresenceDuDeuxieme } from './affichage/presence'
@@ -15,9 +15,9 @@ import { TOUCHES } from './touches'
 export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DEUXIEME> = {
   nom: 'Le nouveau',
   resume: 'Les explosions : propulsion, vol, poings et pieds.',
-  apparence: { corrections: CORRECTIONS, modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre' },
+  apparence: { corrections: CORRECTIONS, modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./gestes.glb?inline'), () => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre', corpsCommun: true, matieres: () => import('./matieres.webp?inline'), relief: () => import('./relief.webp?inline') },
   figurant(moule) {
-    const corps = new Perso(moule)
+    const corps = new CorpsCommun(moule)
     const souplesse = new Souplesse(corps)
     return { corps, apres: (dt) => souplesse.avancer(dt), oublier: () => souplesse.oublier(), effets: (outils) => new EffetsDeSceneDuDeuxieme(outils, corps) }
   },

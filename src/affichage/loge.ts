@@ -4,6 +4,8 @@ import { materiau, type Uniformes } from './materiau'
 import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
 import CORPS from './nuanceurs/corps.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
+import OMBRE from './nuanceurs/ombre.glsl?raw'
+import type { Reflechi } from './heros/miroir'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import SQUELETTE from './nuanceurs/squelette.glsl?raw'
 import type { Perso } from './perso'
@@ -11,8 +13,8 @@ import type { Perso } from './perso'
 /** Ordre de dessin : les peintures se posent sur les murs, les motifs sur le perso, puis le ciel remplit ce qui reste. Les lueurs se posent sur tout. */
 export const ORDRE = { peinture: 1, motif: 2, ciel: 3, grillage: 4, lueur: 5 }
 
-/** Pour les ombres, seule la distance compte : rien à colorier. */
-export const RIEN = 'out vec4 couleur; void main() { couleur = vec4(1.); }'
+/** Pour les ombres, seule la distance compte. Les ombres douces la lisent pour savoir ce qui cache, et de loin ou de près. */
+export const SANS_COULEUR = `${OMBRE}void main() { noter(); }`
 export const OPTIONS_OMBRE: THREE.ShaderMaterialParameters = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 4 }
 const FORME_SEULE = 'void main() { gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.); }'
 
@@ -31,6 +33,10 @@ export interface Plateau {
   readonly lumiere: Uniformes
   readonly decor: DeuxPasses
   readonly eclats: Eclats
+  /** Tous ceux qui sont dans la ville. */
+  readonly persos: Set<Perso>
+  /** Leurs corps, que le sol mouillé reflète. */
+  readonly reflechis: Set<Reflechi>
   /** Rend un matériau qui ne sert plus. */
   readonly rendre: (materiau: THREE.Material) => void
 }
@@ -41,6 +47,8 @@ export interface Plateau {
  */
 export class Loge {
   private readonly objets: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = []
+  private readonly habitants: Perso[] = []
+  private readonly reflets: Reflechi[] = []
 
   constructor(private readonly plateau: Plateau) {}
 
@@ -50,7 +58,7 @@ export class Loge {
     const objets = [
       { scene: plateau.image, matiere: aplats },
       { scene: plateau.encre, matiere: encre },
-      ...(ombre ? [{ scene: plateau.ombre, matiere: materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE) }] : []),
+      ...(ombre ? [{ scene: plateau.ombre, matiere: materiau(FORME_SEULE, SANS_COULEUR, {}, OPTIONS_OMBRE) }] : []),
     ].map(({ scene, matiere }) => {
       const objet = new THREE.Mesh(new THREE.BufferGeometry(), matiere)
       objet.frustumCulled = false
@@ -72,6 +80,11 @@ export class Loge {
     this.plateau.eclats.allumer(eclat)
   }
 
+  /** Un gros pouvoir plonge la ville dans la pénombre, de 0 à 1, le temps de cette image. */
+  assombrir(force: number): void {
+    this.plateau.eclats.assombrir(force)
+  }
+
   /** Un de ses effets tord l'air autour de lui, le temps de cette image. */
   onder(onde: Onde): void {
     this.plateau.eclats.ondes.push(onde)
@@ -85,7 +98,7 @@ export class Loge {
   /** Pose un objet qui se déplace, dessiné comme le décor, avec son ombre. Renvoie ses images, une par passe : elles bougent ensemble. */
   porter(forme: THREE.BufferGeometry | null): THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] {
     const { image, encre, ombre, decor } = this.plateau
-    return ([[image, decor.aplats], [encre, decor.encre], [ombre, materiau(FORME_SEULE, RIEN, {}, OPTIONS_OMBRE)]] as const).map(([scene, matiere]) => {
+    return ([[image, decor.aplats], [encre, decor.encre], [ombre, materiau(FORME_SEULE, SANS_COULEUR, {}, OPTIONS_OMBRE)]] as const).map(([scene, matiere]) => {
       const objet = new THREE.Mesh(forme ?? new THREE.BufferGeometry(), matiere)
       objet.frustumCulled = false
       return this.poser(scene, objet)
@@ -95,6 +108,8 @@ export class Loge {
   /** Fait entrer quelqu'un dans la ville. Renvoie de quoi le cacher, lui donner une forme plus simple, ou lui retirer son ombre, quand il est loin. */
   habiter(perso: Perso): (visible: boolean, forme?: THREE.BufferGeometry, ombre?: boolean) => void {
     const { plateau } = this
+    plateau.persos.add(perso)
+    this.habitants.push(perso)
     const { nuanceurs, uniformes, moule: { couleurs } } = perso
     const defines = { MATIERES: couleurs.uClair.value.length }
     const deuxFaces = { defines, side: THREE.DoubleSide }
@@ -102,15 +117,18 @@ export class Loge {
     const [sommets, tons] = [[SQUELETTE, ...nuanceurs.sommets], [LUMIERE, CORPS, ...nuanceurs.aplats]]
     const aplats = materiau(sommets, tons, eclaires, deuxFaces)
     // Un motif est posé sur une pièce : ses nuanceurs le tirent vers la caméra pour qu'il ne s'y enfonce pas.
-    const aplatsMotifs = materiau(sommets, tons, eclaires, { ...deuxFaces, depthWrite: false, ...nuanceurs.motifs, defines: { ...defines, ...nuanceurs.motifs.defines } })
-    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], uniformes, deuxFaces)
-    const ombre = materiau(sommets, ['in vec3 vPosition; out vec4 couleur;', ...nuanceurs.ombre], uniformes, { ...OPTIONS_OMBRE, ...deuxFaces })
+    const aplatsMotifs = materiau(sommets, tons, eclaires, { ...deuxFaces, depthWrite: false, ...nuanceurs.motifs, defines: { ...defines, ...nuanceurs.motifs.defines, POSE: 1 } })
+    const traits = materiau(sommets, [ENCRE, CORPS_ENCRE, ...nuanceurs.trait], { ...couleurs, ...uniformes, uAuRepos: { value: perso.moule.auRepos } }, deuxFaces)
+    const ombre = materiau(sommets, ['in vec3 vPosition;', OMBRE, ...nuanceurs.ombre], uniformes, { ...OPTIONS_OMBRE, ...deuxFaces })
 
     const pleins = this.poser(plateau.image, perso.objet(perso.pleins, aplats))
     const motifs = this.poser(plateau.image, perso.objet(perso.motifs, aplatsMotifs))
     motifs.renderOrder = ORDRE.motif
     const trace = this.poser(plateau.encre, perso.objet(perso.pleins, traits))
     const projete = this.poser(plateau.ombre, perso.objet(perso.pleins, ombre))
+    const reflechi = { perso, pleins, motifs }
+    plateau.reflechis.add(reflechi)
+    this.reflets.push(reflechi)
     return (visible, forme = perso.pleins, avecOmbre = visible) => {
       perso.visible = visible
       for (const objet of [pleins, motifs, trace]) objet.visible = visible
@@ -130,10 +148,14 @@ export class Loge {
       if (objet instanceof THREE.SkinnedMesh) objet.skeleton.dispose()
       // Le décor et la lumière sont à tout le monde. Le reste est à lui, avec les images qu'il a peintes pour ses effets.
       if (!(material instanceof THREE.ShaderMaterial) || material === decor.aplats || material === decor.encre) continue
-      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture) uniforme.value.dispose()
+      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture && !uniforme.value.userData.aTous) uniforme.value.dispose()
       rendre(material)
     }
     this.objets.length = 0
+    for (const perso of this.habitants) this.plateau.persos.delete(perso)
+    this.habitants.length = 0
+    for (const reflechi of this.reflets) this.plateau.reflechis.delete(reflechi)
+    this.reflets.length = 0
   }
 
   private poser<T extends THREE.Mesh<THREE.BufferGeometry, THREE.Material>>(scene: THREE.Scene, objet: T): T {

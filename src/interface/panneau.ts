@@ -137,6 +137,7 @@ export class Panneau {
 
   private construireLigne(reglage: Reglage): Ligne {
     const { fiche, cle } = reglage
+    if (fiche.choix) return this.construireChoix(reglage, fiche.choix)
     const id = `reglage-${idDe(cle)}`
     const { min, max, pas } = fiche
     const curseur = creer('input', { type: 'range', id, min: String(min), max: String(max), step: String(pas), 'aria-describedby': `${id}-aide` })
@@ -176,6 +177,38 @@ export class Panneau {
     return { reglage, racine, montrer }
   }
 
+  /** Un réglage à noms : un bouton par choix, à la place du curseur. */
+  private construireChoix(reglage: Reglage, noms: readonly string[]): Ligne {
+    const { fiche, cle } = reglage
+    const id = `reglage-${idDe(cle)}`
+    const boutons = noms.map((nom) => creer('button', { type: 'button', role: 'radio' }, nom))
+    const titre = creer('span', { id, class: 'nom' }, fiche.nom)
+    // L'interrupteur d'un effet ouvre sa section : pas de phrase sous lui.
+    const racine = creer(
+      'div',
+      { class: fiche.aide ? 'ligne' : 'ligne tete' },
+      titre,
+      creer('div', { class: 'choix', role: 'radiogroup', 'aria-labelledby': id, 'aria-describedby': `${id}-aide` }, ...boutons),
+      ...(fiche.aide ? [creer('p', { id: `${id}-aide` }, fiche.aide)] : []),
+    )
+    const montrer = () => {
+      boutons.forEach((bouton, rang) => bouton.setAttribute('aria-checked', String(rang === reglage.valeur)))
+      racine.classList.toggle('change', estChange(reglage))
+    }
+    boutons.forEach((bouton, rang) =>
+      bouton.addEventListener('click', () => {
+        reglage.valeur = rang
+        this.avant = null
+        montrer()
+        this.compter()
+        this.suites.garder()
+        bouton.blur()
+      }),
+    )
+    montrer()
+    return { reglage, racine, montrer }
+  }
+
   /** Le bilan en bas du panneau, et un point sur chaque groupe où une valeur a changé. */
   private compter(): void {
     const changes = this.lignes.filter(({ reglage }) => estChange(reglage) && reglage.groupe !== TOUJOURS_LA)
@@ -207,7 +240,7 @@ export class Panneau {
   private async copier(): Promise<void> {
     const lignes = this.lignes
       .filter(({ reglage }) => estChange(reglage))
-      .map(({ reglage: { titre, fiche, valeur } }) => `${titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
+      .map(({ reglage: { titre, fiche, valeur } }) => `${fiche.effet ?? titre}, ${fiche.nom} : ${enTexte(fiche, valeur)} (départ : ${enTexte(fiche, fiche.depart)})`)
     const texte = ['Mes réglages Inkbox', ...lignes].join('\n')
     this.boutonCopier.blur()
     try {

@@ -70,7 +70,7 @@ export interface Modele {
 
 const reunir = async (fichiers: readonly Fichier[]): Promise<Mouvements> => {
   const lus = await Promise.all(fichiers.map((f) => lireLesMouvements(f)))
-  return { animations: new Map(lus.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...lus.map(({ infos }) => infos)) as Record<string, InfosGeste> }
+  return { animations: new Map(lus.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...lus.map(({ infos }) => infos)) as Record<string, InfosGeste>, origine: lus[0]?.origine }
 }
 
 let base: Promise<Mouvements> | null = null

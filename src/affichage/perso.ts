@@ -18,7 +18,7 @@ const DE_BASE: Nuanceurs = {
   sommets: [SOMMETS],
   aplats: [COULEUR],
   trait: ['void main() { tracer(pieceDe(vNumero), familleDe(vNumero)); }'],
-  ombre: ['void main() { couleur = vec4(1.); }'],
+  ombre: ['void main() { noter(); }'],
   motifs: { defines: { MOTIF: 1 } },
 }
 
@@ -37,11 +37,14 @@ export class Perso {
   /** Ce que ses nuanceurs lisent à chaque image, en plus de ses couleurs. */
   readonly uniformes: Uniformes = {}
   protected readonly squelette: THREE.Skeleton
+  /** L'os de sa tête, s'il en a une. */
+  readonly tete: THREE.Object3D | undefined
 
   constructor(readonly moule: Moule) {
     const { modele, squelette } = moule.tirer()
     this.modele = modele
     this.squelette = squelette
+    this.tete = modele.getObjectByName('tete')
     this.place.add(modele)
     const pieces = (motif: boolean) => moule.pieces.filter((piece) => piece.motif === motif)
     this.pleins = avecTriangles(moule.sommets, pieces(false))

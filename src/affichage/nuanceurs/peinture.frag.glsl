@@ -1,6 +1,3 @@
-in vec3 vPosition;
-in vec3 vNormale;
-in vec2 vSurface;
 in vec2 vImage;
 flat in int vMatiere;
 flat in vec3 vCanal;
@@ -19,8 +16,10 @@ void main() {
   float peint = smoothstep(.5 - flou, .5 + flou, force);
   if (peint < .004) discard;
 
-  vec3 n = normalize(vNormale);
-  float soleil = smoothstep(.0, .02, dot(n, uSoleil)) * ensoleillement(vPosition, n);
-  vec3 ombre = uOmbre[vMatiere] * (1. - trame(vSurface, .24) * uTrame * vec3(.2, .21, .1));
-  couleur = vec4(mix(ombre, uClair[vMatiere], soleil), peint);
+  couleur = vec4(uClair[vMatiere], peint);
+  aLOmbre = uOmbre[vMatiere];
+#ifdef NEON
+  // Un mot en néon : allumé la nuit, il éclaire.
+  nature = vec4(11., .5, 0., step(.5, peint));
+#endif
 }

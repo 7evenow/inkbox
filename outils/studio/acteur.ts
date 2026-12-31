@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { CorpsCommun } from '../../src/affichage/corps-commun'
 import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
-import { Perso } from '../../src/affichage/perso'
+import type { Perso } from '../../src/affichage/perso'
 import { Rendu, sansEclair } from '../../src/affichage/rendu'
 import { Souplesse } from '../../src/persos/deuxieme/affichage/souplesse'
 import { CorpsDuPremier } from '../../src/persos/premier/affichage/corps'
@@ -16,7 +17,7 @@ import { changements, enDegres, type Lieu, Retoucheur, type Retouches } from './
 const CORPS: Readonly<Record<Qui, (moule: Moule) => { corps: Perso; souple?: Souplesse }>> = {
   premier: (moule) => ({ corps: new CorpsDuPremier(moule) }),
   deuxieme(moule) {
-    const corps = new Perso(moule)
+    const corps = new CorpsCommun(moule)
     return { corps, souple: new Souplesse(corps) }
   },
 }
@@ -64,7 +65,7 @@ export class Acteur {
   }
 
   static async ouvrir(qui: Qui, toile: HTMLCanvasElement): Promise<Acteur> {
-    const moule = await Moule.lire(PERSOS[qui].apparence, await mouvementsDeBase())
+    const moule = await Moule.entier(PERSOS[qui].apparence, await mouvementsDeBase())
     return new Acteur(qui, toile, moule, new Rendu(toile, PLATEAU, 'haute'))
   }
 
@@ -213,6 +214,6 @@ export class Acteur {
   }
 
   dessiner(oeil: Oeil, reglages: Reglages): void {
-    this.rendu.dessiner(oeil.camera, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, 0)
+    this.rendu.dessiner(oeil.camera, { place: this.corps.place.position, eclair: AUCUN }, reglages, 0)
   }
 }

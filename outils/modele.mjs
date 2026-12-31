@@ -22,11 +22,12 @@ export async function lire(source) {
     reorder({ encoder: MeshoptEncoder, target: 'size' }),
     // Une seule échelle pour toutes les pièces : elles gardent le même squelette.
     quantize({
-      pattern: /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR)(_\d+)?$/,
+      pattern: /^(POSITION|TEXCOORD|JOINTS|WEIGHTS|COLOR|_CUIT)(_\d+)?$/,
       quantizationVolume: 'scene',
       quantizePosition: 14,
     }),
-    dedup(),
+    // Une matière se reconnaît à son nom : deux qui se ressemblent dans le fichier restent deux.
+    dedup({ keepUniqueNames: true }),
     prune(RIEN_DE_PERDU),
   )
   return doc

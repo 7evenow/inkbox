@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { Camera } from '../src/affichage/camera'
+import { Consignes } from '../src/affichage/consignes'
+import { Vue } from '../src/affichage/vue'
 import { angleCourt, borner, hasard } from '../src/commun/maths'
+import { reglagesDeDepart } from '../src/reglages'
 import { salleEssai } from '../src/ville/salle-essai'
 import { faireLaBoucle } from './boucle'
-import { pourChaquePerso, terrainVague } from './robots'
+import { neufs, pourChaquePerso, RobotDe, terrainVague } from './robots'
 import { IMAGE, Tournage } from './tournage'
 
 const VILLE = salleEssai()
@@ -213,5 +217,36 @@ pourChaquePerso((Robot) => {
       camera.passerDerriere(film.vue.cap)
       expect(camera.lacet).toBe(film.vue.cap)
     })
+  })
+})
+
+describe('la sensation de vitesse', () => {
+  it('au départ elle reste en arrière et le champ claque, puis elle le rattrape, sans jamais toucher à la visée', () => {
+    const mesurer = (dynamisme: number) => {
+      const reglages = reglagesDeDepart()
+      reglages.camera.dynamisme = dynamisme
+      reglages.camera.retour = 0
+      const camera = new Camera(new RobotDe(neufs('premier'), terrainVague()).jeu.terrain)
+      camera.oeil.aspect = 16 / 9
+      const vue = new Vue()
+      camera.poser(vue, reglages)
+      const consignes = new Consignes()
+      Object.assign(vue, { vz: 12, vitesse: 12 })
+      const filer = (images: number) => {
+        for (let i = 0; i < images; i++) {
+          vue.z += vue.vz / 60
+          camera.avancer(vue, reglages, consignes, 1 / 60)
+        }
+        const devant = camera.oeil.getWorldDirection(camera.oeil.position.clone())
+        expect(Math.atan2(devant.x, devant.z)).toBeCloseTo(camera.lacet, 6)
+        return { loin: vue.z - camera.oeil.position.z, champ: camera.oeil.fov }
+      }
+      return { depart: filer(30), ensuite: filer(240) }
+    }
+    const [sans, avec] = [mesurer(0), mesurer(100)]
+    expect(avec.depart.loin - sans.depart.loin).toBeGreaterThan(0.6)
+    expect(avec.depart.champ - sans.depart.champ).toBeGreaterThan(4)
+    expect(avec.ensuite.loin).toBeCloseTo(sans.ensuite.loin, 1)
+    expect(avec.ensuite.champ).toBeCloseTo(sans.ensuite.champ, 0)
   })
 })

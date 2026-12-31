@@ -19,7 +19,7 @@ export const RENDUS = new Set<THREE.Material>()
 /** Le rendu, sans carte graphique : chacun y a sa loge, et rien ne se dessine. */
 export class RenduAveugle {
   ouvrir(): Loge {
-    return new Loge({ ...SCENES, lumiere: LUMIERE, decor: DECOR, eclats: ECLATS, rendre: (materiau) => RENDUS.add(materiau) })
+    return new Loge({ ...SCENES, lumiere: LUMIERE, decor: DECOR, eclats: ECLATS, persos: new Set(), reflechis: new Set(), rendre: (materiau) => RENDUS.add(materiau) })
   }
 
   readonly nuitTombee = 0

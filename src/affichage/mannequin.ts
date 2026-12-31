@@ -21,7 +21,7 @@ const LES_SIENS: Nuanceurs = {
   aplats: [FILETS, DEFAIT, COULEUR],
   // Ses pièces se comptent à partir de 128, celles d'un perso avant : quand ils se touchent, un trait les sépare toujours.
   trait: [FILETS, DEFAIT, 'void main() { defaire(vPosition); tracer(128. + pieceDe(vNumero), familleDe(vNumero)); }'],
-  ombre: [FILETS, DEFAIT, 'void main() { defaire(vPosition); couleur = vec4(1.); }'],
+  ombre: [FILETS, DEFAIT, 'void main() { defaire(vPosition); noter(); }'],
   motifs: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3000 },
 }
 
