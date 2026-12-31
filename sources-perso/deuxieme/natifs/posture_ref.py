@@ -71,11 +71,11 @@ def poser(arm):
         poses.poser_pied(arm, c, np.array([x, y, cheville]), 0, ouvert, releve=45)
         poses.au_sol(arm, c)
     bpy.context.view_layer.update()
-    # La main gauche sur la taille, le coude franchement dehors.
+    # La main gauche, comme sur le dessin : le coude loin dehors à mi-buste, l'avant-bras qui revient vers la hanche,
+    # le poignet au bord, les doigts écartés qui passent devant vers l'intérieur, le pouce au-dessus.
     epaule = np.array(arm.pose.bones["bras.G"].head)
-    poses.viser(arm, "G", np.array([.312, .022, .915]), epaule + [.3, .08, -.14])
-    # La main posée sur le côté, à hauteur de la ceinture : la paume contre la taille, les doigts vers l'avant, le pouce derrière.
-    main_dessinee(arm, "G", (-.35, -.75, -.56), (.9, -.2, .38), (.18, .28, .36, .44), (8, 0, -6, -13))
+    poses.viser(arm, "G", np.array([.278, -.067, .885]), epaule + [.2, .05, -.13])
+    main_dessinee(arm, "G", (-.8, -.6, -.3), (.4, -.88, .2), (.14, .22, .3, .38), (14, 3, -8, -18))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
