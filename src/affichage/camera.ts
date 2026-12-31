@@ -137,6 +137,8 @@ const [S_HABITUE, PAR_M_S, AVANCE_MAX, FREINE_MAX] = [1.2, 0.28, 2.8, 1.2]
 const EN_L_AIR = 0.5
 /** Sur un écran plus large que celui-là, elle ne montre pas plus large sur les côtés : les bords plieraient le monde. */
 const ECRAN_LARGE = 16 / 9
+/** Ses pieds ne descendent pas plus bas, du milieu de l'image à son bord. */
+const PIEDS_AU_PLUS_BAS = 0.84
 /** Et le champ claque de tant de degrés par m/s gagné, jusque-là. */
 const [CLAQUE_PAR_M_S, CLAQUE_MAX] = [0.3, 2]
 /**
@@ -392,7 +394,12 @@ export class Camera {
     position.z -= Math.sin(lacet) * Math.sin(this.temps * 91) * tremble
     // Le panoramique ne change que l'image : les commandes suivent toujours là où le joueur a tourné.
     const pan = Math.atan(2 * decalage * aspect * Math.tan(THREE.MathUtils.degToRad(this.oeil.fov) / 2))
-    this.oeil.lookAt(position.x + Math.sin(lacet + pan) * cp, position.y - dy, position.z + Math.cos(lacet + pan) * cp)
+    const [sx, sz] = [Math.sin(lacet + pan), Math.cos(lacet + pan)]
+    // Quand il tombe plus vite qu'elle, elle baisse les yeux ce qu'il faut pour que ses pieds restent dans l'image.
+    const pieds = Math.atan2(vue.y - position.y, Math.max(0.1, (vue.x - position.x) * sx + (vue.z - position.z) * sz))
+    const bas = Math.atan(PIEDS_AU_PLUS_BAS * Math.tan(THREE.MathUtils.degToRad(this.oeil.fov) / 2))
+    const regard = Math.min(-tangage, pieds + bas)
+    this.oeil.lookAt(position.x + sx * Math.cos(regard), position.y + Math.sin(regard), position.z + sz * Math.cos(regard))
     this.oeil.updateMatrixWorld()
   }
 
@@ -501,6 +508,10 @@ export class Camera {
     return Math.min(this.mesurerLeRecul(lacet, tangage), ensuite)
   }
 
+  private ressorti(solide: Solide, x: number, y: number, z: number, dx: number, dy: number, dz: number): boolean {
+    return this.terrain.rayon(x, y, z, dx, dy, dz, RASE, (autre) => autre === solide) !== null
+  }
+
   /** Jusqu'où reculer sans entrer dans un mur. */
   private mesurerLeRecul(lacet: number, tangage: number): number {
     const cx = Math.cos(lacet)
@@ -513,7 +524,9 @@ export class Camera {
       const oy = this.cible.y + haut
       const oz = this.cible.z + cz * cote
       const impact = this.terrain.rayon(ox, oy, oz, dx, dy, dz, this.loin + MARGE_MUR, gene)
-      if (!impact || (impact.distance < RASE && (cote !== 0 || haut !== 0))) continue
+      if (!impact) continue
+      // Au milieu, il ne fait que raser s'il est déjà ressorti de ce solide à cette distance : en revenant de là, on le retrouve.
+      if (impact.distance < RASE && (cote !== 0 || haut !== 0 || this.ressorti(impact.solide, ox + dx * RASE, oy + dy * RASE, oz + dz * RASE, -dx, -dy, -dz))) continue
       libre = Math.min(libre, impact.distance - MARGE_MUR)
       if (impact.ny > 0.5) this.avantLeSol = Math.min(this.avantLeSol, impact.distance - MARGE_SOL)
     }
