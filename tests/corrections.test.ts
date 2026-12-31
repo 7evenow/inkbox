@@ -92,7 +92,7 @@ const GROUPES: readonly [string, Corrections, Fichier[]][] = [
   ['de base', DE_BASE, [() => import('../src/affichage/mouvements.glb?inline'), () => import('../src/affichage/rue/gestes.glb?inline')]],
   ['du mannequin', DU_MANNEQUIN, [() => import('../src/affichage/mannequin.glb?inline')]],
   ['du premier', DU_PREMIER, [() => import('../src/persos/premier/premier.glb?inline'), () => import('../src/persos/premier/encaisses.glb?inline')]],
-  ['du deuxième', DU_DEUXIEME, [() => import('../src/persos/deuxieme/deuxieme.glb?inline'), () => import('../src/persos/deuxieme/boss.glb?inline'), () => import('../src/persos/deuxieme/encaisses.glb?inline')]],
+  ['du deuxième', DU_DEUXIEME, [() => import('../src/persos/deuxieme/gestes.glb?inline'), () => import('../src/persos/deuxieme/boss.glb?inline'), () => import('../src/persos/deuxieme/encaisses.glb?inline')]],
   ['des ennemis', DES_ENNEMIS, [() => import('../src/ennemis/ennemi.glb?inline')]],
   ['des passants', DES_PASSANTS, [() => import('../src/pnj/pnj.glb?inline')]],
   [

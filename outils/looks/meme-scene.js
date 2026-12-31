@@ -1,13 +1,13 @@
 // La scène de la page des looks, dessinée par le jeu : le même toit, le deuxième dans la même pose, la même heure, la même caméra.
 // L'écart entre les deux images dit si le jeu rend bien ce que la page montre. Voir LISEZMOI.md.
-// Le corps est celui du jeu : il n'est pas monté comme celui de la page (voir LISEZMOI.md). Tout le reste doit être pareil.
+// Le corps est celui du jeu, sur le corps commun : celui que la page charge aussi. Tout doit être pareil.
 import * as THREE from 'three'
 import { EFFETS, HEURES, LIEUX, CURSEURS } from '../../src/affichage/heros/effets'
 import { materiau } from '../../src/affichage/materiau'
 import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
 import ENCRE from '../../src/affichage/nuanceurs/encre.glsl?raw'
 import OMBRE from '../../src/affichage/nuanceurs/ombre.glsl?raw'
-import { Perso } from '../../src/affichage/perso'
+import { CorpsCommun } from '../../src/affichage/corps-commun'
 import { Rendu, sansEclair } from '../../src/affichage/rendu'
 import { Souplesse } from '../../src/persos/deuxieme/affichage/souplesse'
 import { PERSOS } from '../../src/persos/tous'
@@ -76,8 +76,8 @@ export async function ouvrir(toile, { l, h, fov }, nuit) {
       scene.add(objet)
     }
   }
-  const moule = await Moule.lire(PERSOS.deuxieme.apparence, await mouvementsDeBase())
-  const corps = new Perso(moule), souple = new Souplesse(corps)
+  const moule = await Moule.entier(PERSOS.deuxieme.apparence, await mouvementsDeBase())
+  const corps = new CorpsCommun(moule), souple = new Souplesse(corps)
   rendu.ouvrir().habiter(corps)
   const mixeur = new THREE.AnimationMixer(corps.modele)
   mixeur.clipAction(moule.animations.get('Repos')).play()

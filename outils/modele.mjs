@@ -26,7 +26,8 @@ export async function lire(source) {
       quantizationVolume: 'scene',
       quantizePosition: 14,
     }),
-    dedup(),
+    // Une matière se reconnaît à son nom : deux qui se ressemblent dans le fichier restent deux.
+    dedup({ keepUniqueNames: true }),
     prune(RIEN_DE_PERDU),
   )
   return doc

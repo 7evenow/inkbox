@@ -45,6 +45,14 @@ describe.each(QUI)('la fiche de « %s »', (qui) => {
 
   it('son squelette est celui des mouvements communs : ils lui vont', async () => {
     const [communs, siens] = await Promise.all([osDe(() => import('../src/affichage/mouvements.glb?inline')), osDe(fiche.apparence.modele)])
+    if (fiche.apparence.corpsCommun) {
+      // Sur le corps commun, les gestes sont transposés : il lui faut les mêmes membres, accrochés pareil, et de vrais doigts. Leur longueur est la sienne.
+      const chaine = ['racine', 'bassin', 'dos', 'torse', 'cou', 'tete', ...['epaule', 'bras', 'avantbras', 'main', 'doigts', 'cuisse', 'mollet', 'pied', 'pointe'].flatMap((os) => [`${os}.G`, `${os}.D`])]
+      expect(chaine.filter((os) => siens.get(os)?.getParentNode()?.getName() !== communs.get(os)!.getParentNode()?.getName())).toEqual([])
+      const aides = ['hanche', 'genou', 'coude', 'boule', ...['pouce', 'index', 'majeur', 'annulaire', 'petit'].flatMap((doigt) => [1, 2, 3].map((n) => doigt + n))]
+      expect(aides.flatMap((os) => [`${os}.G`, `${os}.D`]).filter((os) => !siens.has(os))).toEqual([])
+      return
+    }
     const ecarts = [...communs].flatMap(([nom, modele]) => {
       const os = siens.get(nom)
       if (!os) return [`${nom} manque`]
