@@ -18,12 +18,12 @@ HAUT = ["dos", "torse", "cou", "tete", *(f"{os}.{c}" for os in ("epaule", "bras"
 IMAGES = 80
 
 
-def tout(blend, nom="attente", pas=4, fin=None, debut=0):
+def tout(blend, nom="attente", pas=4, fin=None):
     """Chaque os sous son parent, une image sur `pas` jusqu'à `fin` ; un os qui ne bouge pas n'est noté qu'une fois."""
     import autour_d_envol as envol
     bpy.ops.wm.open_mainfile(filepath=str(blend))
     arm = bpy.data.objects["Perso"]
-    poses = [envol.montrer(arm, k) for k in range(debut, (bpy.context.scene.frame_end if fin is None else fin) + 1, pas)]
+    poses = [envol.montrer(arm, k) for k in range(0, (bpy.context.scene.frame_end if fin is None else fin) + 1, pas)]
     ses_os = {}
     for b in arm.data.bones:
         if b.name.startswith(("Main ", "Pied ", "Coude ", "Genou ")):  # les poignées
@@ -44,8 +44,8 @@ def tout(blend, nom="attente", pas=4, fin=None, debut=0):
 def main(blend, atelier_, geste="sprint"):
     if geste == "attente":
         return tout(blend)
-    if geste == "frein":  # image par image, jusqu'à la fin de son redressement ; après, elle reste posée
-        return tout(blend, "frein", 1, 48)
+    if geste == "frein":  # une seconde, image par image ; après elle reste posée
+        return tout(blend, "frein", 1, 60)
     import autour_d_envol as envol
     from a_retoucher import GESTES
     bpy.ops.wm.open_mainfile(filepath=str(blend))
