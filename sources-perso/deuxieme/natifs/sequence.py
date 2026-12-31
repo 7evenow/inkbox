@@ -75,13 +75,13 @@ def marcher(arm, t, p):
         else:
             y, h, pointe = t["y"](q), max(0, t["h"](q)), t["pointe"](q)
         # Ses pieds se posent l'un devant l'autre, sur une ligne. Celui qui avance contourne l'autre.
-        x = .012 + (0 if q <= 4 else .08 * math.sin(math.pi * (q - 4) / 4))
+        x = .022 + (0 if q <= 4 else .05 * math.sin(math.pi * (q - 4) / 4))
         poses.poser_pied(arm, c, np.array([SIGNE[c] * x, y, cheville + h]), pointe, SIGNE[c] * 6, releve=55)
         poses.au_sol(arm, c, pose=q <= 4, mini=h)
     for c in "GD":
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        devant, dehors = t[f"devant.{c}"](p - .4), t[f"dehors.{c}"](p - .4)
+        devant, dehors = t[f"devant.{c}"](p - .15), t[f"dehors.{c}"](p - .15)
         chute = np.sqrt(max(0, (bras * .965) ** 2 - devant ** 2 - dehors ** 2))
         main = epaule + [SIGNE[c] * dehors, devant, -chute]
         poses.viser(arm, c, main, (epaule + main) / 2 + [SIGNE[c] * .03, .16, 0])

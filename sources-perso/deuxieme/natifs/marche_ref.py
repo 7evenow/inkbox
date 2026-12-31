@@ -21,10 +21,10 @@ from mathutils import Matrix  # noqa: E402
 # haut : le bassin monte ou descend. cote : les hanches vers la jambe d'appui. roulis : la hanche libre tombe. tour : le bassin tourne.
 # libre, autre : la main d'en face de la jambe d'appui, puis l'autre : (devant(-) ou derrière(+), écartée de l'épaule), en m.
 PAS = [
-    dict(nom="Contact", s=(-.26, 0, -18), o=(.26, 0, 32), haut=-.005, cote=.02, roulis=4, tour=10, libre=(-.15, .17), autre=(.14, .06)),
-    dict(nom="Le corps descend", s=(-.13, 0, 0), o=(.29, .085, 48), haut=-.032, cote=.05, roulis=10, tour=7, libre=(-.17, .21), autre=(.15, .05)),
-    dict(nom="Passage", s=(.02, 0, 0), o=(.04, .10, 28), haut=.004, cote=.058, roulis=9, tour=0, libre=(-.08, .17), autre=(.07, .065)),
-    dict(nom="Le corps monte", s=(.14, 0, 4), o=(-.17, .06, -8), haut=.022, cote=.03, roulis=4, tour=-7, libre=(.02, .09), autre=(-.05, .11)),
+    dict(nom="Contact", s=(-.23, 0, -14), o=(.23, 0, 28), haut=-.004, cote=.012, roulis=3, tour=6, libre=(-.14, .095), autre=(.075, .09)),
+    dict(nom="Le corps descend", s=(-.11, 0, 0), o=(.25, .07, 40), haut=-.02, cote=.028, roulis=6, tour=4, libre=(-.15, .10), autre=(.08, .09)),
+    dict(nom="Passage", s=(.02, 0, 0), o=(.04, .08, 22), haut=.004, cote=.036, roulis=5, tour=0, libre=(-.06, .095), autre=(.035, .095)),
+    dict(nom="Le corps monte", s=(.13, 0, 4), o=(-.15, .05, -6), haut=.015, cote=.02, roulis=2, tour=-4, libre=(.025, .092), autre=(-.05, .098)),
 ]
 
 
