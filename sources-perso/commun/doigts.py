@@ -58,6 +58,15 @@ def repeser(arm, o, demi=.012):
                     elif i in w:
                         o.vertex_groups[i].remove([v.index])
                 n += 1
+    for v in o.data.vertices:                             # quatre os par sommet au plus, comme dans le jeu
+        trop = sorted(v.groups, key=lambda e: -e.weight)[4:]
+        if not trop:
+            continue
+        for i in [e.group for e in trop]:
+            o.vertex_groups[i].remove([v.index])
+        total = sum(e.weight for e in v.groups)
+        for e in v.groups:
+            e.weight /= total
     return n
 
 
@@ -201,7 +210,8 @@ def appliquer(arm, ik=False):
 
 def main_seule(arm, sortie):
     """La main gauche seule, au repos, vue de près : pour l'essayer sans toucher au reste."""
-    arm.animation_data_clear()
+    if arm.animation_data:
+        arm.animation_data.action = None              # seulement les clés : les pilotes de la propriété IK doivent rester
     for p in arm.pose.bones:
         if not p.name.startswith(("cmd_", "rel_", "doigt_")):
             p.matrix_basis.identity()
