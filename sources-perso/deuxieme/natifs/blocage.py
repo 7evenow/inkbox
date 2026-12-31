@@ -1,7 +1,8 @@
 """Le blocage du freinage, sur le fichier ouvert : « Dérapage » (24) et « Dérapage fin » (29) sont les poses de Théo, on accorde autour.
 
 L'arrivée sur 24 devient franche, le buste et la tête suivent à peine pendant le blocage, et elle se relève en posant un pied après l'autre.
-À jouer une seule fois : `exec` dans son Blender, ou `blender FICHIER --python blocage.py`, puis enregistrer.
+Se rejoue quand Théo retouche le « Dérapage » : sa retouche est reportée sur « Dérapage fin » (buste, bassin, pieds ; les bras de la fin restent les siens).
+`exec` dans son Blender, ou `blender FICHIER --python blocage.py`, puis enregistrer.
 """
 import math
 
@@ -58,6 +59,16 @@ def pas(pied, depart, arrivee, fin, hauteur):
     b.matrix = m
     b.keyframe_insert("location", frame=milieu)
 
+
+# Ce qu'il a retouché sur le Dérapage vaut aussi pour sa fin : le corps bloque, seuls les bras bougent.
+for os_ in ("bassin", "dos", "torse", "Pied droit", "Pied gauche"):
+    noter(os_, 29, valeurs(os_, 24))
+# Les petits mouvements d'une fois d'avant s'effacent : ils se recalculent depuis la nouvelle pose.
+for os_, image in (("torse", 26), ("tete", 27)):
+    for c in des(os_):
+        for k in [k for k in c.keyframe_points if abs(k.co.x - image) < .01]:
+            c.keyframe_points.remove(k)
+        c.update()
 
 # Le corps reste en retrait pendant qu'elle ramène son pied avant : la jambe arrière, encore posée, reste à portée.
 scene.frame_set(40)

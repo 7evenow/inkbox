@@ -653,6 +653,11 @@ export class GestesDuDeuxieme extends Gestes {
     this.animations.remplacer(FREINAGE, freinage.poids * palier(0, FINIT_DE_FREINER, piste.duree - freinage.depuis))
   }
 
+  /** Son freinage, tant qu'il se joue : depuis quand, et à quel point il se voit. */
+  get freinageEnCours(): { depuis: number; poids: number } | null {
+    return this.freinage
+  }
+
   /** Il commence quand on lâche la direction en courant, et s'arrête si on repart. */
   private suivreLeFreinage({ mouvement, auSol, force, vitesse }: VueDuDeuxieme, dt: number): void {
     if (!this.aSonFreinage || mouvement !== 'course' || !auSol || force > 0) {

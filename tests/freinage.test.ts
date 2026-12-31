@@ -59,4 +59,16 @@ describe('son freinage', () => {
     expect(a(0.6).part).toBeGreaterThan(0.9)
     expect(a(1.1).part).toBeLessThan(0.05)
   })
+
+  it('sauter pendant le blocage ou la remontée le coupe tout de suite', () => {
+    for (const quand of [0.45, 0.65]) {
+      const a = arret(12, (vue, t) => {
+        if (t < quand) return
+        vue.auSol = false
+        vue.vy = 5
+      })
+      expect(a(quand - 0.05).part).toBeGreaterThan(0.9)
+      expect(a(quand + 0.25).part).toBeLessThan(0.1)
+    }
+  })
 })

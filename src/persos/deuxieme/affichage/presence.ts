@@ -1,6 +1,5 @@
 import { CorpsCommun } from '../../../affichage/corps-commun'
 import { type Outils, Presence } from '../../../affichage/presence'
-import { Poussiere } from '../../../affichage/poussiere'
 import type { Evenement } from '../simulation/evenements'
 import type { Jeu } from '../simulation/jeu'
 import { BruitsDuDeuxieme } from '../son/bruits'
@@ -11,13 +10,14 @@ import { Frappes } from './frappes'
 import { GestesDuDeuxieme } from './gestes'
 import { MiseEnScene } from './mise-en-scene'
 import { Pesee } from './pesee'
+import { PoussiereDuDeuxieme } from './poussiere'
 import { Souplesse } from './souplesse'
 import { VueDuDeuxieme } from './vue'
 
-/** Ce dont elle est faite. Ses pas et sa poussière sont ceux de tout le monde. */
+/** Ce dont elle est faite. Ses pas sont ceux de tout le monde, sa poussière aussi, plus celle de son freinage. */
 function lesSiennes({ moule, loge, son }: Outils<Jeu>) {
   const corps = new CorpsCommun(moule)
-  return { corps, vue: new VueDuDeuxieme(), gestes: new GestesDuDeuxieme(corps), poussiere: new Poussiere(loge), bruits: new BruitsDuDeuxieme(son), consignes: new ConsignesDuDeuxieme() }
+  return { corps, vue: new VueDuDeuxieme(), gestes: new GestesDuDeuxieme(corps), poussiere: new PoussiereDuDeuxieme(loge), bruits: new BruitsDuDeuxieme(son), consignes: new ConsignesDuDeuxieme() }
 }
 
 /** Elle à l'image et à l'oreille : la base, ses étoffes et ses mèches qui suivent ses mouvements, ses explosions, le poids de ses coups, et la mise en scène de ceux qui achèvent. */
@@ -59,8 +59,9 @@ export class PresenceDuDeuxieme extends Presence<ReturnType<typeof lesSiennes>, 
   }
 
   override suivre(dt: number, dtReel: number): void {
+    const { vue, gestes, poussiere } = this.parties
+    if (gestes.freinageEnCours) poussiere.deraper(vue, gestes.freinageEnCours, dt)
     super.suivre(dt, dtReel)
-    const { vue, gestes } = this.parties
     this.frappes.avancer(vue, dt)
     this.explosions.avancer(vue, gestes.filee, dt)
     for (const claquement of gestes.claquements) {
