@@ -10,7 +10,6 @@ import math
 import sys
 from pathlib import Path
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -116,31 +115,81 @@ def articulations(arm, o):
     return len(change)
 
 
-def anneaux(arm, o):
-    """Des anneaux de plus autour des coudes, des poignets et des genoux : le pli a de quoi s'arrondir. Les poids suivent, repris ensuite par `articulations`."""
+def forme_du_coude(arm, o, plie=110, long=.05, tours=6):
+    """Une forme de correction par coude : à `plie` degrés, la peau pincée dans le creux est détendue sans perdre son volume.
+    Elle monte toute seule avec le pli (pilote sur la clé de forme). `long` : sur quelle longueur de part et d'autre du coude, en mètres."""
     d = arm.data.bones
-    for haut, _, bas, demi in PLIS:
-        if bas == "pied":
-            continue
-        for c in "GD":
-            a, b = d[f"{haut}.{c}"], d[f"{bas}.{c}"]
-            pli = b.head_local.copy()
-            u = (pli - a.head_local).normalized()
-            bm = bmesh.new()
-            bm.from_mesh(o.data)
-
-            def pres(e):
-                m = (e.verts[0].co + e.verts[1].co) / 2 - pli
-                v = e.verts[1].co - e.verts[0].co
-                return (abs(m.dot(u)) < demi * 1.2 and (m - u * m.dot(u)).length < .08 and v.length > .008
-                        and abs(v.normalized().dot(u)) > .7)
-
-            aretes = [e for e in bm.edges if pres(e)]
-            if aretes:
-                bmesh.ops.subdivide_edges(bm, edges=aretes, cuts=1, use_grid_fill=True)
-            bm.to_mesh(o.data)
-            bm.free()
-    o.data.update()
+    coupees = [c for b in arm.pose.bones for c in b.constraints if c.type == "IK" or (c.type == "COPY_ROTATION" and b.name.startswith(("main", "pied")))]
+    anim, action = arm.animation_data, None
+    if anim:
+        action, anim.action = anim.action, None
+    avant_ = {b.name: b.matrix_basis.copy() for b in arm.pose.bones}
+    etats = [(c, c.mute) for c in coupees]
+    for c in coupees:
+        c.mute = True
+    for b in arm.pose.bones:
+        b.matrix_basis = Matrix()
+    if not o.data.shape_keys:
+        o.shape_key_add(name="Basis", from_mix=False)
+    noms = [g.name for g in o.vertex_groups]
+    base = o.data.shape_keys.key_blocks[0]
+    for c in "GD":
+        bras, avant = d[f"bras.{c}"], d[f"avantbras.{c}"]
+        E, haut, bas = avant.head_local.copy(), avant.head_local - bras.head_local, avant.tail_local - avant.head_local
+        axe = haut.cross(bas).normalized()
+        if (Matrix.Rotation(.2, 3, axe) @ bas).y > bas.y:
+            axe.negate()
+        os_ = arm.pose.bones[avant.name]
+        os_.rotation_mode = "QUATERNION"
+        deja = haut.angle(bas)
+        os_.rotation_quaternion = Quaternion(avant.matrix_local.to_3x3().inverted() @ axe, math.radians(plie) - deja)
+        bpy.context.view_layer.update()
+        pose = {n: arm.pose.bones[n].matrix @ d[n].matrix_local.inverted() for n in noms if n in d}
+        cle = o.shape_key_add(name=f"Coude {c}", from_mix=False)
+        h, b_ = haut.normalized(), bas.normalized()
+        milieu = (h + b_).normalized()
+        # la peau pliée par les os seuls, puis détendue autour du pli (lissage qui garde le volume)
+        matrices, V, part = [], np.zeros((len(o.data.vertices), 3)), np.zeros(len(o.data.vertices))
+        for v in o.data.vertices:
+            poids = {noms[g.group]: g.weight for g in v.groups}
+            total = sum(w for n, w in poids.items() if n in pose) or 1
+            M = Matrix(((0,) * 4,) * 4)
+            for n, w in poids.items():
+                if n in pose:
+                    M += pose[n] * (w / total)
+            matrices.append(M)
+            V[v.index] = M @ base.data[v.index].co
+            rel = v.co - E
+            le = rel.dot(milieu)
+            membre = sum(w for n, w in poids.items() if n in (bras.name, f"coude.{c}", avant.name))
+            if (rel - milieu * le).length < .07:
+                part[v.index] = float((1 - degre(abs(le), long, long + .03)) * degre(membre, .5, .9))
+        aretes = np.array([e.vertices for e in o.data.edges])
+        nombre = np.bincount(aretes.ravel(), minlength=len(V))
+        lisse = V.copy()
+        for _ in range(tours):
+            for pas in (.6, -.62):
+                somme = np.zeros_like(V)
+                np.add.at(somme, aretes[:, 0], lisse[aretes[:, 1]])
+                np.add.at(somme, aretes[:, 1], lisse[aretes[:, 0]])
+                lisse += pas * part[:, None] * (somme / np.maximum(nombre, 1)[:, None] - lisse)
+        for i in np.where(part > 0)[0].tolist():
+            cle.data[i].co = matrices[i].inverted() @ Vector(lisse[i].tolist())
+        pilote = cle.driver_add("value").driver
+        variable = pilote.variables.new()
+        variable.name, variable.type = "pli", "ROTATION_DIFF"
+        for cible, n in zip(variable.targets, (bras.name, avant.name)):
+            cible.id, cible.bone_target = arm, n
+        repos = bras.matrix_local.to_quaternion().rotation_difference(avant.matrix_local.to_quaternion()).angle
+        pilote.expression = f"max(0, min(1.15, (pli - {repos:.4f}) / {math.radians(plie) - deja:.4f}))"
+        os_.matrix_basis = Matrix()
+    for c, m in etats:
+        c.mute = m
+    if anim:
+        anim.action = action
+    for b in arm.pose.bones:
+        b.matrix_basis = avant_[b.name]
+    bpy.context.view_layer.update()
 
 
 def a_cote(arm):
@@ -222,8 +271,8 @@ def principal():
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     a_cote(arm)
     print("COUDES manche", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
-    anneaux(arm, bpy.data.objects["Peau"])
     print("ARTICULATIONS peau", articulations(arm, bpy.data.objects["Peau"]), "sommets repesés")
+    forme_du_coude(arm, bpy.data.objects["Peau"])
     etiquette("APRÈS", 0)
     etiquette("AVANT", ECART)
     bpy.context.preferences.filepaths.save_version = 0
