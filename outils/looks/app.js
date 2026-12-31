@@ -743,6 +743,6 @@ async function charger() {
     U.uLeger.value = U.uLeger.value ? 0 : 1
     $('leger').setAttribute('aria-pressed', String(U.uLeger.value === 1))
   }
-  window.essai = { mesurer, bouger, dessiner, regarder, jouer, etat, montrer, boutonsLooks, fige: false }
+  window.essai = { mesurer, bouger, dessiner, regarder, jouer, etat, montrer, boutonsLooks, camera, effets, reglages, partages, U, os, fige: false }
 }
 charger().catch((e) => { console.error(e); $('etat').textContent = `La page n'a pas pu se charger : ${e.message}` })
