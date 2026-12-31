@@ -8,7 +8,7 @@ Une page d'essai, à part du jeu : le deuxième perso sur un toit, dessiné de o
 - `meme-scene.js` : le même toit, dessiné par le rendu du jeu, pour mesurer l'écart avec la page.
 - `particules.js` : les pétales et les poussières, animés par la carte graphique.
 
-Il manque à côté deux fichiers construits depuis `sources-perso/commun/` (le corps commun) : `deuxieme-commun.glb` (`python construire_habille.py DOSSIER`) et `habits.js` (`node page.cjs DOSSIER`). Publier ces fichiers ensemble comme page privée, avec `partage.js` copié à côté (et son import `../../src/affichage/heros/partage.js` changé en `./partage.js`). `meme-scene.js` ne se publie pas.
+Il manque à côté deux fichiers construits depuis `sources-perso/commun/` (le corps commun) : `deuxieme-commun.glb` (`python construire_habille.py DOSSIER`) et `habits.js` (`node page.cjs DOSSIER`). Publier ces fichiers ensemble comme page privée, avec `partage.js`, `vent.js` et `cheveux-au-vent.js` copiés à côté (et leurs imports `../../src/…` changés en `./…`). `meme-scene.js` ne se publie pas.
 
 « Jeu actuel » dans la page imite l'ancien rendu du jeu, retiré depuis.
 

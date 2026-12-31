@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { type Brin, Brins } from '../../../affichage/brins'
 import type { CorpsCommun } from '../../../affichage/corps-commun'
 import type { Perso } from '../../../affichage/perso'
+import type { Repos } from '../../../affichage/repos'
+import { auVent, poidsAuVent } from './cheveux-au-vent.js'
 import { Coudes } from './coudes'
 
 /** Un pull lourd : son bas revient vite sous lui, et ne lui rentre jamais dedans. */
@@ -48,13 +50,15 @@ export class Souplesse {
     this.coudes = new Coudes(perso)
     this.manches = new Manches(perso, perso.pixel)
     this.brins = new Brins(perso, lesBrins())
+    perso.peserAuVent((repos) => cheveux(perso, repos))
   }
 
   /** À appeler une fois sa pose choisie. */
   avancer(dt: number): void {
+    this.perso.souffler(dt)
     this.coudes.ecarter()
     this.perso.articulations.suivre()
-    this.manches.avancer(dt)
+    this.manches.avancer(dt, this.perso.air, this.perso.heure)
     this.brins.avancer(dt)
     this.perso.pans?.avancer(dt)
   }
@@ -69,6 +73,9 @@ export class Souplesse {
 
 /** De combien une manche descend sous un bras à l'horizontale, en mètres : assez pour que le tissu se pose sur le bras. Ce qui la ramène, et ce qui la calme. */
 const [DESCEND, RAPPEL, CALME] = [0.064, 160, 15]
+/** De combien l'ampleur d'une manche part avec le vent, en mètres par mètre et par seconde d'air. */
+const PRISE = 0.005
+const SANS_AIR = new THREE.Vector3()
 /** Le flanc, en pixels du dessin : sa demi-largeur, sa demi-profondeur, sa profondeur au milieu, et entre quelles hauteurs. */
 const FLANC = { x: 78, y: 52, milieu: -14, bas: 560, haut: 700 }
 /** La demi-largeur d'une manche au coude, et la place que le bras y laisse. */
@@ -114,13 +121,15 @@ export class Manches {
     return pousse.transformDirection(versLa.invert()).multiplyScalar(de)
   }
 
-  avancer(dt: number): void {
+  avancer(dt: number, air: THREE.Vector3 = SANS_AIR, heure = 0): void {
     const temps = Math.min(dt, 0.05), pas = Math.max(1, Math.ceil(temps * 240)), h = temps / pas
     for (const { os, bras, bout, repos, ou, elan } of this.toutes) {
       bras.matrixWorld.decompose(place, tour, taille)
       axe.set(0, 1, 0).applyQuaternion(tour)
       but.set(0, -1, 0).addScaledVector(axe, axe.y).multiplyScalar(DESCEND)
       but.add(this.flanc(milieu.copy(place).addScaledVector(axe, bout).add(but)))
+      // Le vent les soulève un peu, chacune à son rythme.
+      but.addScaledVector(air, PRISE * (1 + 0.4 * Math.sin(heure * 7.3 + bout * 40 + (os.name.endsWith('G') ? 0 : 2))))
       but.addScaledVector(axe, -but.dot(axe)).clampLength(0, DESCEND)
       if (!this.pose) { ou.copy(but); elan.set(0, 0, 0) }
       for (let i = 0; i < pas; i++) {
@@ -138,3 +147,20 @@ export class Manches {
 const [ici, pousse, milieu, place, taille, axe, but] = Array.from({ length: 7 }, () => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3]
 const versLa = new THREE.Matrix4()
 const tour = new THREE.Quaternion()
+
+/** La carte de poids de ses cheveux, posée sur les sommets de son corps : de combien chacun cède au vent, et le rythme de sa mèche. */
+function cheveux(perso: CorpsCommun, repos: Repos): (sommet: number) => ArrayLike<number> {
+  const des = new Map<number, readonly [number, number]>()
+  const morceaux = perso.moule.pieces.map(({ nom, notes, triangles }) => {
+    const numeros = [...new Set(triangles)]
+    return { nom: String(notes.meme ?? nom), triangles, numeros, points: () => numeros.map((n) => repos.sommet(n, new THREE.Vector3())) }
+  })
+  const macarons = new Map(morceaux.filter(({ nom }) => nom.startsWith('Macaron2_')).map(({ nom, points }) => [nom.slice(-1), new THREE.Box3().setFromPoints(points()).getCenter(new THREE.Vector3())]))
+  for (const { nom, triangles, numeros, points } of morceaux) {
+    if (!auVent(nom)) continue
+    const rang = new Map(numeros.map((n, i) => [n, i]))
+    const poids = poidsAuVent(nom, points(), Array.from(triangles, (n) => rang.get(n)!), macarons.get(nom.slice(-1)) ?? new THREE.Vector3())
+    numeros.forEach((n, i) => des.set(n, [poids[2 * i]!, poids[2 * i + 1]!]))
+  }
+  return (sommet) => des.get(sommet) ?? [0, 0]
+}
