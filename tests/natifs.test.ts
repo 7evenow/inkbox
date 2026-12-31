@@ -6,7 +6,9 @@ import { deuxieme } from '../src/persos/deuxieme'
 
 /** Un fichier de gestes quelconque joue ici le rôle d'un fichier natif : il doit arriver sans être transposé. */
 const fichier = () => import('../src/persos/deuxieme/gestes.glb?inline')
-const avec = (noms: string[]) => Moule.entier({ ...deuxieme.apparence, natifs: { fichier, noms } }, communs)
+/** Sa fiche sans ses gestes natifs : le témoin. */
+const { natifs: _, ...sansNatifs } = deuxieme.apparence
+const avec = (noms: string[]) => Moule.entier({ ...sansNatifs, natifs: { fichier, noms } }, communs)
 // Ses habits peints sont des images : ici, sans navigateur, on fait comme si elles étaient lues.
 vi.stubGlobal('self', globalThis)
 vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1, close() {} }))
@@ -16,10 +18,17 @@ const valeurs = (moule: { animations: ReadonlyMap<string, { tracks: readonly { n
 
 describe('les gestes natifs', () => {
   it('arrivent tels quels, et seuls les noms listés changent', async () => {
-    const [temoin, neuf, brut] = await Promise.all([Moule.entier(deuxieme.apparence, communs), avec(['Son attente']), lireLesMouvements(fichier)])
+    const [temoin, neuf, brut] = await Promise.all([Moule.entier(sansNatifs, communs), avec(['Son attente']), lireLesMouvements(fichier)])
     expect(valeurs(neuf, 'Son attente')).toEqual(valeurs(brut, 'Son attente'))
     expect(valeurs(temoin, 'Son attente')).not.toEqual(valeurs(brut, 'Son attente'))
     for (const nom of ['Marche', 'Course', 'Son baillement']) expect(valeurs(neuf, nom)).toEqual(valeurs(temoin, nom))
+  })
+
+  it('ceux de sa fiche se chargent : la marche calme, et sa main dessinée doigt par doigt', async () => {
+    const moule = await Moule.entier(deuxieme.apparence, communs)
+    expect(moule.infos.Marche!.vitesse).toBeCloseTo(1.04, 2)
+    const doigts = moule.animations.get('Main posture')!.tracks.map((piste) => piste.name.split('.')[0])
+    expect(doigts).toEqual(expect.arrayContaining(['index1G', 'petit3G', 'pouce1D']))
   })
 
   it('un geste absent arrête le chargement', async () => {

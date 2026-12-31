@@ -7,3 +7,6 @@ Refonte demandée par Théo le 31 décembre : ses gestes sont refaits **dans Ble
 - Côté jeu : `natifs: { fichier, noms }` dans `apparence` (`src/affichage/moule.ts`). Chargés en dernier, sans transposition ni corrections, pour les seuls noms listés. Retirer ce champ remet les anciens gestes.
 - Les phalanges et les os d'aide ne s'exportent pas : le jeu les tourne (`articulations.ts`). L'ouverture de la main se règle sur l'os `doigts`.
 - Les captures de référence ne vont jamais dans le dépôt, seulement les poses qu'on en tire.
+- `sequence.py` : la première séquence complète (arrêt, marche à 1,04 m/s, course) à partir des poses validées (`posture_ref.py`, `marche_ref.py`, `course_ref.py`), exportée dans `src/persos/deuxieme/natifs.glb`. `apercu.py` en fait un `.blend` à filmer sur le PC de Théo.
+- La main posée sur la taille est dessinée doigt par doigt : elle voyage dans le geste « Main posture », que `articulations.ts` mêle aux doigts pendant son attente.
+- Le sprint reprend pour l'instant la course, jouée plus vite.

@@ -15,7 +15,9 @@ import { TOUCHES } from './touches'
 export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DEUXIEME> = {
   nom: 'Le nouveau',
   resume: 'Les explosions : propulsion, vol, poings et pieds.',
-  apparence: { corrections: CORRECTIONS, modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./gestes.glb?inline'), () => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre', corpsCommun: true, matieres: () => import('./matieres.webp?inline'), relief: () => import('./relief.webp?inline') },
+  apparence: { corrections: CORRECTIONS, modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./gestes.glb?inline'), () => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre', corpsCommun: true, matieres: () => import('./matieres.webp?inline'), relief: () => import('./relief.webp?inline'),
+    // La refonte, en cours d'essai : arrêt, marche et course refaits sur son squelette. Retirer ce champ remet les anciens gestes.
+    natifs: { fichier: () => import('./natifs.glb?inline'), noms: ['Repos', 'Son attente', 'Marche', 'Course', 'Sprint', 'Main posture'] } },
   figurant(moule) {
     const corps = new CorpsCommun(moule)
     const souplesse = new Souplesse(corps)

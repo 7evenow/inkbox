@@ -53,11 +53,11 @@ export class Souplesse {
     perso.peserAuVent((repos) => cheveux(perso, repos))
   }
 
-  /** À appeler une fois sa pose choisie. */
-  avancer(dt: number): void {
+  /** À appeler une fois sa pose choisie. `mains` : de combien ses mains prennent leur forme dessinée. */
+  avancer(dt: number, mains = 0): void {
     this.perso.souffler(dt)
     this.coudes.ecarter()
-    this.perso.articulations.suivre()
+    this.perso.articulations.suivre(mains)
     this.manches.avancer(dt, this.perso.air, this.perso.heure)
     this.brins.avancer(dt)
     this.perso.pans?.avancer(dt)

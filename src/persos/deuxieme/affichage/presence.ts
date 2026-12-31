@@ -55,7 +55,7 @@ export class PresenceDuDeuxieme extends Presence<ReturnType<typeof lesSiennes>, 
 
   override bouger(dt: number): void {
     super.bouger(dt)
-    this.souplesse.avancer(dt)
+    this.souplesse.avancer(dt, this.parties.gestes.mainPosee)
   }
 
   override suivre(dt: number, dtReel: number): void {

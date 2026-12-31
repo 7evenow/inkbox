@@ -72,16 +72,18 @@ def viser_doigt(arm, doigt, *vers):
         os.matrix = Matrix.Translation(os.head) @ tour @ Matrix.Translation(-os.head) @ os.matrix
 
 
-def poser(arm):
+def poser(arm, vie=None):
+    """`vie` : ce qui bouge quand elle respire : souffle (degrés), poids (m), tete (degrés), main (m). Sans lui, la pose de base."""
+    souffle, poids, tete, libre = (vie[k] for k in ("souffle", "poids", "tete", "main")) if vie else (0, 0, 0, 0)
     jambe, _, cheville, demi = poses.mesures(arm)
     haut = jambe + cheville - .012
     for _ in range(4):
         # Le bassin poussé sur la jambe gauche, sa hanche droite qui tombe ; le buste revient, l'épaule gauche plus haute ; la tête se rattrape.
-        poses.placer(arm, np.array([.075, 0, haut]), poses.angles(tourne=-4, cote=-9))
-        poses.tourner(arm, "dos", poses.angles(penche=-2, cote=-6))
-        poses.tourner(arm, "torse", poses.angles(penche=-4, tourne=3, cote=-9))
+        poses.placer(arm, np.array([.075 + poids, 0, haut + souffle * .002]), poses.angles(tourne=-4, cote=-9 - poids * 60))
+        poses.tourner(arm, "dos", poses.angles(penche=-2 - souffle * .5, cote=-6))
+        poses.tourner(arm, "torse", poses.angles(penche=-4 - souffle * 1.4, tourne=3 + tete * .25, cote=-9 - poids * 30))
         poses.tourner(arm, "cou", poses.angles(cote=-1, tourne=6))
-        poses.tourner(arm, "tete", poses.angles(penche=3, tourne=12, cote=10))
+        poses.tourner(arm, "tete", poses.angles(penche=3 + souffle * .8, tourne=12 + tete, cote=10 - tete * .3))
         bpy.context.view_layer.update()
         trop = 0
         for c, (x, y, _o) in PIEDS.items():
@@ -97,7 +99,7 @@ def poser(arm):
     # La main gauche, comme sur la photo de Théo : à la taille, juste au-dessus de la ceinture, le dos vers l'avant,
     # les quatre doigts longs et séparés posés devant vers l'intérieur, à peine courbés, le pouce parti dans le dos.
     epaule = np.array(arm.pose.bones["bras.G"].head)
-    poses.viser(arm, "G", np.array([.252, -.028, .94]), epaule + [.3, .07, -.22])
+    poses.viser(arm, "G", np.array([.252 + poids, -.028, .94 + souffle * .002]), epaule + [.3, .07, -.22])
     main_dessinee(arm, "G", (-.82, -.48, -.31), (.4, -.88, .26), (0, 0, 0, 0), pouce=(-.35, .9, .15))
     # Les quatre doigts en éventail, l'index en haut : chaque phalange a sa direction, les bouts reviennent vers la taille.
     # Les écarts inégaux de la photo : l'index à part, le majeur et l'annulaire serrés, le petit doigt un peu à part.
@@ -109,7 +111,7 @@ def poser(arm):
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
-    poses.viser(arm, "D", epaule + [-.13, -.06, -.43], epaule + [-.1, .04, -.22])
+    poses.viser(arm, "D", epaule + [-.13 - libre, -.06 - libre, -.43], epaule + [-.1, .04, -.22])
     # La main souple : le poignet un peu cassé, les doigts qui se déplient l'un après l'autre.
     main_dessinee(arm, "D", (-.28, -.2, -.95), (-.55, -.83, 0), (.08, .2, .32, .42), (10, 2, -5, -12))
 
@@ -129,4 +131,5 @@ def main(blend, sortie):
     bpy.ops.wm.save_as_mainfile(filepath=str(sortie), compress=True)
 
 
-main(*(Path(a).resolve() for a in sys.argv[1:3]))
+if __name__ == "__main__":
+    main(*(Path(a).resolve() for a in sys.argv[1:3]))

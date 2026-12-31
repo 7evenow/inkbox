@@ -162,8 +162,9 @@ def cuire(arm, debut, fin):
     return images
 
 
-def exporter(arm, gestes, sortie):
-    """`gestes` : nom -> (images cuites, durée, boucle ?, vitesse en m/s). Un squelette neuf les porte, sans poignées ni contraintes."""
+def exporter(arm, gestes, sortie, des_doigts=()):
+    """`gestes` : nom -> (images cuites, durée, boucle ?, vitesse en m/s). Un squelette neuf les porte, sans poignées ni contraintes.
+    `des_doigts` : ceux de ces gestes qui ne sont qu'une main dessinée : ils ne portent que les phalanges."""
     os = arm.data.bones
     neuf = bpy.data.objects.new("Perso", arm.data)
     bpy.context.collection.objects.link(neuf)
@@ -177,7 +178,7 @@ def exporter(arm, gestes, sortie):
         avant = {}
         for k, pose in enumerate(images):
             for b in neuf.pose.bones:
-                if b.name.startswith(AUTOMATIQUES):
+                if not b.name.startswith(PHALANGES) if nom in des_doigts else b.name.startswith(AUTOMATIQUES):
                     continue
                 parent = os[b.name].parent
                 repos = parent.matrix_local.inverted() @ os[b.name].matrix_local if parent else os[b.name].matrix_local

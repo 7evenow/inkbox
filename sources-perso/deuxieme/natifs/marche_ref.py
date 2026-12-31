@@ -82,4 +82,5 @@ def main(blend, sortie):
     bpy.ops.wm.save_as_mainfile(filepath=str(sortie), compress=True)
 
 
-main(*(Path(a).resolve() for a in sys.argv[1:3]))
+if __name__ == "__main__":
+    main(*(Path(a).resolve() for a in sys.argv[1:3]))

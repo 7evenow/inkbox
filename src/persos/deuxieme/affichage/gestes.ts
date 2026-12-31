@@ -315,6 +315,11 @@ export class GestesDuDeuxieme extends Gestes {
     }
   }
 
+  /** De combien elle est dans son attente de base : la main sur la taille prend alors sa forme dessinée. */
+  get mainPosee(): number {
+    return Math.max(0, Math.min(1, this.piste('Repos').part.valeur + this.piste(ATTENTE).part.valeur))
+  }
+
   /** À l'arrêt, elle a sa façon à elle d'attendre, puis elle s'occupe : voir `attentes.ts`. */
   protected override attendre(vue: VueDuDeuxieme, dt: number): void {
     if (!this.arrete(vue)) return
