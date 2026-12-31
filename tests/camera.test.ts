@@ -74,6 +74,8 @@ pourChaquePerso((Robot) => {
         const robot = new Robot(terrainVague({ forme: 'boite', x: 2, y: 0, z: 50, largeur: 2, hauteur: 8, profondeur: 200, matiere: 'mur' }))
         const film = new Tournage(robot)
         robot.reglages.camera.retour = 0
+        // Sans le panoramique de la vitesse, qui décale l'image exprès.
+        robot.reglages.camera.dynamisme = 0
         robot.corps.placer(0.3, 0, 0, 0)
         robot.corps.vz = 11
         robot.jeu.diriger(0.2, 1)
@@ -301,7 +303,7 @@ describe('la souplesse de la caméra', () => {
     expect(camera.oeil.fov).toBeCloseTo(62, 0)
   })
 
-  it('à pleine vitesse, recule et ouvre le champ, et le laisse filer au départ', () => {
+  it('à pleine vitesse, recule et ouvre à peine le champ, et le laisse filer au départ', () => {
     const mesurer = (dynamisme: number, parSeconde: number) => {
       const { camera, vue, reglages, filer } = seule()
       reglages.camera.dynamisme = dynamisme
@@ -314,7 +316,8 @@ describe('la souplesse de la caméra', () => {
     }
     const [sans, avec] = [mesurer(0, 60), mesurer(100, 60)]
     expect(avec.croisiere - sans.croisiere).toBeGreaterThan(0.5)
-    expect(avec.champ - sans.champ).toBeGreaterThan(4)
+    expect(avec.champ).toBeGreaterThanOrEqual(sans.champ)
+    expect(avec.champ - 62).toBeLessThanOrEqual(7.01)
     // Au départ, l'avance s'ajoute au recul de la vitesse.
     expect(avec.depart - sans.depart).toBeGreaterThan(avec.croisiere - sans.croisiere)
     for (const parSeconde of [30, 144]) {
@@ -324,7 +327,7 @@ describe('la souplesse de la caméra', () => {
     }
   })
 
-  it('dans un virage rapide, le laisse se décaler du côté où il va', () => {
+  it('dans un virage rapide, tourne en retard et le laisse filer vers ce bord', () => {
     const place = (dynamisme: number, vx: number) => {
       const { camera, vue, reglages, filer } = seule()
       reglages.camera.dynamisme = dynamisme
@@ -337,8 +340,8 @@ describe('la souplesse de la caméra', () => {
     expect(place(100, 0)).toBeCloseTo(0.5, 3)
     expect(place(0, -10)).toBeCloseTo(0.5, 3)
     // Vers sa droite (x négatif quand on regarde vers +z), puis vers sa gauche.
-    expect(place(100, -10)).toBeGreaterThan(0.58)
-    expect(place(100, 10)).toBeLessThan(0.42)
+    expect(place(100, -10)).toBeGreaterThan(0.66)
+    expect(place(100, 10)).toBeLessThan(0.34)
   })
 
   it('plus haut le réglage, plus elle prend son temps, et le regard reste direct', () => {

@@ -126,19 +126,26 @@ const adoucir = (ressort: Ressort, but: number, vivacite: number, dt: number): n
 
 /** Le grisement de la vitesse : rien sous la première, tout à la seconde, en m/s. Une chute ne compte qu'au-delà de la troisième. */
 const [VITE, A_FOND, CHUTE_SENTIE] = [6.5, 16, 8]
-/** Grisée, elle recule de tant, en mètres, et ouvre le champ de tant de degrés. L'élan et la vitesse réunis ne l'ouvrent jamais de plus que le dernier. */
-const [PLUS_LOIN, PLUS_LARGE, CHAMP_MAX] = [1.1, 9, 23]
+/** Grisée, elle recule de tant, en mètres, et ouvre un peu le champ, en degrés. L'élan et la vitesse réunis ne l'ouvrent jamais de plus que le dernier : au-delà, l'image plie le monde. */
+const [PLUS_LOIN, PLUS_LARGE, CHAMP_MAX] = [1.1, 3, 7]
 /**
  * Quand il accélère d'un coup, elle le laisse filer : sa vitesse moins celle à laquelle elle s'est habituée, à la première vivacité,
  * donne tant de mètres d'avance par m/s. Jamais plus que la troisième valeur, ni, quand il freine, plus près que la quatrième.
  */
-const [S_HABITUE, PAR_M_S, AVANCE_MAX, FREINE_MAX] = [1.6, 0.17, 1.6, 0.5]
+const [S_HABITUE, PAR_M_S, AVANCE_MAX, FREINE_MAX] = [1.2, 0.28, 2.8, 1.2]
+/** En l'air, elle le laisse filer moitié moins : en tombant, un mur surgirait derrière elle. */
+const EN_L_AIR = 0.5
+/** Sur un écran plus large que celui-là, elle ne montre pas plus large sur les côtés : les bords plieraient le monde. */
+const ECRAN_LARGE = 16 / 9
 /** Et le champ claque de tant de degrés par m/s gagné, jusque-là. */
-const [CLAQUE_PAR_M_S, CLAQUE_MAX] = [0.6, 5]
-/** Dans un virage, il se décale dans l'image du côté où il va, de cette part de sa largeur au plus : entre ces deux vitesses en travers de la vue, en m/s. */
-const [DECALE, DE_TRAVERS] = [0.11, [2.5, 11] as const]
-/** Vivacités de l'avance et du décalage. */
-const [VIENT_L_AVANCE, VIENT_LE_DECALAGE] = [5, 3.5]
+const [CLAQUE_PAR_M_S, CLAQUE_MAX] = [0.3, 2]
+/**
+ * Quand il part de côté, elle traîne : il file vers ce bord de l'image, à cette part de la largeur du milieu au plus,
+ * entre ces deux vitesses en travers de la vue, en m/s. C'est un vrai panoramique, elle tourne : un décentrage tordrait le décor.
+ */
+const [DECALE, DE_TRAVERS] = [0.25, [1.5, 10] as const]
+/** Vivacités de l'avance et du panoramique. */
+const [VIENT_L_AVANCE, VIENT_LE_DECALAGE] = [5, 3]
 
 /** Un poteau mince ou un mur invisible ne gênent pas la caméra. */
 const gene = ({ element: { fin, role, masque } }: Solide): boolean => !fin && (role !== 'invisible' || masque === true) && role !== 'limite'
@@ -163,7 +170,7 @@ export class Camera {
   private readonly recul = new Ressort()
   /** Ce recul, plus l'avance qu'elle lui laisse : jusqu'où les murs sont mesurés. */
   private loin = 0
-  /** La vitesse à laquelle elle s'est habituée, l'avance qu'il prend sur elle, et son décalage dans l'image. */
+  /** La vitesse à laquelle elle s'est habituée, l'avance qu'il prend sur elle, et son décalage dans l'image, dû au panoramique. */
   private habituee = 0
   private readonly avance = new Ressort()
   private readonly decalage = new Ressort()
@@ -340,7 +347,7 @@ export class Camera {
     const grise = palier(VITE, A_FOND, allant) * consignes.vitesseSentie
     this.habituee = lisser(this.habituee, allant, S_HABITUE, dt)
     const gagne = allant - this.habituee
-    const avance = adoucir(this.avance, borner(gagne * PAR_M_S, -FREINE_MAX, AVANCE_MAX) * doseDuRecul * consignes.vitesseSentie, VIENT_L_AVANCE, dt)
+    const avance = adoucir(this.avance, borner(gagne * PAR_M_S, -FREINE_MAX, AVANCE_MAX) * doseDuRecul * consignes.vitesseSentie * (vue.auSol ? 1 : EN_L_AIR), VIENT_L_AVANCE, dt)
     const travers = this.vitesseZ * Math.sin(this.lacet) - this.vitesseX * Math.cos(this.lacet)
     const decalage = adoucir(this.decalage, Math.sign(travers) * palier(...DE_TRAVERS, Math.abs(travers)) * DECALE * dose, VIENT_LE_DECALAGE, dt)
     // Un perso qui la veut plus près garde le dernier mot.
@@ -371,9 +378,10 @@ export class Camera {
     const elan = Math.min(CHAMP_MAX, Math.min(18, regles.champVitesse * Math.max(0, vitesse - 7)) + PLUS_LARGE * grise * dose + claque)
     const champ = adoucir(this.champ, regles.champ + (this.portrait ? 8 : 0) + elan, 5 * allure, dt)
     this.coup = lisser(this.coup, consignes.champ, consignes.champVite, dt)
-    this.oeil.fov = champ + OUVRE * this.coup - RESSERRE * pres
     const { aspect } = this.oeil
-    this.oeil.setViewOffset(aspect, 1, -(this.cadre.x.valeur + decalage) * aspect, this.cadre.y.valeur, aspect, 1)
+    const demiChamp = Math.tan(THREE.MathUtils.degToRad(champ + OUVRE * this.coup - RESSERRE * pres) / 2)
+    this.oeil.fov = THREE.MathUtils.radToDeg(2 * Math.atan(demiChamp * Math.min(1, ECRAN_LARGE / aspect)))
+    this.oeil.setViewOffset(aspect, 1, -this.cadre.x.valeur * aspect, this.cadre.y.valeur, aspect, 1)
     const { position } = this.oeil
     position.set(this.cible.x + dx * distance, this.cible.y + dy * distance, this.cible.z + dz * distance)
     this.temps += dt
@@ -382,8 +390,9 @@ export class Camera {
     position.x += Math.cos(lacet) * Math.sin(this.temps * 91) * tremble
     position.y += Math.sin(this.temps * 113) * tremble
     position.z -= Math.sin(lacet) * Math.sin(this.temps * 91) * tremble
-    // Décalée, elle regarde toujours là où le joueur la tourne : c'est lui qui bouge dans l'image.
-    this.oeil.lookAt(position.x + Math.sin(lacet) * cp, position.y - dy, position.z + Math.cos(lacet) * cp)
+    // Le panoramique ne change que l'image : les commandes suivent toujours là où le joueur a tourné.
+    const pan = Math.atan(2 * decalage * aspect * Math.tan(THREE.MathUtils.degToRad(this.oeil.fov) / 2))
+    this.oeil.lookAt(position.x + Math.sin(lacet + pan) * cp, position.y - dy, position.z + Math.cos(lacet + pan) * cp)
     this.oeil.updateMatrixWorld()
   }
 
