@@ -73,9 +73,9 @@ def poser(arm):
     bpy.context.view_layer.update()
     # La main gauche sur la taille, le coude franchement dehors.
     epaule = np.array(arm.pose.bones["bras.G"].head)
-    poses.viser(arm, "G", np.array([.215, -.095, .9]), epaule + [.3, .08, -.14])
-    # Comme sur la flèche de Théo : la main au creux de la taille, sur la ceinture, l'avant-bras en diagonale, les doigts vers le ventre.
-    main_dessinee(arm, "G", (-.6, -.45, -.65), (.6, -.65, .45), (.18, .28, .36, .44), (8, 0, -6, -13))
+    poses.viser(arm, "G", np.array([.312, .022, .915]), epaule + [.3, .08, -.14])
+    # La main posée sur le côté, à hauteur de la ceinture : la paume contre la taille, les doigts vers l'avant, le pouce derrière.
+    main_dessinee(arm, "G", (-.35, -.75, -.56), (.9, -.2, .38), (.18, .28, .36, .44), (8, 0, -6, -13))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
