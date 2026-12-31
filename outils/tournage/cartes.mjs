@@ -49,7 +49,9 @@ try {
     avancer(60)
   })
 
-  const VUES = { buste: { a: 25, d: 1.7, y: 0.2, h: 0.15, f: 36 }, pieds: { a: 35, d: 1.6, y: -0.6, h: 0.35, f: 38 }, entier: { a: 30, d: 3, y: 0, h: 0.35, f: 40 }, dos: { a: 205, d: 2.2, y: 0, h: 0.3, f: 38 } }
+  const VUES = { buste: { a: 25, d: 1.7, y: 0.2, h: 0.15, f: 36 }, pieds: { a: 35, d: 1.6, y: -0.6, h: 0.35, f: 38 }, entier: { a: 30, d: 3, y: 0, h: 0.35, f: 40 }, dos: { a: 205, d: 2.2, y: 0, h: 0.3, f: 38 },
+    // Les gros plans : le pull, la ceinture, les chaussures.
+    pull: { a: 20, d: 0.95, y: 0.34, h: 0.08, f: 32 }, ceinture: { a: 15, d: 0.8, y: 0.02, h: 0.1, f: 30 }, chaussures: { a: 35, d: 0.85, y: -0.74, h: 0.35, f: 32 } }
   const PESEES = { sans: [0, 0, 0], relief: [1, 0, 0], creux: [0, 1, 0], matiere: [0, 0, 1], tout: [1, 1, 1] }
   const toile = async (nom) => {
     const image = await p.evaluate(() => document.querySelector('#toile').toDataURL('image/png'))
