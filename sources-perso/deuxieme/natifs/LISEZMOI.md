@@ -10,7 +10,9 @@ Refonte demandée par Théo le 31 décembre : ses gestes sont refaits **dans Ble
 - `sequence.py` : la première séquence complète (arrêt, marche à 1,04 m/s, course) à partir des poses validées (`posture_ref.py`, `marche_ref.py`, `course_ref.py`), exportée dans `src/persos/deuxieme/natifs.glb`. `apercu.py` en fait un `.blend` à filmer sur le PC de Théo.
 - `a_retoucher.py` : le sprint en huit poses clés avec des poignées de couleur, pour que Théo le retouche dans Blender. `ecran_de_retouche.py` range ensuite l'écran, dans un vrai Blender. Théo ne touche qu'aux quatre premières poses (images 0, 10, 20, 30) : les quatre autres sont leur miroir, à refaire en le relisant.
 - `autour_d_envol.py` : quand Théo a calé Envol dans ce fichier, accorde les autres poses autour et refait l'autre pas en miroir, directement dans son Blender ouvert. Envol n'est jamais touché.
-- `relire.py` : reprend le haut du corps du fichier retouché et validé par Théo (version B, 31 décembre) dans `sprint.json`. `sequence.py` le met entier dans Sprint, à moitié dans Course. Les jambes restent celles de `course.py`.
+- `relire.py` : reprend le haut du corps d’un fichier retouché et validé par Théo (sprint version B et course, 31 décembre) dans `sprint.json` ou `course.json`. `sequence.py` les met dans Sprint et Course. Les jambes restent celles de `course.py` (sprint) et de `foulee.py` (course).
+- `bis_en_miroir.py`, `main_de_contact.py` : se lancent dans son Blender, sur le fichier ouvert. Le premier refait les poses « bis » en miroir des siennes.
+- `attente.py` : l’attente du jeu en huit poses clés, pour `a_retoucher.py`.
 - La main posée sur la taille est dessinée doigt par doigt : elle voyage dans le geste « Main posture », que `articulations.ts` mêle aux doigts pendant son attente.
 - La course et le sprint sortent des mêmes quatre poses clés (`CLES` dans `course.py`, validées par Théo le 31 décembre) : à fond pour le sprint, atténuées pour la course. Entre les deux, le jeu dose selon la vitesse.
 

@@ -54,6 +54,8 @@ export interface Natifs {
   readonly noms: readonly string[]
   /** Des gestes d'avant qui se font debout sur place : ils gardent leur haut du corps, et prennent les appuis du geste `de`, pour que ses pieds ne bougent pas en passant de l'un à l'autre. */
   readonly appuis?: { readonly de: string; readonly gestes: readonly string[] }
+  /** La vitesse du jeu à laquelle une allure se voit seule, quand ce n'est pas celle de tout le monde (`ALLURES`, `gestes.ts`). */
+  readonly seules?: Readonly<Record<string, number>>
 }
 
 /** Les os qui la posent sur le sol, et le bas de son pantalon qui allait avec : ses anciens gestes le resserraient pour leurs appuis à eux. */
@@ -64,6 +66,8 @@ export interface InfosGeste {
   boucle: boolean
   /** Vitesse à laquelle ses pieds ne glissent pas, en m/s. */
   vitesse: number
+  /** Une allure : la vitesse du jeu à laquelle elle se voit seule, si ce perso a la sienne. */
+  seule?: number
 }
 
 export interface Mouvements {
@@ -154,14 +158,14 @@ export class Moule implements Mouvements {
     const [moule, enPlus] = await Promise.all([Moule.lire(apparence, communs), Promise.all((apparence.gestes ?? []).map((geste) => lireLesMouvements(geste, apparence.corrections)))])
     const complet = enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule)
     const { natifs } = apparence
-    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs.noms, natifs.appuis) : complet
+    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs) : complet
   }
 
   /**
    * Le même, avec ces gestes-là remplacés par des gestes faits pour son squelette. Ils se posent en dernier, tels quels.
    * Un geste absent, ou sans sa durée et sa vitesse, arrête le chargement : une vitesse d'avant ferait glisser ses pieds.
    */
-  avecNatifs({ animations, infos }: Mouvements, noms: readonly string[], appuis?: Natifs['appuis']): Moule {
+  avecNatifs({ animations, infos }: Mouvements, { noms, appuis, seules }: Pick<Natifs, 'noms' | 'appuis' | 'seules'>): Moule {
     const [gestes, notes] = [new Map(this.animations), { ...this.infos }]
     for (const nom of noms) {
       const [geste, info] = [animations.get(nom), infos[nom]]
@@ -170,7 +174,7 @@ export class Moule implements Mouvements {
       if ((this.infos[nom]?.vitesse ?? 0) > 0 && info.vitesse === 0) throw new Error(`Geste natif sans vitesse de foulée : ${nom}`)
       this.transposition?.garder({ animations: new Map([[nom, geste]]), infos: {} })
       gestes.set(nom, geste)
-      notes[nom] = info
+      notes[nom] = seules?.[nom] === undefined ? info : { ...info, seule: seules[nom] }
     }
     if (appuis) {
       const modele = gestes.get(appuis.de)

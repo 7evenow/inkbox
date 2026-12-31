@@ -34,8 +34,8 @@ def main(blend, sortie):
 
     allures = {
         "Marche": (s.cuire(arm, 40, lambda u: s.marcher(arm, tm, 8 * u)), 1.0, pas),
-        "Course": (s.cuire(arm, 40, cycle(foulee, "souple")), 37 / 60, 7.4),
-        "Sprint": (s.du_sprint_de_theo(arm, s.cuire(arm, 40, cycle(course, "poing")), .12), .5, 11.43),
+        "Course": (s.de_theo(arm, "course", s.cuire(arm, 40, cycle(foulee, "souple")), .12), 37 / 60, 7.4),
+        "Sprint": (s.de_theo(arm, "sprint", s.cuire(arm, 40, cycle(course, "poing")), .12), .5, 11.43),
     }
     os_ = arm.data.bones
     repos = {b.name: (b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local.copy()) for b in os_}

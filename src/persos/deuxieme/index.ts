@@ -18,6 +18,8 @@ export const deuxieme: FicheDePerso<Jeu, PresenceDuDeuxieme, typeof FICHES_DU_DE
   apparence: { corrections: CORRECTIONS, modele: () => import('./deuxieme.glb?inline'), gestes: [() => import('./gestes.glb?inline'), () => import('./boss.glb?inline'), () => import('./encaisses.glb?inline')], teintes: TEINTES, trait: 'sur sombre', corpsCommun: true, matieres: () => import('./matieres.webp?inline'), relief: () => import('./relief.webp?inline'),
     // La refonte, en cours d'essai : arrêt, marche et course refaits sur son squelette. Retirer ce champ remet les anciens gestes.
     natifs: { fichier: () => import('./natifs.glb?inline'), noms: ['Repos', 'Son attente', 'Marche', 'Course', 'Sprint', 'Main posture'],
+      // Au clavier elle court à 8,8 m/s : c'est là qu'on doit voir sa course, et pas la moitié du sprint.
+      seules: { Course: 8.8 },
       appuis: { de: 'Repos', gestes: ['Son poing dans la paume', 'Ses petards', 'Son baillement'] } } },
   figurant(moule) {
     const corps = new CorpsCommun(moule)

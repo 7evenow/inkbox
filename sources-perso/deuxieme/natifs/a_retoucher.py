@@ -1,6 +1,6 @@
 """Le sprint ou la course, dans un fichier Blender que Théo peut retoucher : huit poses clés sur la timeline, une poignée de couleur par partie du corps.
 
-Usage : python a_retoucher.py ATELIER.blend SORTIE.blend [sprint|course]     écrit le fichier, et dit de combien le chemin entre les poses s'écarte du sprint du jeu
+Usage : python a_retoucher.py ATELIER.blend SORTIE.blend [sprint|course|attente]     écrit le fichier, et dit de combien le chemin entre les poses s'écarte du sprint du jeu
 L'écran se range ensuite dans un vrai Blender (`ecran_de_retouche.py`), qui sait changer ses panneaux.
 Les poignées sont des os du squelette, pour que tout tienne dans une seule action. Le corps se relit avec `atelier.cuire`.
 """
@@ -11,15 +11,15 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI)]
 import atelier  # noqa: E402
+import attente  # noqa: E402
 import bpy  # noqa: E402
 import course  # noqa: E402
 import foulee  # noqa: E402
 import sequence as s  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-ECART = 10  # images entre deux poses : les huit poses tombent sur 0, 10, 20...
-# geste : (son module, secondes pour une foulée de deux pas comme dans le jeu, main)
-GESTES = {"sprint": (course, .5, "poing"), "course": (foulee, .62, "souple")}
+# geste : (son module, secondes pour une boucle comme dans le jeu, main (None : le geste ferme les siennes), images entre deux poses)
+GESTES = {"sprint": (course, .5, "poing", 10), "course": (foulee, .62, "souple", 10), "attente": (attente, 6.4, None, 48)}
 COTES = {"G": "gauche", "D": "droite"}
 LIBELLES = {"bassin": "Bassin", "dos": "Dos", "torse": "Buste", "cou": "Cou", "tete": "Tête", "epaule.G": "Épaule gauche", "epaule.D": "Épaule droite"}
 CORPS = {"bassin": .17, "dos": .15, "torse": .19, "cou": .08, "tete": .2}
@@ -163,13 +163,14 @@ def relever(arm):
 
 
 def main(blend, sortie, geste="sprint"):
-    allure, duree, main_ = GESTES[geste]
+    allure, duree, main_, ECART = GESTES[geste]
     arm = atelier.ouvrir(blend)
     total = 8 * ECART
     vrai = []
     for k in range(total):
         allure.courir(arm, k / total)
-        s.doigts(arm, main_)
+        if main_:
+            s.doigts(arm, main_)
         vrai.append(relever(arm))
     reperes = installer(arm)
     noms = habiller(arm, reperes)
@@ -199,7 +200,7 @@ def main(blend, sortie, geste="sprint"):
             quoi = (["location"] if nom == "bassin" or nom in reperes else []) + ([] if nom.startswith(("Coude", "Genou")) else ["rotation_quaternion"])
             for q_ in quoi:
                 b.keyframe_insert(q_, frame=k * ECART, group=LIBELLES.get(nom, nom),
-                                  keytype="KEYFRAME" if k < 4 or k == 8 else "BREAKDOWN")
+                                  keytype="KEYFRAME" if k < 4 or k == 8 or len(allure.CLES) == 8 else "BREAKDOWN")
     act = arm.animation_data.action
     act.name = geste.capitalize()
     act.use_frame_range, act.use_cyclic, act.frame_start, act.frame_end = True, True, 0, total
@@ -234,7 +235,7 @@ def presenter(arm, scene, total, geste, allure, duree):
     scene.frame_start, scene.frame_end = 0, total - 1
     scene.timeline_markers.clear()
     for k in range(8):
-        scene.timeline_markers.new(f"{k + 1} {allure.CLES[k % 4]['nom']}" + (" bis" if k > 3 else ""), frame=k * ECART)
+        scene.timeline_markers.new(f"{k + 1} {allure.CLES[k % len(allure.CLES)]['nom']}" + (" bis" if k >= len(allure.CLES) else ""), frame=k * total // 8)
     ts = scene.tool_settings
     ts.use_keyframe_insert_auto = True
     ts.use_keyframe_cycle_aware = True
@@ -242,7 +243,11 @@ def presenter(arm, scene, total, geste, allure, duree):
         o.hide_select = o != arm
     arm.show_in_front = True
     texte = bpy.data.texts.new("MODE D'EMPLOI")
-    texte.write(GUIDE)
+    texte.write(GUIDE if len(allure.CLES) == 4 else GUIDE.replace('''  Poses 1 à 4 : celles que tu retouches.
+  Poses « bis » : l'autre côté, n'y touche pas.
+''', '''  Les huit poses se retouchent toutes.
+  La fin se recolle toute seule au début.
+'''))
     texte.cursor_set(0)
     scene.frame_set(0)
 

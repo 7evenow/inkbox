@@ -316,6 +316,12 @@ export class Gestes {
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
+  /** La vitesse à laquelle cette allure se voit seule, chez ce perso. */
+  private seule(i: number): number | undefined {
+    const allure = ALLURES[i]
+    return allure && (this.infos[allure.nom]!.seule ?? allure.vitesse)
+  }
+
   protected courir(vue: Vue, reglages: Reglages, dt: number): void {
     const { vitesse } = vue
     const demiTour = vue.mouvement === 'demi-tour'
@@ -327,13 +333,12 @@ export class Gestes {
     }
     // Après un demi-tour, il se jette dans la course sans repasser par la marche.
     const relance = palier(0.3, 0.15, this.depuisDemiTour) * vue.force
-    const allure = Math.max(vitesse, relance * ALLURES[2].vitesse)
+    const allure = Math.max(vitesse, relance * this.seule(2)!)
 
     // Un mélange des deux allures voisines, les pieds en rythme.
     let cadence = 0
-    ALLURES.forEach(({ nom, vitesse: ici }, i) => {
-      const avant = ALLURES[i - 1]?.vitesse
-      const apres = ALLURES[i + 1]?.vitesse
+    ALLURES.forEach(({ nom }, i) => {
+      const [avant, ici, apres] = [this.seule(i - 1), this.seule(i)!, this.seule(i + 1)]
       const piste = this.piste(nom)
       if (allure < ici) piste.but = avant === undefined ? 1 : borner((allure - avant) / (ici - avant), 0, 1)
       else piste.but = apres === undefined ? 1 : borner((apres - allure) / (apres - ici), 0, 1)

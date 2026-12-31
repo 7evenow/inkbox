@@ -113,9 +113,9 @@ def cuire(arm, nombre, poser):
     return images + images[:1]
 
 
-def du_sprint_de_theo(arm, images, debut):
+def de_theo(arm, geste, images, debut):
     """Le haut du corps retouché par Théo (`relire.py`), posé sur ces images."""
-    haut = {nom: [Quaternion(q) for q in qs] for nom, qs in json.loads((ICI / "sprint.json").read_text()).items()}
+    haut = {nom: [Quaternion(q) for q in qs] for nom, qs in json.loads((ICI / f"{geste}.json").read_text()).items()}
     nombre, neuves = len(images) - 1, []
     for k, vieille in enumerate(images[:-1]):
         ou = (debut + k / nombre) * 80
@@ -150,12 +150,15 @@ def main(blend, sortie):
             doigts(arm, main_)
         return a
 
-    courses = {"Course": cuire(arm, 37, cycle(foulee_, "souple")), "Sprint": du_sprint_de_theo(arm, cuire(arm, 30, cycle(course, "poing")), .12)}
+    courses = {
+        "Course": de_theo(arm, "course", cuire(arm, 37, cycle(foulee_, "souple")), .12),
+        "Sprint": de_theo(arm, "sprint", cuire(arm, 30, cycle(course, "poing")), .12),
+    }
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
-        # La course de tous les jours, avec ses propres poses (le jeu la mêle à la marche en dessous, au sprint au-dessus).
+        # La course de tous les jours, avec ses propres poses, bras retouchés par Théo (le jeu la mêle à la marche en dessous, au sprint au-dessus).
         "Course": (courses["Course"], 37 / ips, True, 7.4),
         # Le sprint : les jambes de `course.py` à fond, et le haut du corps tel que Théo l'a posé.
         "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
