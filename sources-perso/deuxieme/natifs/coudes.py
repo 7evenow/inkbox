@@ -1,7 +1,7 @@
-"""Essai : les coudes du pull qui ne s'écrasent plus, sur une copie, avec l'ancien pli à côté pour comparer.
+"""Essai : des coudes qui ne s'écrasent plus, bras et pull, sur une copie, avec l'ancien pli à côté pour comparer.
 
 Le pli mêlait le haut du bras et l'avant-bras sur une bande étroite, et le ballant du bord (« cloche ») retenait le bas de la manche avec le haut du bras.
-Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Seuls les poids de `Veste2` changent : ni le modèle, ni les os, ni les gestes.
+Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Le bras du corps, dessous, fait pareil sur une bande plus courte. Seuls les poids de `Veste2` et de `Peau` changent : ni le modèle, ni les os, ni les gestes.
 
 Usage : blender FICHIER.blend --background --python coudes.py -- COPIE.blend [IMAGES]
 Le fichier d'origine n'est jamais enregistré. Avec IMAGES : des vues de près des deux coudes pliés (avant, après), de face, de dos et de profil.
@@ -20,12 +20,12 @@ ECART = .95      # où se tient la copie d'avant, à côté d'elle, en mètres
 def degre(x,a,b):
     t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 
-def corriger(arm, o, demi=.5, bout=.12):
-    """La manche passe du haut du bras à l'avant-bras en douceur, par l'os d'aide du coude."""
+def corriger(arm, o, demi=.5, bout=.12, haut="manche", bas="manchebout"):
+    """La pièce passe du haut du bras (`haut`) à l'avant-bras (`bas`) en douceur, par l'os d'aide du coude. La manche : ses os à elle ; la peau : `bras` et `avantbras`."""
     d=arm.data.bones
     noms=[g.name for g in o.vertex_groups]
     for c in "GD":
-        for n in (f"manche.{c}",f"coude.{c}",f"manchebout.{c}",f"cloche.{c}"):
+        for n in (f"{haut}.{c}",f"coude.{c}",f"{bas}.{c}",*([f"cloche.{c}"] if bout else [])):
             if n not in noms: o.vertex_groups.new(name=n); noms.append(n)
     W=np.zeros((len(o.data.vertices),len(noms)))
     for v in o.data.vertices:
@@ -42,12 +42,13 @@ def corriger(arm, o, demi=.5, bout=.12):
         la=degre(k,1-demi-.15,1-demi)*degre(part,.5,.9)*(np.sign(V[:,0])==np.sign(E[0]))
         t=degre(k,1-demi,1+demi)
         q=np.zeros_like(W)
-        q[:,i[f"manche.{c}"]]=np.maximum(1-2*t,0)
+        q[:,i[f"{haut}.{c}"]]=np.maximum(1-2*t,0)
         q[:,i[f"coude.{c}"]]=1-np.abs(2*t-1)
-        q[:,i[f"manchebout.{c}"]]=np.maximum(2*t-1,0)
+        q[:,i[f"{bas}.{c}"]]=np.maximum(2*t-1,0)
         # au bout de la manche, il reste un peu de « cloche » : le bord ballotte encore
         x=bout*degre(k,1.2,1.38)
-        q*=(1-x)[:,None]; q[:,i[f"cloche.{c}"]]+=x
+        if bout:
+            q*=(1-x)[:,None]; q[:,i[f"cloche.{c}"]]+=x
         q*=part[:,None]
         reste=W.copy(); reste[:,bras]=0
         cible=reste+q
@@ -108,7 +109,10 @@ def photographier(arm, dossier):
     camera = bpy.data.objects.new("photo", bpy.data.cameras.new("photo"))
     scene.collection.objects.link(camera)
     camera.data.type, camera.data.ortho_scale, scene.camera = "ORTHO", 1.9, camera
-    for degres in (90, 125):
+    habits = [o for o in scene.objects if o.type == "MESH" and o.name.removeprefix("avant ") != "Peau"]
+    for degres, nu in ((90, False), (90, True), (125, False), (125, True)):
+        for o in habits:
+            o.hide_render = nu
         for c in "GD":
             bras, avant = d[f"bras.{c}"], d[f"avantbras.{c}"]
             haut, bas = avant.head_local - bras.head_local, avant.tail_local - avant.head_local
@@ -127,7 +131,7 @@ def photographier(arm, dossier):
                 camera.data.ortho_scale = 2.4
             camera.location = milieu + vers * 4
             camera.rotation_euler = (-vers).to_track_quat("-Z", "Y").to_euler()
-            scene.render.filepath = str(dossier / f"coudes-{degres}-{nom}.png")
+            scene.render.filepath = str(dossier / f"coudes-{degres}-{'bras-nu-' if nu else ''}{nom}.png")
             bpy.ops.render.render(write_still=True)
 
 
@@ -138,7 +142,8 @@ def principal():
         raise SystemExit("La copie doit avoir un autre nom que le fichier d'origine.")
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     a_cote(arm)
-    print("COUDES", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
+    print("COUDES manche", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
+    print("COUDES bras", corriger(arm, bpy.data.objects["Peau"], demi=.35, bout=0, haut="bras", bas="avantbras"), "sommets repesés")
     etiquette("APRÈS", 0)
     etiquette("AVANT", ECART)
     bpy.context.preferences.filepaths.save_version = 0
