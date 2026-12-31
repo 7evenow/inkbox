@@ -100,10 +100,11 @@ def poser(arm):
     poses.viser(arm, "G", np.array([.252, -.028, .94]), epaule + [.3, .07, -.22])
     main_dessinee(arm, "G", (-.82, -.48, -.31), (.4, -.88, .26), (0, 0, 0, 0), pouce=(-.35, .9, .15))
     # Les quatre doigts en éventail, l'index en haut : chaque phalange a sa direction, les bouts reviennent vers la taille.
-    # Puis on les plie, chacun un peu plus que le précédent : la jointure monte, les deux phalanges du bout redescendent vers la taille.
+    # Les écarts inégaux de la photo : l'index à part, le majeur et l'annulaire serrés, le petit doigt un peu à part.
+# Puis on les plie, chacun un peu plus que le précédent : la jointure monte, les deux phalanges du bout redescendent vers la taille.
     paume = (-.2, .72, -.66)
-    for doigt, vers, plis in (("index.G", (-.82, -.54, .05), (-20, 18, 46)), ("majeur.G", (-.85, -.52, -.11), (-18, 22, 50)),
-                              ("annulaire.G", (-.8, -.55, -.23), (-15, 24, 52)), ("petit.G", (-.7, -.6, -.32), (-12, 26, 54))):
+    for doigt, vers, plis in (("index.G", (-.82, -.54, .22), (-20, 18, 46)), ("majeur.G", (-.85, -.52, -.14), (-18, 22, 50)),
+                              ("annulaire.G", (-.82, -.55, -.19), (-15, 24, 52)), ("petit.G", (-.7, -.6, -.42), (-12, 26, 54))):
         viser_doigt(arm, doigt, *(plier(vers, paume, a) for a in plis))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
