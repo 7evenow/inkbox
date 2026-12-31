@@ -3,7 +3,7 @@ import type { Commerce, Element, Matiere } from '../elements'
 import { boite, climatiseur, gouttiere, pente, reservoir } from '../formes'
 import { distributeur, echafaudage, linge, panneau, passerelle, rebuts, terrasse } from '../pieces'
 import { Plan } from '../reseau'
-import { antenne, applique, batir, benne, boutique, cable, type Cote, devant, drapeau, enseigne, escalierDeSecours, type Facade, facade, type Morceau, morceau, porte } from '../rue'
+import { antenne, applique, batir, benne, boutique, cable, type Cote, devant, drapeau, enseigne, escalierDeSecours, type Facade, facade, type Morceau, morceau, porte, sommet } from '../rue'
 import { type Bati, IMMEUBLES, type Vie } from './immeubles'
 import { BORDS, enX, enZ, PORCHE, RESEAU, TROTTOIR } from './plan'
 
@@ -153,7 +153,7 @@ function habiller({ bati, cote, mur, sur, ecart, face, trottoir }: Mur): Morceau
     const [x, , z] = devant(mur, ou, 0, 0)
     monte = true
     GOUTTIERES.push({ bati, cote, u: ou })
-    poser(gouttiere(x, z, haut + 0.6, mur.cap))
+    poser(gouttiere(x, z, sommet(bati) - 0.1, mur.cap))
   }
 
   if (sur === 'rue') {
@@ -272,7 +272,7 @@ function habiller({ bati, cote, mur, sur, ecart, face, trottoir }: Mur): Morceau
       const ou = (tirage() - 0.5) * (mur.largeur - 5)
       const [bx, , bz] = devant(mur, ou, 0, large + 0.4)
       const [x, , z] = milieu(ou, 0)
-      if (batiEn(bx, bz) === face) poser(passerelle(x, Math.max(haut, face.haut) + 0.7, z, large + 1.6, mur.cap + 90))
+      if (batiEn(bx, bz) === face) poser(passerelle(x, Math.max(sommet(bati), sommet(face)), z, large + 1.6, mur.cap + 90))
     }
   }
   return morceaux
@@ -331,7 +331,7 @@ export function immeubles(): Morceau[] {
       if (mur.sur !== 'rue') continue
       if (bati.haut > 7 && bati.haut < 21 && !couvert && !bati.sheds && bati.graine % 3 === 0) {
         const [x, , z] = devant(mur.mur, mur.mur.largeur * 0.3, 0, -0.25)
-        BORDS_DE_TOIT.push({ x, y: bati.haut, z })
+        BORDS_DE_TOIT.push({ x, y: sommet(bati), z })
       }
       // Au bord des toits de taille moyenne, un panneau se voit de toute la rue.
       const tirage = hasard(9100 + bati.graine)
