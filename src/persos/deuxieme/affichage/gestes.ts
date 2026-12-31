@@ -17,6 +17,7 @@ import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
 import { Appuis } from '../../../affichage/appuis'
 import { Reprise } from './reprise'
+import { Buste } from './buste'
 import { ATTENTE, Attentes, type Claquement, SES_ATTENTES } from './attentes'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
 import { CorpsSouple, type Partout, type Vie } from './corps-souple'
@@ -127,6 +128,7 @@ export class GestesDuDeuxieme extends Gestes {
   private aPied = false
   private readonly appuis: Appuis
   private readonly reprise: Reprise
+  private readonly buste: Buste
   private etaitPosee = false
   private occupee = false
   /** Elle est restée tranquille à cette image. */
@@ -198,6 +200,7 @@ export class GestesDuDeuxieme extends Gestes {
     this.souple = new CorpsSouple(perso)
     this.appuis = new Appuis(perso)
     this.reprise = new Reprise(perso)
+    this.buste = new Buste(perso)
     this.bras = new Bras(perso)
   }
 
@@ -277,6 +280,12 @@ export class GestesDuDeuxieme extends Gestes {
     this.geste = { figure, place, prepare }
     this.plongeon = this.dosAuVol = null
     this.animations.couper(fondu)
+  }
+
+  override avancer(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
+    this.buste.retirer()
+    super.avancer(vue, reglages, dt)
+    this.buste.ajouter(this.aPied && vue.auSol, vue.vitesse, dt)
   }
 
   protected override choisir(vue: VueDuDeuxieme, reglages: Reglages, dt: number): void {
