@@ -17,6 +17,7 @@ Dernière mise à jour : 26 décembre 2026, 6 h 55.
 - **L'heure** se choisit par matin, midi, fin de journée ou soir, sans curseur ; la **météo** se coupe.
 - **Le flou ne commence qu'au loin** (Théo, 31 décembre : « le flou, là, il est beaucoup trop proche »). Tout ce avec quoi on joue reste net.
 - **Un curseur pour chaque effet**, dans le jeu, pour qu'il les règle lui-même (31 décembre).
+- **Tous les rendus tournent sur sa carte graphique** (31 décembre, 2 h 55 : « que tous les rendus doivent tourner sur ma carte graphique ») : images, vidéos, essais en jeu, et plus seulement les vidéos. Son PC, dossier `Documents\jeu` ; méthode dans la fiche `inkbox-tournage`.
 - Plus tard : des réglages maximum, moyen et faible pour le joueur.
 
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
