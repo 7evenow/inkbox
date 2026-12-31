@@ -1,6 +1,6 @@
 """Les poses clés de la première séquence (arrêt, marche, course), à faire valider par Théo avant d'animer.
 
-Usage : python poses.py ATELIER.blend CAPTURES SORTIE.blend
+Usage : python poses_cles.py ATELIER.blend CAPTURES SORTIE.blend
 CAPTURES : le dossier des .bvh de Carnegie Mellon (https://github.com/una-dinosauria/cmu-mocap), jamais dans le dépôt.
 Chaque pose part d'un instant mesuré, ramené à ses proportions, puis grossi selon son caractère : une bagarreuse, lourde sur ses appuis, le menton bas.
 """
@@ -274,4 +274,5 @@ def main(blend, dossier, sortie):
         print(f"{k:2d} {nom:28s} semelles {semelle('G'):+.3f} {semelle('D'):+.3f}  pied G {np.round(p['pied.G'].translation, 2)}  pied D {np.round(p['pied.D'].translation, 2)}  hanche {p['bassin'].translation.z:.2f}")
 
 
-main(*(Path(a).resolve() for a in sys.argv[1:4]))
+if __name__ == "__main__":
+    main(*(Path(a).resolve() for a in sys.argv[1:4]))
