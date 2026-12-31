@@ -28,7 +28,7 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 ## Comment l'image se fait aujourd'hui (à connaître avant tout)
 
-- `affichage/rendu.ts` : une passe d'aplats de couleur, une passe de données pour le trait à l'encre, `composition.frag.glsl` qui pose les contours, puis `lissage.frag.glsl`.
+- Depuis le 31 décembre : `affichage/rendu.ts` fait une passe de couleurs brutes et une passe de données, puis `affichage/heros/` pose les ombres, la lumière, le trait et tous les effets de My Hero. Les lignes plus bas qui parlent de `composition`, `lissage`, `nuit` ou `halos` décrivent l'ancien rendu, retiré.
 - Tous les nuanceurs sont écrits à la main (GLSL 3, `ShaderMaterial`), sur `WebGLRenderer`.
 - `WebGPURenderer` de three.js n'accepte pas les `ShaderMaterial` : passer au WebGPU voudrait dire réécrire tous les nuanceurs en TSL.
 - Le jour : images en 8 bits, les couleurs écrites dans le code sont celles qu'on voit, sans conversion.

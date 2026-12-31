@@ -5,7 +5,6 @@ const [TROP_LONG, FLUIDE] = [1 / 52, 1 / 57]
 /** Une image plus longue vient d'un onglet caché ou d'un chargement, pas du dessin. */
 const COUPURE = 0.25
 const PAS = 0.82
-const PLANCHER = 0.6
 /** Il faut autant de baisses sans effet pour en conclure que l'écran est lent : une seule peut ne pas suffire à passer de 30 à 60. */
 const ESSAIS = 3
 /** Lots fluides avant d'essayer de remonter. Ce délai double à chaque essai raté, jusqu'à la limite. */
@@ -35,6 +34,8 @@ export class Nettete {
   constructor(
     private readonly ideal: number,
     private readonly pixelsMax: number,
+    /** Jamais moins net que ça : en dessous d'un point par point d'écran, les contours s'effacent. */
+    private readonly plancher = 0.6,
   ) {
     this.valeur = this.depart = ideal
   }
@@ -82,12 +83,12 @@ export class Nettete {
 
     this.fluides = 0
     if (++this.lents < 2 && !this.avant && !this.remontee) return false
-    if (this.valeur <= PLANCHER) return false
+    if (this.valeur <= this.plancher) return false
     if (this.remontee) {
       this.patience = Math.min(PATIENCE_MAX, this.patience * 2)
       this.remontee = false
     } else this.avant = { ...(this.avant ?? { valeur: this.valeur, duree }), essais: (this.avant?.essais ?? 0) + 1 }
-    return this.passer(Math.max(PLANCHER, this.valeur * PAS))
+    return this.passer(Math.max(this.plancher, this.valeur * PAS))
   }
 
   private passer(valeur: number): boolean {

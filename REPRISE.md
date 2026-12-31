@@ -22,6 +22,10 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 | --- | --- | --- |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
+## Le rendu My Hero dans le jeu (31 décembre, PR 41, pas fusionnée)
+
+Le jeu utilise le code et les valeurs de la page des looks ; l'ancien habillage est retiré. Même toit des deux côtés, brouillard et particules éteints : 0,3 niveau d'écart sur 255 en moyenne sur le décor. En attente de son essai. **Pas vérifié** : la fluidité sur sa machine, le son, la manette.
+
 ## En ligne, mais encore à juger
 
 - **Les objets (Rapier)** : à essayer par lui, il choisira ce qu'on emmène dans la ville. La fluidité chez lui n'est pas mesurée.

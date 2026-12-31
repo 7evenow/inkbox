@@ -53,6 +53,12 @@ describe('la finesse du dessin', () => {
     expect(jouer(new Nettete(1, 1e9), () => 3)).toBe(1)
   })
 
+  it('ne descend jamais sous le plancher demandé', () => {
+    const nettete = new Nettete(2, 1e9, 1)
+    for (let i = 0; i < 4000; i++) nettete.suivre(1 / (20 + 10 / nettete.valeur))
+    expect(nettete.valeur).toBeGreaterThanOrEqual(1)
+  })
+
   it('plafonne le nombre de pixels sur un grand écran', () => {
     const nettete = new Nettete(2, 4_000_000)
     expect(nettete.pour(1000, 500)).toBe(2)

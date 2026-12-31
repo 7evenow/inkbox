@@ -76,7 +76,7 @@ async function lancer(): Promise<void> {
   const { camera, jeu, mesures, son, carte } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
-  const nettete = new Nettete(tactile ? Math.min(devicePixelRatio, 2) : Math.min(2, Math.max(1.5, devicePixelRatio)), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
+  const nettete = new Nettete(tactile ? Math.min(devicePixelRatio, 2) : Math.min(2, Math.max(1.5, devicePixelRatio)), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur, tactile ? 0.6 : 1)
   let enJeu = false
 
   const noms = Object.fromEntries(QUI.map((qui) => [qui, PERSOS[qui].nom])) as Record<Qui, string>

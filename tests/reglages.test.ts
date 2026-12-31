@@ -126,6 +126,13 @@ describe('la mémoire des réglages', () => {
     expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12, 'premier.combat.portee': 5, 'adversaires.attaque': 2, 'premier.effets.mots': 0.5 })
   })
 
+  it('oublie ce qui a été gardé du temps de l’ancien rendu : tout le monde a celui de maintenant', () => {
+    navigateur({ 'inkbox.reglages': '{"ambiance.rendu":1,"ambiance.neons":2,"ambiance.brume":0,"dessin.trait":3,"dessin.trame":1,"dessin.points":1,"dessin.grain":1,"saut.impulsion":12}' })
+    const apres = tiroirs()
+    reprendre(apres)
+    expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12 })
+  })
+
   it('ignore ce qu’elle ne comprend pas', () => {
     for (const texte of ['', 'nimporte quoi', 'null', '[]', '{"saut.impulsion":"haut","inconnu.cle":3}']) {
       navigateur({ 'inkbox.reglages': texte })

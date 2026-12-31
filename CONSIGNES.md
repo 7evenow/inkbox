@@ -8,6 +8,15 @@ Les décisions que Théo prend en discutant de la direction du jeu, partagées e
 
 Dernière mise à jour : 26 décembre 2026, 6 h 55.
 
+## Le rendu du jeu : My Hero (décidé le 31 décembre 2026)
+
+- **My Hero est la base, et le seul rendu.** « L'ancien style, il n'existe plus, c'est-à-dire qu'on ne l'utilisera plus. La base, c'est My Hero avec tous les effets. » Cette règle l'emporte sur tout ce que les pages plus bas disent de l'ancien dessin.
+- **Le jeu ressemble un pour un à la page des looks**, avec tous ses effets : étalonnage, tone mapping, matières, grain, lumière rebondie, ombres douces, ombres des lampes, fenêtres, occlusion, bloom, profondeur de champ, vent.
+- **Jamais de points dans les ombres**, même au loin : loin, une ombre plus simple mais lisse et de la bonne couleur.
+- **Le brouillard et les particules sont « situationnels »** : le même dessin, dosé selon le lieu, l'heure, la météo, la scène et le pouvoir.
+- **L'heure** se choisit par matin, midi, fin de journée ou soir, sans curseur ; la **météo** se coupe.
+- Plus tard : des réglages maximum, moyen et faible pour le joueur.
+
 ## Comment les deux Claude travaillent (décidé le 24 décembre, 22 h 17)
 
 **Le principe : un relais.** Théo travaille avec un Claude, puis avec l'autre quand il n'a plus de quota. Chacun peut toucher à tout : ni l'un ni l'autre n'a de domaine réservé.

@@ -15,7 +15,7 @@ Trois états, à vérifier dans le code avant de s'y fier (la liste date du 30 d
 | --- | --- |
 | Couleur **sans lumière ni ombre peintes** dedans | [jeu] deux tons par matière, au soleil et à l'ombre (`palette.ts`, `teintes.ts` d'un perso) |
 | Normal map (relief) | [jeu] textures du décor avec relief (`textures.ts`). [à construire] pour les persos |
-| Rugosité, métal | [jeu] devinés par famille dans le rendu My Hero. [à construire] comme donnée de la matière |
+| Rugosité, métal | [jeu] devinés par famille (`affichage/heros`). [à construire] comme donnée de la matière |
 | Occlusion, si les creux le demandent | [jeu] calculée à l'image (`affichage/heros`) |
 | Ce qui émet de la lumière | [jeu] les matières `neon…`, et l'alpha « brille » de l'image |
 
@@ -55,7 +55,7 @@ Une **carte de poids** : zéro à la racine (là où ça tient), de plus en plus
 - le bord est doux, l'ombre nette au contact puis plus floue en s'éloignant ;
 - ombres complètes pour les sources proches du perso seulement, une lumière douce sans ombre pour les autres (coût).
 
-État : [jeu] chaque `Lampe` éclaire et ses ombres partent d'elle ; avec le rendu My Hero la lumière baisse presque sans marches, les bords sont plus doux et les fenêtres allumées éclairent le mur autour d'elles.
+État : [jeu] chaque `Lampe` éclaire et ses ombres partent d'elle . La lumière baisse sans marches, les ombres sont douces, et les fenêtres allumées éclairent le mur autour d'elles. Seules les lampes les plus proches de lui ont une ombre complète.
 
 Seules les vraies sources brillent : fenêtres, lampes, vrais néons, effets. Pas l'enseigne Inkbox au-delà de sa légère lueur, ni les surfaces orange.
 
@@ -65,7 +65,13 @@ Seules les vraies sources brillent : fenêtres, lampes, vrais néons, effets. Pa
 - Beaucoup à la fois : sur la carte graphique, avec `Volee`. [jeu]
 - Garder les formes validées : encre liquide, étoiles et éclats.
 
-## La référence du rendu My Hero
+## Le rendu du jeu : My Hero
+
+**C'est la base et le seul rendu** (Théo, 31 décembre 2026). L'ancien style n'existe plus : pas de points, pas de hachures, pas d'ombre violette plate, pas de gros contour noir. Tout ajout passe par ce rendu, sans dessin à part.
+
+- Le code du look est **commun** à la page des looks et au jeu : `src/affichage/heros/partage.js`. Une retouche se voit des deux côtés.
+- Pour vérifier que le jeu ressemble encore à la page : `outils/looks/meme-scene.js` dessine le toit de la page avec le rendu du jeu.
+- Une matière écrit sa couleur au soleil, sa couleur à l'ombre, ce qui brille et sa nature. L'ombre, la lumière et le trait se posent ensuite, partout de la même façon.
 
 Les réglages de Théo, copiés depuis la page des looks le 30 décembre 2026, à l'heure **10 h 30** de la page. Tels quels :
 
@@ -85,10 +91,10 @@ Bruit procédural : Force 40 %, Taille des motifs 100 %
 Illumination globale : Force 100 %
 ```
 
-- Ces valeurs sont celles de la page des looks. Elles sont dans le jeu, avec un interrupteur par effet, dans `src/affichage/heros/effets.ts`. Une différence : le brouillard est à 35 % au lieu de 100 %, et son voile s'arrête à 48 m, sinon la ville ouverte disparaît dedans.
+- Ces valeurs sont celles de la page des looks. Elles sont dans le jeu, avec un interrupteur par effet, dans `src/affichage/heros/effets.ts`. Le brouillard et les particules y sont ceux de la page, mais leur quantité dépend du lieu (`LIEUX` : salle, rue, toit, sous-sol) et de la pluie (`SOUS_LA_PLUIE`). Un pouvoir ou une scène peut les changer.
 - Plus tard, le joueur pourra couper ou régler chaque effet, avec des presets maximum, moyen et faible (voir `IDEES-RENDU.md`).
 - À l'oral, il les a appelées des réglages d'exemple : elles peuvent encore bouger.
-- Les **particules** ne valent que pour cette scène.
+- Le nombre de **particules** et la densité du **brouillard** ne valent que pour cette scène : « c'est situationnel ».
 - Le **vent** : allumé dans le jeu, fort sur les couettes, léger sur les côtés et la nuque, presque rien sur la frange.
 - L'étalonnage devra changer avec l'heure et le temps qu'il fait.
 - Il veut tout avec parcimonie, dans des aplats façon My Hero.
