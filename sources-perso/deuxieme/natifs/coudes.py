@@ -1,7 +1,7 @@
-"""Essai : des coudes qui ne s'écrasent plus, bras et pull, sur une copie, avec l'ancien pli à côté pour comparer.
+"""Essai : des articulations qui ne déforment plus le membre d'au-dessus, et des coudes de pull qui ne s'écrasent plus, sur une copie, avec l'ancien pli à côté pour comparer.
 
 Le pli mêlait le haut du bras et l'avant-bras sur une bande étroite, et le ballant du bord (« cloche ») retenait le bas de la manche avec le haut du bras.
-Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Le bras du corps, dessous, fait pareil sur une bande plus courte. Seuls les poids de `Veste2` et de `Peau` changent : ni le modèle, ni les os, ni les gestes.
+Ici la manche passe de l'un à l'autre en douceur, par l'os d'aide du coude. Sur le corps, dessous (`Peau`), coudes, poignets, genoux et chevilles passent d'un os à l'autre sur quelques centimètres seulement (`PLIS`). Seuls les poids de `Veste2` et de `Peau` changent : ni le modèle, ni les os, ni les gestes.
 
 Usage : blender FICHIER.blend --background --python coudes.py -- COPIE.blend [IMAGES]
 Le fichier d'origine n'est jamais enregistré. Avec IMAGES : des vues de près des deux coudes pliés (avant, après), de face, de dos et de profil.
@@ -63,6 +63,57 @@ def corriger(arm, o, demi=.5, bout=.12, haut="manche", bas="manchebout"):
             if neuf[v,k]>1e-3: g.add([v],float(neuf[v,k]),"REPLACE")
             elif W[v,k]>0: g.remove([v])
     return len(change)
+
+# Sur la peau : (os du haut, os d'aide, os du bas, demi-largeur du pli en mètres). Au-delà, rien ne bouge quand l'articulation plie.
+PLIS = (("bras", "coude", "avantbras", .05), ("avantbras", None, "main", .045), ("cuisse", "genou", "mollet", .07), ("mollet", None, "pied", .04))
+
+
+def articulations(arm, o):
+    """Plier une articulation ne déforme plus le membre d'au-dessus : le passage d'un os à l'autre tient sur quelques centimètres autour du pli."""
+    d = arm.data.bones
+    noms = [g.name for g in o.vertex_groups]
+    V = np.array([v.co for v in o.data.vertices])
+    W = np.zeros((len(V), len(noms)))
+    for v in o.data.vertices:
+        for g in v.groups:
+            W[v.index, g.group] = g.weight
+    W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+    neuf = W.copy()
+    for haut, aide, bas, demi in PLIS:
+        for c in "GD":
+            a, b = d[f"{haut}.{c}"], d[f"{bas}.{c}"]
+            pli = np.array(b.head_local)
+            u = pli - np.array(a.head_local)
+            long = np.linalg.norm(u)
+            u /= long
+            f = np.array(b.tail_local) - pli
+            axe = u + f / np.linalg.norm(f)
+            axe /= np.linalg.norm(axe)
+            if bas == "pied":            # le pied part à l'équerre : le passage se mesure le long du tibia
+                axe = u
+            trio = [noms.index(n) for n in (f"{haut}.{c}", f"{aide}.{c}" if aide else None, f"{bas}.{c}") if n in noms]
+            somme = neuf[:, trio].sum(1)
+            le_long = (V - np.array(a.head_local)) @ u
+            loin = np.linalg.norm(V - np.array(a.head_local) - np.outer(le_long, u), axis=1)
+            ici = (somme > .1) & (np.sign(V[:, 0]) == np.sign(pli[0])) & (loin < .12) & (le_long > long * .2)
+            t = degre((V - pli) @ axe, -demi, demi)
+            parts = {f"{haut}.{c}": 1 - t, f"{bas}.{c}": t}
+            if aide:
+                parts = {f"{haut}.{c}": np.maximum(1 - 2 * t, 0), f"{aide}.{c}": 1 - np.abs(2 * t - 1), f"{bas}.{c}": np.maximum(2 * t - 1, 0)}
+            for n, part in parts.items():
+                neuf[ici, noms.index(n)] = (part * somme)[ici]
+    ordre = np.argsort(-neuf, 1)
+    neuf[np.arange(len(neuf))[:, None], ordre[:, 4:]] = 0
+    neuf /= neuf.sum(1, keepdims=True)
+    change = np.where(np.abs(neuf - W).max(1) > 1e-3)[0]
+    for v in change.tolist():
+        for k, n in enumerate(noms):
+            if neuf[v, k] > 1e-3:
+                o.vertex_groups[n].add([v], float(neuf[v, k]), "REPLACE")
+            elif W[v, k] > 0:
+                o.vertex_groups[n].remove([v])
+    return len(change)
+
 
 def a_cote(arm):
     """Le perso d'avant, à côté : les mêmes os (ses poignées bougent les deux), l'ancien pli."""
@@ -143,7 +194,7 @@ def principal():
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     a_cote(arm)
     print("COUDES manche", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
-    print("COUDES bras", corriger(arm, bpy.data.objects["Peau"], demi=.35, bout=0, haut="bras", bas="avantbras"), "sommets repesés")
+    print("ARTICULATIONS peau", articulations(arm, bpy.data.objects["Peau"]), "sommets repesés")
     etiquette("APRÈS", 0)
     etiquette("AVANT", ECART)
     bpy.context.preferences.filepaths.save_version = 0
