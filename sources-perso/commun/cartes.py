@@ -21,7 +21,8 @@ RAYONS, PORTEE, CREUX = 64, 30, 1.25        # par sommet ; jusqu'où on cherche 
 PLUS_SOMBRE = .35                           # un creux n'est jamais plus noir que ça
 # Le dessin, dans la même voie que les creux : à la distance du jeu, c'est lui qu'on voit (une normal map seule ne bouge presque rien sous des ombres à deux tons).
 CONTRASTE, COUTURE, PLI = 1.6, .45, .5      # l'occlusion mesurée, plus marquée ; l'assombrissement d'une couture et d'un pli
-SANS_RELIEF = ("Pans2",)                    # de grands pans à plat qui volent : la moindre pente y fait des taches
+# Là où la moindre pente abîme l'image : des taches sur les pans qui volent, une ombre déchirée sur les manches, un reflet en morceaux sur les chaussures.
+SANS_RELIEF = ("Pans2", "Veste2", "Chaussures2")
 
 # Ce que chaque matière et chaque pièce de ce perso renvoie : (rugosité, métal). De 0, un miroir, à 1, tout à fait mat. Le métal de ses attaches,
 # le cuir de ses chaussures, la gomme de ses semelles. Chaque perso a son fichier.
