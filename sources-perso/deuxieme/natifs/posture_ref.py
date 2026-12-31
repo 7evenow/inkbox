@@ -54,6 +54,14 @@ def main_dessinee(arm, c, long_, dos, plis, ecarts=(0, 0, 0, 0), pouce=None):
         arm.pose.bones[f"pouce1.{c}"].rotation_quaternion = base.inverted() @ (b.tail_local - b.head_local).rotation_difference(vise) @ base
 
 
+def plier(vers, paume, angle):
+    """La direction `vers` tournée de `angle` degrés vers la paume (négatif : vers le dos de la main)."""
+    v = Vector(vers).normalized()
+    cote = Vector(paume) - v * v.dot(Vector(paume))
+    a = np.radians(angle)
+    return v * np.cos(a) + cote.normalized() * np.sin(a)
+
+
 def viser_doigt(arm, doigt, *vers):
     """Le doigt `doigt` (« index.G ») : ses trois phalanges vont chacune vers la direction donnée, dans le monde."""
     nom, c = doigt.split(".")
@@ -92,10 +100,11 @@ def poser(arm):
     poses.viser(arm, "G", np.array([.252, -.028, .94]), epaule + [.3, .07, -.22])
     main_dessinee(arm, "G", (-.82, -.48, -.31), (.4, -.88, .26), (0, 0, 0, 0), pouce=(-.35, .9, .15))
     # Les quatre doigts en éventail, l'index en haut : chaque phalange a sa direction, les bouts reviennent vers la taille.
-    viser_doigt(arm, "index.G", (-.72, -.55, .38), (-.83, -.53, .15), (-.87, -.38, -.14))
-    viser_doigt(arm, "majeur.G", (-.82, -.56, .12), (-.86, -.5, -.08), (-.84, -.34, -.38))
-    viser_doigt(arm, "annulaire.G", (-.8, -.58, -.12), (-.8, -.54, -.27), (-.74, -.36, -.56))
-    viser_doigt(arm, "petit.G", (-.7, -.64, -.3), (-.68, -.62, -.4), (-.64, -.45, -.62))
+    # Puis on les plie, chacun un peu plus que le précédent : la jointure monte, les deux phalanges du bout redescendent vers la taille.
+    paume = (-.2, .72, -.66)
+    for doigt, vers, plis in (("index.G", (-.82, -.54, .17), (-20, 18, 46)), ("majeur.G", (-.85, -.52, -.08), (-18, 22, 50)),
+                              ("annulaire.G", (-.8, -.55, -.27), (-15, 24, 52)), ("petit.G", (-.7, -.6, -.42), (-12, 26, 54))):
+        viser_doigt(arm, doigt, *(plier(vers, paume, a) for a in plis))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
