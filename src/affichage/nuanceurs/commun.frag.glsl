@@ -22,7 +22,8 @@ void main() {
   vec3 cuit = texture(uMatieresHabits, vUv).rgb;
   if (vTissu.x < .5 || uCartes.w < .5) cuit = vCuit;
   // Les creux s'assombrissent, surtout à l'ombre : au soleil, la couleur reste franche.
-  float creux = (1. - cuit.r) * uCartes.y;
+  // Au-delà de 100 %, le réglage ne force que les habits peints : la peau et les cheveux gardent leurs couleurs.
+  float creux = (1. - cuit.r) * (vTissu.x > .5 ? uCartes.y : min(uCartes.y, 1.));
   clair *= 1. - min(.55 * creux, .9);
   ombre *= 1. - min(.75 * creux, .9);
   // Le liseré clair d'une couture ou d'un pli : sur un noir, c'est lui qui dessine l'habit, de jour comme de nuit.

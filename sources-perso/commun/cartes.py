@@ -20,11 +20,12 @@ from texturer import dans_le_triangle, triangles
 RAYONS, PORTEE, CREUX = 64, 30, 1.25        # par sommet ; jusqu'où on cherche ce qui le couvre, en pixels du dessin ; la force
 PLUS_SOMBRE = .35                           # un creux n'est jamais plus noir que ça
 # Le dessin, dans la même voie que les creux : à la distance du jeu, c'est lui qu'on voit (une normal map seule ne bouge presque rien sous des ombres à deux tons).
-CONTRASTE, COUTURE, PLI = 1.6, .55, .55     # l'occlusion mesurée, plus marquée ; l'assombrissement d'une couture et d'un pli
+CONTRASTE, COUTURE, PLI = 1.6, .4, .55      # l'occlusion mesurée, plus marquée ; l'assombrissement d'une couture et d'un pli
 # Sur un habit noir, un trait sombre ne se voit pas : chaque couture et chaque pli a aussi son liseré clair, rangé dans la voie du métal (moins de la moitié : un liseré ; 1 : du métal).
-LISERE = .45
+LISERE = .36
+SANS_LISERE = ("Short2",)                   # un short noir moulant : ses liserés y dessinaient deux T à l'envers
 # Là où la moindre pente abîme l'image : des taches sur les pans qui volent, une ombre déchirée sur les manches, un reflet en morceaux sur les chaussures.
-SANS_RELIEF = ("Pans2", "Veste2", "Chaussures2")
+SANS_RELIEF = ("Pans2", "Veste2", "Chaussures2", "Manchettes2", "Brassards2")
 
 # Ce que chaque matière et chaque pièce de ce perso renvoie : (rugosité, métal). De 0, un miroir, à 1, tout à fait mat. Le métal de ses attaches,
 # le cuir de ses chaussures, la gomme de ses semelles. Chaque perso a son fichier.
@@ -124,6 +125,7 @@ def images(pieces, ao, noms, fond, taille):
     bande = np.zeros((taille, taille), bool)
     pli = np.zeros((taille, taille, 2), np.float32)
     a_plat = np.zeros((taille, taille), bool)
+    sans_lisere = np.zeros((taille, taille), bool)
     valeurs = np.array([MATIERES.get(n, AUTRES) for n in noms], np.float32)
     for i, p in enumerate(pieces):
         if "uv" not in p:
@@ -141,6 +143,7 @@ def images(pieces, ao, noms, fond, taille):
             orm[y, x, 0] = np.clip(w @ ao[i][t[:3]], 0, 1) ** CONTRASTE
             pli[y, x] = plis(p["nom"], w @ np.asarray(p["v"])[t[:3]])
             a_plat[y, x] = p["nom"] in SANS_RELIEF
+            sans_lisere[y, x] = p["nom"] in SANS_LISERE
             orm[y, x, 1:] = rm
             couvert[y, x] = i + 1
             bande[y, x] = motif
@@ -153,11 +156,11 @@ def images(pieces, ao, noms, fond, taille):
     # La couture se voit là où un morceau cousu rencontre son fond : un trait fin, à cheval sur le bord.
     lisiere = np.where(bande, distance_transform_edt(bande), distance_transform_edt(~bande))
     dehors = distance_transform_edt(~bande)
-    couture = np.exp(-((lisiere - 1) / 2.4) ** 2) * (dehors < 9) * dedans
+    couture = np.exp(-((lisiere - 1) / 1.7) ** 2) * (dehors < 9) * dedans
     le_long = np.exp(-((dehors - 8) / 3) ** 2) * ~bande * dedans                  # sur le fond, à côté du trait
     creux, crete = gaussian_filter(pli[..., 0], 1), gaussian_filter(pli[..., 1], 1)
     orm[..., 0] *= (1 - COUTURE * couture) * (1 - PLI * creux)
-    orm[..., 2] = np.maximum(orm[..., 2], LISERE * np.maximum(.8 * le_long, crete))
+    orm[..., 2] = np.maximum(orm[..., 2], LISERE * np.maximum(.8 * le_long, crete) * ~sans_lisere)
     hauteur -= 1.2 * pli[..., 0]
     hauteur = gaussian_filter(np.where(dedans & ~a_plat, hauteur, 0), 1.6)
     dy, dx = np.gradient(hauteur)
