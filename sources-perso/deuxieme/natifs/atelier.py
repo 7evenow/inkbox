@@ -15,6 +15,8 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 IPS = 60
 MEMBRES = {"pied": "mollet", "main": "avantbras"}
+AIDES = {"hanche": "cuisse", "genou": "mollet", "coude": "avantbras", "boule": "bras"}
+PHALANGES = ("pouce", "index", "majeur", "annulaire", "petit")
 # Le jeu les tourne lui-même à chaque image (src/affichage/articulations.ts) : les exporter ne servirait à rien.
 AUTOMATIQUES = ("hanche.", "genou.", "coude.", "boule.", "manche", "pouce", "index", "majeur", "annulaire", "petit")
 
@@ -27,6 +29,8 @@ def preparer(fichier):
         construire_habille.construire(Path(ici), 1024, "revers", "jeu")
     bpy.context.scene.render.fps = IPS
     arm = squelette()
+    arm["mains"] = json.dumps(releve_des_mains(arm))
+    peindre(construire_habille.teintes())
     arm.animation_data_clear()
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
@@ -39,6 +43,43 @@ def preparer(fichier):
     fichier.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(fichier), compress=True)
+
+
+def releve_des_mains(arm):
+    """Les trois mains du corps (plate, naturelle, poing) : le jeu les pose tout seul, ici il faut le faire pour les voir."""
+    arm.animation_data_create()
+    for piste in arm.animation_data.nla_tracks:
+        piste.mute = True
+    mains = {}
+    for act in bpy.data.actions:
+        if not act.name.startswith("Main "):
+            continue
+        arm.animation_data.action = act
+        if not arm.animation_data.action_slot:
+            arm.animation_data.action_slot = act.slots[0]
+        bpy.context.scene.frame_set(0)
+        mains[act.name[5:]] = {b.name: list(b.rotation_quaternion) for b in arm.pose.bones if b.name.startswith(PHALANGES)}
+    arm.animation_data.action = None
+    return mains
+
+
+def peindre(teintes):
+    """Les couleurs du jeu sur les matières, pour que les images de l'atelier lui ressemblent."""
+    for m in bpy.data.materials:
+        nom = m.name.split("__")[0]
+        if nom in teintes:
+            m.diffuse_color = (*(v ** 2.2 for v in en_unites(teintes[nom][0])), 1)
+
+
+def en_unites(couleur):
+    return [v / 255 for v in couleur] if max(couleur) > 1 else couleur
+
+
+def fermer(arm, cote, main):
+    """La main `cote` (G ou D) prend la pose « plate », « naturelle » ou « poing »."""
+    for nom, q in json.loads(arm["mains"])[main].items():
+        if nom.endswith("." + cote):
+            arm.pose.bones[nom].rotation_quaternion = q
 
 
 def ouvrir(fichier):
@@ -71,6 +112,14 @@ def poignees(arm):
             cible.rotation_quaternion = m
             t = arm.pose.bones[f"{bout}.{c}"].constraints.new("COPY_ROTATION")
             t.target = cible
+
+
+    # Les os d'aide suivent à moitié, comme dans le jeu : genoux et coudes gardent leur épaisseur ici aussi.
+    for aide, de in AIDES.items():
+        for c in "GD":
+            suit = arm.pose.bones[f"{aide}.{c}"].constraints.new("COPY_ROTATION")
+            suit.target, suit.subtarget, suit.influence = arm, f"{de}.{c}", .5
+            suit.target_space = suit.owner_space = "LOCAL"
 
 
 def repere(nom, ou, taille, forme):
