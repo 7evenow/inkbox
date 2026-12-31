@@ -44,8 +44,8 @@ export interface Immeuble {
   cap?: number
   /** Posé sur un autre, à cette hauteur. */
   bas?: number
-  /** Un muret dépasse du toit. Sans lui, le bord est au ras : on y court d'un trait. */
-  muret?: true
+  /** La hauteur de son muret. Sans lui, le bord est au ras. */
+  muret?: number
 }
 
 export type Cote = 'est' | 'ouest' | 'nord' | 'sud'
@@ -60,10 +60,15 @@ export function facade({ x, z, cap = 0 }: Immeuble, cote: Cote): Facade {
 /** Hauteur d'un étage, et du rez-de-chaussée. */
 export const ETAGE = 3.5
 export const REZ = 4.4
-/** De combien le bord d'un toit dépasse : un muret, ou juste un liseré qu'on ne sent pas sous le pied. */
-const [MURET, LISERE] = [0.7, 0.04]
+/**
+ * La hauteur d'un muret : il l'enjambe en courant. Il la descend sans décoller tant qu'elle reste sous les 0,25 m
+ * dont ses pieds recollent au sol (voir `corps.ts`).
+ */
+export const MURET = 0.24
+/** Ce qui dépasse d'un toit au ras : un liseré. */
+const LISERE = 0.04
 /** La hauteur du dessus de ce bord. */
-export const sommet = ({ haut, muret }: Immeuble): number => haut + (muret ? MURET : LISERE)
+export const sommet = ({ haut, muret }: Immeuble): number => haut + (muret ?? LISERE)
 const DECOR = { role: 'decor', fin: true } as const
 
 /** Le corps d'un immeuble : un pied en béton, des murs percés de fenêtres, des corniches, et un bord gris autour du toit. */

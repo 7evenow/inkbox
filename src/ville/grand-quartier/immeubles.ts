@@ -1,6 +1,6 @@
 import { hasard } from '../../commun/maths'
 import type { Matiere } from '../elements'
-import { ETAGE, type Immeuble, REZ } from '../rue'
+import { ETAGE, type Immeuble, MURET, REZ } from '../rue'
 import { BIAIS, BORDS, enX, enZ, GRANDE, MOYENNE, SERREE } from './plan'
 
 /**
@@ -98,7 +98,7 @@ function ranger({ le, de, a, front, vers, prof, large = [11, 19], etages: bornes
       const recul = tirage() < 0.16 ? 1 + tirage() * 1.2 : 0
       const [devant, derriere] = [front - vers * recul, front - vers * entre(prof)]
       const [court, travers] = [[place, suite] as const, vers > 0 ? ([derriere, devant] as const) : ([devant, derriere] as const)]
-      poser({ u: le === 'u' ? court : travers, v: le === 'u' ? travers : court, haut: hauteur(etages(bornes)), matiere: mur(vie), vie, ...(vie === 'ateliers' && derniers < 2 && tirage() < 0.7 ? { sheds: true as const } : {}), ...(muret && { muret }) })
+      poser({ u: le === 'u' ? court : travers, v: le === 'u' ? travers : court, haut: hauteur(etages(bornes)), matiere: mur(vie), vie, ...(vie === 'ateliers' && derniers < 2 && tirage() < 0.7 ? { sheds: true as const } : {}), ...(muret && { muret: MURET }) })
       place = suite
     }
     debut = fin + ouvert
@@ -119,28 +119,28 @@ ranger({ le: 'u', de: -92 + MOYENNE, a: -10, front: MOYENNE, vers: -1, prof: [13
 ranger({ le: 'u', de: -92 + MOYENNE, a: -24, front: 45, vers: 1, prof: [12, 14.5], etages: [0, 3], vie: 'restos', passages: [[-66, 3.6], [-38, 4]], muret: true })
 ranger({ le: 'u', de: -92 + MOYENNE, a: -10, front: 73 - MOYENNE, vers: 1, prof: [13, 16], etages: [2, 6], vie: 'restos', passages: [[-56, 3], [-27, 3.4]] })
 
-// La balade les assoit sur le muret du premier : il le garde.
-tous[0]!.muret = true
+// La balade les assoit sur le muret du premier, à cette hauteur : lui ne change pas.
+tous[0]!.muret = 0.7
 
 // Entre la rue des restaurants et l'avenue : les sorties. Bars, cinéma, salles de jeux.
 const EST = BIAIS.u + GRANDE / BIAIS.dv
 /** La façade est de l'avenue en biais, à cette hauteur du plan. */
 export const facadeEst = (v: number): number => EST + ((v - BIAIS.v) * BIAIS.du) / BIAIS.dv
-biaiser(1, 86, 104, 15, { haut: etage(9), matiere: 'verre', vie: 'sorties', muret: true })
-biaiser(1, 104, 116, 13, { haut: etage(5), matiere: 'briqueSombre', vie: 'sorties', muret: true })
-biaiser(1, 118.8, 131.2, 13, { haut: etage(12), matiere: 'immeuble', vie: 'centre', muret: true })
+biaiser(1, 86, 104, 15, { haut: etage(9), matiere: 'verre', vie: 'sorties', muret: MURET })
+biaiser(1, 104, 116, 13, { haut: etage(5), matiere: 'briqueSombre', vie: 'sorties', muret: MURET })
+biaiser(1, 118.8, 131.2, 13, { haut: etage(12), matiere: 'immeuble', vie: 'centre', muret: MURET })
 ranger({ le: 'u', de: -181, a: -92 - MOYENNE, front: MOYENNE, vers: -1, prof: [14, 17], etages: [2, 8], vie: 'sorties', passages: [[-150, 3.4], [-122, 3]] })
 ranger({ le: 'u', de: -186, a: -92 - MOYENNE, front: 44.5, vers: 1, prof: [12, 14.5], large: [13, 20], etages: [0, 4], vie: 'sorties', passages: [[-164, 4], [-134, 3.6]], muret: true })
 ranger({ le: 'u', de: -203, a: -92 - MOYENNE, front: 73 - MOYENNE, vers: 1, prof: [13, 16], etages: [3, 9], vie: 'sorties', passages: [[-172, 3], [-143, 3.2]] })
 
 // ————— Le centre : autour de la place, les plus hauts.
 // La tour, dans l'axe de la rue du pont : on la voit dès l'arrivée.
-biaiser(-1, 26, 43, 13, { haut: etage(7), matiere: 'brique', vie: 'centre', muret: true })
-biaiser(-1, 43, 58, 14, { haut: etage(3), matiere: 'crepi', vie: 'centre', muret: true })
-biaiser(-1, 61, 84, 20, { haut: etage(9), matiere: 'briqueSombre', vie: 'centre', nom: 'tour', nu: true, muret: true })
-biaiser(-1, 87.4, 101, 13, { haut: etage(10), matiere: 'immeuble', vie: 'centre', muret: true })
+biaiser(-1, 26, 43, 13, { haut: etage(7), matiere: 'brique', vie: 'centre', muret: MURET })
+biaiser(-1, 43, 58, 14, { haut: etage(3), matiere: 'crepi', vie: 'centre', muret: MURET })
+biaiser(-1, 61, 84, 20, { haut: etage(9), matiere: 'briqueSombre', vie: 'centre', nom: 'tour', nu: true, muret: MURET })
+biaiser(-1, 87.4, 101, 13, { haut: etage(10), matiere: 'immeuble', vie: 'centre', muret: MURET })
 ranger({ le: 'v', de: -62 + MOYENNE, a: -13, front: -262 + MOYENNE, vers: -1, prof: [12, 13.5], etages: [4, 9], vie: 'centre', passages: [[-30, 3.2]] })
-poser({ u: [-236, -219], v: [-62 + MOYENNE, -41], haut: etage(6), matiere: 'verre', vie: 'centre', muret: true })
+poser({ u: [-236, -219], v: [-62 + MOYENNE, -41], haut: etage(6), matiere: 'verre', vie: 'centre', muret: MURET })
 
 // À l'est de la place, puis entre les deux rues du sud.
 ranger({ le: 'u', de: -130 + MOYENNE, a: -58 - SERREE, front: -MOYENNE, vers: 1, prof: [15, 18], etages: [3, 8], vie: 'centre', passages: [[-91, 3.2]] })
@@ -203,7 +203,7 @@ ranger({ le: 'u', de: -110 + SERREE, a: -30, front: BORDS.sud, vers: -1, prof: [
 ranger({ le: 'v', de: -180, a: -112, front: -30, vers: 1, prof: [13, 16], etages: [1, 5], vie: 'ateliers', passages: [[-146, 3.4]] })
 
 // Un immeuble enjambe la rue du nord : elle ne montre pas son bout.
-poser({ u: [-122, -110], v: [73 - MOYENNE - 0.4, 73 + MOYENNE + 0.4], bas: 7.4, haut: 7.4 + 3 * ETAGE, matiere: 'brique', vie: 'logements', nom: 'arche', muret: true })
+poser({ u: [-122, -110], v: [73 - MOYENNE - 0.4, 73 + MOYENNE + 0.4], bas: 7.4, haut: 7.4 + 3 * ETAGE, matiere: 'brique', vie: 'logements', nom: 'arche', muret: MURET })
 
 export const IMMEUBLES: readonly Bati[] = tous
 
