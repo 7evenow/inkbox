@@ -17,13 +17,17 @@ from mathutils import Matrix  # noqa: E402
 
 def main(blend, sortie):
     arm = atelier.ouvrir(blend)
-    tm, tc = s.tables_de_marche(), s.tables_de_course()
-    pas = tm["appui"][1][-1] - tm["appui"][1][0]
+    tm = s.tables_de_marche()
+    foulee_m = tm["appui"][1][-1] - tm["appui"][1][0]
     attente = s.cuire(arm, 192, lambda u: s.attendre(arm, u))[:-1]
     foulee = s.cuire(arm, 30, lambda u: s.marcher(arm, tm, 8 * u))[:-1]
-    course = s.cuire(arm, 18, lambda u: s.courir(arm, tc, 8 * u + 1))[:-1]
+    def pas(u):
+        s.course.courir(arm, u + .12)
+        s.doigts(arm, "poing")
+
+    course = s.cuire(arm, 15, pas)[:-1]
     # (images à 30 par seconde, vitesse du sol en m/s)
-    suite = [(p, 0) for p in attente] + [(p, 2 * pas) for p in foulee * 5] + [(p, 6.5) for p in course * 8]
+    suite = [(p, 0) for p in attente] + [(p, 2 * foulee_m) for p in foulee * 5] + [(p, 8.8 * .5) for p in course * 10]
 
     # Plus de poignées : chaque os reçoit directement sa pose cuite.
     for b in arm.pose.bones:

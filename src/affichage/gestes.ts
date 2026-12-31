@@ -83,7 +83,7 @@ export class Gestes {
   protected readonly infos: Readonly<Record<string, InfosGeste>>
   protected readonly bascule = new THREE.Group()
   protected readonly inclinaison = new THREE.Group()
-  private readonly corps = new THREE.Group()
+  protected readonly corps = new THREE.Group()
   private readonly parkour: GestesDeParkour
   protected readonly mains: Mains
   private readonly fardeau: Fardeau
@@ -223,6 +223,7 @@ export class Gestes {
     this.tasser(vue, reglages, dt)
     this.basculer(vue, dt)
     this.bascule.parent!.updateMatrixWorld(true)
+    this.poserLesPieds(vue)
     this.mains.avancer(vue.murProche, dt)
   }
 
@@ -238,6 +239,9 @@ export class Gestes {
     else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
   }
+
+  /** Son corps est à sa place : un perso peut corriger ses appuis. */
+  protected poserLesPieds(_vue: Vue): void {}
 
   /** Vrai quand son élan ne doit pas le pencher. */
   protected estTenu(_vue: Vue): boolean {

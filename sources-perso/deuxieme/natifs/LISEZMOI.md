@@ -10,3 +10,11 @@ Refonte demandée par Théo le 31 décembre : ses gestes sont refaits **dans Ble
 - `sequence.py` : la première séquence complète (arrêt, marche à 1,04 m/s, course) à partir des poses validées (`posture_ref.py`, `marche_ref.py`, `course_ref.py`), exportée dans `src/persos/deuxieme/natifs.glb`. `apercu.py` en fait un `.blend` à filmer sur le PC de Théo.
 - La main posée sur la taille est dessinée doigt par doigt : elle voyage dans le geste « Main posture », que `articulations.ts` mêle aux doigts pendant son attente.
 - Le sprint reprend pour l'instant la course, jouée plus vite.
+
+## Règle : ce que Blender montre, le jeu doit le jouer
+
+Un premier export ne notait la position que de la racine : tous les mouvements du bassin étaient perdus, et la vidéo de contrôle, faite par un autre script, ne le montrait pas. Depuis :
+
+- `atelier.exporter` note la position de tout os qui change de place ;
+- `sequence.py` écrit `attendu.json`, les places des os dans Blender, et `tests/natifs.test.ts` exige que le jeu les retrouve : relancer `sequence.py`, alléger, puis les tests, dans cet ordre, après tout changement de geste ;
+- le même test vérifie que les semelles touchent le sol, fondus compris.

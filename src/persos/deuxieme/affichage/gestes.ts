@@ -15,6 +15,7 @@ import { S_EN_REMET, Y_VA } from '../simulation/combat/saisie'
 import { SCENES } from '../simulation/combat/jauge'
 import { SUR_LES_MAINS } from '../simulation/rebond'
 import { Assiette } from './assiette'
+import { Appuis } from '../../../affichage/appuis'
 import { ATTENTE, Attentes, type Claquement, SES_ATTENTES } from './attentes'
 import { Bras, mainsQuiPoussent, PREVU } from './bras'
 import { CorpsSouple, type Partout, type Vie } from './corps-souple'
@@ -121,6 +122,7 @@ export class GestesDuDeuxieme extends Gestes {
   readonly claquements: Claquement[] = []
   private readonly attentes = new Attentes()
   private aPied = false
+  private readonly appuis: Appuis
   /** Elle est restée tranquille à cette image. */
   private tranquille = false
   private readonly armer: Calque
@@ -188,6 +190,7 @@ export class GestesDuDeuxieme extends Gestes {
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
     this.souple = new CorpsSouple(perso)
+    this.appuis = new Appuis(perso)
     this.bras = new Bras(perso)
   }
 
@@ -595,6 +598,15 @@ export class GestesDuDeuxieme extends Gestes {
     if (this.aPied) return Math.max(PAS_A_PAS, super.fondu(vue, reglages))
     if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
+  }
+
+  /** Debout sur le sol, ses semelles le touchent ; à la course, elles ont le droit de le quitter. */
+  protected override poserLesPieds(vue: VueDuDeuxieme): void {
+    this.corps.position.y = 0
+    if (!this.aPied || !vue.auSol) return
+    this.corps.updateMatrixWorld(true)
+    const vol = this.piste('Course').part.valeur + this.piste('Sprint').part.valeur
+    this.appuis.poser(this.corps, 1 - Math.max(0, Math.min(1, vol)))
   }
 
   /** Lancée, c'est `Assiette` qui la penche. */

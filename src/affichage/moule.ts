@@ -57,7 +57,7 @@ export interface Natifs {
 }
 
 /** Les os qui la posent sur le sol. */
-const APPUIS = /^(bassin|cuisse|mollet|pied|orteil)/
+const APPUIS = /^(racine|bassin|cuisse|mollet|pied|pointe)/
 
 export interface InfosGeste {
   duree: number
@@ -119,7 +119,7 @@ export class Moule implements Mouvements {
     readonly pieces: readonly Piece[],
     private readonly teintes: Readonly<Record<string, Teinte>>,
     private readonly modele: THREE.Object3D,
-    private readonly squelette: THREE.Skeleton,
+    readonly squelette: THREE.Skeleton,
     private readonly transposition: Transposition | null = null,
     readonly cartes: Cartes | null = null,
     readonly surfaces: Surfaces | null = null,

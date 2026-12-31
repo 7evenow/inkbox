@@ -17,7 +17,7 @@ ICI = Path(__file__).resolve().parent
 sys.path[:0] = [str(ICI)]
 import atelier  # noqa: E402
 import bpy  # noqa: E402
-import course_ref as course  # noqa: E402
+import course  # noqa: E402
 import marche_ref as marche  # noqa: E402
 import poses_cles as poses  # noqa: E402
 import posture_ref as posture  # noqa: E402
@@ -91,83 +91,6 @@ def marcher(arm, t, p):
     doigts(arm, "naturelle")
 
 
-# ---------------------------------------------------------------- la course
-def degres(a, b):
-    """Le segment du dessin, en degrés depuis la verticale vers le bas, + vers l'avant."""
-    return math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
-
-
-def tables_de_course():
-    img = course.IMAGES
-    suite = {"G": [r["s"] for r in img] + [r["o"] for r in img], "D": [r["o"] for r in img] + [r["s"] for r in img]}
-    t = {}
-    for c, jambes in suite.items():
-        cuisse, mollet, pointe = [], [], []
-        for hanche, genou, cheville, tangage, posee in jambes:
-            a1, a2 = degres(hanche, genou), degres(genou, cheville)
-            cuisse.append(a1)
-            mollet.append(a2)
-            pointe.append(tangage if posee else min(max(tangage, -a2 - 40), -a2 + 40))
-        t[f"cuisse.{c}"], t[f"mollet.{c}"], t[f"pointe.{c}"] = boucle(cuisse), boucle(mollet), boucle(pointe)
-    t["buste"] = boucle([r["buste"] for r in img] * 2)
-    t["monte"] = boucle([r["haut"] for r in img] * 2)
-    t["tourne"] = boucle([r["tourne"] for r in img] + [-r["tourne"] for r in img])
-    return t
-
-
-def balancier(p, c):
-    """Où en est le bras `c` à la phase `p` : 0 tout en arrière, 1 tout devant. Il va et vient sans s'arrêter,
-    à l'opposé de sa jambe, avec un léger retard."""
-    return (1 - math.cos(2 * math.pi * (p - (1 if c == "G" else 5)) / 8)) / 2
-
-
-# Ses bras à la course, aux deux bouts du balancier : (haut du bras, avant-bras, coude écarté, poignet rentré). Relevés sur le dessin.
-DERRIERE, DEVANT = (-66, -4, .055, .06), (48, 122, .03, .1)
-
-
-def courir(arm, t, p):
-    """À la phase `p` (0 à 8), comptée comme les images du dessin : à 0 la jambe gauche se pose."""
-    jambe, _, cheville, _ = poses.mesures(arm)
-    os = arm.data.bones
-    lean, twist = t["buste"](p), t["tourne"](p - .3)
-    poses.placer(arm, np.array([0, 0, jambe + cheville - .08]), poses.angles(penche=lean * .4, tourne=-t["tourne"](p) * .5))
-    poses.tourner(arm, "dos", poses.angles(penche=t["buste"](p - .3) * .75))
-    poses.tourner(arm, "torse", poses.angles(penche=t["buste"](p - .4), tourne=twist))
-    poses.tourner(arm, "cou", poses.angles(penche=t["buste"](p - .5) * .5, tourne=twist * .4))
-    poses.tourner(arm, "tete", poses.angles(penche=4))
-    bpy.context.view_layer.update()
-    for c in "GD":
-        hanche = np.array(arm.pose.bones[f"cuisse.{c}"].head)
-        genou = hanche + course.angle(t[f"cuisse.{c}"](p)) * os[f"cuisse.{c}"].length + [SIGNE[c] * .01, 0, 0]
-        bas = genou + course.angle(t[f"mollet.{c}"](p)) * os[f"mollet.{c}"].length
-        pied, pli = bpy.data.objects[f"pied.{c}"], bpy.data.objects[f"mollet.{c} pli"]
-        pied.location = bas.tolist()
-        creux = genou - (hanche + bas) / 2
-        pli.location = (genou + creux / max(1e-6, np.linalg.norm(creux)) * .5).tolist()
-        rot = poses.angles(tourne=SIGNE[c] * 5) * R.from_euler("x", t[f"pointe.{c}"](p), degrees=True)
-        pied.rotation_quaternion = (poses.m(rot) @ os[f"pied.{c}"].matrix_local.to_3x3()).to_quaternion()
-    for c in "GD":
-        epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        # L'avant-bras suit le haut du bras avec un temps de retard : le coude se plie et se déplie en passant.
-        w, suit = balancier(p, c), balancier(p - .5, c)
-        haut, ecarte = (a + (b - a) * w for a, b in ((DERRIERE[0], DEVANT[0]), (DERRIERE[2], DEVANT[2])))
-        bas, rentre = (a + (b - a) * suit for a, b in ((DERRIERE[1], DEVANT[1]), (DERRIERE[3], DEVANT[3])))
-        coude = epaule + course.angle(haut) * os[f"bras.{c}"].length + [SIGNE[c] * ecarte, 0, 0]
-        poignet = coude + course.angle(bas) * os[f"avantbras.{c}"].length - [SIGNE[c] * rentre, 0, 0]
-        poses.viser(arm, c, poignet, coude)
-    for _ in range(2):
-        bpy.context.view_layer.update()
-        ecart = max(0, t["monte"](p)) - min(poses.semelle("G"), poses.semelle("D"))
-        b = arm.pose.bones["bassin"]
-        cible = b.matrix.copy()
-        cible.translation.z += ecart
-        b.matrix = cible
-        for o in bpy.data.objects:
-            if o.type == "EMPTY":
-                o.location.z += ecart
-    doigts(arm, "poing")
-
-
 # ---------------------------------------------------------------- l'arrêt
 def attendre(arm, u):
     """À la part `u` (0 à 1) du geste d'attente : deux respirations, un transfert de poids, un regard."""
@@ -191,20 +114,26 @@ def cuire(arm, nombre, poser):
 def main(blend, sortie):
     arm = atelier.ouvrir(blend)
     ips = atelier.IPS
-    tm, tc = tables_de_marche(), tables_de_course()
+    tm = tables_de_marche()
     # La marche : son cycle dure une seconde, comme la vidéo ; elle avance de deux pas.
     pas = tm["appui"][1][-1] - tm["appui"][1][0]
     foulee = cuire(arm, ips, lambda u: marcher(arm, tm, 8 * u))
     attente = cuire(arm, round(6.4 * ips), lambda u: attendre(arm, u))
-    # La course commence sur l'appui gauche, comme les gestes du jeu : ils se mélangent pied à pied.
-    courses = {nom: cuire(arm, n, lambda u: courir(arm, tc, 8 * u + 1)) for nom, n in (("Course", 36), ("Sprint", 30))}
+    # La course commence le pied gauche sous elle, comme les gestes du jeu : ils se mélangent pied à pied.
+    def cycle(fort):
+        def a(u):
+            course.courir(arm, u + .12, fort)
+            doigts(arm, "poing")
+        return a
+
+    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, 1.0), ("Sprint", 27, 1.12))}
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
-        "Course": (courses["Course"], 36 / ips, True, 6.5),
+        "Course": (courses["Course"], 30 / ips, True, 8.8),
         # En attendant un sprint à elle : la même course, plus vite.
-        "Sprint": (courses["Sprint"], 30 / ips, True, 11.43),
+        "Sprint": (courses["Sprint"], 27 / ips, True, 11.43),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.
     for b in arm.pose.bones:
@@ -215,6 +144,7 @@ def main(blend, sortie):
     gestes["Main posture"] = ([main_, main_], 1 / ips, False, 0)
     print(f"marche {2 * pas:.2f} m/s")
     atelier.exporter(arm, gestes, sortie, des_doigts=("Main posture",))
+    atelier.noter_la_reference(gestes, ips, ICI / "attendu.json", sauf=("Main posture",))
 
 
 if __name__ == "__main__":

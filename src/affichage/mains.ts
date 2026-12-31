@@ -134,7 +134,7 @@ function ecarter(bras: Bras, { x, z, nx, nz }: FaceDeMur, force: number): void {
 }
 
 /** Amène le creux de la main sur un point : le coude règle la distance, l'épaule la direction. */
-function plier({ epaule: osEpaule, coude: osCoude, poignet, creux }: Bras, but: THREE.Vector3): void {
+export function plier({ epaule: osEpaule, coude: osCoude, poignet, creux }: Pick<Bras, 'epaule' | 'coude' | 'poignet' | 'creux'>, but: THREE.Vector3): void {
   placeDe(osEpaule, epaule)
   placeDe(osCoude, coude)
   versEpaule.copy(epaule).sub(coude)

@@ -162,6 +162,20 @@ def cuire(arm, debut, fin):
     return images
 
 
+def noter_la_reference(gestes, ips, sortie, sauf=()):
+    """Ce que Blender montre, à huit instants de chaque geste : la place de chaque os, comptée comme dans le jeu (y en haut).
+    `tests/natifs.test.ts` exige que le jeu retrouve ces places : un export qui perdrait un mouvement ne passe plus."""
+    reference = {}
+    for nom, (images, *_) in gestes.items():
+        if nom in sauf:
+            continue
+        reference[nom] = [{"t": round(k / ips, 5), "os": {
+            os.replace(".", ""): [round(m.translation.x, 4), round(m.translation.z, 4), round(-m.translation.y, 4)]
+            for os, m in images[k].items() if not os.startswith(AUTOMATIQUES)}}
+            for k in (len(images) * i // 8 for i in range(8))]
+    sortie.write_text(json.dumps(reference, separators=(",", ":")))
+
+
 def exporter(arm, gestes, sortie, des_doigts=()):
     """`gestes` : nom -> (images cuites, durée, boucle ?, vitesse en m/s). Un squelette neuf les porte, sans poignées ni contraintes.
     `des_doigts` : ceux de ces gestes qui ne sont qu'une main dessinée : ils ne portent que les phalanges."""
@@ -175,7 +189,15 @@ def exporter(arm, gestes, sortie, des_doigts=()):
         b.rotation_mode = "QUATERNION"
     for nom, (images, *_) in gestes.items():
         neuf.animation_data.action = act = bpy.data.actions.new(nom)
-        avant = {}
+        avant, bougent = {}, set()
+        # Les os qui changent de place, et pas seulement d'orientation, au moins à une image : leur place est notée à toutes.
+        for pose in images:
+            for b in neuf.pose.bones:
+                parent = os[b.name].parent
+                repos = parent.matrix_local.inverted() @ os[b.name].matrix_local if parent else os[b.name].matrix_local
+                ici = pose[parent.name].inverted() @ pose[b.name] if parent else pose[b.name]
+                if not parent or (ici.translation - repos.translation).length > 1e-4:
+                    bougent.add(b.name)
         for k, pose in enumerate(images):
             for b in neuf.pose.bones:
                 if not b.name.startswith(PHALANGES) if nom in des_doigts else b.name.startswith(AUTOMATIQUES):
@@ -189,7 +211,7 @@ def exporter(arm, gestes, sortie, des_doigts=()):
                 avant[b.name] = q.copy()
                 b.rotation_quaternion = q
                 b.keyframe_insert("rotation_quaternion", frame=k)
-                if not parent:
+                if b.name in bougent:
                     b.location = place
                     b.keyframe_insert("location", frame=k)
         neuf.animation_data.action = None

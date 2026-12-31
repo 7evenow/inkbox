@@ -3,6 +3,8 @@ import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { lireLesMouvements, Moule, mouvementsDeBase } from '../src/affichage/moule'
 import { deuxieme } from '../src/persos/deuxieme'
+import { Appuis } from '../src/affichage/appuis'
+import { CorpsCommun } from '../src/affichage/corps-commun'
 
 /** Un fichier de gestes quelconque joue ici le rôle d'un fichier natif : il doit arriver sans être transposé. */
 const fichier = () => import('../src/persos/deuxieme/gestes.glb?inline')
@@ -37,6 +39,64 @@ describe('les gestes natifs', () => {
     const repos = depart('Repos')
     for (const nom of ['Son poing dans la paume', 'Ses petards', 'Son baillement']) {
       for (const [piste, pose] of depart(nom)) if (/^(bassin|cuisse|mollet|pied)/.test(piste)) expect(pose).toEqual(repos.get(piste))
+    }
+  })
+
+  it('ses semelles touchent le sol : debout, en marchant, et à mi-chemin entre deux gestes', async () => {
+    const corps = new CorpsCommun(await Moule.entier(deuxieme.apparence, communs))
+    const appuis = new Appuis(corps)
+    const porte = new THREE.Group()
+    porte.add(corps.modele)
+    corps.place.add(porte)
+    const { sommets, squelette, animations } = corps.moule
+    const [places, os, poids] = [sommets.getAttribute('position'), sommets.getAttribute('skinIndex'), sommets.getAttribute('skinWeight')]
+    const v = new THREE.Vector3()
+    /** Le point le plus bas de tout son corps, en mètres. */
+    const bas = () => {
+      const poses = squelette.boneInverses.map((inverse, i) => corps.os(squelette.bones[i]!.name).matrixWorld.clone().multiply(inverse))
+      let min = Infinity
+      for (let i = 0; i < places.count; i++) {
+        let y = 0
+        for (let k = 0; k < 4; k++) if (poids.getComponent(i, k)) y += poids.getComponent(i, k) * v.fromBufferAttribute(places, i).applyMatrix4(poses[os.getComponent(i, k)]!).y
+        min = Math.min(min, y)
+      }
+      return min
+    }
+    const mixeur = new THREE.AnimationMixer(corps.modele)
+    for (const noms of [['Repos'], ['Marche'], ['Repos', 'Marche'], ['Marche', 'Repos'], ['Son poing dans la paume'], ['Ses petards'], ['Son baillement']]) {
+      for (let k = 0; k < 8; k++) {
+        mixeur.stopAllAction()
+        for (const nom of noms) {
+          const action = mixeur.clipAction(animations.get(nom)!)
+          action.reset().setEffectiveWeight(1 / noms.length).play().time = (animations.get(nom)!.duration * k) / 8
+        }
+        mixeur.update(0)
+        porte.position.y = 0
+        corps.place.updateMatrixWorld(true)
+        appuis.poser(porte, 1)
+        corps.place.updateMatrixWorld(true)
+        expect(Math.abs(bas()), `${noms.join(' + ')}, ${k}/8`).toBeLessThan(0.012)
+      }
+    }
+  }, 120000)
+
+  it('le jeu prend les poses de Blender, os par os : rien ne se perd entre l’export et le chargement', async () => {
+    const reference: Record<string, { t: number; os: Record<string, [number, number, number]> }[]> = JSON.parse(readFileSync('sources-perso/deuxieme/natifs/attendu.json', 'utf8'))
+    const moule = await Moule.entier(deuxieme.apparence, communs)
+    // Chaque geste natif de sa fiche a sa référence, sauf la main, faite de ses seuls doigts.
+    expect(Object.keys(reference).sort()).toEqual(deuxieme.apparence.natifs!.noms.filter((nom) => nom !== 'Main posture').sort())
+    for (const [geste, instants] of Object.entries(reference)) {
+      const { modele } = moule.tirer()
+      const mixeur = new THREE.AnimationMixer(modele)
+      mixeur.clipAction(moule.animations.get(geste)!).play()
+      for (const { t, os } of instants) {
+        mixeur.setTime(t)
+        modele.updateMatrixWorld(true)
+        for (const [nom, [x, y, z]] of Object.entries(os)) {
+          const ecart = modele.getObjectByName(nom)!.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(x, y, z))
+          expect(ecart, `${geste}, ${nom} à ${t} s`).toBeLessThan(0.004)
+        }
+      }
     }
   })
 
