@@ -17,7 +17,7 @@ import sequence as s  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 ECART = 10  # images entre deux poses : les huit poses tombent sur 0, 10, 20...
-DUREE = .45  # secondes pour une foulée (deux pas), comme dans le jeu
+DUREE = .56  # secondes pour une foulée (deux pas) ; le jeu est encore à 0,45, trop court pour des bras aussi amples
 COTES = {"G": "gauche", "D": "droite"}
 LIBELLES = {"bassin": "Bassin", "dos": "Dos", "torse": "Buste", "cou": "Cou", "tete": "Tête", "epaule.G": "Épaule gauche", "epaule.D": "Épaule droite"}
 CORPS = {"bassin": .17, "dos": .15, "torse": .19, "cou": .08, "tete": .2}
@@ -30,8 +30,8 @@ LA TIMELINE, EN BAS
   Poses rapprochées : rapide. Écartées : lent.
   Flèche haut / bas : pose suivante / d'avant
   Flèche gauche / droite : image par image
-  Points jaunes : les 4 poses à retoucher.
-  Points bleus : l'autre côté, n'y touche pas.
+  Poses 1 à 4 : celles que tu retouches.
+  Poses « bis » : l'autre côté, n'y touche pas.
 
 TOURNER AUTOUR DU PERSO
   Clic molette + bouger : tourner
