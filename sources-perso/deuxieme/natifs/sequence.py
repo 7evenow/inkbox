@@ -126,13 +126,14 @@ def main(blend, sortie):
             doigts(arm, "poing")
         return a
 
-    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, 1.0), ("Sprint", 27, 1.12))}
+    courses = {nom: cuire(arm, n, cycle(fort)) for nom, n, fort in (("Course", 30, .72), ("Sprint", 27, 1.0))}
     gestes = {
         "Repos": (attente, 6.4, True, 0),
         "Son attente": (attente, 6.4, True, 0),
         "Marche": (foulee, 1.0, True, 2 * pas),
-        "Course": (courses["Course"], 30 / ips, True, 8.8),
-        # En attendant un sprint à elle : la même course, plus vite.
+        # La course tranquille (le jeu la mêle au sprint quand elle accélère).
+        "Course": (courses["Course"], 30 / ips, True, 7.0),
+        # Le sprint : les mêmes poses clés, à fond.
         "Sprint": (courses["Sprint"], 27 / ips, True, 11.43),
     }
     # Sa main posée sur la taille, doigt par doigt : le jeu la tourne lui-même, il lui faut ce modèle.

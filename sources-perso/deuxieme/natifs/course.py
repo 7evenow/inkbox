@@ -1,5 +1,8 @@
 """Sa course, construite sur les principes d'animation plutôt que copiée image par image.
 
+La vitesse se lit à la ligne du corps (du pied qui pousse jusqu'à la tête, en diagonale), à la grande foulée et aux bras qui pompent.
+Les torsions restent petites : de grandes torsions font un trot, pas un sprint.
+
 - Le poids : elle tombe sur sa jambe et s'y tasse, puis pousse et s'envole. Le dos se ferme à la réception et s'ouvre en l'air.
 - L'opposition : les hanches et le buste tournent et penchent en sens contraire.
 - Le retard : le buste suit les hanches, la tête suit le buste, l'avant-bras suit le bras, la main suit l'avant-bras.
@@ -34,42 +37,56 @@ def onde(u, sommet):
     return math.cos(TOUR * (u - sommet))
 
 
-# Un pas : 0 le pied touche, .17 elle est au plus bas, .38 elle pousse, .72 elle est au plus haut.
-HAUTEUR = courbe([(0, -.008), (.17, -.062), (.40, -.004), (.60, .058), (.74, .072), (.90, .040)])
-# Le dos : fermé quand le poids arrive, ouvert en l'air.
-PENCHE = courbe([(0, 25), (.22, 36), (.48, 26), (.75, 18), (.92, 22)])
+# Les quatre poses importantes d'un pas, à fond (le sprint). Le reste se calcule entre elles.
+# moment : la part du pas. bas : le bassin monte (+) ou descend. penche : le buste vers l'avant.
+# appui : (devant(-) ou derrière(+), hauteur, pointe vers le bas) du pied qui porte. libre : le même pour l'autre.
+CLES = [
+    dict(nom="Appui", moment=.00, bas=-.012, penche=43, appui=(-.14, .00, -8), libre=(.50, .34, 90)),
+    dict(nom="Tassement", moment=.22, bas=-.046, penche=49, appui=(.13, .00, 8), libre=(.34, .40, 100)),
+    dict(nom="Poussée", moment=.50, bas=.000, penche=44, appui=(.46, .03, 55), libre=(-.08, .05, 35)),
+    dict(nom="Envol", moment=.76, bas=.042, penche=39, appui=(.58, .36, 100), libre=(-.38, .16, -4)),
+]
 
-# Le pied sur un cycle : posé de 0 à .30, puis il part derrière, remonte haut, passe sous elle, et va chercher devant.
-PIED_Y = courbe([(0, -.20), (.10, -.03), (.20, .16), (.30, .33), (.45, .46), (.60, .16), (.72, -.16), (.84, -.34), (.93, -.30)])
-PIED_H = courbe([(0, .0), (.10, .0), (.20, .0), (.30, .035), (.45, .36), (.60, .33), (.72, .25), (.84, .15), (.93, .06)])
-POINTE = courbe([(0, -12), (.08, 2), (.20, 10), (.30, 48), (.45, 100), (.60, 65), (.72, 25), (.84, -6), (.93, -18)])
+
+def _un_pas(nom):
+    return courbe([(c["moment"], c[nom]) for c in CLES])
+
+
+def _le_pied(i):
+    """Sur un cycle de deux pas : le pied porte pendant le premier, il est libre pendant le second."""
+    return courbe([(c["moment"] / 2, c["appui"][i]) for c in CLES] + [(.5 + c["moment"] / 2, c["libre"][i]) for c in CLES])
+
+
+HAUTEUR, PENCHE = _un_pas("bas"), _un_pas("penche")
+PIED_Y, PIED_H, POINTE = _le_pied(0), _le_pied(1), _le_pied(2)
 POSE = .27
 
 
 def courir(arm, u, fort=1.0):
-    """`fort` : 1 pour la course, plus pour le sprint (buste plus couché, gestes plus grands)."""
+    """`fort` : de 1 (le sprint, les poses à fond) à moins (la course : buste relevé, foulée et bras plus petits)."""
     jambe, _, cheville, _ = poses.mesures(arm)
     os_ = arm.data.bones
     pas = (2 * u) % 1
     # Les hanches : la hanche du pied qui touche est devant. Le buste tourne à l'opposé, un temps plus tard.
-    hanches = 18 * onde(u, .0)
-    buste = 37 * fort * onde(u, .05)
+    hanches = 8 * fort * onde(u, .0)
+    buste = 10 * fort * onde(u, .05)
     # Du côté de la jambe en l'air, la hanche tombe ; les épaules compensent. +1 : appui à gauche.
     appui = onde(u, .12)
-    penche, bas = PENCHE(pas) + 9 * (fort - 1) * 2, HAUTEUR(pas) * fort
-    poses.placer(arm, np.array([.022 * appui, 0, jambe + cheville - .075 + bas]), poses.angles(penche=penche * .35, tourne=-hanches, cote=-9 * appui))
-    poses.tourner(arm, "dos", poses.angles(penche=PENCHE(pas - .03) * .7 + 9 * (fort - 1) * 2, tourne=-hanches * .1, cote=-appui * 1.5))
-    poses.tourner(arm, "torse", poses.angles(penche=PENCHE(pas - .07) + 9 * (fort - 1) * 2, tourne=buste, cote=8 * onde(u, .17)))
-    poses.tourner(arm, "cou", poses.angles(penche=PENCHE(pas - .12) * .45, tourne=buste * .15, cote=2 * onde(u, .2)))
+    plus = 50 * (fort - 1)
+    penche, bas = PENCHE(pas) + plus, HAUTEUR(pas) * (1.4 - .4 * fort)
+    poses.placer(arm, np.array([.012 * appui, .06, jambe + cheville - .10 + .08 * (1 - fort) + bas]), poses.angles(penche=penche * .45, tourne=-hanches, cote=-6 * appui))
+    poses.tourner(arm, "dos", poses.angles(penche=PENCHE(pas - .03) * .75 + plus, tourne=-hanches * .1, cote=-appui))
+    poses.tourner(arm, "torse", poses.angles(penche=PENCHE(pas - .07) + plus, tourne=buste, cote=3 * onde(u, .17)))
+    poses.tourner(arm, "cou", poses.angles(penche=PENCHE(pas - .12) * .5, tourne=buste * .15, cote=onde(u, .2)))
     # La tête regarde devant, et hoche un peu après le choc.
-    poses.tourner(arm, "tete", poses.angles(penche=3 + 5 * onde(pas, .36), tourne=0, cote=0))
+    poses.tourner(arm, "tete", poses.angles(penche=8 + 3 * onde(pas, .36), tourne=0, cote=0))
     bpy.context.view_layer.update()
 
     for c in "GD":
         q = u % 1 if c == "G" else (u + .5) % 1
-        ou = np.array([SIGNE[c] * .045, PIED_Y(q) * (1 + .12 * (fort - 1) * 2), cheville + max(0, PIED_H(q))])
-        poses.poser_pied(arm, c, ou, POINTE(q), SIGNE[c] * 6, releve=75)
-        poses.au_sol(arm, c, pose=q <= POSE, mini=max(0, PIED_H(q)))
+        ou = np.array([SIGNE[c] * .03, PIED_Y(q) * fort, cheville + max(0, PIED_H(q)) * fort])
+        poses.poser_pied(arm, c, ou, POINTE(q) * (.4 + .6 * fort), SIGNE[c] * 6, releve=75)
+        poses.au_sol(arm, c, pose=q <= POSE, mini=max(0, PIED_H(q)) * fort)
 
     for c in "GD":
         # Le bras part à l'opposé de sa jambe : le droit est devant quand le pied gauche touche.
@@ -78,14 +95,14 @@ def courir(arm, u, fort=1.0):
         # Plus vif en passant en bas, plus posé aux deux bouts.
         lance = lambda v: v + .14 * v * (1 - v * v)
         a, b, main = lance(va(0)), lance(va(.045)), lance(va(.09))
-        haut = -16 + 56 * fort * a                       # le haut du bras, depuis la verticale, + devant
-        coude_plie = 84 + 20 * b - 26 * (1 - b * b)      # plié devant et derrière, il s'ouvre en passant en bas
-        bas_ = -16 + 56 * fort * b + coude_plie
+        haut = -26 * fort + 66 * fort * a                       # le haut du bras, depuis la verticale, + devant
+        coude_plie = 88 + 12 * b - 20 * (1 - b * b)      # plié devant et derrière, il s'ouvre en passant en bas
+        bas_ = -26 * fort + 66 * fort * b + coude_plie
         devant = max(0, a)
         ecart = .045 + .03 * (1 - devant) + .02 * (1 - a * a)
         rentre = .035 + .085 * max(0, b)
         # L'épaule accompagne : elle s'avance avec le bras qui monte devant, se lève avec celui qui tire en arrière.
-        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=-SIGNE[c] * 13 * a) * R.from_euler("y", -SIGNE[c] * (7 * max(0, -a) + 4 * onde(pas, .25)), degrees=True))
+        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=-SIGNE[c] * 10 * a) * R.from_euler("y", -SIGNE[c] * (7 * max(0, -a) + 4 * onde(pas, .25)), degrees=True))
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
         vers = lambda d: np.array([0, -math.sin(math.radians(d)), -math.cos(math.radians(d))])

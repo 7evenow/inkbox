@@ -9,7 +9,7 @@ Refonte demandée par Théo le 31 décembre : ses gestes sont refaits **dans Ble
 - Les captures de référence ne vont jamais dans le dépôt, seulement les poses qu'on en tire.
 - `sequence.py` : la première séquence complète (arrêt, marche à 1,04 m/s, course) à partir des poses validées (`posture_ref.py`, `marche_ref.py`, `course_ref.py`), exportée dans `src/persos/deuxieme/natifs.glb`. `apercu.py` en fait un `.blend` à filmer sur le PC de Théo.
 - La main posée sur la taille est dessinée doigt par doigt : elle voyage dans le geste « Main posture », que `articulations.ts` mêle aux doigts pendant son attente.
-- Le sprint reprend pour l'instant la course, jouée plus vite.
+- La course et le sprint sortent des mêmes quatre poses clés (`CLES` dans `course.py`, validées par Théo le 31 décembre) : à fond pour le sprint, atténuées pour la course. Entre les deux, le jeu dose selon la vitesse.
 
 ## Règle : ce que Blender montre, le jeu doit le jouer
 

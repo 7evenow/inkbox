@@ -21,13 +21,16 @@ def main(blend, sortie):
     foulee_m = tm["appui"][1][-1] - tm["appui"][1][0]
     attente = s.cuire(arm, 192, lambda u: s.attendre(arm, u))[:-1]
     foulee = s.cuire(arm, 30, lambda u: s.marcher(arm, tm, 8 * u))[:-1]
-    def pas(u):
-        s.course.courir(arm, u + .12)
-        s.doigts(arm, "poing")
+    def pas(fort):
+        def a(u):
+            s.course.courir(arm, u + .12, fort)
+            s.doigts(arm, "poing")
+        return a
 
-    course = s.cuire(arm, 15, pas)[:-1]
+    course = s.cuire(arm, 15, pas(.72))[:-1]
+    sprint = s.cuire(arm, 14, pas(1.0))[:-1]
     # (images à 30 par seconde, vitesse du sol en m/s)
-    suite = [(p, 0) for p in attente] + [(p, 2 * foulee_m) for p in foulee * 5] + [(p, 8.8 * .5) for p in course * 10]
+    suite = [(p, 0) for p in attente] + [(p, 2 * foulee_m) for p in foulee * 5] + [(p, 7.0 * .5) for p in course * 8] + [(p, 11.43 * 14 / 30) for p in sprint * 9]
 
     # Plus de poignées : chaque os reçoit directement sa pose cuite.
     for b in arm.pose.bones:
