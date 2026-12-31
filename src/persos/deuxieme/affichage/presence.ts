@@ -1,5 +1,5 @@
+import { CorpsCommun } from '../../../affichage/corps-commun'
 import { type Outils, Presence } from '../../../affichage/presence'
-import { Perso } from '../../../affichage/perso'
 import { Poussiere } from '../../../affichage/poussiere'
 import type { Evenement } from '../simulation/evenements'
 import type { Jeu } from '../simulation/jeu'
@@ -16,7 +16,7 @@ import { VueDuDeuxieme } from './vue'
 
 /** Ce dont elle est faite. Ses pas et sa poussière sont ceux de tout le monde. */
 function lesSiennes({ moule, loge, son }: Outils<Jeu>) {
-  const corps = new Perso(moule)
+  const corps = new CorpsCommun(moule)
   return { corps, vue: new VueDuDeuxieme(), gestes: new GestesDuDeuxieme(corps), poussiere: new Poussiere(loge), bruits: new BruitsDuDeuxieme(son), consignes: new ConsignesDuDeuxieme() }
 }
 

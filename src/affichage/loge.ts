@@ -5,6 +5,7 @@ import CORPS_ENCRE from './nuanceurs/corps-encre.glsl?raw'
 import CORPS from './nuanceurs/corps.glsl?raw'
 import ENCRE from './nuanceurs/encre.glsl?raw'
 import OMBRE from './nuanceurs/ombre.glsl?raw'
+import type { Reflechi } from './heros/miroir'
 import LUMIERE from './nuanceurs/lumiere.glsl?raw'
 import SQUELETTE from './nuanceurs/squelette.glsl?raw'
 import type { Perso } from './perso'
@@ -34,6 +35,8 @@ export interface Plateau {
   readonly eclats: Eclats
   /** Tous ceux qui sont dans la ville. */
   readonly persos: Set<Perso>
+  /** Leurs corps, que le sol mouillé reflète. */
+  readonly reflechis: Set<Reflechi>
   /** Rend un matériau qui ne sert plus. */
   readonly rendre: (materiau: THREE.Material) => void
 }
@@ -45,6 +48,7 @@ export interface Plateau {
 export class Loge {
   private readonly objets: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = []
   private readonly habitants: Perso[] = []
+  private readonly reflets: Reflechi[] = []
 
   constructor(private readonly plateau: Plateau) {}
 
@@ -122,6 +126,9 @@ export class Loge {
     motifs.renderOrder = ORDRE.motif
     const trace = this.poser(plateau.encre, perso.objet(perso.pleins, traits))
     const projete = this.poser(plateau.ombre, perso.objet(perso.pleins, ombre))
+    const reflechi = { perso, pleins, motifs }
+    plateau.reflechis.add(reflechi)
+    this.reflets.push(reflechi)
     return (visible, forme = perso.pleins, avecOmbre = visible) => {
       perso.visible = visible
       for (const objet of [pleins, motifs, trace]) objet.visible = visible
@@ -141,12 +148,14 @@ export class Loge {
       if (objet instanceof THREE.SkinnedMesh) objet.skeleton.dispose()
       // Le décor et la lumière sont à tout le monde. Le reste est à lui, avec les images qu'il a peintes pour ses effets.
       if (!(material instanceof THREE.ShaderMaterial) || material === decor.aplats || material === decor.encre) continue
-      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture) uniforme.value.dispose()
+      for (const uniforme of Object.values(material.uniforms)) if (!partages.has(uniforme) && uniforme.value instanceof THREE.Texture && !uniforme.value.userData.aTous) uniforme.value.dispose()
       rendre(material)
     }
     this.objets.length = 0
     for (const perso of this.habitants) this.plateau.persos.delete(perso)
     this.habitants.length = 0
+    for (const reflechi of this.reflets) this.plateau.reflechis.delete(reflechi)
+    this.reflets.length = 0
   }
 
   private poser<T extends THREE.Mesh<THREE.BufferGeometry, THREE.Material>>(scene: THREE.Scene, objet: T): T {

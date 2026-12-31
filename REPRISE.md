@@ -20,6 +20,7 @@ Le jeu public (https://7evenow.github.io/inkbox/) est construit depuis `main`, q
 
 | Branche pas fusionnée | Contenu | Où on en est |
 | --- | --- | --- |
+| `claude/project-thread-gx22t1` | Un corps commun à tous les persos (`sources-perso/commun/`) : une seule peau, de vrais doigts, des os d'aide aux articulations | Corps refait à partir d'un modèle choisi par Théo, accepté le 30 décembre. Le deuxième perso est rhabillé dessus en vraies pièces, avec os et physique des tissus, et textures, **à juger par lui** (ses retours de 10 h 18 et son dessin d'origine sont repris ; manchettes « revers » choisies ; silhouette, pantalon et pans repris le 30 à 10 h 54 ; cuisse ronde et fanions souples refaits à 11 h 10 ; fanions refaits en vraie toile et mollets remis en forme à 12 h, ceux d'avant gardés sur la page pour comparer ; hauteur des brassards en attente de son avis). **Branché dans le jeu sur cette branche le 30 au soir, en version d'essai** : ses gestes sont transposés au chargement (`src/affichage/transposition.ts`), son corps est `src/affichage/corps-commun.ts`. À essayer par Théo avant toute fusion. Ensuite : un autre perso pour valider la méthode, puis tous |
 | `claude/project-thread-6172k4` | Essai Blender | Abandonné, ne pas fusionner |
 
 ## Le rendu My Hero dans le jeu (31 décembre, PR 41, pas fusionnée)
