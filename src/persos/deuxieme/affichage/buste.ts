@@ -90,7 +90,7 @@ export class Buste {
       // Autour de son travers, pour se pencher : + vers l'avant.
       this.pivoter(o.os, this.axe.set(1, 0, 0), (o.part > 0 ? o.part * elan : 0) + o.part * essai.penche * this.force)
       // Debout, pour se tordre : la main gauche devant, l'épaule gauche avance (elle est du côté +x).
-      this.pivoter(o.os, this.axe.set(0, 1, 0), -this.tour * TOURS[o.nom]! * (2 * essai.torsion - 1))
+      this.pivoter(o.os, this.axe.set(0, 1, 0), -this.tour * TOURS[o.nom]! * (essai.torsion - 1))
       o.ecrit.copy(o.os.quaternion)
     }
   }
