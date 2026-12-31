@@ -20,19 +20,21 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 # nom : (capture, images du cycle ou des instants, réglages). Pour un cycle, les phases se comptent d'une pose du pied gauche à la suivante.
 MARCHE = dict(capture="104_28", cycle=(136, 251), phases=(0, .11, .27, .45), noms=("Contact", "Appui", "Passage", "Poussée"),
-              foulee=.90, leve=1.0, hanches=1.5, torse=1.35, penche=7, menton=8, bras=1.25, coudes=.11, avance=.07, main="naturelle", bas=.02)
+              foulee=1.0, leve=1.15, hanches=2.2, torse=2.1, penche=9, menton=10, bras=1.45, coudes=.14, avance=.08, main="poing", bas=.05, ouvert=16, large=.05)
 COURSE = dict(capture="104_37", cycle=(28, 117), phases=(0, .12, .28, .43), noms=("Contact", "Appui", "Poussée", "Envol"),
-              foulee=1.08, leve=1.15, hanches=1.3, torse=1.3, penche=13, menton=10, bras=1.15, coudes=.06, avance=.03, main="poing", bas=.03)
+              foulee=1.3, leve=1.25, hanches=1.7, torse=1.8, penche=25, menton=-6, bras=1.5, coudes=.12, avance=.04, main="poing", bas=.07)
+ELAN = dict(COURSE, arriere=True, torse=1.2, penche=34, menton=-14, bas=.09)
 # L'attente : les jambes et le poids viennent de vraies personnes qui attendent ; les mains et la tête sont à elle.
 # mains : (devant, dehors, hauteur) depuis la hanche du même côté, en mètres ; tete : (menton, tourne, penche) en degrés.
-APPUIS = ((.19, -.21, 22), (-.17, .14, -38))
+APPUIS = ((.24, -.25, 20), (-.21, .18, -48))
 ATTENTE = [
-    dict(nom="Ancrage", poids=-.085, pieds=APPUIS, bas=.085, bassin=(0, -18, 5), torse=(11, 12, -5), tete=(13, -10, 3), G=(.19, .17, .05), D=(-.04, .18, -.03), mains=("naturelle", "poing")),
+    dict(nom="Ancrage", poids=-.07, pieds=APPUIS, bas=.14, bassin=(2, -30, 7), torse=(17, 18, -7), tete=(17, -4, 4), G=(.29, .13, .14), D=(-.13, .26, .06), mains=("poing", "poing")),
     dict(nom="Roule les épaules", poids=-.06, pieds=APPUIS, bas=.035, bassin=(-2, -12, 6), torse=(-9, 8, -7), tete=(-10, -6, -20), G=(-.02, .25, .07), D=(-.11, .24, .08), mains=("plate", "plate"), epaules=22),
     dict(nom="Poing dans la paume", poids=.06, pieds=APPUIS, bas=.09, bassin=(4, -8, -5), torse=(13, -4, 3), tete=(12, 7, -4), G=(.28, .025, .37), D=(.27, .0, .36), mains=("plate", "poing")),
     dict(nom="Main à la nuque", poids=-.095, pieds=APPUIS, bas=.055, bassin=(-2, -26, 9), torse=(-2, -6, -8), tete=(2, -50, 10), G=(.09, .2, .0), D=(-.06, .1, .72), mains=("naturelle", "naturelle")),
 ]
 
+CHEVILLE = (18, 25)  # degrés : pointe relevée, pointe tendue
 C = R.from_matrix([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
 CAPTURES = {}
 
@@ -96,7 +98,8 @@ def viser(arm, cote, main, coude):
     poignee.rotation_quaternion = repos.rotation_difference(avant.tail - avant.head) @ os[f"main.{cote}"].matrix_local.to_quaternion()
 
 
-def poser_pied(arm, cote, ou, rotation):
+def poser_pied(arm, cote, ou, tangage=0, ouvert=0, releve=None):
+    """Le pied là. `tangage` : la pointe vers le bas (+) ou le haut (-), tenu dans ce que permet la cheville."""
     os = arm.data.bones
     hanche = np.array(arm.pose.bones[f"cuisse.{cote}"].head)
     long = os[f"cuisse.{cote}"].length + os[f"mollet.{cote}"].length
@@ -104,10 +107,16 @@ def poser_pied(arm, cote, ou, rotation):
     ou = hanche + vers * min(1, long * .997 / np.linalg.norm(vers))
     pied = bpy.data.objects[f"pied.{cote}"]
     pied.location = ou.tolist()
-    pied.rotation_quaternion = (m(rotation) @ os[f"pied.{cote}"].matrix_local.to_3x3()).to_quaternion()
     # Le genou regarde où regarde le pied, devant.
-    devant = rotation.apply([0, -1, 0]) * [1, 1, 0]
+    devant = R.from_euler("z", ouvert, degrees=True).apply([0, -1, 0])
     bpy.data.objects[f"mollet.{cote} pli"].location = ((hanche + ou) / 2 + devant * .6).tolist()
+    bpy.context.view_layer.update()
+    tibia = arm.pose.bones[f"mollet.{cote}"]
+    v = tibia.tail - tibia.head
+    suit = math.degrees(math.atan2(v.y, -v.z))  # la cheville au neutre : le pied suit le tibia
+    tangage = min(max(tangage, suit - (releve or CHEVILLE[0])), suit + (releve or CHEVILLE[1]))
+    rotation = angles(tourne=ouvert) * R.from_euler("x", tangage, degrees=True)
+    pied.rotation_quaternion = (m(rotation) @ os[f"pied.{cote}"].matrix_local.to_3x3()).to_quaternion()
 
 
 def semelle(c):
@@ -169,14 +178,14 @@ def d_une_capture(arm, dossier, r, image):
     tourner(arm, "tete", angles(penche=r["menton"]) * R.from_rotvec(ecart("Head", image) * .4))
     for c, cap, signe in (("G", "Left", 1), ("D", "Right", -1)):
         rel = P[cap + "Foot"][image] - hanche(image)
-        ou = np.array([signe * (demi + .015) + (rel[0] - signe * large / 2) * s * .5, rel[1] * s * r["foulee"],
+        ou = np.array([signe * (demi + .015 + r.get("large", 0)) + (rel[0] - signe * large / 2) * s * .5, rel[1] * s * r["foulee"],
                        cheville + max(0, P[cap + "Foot"][image, 2] - sol - .015) * s * r["leve"]])
         # La pointe suit la capture autour de ce qu'elle fait à plat.
         v = P[cap + "ToeBase"][a:b] - P[cap + "Foot"][a:b]
         plat = v[np.argsort(P[cap + "Foot"][a:b, 2])[:len(v) // 4]].mean(0)
         maintenant = P[cap + "ToeBase"][image] - P[cap + "Foot"][image]
         tangage = math.degrees(math.atan2(maintenant[2], np.linalg.norm(maintenant[:2])) - math.atan2(plat[2], np.linalg.norm(plat[:2])))
-        poser_pied(arm, c, ou, R.from_euler("z", signe * 7, degrees=True) * R.from_euler("x", -tangage, degrees=True))
+        poser_pied(arm, c, ou, -tangage, signe * r.get("ouvert", 7))
         haut = max(0, P[cap + "Foot"][image, 2] - sol - .015)
         au_sol(arm, c, pose=haut < .08, mini=haut * s * .6)
         bpy.context.view_layer.update()
@@ -184,6 +193,12 @@ def d_une_capture(arm, dossier, r, image):
         main = P[cap + "Hand"][image] - P[cap + "Arm"][image]
         coude = P[cap + "ForeArm"][image] - P[cap + "Arm"][image]
         dehors = np.array([signe * r["coudes"], 0, 0])
+        if r.get("arriere"):
+            balance = main[1] * sb * .25
+            la = epaule + [signe * .16, .3 + balance, -.22 + balance * .4]
+            viser(arm, c, la, epaule + [signe * .24, .18, -.06])
+            atelier.fermer(arm, c, "plate")
+            continue
         la = epaule + main * sb * [1, r["bras"], 1] + dehors + [0, -r["avance"], 0]
         # La main ne passe pas devant la cuisse ni le short.
         la[0] = signe * max(signe * la[0], demi + .15) if r["main"] != "poing" or la[2] < epaule[2] - .3 else la[0]
@@ -200,7 +215,7 @@ def d_attente(arm, r):
     tourner(arm, "cou", angles(*(v * .4 for v in r["tete"])))
     tourner(arm, "tete", angles(*r["tete"]))
     for c, signe, (x, y, ouvert) in (("G", 1, r["pieds"][0]), ("D", -1, r["pieds"][1])):
-        poser_pied(arm, c, np.array([x, y, cheville]), angles(tourne=ouvert))
+        poser_pied(arm, c, np.array([x, y, cheville]), 0, ouvert, releve=45)  # à l'arrêt, les deux semelles à plat
         au_sol(arm, c)
     for c, signe, main in (("G", 1, r["mains"][0]), ("D", -1, r["mains"][1])):
         if r.get("epaules"):
@@ -229,7 +244,7 @@ def main(blend, dossier, sortie):
     arm = atelier.ouvrir(blend)
     scene, image, noms = bpy.context.scene, 1, []
     toutes = [("Attente", r["nom"], lambda r=r: d_attente(arm, r)) for r in ATTENTE]
-    for titre, r in (("Marche", MARCHE), ("Course", COURSE)):
+    for titre, r in (("Marche", MARCHE), ("Course", COURSE), ("Course bras en arrière", ELAN)):
         a, b = r["cycle"]
         toutes += [(titre, n, lambda r=r, k=round(a + u * (b - a)): d_une_capture(arm, dossier, r, k)) for n, u in zip(r["noms"], r["phases"])]
     for titre, nom, faire in toutes:

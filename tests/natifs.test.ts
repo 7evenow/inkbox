@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { lireLesMouvements, Moule, mouvementsDeBase } from '../src/affichage/moule'
@@ -56,5 +56,41 @@ describe.runIf(existsSync(`${DOSSIER}/essai.glb`))('l’aller-retour avec Blende
     console.log(`Écart au pire : ${loin.toFixed(3)} mm (${ou}), ${angle.toFixed(3)}° (${tourne}), sur ${repos.size} os et ${attendu.length} instants`)
     expect(loin).toBeLessThan(2)
     expect(angle).toBeLessThan(0.5)
+  })
+})
+
+/** Pour refaire ses gestes à partir de ceux du jeu : `BASE=sortie.json npx vitest run tests/natifs.test.ts` écrit la pose de chaque os, telle que le jeu la joue. */
+const MOMENTS: Record<string, number[]> = {
+  'Son attente': [0, 0.25, 0.5, 0.75],
+  'Son poing dans la paume': [0.2, 0.4, 0.52, 0.64],
+  'Ses petards': [0.23, 0.43, 0.575, 0.8],
+  'Son baillement': [0.2, 0.4, 0.6, 0.8],
+  Marche: [0, 0.25, 0.5, 0.75],
+  Course: [0, 0.25, 0.5, 0.75],
+}
+
+describe.runIf(process.env.BASE)('les gestes du jeu, pour Blender', () => {
+  it('s’écrivent', async () => {
+    const moule = await Moule.entier(deuxieme.apparence, communs)
+    const poses = Object.entries(MOMENTS).flatMap(([nom, moments]) => {
+      const { modele } = moule.tirer()
+      modele.updateMatrixWorld(true)
+      const os: THREE.Bone[] = []
+      modele.traverse((n) => void ((n as THREE.Bone).isBone && os.push(n as THREE.Bone)))
+      const repos = new Map(os.map((un) => [un, un.getWorldQuaternion(new THREE.Quaternion()).invert()]))
+      const clip = moule.animations.get(nom)!
+      const mixeur = new THREE.AnimationMixer(modele)
+      mixeur.clipAction(clip).play()
+      return moments.map((a) => {
+        mixeur.setTime(a * clip.duration)
+        modele.updateMatrixWorld(true)
+        const pose = os.map((un) => {
+          const q = un.getWorldQuaternion(new THREE.Quaternion()).multiply(repos.get(un)!)
+          return [un.name, [...un.getWorldPosition(new THREE.Vector3()).toArray(), q.x, q.y, q.z, q.w]]
+        })
+        return { nom, a, os: Object.fromEntries(pose) }
+      })
+    })
+    writeFileSync(process.env.BASE!, JSON.stringify(poses))
   })
 })
