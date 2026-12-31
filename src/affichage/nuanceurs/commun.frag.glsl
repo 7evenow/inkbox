@@ -23,7 +23,7 @@ void main() {
   if (vTissu.x < .5 || uCartes.w < .5) cuit = vCuit;
   // Les creux s'assombrissent, surtout à l'ombre : au soleil, la couleur reste franche.
   float creux = (1. - cuit.r) * uCartes.y;
-  colorier(clair * (1. - .42 * creux), ombre * (1. - .68 * creux), uReglage[vMatiere].x);
+  colorier(clair * (1. - .55 * creux), ombre * (1. - .75 * creux), uReglage[vMatiere].x);
   // La rugosité et le métal vont au look : voir `matiere` dans heros/partage.js. 0 : il juge lui-même.
   if (cuit.g >= 0. && uCartes.z > .5) nature.z = 1. + .9 * clamp(cuit.g, 0., 1.) + 2. * step(.5, cuit.b);
 }
