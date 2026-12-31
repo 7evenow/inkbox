@@ -10,6 +10,7 @@ import math
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
@@ -115,6 +116,33 @@ def articulations(arm, o):
     return len(change)
 
 
+def anneaux(arm, o):
+    """Des anneaux de plus autour des coudes, des poignets et des genoux : le pli a de quoi s'arrondir. Les poids suivent, repris ensuite par `articulations`."""
+    d = arm.data.bones
+    for haut, _, bas, demi in PLIS:
+        if bas == "pied":
+            continue
+        for c in "GD":
+            a, b = d[f"{haut}.{c}"], d[f"{bas}.{c}"]
+            pli = b.head_local.copy()
+            u = (pli - a.head_local).normalized()
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+
+            def pres(e):
+                m = (e.verts[0].co + e.verts[1].co) / 2 - pli
+                v = e.verts[1].co - e.verts[0].co
+                return (abs(m.dot(u)) < demi * 1.2 and (m - u * m.dot(u)).length < .08 and v.length > .008
+                        and abs(v.normalized().dot(u)) > .7)
+
+            aretes = [e for e in bm.edges if pres(e)]
+            if aretes:
+                bmesh.ops.subdivide_edges(bm, edges=aretes, cuts=1, use_grid_fill=True)
+            bm.to_mesh(o.data)
+            bm.free()
+    o.data.update()
+
+
 def a_cote(arm):
     """Le perso d'avant, à côté : les mêmes os (ses poignées bougent les deux), l'ancien pli."""
     groupe = bpy.data.node_groups.new("Décalage avant", "GeometryNodeTree")
@@ -194,6 +222,7 @@ def principal():
     arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     a_cote(arm)
     print("COUDES manche", corriger(arm, bpy.data.objects["Veste2"]), "sommets repesés")
+    anneaux(arm, bpy.data.objects["Peau"])
     print("ARTICULATIONS peau", articulations(arm, bpy.data.objects["Peau"]), "sommets repesés")
     etiquette("APRÈS", 0)
     etiquette("AVANT", ECART)
