@@ -13,6 +13,7 @@ Refonte demandée par Théo le 31 décembre : ses gestes sont refaits **dans Ble
 - `relire.py` : reprend le haut du corps d’un fichier retouché et validé par Théo (sprint version B et course, 31 décembre) dans `sprint.json` ou `course.json`. `sequence.py` les met dans Sprint et Course. Les jambes restent celles de `course.py` (sprint) et de `foulee.py` (course).
 - `bis_en_miroir.py`, `main_de_contact.py` : se lancent dans son Blender, sur le fichier ouvert. Le premier refait les poses « bis » en miroir des siennes.
 - `attente.py` : l’attente du jeu en huit poses clés, pour `a_retoucher.py`.
+- `suivre_repos.py` : Théo refait la pose 1 de l’attente, les sept autres repartent d’elle avec le même petit mouvement.
 - La main posée sur la taille est dessinée doigt par doigt : elle voyage dans le geste « Main posture », que `articulations.ts` mêle aux doigts pendant son attente.
 - La course et le sprint sortent des mêmes quatre poses clés (`CLES` dans `course.py`, validées par Théo le 31 décembre) : à fond pour le sprint, atténuées pour la course. Entre les deux, le jeu dose selon la vitesse.
 
