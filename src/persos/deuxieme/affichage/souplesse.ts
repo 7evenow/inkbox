@@ -54,10 +54,10 @@ export class Souplesse {
   }
 
   /** À appeler une fois sa pose choisie. `mains` : de combien ses mains prennent leur forme dessinée. */
-  avancer(dt: number, mains = 0): void {
+  avancer(dt: number, mains = 0, natifs = 0): void {
     this.perso.souffler(dt)
     this.coudes.ecarter()
-    this.perso.articulations.suivre(mains)
+    this.perso.articulations.suivre(mains, natifs)
     this.manches.avancer(dt, this.perso.air, this.perso.heure)
     this.brins.avancer(dt)
     this.perso.pans?.avancer(dt)

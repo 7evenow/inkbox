@@ -9,6 +9,8 @@ const SUPER = 0.35
 const AU_MOINS = 13
 /** À l'arrêt, une direction la fait partir à cette vitesse. */
 const DE_COTE = 7
+/** Au-dessus de cette vitesse, elle part en courant. */
+const ELAN = 3
 
 const lachee = ({ pouvoirs, ordres, corps, terrain }: Jeu): boolean => pouvoirs.seCharge && !ordres.sautGarde && corps.peutSeRelever(terrain)
 
@@ -26,6 +28,7 @@ export const superSaut: Mouvement = {
     jeu.bonds = 0
     jeu.verrou = 0
     if (ordres.force > 0 && corps.vitesse < DE_COTE) corps.filer(Math.atan2(ordres.x, ordres.z), DE_COTE * ordres.force)
+    if (corps.vitesse >= ELAN) pouvoirs.partirEnCourant()
     decoller(jeu, melanger(AU_MOINS, pouvoirs.reglages.superSaut.force, (charge - SUPER) / (1 - SUPER)), 'super')
     jeu.signaler({ nom: 'explosion', genre: 'super saut', dx: 0, dy: 1, dz: 0, force: charge, tour: 0 })
   },

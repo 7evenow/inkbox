@@ -101,3 +101,6 @@ function estAuRepos(canal) {
   }
   return true
 }
+
+/** Ouvre un modèle déjà allégé, sans rien y changer. */
+export const ouvrir = (source) => io.read(source)

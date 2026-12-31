@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FonduDesChocs, GESTES_DE_CHOC } from '../../../affichage/encaisses'
 import { Calque, cote } from '../../../affichage/animations'
+import { GESTES_DE_SAUT, SautsNatifs } from './sauts'
 import { Gestes } from '../../../affichage/gestes'
 import type { Perso } from '../../../affichage/perso'
 import { angleCourt, borner, lisser, melanger, palier } from '../../../commun/maths'
@@ -207,8 +208,16 @@ export class GestesDuDeuxieme extends Gestes {
   private readonly vie: Vie = { tronc: 0, brasG: 0, brasD: 0, jambeG: 0, jambeD: 0 }
   private readonly allure = new THREE.Vector3()
 
+  /** Ses quatre sauts faits dans Blender, s'ils sont là, et le geste qu'ils montrent. */
+  private readonly sauts: SautsNatifs | null
+  private sautMontre: string | null = null
+  private readonly aDoigts: readonly string[]
+
   constructor(perso: Perso) {
-    super(perso, [...SIENNES, ...DE_COMBAT, ...(perso.moule.animations.has(FREINAGE) ? [FREINAGE] : [])])
+    const natifs = perso.moule.animations.has(GESTES_DE_SAUT[0]!)
+    super(perso, [...SIENNES, ...DE_COMBAT, ...(perso.moule.animations.has(FREINAGE) ? [FREINAGE] : []), ...(natifs ? GESTES_DE_SAUT : [])])
+    this.sauts = natifs ? new SautsNatifs((nom) => this.piste(nom).duree) : null
+    this.aDoigts = natifs ? [...GESTES_DE_SAUT, 'Sprint'] : []
     this.aSonFreinage = perso.moule.animations.has(FREINAGE)
     this.armer = new Calque(perso, 'Se charge', (os) => DU_BRAS.test(os))
     this.jets = [false, true].map((aGauche) => new Calque(perso, cote('Tir', aGauche), (os) => DU_BUSTE.test(os)))
@@ -219,7 +228,13 @@ export class GestesDuDeuxieme extends Gestes {
     this.bras = new Bras(perso)
   }
 
+  /** De 0 à 1 : à quel point ses doigts sont ceux posés dans Blender, que le jeu ne doit pas refaire. */
+  get doigtsNatifs(): number {
+    return Math.min(1, this.aDoigts.reduce((part, nom) => part + Math.max(0, this.piste(nom).part.valeur), 0))
+  }
+
   override reagir(evenement: Evenement, vue: VueDuDeuxieme): void {
+    this.sauts?.signal(evenement, vue, this.phase)
     super.reagir(evenement, vue)
     if (evenement.nom === 'retour') {
       this.geste = this.plongeon = this.dosAuVol = null
@@ -234,6 +249,7 @@ export class GestesDuDeuxieme extends Gestes {
       this.filee.oublier()
       this.assiette.oublier()
       this.bras.oublier()
+      this.sautMontre = null
     }
     if (evenement.nom === 'second saut' || evenement.nom === 'saut') this.geste = null
     // Celui qu'elle vise est de côté : son bras se tend vers lui, où que regarde son corps.
@@ -245,7 +261,8 @@ export class GestesDuDeuxieme extends Gestes {
     const { genre, dx, dy, dz, force, tour } = evenement
     if (genre === 'super saut') {
       this.decollage = Math.max(1, vue.vy)
-      this.prendre(FUSEE)
+      // Son saut chargé a ses propres gestes.
+      if (!this.sauts?.actif) this.prendre(FUSEE)
     } else if (genre === 'propulsion' || genre === 'relance' || genre === 'bout') {
       this.pente = Math.asin(borner(dy, -1, 1))
       this.vitesseTasse += 1.6
@@ -317,8 +334,12 @@ export class GestesDuDeuxieme extends Gestes {
     }
     this.aPied = false
     this.suivreSaRoute(vue, dt)
-    if (this.prendreUnChoc(vue)) return
-    if (this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) return
+    if (this.prendreUnChoc(vue) || this.seBattre(vue, dt) || this.sEclipser(vue) || this.arreterUneVoiture(vue) || this.tirer(vue)) {
+      this.sauts?.oublier()
+      this.sautMontre = null
+      return
+    }
+    if (this.sauter(vue, dt)) return
     const file = FILE.includes(mouvement)
     const enLAir = !vue.auSol && EN_L_AIR.includes(mouvement)
     this.lancee = !vue.auSol && (this.geste !== null || file || (this.lancee && enLAir))
@@ -358,6 +379,29 @@ export class GestesDuDeuxieme extends Gestes {
       }
       super.choisir(vue, reglages, dt)
     }
+  }
+
+  /** Ses sauts faits dans Blender passent avant ses anciens gestes. */
+  private sauter(vue: VueDuDeuxieme, dt: number): boolean {
+    const { sauts } = this
+    if (!sauts) return false
+    const ailleurs = this.enParkour || this.geste !== null || vue.appuyee !== null || vue.remise !== null || ['vol', 'charge murale', 'rebond', 'arc', 'propulsion', 'vers un bord', 'glissade', 'roulade'].includes(vue.mouvement)
+    if (ailleurs) sauts.oublier()
+    const image = sauts.jouer(vue, dt, this.phase)
+    const reprise = sauts.finir()
+    if (!image) {
+      if (this.sautMontre !== null) this.animations.couper(ENCHAINE)
+      this.sautMontre = null
+      if (reprise !== null) this.phase = reprise
+      return false
+    }
+    if (image.nom !== this.sautMontre) this.animations.couper(image.fondu)
+    this.sautMontre = image.nom
+    this.faire(image.nom, image.place)
+    this.lancee = this.plane = false
+    // Ses poses s'écrasent et s'étirent déjà d'elles-mêmes.
+    this.vitesseTasse = 0
+    return true
   }
 
   /** De combien elle est dans son attente de base : la main sur la taille prend alors sa forme dessinée. */
@@ -681,6 +725,7 @@ export class GestesDuDeuxieme extends Gestes {
   protected override fondu(vue: VueDuDeuxieme, reglages: Reglages): number {
     // D'un geste à l'autre sur ses deux pieds (arrêt, occupations, marche, course), elle prend le temps de passer.
     if (this.freinage) return FRANC
+    if (this.sautMontre !== null) return CLAQUE
     if (this.aPied) return Math.max(this.tranquille ? RETOUR : PAS_A_PAS, super.fondu(vue, reglages))
     if (EN_CHARGE.includes(vue.mouvement)) return GLISSE
     return this.lancee ? PLANE : super.fondu(vue, reglages)
@@ -708,7 +753,7 @@ export class GestesDuDeuxieme extends Gestes {
 
   /** Elle arme son super saut : les bras derrière elle, par-dessus sa course. Et ce que ses explosions jettent en avant laisse le reste de son corps derrière. */
   protected override completer(vue: VueDuDeuxieme, dt: number): void {
-    this.arme = lisser(this.arme, vue.auSol ? palier(0.12, 0.45, vue.arme) : 0, 16, dt)
+    this.arme = lisser(this.arme, vue.auSol && this.sautMontre === null ? palier(0.12, 0.45, vue.arme) : 0, 16, dt)
     if (this.arme > 0.01) this.armer.poser(1, this.arme * 0.92)
     this.jeter(vue, dt)
     const vit = this.geste !== null || vue.bond !== null || this.lancee || EN_CHARGE.includes(vue.mouvement) || vue.mouvement === 'vol'

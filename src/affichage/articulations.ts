@@ -6,6 +6,7 @@ const AIDES = { hanche: 'cuisse', genou: 'mollet', coude: 'avantbras', boule: 'b
 /** De combien l'os des doigts tourne quand le poing est fermé, en radians. */
 const POING = (84 * Math.PI) / 180
 const COTES = ['G', 'D'] as const
+const POSEE = new THREE.Quaternion()
 /** Le modèle d'une main dessinée doigt par doigt, quand un perso en apporte un avec ses gestes natifs. */
 export const MAIN_POSEE = 'Main posture'
 
@@ -31,8 +32,11 @@ export class Articulations {
     })
   }
 
-  /** À appeler une fois sa pose finie. `part` : de combien ses mains prennent la forme dessinée, de 0 à 1. */
-  suivre(part = 0): void {
+  /**
+   * À appeler une fois sa pose finie. `part` : de combien ses mains prennent la forme dessinée, de 0 à 1.
+   * `natifs` : de combien ses doigts sont déjà posés par son geste, et à laisser tels.
+   */
+  suivre(part = 0, natifs = 0): void {
     for (const { aide, de, repos } of this.aides) {
       aide.quaternion.slerpQuaternions(repos, de.quaternion, 0.5)
       aide.updateMatrixWorld(true)
@@ -41,9 +45,11 @@ export class Articulations {
       const ferme = doigts.quaternion.angleTo(repos) / POING
       const [ouvre, serre] = [THREE.MathUtils.clamp(ferme / 0.35, 0, 1), THREE.MathUtils.smoothstep(ferme, 0.38, 0.6)]
       for (const un of os) {
+        if (natifs > 0) POSEE.copy(un.os.quaternion)
         if (serre > 0) un.os.quaternion.slerpQuaternions(un.naturelle, un.poing, serre)
         else un.os.quaternion.slerpQuaternions(un.plate, un.naturelle, ouvre)
         if (part > 0 && un.posee) un.os.quaternion.slerp(un.posee, part)
+        if (natifs > 0) un.os.quaternion.slerp(POSEE, natifs)
       }
       for (const un of os) un.os.updateMatrixWorld()
     }

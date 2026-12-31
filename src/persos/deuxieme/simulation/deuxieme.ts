@@ -32,6 +32,7 @@ import { arc, rebond } from './rebond'
 import { Speciaux } from './speciaux'
 import { tirer, Tirs } from './tirs'
 import { sautLache, superSaut } from './super-saut'
+import { chute } from '../../../simulation/mouvements/chute'
 import { aPresser, arretDeFace, arretDuMoteur, arretParDerriere, arretParLeFlanc, demanderLArret, maniere, type Prise } from './voiture'
 import { veutVoler, vol } from './vol'
 
@@ -133,6 +134,8 @@ export class Deuxieme extends Pouvoirs {
   detour: Detour | null = null
   /** Temps passé sur un mur, en charge, sans rien demander. */
   sansDirection = 0
+  /** Partie d'un super saut pris en courant : elle retombe sur ses pieds et repart, sans rouler. */
+  private retombeDebout = false
 
   constructor(readonly reglages: ReglagesDuDeuxieme) {
     super()
@@ -392,10 +395,20 @@ export class Deuxieme extends Pouvoirs {
     this.bond = this.prise = null
     this.arretDemande = 0
     this.combat.oublier()
+    this.retombeDebout = false
     this.neRienCharger()
   }
 
+  partirEnCourant(): void {
+    this.retombeDebout = true
+  }
+
+  override resteDebout(): boolean {
+    return this.retombeDebout
+  }
+
   override avancer(jeu: Jeu, dt: number): void {
+    if (jeu.mouvement !== superSaut.nom && jeu.mouvement !== chute.nom && !jeu.vientDeSeRecevoir) this.retombeDebout = false
     const { corps, ordres, reglages: { saut } } = jeu
     this.propulsionDemandee -= dt
     this.arretDemande -= dt

@@ -52,6 +52,8 @@ export interface Apparence {
 export interface Natifs {
   readonly fichier: Fichier
   readonly noms: readonly string[]
+  /** D'autres gestes à part, tous pris, qui passent après ceux de `fichier`. */
+  readonly enPlus?: Fichier
   /** Des gestes d'avant qui se font debout sur place : ils gardent leur haut du corps, et prennent les appuis du geste `de`, pour que ses pieds ne bougent pas en passant de l'un à l'autre. */
   readonly appuis?: { readonly de: string; readonly gestes: readonly string[] }
   /** La vitesse du jeu à laquelle une allure se voit seule, quand ce n'est pas celle de tout le monde (`ALLURES`, `gestes.ts`). */
@@ -158,7 +160,11 @@ export class Moule implements Mouvements {
     const [moule, enPlus] = await Promise.all([Moule.lire(apparence, communs), Promise.all((apparence.gestes ?? []).map((geste) => lireLesMouvements(geste, apparence.corrections)))])
     const complet = enPlus.reduce<Moule>((avec, plus) => avec.avecMouvements(plus), moule)
     const { natifs } = apparence
-    return natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs) : complet
+    if (!natifs) return complet
+    const refait = complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs)
+    if (!natifs.enPlus) return refait
+    const aPart = await lireLesMouvements(natifs.enPlus)
+    return refait.avecNatifs(aPart, { noms: [...aPart.animations.keys()], seules: natifs.seules })
   }
 
   /**
