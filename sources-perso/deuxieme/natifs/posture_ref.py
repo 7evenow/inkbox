@@ -102,8 +102,8 @@ def poser(arm):
     # Les quatre doigts en éventail, l'index en haut : chaque phalange a sa direction, les bouts reviennent vers la taille.
     # Puis on les plie, chacun un peu plus que le précédent : la jointure monte, les deux phalanges du bout redescendent vers la taille.
     paume = (-.2, .72, -.66)
-    for doigt, vers, plis in (("index.G", (-.82, -.54, .17), (-20, 18, 46)), ("majeur.G", (-.85, -.52, -.08), (-18, 22, 50)),
-                              ("annulaire.G", (-.8, -.55, -.27), (-15, 24, 52)), ("petit.G", (-.7, -.6, -.42), (-12, 26, 54))):
+    for doigt, vers, plis in (("index.G", (-.82, -.54, .05), (-20, 18, 46)), ("majeur.G", (-.85, -.52, -.11), (-18, 22, 50)),
+                              ("annulaire.G", (-.8, -.55, -.23), (-15, 24, 52)), ("petit.G", (-.7, -.6, -.32), (-12, 26, 54))):
         viser_doigt(arm, doigt, *(plier(vers, paume, a) for a in plis))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
