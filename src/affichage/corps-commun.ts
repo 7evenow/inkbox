@@ -165,7 +165,7 @@ export class Pans {
     }
     this.ou.setFromMatrixPosition(bassin.matrixWorld)
     for (const toile of deux) {
-      if (dt > 0) toile.avancer(Math.min(dt, 0.05), this.souplesse, this.air)
+      if (dt > 0) toile.avancer(Math.min(dt, 0.05), this.souplesse, SUR_LA_TOILE.copy(this.air).multiplyScalar(PRISE))
       toile.tisser()
     }
     VERS_LUI.multiplyMatrices(bassin.matrixWorld, this.range).invert()
@@ -185,6 +185,9 @@ export class Pans {
 
 /** Il a sauté d'un endroit à un autre : sa toile repart de sa place. En mètres. */
 const AILLEURS = 2
+/** Ce que ses toiles prennent du vent : dans le jeu, il ne les attaque pas toujours de côté comme sur la page des looks, il faut le forcer pour qu'elles bougent autant. */
+const PRISE = 1.6
+const SUR_LA_TOILE = new THREE.Vector3()
 /** Le temps de se poser : sans vent. */
 const CALME = new THREE.Vector3()
 const ICI = new THREE.Vector3()
