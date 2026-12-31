@@ -150,13 +150,13 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 ## 10. Amortissement de la caméra
 
-**Déjà amortie** (`affichage/camera.ts`) : sa place et sa hauteur (ressorts sans rebond), son recul devant les murs (vite en approche, lent et différé en s'éloignant), le décalage le long d'un mur, le champ de vision, les changements de cadrage, l'élan vers un choc, le retour derrière lui en course.
+**Fait (31 décembre)** dans `affichage/camera.ts`. Les changements partent et se posent en douceur (recul, champ, cadrage, tour de retour derrière lui, lever des yeux, regard vers la voiture que le boss lance), et le résultat ne dépend plus du nombre d'images par seconde. Le réglage « Souplesse » (onglet Caméra) va du plus vif au plus posé, 100 % au départ.
 
-**Directe, exprès** : le regard au stick ou à la souris. L'amortir donnerait une commande molle. La secousse des coups est aussi brute.
+**Directe, exprès** : le regard au stick ou à la souris, la secousse des coups, l'approche devant un mur.
 
-**Nombre d'images par seconde** : les ressorts (`Ressort`) et `lisser` sont exacts à 30 comme à 144 images par seconde. Une exception légère : quand le boss lance une voiture, `partie.ts` (`suivreLaVoiture`) tourne le regard avec `Math.min(1, dt * 7)`. À passer en `lisser`.
+**Hors du curseur, exprès** : le suivi du perso, qui a ses réglages (« Suivi », « Suivi en hauteur »). Plus mou, la caméra passe derrière le bord d'un toit et saute.
 
-**Ce qui reste à faire** : régler au ressenti avec lui (course, saut, combat, visée), manette en main. Rien n'a été essayé ici.
+**Ce qui reste à faire** : régler au ressenti avec lui (course, saut, combat, visée), manette en main.
 
 ## Par quoi commencer (proposition, à discuter avec lui)
 
