@@ -1,5 +1,5 @@
 """La course, écrite comme la marche que Théo a validée : quatre poses par pas, le même chemin entre elles,
-les hanches qui mènent, le buste puis la tête qui suivent un peu après, les bras un rien en retard, les pieds presque sur une ligne.
+les poses exagérées comme en animation 2D (Théo : un corps chibi dans un monde anime), les hanches qui mènent, le buste puis la tête qui suivent un peu après, les bras un rien en retard, les pieds presque sur une ligne.
 
 Un pas est écrit (pied gauche posé), l'autre est son miroir. `fort` : 1 pour le sprint, moins pour la course (tout en plus petit).
 """
@@ -18,10 +18,10 @@ SIGNE = {"G": 1, "D": -1}
 # roulis : la hanche libre tombe. tour : le bassin tourne. penche : le buste vers l'avant, presque constant.
 # libre, autre : la main d'en face de la jambe d'appui, puis l'autre : (devant(-) ou derrière(+), sous l'épaule, écartée), en parts du bras.
 CLES = [
-    dict(nom="Contact", s=(-.13, 0, -6), o=(.38, .30, 92), haut=-.004, cote=.008, roulis=2, tour=8, penche=31, libre=(-.36, .50, .09), autre=(.38, .64, .19)),
-    dict(nom="Tassement", s=(.11, 0, 6), o=(.14, .35, 95), haut=-.022, cote=.017, roulis=5, tour=5, penche=33, libre=(.06, .72, .17), autre=(-.14, .68, .13)),
-    dict(nom="Poussée", s=(.35, .02, 52), o=(-.18, .23, 30), haut=.0, cote=.015, roulis=3, tour=-4, penche=31, libre=(.58, .52, .18), autre=(-.50, .40, .07)),
-    dict(nom="Envol", s=(.48, .30, 95), o=(-.30, .10, -4), haut=.016, cote=.006, roulis=0, tour=-9, penche=29, libre=(.72, .42, .20), autre=(-.60, .30, .05)),
+    dict(nom="Contact", s=(-.15, 0, -10), o=(.44, .42, 100), haut=-.004, cote=.008, roulis=4, tour=13, penche=37, libre=(-.44, .36, .06), autre=(.44, .52, .22)),
+    dict(nom="Tassement", s=(.13, 0, 8), o=(.14, .46, 100), haut=-.024, cote=.018, roulis=8, tour=8, penche=40, libre=(.04, .70, .17), autre=(-.18, .62, .11)),
+    dict(nom="Poussée", s=(.42, .03, 60), o=(-.28, .30, 30), haut=.0, cote=.016, roulis=4, tour=-6, penche=37, libre=(.65, .38, .22), autre=(-.58, .24, .02)),
+    dict(nom="Envol", s=(.56, .38, 100), o=(-.42, .13, -12), haut=.018, cote=.006, roulis=0, tour=-15, penche=34, libre=(.82, .22, .26), autre=(-.68, .06, -.01)),
 ]
 # La main quand le bras passe le long du corps : la course atténuée reste plus près d'elle.
 PASSAGE = np.array([-.07, .72, .14])
@@ -58,7 +58,7 @@ def courir(arm, u, fort=1.0):
                  poses.angles(penche=penche(0) * .5, tourne=T["tour"](p) * fort, cote=T["roulis"](p)))
     tour, roulis = T["tour"](p - .3) * fort, T["roulis"](p - .3)
     poses.tourner(arm, "dos", poses.angles(penche=penche(.2) * .8, tourne=-tour * .3, cote=-roulis * .4))
-    poses.tourner(arm, "torse", poses.angles(penche=penche(.3), tourne=-tour * 1.2, cote=-roulis * .7))
+    poses.tourner(arm, "torse", poses.angles(penche=penche(.3), tourne=-tour * 1.6, cote=-roulis * .7))
     poses.tourner(arm, "cou", poses.angles(penche=penche(.5) * .55, tourne=-tour * .4, cote=-T["roulis"](p - .5) * .3))
     poses.tourner(arm, "tete", poses.angles(penche=9, tourne=0, cote=0))
     bpy.context.view_layer.update()
@@ -79,7 +79,7 @@ def courir(arm, u, fort=1.0):
     for c in "GD":
         devant, sous, dehors = PASSAGE + (np.array([f(p - .15) for f in T[f"main.{c}"]]) - PASSAGE) * fort
         # L'épaule accompagne la main : elle avance avec elle, recule avec elle.
-        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=SIGNE[c] * 14 * devant))
+        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=SIGNE[c] * 26 * devant))
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
         main = epaule + bras * np.array([SIGNE[c] * dehors, devant, -sous])
