@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { Camera } from '../src/affichage/camera'
+import { Consignes } from '../src/affichage/consignes'
+import { Vue } from '../src/affichage/vue'
 import { angleCourt, borner, hasard } from '../src/commun/maths'
+import { reglagesDeDepart } from '../src/reglages'
 import { salleEssai } from '../src/ville/salle-essai'
 import { faireLaBoucle } from './boucle'
-import { pourChaquePerso, terrainVague } from './robots'
+import { neufs, pourChaquePerso, RobotDe, terrainVague } from './robots'
 import { IMAGE, Tournage } from './tournage'
 
 const VILLE = salleEssai()
@@ -213,5 +217,89 @@ pourChaquePerso((Robot) => {
       camera.passerDerriere(film.vue.cap)
       expect(camera.lacet).toBe(film.vue.cap)
     })
+  })
+})
+
+describe('la souplesse de la caméra', () => {
+  const IMAGES = [30, 60, 144]
+
+  /** Une caméra posée au milieu de rien, et ce qu'elle filme, qu'on fait bouger à la main. */
+  function seule(souplesse = 100) {
+    const reglages = reglagesDeDepart()
+    reglages.camera.souplesse = souplesse
+    const camera = new Camera(new RobotDe(neufs('premier'), terrainVague()).jeu.terrain)
+    camera.oeil.aspect = 16 / 9
+    const vue = new Vue()
+    camera.poser(vue, reglages)
+    const consignes = new Consignes()
+    const jouer = (parSeconde: number, duree: number) => {
+      for (let i = 0; i < Math.round(duree * parSeconde); i++) camera.avancer(vue, reglages, consignes, 1 / parSeconde)
+    }
+    return { camera, vue, reglages, jouer }
+  }
+
+  const courir = (vue: Vue, vx: number, vz: number) => Object.assign(vue, { vx, vz, vitesse: Math.hypot(vx, vz) })
+
+  it('se tourne vers une voiture lancée sans à-coup, pareil à 30, 60 et 144 images par seconde', () => {
+    const lui = { x: 0, z: 0 }
+    const voiture = { x: 10, z: 0 }
+    const apres = IMAGES.map((parSeconde) => {
+      const { camera, reglages } = seule()
+      let avant = 0
+      for (let i = 0; i < parSeconde / 2; i++) {
+        camera.suivreDesYeux(voiture, lui, reglages, 1 / parSeconde)
+        // Elle part doucement, et ne dépasse jamais.
+        if (i === 0) expect(camera.lacet).toBeLessThan(0.15)
+        expect(camera.lacet).toBeGreaterThanOrEqual(avant)
+        expect(camera.lacet).toBeLessThanOrEqual(Math.PI / 2 + 1e-9)
+        avant = camera.lacet
+      }
+      return camera.lacet
+    })
+    expect(apres[1]).toBeGreaterThan(1.3)
+    for (const lacet of apres) expect(lacet).toBeCloseTo(apres[1]!, 6)
+  })
+
+  it('tout près de lui, la voiture ne lui fait pas tourner la tête', () => {
+    const { camera, reglages } = seule()
+    for (let i = 0; i < 60; i++) camera.suivreDesYeux({ x: 1, z: -0.5 }, { x: 0, z: 0 }, reglages, 1 / 60)
+    expect(camera.lacet).toBe(0)
+  })
+
+  it('repasse derrière sa course en prenant de la vitesse, pareil quel que soit le nombre d’images', () => {
+    const apres = IMAGES.map((parSeconde) => {
+      const { camera, vue, jouer } = seule()
+      courir(vue, 9, 0)
+      jouer(parSeconde, 1 / parSeconde)
+      expect(camera.lacet).toBeLessThan(0.006)
+      jouer(parSeconde, 1 - 1 / parSeconde)
+      return camera.lacet
+    })
+    expect(apres[1]).toBeGreaterThan(0.5)
+    for (const lacet of apres) expect(Math.abs(lacet - apres[1]!)).toBeLessThan(0.02)
+  })
+
+  it('quand il s’arrête net, le champ se referme sans à-coup', () => {
+    const { camera, vue, jouer } = seule()
+    courir(vue, 0, 12)
+    jouer(60, 4)
+    const large = camera.oeil.fov
+    courir(vue, 0, 0)
+    jouer(60, 1 / 60)
+    expect(large - camera.oeil.fov).toBeLessThan(0.2)
+    jouer(60, 2)
+    expect(camera.oeil.fov).toBeCloseTo(62, 0)
+  })
+
+  it('plus haut le réglage, plus elle prend son temps, et le regard reste direct', () => {
+    const tours = [0, 100, 200].map((souplesse) => {
+      const { camera, reglages } = seule(souplesse)
+      camera.regarder(0.5, 0)
+      expect(camera.lacet).toBe(0.5)
+      for (let i = 0; i < 12; i++) camera.suivreDesYeux({ x: 10, z: 0 }, { x: 0, z: 0 }, reglages, 1 / 60)
+      return camera.lacet
+    })
+    expect(tours[0]).toBeGreaterThan(tours[1]!)
+    expect(tours[1]).toBeGreaterThan(tours[2]!)
   })
 })
