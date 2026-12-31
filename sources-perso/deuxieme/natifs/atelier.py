@@ -40,6 +40,8 @@ def preparer(fichier):
         b.matrix_basis = Matrix()
         b.rotation_mode = "QUATERNION"
     poignees(arm)
+    import doigts
+    doigts.appliquer(arm)                                                     # poignées et limites des doigts, débrayées : IK à 1 pour s'en servir
     fichier.parent.mkdir(parents=True, exist_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(fichier), compress=True)
@@ -182,8 +184,13 @@ def exporter(arm, gestes, sortie, des_doigts=()):
     """`gestes` : nom -> (images cuites, durée, boucle ?, vitesse en m/s). Un squelette neuf les porte, sans poignées ni contraintes.
     `des_doigts` : ceux de ces gestes qui ne sont qu'une main dessinée : ils ne portent que les phalanges."""
     os = arm.data.bones
-    neuf = bpy.data.objects.new("Perso", arm.data)
+    neuf = bpy.data.objects.new("Perso", arm.data.copy())
     bpy.context.collection.objects.link(neuf)
+    bpy.context.view_layer.objects.active = neuf                              # les os de commande des doigts restent dans Blender
+    bpy.ops.object.mode_set(mode="EDIT")
+    for b in [b for b in neuf.data.edit_bones if b.name.startswith(("cmd_", "rel_", "doigt_"))]:
+        neuf.data.edit_bones.remove(b)
+    bpy.ops.object.mode_set(mode="OBJECT")
     neuf.matrix_world = arm.matrix_world
     bpy.context.view_layer.update()
     neuf.animation_data_create()

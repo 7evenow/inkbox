@@ -18,6 +18,7 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 import animations  # noqa: E402
 import cartes  # noqa: E402
+import doigts  # noqa: E402
 import construire_perso as commun  # noqa: E402
 import habiller
 import plis  # noqa: E402
@@ -147,6 +148,7 @@ def construire(sortie, taille=2048, manchettes="revers", pour="essai"):
         ob.data.calc_loop_triangles()
         total += len(ob.data.loop_triangles)
     plis.appliquer(arm)                                                      # coudes, poignets et manches qui ne s'écrasent plus
+    doigts.repeser(arm, obs[0])                                               # et des doigts qui plient sur leurs articulations
     print("TRIANGLES", total, "OS", len(commun.OS), "PIECES", len(obs))
     libres = tuple(n for n in habiller.LIBRES if n not in ("toile", "bas"))
     if jeu:

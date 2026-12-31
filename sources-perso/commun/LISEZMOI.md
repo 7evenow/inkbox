@@ -8,6 +8,7 @@ Demandé par Théo le 30 décembre : un seul corps, d'un seul tenant, le même p
 - `poses.py` : les douze poses extrêmes. `voir.py` : des images sans carte graphique.
 - `construire_commun.py SORTIE` : le `.glb` d'essai. `page.html` : la page où on le regarde, avec `commun.glb` à côté d'elle.
 - `plis.py` : les poids des coudes, des poignets et des manches, appliqués à la fin de chaque construction (validé par Théo le 31 décembre, jambes d'origine). Pour un `.blend` construit avant : `blender FICHIER.blend --background --python plis.py`.
+- `doigts.py` : les doigts (validés par Théo le 31 décembre) : poids posés sur les articulations, os verrouillés, limites naturelles et une poignée IK par doigt (propriété `IK` de la poignée, à 0 dans les fichiers d'animation). Pour un `.blend` construit avant : `blender FICHIER.blend --background --python doigts.py`.
 - `habiller.py` : le deuxième perso sur ce corps. Ce qui collait au corps (gants, maillot, cou, cuisses) est la peau, peinte. Le pull et le short sont recoupés dans les mailles du corps, les brassards enfilés sur la manche, les pans décollés du pantalon avec leurs os ; le reste vient de `../deuxieme/` et passe de l'ancien repos au nouveau. `mains_dehors` ouvre un peu les bras quand une main entrerait dans le pantalon.
 - `coudre.py` : les outils de couture : tailler une pièce dans le corps, enfiler une bande, reposer un dessin.
 - `texturer.py` : met les habits à plat et peint leurs dessins dans deux images, au soleil et à l'ombre.
