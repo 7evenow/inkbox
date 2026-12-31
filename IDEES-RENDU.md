@@ -148,17 +148,13 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 **Attention** : les contours sont posés après les couleurs. Flouter après la composition, en tenant compte de la profondeur, pour qu'un trait net ne borde pas une forme floue et que le flou du fond ne bave pas sur le perso.
 
-## 10. Amortissement de la caméra
+## 10. Caméra et sensation de vitesse
 
-**Fait (31 décembre)** dans `affichage/camera.ts`. Les changements partent et se posent en douceur (recul, champ, cadrage, tour de retour derrière lui, lever des yeux, regard vers la voiture que le boss lance), et le résultat ne dépend plus du nombre d'images par seconde. Le réglage « Souplesse » (onglet Caméra) va du plus vif au plus posé, 100 % au départ.
+**31 décembre.** La caméra souple puis la caméra dynamique (panoramique, décalage dans l'image) ont été essayées et refusées par Théo (« pas du tout correct ») : retirées. En l'air, la direction de la caméra est le volant du joueur : rien ne doit la faire tourner ni décentrer la visée.
 
-**Directe, exprès** : le regard au stick ou à la souris, la secousse des coups, l'approche devant un mur.
+**Retenu** (`affichage/camera.ts`, réglage « Dynamisme », 0 pour l'enlever) : quand il file, elle reste un peu en arrière, le champ claque, puis elle le rattrape ; à l'arrêt elle revient sur lui. Sur un écran plus large que 16:9, les côtés ne montrent pas plus qu'en 16:9.
 
-**Hors du curseur, exprès** : le suivi du perso, qui a ses réglages (« Suivi », « Suivi en hauteur »). Plus mou, la caméra passe derrière le bord d'un toit et saute.
-
-**Sensation de vitesse** (demandée le 31 décembre : « une caméra dynamique ») : avec la vitesse, elle recule, élargit le champ, le laisse filer quand il accélère d'un coup, et le décale dans l'image dans les virages. Réglage « Dynamisme », 0 pour l'enlever. Les départs du premier (fouet, fusée) gardent leur propre cadrage (`vitesseSentie` dans les consignes).
-
-**Ce qui reste à faire** : régler au ressenti avec lui (course, saut, combat, visée), manette en main.
+Idées évoquées, pas encore demandées : filets d'air et poussières qui frôlent, son de vent qui monte, le corps qui se couche.
 
 ## Par quoi commencer (proposition, à discuter avec lui)
 
