@@ -7,7 +7,6 @@ import math
 
 import numpy as np
 from scipy.interpolate import CubicSpline
-from scipy.spatial.transform import Rotation as R
 
 import bpy
 import poses_cles as poses
@@ -16,15 +15,13 @@ SIGNE = {"G": 1, "D": -1}
 # s : la jambe d'appui, o : l'autre : (avant(-) ou arrière(+) en m, hauteur de la semelle, pointe vers le bas en degrés).
 # haut : le bassin monte ou descend (peu : Théo refuse un buste qui rebondit). cote : les hanches vers l'appui.
 # roulis : la hanche libre tombe. tour : le bassin tourne. penche : le buste vers l'avant, presque constant.
-# libre, autre : la main d'en face de la jambe d'appui, puis l'autre : (devant(-) ou derrière(+), sous l'épaule, écartée), en parts du bras.
+# bras : le balancement du bras d'en face de la jambe d'appui, de 1 (devant) à -1 (derrière). L'autre fait l'inverse.
 CLES = [
-    dict(nom="Contact", s=(-.15, 0, -10), o=(.44, .42, 100), haut=-.004, cote=.008, roulis=4, tour=13, penche=37, libre=(-.44, .36, .06), autre=(.44, .52, .22)),
-    dict(nom="Tassement", s=(.13, 0, 8), o=(.14, .46, 100), haut=-.024, cote=.018, roulis=8, tour=8, penche=40, libre=(.04, .70, .17), autre=(-.18, .62, .11)),
-    dict(nom="Poussée", s=(.42, .03, 60), o=(-.28, .30, 30), haut=.0, cote=.016, roulis=4, tour=-6, penche=37, libre=(.65, .38, .22), autre=(-.58, .24, .02)),
-    dict(nom="Envol", s=(.56, .38, 100), o=(-.42, .13, -12), haut=.018, cote=.006, roulis=0, tour=-15, penche=34, libre=(.82, .22, .26), autre=(-.68, .06, -.01)),
+    dict(nom="Contact", s=(-.15, 0, -10), o=(.44, .42, 100), haut=-.004, cote=.008, roulis=4, tour=13, penche=37, bras=0.6),
+    dict(nom="Tassement", s=(.13, 0, 8), o=(.18, .33, 95), haut=-.024, cote=.018, roulis=8, tour=8, penche=40, bras=-0.05),
+    dict(nom="Poussée", s=(.42, .03, 60), o=(-.16, .13, 30), haut=.0, cote=.016, roulis=4, tour=-6, penche=37, bras=-0.75),
+    dict(nom="Envol", s=(.56, .38, 100), o=(-.42, .13, -12), haut=.018, cote=.006, roulis=0, tour=-15, penche=34, bras=-1),
 ]
-# La main quand le bras passe le long du corps : la course atténuée reste plus près d'elle.
-PASSAGE = np.array([-.07, .72, .14])
 
 
 def boucle(v):
@@ -39,9 +36,10 @@ def _tables():
         t[nom] = boucle([signe * r[nom] for r in CLES] + [-signe * r[nom] for r in CLES])
     for i, nom in enumerate(("y", "h", "pointe")):
         t[nom] = boucle([r["s"][i] for r in CLES] + [r["o"][i] for r in CLES])
-    libre, autre = [r["libre"] for r in CLES], [r["autre"] for r in CLES]
-    for c, suite in (("D", libre + autre), ("G", autre + libre)):
-        t[f"main.{c}"] = [boucle([v[i] for v in suite]) for i in range(3)]
+    # Le bras d'en face de la jambe d'appui, puis l'autre : un balancier, l'un le miroir de l'autre.
+    libre = [r["bras"] for r in CLES]
+    autre = [-v for v in libre]
+    t["bras.D"], t["bras.G"] = boucle(libre + autre), boucle(autre + libre)
     return t
 
 
@@ -57,9 +55,15 @@ def courir(arm, u, fort=1.0):
     poses.placer(arm, np.array([.55 * T["cote"](p), .05, jambe + cheville - .085 + .03 * (1 - fort) + T["haut"](p) * fort]),
                  poses.angles(penche=penche(0) * .5, tourne=T["tour"](p) * fort, cote=T["roulis"](p)))
     tour, roulis = T["tour"](p - .3) * fort, T["roulis"](p - .3)
-    poses.tourner(arm, "dos", poses.angles(penche=penche(.2) * .8, tourne=-tour * .3, cote=-roulis * .4))
-    poses.tourner(arm, "torse", poses.angles(penche=penche(.3), tourne=-tour * 1.6, cote=-roulis * .7))
-    poses.tourner(arm, "cou", poses.angles(penche=penche(.5) * .55, tourne=-tour * .4, cote=-T["roulis"](p - .5) * .3))
+    # La ligne des épaules suit les bras : celle du bras qui monte devant avance, l'autre recule, et le torse tourne avec elles.
+    # + : l'épaule droite devant. Le buste est couché : il se tord autour de sa propre colonne. Tourné autour de la verticale,
+    # il balancerait de gauche à droite au lieu de se tordre (à la marche, buste droit, les deux reviennent au même).
+    epaules = 18 * T["bras.D"](p - .12) * fort
+    tordu = lambda penche_, cote, tour_: poses.angles(penche=penche_, cote=cote) * poses.angles(tourne=tour_)
+    torse = tordu(penche(.3), -roulis * .7, epaules)
+    poses.tourner(arm, "dos", tordu(penche(.2) * .8, -roulis * .4, epaules * .35 - tour * .2))
+    poses.tourner(arm, "torse", torse)
+    poses.tourner(arm, "cou", poses.angles(penche=penche(.5) * .55, tourne=epaules * .3, cote=-T["roulis"](p - .5) * .3))
     poses.tourner(arm, "tete", poses.angles(penche=9, tourne=0, cote=0))
     bpy.context.view_layer.update()
 
@@ -76,12 +80,20 @@ def courir(arm, u, fort=1.0):
         poses.poser_pied(arm, c, np.array([SIGNE[c] * x, y * fort, cheville + h * fort]), pointe * (.4 + .6 * fort), SIGNE[c] * 6, releve=75)
         poses.au_sol(arm, c, pose=pose, mini=h * fort)
 
+    os_ = arm.data.bones
+    vers = lambda d: np.array([0, -math.sin(math.radians(d)), -math.cos(math.radians(d))])  # depuis la verticale, + devant
     for c in "GD":
-        devant, sous, dehors = PASSAGE + (np.array([f(p - .15) for f in T[f"main.{c}"]]) - PASSAGE) * fort
-        # L'épaule accompagne la main : elle avance avec elle, recule avec elle.
-        poses.tourner(arm, f"epaule.{c}", poses.angles(tourne=SIGNE[c] * 26 * devant))
+        a = T[f"bras.{c}"](p - .15) * fort
+        # L'avant-bras traîne un peu derrière le haut du bras : c'est lui qui donne le poids.
+        b = T[f"bras.{c}"](p - .45) * fort
+        haut = -6 + 50 * a
+        plie = 84 + 14 * b
+        # L'épaule accompagne : elle avance avec le bras qui monte devant.
+        # `tourner` donne une orientation entière : l'os de l'épaule part donc de celle du torse, et y ajoute son avancée.
+        poses.tourner(arm, f"epaule.{c}", torse * poses.angles(tourne=-SIGNE[c] * 24 * a))
         bpy.context.view_layer.update()
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        main = epaule + bras * np.array([SIGNE[c] * dehors, devant, -sous])
-        # Le coude part derrière, près du corps : c'est lui qui donne le poids du bras.
-        poses.viser(arm, c, main, (epaule + main) / 2 + [SIGNE[c] * .07, .24, .08])
+        # Le coude reste près du corps, la main rentre un peu vers le milieu devant.
+        coude = epaule + vers(haut) * os_[f"bras.{c}"].length + [SIGNE[c] * (.05 + .03 * (1 - max(0, a))), 0, 0]
+        poignet = coude + vers(haut + plie) * os_[f"avantbras.{c}"].length - [SIGNE[c] * (.035 + .07 * max(0, a)), 0, 0]
+        poses.viser(arm, c, poignet, coude)
