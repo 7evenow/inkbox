@@ -2,6 +2,7 @@
 
 Usage : python posture_ref.py ATELIER.blend SORTIE.blend
 """
+import json
 import sys
 from pathlib import Path
 
@@ -12,10 +13,40 @@ sys.path[:0] = [str(ICI)]
 import atelier  # noqa: E402
 import bpy  # noqa: E402
 import poses_cles as poses  # noqa: E402
-from mathutils import Matrix  # noqa: E402
+from mathutils import Matrix, Quaternion, Vector  # noqa: E402
 
 # nom : (x, y, ouverture) de chaque pied : son x positif est sa gauche, elle regarde vers -y.
 PIEDS = {"G": (.19, -.01, 6), "D": (-.25, -.03, -32)}
+DOIGTS = ("index", "majeur", "annulaire", "petit")
+
+
+def reperer(long_, dos):
+    """Un repère de main : le long des doigts, le dos de la main, et le troisième axe."""
+    a = Vector(long_).normalized()
+    b = Vector(dos)
+    b = (b - a * b.dot(a)).normalized()
+    return Matrix((a, b, a.cross(b))).transposed()
+
+
+def main_dessinee(arm, c, long_, dos, plis, ecarts=(0, 0, 0, 0)):
+    """La main `c` : ses doigts vont vers `long_`, son dos regarde `dos`, chaque doigt plié (0 tendu, 1 fermé) et écarté (degrés)."""
+    os = arm.data.bones
+    s = 1 if c == "G" else -1
+    repos = reperer(os[f"main.{c}"].tail_local - os[f"main.{c}"].head_local, (s, 0, .5))
+    tour = (reperer(long_, dos) @ repos.inverted()).to_quaternion()
+    bpy.data.objects[f"main.{c}"].rotation_quaternion = tour @ os[f"main.{c}"].matrix_local.to_quaternion()
+    mains = json.loads(arm["mains"])
+    for d, t, e in zip(DOIGTS, plis, ecarts):
+        for i in (1, 2, 3):
+            n = f"{d}{i}.{c}"
+            q = Quaternion(mains["plate"][n]).slerp(Quaternion(mains["poing"][n]), t)
+            if i == 1 and e:
+                axe = os[n].matrix_local.to_3x3().inverted() @ repos.col[1]
+                q = Quaternion(axe, np.radians(e * s)) @ q
+            arm.pose.bones[n].rotation_quaternion = q
+    pouce = mains["naturelle"]
+    for i in (1, 2, 3):
+        arm.pose.bones[f"pouce{i}.{c}"].rotation_quaternion = pouce[f"pouce{i}.{c}"]
 
 
 def poser(arm):
@@ -43,13 +74,15 @@ def poser(arm):
     # La main gauche sur la hanche, le coude franchement dehors.
     epaule = np.array(arm.pose.bones["bras.G"].head)
     hanche = np.array(arm.pose.bones["cuisse.G"].head)
-    poses.viser(arm, "G", hanche + [.085, -.025, .115], epaule + [.21, .07, -.09])
-    atelier.fermer(arm, "G", "naturelle")
+    poses.viser(arm, "G", hanche + [.145, -.07, .14], epaule + [.21, .07, -.09])
+    # Les doigts descendent en biais sur le devant de la taille, le pouce derrière.
+    main_dessinee(arm, "G", (-.45, -.5, -.75), (.7, -.65, .25), (.18, .28, .36, .44), (8, 0, -6, -13))
     # Le bras droit pend, un peu écarté, la main souple.
     bpy.context.view_layer.update()
     epaule = np.array(arm.pose.bones["bras.D"].head)
-    poses.viser(arm, "D", epaule + [-.1, -.035, -.445], epaule + [-.09, .045, -.22])
-    atelier.fermer(arm, "D", "naturelle")
+    poses.viser(arm, "D", epaule + [-.13, -.06, -.43], epaule + [-.1, .04, -.22])
+    # La main souple : le poignet un peu cassé, les doigts qui se déplient l'un après l'autre.
+    main_dessinee(arm, "D", (-.28, -.2, -.95), (-.55, -.83, 0), (.08, .2, .32, .42), (10, 2, -5, -12))
 
 
 def main(blend, sortie):

@@ -82,9 +82,9 @@ def poser(arm, r, k, s):
     for c in ("G", "D"):
         haut, bas_ = r["avant" if c == devant else "arriere"]
         epaule = np.array(arm.pose.bones[f"bras.{c}"].head)
-        coude = epaule + angle(haut) * os[f"bras.{c}"].length + [signe[c] * .015, 0, 0]
-        # Les bras restent dans l'axe de la course : le poing de devant rentre vers le milieu du corps, jamais vers l'extérieur.
-        dedans = .055 if c == devant else .02
+        coude = epaule + angle(haut) * os[f"bras.{c}"].length + [signe[c] * (.03 if c == devant else .055), 0, 0]
+        # Le coude un peu dehors, l'avant-bras en biais vers le milieu du corps : devant comme derrière.
+        dedans = .1 if c == devant else .06
         poignet = coude + angle(bas_) * os[f"avantbras.{c}"].length - [signe[c] * dedans, 0, 0]
         poses.viser(arm, c, poignet, coude)
         atelier.fermer(arm, c, "poing")
