@@ -18,7 +18,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Une version en cours, pas fusionnée, jouable à sa propre adresse (…/inkbox/fusion/). Construite à part, sans aucun droit
+  # de mise en ligne. Si elle ne se construit pas, le jeu part quand même.
+  version-fusion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: version/fusion
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx vite build --outDir sortie-fusion
+      - uses: actions/upload-artifact@v6
+        with:
+          name: version-fusion
+          path: sortie-fusion
+          retention-days: 1
+
   mettre-en-ligne:
+    needs: version-fusion
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -38,6 +63,11 @@ jobs:
       # La version d'essai à côté, dans dist/essai. Si elle ne se construit pas, le jeu part quand même.
       - run: sh outils/hub/essai.sh
         continue-on-error: true
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: version-fusion
+          path: dist/fusion
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
