@@ -482,14 +482,10 @@ vec2 enDisque(int i, int n) {
 }
 #ifdef JEU
 // Les lampes de la ville. Chacune suit la loi du réverbère de la page, à l'échelle de sa portée.
-uniform vec4 uLampes[LAMPES];        // où elles sont, et jusqu'où elles portent
-uniform vec3 uTeintes[LAMPES];       // leur couleur à l'écran, et leur force dedans
-uniform vec3 uVers[LAMPES];          // vers où elles éclairent
-uniform mat4 uVersLampe[LAMPES];     // de la ville à ce que voit chacune
+// (lampes)
 uniform highp sampler2DShadow uOmbres, uOmbresVives;   // ce qu'elles voient : le décor, et ceux qui bougent
 uniform highp sampler2D uDistO, uDistV;                // les mêmes distances, en mètres
 uniform int uVives[VIVES], uNombre;
-uniform float uSimples[LAMPES];        // 1 : une enseigne lointaine, aux ombres simples
 uniform highp usampler2D uCarreaux;   // pour chaque carreau de l'image, les lampes qui le touchent : un bit chacune (carreaux.frag.glsl)
 uvec2 lampesIci;                       // celles du carreau où est ce point
 void choisirLampes() { lampesIci = uNombre > 0 ? texelFetch(uCarreaux, ivec2(gl_FragCoord.xy) / CARREAU, 0).xy : uvec2(0u); }

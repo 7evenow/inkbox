@@ -36,6 +36,9 @@ const ELLE_PART: Gerbe = {
 const TRAIT: Ruban = { large: 0.09, reste: 0.62 }
 const [EN_ROUTE, A_COTE] = [3.2, 0.9]
 
+/** La ville se prépare à cette distance devant elle, dès qu'elle s'arme : là où elle va reparaître si elle charge à fond. En mètres. */
+const DEVANT = 80
+
 /** Elle s'éclipse : le temps se suspend, tout s'allume autour d'elle, puis il ne reste que des croix de lumière, et un trait qui file à travers la ville. */
 export class Disparition {
   private readonly traits: readonly { cote: number; trait: Trainee }[]
@@ -49,7 +52,7 @@ export class Disparition {
   private readonly avant = new THREE.Vector3()
 
   constructor(
-    loge: Loge,
+    private readonly loge: Loge,
     corps: Perso,
     private readonly gerbes: Gerbes,
     private readonly paumes: Paumes,
@@ -65,8 +68,10 @@ export class Disparition {
   avancer(vue: VueDuDeuxieme, dt: number): void {
     const { eclipse } = vue
     ICI.set(vue.x, vue.y + 0.85, vue.z)
-    if (eclipse?.phase === 'arme') this.sAllumer(vue, eclipse.place, eclipse.charge, dt)
-    else this.arcs = this.avantUneCroix = this.avantUnEclat = 0
+    if (eclipse?.phase === 'arme') {
+      this.sAllumer(vue, eclipse.place, eclipse.charge, dt)
+      this.loge.preparer(vue.x + Math.sin(vue.cap) * DEVANT, vue.z + Math.cos(vue.cap) * DEVANT)
+    } else this.arcs = this.avantUneCroix = this.avantUnEclat = 0
     const file = eclipse?.phase === 'file'
     if (file) this.semer()
     this.avant.copy(ICI)

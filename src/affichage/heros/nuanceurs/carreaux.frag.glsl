@@ -4,7 +4,7 @@
 layout(location = 0) out highp uvec2 sortie;
 uniform highp sampler2D uProf;
 uniform mat4 uInvVP;
-uniform vec4 uLampes[LAMPES];
+// (lampes)
 uniform int uProches[LAMPES], uNombre;
 uniform float uFlaque;
 

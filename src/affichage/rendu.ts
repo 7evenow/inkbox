@@ -154,7 +154,7 @@ export class Rendu {
   /** Une place dans l'image, pour quelqu'un ou pour ses effets. */
   ouvrir(): Loge {
     const { scene: image, sceneEncre: encre, scenePerso: ombre, lumiere, decor, eclats, persos, reflechis } = this
-    return new Loge({ image, encre, ombre, lumiere, decor, noir: this.noir, effets: this.effets, eclats, persos, reflechis, rendre: (materiau) => this.rendre(materiau) })
+    return new Loge({ image, encre, ombre, lumiere, decor, noir: this.noir, effets: this.effets, eclats, persos, reflechis, preparer: (x, z) => this.morceaux.preparer(x, z), rendre: (materiau) => this.rendre(materiau) })
   }
 
   /**

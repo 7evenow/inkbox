@@ -47,6 +47,8 @@ export interface Plateau {
   readonly persos: Set<Perso>
   /** Leurs corps, que le sol mouillé reflète. */
   readonly reflechis: Set<Reflechi>
+  /** Quelqu'un va partir d'un coup vers là : la ville s'y prépare. */
+  readonly preparer: (x: number, z: number) => void
   /** Rend un matériau qui ne sert plus. */
   readonly rendre: (materiau: THREE.Material) => void
 }
@@ -89,6 +91,11 @@ export class Loge {
   /** Un de ses effets éclaire ce qui l'entoure, le temps de cette image : à redemander à la suivante. */
   luire(eclat: Eclat): void {
     this.plateau.eclats.allumer(eclat)
+  }
+
+  /** Il va filer d'un coup jusque-là, plus vite que la ville ne se construit : elle s'y prépare. */
+  preparer(x: number, z: number): void {
+    this.plateau.preparer(x, z)
   }
 
   /** Un gros pouvoir plonge la ville dans la pénombre, de 0 à 1, le temps de cette image. */

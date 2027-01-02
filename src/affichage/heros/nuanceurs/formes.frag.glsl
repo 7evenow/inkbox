@@ -21,8 +21,7 @@ uniform mat4 uVersDecor, uVersMoyen, uVersLoin, uVersPersos, uVersOmbreP;
 uniform vec2 uMesDecor, uMesMoyen, uMesLoin, uMesPersos;
 
 #ifdef LAMPES
-uniform vec4 uLampes[LAMPES];
-uniform vec3 uTeintes[LAMPES], uVers[LAMPES];
+// (lampes)
 uniform int uNombre;
 uniform highp usampler2D uCarreaux;   // les lampes qui touchent chaque carreau de l'image, un bit chacune
 #endif

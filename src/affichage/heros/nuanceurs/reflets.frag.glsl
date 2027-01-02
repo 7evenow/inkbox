@@ -7,8 +7,7 @@
 
 uniform sampler2D uImage;     // l'image du look
 uniform float uPluie;
-uniform vec4 uLampes[LAMPES];
-uniform vec3 uTeintes[LAMPES], uVers[LAMPES];
+// (lampes)
 uniform sampler2D uMiroir, uMiroirProf;   // les persos vus à l'envers, retournés de gauche à droite
 uniform vec3 uPieds[PIEDS];               // là où se tiennent ceux qui s'y voient
 uniform int uNbPieds;

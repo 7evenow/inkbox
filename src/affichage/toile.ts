@@ -212,6 +212,7 @@ export class Toile {
     const m = this.bassin.matrixWorld
     for (let k = 0; k < this.nombre; k++) ici.fromArray(this.attache, k * 3).applyMatrix4(m).toArray(this.x, k * 3)
     this.v.fill(0)
+    this.allure.fill(0)
     this.avant.set(this.x)
     this.relever(this.s1, this.n1)
     this.s0.set(this.s1)
@@ -220,6 +221,25 @@ export class Toile {
     for (let k = 0; k < this.nombre; k++) this.pres[k] = this.chercher(k)
   }
   private readonly cousus = new Float64Array(600)
+  /** À quelle vitesse sa couture avançait, à la dernière image. */
+  private readonly allure = [0, 0, 0]
+
+  /** Il vient d'être emporté d'un coup, de `chemin` : sa toile part avec lui, telle qu'elle est, et ne sent rien du voyage. */
+  voyager(chemin: THREE.Matrix4): void {
+    const e = chemin.elements, { x, avant, cousus, s1, n1, v, allure, nombre } = this
+    const porter = (t: Float64Array, fin: number, place: 0 | 1): void => {
+      for (let p = 0; p < fin; p += 3) {
+        const [a, b, c] = [t[p]!, t[p + 1]!, t[p + 2]!]
+        for (let q = 0; q < 3; q++) t[p + q] = e[q]! * a + e[q + 4]! * b + e[q + 8]! * c + e[q + 12]! * place
+      }
+    }
+    for (const places of [x, avant, cousus]) porter(places, nombre * 3, 1)
+    porter(s1, s1.length, 1)
+    porter(n1, n1.length, 0)
+    // Il ne lui reste que son balancement : son élan d'avant le départ la jetterait en avant.
+    for (let k = 0; k < nombre * 3; k++) v[k] = v[k]! - allure[k % 3]!
+    porter(v, nombre * 3, 0)
+  }
 
   private chercher(k: number): number {
     const { x, s0 } = this, m = s0.length / 3
@@ -242,6 +262,7 @@ export class Toile {
     const pas = Math.max(1, Math.ceil(dt * CADENCE - 0.01)), h = dt / pas, m = this.bassin.matrixWorld
     ici.fromArray(this.attache).applyMatrix4(m)
     const allure = [(ici.x - cousus[0]!) / dt, (ici.y - cousus[1]!) / dt, (ici.z - cousus[2]!) / dt] as const      // à quelle vitesse sa couture avance
+    for (let q = 0; q < 3; q++) this.allure[q] = allure[q]!
     const { x: hx, y: hy, z: hz } = ici.copy(this.monte).transformDirection(m)
     const battement = RAIDE * (SOUPLE / RAIDE) ** souplesse, mou = 1 / (battement * h) ** 2, biais = 1 / (110 * h) ** 2
     const ecart = ECART * this.pixel, profond = PROFOND * this.pixel, maille = 24 * this.pixel

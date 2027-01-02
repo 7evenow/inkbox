@@ -8,12 +8,18 @@ import { estUnNeon } from './palette'
 export const COTE = 64
 /** Un morceau montre tous ses détails à cette distance, et les perd un peu plus loin : aller et venir sur la limite ne refait rien. */
 const [DETAIL, OUBLI] = [150, 175]
-/** Plus près que ça, il n'attend pas : ni trou ni silhouette sous ses yeux, même quand il réapparaît ailleurs. */
-const TOUT_DE_SUITE = 110
+/** Plus près que ça, un morceau presse. */
+const PRESSANT = 110
+/** D'une image à la suivante, il n'a pas pu faire tant de chemin : il réapparaît ailleurs. Là, rien n'attend, ni trou ni silhouette sous ses yeux. En mètres. */
+const AILLEURS = 40
 /** Les distances ne sont revues que s'il a bougé de tant. */
 const REVOIR = 4
 /** Éléments dessinés à chaque image, pendant qu'un morceau se prépare : assez peu pour ne jamais faire d'à-coup. */
 const PAR_IMAGE = 140
+/** Et quand un morceau presse. */
+const PAR_IMAGE_PRESSEE = 420
+/** Pendant tant d'images, un endroit où il va bientôt se prépare comme s'il y était. */
+const BIENTOT = 300
 /** De loin, on ne garde que ce qui est au moins aussi large et aussi haut que ça. En mètres. */
 const MASSE = 1.2
 /** Plus loin encore, il ne reste que les immeubles : d'ici, le reste est plus petit qu'un trait. Même marge pour aller et venir. */
@@ -82,8 +88,12 @@ export class Morceaux {
   private readonly morceaux = new Map<string, Morceau>()
   private readonly attente: Morceau[] = []
   private enCours: { morceau: Morceau; decor: Ebauche; grillage: Ebauche; suivante: number } | null = null
+  /** Où il était quand les distances ont été revues, et à la dernière image. */
   private x = Infinity
   private z = Infinity
+  private avant = { x: Infinity, z: Infinity }
+  /** Où il va, et pendant combien d'images encore ça compte. */
+  private bientot = { x: 0, z: 0, reste: 0 }
 
   constructor(
     private readonly chantier: Chantier,
@@ -107,8 +117,29 @@ export class Morceaux {
 
   /** À appeler avant chaque image, avec la place de l'œil. */
   suivre(x: number, z: number): void {
-    if (Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) >= REVOIR) this.revoir(x, z)
-    this.avancer(PAR_IMAGE)
+    const ailleurs = Math.hypot(x - this.avant.x, z - this.avant.z) > AILLEURS
+    this.avant = { x, z }
+    if (this.bientot.reste > 0) this.bientot.reste--
+    if (ailleurs || Math.max(Math.abs(x - this.x), Math.abs(z - this.z)) >= REVOIR) this.revoir(x, z, ailleurs)
+    const suivant = this.enCours?.morceau ?? this.attente.at(-1)
+    this.avancer(suivant && distance(suivant, x, z) < PRESSANT ? PAR_IMAGE_PRESSEE : PAR_IMAGE)
+  }
+
+  /** Il va partir d'un coup vers là : ce qui l'y attend se prépare déjà. */
+  preparer(x: number, z: number): void {
+    const { bientot } = this
+    const change = bientot.reste === 0 || Math.hypot(x - bientot.x, z - bientot.z) >= REVOIR
+    bientot.reste = BIENTOT
+    if (!change) return
+    Object.assign(bientot, { x, z })
+    if (this.x !== Infinity) this.revoir(this.x, this.z, false)
+  }
+
+  /** La distance qui compte pour ses détails : d'ici, ou de là où il va. */
+  private utile(morceau: Morceau, x: number, z: number): number {
+    const { bientot } = this
+    const loin = distance(morceau, x, z)
+    return bientot.reste > 0 ? Math.min(loin, distance(morceau, bientot.x, bientot.z)) : loin
   }
 
   /** Vrai si tout ce qui est à cette distance d'un point a ses détails. */
@@ -132,25 +163,26 @@ export class Morceaux {
     this.morceaux.set(cle, morceau)
   }
 
-  private revoir(x: number, z: number): void {
-    // La toute première fois, le jeu se prépare encore : tout se charge.
-    const pressant = this.x === Infinity ? DETAIL : TOUT_DE_SUITE
+  private revoir(x: number, z: number, ailleurs: boolean): void {
+    // La toute première fois, le jeu se prépare encore : tout se charge. Ensuite, en chemin, la ville se construit petit à petit.
+    const pressant = this.x === Infinity ? DETAIL : ailleurs ? PRESSANT : 0
     this.x = x
     this.z = z
     this.attente.length = 0
     for (const morceau of this.morceaux.values()) {
       const loin = distance(morceau, x, z)
+      const utile = this.utile(morceau, x, z)
       morceau.ordre = loin - PLUS_LOIN
       if (morceau.detail) {
-        if (loin > OUBLI) this.oublier(morceau)
+        if (utile > OUBLI) this.oublier(morceau)
       } else if (loin < pressant) {
         this.charger(morceau, this.batir(morceau.pieces))
-      } else if (loin < DETAIL) this.attente.push(morceau)
+      } else if (utile < DETAIL) this.attente.push(morceau)
       if (!morceau.detail && (morceau.auLoin ? loin < PROCHE : loin > HORIZON)) this.eloigner(morceau, !morceau.auLoin)
     }
     for (const morceau of this.morceaux.values()) this.ordonner(morceau)
-    this.attente.sort((a, b) => distance(b, x, z) - distance(a, x, z))
-    if (this.enCours && (this.enCours.morceau.detail || distance(this.enCours.morceau, x, z) > OUBLI)) this.enCours = null
+    this.attente.sort((a, b) => this.utile(b, x, z) - this.utile(a, x, z))
+    if (this.enCours && (this.enCours.morceau.detail || this.utile(this.enCours.morceau, x, z) > OUBLI)) this.enCours = null
   }
 
   /** Avance la préparation du morceau le plus proche. */
@@ -167,7 +199,8 @@ export class Morceaux {
       dessinerGrillage(grillage, morceau.pieces[i]!)
     }
     this.enCours.suivante = fin
-    if (fin < morceau.pieces.length) return
+    // Une fois tout dessiné, l'assembler se fait à l'image d'après : les deux ensemble se sentiraient.
+    if (suivante < morceau.pieces.length) return
     this.enCours = null
     this.charger(morceau, this.assembler(decor, grillage))
   }

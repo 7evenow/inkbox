@@ -5,6 +5,7 @@ import { pleinEcran, type Uniformes } from '../materiau'
 import type { Nuit } from '../nuit'
 import { CarteOmbre } from '../ombres'
 import { type Air, EFFETS } from './effets'
+import { LampesPartagees } from './lampes'
 import { Miroir, PIEDS, type Reflechi, type SolSous } from './miroir'
 import CARREAUX from './nuanceurs/carreaux.frag.glsl?raw'
 import ETIRER from './nuanceurs/etirer.frag.glsl?raw'
@@ -150,7 +151,8 @@ export class Heros {
   constructor(images: Images, private readonly soleil: THREE.Vector3, { decor, moyen, loin, persos }: VuesDuSoleil, private readonly nuit: Nuit | null, private readonly eclats: Eclats) {
     this.feuille.frustumCulled = false
     this.scene.add(this.feuille)
-    const lampes = nuit?.partages ?? lampesEteintes()
+    const lampes = new LampesPartagees(nuit?.partages ?? lampesEteintes())
+    const avecLampes = (fragment: string, uniformes: Uniformes, defines?: Defines) => lampes.brancher(passe(fragment, uniformes, defines))
     const [clair, ombre, lueur, nature] = images.brut.map((image) => v(image)) as [THREE.IUniform, THREE.IUniform, THREE.IUniform, THREE.IUniform]
     const [t0, t1, t2, t3] = this.rangees.textures
     const forme = v(images.encre[1])
@@ -163,22 +165,22 @@ export class Heros {
       uTemps: v(), uTrait: v(1), uEch: v(1), uMaille: v(0.001), uNuit: v(), uPenombre: v(), uSol: v(),
       uAO: v(), uAOForce: v(), uAOLarge: v(), uPBR: v(), uPBRForce: v(), uBruit: v(), uBruitForce: v(), uBruitTaille: v(1), uGI: v(), uGIForce: v(), uHabits: v(1),
       uOmbresLampe: v(), uFlaque: v(1), uDouces: v(), uDouceur: v(), uLeger: v(), uFenetres: v(),
-      ...lampes, uCarreaux: v(this.carreaux.texture),
+      ...lampes.reste, uCarreaux: v(this.carreaux.texture),
     }
     const { U } = this
     const communs: Defines = { JEU: '', CARREAU, OMBRES_PAGE: '', TETES, ...(nuit?.defines ?? SANS_LAMPE) }
     const vues = { uVersDecor: v(decor.versCarte), uVersMoyen: v(moyen.versCarte), uVersLoin: v(loin.versCarte), uVersPersos: v(persos.versCarte), uOmbreDecor: v(decor.texture), uOmbreMoyen: v(moyen.texture), uOmbreLoin: v(loin.texture), uOmbrePersos: v(persos.texture), uDistDecor: v(decor.distances), uDistMoyen: v(moyen.distances), uDistPersos: v(persos.distances), uMesDecor: mesures(decor), uMesMoyen: mesures(moyen), uMesLoin: mesures(loin), uMesPersos: v(new THREE.Vector2()) }
-    this.formes = passe(FORMES, { ...U, ...vues, uClairs: clair, uOmbres_: ombre, uEncre: v(images.encre[0]) }, { CARREAU, ...nuit?.defines })
-    this.partage = passe(CARREAUX, U, communs)
-    const look = (defines: Defines) => passe(`${COMMUN}${HEROS}\nvoid main() { sortie = look(vUv); }`, { ...U, uDoux: v(this.douce.textures[0]), uDoux2: v(this.douce.textures[1]) }, { ...communs, ...defines })
+    this.formes = avecLampes(FORMES, { ...U, ...vues, uClairs: clair, uOmbres_: ombre, uEncre: v(images.encre[0]) }, { CARREAU, ...nuit?.defines })
+    this.partage = avecLampes(CARREAUX, U, communs)
+    const look = (defines: Defines) => avecLampes(`${COMMUN}${HEROS}\nvoid main() { sortie = look(vUv); }`, { ...U, uDoux: v(this.douce.textures[0]), uDoux2: v(this.douce.textures[1]) }, { ...communs, ...defines })
     this.decors = [look({ PARTIE: 0, DOUX: '' }), look({ PARTIE: 0 })]
     this.looks = [this.decors[0], look({ PARTIE: 1 }), look({ PARTIE: 2 })]
-    this.douceur = passe(`${COMMUN}${HEROS}${DOUCEUR}`.replace('out vec4 sortie;', 'layout(location = 0) out highp vec4 sortie;'), U, communs)
+    this.douceur = avecLampes(`${COMMUN}${HEROS}${DOUCEUR}`.replace('out vec4 sortie;', 'layout(location = 0) out highp vec4 sortie;'), U, communs)
     this.S = { ...U, uImage: v(this.peinte.texture), uBrume: v(new THREE.Vector2(-1e4, -1e5)), uOrage: v(new THREE.Vector3()), uEclair: v(new THREE.Vector4()), uTeinteEclair: v(new THREE.Vector3()), uPluie: v(), uReflets: v(), uRefletsDuSol: v(this.etiree.texture), ...eclats.uniformes }
-    this.situation = passe(`${COMMUN}${FLAQUES}${SITUATION}`, this.S, { ...communs, ...DEFINES_DES_ECLATS })
+    this.situation = avecLampes(`${COMMUN}${FLAQUES}${SITUATION}`, this.S, { ...communs, ...DEFINES_DES_ECLATS })
     const { cible: miroir, pieds } = this.miroir
     Object.assign(this.S, { uMiroir: v(miroir.texture), uMiroirProf: v(miroir.depthTexture), uPieds: v(pieds), uNbPieds: v() })
-    this.reflet = passe(`${COMMUN}${FLAQUES}${REFLETS}`, this.S, { ...communs, PIEDS })
+    this.reflet = avecLampes(`${COMMUN}${FLAQUES}${REFLETS}`, this.S, { ...communs, PIEDS })
     this.etirer = passe(ETIRER, { uImage: v(this.petite.texture), uPas: v() })
 
     this.A = {
@@ -191,11 +193,11 @@ export class Heros {
       uBrume: v(), uBrumeDens: v(), uBrumeBas: v(), uBrumeSommet: v(), uBrumePlafond: v(), uBrumeDe: v(), uBrumeLampe: v(), uNet: v(), uNetZone: v(), uNetDe: v(),
     }
     Object.assign(this.A, { uVoile: v(this.voilee.texture) })
-    this.fins = [passe(APRES, this.A, { ...communs, DOUX: '' }), passe(APRES, this.A, communs)]
+    this.fins = [avecLampes(APRES, this.A, { ...communs, DOUX: '' }), avecLampes(APRES, this.A, communs)]
     this.apres = this.fins[0]
-    this.voile = passe(APRES, this.A, { ...communs, VOILE: '' })
+    this.voile = avecLampes(APRES, this.A, { ...communs, VOILE: '' })
     this.flou = passe(FLOU, { uImage: v(null), uPas: v(new THREE.Vector2()), uTri: v() })
-    this.netPre = passe(NET_PRE, { uImage: this.A.uImage!, uT0: U.uT0!, uProf: U.uProf!, uPlans: U.uPlans!, uPas: v(new THREE.Vector2()), uFoyer: this.A.uFoyer!, uNetZone: this.A.uNetZone!, uNetDe: this.A.uNetDe! }, communs)
+    this.netPre = avecLampes(NET_PRE, { uImage: this.A.uImage!, uT0: U.uT0!, uProf: U.uProf!, uPlans: U.uPlans!, uPas: v(new THREE.Vector2()), uFoyer: this.A.uFoyer!, uNetZone: this.A.uNetZone!, uNetDe: this.A.uNetDe! }, communs)
     this.netFlou = passe(NET_FLOU, { uImage: v(null), uPas: v(new THREE.Vector2()) })
     this.onde = passe(ONDES, { uImage: v(this.finie.texture), uRes: U.uRes!, uOndes: v([new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]), uNbOndes: v() })
 

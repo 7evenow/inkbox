@@ -119,7 +119,8 @@ export class Pans {
   private readonly bassin: THREE.Object3D
   /** Du bassin au repos à ses sommets, tels qu'ils sont rangés. */
   private readonly range: THREE.Matrix4
-  private readonly ou = new THREE.Vector3()
+  /** Où était son bassin, à la dernière image. */
+  private readonly avant = new THREE.Matrix4()
   private poses = false
   private readonly air: THREE.Vector3
 
@@ -166,15 +167,18 @@ export class Pans {
   /** À appeler une fois sa pose finie. */
   avancer(dt: number): void {
     const { deux, bassin, lien, retour, debut, positions, normales } = this
-    const la = ICI.setFromMatrixPosition(bassin.matrixWorld)
-    if (!this.poses || la.distanceTo(this.ou) > AILLEURS) {
+    if (!this.poses) {
       for (const toile of deux) {
         toile.poser()
         for (let i = 0; i < 40; i++) toile.avancer(1 / 60, this.souplesse, CALME)
       }
       this.poses = true
+    } else if (ICI.setFromMatrixPosition(bassin.matrixWorld).distanceTo(SUR_LA_TOILE.setFromMatrixPosition(this.avant)) > AILLEURS) {
+      // Le remettre en place demande quarante pas de calcul : quand il file, ce serait à chaque image.
+      CHEMIN.copy(this.avant).invert().premultiply(bassin.matrixWorld)
+      for (const toile of deux) toile.voyager(CHEMIN)
     }
-    this.ou.setFromMatrixPosition(bassin.matrixWorld)
+    this.avant.copy(bassin.matrixWorld)
     for (const toile of deux) {
       if (dt > 0) toile.avancer(Math.min(dt, 0.05), this.souplesse, SUR_LA_TOILE.copy(this.air).multiplyScalar(PRISE))
       toile.tisser()
@@ -194,7 +198,7 @@ export class Pans {
   }
 }
 
-/** Il a sauté d'un endroit à un autre : sa toile repart de sa place. En mètres. */
+/** Il a sauté d'un endroit à un autre, ou il file trop vite pour elle : sa toile voyage avec lui. En mètres, d'une image à la suivante. */
 const AILLEURS = 2
 /** Ce que ses toiles prennent du vent : dans le jeu, il ne les attaque pas toujours de côté comme sur la page des looks, il faut le forcer pour qu'elles bougent autant. */
 const PRISE = 1.6
@@ -203,3 +207,4 @@ const SUR_LA_TOILE = new THREE.Vector3()
 const CALME = new THREE.Vector3()
 const ICI = new THREE.Vector3()
 const VERS_LUI = new THREE.Matrix4()
+const CHEMIN = new THREE.Matrix4()
