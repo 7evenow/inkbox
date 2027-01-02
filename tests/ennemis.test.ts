@@ -25,7 +25,7 @@ const TOUS = NOMS.flatMap((nom) => ARMES.flatMap((arme) => Array.from({ length: 
 describe('les ennemis', () => {
   let moule: Moule
   beforeAll(async () => {
-    moule = await Moule.lire(ENNEMI, await Moule.lire(MANNEQUIN, await mouvementsDeBase()))
+    moule = await Moule.entier(ENNEMI, await Moule.entier(MANNEQUIN, await mouvementsDeBase()))
   })
 
   it('ne portent que des pièces qui existent, et toutes servent à quelqu’un', () => {

@@ -22,6 +22,8 @@ function entourer(mannequins: Ville['mannequins'], elements: readonly Element[])
   robot.corps.placer(0, 0, 0, 0)
   robot.jeu.regarder(0, 0)
   Object.assign(robot.reglages.adversaires, { attaque: 0, parade: 0 })
+  // Les anciens enchaînements : le nouveau combo a ses propres essais (`boxe.test.ts`).
+  robot.jeu.pouvoirs.reglages.combat.boxe = 0
   return robot
 }
 

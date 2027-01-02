@@ -9,6 +9,7 @@ import { Rendu, sansEclair, type Sujet } from './affichage/rendu'
 import { ObjetsLibres } from './affichage/objets-libres'
 import { Rames } from './affichage/rames'
 import { RueAnimee } from './affichage/rue/rue'
+import type { Temoin } from './affichage/temoins'
 import type { Vue } from './affichage/vue'
 import { Cinematique, type Distribution } from './cinematique/cinematique'
 import { Arrivee, defier } from './cinematique/duel/defi'
@@ -29,12 +30,13 @@ import { Annonce } from './interface/annonce'
 import { BarreDeBoss } from './interface/barre-de-boss'
 import { Carte } from './interface/carte'
 import { Repere } from './interface/repere'
+import { MarqueDeCible } from './interface/marque-de-cible'
 import { ToucheAFaire } from './interface/touche'
 import { BarreDeVie } from './interface/barre-de-vie'
 import { RENDEZ_VOUS } from './persos/tous'
 import type { FicheDePerso } from './persos/contrat'
 import type { Pret } from './persos/troupe'
-import type { Reglages } from './reglages'
+import { averse, type Reglages } from './reglages'
 import { deLaBase, type Evenement } from './simulation/evenements'
 import { Horloge, PAS } from './simulation/horloge'
 import { Jeu } from './simulation/jeu'
@@ -60,6 +62,8 @@ const TOIT = 7
 /** Hors d'un combat, toutes les voitures du toit sont à leur place. */
 const AUCUNE: ReadonlySet<number> = new Set()
 const OS = new THREE.Vector3()
+/** Ce avec quoi un perso frappe : là où ça touche, le corps de l'autre part. */
+const FRAPPENT = ['mainG', 'mainD', 'piedG', 'piedD'] as const
 
 export class Partie {
   readonly jeu: Jeu
@@ -84,6 +88,7 @@ export class Partie {
   private images: ImagesDeBoss | null = null
   private readonly repere: Repere
   private readonly aPresser: ToucheAFaire
+  private readonly marque: MarqueDeCible
   /** Le plan du quartier, à ouvrir. Null dans une ville qui n'a pas de rues. */
   readonly carte: Carte | null
   private enJeu: Incarnation
@@ -126,7 +131,7 @@ export class Partie {
     this.jeu = new Jeu(ville, reglages, new Pouvoirs())
     this.camera = new Camera(this.jeu.terrain)
     this.rendu = new Rendu(toile, ville, options.legere ? 'legere' : 'haute')
-    this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart))
+    this.mannequins = new Mannequins(this.rendu.ouvrir(), { encre: mannequin, ennemi }, this.jeu.adversaires.mannequins.map(({ depart }) => depart), this.jeu.terrain)
     this.rue = this.jeu.rue && new RueAnimee(this.rendu.ouvrir(), { pnj, chat }, this.jeu.rue)
     this.rames = this.jeu.metro && new Rames(this.rendu.ouvrir(), this.jeu.metro)
     this.objets = this.jeu.physique && new ObjetsLibres(this.rendu.ouvrir(), this.jeu.physique)
@@ -137,6 +142,7 @@ export class Partie {
     this.sonAlerte = new Alertes(this.rendu.ouvrir())
     this.repere = new Repere(page)
     this.aPresser = new ToucheAFaire(page)
+    this.marque = new MarqueDeCible(page)
     this.carte = this.jeu.rue && new Carte(page, this.jeu.rue)
     this.enJeu = new Incarnation(perso, this)
   }
@@ -148,6 +154,16 @@ export class Partie {
 
   get vue(): Vue {
     return this.enJeu.presence.parties.vue
+  }
+
+  /** Ce que ses effets calculés font, pour l'aide à l'écran. Null : elle est éteinte. */
+  temoins(): Map<string, Temoin> | null {
+    const { temoins } = this.enJeu.presence.parties.gestes
+    temoins.actif = this.reglages.perso.aide === 1
+    if (!temoins.actif) return null
+    const { tombent } = this.mannequins
+    temoins.dire('Ragdoll', tombent, `${tombent}`)
+    return temoins.tous
   }
 
   /** Un autre perso prend sa place, là où il est. Tout ce qu'avait le précédent disparaît avec lui. */
@@ -332,6 +348,7 @@ export class Partie {
     this.enCours = this.prochain.scene
     this.prochain = null
     this.aPresser.montrer(null, this.camera.oeil, 'clavier')
+    this.marque.montrer(null, this.camera.oeil)
   }
 
   /** Il est devant celui qui l'attend et lui parle, ou sur le toit du parking : la scène commence. Faux s'il n'y a rien à lancer. */
@@ -342,6 +359,7 @@ export class Partie {
     else if (prochain && defi) this.lancerLeDuel()
     else return false
     this.aPresser.montrer(null, this.camera.oeil, 'clavier')
+    this.marque.montrer(null, this.camera.oeil)
     return true
   }
 
@@ -398,6 +416,8 @@ export class Partie {
 
     this.rendu.eclats.eteindre()
     presence.bouger(dtJeu)
+    mannequins.ragdolls = reglages.adversaires.chute === 0
+    mannequins.frappeurs = FRAPPENT.map((nom) => presence.parties.corps.os(nom))
     mannequins.avancer(vue, (n) => presence.cache(n), dtJeu)
     this.montrerLeBoss(dt, dtJeu)
     this.sonAlerte.avancer([vue.alerte], () => presence.parties.corps.os('tete'), dtJeu)
@@ -405,10 +425,11 @@ export class Partie {
     this.rames?.placer(camera.oeil.position, part)
     this.objets?.placer(camera.oeil.position, part)
     const { poussiere, bruits } = presence.parties
-    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && reglages.ambiance.pluie > 0 && vue.y > SOUS_TERRE
+    poussiere.mouille = bruits.mouille = this.rendu.nuitTombee > 0.5 && averse(reglages.ambiance) > 0 && vue.y > SOUS_TERRE
     presence.suivre(dtJeu, dt)
     camera.cadrer(dt)
     camera.auLarge = jeu.boss !== null
+    camera.enVue = jeu.pouvoirs.garderEnVue(jeu)
     camera.avancer(vue, reglages, presence.parties.consignes, dtJeu)
     this.couvrirLeCiel(dt)
     presence.filmer(jeu.ordres.force > 0 || demande.lacet !== 0 || demande.tangage !== 0, dt)
@@ -420,6 +441,7 @@ export class Partie {
       rendezVous.present = this.enJeu.pret.qui === RENDEZ_VOUS.rejoint
       rendezVous.avancer(vue, camera.oeil.position, dtJeu)
     }
+    this.marque.montrer(jeu.pouvoirs.vise(jeu), camera.oeil)
     this.monterLeDuel()
     this.defi = jeu.boss ? null : this.prochain && defier(vue)
     this.aPresser.montrer(jeu.pouvoirs.aPresser(jeu) ?? rendezVous?.aPresser ?? this.defi, camera.oeil, demande.enMain ?? 'clavier')
@@ -427,7 +449,7 @@ export class Partie {
     const arene = this.adversaire?.boss.combat.arene
     if (jeu.boss && jeu.boss.depuisLaFin !== null) this.arrivee.vaincu()
     if (this.prochain && arene && this.arrivee.franchie(jeu.corps, arene) && !jeu.boss) this.lancerLeDuel()
-    if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+    if (this.rue) this.bruitsDeRue.suivre(this.jeu.rue!, camera.oeil, this.rendu.nuitTombee, averse(reglages.ambiance))
     if (this.jeu.metro) this.bruitsDeRue.gronder(this.jeu.metro, camera.oeil)
     const { x, y, z } = camera.oeil.position
     this.rendu.abri = lisser(this.rendu.abri, this.jeu.terrain.plafond(x, z, 0, y) < y + TOIT ? 1 : 0, 6, dt)
@@ -499,7 +521,7 @@ export class Partie {
       const part = this.horloge.avancer(dt, () => jeu.rue?.animer(jeu, PAS))
       this.rue?.avancer(vue, presence.parties.corps, mannequins, camera.oeil.position, part, dt)
       this.rames?.placer(camera.oeil.position, 1)
-      if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, reglages.ambiance.pluie)
+      if (this.rue) this.bruitsDeRue.suivre(jeu.rue!, camera.oeil, this.rendu.nuitTombee, averse(reglages.ambiance))
       this.rendu.abri = lisser(this.rendu.abri, 0, 6, dt)
       this.temps += dt
       if (scene === this.mue?.scene) this.remplirSaBarre(this.mue.scene.instant)
@@ -556,9 +578,12 @@ export class Partie {
 
   private get sujet(): Sujet {
     const { presence } = this.enJeu
-    if (this.enCours?.tourne) return { place: this.enCours.milieu, entoure: true, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
-    return { place: presence.parties.corps.place.position, entoure: this.mannequins.entoure, eclair: this.calme ? JAMAIS : presence.eclair }
+    if (this.enCours?.tourne) return { place: this.enCours.milieu, scene: true, sol: this.solSous, eclair: this.calme ? JAMAIS : (this.enCours.eclair ?? JAMAIS) }
+    return { place: presence.parties.corps.place.position, sol: this.solSous, eclair: this.calme ? JAMAIS : presence.eclair }
   }
+
+  /** Le sol sous les pieds, pour ceux que la pluie fait se refléter. */
+  private readonly solSous = (x: number, z: number, sous: number) => this.jeu.terrain.sol(x, z, 0, sous)
 
   dessiner(): void {
     // Ici, pour que l'image d'après efface aussitôt celle qui montre tout.

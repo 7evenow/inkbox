@@ -281,6 +281,19 @@ export class Voitures {
     return libres[Math.floor(this.tirage() * libres.length)] ?? this.choisir(trajet)
   }
 
+  /** Une explosion éclate là : celles qui sont à moins de `rayon` mètres se cabrent et retombent. */
+  secouer({ x, z }: { x: number; z: number }, rayon: number, force: number): void {
+    for (const voiture of this.toutes) {
+      if (voiture.attente > 0) continue
+      const [ex, ez] = [voiture.x - x, voiture.z - z]
+      const part = force * (1 - Math.hypot(ex, ez) / rayon)
+      if (part <= 0) continue
+      voiture.rebond += 1.6 * part
+      // Soufflée de face, elle se cabre ; de derrière, son nez plonge.
+      voiture.bascule += (Math.sin(voiture.cap) * ex + Math.cos(voiture.cap) * ez < 0 ? -1.1 : 1.1) * part
+    }
+  }
+
   /** Il vient de tomber dessus, à cette vitesse. */
   enfoncer(corps: Corps, choc: number): Voiture | null {
     const voiture = this.toutes.find((une) => une.attente <= 0 && this.porte(une, corps))

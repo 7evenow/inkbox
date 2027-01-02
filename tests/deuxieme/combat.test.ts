@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest'
 import { hasard } from '../../src/commun/maths'
 import { COUPS_ENCHAINES, LONGUEUR, LOURDS } from '../../src/persos/deuxieme/simulation/combat/coups'
+import { ECRASENT, EN_VOL } from '../../src/persos/deuxieme/simulation/combat/coups-en-vol'
 import { TOUS_LES_ELANCES } from '../../src/persos/deuxieme/simulation/combat/coups-elances'
 import { TOUS_LES_CONTRES } from '../../src/persos/deuxieme/simulation/combat/coups-de-contre'
 import { TOUS_EN_L_AIR } from '../../src/persos/deuxieme/simulation/combat/coups-en-l-air'
 import { TOUTES_LES_ESQUIVES } from '../../src/persos/deuxieme/simulation/combat/esquive'
+import { DESSINEES } from '../../src/persos/deuxieme/simulation/combat/gestes-d-esquive'
 import { CIBLE } from '../../src/ville/objets-libres'
 import { salleEssai } from '../../src/ville/salle-essai'
 import { appuyer, face, faceALaBande, lui, marteler, type Touche } from './face-a-face'
@@ -156,7 +158,7 @@ it('dès que son coup a porté, repart d’un saut ou d’un bond, et esquive m�
   autre.jeu.diriger(1, 0)
   autre.jeu.presser('glisse')
   autre.jouer(0.05)
-  expect(autre.jeu.mouvement).toBe('glissade')
+  expect(autre.jeu.mouvement).toBe('esquive')
 })
 
 it('prend les coups : elle recule d’un pas, perd son enchaînement, et repart vite', () => {
@@ -174,9 +176,11 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
   const entiere = salleEssai()
   const ville = { ...entiere, mannequins: entiere.mannequins!.filter(({ x, z }) => x !== CIBLE.x || z !== CIBLE.z) }
   const vus = new Set<string>()
-  for (let numero = 1; numero <= 30; numero++) {
+  for (let numero = 1; numero <= 112; numero++) {
     const robot = new Robot(ville)
     const { jeu, corps } = robot
+    // Certains se battent avec le nouveau Carré et les tirs, les autres avec les anciens coups, qu'un réglage redonne.
+    jeu.pouvoirs.reglages.combat.boxe = numero % 3 === 0 ? 1 : 0
     const [tirage, reflexe] = [hasard(numero * 31), hasard(numero * 53)]
     // Quand un coup arrive, l'un le contre, l'autre s'écarte.
     const seSauver = numero % 2 === 0 ? 'glisse' : 'contre'
@@ -185,6 +189,9 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
     // Elle les fait à tour de rôle : chacun commence par un autre.
     const { combat } = jeu.pouvoirs
     const premier = Math.floor(numero / 2) % combat.contres.length
+    // Pareil pour ses combos en l'air : chacun commence plus loin dans l'arbre.
+    const { arbre } = combat as unknown as { arbre: { tirer(): unknown } }
+    for (let i = numero % 8; i > 0; i--) arbre.tirer()
     combat.contres = [...combat.contres.slice(premier), ...combat.contres.slice(0, premier)]
     robot.jouer(20, (temps) => {
       if (Math.round(temps * 120) % 40 === 0) {
@@ -208,11 +215,12 @@ it('résiste à des robots qui frappent et bondissent n’importe comment, au mi
       if (jeu.pouvoirs.combat.esquive) vus.add(jeu.pouvoirs.combat.esquive.geste.nom)
       const { x, y, z, vx, vy, vz } = corps
       expect([x, y, z, vx, vy, vz].every(Number.isFinite)).toBe(true)
-      expect(jeu.mouvement === 'coup').toBe(jeu.pouvoirs.combat.frappe !== null)
+      expect(['coup', 'emporter', 'pouvoir', 'déflagration'].includes(jeu.mouvement)).toBe(jeu.pouvoirs.combat.frappe !== null)
+      if (jeu.pouvoirs.combat.emporte) expect(jeu.mouvement).toBe('emporter')
       expect(jeu.mouvement === 'bond').toBe(jeu.pouvoirs.bond !== null)
       expect(jeu.mouvement === 'garde').toBe(jeu.pouvoirs.combat.garde !== null)
       expect(jeu.mouvement === 'esquive').toBe(jeu.pouvoirs.combat.esquive !== null)
     })
   }
-  for (const nom of ['coup', 'bond', 'garde', 'encaisser', 'glissade', 'saut', 'charge', ...[...TOUS_EN_L_AIR, ...TOUS_LES_ELANCES, ...TOUS_LES_CONTRES, ...TOUTES_LES_ESQUIVES].map((un) => un.nom)]) expect(vus).toContain(nom)
-}, 60_000)
+  for (const nom of ['coup', 'bond', 'garde', 'encaisser', 'esquive libre', 'saut', 'charge', ...[...TOUS_EN_L_AIR, ...EN_VOL, ...ECRASENT, ...TOUS_LES_ELANCES, ...TOUS_LES_CONTRES, ...TOUTES_LES_ESQUIVES.filter((une) => !DESSINEES.includes(une))].map((un) => un.nom)]) expect(vus).toContain(nom)
+}, 120_000)

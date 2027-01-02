@@ -9,7 +9,7 @@ if (!fs.existsSync(path.join(racine, 'node_modules/vite'))) throw new Error(`Pas
 const { createServer } = await import(pathToFileURL(path.join(racine, 'node_modules/vite/dist/node/index.js')))
 /** Le jeu servi par Vite en mode développement : c'est lui qui donne `window.inkbox`. */
 export async function servir() {
-  const s = await createServer({ root: racine, configFile: path.join(racine, 'vite.config.ts'), logLevel: 'error', server: { host: '127.0.0.1', port: 5199, hmr: false, watch: null } })
+  const s = await createServer({ root: racine, configFile: path.join(racine, 'vite.config.ts'), logLevel: 'error', server: { host: '127.0.0.1', port: Number(process.env.PORT_FILM ?? 5199), hmr: false, watch: null } })
   await s.listen()
   return { url: s.resolvedUrls.local[0], fermer: () => s.close() }
 }

@@ -49,15 +49,17 @@ export function signalerUnSouffle(jeu: Jeu, souffle: Souffle, { dx, dz, aGauche 
     plonge: { genre: 'jet', dx: 0, dy: -1, dz: 0 },
     soulève: { genre: 'détone', dx: 0, dy: -1, dz: 0 },
     pousse: { genre: 'poing', dx, dy: 0, dz, force: UN_PEU },
+    pivote: { genre: 'poing', dx: -dz, dy: 0, dz: dx, force: UN_PEU, mains: [1] },
     heurt: { genre: 'poing', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
     redresse: { genre: 'décolle', dx: 0, dy: 1, dz: 0, force: UN_PEU },
     face: { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: 0.85 },
     'dans son dos': { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
+    paumes: { genre: 'détone', dx: -dx, dy: 0, dz: -dz, force: UN_PEU },
     claque: { genre: 'claque', dx: 0, dy: -1, dz: 0 },
     canon: { genre: 'canon', dx: -dx, dy: 0, dz: -dz },
     météore: { genre: 'canon', dx: 0, dy: 1, dz: 0 },
     cratère: { genre: 'cratère', dx: 0, dy: 1, dz: 0 },
-  }[souffle] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number }
+  }[souffle] as { genre: GenreDExplosion; dx: number; dy: number; dz: number; force?: number; mains?: readonly number[] }
   jeu.signaler({ nom: 'explosion', force: 1, ...vers, ...plus, genre, tour: 0 })
 }
 
@@ -125,6 +127,7 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   combat.depuisTouche = 0
   if (geste.enLAir) jeu.rendreLesSauts()
   adversaires.menace.reveiller(jeu)
+  if (geste.enLAir && cible.enLAir) compterLaHaut(cible, geste)
   // Lancée, elle passe à travers une garde.
   const pare = cible.etat === 'couvert' && !geste.elance
   if (pare) {
@@ -144,24 +147,35 @@ export function toucher(jeu: Jeu, frappe: Frappe): void {
   if (!pare && cible.vaincu) adversaires.achever(jeu, cible, frappe.arret)
 }
 
+/** Un coup de plus là-haut. Celui qui le renvoie au sol est le dernier : il faudra qu'il se relève. */
+function compterLaHaut(lui: Mannequin, { enLAir, effet }: Coup): void {
+  lui.envol++
+  if (effet.genre === 'projette' && !enLAir!.repousse) lui.doitSeRelever = true
+}
+
 function porter({ pouvoirs: { reglages } }: Jeu, geste: Coup, aGauche: boolean, lui: Mannequin, dx: number, dz: number, arret: number): void {
   // Un contre ouvre lui-même sa garde : il ne le tue pas pour autant.
   lui.recevoir(effetDe(geste, aGauche, lui.sansDefense && !geste.contre), dx, dz, arret, reglages.combat.suspension)
   if (geste.renverse && lui.etat === 'projeté') lui.lance = lui.jete = true
 }
 
-/** Tous ceux qui sont à cette distance d'elle y passent aussi. */
-export function renverser(jeu: Jeu, { coup, aGauche, cible }: Frappe, rayon: number): void {
-  const { corps, adversaires, pouvoirs: { reglages } } = jeu
-  const geste = coup.auxAutres ? { ...coup, effet: coup.auxAutres } : coup
-  const arret = (geste.arret * reglages.combat.arret) / 100
+/** Tous ceux qui sont à cette distance d'elle y passent aussi. `atteint` : ce qui peut encore les en protéger. */
+export function renverser(jeu: Jeu, frappe: Frappe, rayon: number, atteint: (lui: Mannequin) => boolean = () => true): void {
+  const { corps, adversaires } = jeu
+  const { cible } = frappe
   for (const lui of adversaires.mannequins) {
     const [ex, ez] = [lui.x - corps.x, lui.z - corps.z]
     const loin = Math.hypot(ex, ez) || 1
-    if (lui === cible || !lui.surSesPieds || loin > rayon || Math.abs(lui.y - corps.y) > 1) continue
-    const [dx, dz] = [ex / loin, ez / loin]
-    porter(jeu, geste, aGauche, lui, dx, dz, arret)
-    jeu.signaler({ nom: 'touché', coup, aGauche, pare: false, leger: true, x: lui.x, y: lui.y + geste.hauteur, z: lui.z, dx, dz })
-    if (lui.vaincu) adversaires.achever(jeu, lui, arret)
+    if (lui === cible || !lui.surSesPieds || loin > rayon || Math.abs(lui.y - corps.y) > 1 || !atteint(lui)) continue
+    prendre(jeu, frappe, lui, ex / loin, ez / loin)
   }
+}
+
+/** Un de plus y passe, poussé par là. */
+export function prendre(jeu: Jeu, { coup, aGauche }: Frappe, lui: Mannequin, dx: number, dz: number): void {
+  const geste = coup.auxAutres ? { ...coup, effet: coup.auxAutres } : coup
+  const arret = (geste.arret * jeu.pouvoirs.reglages.combat.arret) / 100
+  porter(jeu, geste, aGauche, lui, dx, dz, arret)
+  jeu.signaler({ nom: 'touché', coup, aGauche, pare: false, leger: true, x: lui.x, y: lui.y + geste.hauteur, z: lui.z, dx, dz })
+  if (lui.vaincu) jeu.adversaires.achever(jeu, lui, arret)
 }

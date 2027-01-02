@@ -30,6 +30,8 @@ const ABRITE = 3
 export const RECOIT: Readonly<Record<Objet, number>> = { sac: 4.6, chat: 5 }
 
 export type EtatDePassant = 'marche' | 'attend' | 'regarde' | 'fuit' | 'tremble' | 'tenu' | 'appelle' | 'remercie' | 'reçoit'
+/** Un incident ou un merci l'occupe : une explosion ne l'en sort pas. */
+const PRIS: readonly EtatDePassant[] = ['tremble', 'tenu', 'appelle', 'remercie', 'reçoit']
 
 /** Un endroit où ils passent, et ceux qu'on rejoint d'ici. `axe` : il faut traverser devant les voitures de cette rue. */
 export interface Noeud {
@@ -188,17 +190,15 @@ export class Passants {
     }
   }
 
+  /** Une explosion éclate là : ceux qui sont à moins de `rayon` mètres s'enfuient, à l'opposé. */
+  effrayer(ou: { x: number; z: number }, rayon: number): void {
+    for (const passant of this.tous) if (!PRIS.includes(passant.etat) && Math.hypot(ou.x - passant.x, ou.z - passant.z) < rayon) this.fuir(passant, [ou])
+  }
+
   private reagir(passant: Passant, { x, y, z, vitesse }: Corps, dangers: readonly { x: number; z: number }[]): void {
     if (passant.etat === 'tremble' || passant.etat === 'appelle' || passant.etat === 'tenu') return
-    if (passant.etat !== 'remercie' && passant.etat !== 'reçoit' && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
-      if (passant.etat !== 'fuit') {
-        // Il repart par où il est venu si le danger est devant lui.
-        const cible = this.noeuds[passant.vers]!
-        const devant = dangers.some((d) => (d.x - passant.x) * (cible.x - passant.x) + (d.z - passant.z) * (cible.z - passant.z) > 0)
-        if (devant) [passant.de, passant.vers] = [passant.vers, passant.de]
-        passant.etat = 'fuit'
-      }
-      passant.reste = Math.max(passant.reste, 4)
+    if (!PRIS.includes(passant.etat) && dangers.some((danger) => Math.hypot(danger.x - passant.x, danger.z - passant.z) < 11)) {
+      this.fuir(passant, dangers)
       return
     }
     if (passant.reste <= 0 && !passant.tranquille) passant.etat = 'marche'
@@ -208,6 +208,17 @@ export class Passants {
       passant.etat = 'regarde'
       passant.reste = SURPRIS
     }
+  }
+
+  private fuir(passant: Passant, dangers: readonly { x: number; z: number }[]): void {
+    if (passant.etat !== 'fuit') {
+      // Il repart par où il est venu si le danger est devant lui.
+      const cible = this.noeuds[passant.vers]!
+      const devant = dangers.some((d) => (d.x - passant.x) * (cible.x - passant.x) + (d.z - passant.z) * (cible.z - passant.z) > 0)
+      if (devant) [passant.de, passant.vers] = [passant.vers, passant.de]
+      passant.etat = 'fuit'
+    }
+    passant.reste = Math.max(passant.reste, 4)
   }
 
   private marcher(passant: Passant, dt: number): void {

@@ -3,6 +3,7 @@ import './interface/style.css'
 import { CADRAGE_DE_JEU } from './affichage/camera'
 import { MANNEQUIN } from './affichage/mannequin'
 import { lireLesMouvements, Moule, mouvementsDeBase } from './affichage/moule'
+import { EFFETS } from './affichage/heros/effets'
 import { Nettete } from './affichage/nettete'
 import { Perso } from './affichage/perso'
 import type { Choix } from './affichage/presence'
@@ -19,6 +20,8 @@ import { interrupteur } from './interface/interrupteur'
 import { garder, garderLePerso, reprendre, reprendreLePerso } from './interface/memoire'
 import { Panneau } from './interface/panneau'
 import { Releve } from './interface/releve'
+import { aideAuxEffets } from './interface/aide-aux-effets'
+import { compteurDImages } from './interface/compteur'
 import { Partie } from './partie'
 import type { FicheDePerso } from './persos/contrat'
 import { PERSOS, QUI, type Qui, RENDEZ_VOUS } from './persos/tous'
@@ -32,7 +35,10 @@ import { salleEssai } from './ville/salle-essai'
 /** Au-delà, la page était en pause : on ne rattrape pas ce temps. */
 const IMAGE_LA_PLUS_LONGUE = 0.1
 /** Un téléphone dessine moins de pixels qu'un ordinateur. */
-const PIXELS_MAX = { ordinateur: 3_700_000, telephone: 1_700_000 }
+const PIXELS_MAX = { ordinateur: 4_500_000, telephone: 1_700_000 }
+
+/** Sur un ordinateur, l'image n'a pas plus de points que ça en hauteur : au-delà, elle est agrandie à l'écran. */
+const HAUTEUR_MAX = 1080
 
 /** À l'accueil, le regard va et vient autour de lui : de combien, en radians, et à quelle allure. */
 const BALANCE = { angle: 0.3, allure: 0.35 }
@@ -57,13 +63,13 @@ async function lancer(): Promise<void> {
   reprendre(tiroirs)
   let voulu = reprendreLePerso(QUI)
   // Ceux de la bande tombent comme les mannequins, et les passants font les gestes de ceux qu'elle attrape : chacun a les mouvements de celui d'avant.
-  const encre = mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs))
-  const bande = encre.then((communs) => Moule.lire(ENNEMI, communs))
+  const encre = mouvementsDeBase().then((communs) => Moule.entier(MANNEQUIN, communs))
+  const bande = encre.then((communs) => Moule.entier(ENNEMI, communs))
   const [perso, mannequin, ennemi, pnj, chat] = await Promise.all([
     troupe.appeler(voulu),
     encre,
     bande,
-    bande.then((communs) => Moule.lire(PNJ, communs)),
+    bande.then((communs) => Moule.entier(PNJ, communs)),
     Moule.lire(CHAT),
     // La fresque du décor est écrite avec cette police. Sans elle, une autre fera l'affaire.
     document.fonts.load('40px "Dela Gothic One"').catch(() => {}),
@@ -75,7 +81,7 @@ async function lancer(): Promise<void> {
   const { camera, jeu, mesures, son, carte } = partie
   const trace = new Trace(partie.rendu.ouvrir())
   const releve = new Releve()
-  const nettete = new Nettete(Math.min(devicePixelRatio, 2), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur)
+  const nettete = new Nettete(tactile ? Math.min(devicePixelRatio, 2) : Math.min(2, Math.max(1.5, devicePixelRatio)), tactile ? PIXELS_MAX.telephone : PIXELS_MAX.ordinateur, tactile ? 0.6 : 1)
   let enJeu = false
 
   const noms = Object.fromEntries(QUI.map((qui) => [qui, PERSOS[qui].nom])) as Record<Qui, string>
@@ -206,15 +212,21 @@ async function lancer(): Promise<void> {
     else camera.cadrage = { tour: 0.55 - Math.PI, hausse: -0.2, x, ...(enBas ? { zoom: 0.4, y } : { zoom: 0.56, y: 0.1 }) }
   }
 
+  let plafonnee = true
   function redimensionner(): void {
+    plafonnee = reglages.dessin.finesse === 0
+    nettete.hauteurMax = plafonnee && !tactile ? HAUTEUR_MAX : Infinity
     partie.redimensionner(innerWidth, innerHeight, nettete.pour(innerWidth, innerHeight))
     installer()
   }
 
   let avant = performance.now()
   let tempsAuMenu = 0
+  const compter = compteurDImages()
+  const aider = aideAuxEffets()
   function image(maintenant: number): void {
     requestAnimationFrame(image)
+    compter(maintenant)
     const dtReel = (maintenant - avant) / 1000
     const dt = Math.min(Math.max(dtReel, 0), IMAGE_LA_PLUS_LONGUE)
     avant = maintenant
@@ -236,13 +248,14 @@ async function lancer(): Promise<void> {
       trace.montrer(mesures.dernier)
       releve.montrer(partie.vue.vitesse, mesures.dernier, dtReel)
     } else trace.montrer(null)
+    aider(partie.temoins(), dt)
     // Changer de finesse efface l'image : toujours avant de dessiner.
-    if (nettete.suivre(dtReel)) redimensionner()
+    if (nettete.suivre(dtReel) || plafonnee !== (reglages.dessin.finesse === 0)) redimensionner()
     partie.dessiner()
   }
 
   // Pendant le développement, la partie se manipule aussi depuis la console du navigateur.
-  if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete } })
+  if (import.meta.env.DEV) Object.assign(window, { inkbox: { partie, reglages, panneau, nettete, EFFETS } })
 
   addEventListener('resize', redimensionner)
   // Quand une manette parle, la page montre ses boutons, et plus les touches du clavier.

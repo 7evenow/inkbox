@@ -39,27 +39,51 @@ describe('son esquive', () => {
   it.each([
     ['à gauche', A_GAUCHE, 2, 'Esquive cote', false],
     ['à droite', A_DROITE, 2, 'Esquive cote', true],
+    ['à gauche, d’un peu plus loin', A_GAUCHE, 3.5, 'Esquive cote', false],
     ['en arrière', DERRIERE, 2, 'Esquive recul', null],
-    ['sans rien pousser, en arrière aussi', [0, 0], 2, 'Esquive recul', null],
-    ['vers lui, autour de lui', DEVANT, 2, 'Esquive tour', null],
+    ['sans rien pousser, autour de lui', [0, 0], 2, 'Esquive cote', null],
+    ['vers lui, dans son dos', DEVANT, 2, 'Esquive tour', null],
     ['vers celui qui est plus loin, tout droit', DEVANT, 5.5, 'Esquive avant', null],
-  ] as const)('%s', (_, route, devant, geste, aDroite) => {
-    const robot = face([[devant]])
-    attaquer(robot, 1.5)
-    const { nom, aDroite: versLaDroite } = esquiver(robot, route)
-    expect(nom).toBe(geste)
-    if (aDroite !== null) expect(versLaDroite).toBe(aDroite)
-    finir(robot)
-    const { x, z } = robot.corps
-    if (geste === 'Esquive tour') {
-      expect(z).toBeGreaterThan(lui(robot).z + 1)
-      expect(Math.abs(x)).toBeLessThan(0.5)
-    } else if (geste === 'Esquive avant') expect(z).toBeGreaterThan(2.5)
-    else {
-      expect(Math.hypot(x, z)).toBeCloseTo(robot.jeu.pouvoirs.reglages.combat.esquive, 0)
-      expect(x).toBeCloseTo(robot.jeu.pouvoirs.reglages.combat.esquive * route[0], 0)
+  ] as const)('%s, énervé ou non : elle ne le quitte pas', (_, route, devant, geste, aDroite) => {
+    for (const enerve of [true, false]) {
+      if (!enerve && devant > 4) continue
+      const robot = face([[devant]])
+      if (enerve) attaquer(robot, 1.5)
+      const { nom, aDroite: versLaDroite } = esquiver(robot, route)
+      expect(nom).toBe(geste)
+      if (aDroite !== null) expect(versLaDroite).toBe(aDroite)
+      finir(robot)
+      const { x, z } = robot.corps
+      if (geste === 'Esquive tour') {
+        expect(z).toBeGreaterThan(lui(robot).z + 1)
+        expect(Math.abs(x)).toBeLessThan(0.5)
+      } else if (geste === 'Esquive avant') expect(z).toBeGreaterThan(2.5)
+      else if (geste === 'Esquive recul') expect(Math.hypot(x, z)).toBeCloseTo(robot.jeu.pouvoirs.reglages.combat.esquive * 0.6, 0)
+      else {
+        // À portée de ses coups, et à côté de lui.
+        expect(loinDeLui(robot)).toBeGreaterThan(1.5)
+        expect(loinDeLui(robot)).toBeLessThan(2.1)
+        expect(Math.abs(x)).toBeGreaterThan(1.2)
+        if (route[0] !== 0) expect(Math.sign(x)).toBe(route[0])
+      }
+      expect(enFace(robot)).toBe(true)
     }
-    expect(enFace(robot)).toBe(true)
+  })
+
+  it('sans rien pousser, elle évite le vide, les murs et les autres', () => {
+    const mur = (x: number) => ({ forme: 'boite', x, y: 0, z: 1, largeur: 0.4, hauteur: 4, profondeur: 8, matiere: 'mur' }) as const
+    for (const cote of [1, -1]) {
+      const aCote = face([[2], [2 , cote * 1.9]])
+      attaquer(aCote, 1.5)
+      esquiver(aCote)
+      finir(aCote)
+      expect(Math.sign(aCote.corps.x), 'quelqu’un').toBe(-cote)
+      const contreUnMur = face([[2]], mur(cote * 1.2))
+      attaquer(contreUnMur, 1.5)
+      esquiver(contreUnMur)
+      finir(contreUnMur)
+      expect(Math.sign(contreUnMur.corps.x), 'un mur').toBe(-cote)
+    }
   })
 
   it('au dernier moment, un autre geste : l’autre frappe là où elle n’est plus, et en reste sonné', () => {
@@ -136,7 +160,8 @@ describe('son esquive', () => {
     for (const reste of [1.5, 0.2]) {
       const robot = face([[2]])
       attaquer(robot, reste)
-      esquiver(robot, A_GAUCHE)
+      // Autour de lui, elle est trop près pour un bond : un coup suffit. En reculant, non.
+      esquiver(robot, mouvement === 'bond' ? DERRIERE : A_GAUCHE)
       const premiere = robot.jeu.pouvoirs.combat.esquive!
       robot.jusqua(() => premiere.place > 0.5, 1)
       const part = robot.jusqua(() => {
@@ -148,12 +173,12 @@ describe('son esquive', () => {
     }
   })
 
-  it('personne autour : la même touche la fait glisser', () => {
+  it('personne autour : la même touche la fait esquiver quand même', () => {
     const robot = face([])
     robot.jeu.diriger(0, 1)
     robot.jouer(1)
     robot.jeu.presser('glisse')
     robot.jouer(0.1)
-    expect(robot.jeu.mouvement).toBe('glissade')
+    expect(robot.jeu.mouvement).toBe('esquive libre')
   })
 })

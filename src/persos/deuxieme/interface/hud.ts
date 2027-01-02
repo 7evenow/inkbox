@@ -1,4 +1,5 @@
 import './hud.css'
+import { melanger } from '../../../commun/maths'
 import { creer } from '../../../interface/elements'
 import type { Hud } from '../../../interface/hud'
 import type { PresenceDuDeuxieme } from '../affichage/presence'
@@ -9,8 +10,8 @@ import { Meche } from './meche'
 const [A_COTE, POITRINE] = [0.62, 1.15]
 /** Une fois rendue, elle reste encore ce temps-là, en secondes. */
 const AU_REVOIR = 0.6
-/** L'anneau autour de la marque, en pixels : d'autant plus large qu'il lui reste du temps avant d'arriver. */
-const [ANNEAU, PAR_SECONDE, LARGE] = [20, 110, 70]
+/** L'anneau autour de la marque, en pixels. Large, il commence à se refermer quand la fenêtre du renvoi s'ouvre, et finit au bord : de près comme de loin, il dit la même chose. */
+const [ANNEAU, LARGE] = [20, 70]
 
 type Ou = { x: number; y: number; z: number } | null
 
@@ -43,7 +44,7 @@ export class HudDuDeuxieme implements Hud {
   montrer(dt: number): void {
     const { outils: { camera: { lacet }, jeu }, parties: { vue } } = this.presence
     this.meche.montrer(jeu.pouvoirs.combat.jauge.part, dt)
-    const { nombre, enAvance } = jeu.pouvoirs.reglages.propulsion
+    const { nombre } = jeu.pouvoirs.reglages.propulsion
     this.vol.style.setProperty('--reste', vue.vol.toFixed(3))
     if (this.avance.childElementCount !== nombre) this.avance.replaceChildren(...Array.from({ length: nombre }, () => creer('i')))
     Array.from(this.avance.children).forEach((eclat, i) => eclat.classList.toggle('pret', i < vue.boosts))
@@ -51,12 +52,12 @@ export class HudDuDeuxieme implements Hud {
     this.poser(this.reserve, this.depuisPlein < AU_REVOIR ? { x: vue.x - Math.cos(lacet) * A_COTE, y: vue.y + POITRINE, z: vue.z + Math.sin(lacet) * A_COTE } : null)
 
     const { classList, style } = this.marque
-    const { reste, retenu } = vue
+    const { avantLeRenvoi, retenu } = vue
     style.setProperty('--plein', vue.recharge.toFixed(2))
-    classList.toggle('file', reste !== null)
-    classList.toggle('maintenant', reste !== null && reste < enAvance)
+    classList.toggle('file', avantLeRenvoi !== null)
+    classList.toggle('maintenant', avantLeRenvoi !== null && avantLeRenvoi < 1)
     classList.toggle('retenu', retenu)
-    this.anneau.style.inset = `${-Math.min(LARGE, retenu ? ANNEAU : ANNEAU + (reste ?? 0) * PAR_SECONDE).toFixed(1)}px`
+    this.anneau.style.inset = `${-(retenu ? ANNEAU : melanger(ANNEAU, LARGE, Math.min(1, avantLeRenvoi ?? 0))).toFixed(1)}px`
     this.poser(this.marque, vue.vise)
   }
 

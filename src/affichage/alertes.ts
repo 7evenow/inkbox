@@ -12,10 +12,8 @@ const [TAILLE, TETE] = [0.44, 0.66]
 const [JAILLIT, RENTRE] = [0.14, 0.18]
 /** Au bon moment, un anneau s'en échappe en ce temps, en secondes. */
 const S_OUVRE = 0.3
-/** La nuit, elle ne brille qu'en partie, sinon elle éblouit. */
-const ADOUCIE = 0.76
 /** Elle se fond dans l'image, sans trait autour. */
-const LUEUR = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
+const LUEUR = { transparent: true, depthWrite: false, blending: THREE.CustomBlending } as const
 /** À quelle vitesse elle grandit quand c'est le moment. */
 const GRANDIT = 40
 /** Bleue, un coup arrive. Jaune, c'est maintenant. Rouge, il ne se pare pas. */

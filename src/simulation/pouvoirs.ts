@@ -1,4 +1,4 @@
-import type { Mannequin } from './adversaires/mannequin'
+import type { Mannequin, Vis } from './adversaires/mannequin'
 import type { Signal } from './evenements'
 import type { Jeu } from './jeu'
 import type { Mouvement } from './mouvements/contrat'
@@ -43,6 +43,15 @@ export class Pouvoirs {
 
   /** Ce qu'une seule touche peut faire ici et maintenant, et où le montrer. Null : rien. */
   aPresser(_jeu: Jeu): AFaire | null {
+    return null
+  }
+
+  /** En plein combat : celui sur qui il irait, à marquer à l'image, et celui que la caméra ne doit pas perdre de vue. Null : personne. */
+  vise(_jeu: Jeu): Vis | null {
+    return null
+  }
+
+  garderEnVue(_jeu: Jeu): Vis | null {
     return null
   }
 
@@ -100,6 +109,16 @@ export class Pouvoirs {
     return false
   }
 
+  /** Ctrl en courant le fait glisser au ras du sol. */
+  peutGlisser(_jeu: Jeu): boolean {
+    return true
+  }
+
+  /** Ctrl est resté gardé, et il doit se baisser pour passer : il repart en glissant sans un nouvel appui. */
+  passeEnGlissant(_jeu: Jeu): boolean {
+    return false
+  }
+
   /** Il reste debout en touchant le sol, d'aussi haut qu'il tombe : jamais de roulade. */
   resteDebout(_jeu: Jeu): boolean {
     return false
@@ -110,9 +129,29 @@ export class Pouvoirs {
     return false
   }
 
+  /** Espace est lâché à l’arrêt, mais le saut attend encore : il prend son élan. */
+  retientLeSaut(_jeu: Jeu): boolean {
+    return false
+  }
+
   /** Pendant un saut, le nom du mouvement où il passe. Null : il continue de sauter. */
   suiteDuSaut(_jeu: Jeu): string | null {
     return null
+  }
+
+  /** Ce que pèse vraiment le perso en l'air, en m/s², quand sa courbe voudrait ça. */
+  pesanteur(_jeu: Jeu, voulue: number, _vy?: number): number {
+    return voulue
+  }
+
+  /** Sans direction demandée, ce que l'air use de son élan : 1, comme tout le monde, 0, rien. */
+  usure(_jeu: Jeu): number {
+    return 1
+  }
+
+  /** Il ne tombe pas plus vite que ça, en m/s. */
+  chuteAuPlus(jeu: Jeu): number {
+    return jeu.reglages.saut.chuteMax
   }
 
   /** Espace pressé en l'air ne fait pas encore son second saut : la touche peut vouloir dire autre chose. */

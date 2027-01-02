@@ -24,9 +24,21 @@ export function terrainVague(...elements: Element[]): Ville {
   }
 }
 
+/**
+ * Les valeurs avec lesquelles ces épreuves ont été mesurées : ses sauts, ses prises et ses parcours y ont leurs distances et leurs temps.
+ * Les réglages de départ du jeu, eux, suivent le goût de Théo : `tests/reglages-de-theo.test.ts` les vérifie.
+ */
+export function reglagesDEpreuve(): Reglages {
+  const reglages = reglagesDeDepart()
+  Object.assign(reglages.course, { croisiere: 8.8, lancee: 12.2, dureeElan: 1.55, freinage: 25, demiTour: 45 })
+  Object.assign(reglages.saut, { impulsion: 9.3, enLAir: 1 })
+  reglages.perso.fondu = 0.09
+  return reglages
+}
+
 /** Un robot joue sans écran : il donne ses ordres à chaque pas, et on regarde le résultat. `P` et `E` : les pouvoirs du perso qu'il joue, et ce qui n'arrive qu'à lui. */
 export class RobotDe<P extends Pouvoirs = Pouvoirs, E extends Signal = never> {
-  readonly reglages: Reglages = reglagesDeDepart()
+  readonly reglages: Reglages = reglagesDEpreuve()
   readonly jeu: Jeu<P, E>
   readonly mesures = new Mesures()
 

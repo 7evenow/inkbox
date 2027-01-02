@@ -29,6 +29,7 @@ Travailler dans une copie à part du dépôt, sur le commit à filmer (avec `JEU
 | Script | Ce qu'il fait |
 | --- | --- |
 | `sonde.mjs` | dit si Chrome dessine avec la carte graphique, en WebGL et en WebGPU |
+| `filmer-camera.mjs [sortie.mp4] [noms] [dynamisme]` | la caméra du jeu en mouvement sur des parcours (`scenes-camera.mjs`), au format large, avec ce qu'elle a fait en chiffres |
 | `filmer-balade.mjs [secondes] [sortie.mp4]` | la première cinématique, du pont au toit |
 | `filmer-duel.mjs [secondes] [sortie.mp4]` | la scène du toit du parking, avec ses vérifications |
 | `filmer-fuite.mjs [sortie.mp4] [secondes]` | la fin du final puis la fuite du boss |
@@ -42,6 +43,7 @@ Travailler dans une copie à part du dépôt, sur le commit à filmer (avec `JEU
 | `fluidite-lancement.mjs [premier\|deuxieme] [essais]` | ce que coûtent l'appui sur F et les six premières secondes |
 | `fluidite-accueil.mjs` | les blocages pendant que l'accueil s'affiche |
 | `semelles.mjs` | la hauteur des semelles pendant la glissade finale |
+| `cartes.mjs [dossier]` | les cartes de matière du deuxième perso : chacune seule, avec et sans, de jour et de nuit, et leur coût |
 | `commun.mjs` | ce que tous partagent |
 
 `filmer-balade.mjs` et `filmer-duel.mjs` : `999` secondes pour la scène entière, `5` pour un essai rapide. Chaque tournage écrit des planches de vignettes dans `planches/`. **Les regarder toutes avant d'envoyer la vidéo** : c'est là que se voient les défauts.

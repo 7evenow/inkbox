@@ -1,7 +1,7 @@
 import { borner } from '../../../../commun/maths'
 import { suivreLeSol, surPlace } from '../../../../simulation/mouvements/au-sol'
 import type { Jeu, Mouvement } from '../jeu'
-import { veutGlisser } from './esquive'
+import { veutEsquiver } from '../esquive-libre'
 
 /** Un appui bref la couvre au moins ce temps-là, en secondes. */
 const AU_MOINS = 0.28
@@ -34,7 +34,7 @@ export interface Garde {
 /** Il demande autre chose, qui peut partir tout de suite : elle baisse les bras aussitôt. Ses coups, ses esquives et ses explosions, eux, passent devant d'eux-mêmes. */
 function passeAAutreChose(jeu: Jeu): boolean {
   const { ordres, pouvoirs } = jeu
-  return jeu.sautDemande > 0 || pouvoirs.seCharge || (ordres.sautGarde && surPlace(jeu)) || veutGlisser(jeu)
+  return jeu.sautDemande > 0 || pouvoirs.seCharge || (ordres.sautGarde && surPlace(jeu)) || veutEsquiver(jeu)
 }
 
 /** La touche du contre, sans personne à contrer : elle rentre la tête, et avance sous les coups tant qu'elle est gardée. Ils s'arrêtent sur ses avant-bras. */

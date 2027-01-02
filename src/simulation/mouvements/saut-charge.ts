@@ -14,7 +14,7 @@ export const sautCharge: Mouvement = {
   vol: true,
 
   peutCommencer: (jeu) =>
-    !jeu.ordres.sautGarde && (jeu.mouvement === accroupi.nom || (surPlace(jeu) && peutSauter(jeu))),
+    !jeu.ordres.sautGarde && !jeu.pouvoirs.retientLeSaut(jeu) && (jeu.mouvement === accroupi.nom || (surPlace(jeu) && peutSauter(jeu))),
 
   commencer(jeu) {
     const { corps, ordres, reglages } = jeu

@@ -18,14 +18,14 @@ function tomber(robot: Robot, hauteur = 5): Robot {
   return robot.jouer(0.03)
 }
 
-/** Elle court droit devant, et glisse. */
+/** Elle court droit devant, et esquive vers l’avant. */
 function glisser(robot: Robot): Robot {
   const { jeu, corps } = robot
   corps.filer(0, 11)
   jeu.diriger(0, 1)
   robot.jouer(0.3)
   jeu.presser('glisse')
-  robot.jusqua(() => jeu.mouvement === 'glissade', 0.3)
+  robot.jusqua(() => jeu.mouvement === 'esquive libre', 0.3)
   return robot
 }
 
@@ -68,7 +68,7 @@ const debout = ({ jeu }: Robot) => jeu.adversaires.mannequins.map(({ surSesPieds
 describe.each([
   ['quand elle tombe', EN_TOMBANT, () => tomber(face([[3]]))],
   ['depuis un mur', DU_MUR, () => grimper(face([[8, 2]], MUR))],
-  ['quand elle glisse', EN_GLISSANT, () => glisser(face([[9]]))],
+  ['quand elle esquive vers l’avant', EN_GLISSANT, () => glisser(face([[9]]))],
   ['quand elle charge', EN_CHARGEANT, () => charger(face([[17]]))],
 ] as const)('%s', (_, coups, partir) => {
   it.each(LES_DEUX)('avec les %s, son élan lui donne un coup à part, que rien n’arrête', (touche) => {

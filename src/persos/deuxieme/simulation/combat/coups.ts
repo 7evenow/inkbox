@@ -9,10 +9,12 @@ export type Membre = 'main' | 'coude' | 'tete' | 'pied' | 'genou'
  * `poing`, au creux de la main qui le cueille ; `fracas`, dans le sol, sous ses poings ; `talon`, sous son pied ; `encastre`, dans le mur, sous son poing.
  * Et en l'air : `décolle`, sous sa paume collée au sol ; `accélère`, derrière son poing ; `détone`, à bout portant, la paume sur lui ; `plonge`, ses deux mains vers le ciel ;
  * `soulève`, ses deux paumes sous lui ; `pousse`, une seule derrière elle.
+ * `pivote` : une petite, de la main gauche sur le côté, qui la fait tourner sur elle-même.
+ * `paumes` : ses deux paumes sur lui, droit devant elle, assez petite pour qu'on le voie partir.
  * Dans ses coups de grâce : `canon`, à bout portant, et tout ce qu'elle a part devant elle ; `météore`, pareil, mais vers le sol ; `cratère`, là où l'autre s'écrase.
  * Et quand elle contre : `heurt`, entre son poing et celui de l'autre ; `redresse`, sous ses deux paumes, et elle se relève d'un bloc ; `face`, à bout portant, le poing en pleine figure ; `dans son dos`, pareil, mais derrière elle : plus petite, elle éclate juste devant l'image ; `claque`, entre ses deux paumes, et tout autour d'elle.
  */
-export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse' | 'heurt' | 'redresse' | 'face' | 'dans son dos' | 'claque' | 'canon' | 'météore' | 'cratère'
+export type Souffle = 'jet' | 'dessous' | 'côté' | 'poing' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'accélère' | 'détone' | 'plonge' | 'soulève' | 'pousse' | 'heurt' | 'redresse' | 'face' | 'dans son dos' | 'claque' | 'paumes' | 'canon' | 'météore' | 'cratère' | 'pivote'
 
 /** Un coup qui en prépare un autre dans le même geste. */
 export interface Avant {
@@ -38,6 +40,10 @@ export interface EnLAir {
   readonly recul?: readonly [arriere: number, haut: number]
   /** Elle descend sur lui jusqu'au sol : son geste en est là quand ils l'atteignent. */
   readonly jusquAuSol?: number
+  /** Elle monte avec lui, d'un même élan. */
+  readonly avec?: true
+  /** Il le repousse sans le renvoyer au sol : elle peut encore l'y rejoindre. */
+  readonly repousse?: true
 }
 
 /** Un coup que lui donne l'élan de ce qu'elle faisait. */
@@ -99,6 +105,12 @@ export interface Coup {
   readonly contre?: { readonly a: number; readonly loin: number }
   /** Il lui passe par-dessus : ensuite, elle se retourne vers lui. */
   readonly parDessus?: true
+  /** Un de ses nouveaux coups (voir `coups-de-boxe.ts`) : il n'existe que de ce côté-là. `arme` : jusqu'à cette part du geste elle s'arme, après le membre part. De loin, elle s'arme en chemin, et frappe toujours aussi vite. `tourne` : avant de toucher, elle passe autour de l'autre, vers sa droite, de tant de radians. */
+  readonly boxe?: { readonly cote: 'G' | 'D'; readonly arme: number; readonly monte: number; readonly tourne?: number }
+  /** De petites explosions derrière un talon ou un coude, à ces moments du geste : c'est elles qui lancent le membre. */
+  readonly claques?: readonly { readonly a: number; readonly ou: 'piedG' | 'piedD' | 'coudeG'; readonly taille: number }[]
+  /** Un gros coup : il laisse des copies de son membre derrière lui, et son impact se dessine plein écran. */
+  readonly grand?: true
 }
 
 /** Assez d'élan pour repartir de l'autre côté, sans jamais revenir en garde. */

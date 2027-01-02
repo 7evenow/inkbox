@@ -35,6 +35,12 @@ export type EtatDeMannequin =
   | 'revient'
 
 /** Un coup le fait chanceler, puis il se remet en garde : en combien de temps, selon où il l'a pris, comme dans animations_reactions.py. En secondes. */
+/** Pris dans le dos ou de côté, il ne se retourne pas d'un coup. De face, c'est à moins de cet angle, comme un cosinus. */
+const DE_FACE = 0.45
+/** Poussé dans le dos, il se rattrape d'un grand pas : ça lui prend ce temps-là. Il se retourne ensuite, à partir de ce moment. En secondes. */
+const [DANS_LE_DOS, SE_RETOURNE] = [0.67, 0.3]
+/** Ce que pèse un coup paré, comparé à un coup qui touche. Et un coup qui le soulève, ou qui le jette. */
+const [PARE, SOULEVE, JETTE] = [0.4, 1.1, 1.3]
 export const ENCAISSE: Readonly<Record<Reaction, number>> = { côté: 0.5, visage: 0.56, ventre: 0.6, tour: 0.62, dessus: 0.74, secousse: 0.34, fort: 0.84 }
 /** Il reste couvert ce temps-là après le dernier coup paré. Sa garde ouverte, il est à découvert pendant ce temps. En secondes. */
 const COUVERT = 1.4
@@ -59,8 +65,8 @@ export const FENDU = 0.85
 const AU_SOL = 0.75
 export const REVIENT = 0.7
 /** Sonné sur le dos, il y reste ce temps-là, puis se relève en ce temps. À partir de cette part, il est assez debout pour prendre un coup. En secondes. */
-export const [AU_TAPIS, RELEVE] = [1.3, 0.8]
-const PRESQUE_DEBOUT = 0.6
+export const [AU_TAPIS, RELEVE] = [1.3, 1]
+const PRESQUE_DEBOUT = 0.85
 /** Arrivé au sol plus vite que ça, à plat, il roule plus longtemps. En m/s et en secondes. */
 const [ROULE_DES, ROULE] = [5, 1.1]
 /** Son attaque : où elle touche dans son animation, comme `IMPACT` dans animations_combat.py, et le temps qu'il met ensuite à se reprendre. */
@@ -143,6 +149,10 @@ export class Mannequin {
   /** Où il a pris le dernier coup, et si c'était de l'autre côté. */
   reaction: Reaction = 'côté'
   miroir = false
+  /** D'où venait ce coup, vu de lui. */
+  pris: 'devant' | 'derrière' | 'gauche' | 'droite' = 'devant'
+  /** Le dernier coup qui l'a secoué : le combientième, vers où, et avec quelle force. */
+  secoue = { n: 0, dx: 0, dz: 0, force: 0 }
   /** En l'air : plié en deux, plutôt que cambré. S'il tourne en volant, et s'il roule en arrivant au sol. */
   plie = false
   vol: Vol | null = null
@@ -243,6 +253,9 @@ export class Mannequin {
   private sommet = 0
   /** Le coup qui l'achève l'a touché : plus rien ne le relance. */
   vaincu = false
+  /** Combien de coups il a pris là-haut depuis qu'il a quitté le sol. Renvoyé au sol, il faut qu'il se relève avant d'y remonter. */
+  envol = 0
+  doitSeRelever = false
 
   /** Il en veut à quelqu'un d'autre que le perso : c'est lui qu'il regarde. */
   proie: Vis | null = null
@@ -317,9 +330,28 @@ export class Mannequin {
   /** Un coup qui en prépare un autre : il chancelle, ou part sur ses talons, mais ça ne l'achève pas. */
   bousculer(reaction: Reaction, miroir: boolean, pousse: number, dx: number, dz: number, arret: number): void {
     this.arret = this.solide ? Math.min(arret, 0.03) : arret
-    if (this.solide) return
-    Object.assign(this, { reaction, miroir, vx: dx * pousse, vz: dz * pousse, cap: Math.atan2(-dx, -dz), depuisTour: Infinity })
+    if (this.solide) return this.secouer(dx, dz, 1)
+    this.accuser(dx, dz, 1)
+    Object.assign(this, { reaction, miroir, vx: dx * pousse, vz: dz * pousse, depuisTour: Infinity })
     this.passer('encaisse')
+  }
+
+  /** Il prend ce coup de là d'où il vient : de face, il fait face à celui qui frappe ; de dos ou de côté, il reste tourné comme il est. */
+  private accuser(dx: number, dz: number, force: number): void {
+    const vers = Math.atan2(-dx, -dz)
+    const face = this.estUnBoss ? 1 : Math.cos(vers - this.cap)
+    if (face > DE_FACE) this.cap = vers
+    this.pris = face > DE_FACE ? 'devant' : face < -DE_FACE ? 'derrière' : Math.sin(vers - this.cap) > 0 ? 'gauche' : 'droite'
+    this.secouer(dx, dz, force)
+  }
+
+  private secouer(dx: number, dz: number, force: number): void {
+    this.secoue = { n: this.secoue.n + 1, dx, dz, force }
+  }
+
+  /** Combien de temps le dernier coup le fait chanceler. */
+  get chancelle(): number {
+    return this.pris === 'derrière' && this.reaction !== 'tour' ? Math.max(DANS_LE_DOS, ENCAISSE[this.reaction]) : ENCAISSE[this.reaction]
   }
 
   /** Un coup part vers lui : il lève sa garde. */
@@ -335,6 +367,7 @@ export class Mannequin {
     this.vx = dx * 1.6
     this.vz = dz * 1.6
     this.cap = Math.atan2(-dx, -dz)
+    this.secouer(dx, dz, casse ? 1 : PARE)
     this.depuisPare = 0
     this.pares++
     this.passer(casse ? 'ouvert' : 'couvert')
@@ -381,7 +414,7 @@ export class Mannequin {
   /** Neuf, à sa place. */
   revenir(): void {
     const { x, y, z, cap } = this.depart
-    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, vaincu: false, vie: this.depart.arme ? VIE[this.depart.arme] : Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
+    Object.assign(this, { x, y, z, cap: enRadians(cap), vx: 0, vy: 0, vz: 0, arret: 0, vise: false, tape: false, ouvre: false, trompe: false, perdu: false, contreUnMur: false, seReleve: false, coupe: null, jambes: null, enPlace: false, roulis: 0, depuisReleve: Infinity, vaincu: false, envol: 0, doitSeRelever: false, vie: this.depart.arme ? VIE[this.depart.arme] : Infinity, lance: false, jete: false, depuisTour: Infinity, depuisPare: Infinity, englue: false, retenu: false })
     this.passer('garde')
     this.allure = null
     this.prendre(this.depart.arme ? 'traine' : 'combat')
@@ -442,7 +475,9 @@ export class Mannequin {
 
   /** Un coup le touche. `dx`, `dz` : sa direction. `suspension` : combien de temps il peut rester en l'air. */
   recevoir(coup: Effet, dx: number, dz: number, arret: number, suspension: number): void {
-    const effet = this.subir(coup)
+    const subi = this.subir(coup)
+    // Il redescend : plus rien ne l'y retient.
+    const effet: Effet = subi.genre === 'suspend' && this.doitSeRelever ? { genre: 'projette', plie: true, pousse: subi.pousse, monte: 2, releve: true } : subi
     this.arret = arret
     if (effet.genre === 'eclate') {
       this.enPlace = true
@@ -451,6 +486,7 @@ export class Mannequin {
     }
     if (effet.genre === 'encaisse' && effet.reaction !== 'fort' && this.solide) {
       this.arret = Math.min(arret, 0.03)
+      this.secouer(dx, dz, 1)
       return
     }
     // Déjà en l'air, l'encre le tient encore.
@@ -459,7 +495,11 @@ export class Mannequin {
     this.vx = dx * pousse
     this.vz = dz * pousse
     this.vy = 0
-    this.cap = Math.atan2(-dx, -dz)
+    if (effet.genre === 'encaisse' || effet.genre === 'projette' || effet.genre === 'fauche') this.accuser(dx, dz, effet.genre === 'encaisse' ? 1 : JETTE)
+    else {
+      this.cap = Math.atan2(-dx, -dz)
+      this.secouer(dx, dz, SOULEVE)
+    }
     this.depuisTour = Infinity
     this.vol = null
     this.seReleve = 'releve' in effet && effet.releve === true
@@ -550,6 +590,7 @@ export class Mannequin {
     if (sol && this.y - sol.hauteur < 0.6) {
       this.y = sol.hauteur
       this.miroir = false
+      this.pris = 'devant'
       this.reaction = 'ventre'
       this.passer(ouvert ? 'ouvert' : 'encaisse')
     } else this.suspendre(this.y, suspension)
@@ -561,6 +602,10 @@ export class Mannequin {
     if (this.arret > 0) {
       this.arret -= dt
       return false
+    }
+    if (this.surSesPieds) {
+      this.envol = 0
+      this.doitSeRelever = false
     }
     this.depuis += dt
     this.depuisTour += dt
@@ -575,8 +620,8 @@ export class Mannequin {
     switch (this.etat) {
       case 'garde':
       case 'encaisse':
-        this.regarder(perso, dt)
-        if (this.etat === 'encaisse' && this.depuis >= ENCAISSE[this.reaction]) this.passer(this.aBout ? 'sonné' : 'garde')
+        if (this.etat === 'garde' || this.pris === 'devant' || this.depuis > SE_RETOURNE) this.regarder(perso, dt)
+        if (this.etat === 'encaisse' && this.depuis >= this.chancelle) this.passer(this.aBout ? 'sonné' : 'garde')
         this.laisserPasser(perso)
         this.freiner(dt, this.etat === 'encaisse' && this.reaction === 'fort' ? GLISSADE : USURE)
         this.glisser(terrain, dt)

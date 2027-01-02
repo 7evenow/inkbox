@@ -27,6 +27,8 @@ const OCCUPATIONS: readonly Occupation[] = [
   { nom: 'Son baillement', claquements: [] },
 ]
 
+const SUR_LA_HANCHE: Occupation = { nom: ATTENTE, claquements: [] }
+
 export const SES_ATTENTES = [ATTENTE, ...OCCUPATIONS.map(({ nom }) => nom)]
 
 /** Elle s'occupe après ce temps sans bouger, puis attend ce temps-là avant de recommencer. En secondes. */
@@ -38,6 +40,8 @@ export class Attentes {
   private rang = 0
   private debut: number | null = null
   private prochaine = PATIENCE
+  /** Sa forme de base est neutre : poser la main sur la hanche devient une occupation comme une autre, la première. */
+  neutre = false
 
   /** Elle n'est plus tranquille. Le geste suivant sera un autre. */
   oublier(): void {
@@ -53,7 +57,8 @@ export class Attentes {
       if (this.calme < this.prochaine) return null
       this.debut = this.calme
     }
-    const { nom, claquements } = OCCUPATIONS[this.rang]!
+    const faire = this.neutre ? [SUR_LA_HANCHE, ...OCCUPATIONS] : OCCUPATIONS
+    const { nom, claquements } = faire[this.rang % faire.length]!
     const duree = durees(nom)
     const depuis = this.calme - this.debut
     for (const claquement of claquements) {
@@ -63,7 +68,7 @@ export class Attentes {
     if (depuis < duree) return { nom, place: depuis / duree }
     this.debut = null
     this.prochaine = this.calme + PAUSE
-    this.rang = (this.rang + 1) % OCCUPATIONS.length
+    this.rang = (this.rang + 1) % faire.length
     return null
   }
 }

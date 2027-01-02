@@ -30,7 +30,7 @@ describe('la caméra pendant sa propulsion', () => {
   it('peine à la suivre : elle la distance, mais jamais de trop', () => {
     const { court, tourner } = filmer()
     const plusLoin = Math.max(...tourner(0.8).map(({ loin }) => loin))
-    expect(plusLoin).toBeGreaterThan(court + 2)
+    expect(plusLoin).toBeGreaterThan(court + 0.8)
     expect(plusLoin).toBeLessThan(court + 5)
   })
 

@@ -12,6 +12,8 @@ import { Robot } from './deuxieme/robots'
 /** Elle, face à lui, sur le toit du parking. */
 function defier(): Robot {
   const robot = new Robot(salleEssai())
+  // Ce combat est réglé sur ses anciens enchaînements : à revoir quand le nouveau combo sera validé.
+  robot.jeu.pouvoirs.reglages.combat.boxe = 0
   robot.jeu.defier(TRAITRE)
   robot.jeu.relever()
   return robot

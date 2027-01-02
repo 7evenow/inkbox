@@ -27,6 +27,17 @@ export class Assiette {
     this.vrille.oublier()
   }
 
+  /** Son cap saute de tant, en radians : ce qui la penche reste penché vers le même endroit de la ville. */
+  tourner(de: number): void {
+    const [cos, sin] = [Math.cos(de), Math.sin(de)]
+    const { roulis, tangage } = this
+    for (const quoi of ['valeur', 'vitesse'] as const) {
+      const [r, t] = [roulis[quoi], tangage[quoi]]
+      roulis[quoi] = r * cos - t * sin
+      tangage[quoi] = t * cos + r * sin
+    }
+  }
+
   /** `deCote` : ce que sa vitesse vient de gagner vers sa gauche, en m/s. `pente` : de combien sa route la penche en avant, en radians. */
   avancer(deCote: number, pente: number, dt: number): void {
     this.roulis.vitesse += borner(deCote, -CHOC, CHOC) * PENCHE

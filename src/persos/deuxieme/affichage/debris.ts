@@ -22,14 +22,16 @@ export class Debris {
   private readonly volee: Volee
   private readonly tirage = hasard(37)
 
+  /** `brulants` : une explosion vient de les arracher, et non un coup. */
   constructor(
     loge: Loge,
     private readonly terrain: Terrain,
+    brulants = true,
   ) {
     const cube = new THREE.BoxGeometry(1, 1, 1).toNonIndexed()
     cube.deleteAttribute('normal')
     cube.deleteAttribute('uv')
-    this.volee = new Volee(loge, cube, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [COULEURS], encre: [ENCRE, ENCRE_DE_DEBRIS] }, { uSoleil: loge.soleil })
+    this.volee = new Volee(loge, cube, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [COULEURS], encre: [ENCRE, ENCRE_DE_DEBRIS] }, { uSoleil: loge.soleil, uBrulants: { value: brulants } })
   }
 
   vider(): void {

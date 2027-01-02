@@ -40,11 +40,12 @@ export class Bras {
     }
   }
 
-  /** Cette main-là se tend vers là, de longueur 1 : elle vient d'y jeter une explosion. */
-  viser(cote: number, { x, y, z }: { x: number; y: number; z: number }): void {
+  /** Cette main-là se tend vers là, de longueur 1 : elle y jette une explosion. `dans` : le temps avant, en secondes. */
+  viser(cote: number, { x, y, z }: { x: number; y: number; z: number }, dans = 0): void {
     const main = this.mains[cote > 0 ? 'G' : 'D']
     main.sens.set(x, y, z).normalize()
-    main.age = 0
+    // Déjà tendue, elle le reste.
+    main.age = dans === 0 && Math.abs(main.age) < SORT ? main.age : -dans
   }
 
   /** Une fois sa pose écrite. */

@@ -3,7 +3,10 @@ import type { Evenement } from '../src/persos/premier/simulation/evenements'
 import type { Element } from '../src/ville/elements'
 import { pourChaquePerso, type RobotDe, terrainVague } from './robots'
 
-pourChaquePerso((Robot) => {
+pourChaquePerso((Robot, qui) => {
+  /** Glisser n'importe où : la deuxième ne glisse que pour passer sous quelque chose. Ailleurs, la même touche la fait esquiver (`deuxieme/esquive-libre.test.ts`). */
+  const enGlissant = it.skipIf(qui === 'deuxieme')
+
   /** Un robot qui court droit devant. Après 2,2 s, il est lancé à fond. */
   function lance(robot = new Robot(), duree = 2.2): RobotDe {
     robot.jeu.diriger(0, 1)
@@ -34,7 +37,7 @@ pourChaquePerso((Robot) => {
     })
 
   describe('glisser', () => {
-    it('part tout de suite, 12 % plus vite', () => {
+    enGlissant('part tout de suite, 12 % plus vite', () => {
       const robot = lance()
       const avant = robot.corps.vitesse
       glisser(robot, false).pas()
@@ -42,7 +45,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeCloseTo(avant * 1.12, 1)
     })
 
-    it('dure moins d’une demi-seconde si Ctrl est à peine touché, puis il court encore', () => {
+    enGlissant('dure moins d’une demi-seconde si Ctrl est à peine touché, puis il court encore', () => {
       const robot = glisser(lance(), false)
       robot.pas()
       expect(robot.jusqua(() => robot.jeu.mouvement === 'course')).toBeLessThan(0.45)
@@ -50,7 +53,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeGreaterThan(12.2)
     })
 
-    it('file de plus en plus lentement si Ctrl est gardé, puis il se relève et repart', () => {
+    enGlissant('file de plus en plus lentement si Ctrl est gardé, puis il se relève et repart', () => {
       const robot = glisser(lance(), true)
       const depart = robot.corps.z
       robot.pas()
@@ -63,7 +66,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeGreaterThan(8.5)
     })
 
-    it('ne lance jamais au-delà de la vitesse maximale, même en recommençant sans arrêt', () => {
+    enGlissant('ne lance jamais au-delà de la vitesse maximale, même en recommençant sans arrêt', () => {
       const robot = lance()
       robot.jouer(6, (temps) => {
         if (Math.round(temps * 120) % 40 === 0) glisser(robot, false)
@@ -72,7 +75,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeGreaterThan(12.2)
     })
 
-    it('compte même si Ctrl est pressé en même temps que le départ', () => {
+    enGlissant('compte même si Ctrl est pressé en même temps que le départ', () => {
       const robot = new Robot()
       robot.jeu.diriger(0, 1)
       glisser(robot, true).jouer(0.15)
@@ -80,7 +83,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeGreaterThan(8)
     })
 
-    it('se dirige, sans perdre de vitesse', () => {
+    enGlissant('se dirige, sans perdre de vitesse', () => {
       const robot = glisser(lance(), true)
       robot.jeu.diriger(1, 0)
       robot.jouer(0.4)
@@ -144,7 +147,7 @@ pourChaquePerso((Robot) => {
       expect(robot.jeu.mouvement).toBe('saut')
     })
 
-    it('prend de la vitesse dans une descente et en perd dans une montée', () => {
+    enGlissant('prend de la vitesse dans une descente et en perd dans une montée', () => {
       const colline: Element = { forme: 'pente', x: 0, y: 0, z: 0, largeur: 20, hauteur: 10, profondeur: 30, matiere: 'sol' }
       const essai = (sens: number, duree: number) => {
         const z = -14 * sens
@@ -170,7 +173,7 @@ pourChaquePerso((Robot) => {
   })
 
   describe('sauter pendant une glissade', () => {
-    it('fait un saut comme les autres, sans perdre de vitesse', () => {
+    enGlissant('fait un saut comme les autres, sans perdre de vitesse', () => {
       const normal = lance().sauter(1)
       const robot = glisser(lance(), true)
       robot.jouer(0.2)
@@ -180,7 +183,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeCloseTo(avant, 1)
     })
 
-    it('compte encore juste après avoir glissé dans le vide', () => {
+    enGlissant('compte encore juste après avoir glissé dans le vide', () => {
       const robot = plateforme(5)
       robot.jeu.diriger(0, 1)
       robot.jusqua(() => robot.corps.z > 9)
@@ -242,7 +245,7 @@ pourChaquePerso((Robot) => {
       expect(robot.corps.vitesse).toBeGreaterThan(avant)
     })
 
-    it('laisse la place à une glissade si Ctrl est gardé, ou pressé juste avant le sol', () => {
+    enGlissant('laisse la place à une glissade si Ctrl est gardé, ou pressé juste avant le sol', () => {
       expect(tomber(5, (robot) => glisser(robot, true)).jeu.mouvement).toBe('glissade')
       const auDernierMoment = tomber(5, (robot) => {
         robot.jusqua(() => robot.corps.y < 1)
@@ -251,7 +254,7 @@ pourChaquePerso((Robot) => {
       expect(auDernierMoment.jeu.mouvement).toBe('glissade')
     })
 
-    it('enchaîne sur une glissade si Ctrl est pressé pendant qu’il roule', () => {
+    enGlissant('enchaîne sur une glissade si Ctrl est pressé pendant qu’il roule', () => {
       const robot = tomber(3)
       robot.jouer(0.1)
       glisser(robot, true).jouer(0.1)
@@ -425,7 +428,7 @@ pourChaquePerso((Robot) => {
   })
 
   describe('le perso', () => {
-    it('prévient de chaque mouvement une seule fois', () => {
+    enGlissant('prévient de chaque mouvement une seule fois', () => {
       const robot = lance()
       noms(robot)
       glisser(robot, false).jouer(0.6)

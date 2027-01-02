@@ -1,5 +1,7 @@
 import { borner } from '../../../commun/maths'
 import type { Terrain } from '../../../simulation/terrain'
+import type { Bord } from './bord'
+import type { Jeu } from './jeu'
 
 export interface Point {
   readonly x: number
@@ -15,6 +17,15 @@ const [MONTE_ENCORE, MONTE_AU_PLUS] = [0.4, 4]
 const [PESE_MIN, DECOLLE] = [6, 3.5]
 /** La place qu'il lui faut en chemin : ses pieds, sa tête, et ses deux épaules. De côté, et en hauteur. */
 const SON_CORPS = [[0, 0.3], [0, 1.8], [0.32, 1], [-0.32, 1]] as const
+
+/** Elle passe un peu au-dessus du bord. */
+const MARGE = 0.25
+/** Une courbe plus serrée que ça, en m/s², serait trop cassée : elle prend un peu plus de temps, sans dépasser cette durée. Son vol le plus court, en secondes. */
+const [PESE_MAX, VOL_MIN, VOL_MAX] = [40, 0.27, 1.4]
+/** Quelque chose l'arrêterait en chemin : elle passe par-dessus, en cloche. Sous un plafond, elle file presque droit. */
+const DETOURS = [26, 3]
+/** Tout près du bord, c'est lui qu'elle trouverait sur sa route. */
+const JUSQU_AU_BORD = 0.8
 
 /** Une explosion la jette d'un point à un autre : elle part d'un coup, l'air la freine, son poids la courbe. */
 export class Jet {
@@ -41,16 +52,6 @@ export class Jet {
   /** Sa vitesse moyenne. */
   get allure(): number {
     return Math.hypot(this.vers.x, this.vers.y, this.vers.z) / this.duree
-  }
-
-  /** Le même vol, vers un point un peu à côté. */
-  vise(vers: Point): Jet {
-    return new Jet(vers, this.duree, this.pese, this.ralentit)
-  }
-
-  /** En plein vol, une main la pousse vers là : elle y sera dans ce temps-là. */
-  devie(vers: Point, reste: number): Jet {
-    return new Jet(vers, reste, this.pese, this.ralentit)
   }
 
   /** Où elle en est à cette part de son vol, vu d'où elle est partie. */
@@ -95,4 +96,29 @@ export function aPlat(haut: number, duree: number): number {
   const couche = (haut * frein - encore * ouvre) / (ouvre / frein - duree)
   const plonge = (frein * (DECOLLE * parcouru - haut)) / (duree - parcouru)
   return Math.max(PESE_MIN, couche, plonge)
+}
+
+/** Son vol jusqu'à ce bord, d'une seule explosion. `dans` : elle part dans ce temps-là, et avance encore d'ici là. */
+export function versLeBord(jeu: Jeu, bord: Bord, dans = 0): Jet {
+  return trajets(jeu, bord, dans).find((jet) => jet.passe(jeu.terrain, jeu.corps, JUSQU_AU_BORD)) ?? trajets(jeu, bord, dans)[0]!
+}
+
+/** La part de son élan qu'elle garde avant de partir vers ce bord. */
+export const gardeVers = (jeu: Jeu, bord: Bord): number => jeu.pouvoirs.garde(jeu, bord.piedsX - jeu.corps.x, bord.piedsY - jeu.corps.y, bord.piedsZ - jeu.corps.z)
+
+/** D'une seule explosion, rien ne l'arrêterait avant ce bord. */
+export const cheminLibre = (jeu: Jeu, bord: Bord): boolean => trajets(jeu, bord, jeu.pouvoirs.reglages.propulsion.appui * gardeVers(jeu, bord)).some((jet) => jet.passe(jeu.terrain, jeu.corps, JUSQU_AU_BORD))
+
+/** En l'air, vers un point plus bas d'au moins ça, en mètres : elle y plonge tout droit, sans remonter d'abord. Ce qui courbe alors son vol, en m/s². */
+const [PLUS_BAS, PLONGE] = [1.5, 9]
+
+/** Tout droit, puis en cloche, puis au plus bas. */
+function trajets({ corps, pouvoirs }: Jeu, bord: Bord, dans: number): Jet[] {
+  const vers = { x: bord.piedsX - corps.x - corps.vx * dans, y: bord.piedsY + MARGE - corps.y - corps.vy * dans, z: bord.piedsZ - corps.z - corps.vz * dans }
+  let duree = Math.max(VOL_MIN, Math.hypot(vers.x, vers.y, vers.z) / pouvoirs.reglages.propulsion.allure)
+  const direct = duree
+  // Au pied d'un mur, ou bien au-dessus du bord, son vol serait trop cassé.
+  while (duree < VOL_MAX && aPlat(vers.y, duree) > PESE_MAX) duree *= 1.08
+  const jets = [aPlat(vers.y, duree), ...DETOURS].map((pese) => new Jet(vers, duree, pese))
+  return corps.auSol || vers.y > -PLUS_BAS ? jets : [new Jet(vers, direct, PLONGE), ...jets]
 }

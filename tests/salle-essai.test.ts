@@ -8,7 +8,7 @@ import { ENTREE } from '../src/ville/quartier'
 import { RETOUR, SORTIE } from '../src/ville/toits'
 import { pourChaquePerso, type RobotDe } from './robots'
 
-pourChaquePerso((Robot) => {
+pourChaquePerso((Robot, qui) => {
   /** Place un robot quelque part dans la salle et le fait courir tout droit. */
   function robotEn(x: number, y: number, z: number, vers: [number, number], duree = 0): RobotDe {
     const robot = new Robot(salleEssai())
@@ -67,10 +67,11 @@ pourChaquePerso((Robot) => {
       robot.jeu.presser('glisse')
       robot.jeu.ordres.glisseGarde = true
       robot.jusqua(() => robot.corps.z < 11)
-      expect(robot.corps.vitesse).toBeGreaterThan(15)
+      // La deuxième esquive d'abord, et ne se met à glisser qu'en arrivant aux barres.
+      expect(robot.corps.vitesse).toBeGreaterThan(qui === 'deuxieme' ? 11 : 15)
       robot.jusqua(() => robot.corps.z < 1.5)
       expect(robot.jeu.mouvement).toBe('glissade')
-      expect(robot.corps.vitesse).toBeGreaterThan(9)
+      expect(robot.corps.vitesse).toBeGreaterThan(qui === 'deuxieme' ? 8 : 9)
     })
 
     it('passe sous les barres en glissant, pas debout', () => {

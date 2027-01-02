@@ -87,9 +87,9 @@ export class Plateau {
 
   static async ouvrir(toile: HTMLCanvasElement, qui: Qui): Promise<Plateau> {
     const troupe = new Troupe()
-    const mannequin = mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs))
-    const ennemi = mannequin.then((communs) => Moule.lire(ENNEMI, communs))
-    const pnj = ennemi.then((communs) => Moule.lire(PNJ, communs))
+    const mannequin = mouvementsDeBase().then((communs) => Moule.entier(MANNEQUIN, communs))
+    const ennemi = mannequin.then((communs) => Moule.entier(ENNEMI, communs))
+    const pnj = ennemi.then((communs) => Moule.entier(PNJ, communs))
     const [perso, lui, bande, passant, chat] = await Promise.all([troupe.appeler(qui), mannequin, ennemi, pnj, Moule.lire(CHAT)])
     const reglages = reglagesDeDepart()
     Object.assign(reglages.adversaires, { attaque: 0, parade: 0 })

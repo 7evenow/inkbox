@@ -3,12 +3,13 @@ import { angleCourt, approcher, borner, lisser, melanger, palier } from '../comm
 import type { Reglages } from '../reglages'
 import { deLaBase, type Signal } from '../simulation/evenements'
 import { CENTRE } from '../simulation/mouvements/barre'
-import { Animations, type Piste } from './animations'
+import { Animations, type Melange, type Piste } from './animations'
 import { Fardeau, RAMASSER, RENDRE } from './fardeau'
 import { DU_PARKOUR, GestesDeParkour } from './gestes-parkour'
 import { Mains } from './mains'
 import type { InfosGeste } from './moule'
 import type { Perso } from './perso'
+import { Temoins } from './temoins'
 import type { Vue } from './vue'
 
 /** Les quatre allures, de l'arrêt au sprint : la vitesse du jeu à laquelle chacune se voit seule. */
@@ -51,7 +52,7 @@ const SUR_PLACE = 1.5
  * Les moments clés de la roulade : il plonge, ses mains touchent, ses pieds se posent devant lui et la course le reprend.
  * La fin sert à sortir d'une glissade : il est accroupi, puis il repart, le pied gauche devant.
  */
-const ROULADE = { plongeon: 0.2, contact: 0.38, pieds: 0.745, accroupi: 0.84, depart: 1 }
+export const ROULADE = { plongeon: 0.2, contact: 0.38, pieds: 0.745, accroupi: 0.84, depart: 1 }
 /** Part de la roulade où il tourne. Le reste du temps, il est déjà en train de repartir. */
 const TOUR = 0.8
 /** Dans l'animation du saut sur place : il commence à plier les jambes, il est prêt à bondir, il est ramassé au plus bas. */
@@ -65,7 +66,11 @@ export const ETIREMENT = { simple: 1.9, super: 3.4 } as const
 const SAUT_COURU = 3
 /** Temps avant de toucher le sol auquel il tend les jambes, ou plonge s'il va rouler. */
 const PREPARATION = 0.13
-const PLONGEON = 0.2
+export const PLONGEON = 0.2
+/** Ses jambes rejoignent alors sa réception en ce temps-là, en secondes. */
+const SE_RECOIT = 0.14
+/** Il décolle dans son saut en ce temps-là, en secondes. Et son geste n'avance pas plus vite que ça, en parts par seconde : un saut court n'en montre pas tout. */
+const [DECOLLE, VITE] = [0.16, 2.2]
 /** Sans bouger pendant ce temps, il s'impatiente. */
 const PATIENCE = 6
 /** Il repart d'un demi-tour en poussant sur le pied qui freinait : le gauche, à ce moment de la foulée. */
@@ -79,11 +84,13 @@ const POUSSEE = 0.2
  * Un perso qui a d'autres gestes l'étend dans son dossier. Il récrit surtout `choisir`, et s'y sert de `faire` et de `tenir`.
  */
 export class Gestes {
+  /** Ce que l'aide à l'écran montre de ses effets calculés. */
+  readonly temoins = new Temoins()
   protected readonly animations: Animations
   protected readonly infos: Readonly<Record<string, InfosGeste>>
   protected readonly bascule = new THREE.Group()
   protected readonly inclinaison = new THREE.Group()
-  private readonly corps = new THREE.Group()
+  protected readonly corps = new THREE.Group()
   private readonly parkour: GestesDeParkour
   protected readonly mains: Mains
   private readonly fardeau: Fardeau
@@ -113,7 +120,7 @@ export class Gestes {
   private tenu = 0
 
   /** De combien il penche, à sa gauche et vers l'avant. */
-  private roulis = 0
+  protected roulis = 0
   private tangage = 0
   private cote = 0
   /** De combien il tourne la tête, à sa gauche. */
@@ -123,11 +130,13 @@ export class Gestes {
   private avantVz = 0
   /** Écrasement : positif quand il se tasse, négatif quand il s'étire. */
   private tasse = 0
+  /** De combien il se tasse, au plus, en chargeant un super saut. */
+  protected readonly compression: number = COMPRESSION
   /** Un choc l'augmente, un élan la diminue. Voir `ETIREMENT`. */
   protected vitesseTasse = 0
 
-  /** `siennes` : les animations que ce perso a en plus. `Parkour` : sa façon à lui de s'agripper, s'il en a une. */
-  constructor(perso: Perso, siennes: readonly string[] = [], Parkour = GestesDeParkour) {
+  /** `siennes` : les animations que ce perso a en plus. `Parkour` : sa façon à lui de s'agripper, s'il en a une. `melange` : comment ses gestes se mélangent. */
+  constructor(perso: Perso, siennes: readonly string[] = [], Parkour = GestesDeParkour, melange: Melange = {}) {
     this.mains = new Mains(perso)
     this.fardeau = new Fardeau(perso)
     // place > bascule > inclinaison > corps > modèle : chaque effet a son propre étage.
@@ -137,7 +146,7 @@ export class Gestes {
     this.corps.add(perso.modele)
     this.infos = perso.moule.infos
     const noms = [...ALLURES.map((allure) => allure.nom), 'Attente', 'Frein', 'Chute', 'Glissade', 'Roulade', ...Object.values(RAMASSER), ...Object.values(RENDRE), ...siennes, ...Object.keys(SAUTS), ...Object.keys(FIGURES), ...DU_PARKOUR]
-    this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES })
+    this.animations = new Animations(perso, noms, { ...SAUTS, ...FIGURES }, melange)
     this.parkour = new Parkour(this.animations, this.mains)
     this.regard = [
       { nom: 'torse', part: 0.45 },
@@ -169,6 +178,8 @@ export class Gestes {
       case 'reception':
         this.depuisReception = 0
         this.vitesseTasse += borner(evenement.choc * 0.24, 0.6, 4.2)
+        // Un saut trop court pour que ses jambes aient fini de chercher le sol : elles finissent en l'amortissant.
+        if (this.vole && SAUTS[this.saut].touche - this.piste(this.saut).place > 0.02) this.animations.couper(SE_RECOIT)
         this.piste(this.saut).place = SAUTS[this.saut].touche
         this.vaRouler = evenement.amortie
         // Le saut couru retombe sur le pied droit, son miroir sur le gauche.
@@ -223,6 +234,7 @@ export class Gestes {
     this.tasser(vue, reglages, dt)
     this.basculer(vue, dt)
     this.bascule.parent!.updateMatrixWorld(true)
+    this.poserLesPieds(vue)
     this.mains.avancer(vue.murProche, dt)
   }
 
@@ -238,6 +250,9 @@ export class Gestes {
     else if (vue.mouvement === 'accroupi') this.seRamasser(vue, dt)
     else this.courir(vue, reglages, dt)
   }
+
+  /** Son corps est à sa place : un perso peut corriger ses appuis. */
+  protected poserLesPieds(_vue: Vue): void {}
 
   /** Vrai quand son élan ne doit pas le pencher. */
   protected estTenu(_vue: Vue): boolean {
@@ -312,7 +327,19 @@ export class Gestes {
     this.inclinaison.position.x = lisser(this.inclinaison.position.x, versLaGauche, 12, dt)
   }
 
-  private courir(vue: Vue, reglages: Reglages, dt: number): void {
+  /** La vitesse à laquelle cette allure se voit seule, chez ce perso. */
+  private seule(i: number): number | undefined {
+    const allure = ALLURES[i]
+    return allure && (this.infos[allure.nom]!.seule ?? allure.vitesse)
+  }
+
+  /** Celle à partir de laquelle elle se voit déjà seule. */
+  private seuleDes(i: number): number | undefined {
+    const allure = ALLURES[i]
+    return allure && (this.infos[allure.nom]!.seuleDes ?? this.seule(i))
+  }
+
+  protected courir(vue: Vue, reglages: Reglages, dt: number): void {
     const { vitesse } = vue
     const demiTour = vue.mouvement === 'demi-tour'
     this.vole = false
@@ -323,34 +350,58 @@ export class Gestes {
     }
     // Après un demi-tour, il se jette dans la course sans repasser par la marche.
     const relance = palier(0.3, 0.15, this.depuisDemiTour) * vue.force
-    const allure = Math.max(vitesse, relance * ALLURES[2].vitesse)
+    const allure = Math.max(vitesse, relance * this.seule(2)!, this.allureVisee(vue, dt))
 
     // Un mélange des deux allures voisines, les pieds en rythme.
     let cadence = 0
-    ALLURES.forEach(({ nom, vitesse: ici }, i) => {
-      const avant = ALLURES[i - 1]?.vitesse
-      const apres = ALLURES[i + 1]?.vitesse
+    ALLURES.forEach(({ nom }, i) => {
+      // Une allure peut se voir seule de telle à telle vitesse : on ne mélange que ce qui se ressemble.
+      const [avant, ici, fin, apres] = [this.seule(i - 1), this.seuleDes(i)!, this.seule(i)!, this.seuleDes(i + 1)]
       const piste = this.piste(nom)
       if (allure < ici) piste.but = avant === undefined ? 1 : borner((allure - avant) / (ici - avant), 0, 1)
-      else piste.but = apres === undefined ? 1 : borner((apres - allure) / (apres - ici), 0, 1)
+      else piste.but = apres === undefined ? 1 : borner((apres - allure) / (apres - fin), 0, 1)
       if (nom === 'Repos') return
       // Ses jambes suivent sa vitesse, jusqu'à une cadence limite : au-delà, ses bonds s'allongent.
-      cadence += (piste.but * Math.min(reglages.perso.cadence, vitesse / this.infos[nom]!.vitesse)) / piste.duree
+      cadence += (piste.but * borner(vitesse / this.infos[nom]!.vitesse, this.plancher(nom), reglages.perso.cadence)) / piste.duree
     })
     const avant = this.phase
-    this.phase = (avant + cadence * dt) % 1
+    this.phase = (avant + cadence * this.rythme(cadence, vue, dt) * dt) % 1
     this.pose = Math.floor(avant * 2) !== Math.floor(this.phase * 2) && vue.force > 0
-    for (const nom of ['Marche', 'Course', 'Sprint']) this.piste(nom).place = this.phase
+    for (const nom of ['Marche', 'Course', 'Sprint']) this.piste(nom).place = (this.phase + this.decalage(nom)) % 1
     this.piste('Repos').boucler(dt)
 
-    // Il freine : le corps en arrière, tant qu'il glisse encore.
-    if (demiTour) this.animations.remplacer('Frein', 1)
-    else if (vue.force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
-    this.piste('Frein').boucler(dt)
+    this.freiner(vue, dt)
 
     this.attendre(vue, dt)
     this.seRelever(vue, dt)
     this.sortirDuBas(vue, dt)
+  }
+
+  /** De combien cette allure est en avance sur sa foulée, de 0 à 1. */
+  protected decalage(_nom: string): number {
+    return 0
+  }
+
+  /** La cadence la plus lente de cette allure : plus bas, elle paraîtrait au ralenti. */
+  protected plancher(_nom: string): number {
+    return 0
+  }
+
+  /** L'allure où il va : un perso peut entrer dans sa course sans passer par la marche. En m/s. */
+  protected allureVisee(_vue: Vue, _dt: number): number {
+    return 0
+  }
+
+  /** De combien presser ou retenir sa foulée à ce moment-là. `cadence` : en foulées par seconde. */
+  protected rythme(_cadence: number, _vue: Vue, _dt: number): number {
+    return 1
+  }
+
+  /** Il freine : le corps en arrière, tant qu'il glisse encore. */
+  protected freiner({ mouvement, force, vitesse }: Vue, dt: number): void {
+    if (mouvement === 'demi-tour') this.animations.remplacer('Frein', 1)
+    else if (force === 0) this.animations.remplacer('Frein', palier(0.4, 2, vitesse))
+    this.piste('Frein').boucler(dt)
   }
 
   protected arrete({ mouvement, auSol, vitesse, force }: Vue): boolean {
@@ -437,6 +488,8 @@ export class Gestes {
     else this.saut = this.phase < 0.42 || this.phase > 0.92 ? 'Saut en course' : 'Saut en course (miroir)'
     const { envol, sommet } = SAUTS[this.saut]
     this.piste(this.saut).place = melanger(envol, sommet, depart)
+    // Un saut se voit tout de suite, même avec un fondu long : chaque os y part avec l'élan qu'il avait.
+    this.animations.couper(DECOLLE)
   }
 
   private voler(vue: Vue, reglages: Reglages, dt: number): void {
@@ -449,7 +502,7 @@ export class Gestes {
     const pose = elan > 0 ? melanger(sommet, envol + 0.05, Math.min(1, elan)) : melanger(sommet, descente, Math.min(1, -elan))
     const prepare = palier(PREPARATION, 0.02, vue.avantLeSol)
     // Elle ne revient jamais en arrière et ne saute aucune image.
-    piste.place = approcher(piste.place, Math.max(piste.place, melanger(pose, touche, prepare)), 4.5 * dt)
+    piste.place = approcher(piste.place, Math.max(piste.place, melanger(pose, touche, prepare)), VITE * dt)
 
     // Une longue chute a sa propre pose, les bras pliés près du corps.
     const longue = palier(9.5, 15, -vue.vy) * (1 - prepare)
@@ -525,7 +578,7 @@ export class Gestes {
 
   /** Un ressort qui rebondit un peu : il s'étire au saut et se tasse à la réception. Il se comprime avant un super saut. */
   private tasser(vue: Vue, reglages: Reglages, dt: number): void {
-    const repos = vue.mouvement === 'accroupi' ? COMPRESSION * vue.charge : 0
+    const repos = vue.mouvement === 'accroupi' ? this.compression * vue.charge : 0
     const etapes = Math.max(1, Math.ceil(dt * 240))
     for (let i = 0; i < etapes; i++) {
       this.vitesseTasse += (520 * (repos - this.tasse) - 26 * this.vitesseTasse) * (dt / etapes)

@@ -18,6 +18,9 @@ const LA_JETTENT: readonly Souffle[] = ['jet', 'décolle', 'plonge']
 /** Quand elle lui tourne autour, elle y est à cette part de son élan, et frappe ensuite. */
 const TOURNEE = 0.82
 
+/** De plus près que ça, elle tourne autour de lui autant que son coup le veut. En mètres. */
+const TOURNE_ENTIER = 2
+
 /** Vers lui, ou là où il pousse, ou là où il regarde. */
 export function versLui({ corps, ordres }: Jeu, cible: Place | null): { dx: number; dz: number; loin: number } {
   if (cible) {
@@ -99,6 +102,29 @@ export function contourner(jeu: Jeu, frappe: Frappe, cible: Mannequin, dt: numbe
   corps.sortirDesMurs(terrain)
   Object.assign(frappe, { dx: -Math.sin(angle), dz: -Math.cos(angle) })
   corps.cap = Math.atan2(frappe.dx, frappe.dz)
+}
+
+/** En le rejoignant, elle passe autour de lui : elle le frappe d'un autre côté que celui d'où elle vient. De loin, elle tourne moins. Sans sol où arriver, ou sans place, elle va tout droit. */
+export function cotoyer(jeu: Jeu, frappe: Frappe, cible: Mannequin, avant: number, dt: number): void {
+  const { corps, terrain } = jeu
+  const { coup: { touche, distance, boxe, enLAir }, place, debut, tour } = frappe
+  const tourne = boxe!.tourne! * Math.min(1, TOURNE_ENTIER / tour.loin)
+  const ou = (a: number): readonly [number, number] => {
+    const part = palier(debut, touche, a)
+    const angle = tour.angle + tourne * part
+    const loin = melanger(tour.loin, distance, borner((a - debut) / (touche - debut), 0, 1) ** S_ELANCE)
+    return [cible.x + Math.sin(angle) * loin, cible.z + Math.cos(angle) * loin]
+  }
+  const [finX, finZ] = ou(touche)
+  const sol = terrain.sol(finX, finZ, RAYON_PIEDS, corps.y + MARCHE)?.hauteur
+  const pose = corps.auSol && sol !== undefined && sol >= corps.y - MARCHE
+  if ((!enLAir && !pose) || terrain.mur(finX, finZ, RAYON_PIEDS, corps.y + MARCHE, corps.y + 1.6)) return foncer(jeu, frappe, avant, dt)
+  const [x, z] = ou(place)
+  const ici = terrain.sol(x, z, RAYON_PIEDS, corps.y + MARCHE)?.hauteur ?? corps.y
+  corps.porter(x, enLAir ? Math.max(ici === corps.y ? -Infinity : ici, melanger(corps.y, cible.y + enLAir.dessus, palier(debut, touche, place))) : ici, z, dt)
+  corps.sortirDesMurs(terrain)
+  const { dx, dz } = versLui(jeu, cible)
+  Object.assign(frappe, { dx, dz })
 }
 
 /** Elle l'a frappé derrière elle : maintenant, elle se retourne, du côté du bras ou de la jambe qui l'a touché. */

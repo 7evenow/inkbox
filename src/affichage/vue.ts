@@ -3,6 +3,7 @@ import type { Reaction, Vol } from '../simulation/adversaires/effets'
 import { type EtatDeMannequin, type Humeur, type Mannequin, type Placement, SE_REPREND, TOUCHE } from '../simulation/adversaires/mannequin'
 import { PAS } from '../simulation/horloge'
 import type { Jeu } from '../simulation/jeu'
+import { tempsDeChute } from '../simulation/mouvements/en-lair'
 import { vaRouler } from '../simulation/mouvements/roulade'
 import { DONNE } from '../simulation/mouvements/donner'
 import { RAMASSE } from '../simulation/mouvements/ramasser'
@@ -16,6 +17,8 @@ const [BAS_DES_BRAS, HAUT_DES_BRAS] = [0.9, 1.3]
 /** Il tend les mains vers une barre à cette distance de ses épaules, qui sont à cette hauteur. */
 export const CHERCHE = 1.7
 const EPAULES = 1.3
+/** Un pied monte sur ce qui dépasse de moins que ça, en mètres. */
+const MARCHE = 0.36
 
 /** La face d'un mur : un de ses points, et la direction vers laquelle elle est tournée. */
 export interface FaceDeMur {
@@ -42,6 +45,10 @@ export interface VueDeMannequin {
   arret: number
   reaction: Reaction
   miroir: boolean
+  /** D'où venait ce coup, vu de lui, combien de temps il le fait chanceler, et ce qui l'a secoué. */
+  pris: Mannequin['pris']
+  chancelle: number
+  secoue: Mannequin['secoue']
   plie: boolean
   vol: Vol | null
   roule: boolean
@@ -70,6 +77,10 @@ export interface VueDeMannequin {
   depuisHumeur: number
   avance: number
   cote: number
+  /** Sa vitesse dans la ville, en m/s. */
+  vx: number
+  vy: number
+  vz: number
   /** Il va frapper, et de quelle façon. `presse` : une esquive serait parfaite. */
   alerte: GenreDAlerte | null
   presse: boolean
@@ -113,6 +124,8 @@ export class Vue {
   remise: { readonly quoi: Objet; readonly donne: boolean; readonly place: number } | null = null
   /** De combien il se fait petit : 1 en glissade ou en roulade. Accroupi, autant que sa force. */
   bas = 0
+  /** Ses semelles raclent le sol : il glisse. */
+  racle = false
   /** De 0 à 1 : la force qu'il a ramassée, accroupi. */
   charge = 0
   /** Mètres gagnés par mètre parcouru, dans le sens de la course. */
@@ -138,6 +151,11 @@ export class Vue {
   surUnMur = false
   /** Un mur à portée de bras : ses mains ne doivent pas passer au travers. */
   murProche: FaceDeMur | null = null
+
+  /** Le passant le plus proche. */
+  croise: Readonly<Record<'x' | 'y' | 'z', number>> | null = null
+  /** La hauteur du sol à cet endroit, à portée de pied. Null : rien où se poser. */
+  solSous: (x: number, z: number) => number | null = () => null
 
   private avantX = 0
   private avantY = 0
@@ -189,10 +207,13 @@ export class Vue {
     this.trajet = jeu.trajet
     this.fait = melanger(jeu.trajet === this.avantTrajet ? this.avantFait : 0, jeu.trajet.fait, part)
     this.charge = jeu.charge
+    this.racle = jeu.mouvement === 'glissade'
     if (!corps.auSol || !corps.bas) this.bas = 0
     else this.bas = jeu.mouvement === 'accroupi' ? jeu.charge : 1
     this.montee = corps.auSol && corps.vitesse > 0.1 ? corps.vy / corps.vitesse : 0
     this.prevoir(jeu)
+    this.croise = this.chercherUnPassant(jeu)
+    this.solSous = (x, z) => jeu.terrain.sol(x, z, 0.02, this.y + MARCHE)?.hauteur ?? null
     this.barreVisee = corps.auSol ? null : this.chercherUneBarre(jeu)
     this.murProche = this.chercherUnMur(jeu)
   }
@@ -216,7 +237,7 @@ export class Vue {
     // Déjà esquivé, son coup ne menace plus personne.
     const menace = mannequin.avantLeCoup < Infinity && !mannequin.perdu && !mannequin.trompe
     const presse = menace && mannequin.avantLeCoup <= parfaite
-    const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe, humeur, depuisHumeur, vx, vz, cap } = mannequin
+    const { etat, depuis, prepare, depuisTour, arret, reaction, miroir, pris, chancelle, secoue, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, etire, jambes, enPlace, geste, placeDuGeste, coupe, humeur, depuisHumeur, vx, vy, vz, cap } = mannequin
     const place = depuis < prepare ? (TOUCHE * depuis) / prepare : Math.min(1, TOUCHE + ((1 - TOUCHE) * (depuis - prepare)) / SE_REPREND)
     return {
       ...entreDeux(avant, mannequin, part),
@@ -224,12 +245,21 @@ export class Vue {
       jambes: jambes && entreDeux(avant.jambes ?? jambes, jambes, part),
       // Un nouveau geste vient de commencer : il ne vient pas de l'ancien.
       placeDuGeste: depuis < avant.depuis ? placeDuGeste : melanger(avant.placeDuGeste, placeDuGeste, part),
-      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe, humeur, depuisHumeur },
+      ...{ etat, depuis, place, depuisTour, arret, reaction, miroir, pris, chancelle, secoue, plie, vol, roule, seReleve, attaque, auSol, contreUnMur, depuisPare, enPlace, geste, coupe, humeur, depuisHumeur, vx, vy, vz },
       alerte: !menace ? null : mannequin.imparable ? 'imparable' : presse ? 'maintenant' : 'coup',
       presse,
       avance: vx * Math.sin(cap) + vz * Math.cos(cap),
       cote: vx * Math.cos(cap) - vz * Math.sin(cap),
     }
+  }
+
+  private chercherUnPassant({ rue }: Jeu): Vue['croise'] {
+    let [qui, proche]: [Vue['croise'], number] = [null, 8]
+    for (const passant of rue?.passants.tous ?? []) {
+      const loin = Math.hypot(passant.x - this.x, passant.z - this.z)
+      if (loin < proche && Math.abs(passant.y - this.y) < 2) [qui, proche] = [passant, loin]
+    }
+    return qui
   }
 
   protected chercherUnMur({ terrain }: Jeu): FaceDeMur | null {
@@ -247,9 +277,7 @@ export class Vue {
     if (this.auSol || this.vy > -1) return
     const sol = jeu.terrain.sol(this.x, this.z, 0.2, this.y + 0.3)
     if (!sol) return
-    const gravite = jeu.reglages.saut.chute
-    const choc = Math.sqrt(this.vy ** 2 + 2 * gravite * Math.max(0, this.y - sol.hauteur))
-    this.avantLeSol = (choc + this.vy) / gravite
+    this.avantLeSol = tempsDeChute(jeu, this.vy, this.y - sol.hauteur)
     const hauteur = jeu.sommet - sol.hauteur
     this.vaRouler = !jeu.pouvoirs.retombeASaFacon(jeu, hauteur) && vaRouler(jeu, hauteur, this.avantLeSol)
   }

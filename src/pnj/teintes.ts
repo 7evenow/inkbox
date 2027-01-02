@@ -4,7 +4,7 @@ import type { Couleur } from '../affichage/palette'
 /** Une couleur et la même à l'ombre : plus sombre, et tirée vers le violet comme tout le reste du jeu. */
 const etoffe = (clair: Couleur, part = 0.62): Teinte => ({ clair, ombre: [clair[0] * part * 0.94, clair[1] * part * 0.9, Math.min(255, clair[2] * part * 1.08 + 8)] })
 /** Une étoffe presque noire a un liseré clair, sinon on n'en voit plus la forme. */
-const sombre = (clair: Couleur): Teinte => ({ ...etoffe(clair, 0.45), lisere: 0.5 })
+const sombre = (clair: Couleur): Teinte => ({ ...etoffe(clair, 0.45) })
 
 export interface Peau {
   readonly Peau: Teinte
@@ -74,8 +74,8 @@ export const TEINTES: Record<string, Teinte> = {
   Accent: ETOFFES[2]!,
   Cuir: etoffe([112, 72, 54]),
   Metal: { clair: [206, 196, 176], ombre: [150, 134, 140] },
-  Monture: { clair: [44, 38, 54], ombre: [24, 20, 32], lisere: 0.6 },
-  Verre: { clair: [64, 58, 84], ombre: [36, 32, 54], lisere: 0.9 },
+  Monture: { clair: [44, 38, 54], ombre: [24, 20, 32] },
+  Verre: { clair: [64, 58, 84], ombre: [36, 32, 54] },
   Ecran: net([176, 226, 246]),
   Iris: net(IRIS[0]![0]),
   IrisFonce: net(IRIS[0]![1]),

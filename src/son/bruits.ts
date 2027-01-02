@@ -204,7 +204,7 @@ export class Bruits {
   protected frotter(vue: Vue, vitesse: number): [force: number, hauteur: number] {
     // Le long d'un mur, il freine de tout son poids : ça frotte plus bas que sur le sol.
     const contreUnMur = vue.mouvement === 'contre le mur' ? palier(0.5, 4, -vue.vy) : 0
-    const glisse = vue.mouvement === 'glissade' ? palier(1, 14, vue.vitesse) : 0
+    const glisse = vue.racle ? palier(1, 14, vue.vitesse) : 0
     return [glisse * 0.42 + contreUnMur * 0.24, contreUnMur > 0 ? 700 : 900 + Math.min(vitesse, 60) * 110]
   }
 

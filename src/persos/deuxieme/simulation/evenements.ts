@@ -1,9 +1,10 @@
 import type { Evenement as EvenementDeLaBase } from '../../../simulation/evenements'
 import type { Attaque, Coup } from './combat/coups'
 import type { Ralenti } from './combat/partition'
+import type { PouvoirL1 } from './combat/pouvoirs-l1'
 
 /** Ce que fait une explosion : la lancer, la relancer en plein vol, la dévier d'une seule main, la relancer d'un bord, la faire partir, freiner ou avancer en charge, monter un mur, l'en faire repartir d'un pied, l'envoyer en l'air au bout, la porter en vol, la faire décoller, la jeter sur quelqu'un, ou donner toute leur force à ses coups : en l'air au bout du poing, dans son dos, dans le sol sous ses poings ou son talon, ou dans un mur. Et l'arracher du sol, une paume collée dessus, partir à bout portant, ou entre ses deux paumes. La jeter hors d'un coup, ou éclater sous sa main posée sur un crâne. Et dans ses coups de grâce, tout lâcher d'un seul coup à bout portant, ouvrir le sol sous l'autre, ou éclater avec lui dans le ciel. Et avec L1, l'envoyer si vite qu'on ne la voit plus. Et contre une voiture : la freiner, l'arrêter net, ou crever son moteur. */
-export type GenreDExplosion = 'propulsion' | 'relance' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond' | 'poing' | 'jet' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'détone' | 'claque' | 'esquive' | 'crâne' | 'canon' | 'cratère' | 'bouquet' | 'éclipse' | 'retient' | 'arrête' | 'moteur'
+export type GenreDExplosion = 'propulsion' | 'main' | 'rebond' | 'départ' | 'frein' | 'charge' | 'mur' | 'appui' | 'bout' | 'vol' | 'super saut' | 'bond' | 'poing' | 'jet' | 'fracas' | 'talon' | 'encastre' | 'décolle' | 'détone' | 'claque' | 'esquive' | 'crâne' | 'canon' | 'cratère' | 'bouquet' | 'éclipse' | 'retient' | 'arrête' | 'moteur'
 
 /** Une explosion la pousse. */
 interface Explosion {
@@ -29,6 +30,8 @@ interface Explosion {
 export type EvenementDuDeuxieme =
   | Explosion
   | { nom: 'rien à exploser' }
+  /** R1 est tombé : elle se ramasse, et son explosion va partir, pour la pousser par là. */
+  | { nom: 'prête'; dx: number; dy: number; dz: number }
   /** Elle s'était éclipsée : la revoilà, bien plus loin. */
   | { nom: 'revoilà' }
   /** Un de ses coups part, puis il touche là, dans cette direction. `pare` : sur une garde. `leger` : un des petits coups d'avant le vrai. */
@@ -40,10 +43,14 @@ export type EvenementDuDeuxieme =
   /** Elle esquive, de là. Et au tout dernier moment, le coup ne trouve que l'explosion qu'elle a laissée, là. `dx`, `dz` : là où il allait. */
   | { nom: 'esquive'; parfaite: boolean; x: number; y: number; z: number }
   | { nom: 'laissée'; x: number; y: number; z: number; dx: number; dz: number }
-  /** Une explosion part de sa main, de là, dans cette direction. `gros` : la grosse, chargée de 0 à 1. `main` : 1 la gauche, -1 la droite. */
-  | { nom: 'tir'; gros: boolean; charge: number; main: number; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  /** Une explosion part de sa main, de là, dans cette direction. `gros` : la grosse, chargée de 0 à 1. `ampleur` : tant de fois plus grosse. `main` : 1 la gauche, -1 la droite, 0 elle part de là et non d'une main. */
+  | { nom: 'tir'; gros: boolean; charge: number; ampleur: number; main: number; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  /** Une petite la lance, de son pied ou de sa paume. */
+  | { nom: 'petite explosion'; ou: 'piedG' | 'piedD' | 'mainG' | 'mainD'; taille: number }
   /** Elle éclate, là. `touche` : sur quelqu'un. */
-  | { nom: 'tir éclate'; gros: boolean; charge: number; touche: boolean; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  | { nom: 'tir éclate'; gros: boolean; charge: number; rayon: number; touche: boolean; x: number; y: number; z: number; dx: number; dy: number; dz: number }
+  /** Un pouvoir de L1, de là où elle est : ça monte, ça claque et tout reste suspendu, puis ça part dans cette direction. */
+  | { nom: 'pouvoir'; lequel: PouvoirL1; moment: 'monte' | 'claque' | 'part'; x: number; y: number; z: number; dx: number; dy: number; dz: number }
   /** Elle vrille hors d'une grosse attaque. `parfaite` : au dernier moment. */
   | { nom: 'grande esquive'; parfaite: boolean; x: number; y: number; z: number }
   /** Elle saisit le bras d'un boss, là. Puis son explosion le remonte jusqu'à lui, en `vx`, `vy`, `vz`. */

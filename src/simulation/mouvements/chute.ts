@@ -13,7 +13,7 @@ export const chute: Mouvement = {
   avancer(jeu, dt) {
     const regles = jeu.reglages.saut
     dirigerEnLair(jeu, dt)
-    const choc = jeu.corps.voler(jeu.terrain, regles.chute, regles.chuteMax, dt)
+    const choc = jeu.corps.voler(jeu.terrain, jeu.pouvoirs.pesanteur(jeu, regles.chute), jeu.pouvoirs.chuteAuPlus(jeu), dt)
     return choc === null ? null : seRecevoir(jeu, choc)
   },
 }

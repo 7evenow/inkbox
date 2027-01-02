@@ -10,6 +10,8 @@ const PIVOT_EN_LAIR = 9
 const FROTTEMENT = 0.9
 /** Autour du sommet, sous cette vitesse verticale, un saut porté flotte. */
 const FLOTTEMENT = 2.3
+/** Prévoir sa chute : au plus fin, et pas plus loin que ça, en secondes. */
+const [PAS_PREVU, LOIN] = [1 / 60, 8]
 
 /** Espace vient d'être pressé, et il touche le sol ou vient de quitter un bord. Sous un plafond bas, il attend. */
 export function peutSauter({ corps, terrain, reglages, sautDemande, tempsDepuisLeBord }: Jeu): boolean {
@@ -36,7 +38,7 @@ export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
   if (suite) return suite
   const regles = jeu.reglages.saut
   dirigerEnLair(jeu, dt)
-  const choc = corps.voler(jeu.terrain, graviteEnVol(regles, corps.vy, porte), regles.chuteMax, dt)
+  const choc = corps.voler(jeu.terrain, jeu.pouvoirs.pesanteur(jeu, graviteEnVol(regles, corps.vy, porte)), jeu.pouvoirs.chuteAuPlus(jeu), dt)
   if (choc !== null) return seRecevoir(jeu, choc)
   return corps.vy < -FLOTTEMENT ? 'chute' : null
 }
@@ -44,6 +46,25 @@ export function monter(jeu: Jeu, dt: number, porte: boolean): string | null {
 export function graviteEnVol(regles: Reglages['saut'], vy: number, porte: boolean): number {
   if (vy > FLOTTEMENT) return regles.montee + (porte ? 0 : regles.appuiCourt)
   return porte ? regles.sommet : regles.chute
+}
+
+/** S'il se laisse tomber d'ici à cette vitesse verticale, dans combien de temps il aura descendu de tant, en secondes. */
+export function tempsDeChute(jeu: Jeu, vy: number, hauteur: number): number {
+  const { chute } = jeu.reglages.saut
+  const reste = Math.max(0, hauteur)
+  if (jeu.pouvoirs.pesanteur(jeu, chute, 0) === chute) return (vy + Math.sqrt(vy ** 2 + 2 * chute * reste)) / chute
+  // Son poids change en chemin : on suit sa courbe pas à pas.
+  let [y, temps] = [reste, 0]
+  while (temps < LOIN) {
+    const pas = Math.max(PAS_PREVU, temps * 0.05)
+    const apres = Math.max(vy - jeu.pouvoirs.pesanteur(jeu, graviteEnVol(jeu.reglages.saut, vy, vy > -FLOTTEMENT), vy) * pas, Math.min(vy, -jeu.pouvoirs.chuteAuPlus(jeu)))
+    const descend = (-(vy + apres) / 2) * pas
+    if (descend >= y) return temps + (pas * y) / (descend || 1)
+    y -= descend
+    vy = apres
+    temps += pas
+  }
+  return LOIN
 }
 
 /** Corrige la trajectoire en l'air, sans faire perdre la vitesse déjà prise. */
@@ -62,7 +83,7 @@ export function dirigerEnLair(jeu: Jeu, dt: number): void {
       corps.vz += ez * pas
     }
   } else {
-    const reste = Math.exp(-FROTTEMENT * dt)
+    const reste = Math.exp(-FROTTEMENT * jeu.pouvoirs.usure(jeu) * dt)
     corps.vx *= reste
     corps.vz *= reste
   }

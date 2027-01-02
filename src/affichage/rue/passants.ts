@@ -4,11 +4,13 @@ import type { EtatDePassant, Passant } from '../../simulation/rue/passants'
 import type { Rue } from '../../simulation/rue/rue'
 import type { Matiere } from '../../ville/elements'
 import { Animations } from '../animations'
+import { Articulations } from '../articulations'
 import { Berceau, RECEVOIR } from '../fardeau'
 import type { Loge } from '../loge'
 import { Mains } from '../mains'
 import type { Moule } from '../moule'
 import { Perso } from '../perso'
+import { devant, type Point, Regard, YEUX } from '../regard'
 import type { Vue } from '../vue'
 import { habiller, habillerLeCommercant } from '../../pnj/garde-robe'
 import { TENU } from '../../ennemis/gestes'
@@ -19,11 +21,15 @@ import { carrosser } from './voitures'
 const LOIN = 75
 /** Au-delà, leur ombre ne se voit plus assez pour la calculer. En mètres. */
 const OMBRE = 17
+/** Au-delà, leurs doigts ne se voient plus assez pour les bouger. En mètres. */
+const DOIGTS = 15
 /** Rien d'eux ne dépasse cette distance autour de leur torse. */
 const AMPLE = 1.4
 /** Plus près que ça de la caméra, et pas plus bas qu'elle de cette hauteur, ils boucheraient l'image. */
 const [DEVANT_L_OEIL, HAUTEUR] = [1.5, 3]
 const FONDU = 0.22
+/** Il remarque le perso à cette distance, en mètres, et le suit des yeux ce temps-là, en secondes. */
+const [REMARQUE, CURIEUX] = [5.5, 2.4]
 
 /** Ceux qui en ont un : voir `ABRITE`, dans simulation/rue/passants.ts. */
 const PARAPLUIES: readonly Matiere[] = ['corail', 'jaune', 'verreAuto', 'violet', 'mur']
@@ -33,7 +39,11 @@ interface Corps {
   readonly perso: Perso
   readonly animations: Animations
   readonly mains: Mains
+  readonly articulations: Articulations
   readonly berceau: Berceau
+  /** Il suit des yeux le perso qui passe. Et depuis combien de temps, en secondes. */
+  readonly regard: Regard
+  curieux: number
   readonly manie: Manie
   /** Ce qui lui arrivait à l'image d'avant. */
   etat: EtatDePassant
@@ -53,12 +63,14 @@ export class Passants {
       const { pieces, teintes, taille, manie } = marchand ? habillerLeCommercant() : habiller(hasard(1009 + n * 31))
       const perso = new Perso(moule.composer(pieces, teintes))
       perso.etendue.radius = AMPLE
+      // Ses articulations et ses doigts se mesurent au repos.
+      const articulations = new Articulations(perso, true)
       perso.place.scale.setScalar(taille)
       const animations = new Animations(perso, [...gestesDe(manie), TENU.cogne, TENU.menace], {})
       for (const nom of [manie, DEMARCHES[manie]]) animations.piste(nom).place = (n * 0.37) % 1
       // Il faut une main libre pour tenir un parapluie.
       const parapluie = !passants[n]?.parapluie ? [] : loge.porter(ouvrirUnParapluie(PARAPLUIES[(n / 3) % PARAPLUIES.length]!, NUMERO + n * 24))
-      return { perso, animations, mains: new Mains(perso), berceau: new Berceau(perso), manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
+      return { perso, animations, articulations, mains: new Mains(perso), berceau: new Berceau(perso), regard: new Regard(perso), curieux: 0, manie, etat: 'marche', montrer: loge.habiter(perso), parapluie }
     })
   }
 
@@ -68,7 +80,7 @@ export class Passants {
     return corps?.perso.visible ? corps.perso : null
   }
 
-  avancer({ passants, braquage, eveillee }: Rue, { x, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
+  avancer({ passants, braquage, eveillee }: Rue, { x, y, z }: Vue, oeil: THREE.Vector3, part: number, dt: number): void {
     const tous = [...passants.tous, braquage.commercant]
     this.corps.forEach((corps, n) => {
       const passant = tous[n]!
@@ -77,11 +89,15 @@ export class Passants {
       const ombre = visible && loin < OMBRE
       corps.montrer(visible, undefined, ombre)
       corps.parapluie.forEach((objet, passe) => (objet.visible = passe < 2 ? visible : ombre))
-      if (visible) this.animer(corps, passant, part, dt)
+      if (!visible) return
+      this.animer(corps, passant, n % 3 !== 0 && loin < REMARQUE ? { x, y: y + YEUX, z } : null, part, dt)
+      if (loin < DOIGTS) corps.articulations.suivre()
+      else corps.articulations.aider()
     })
   }
 
-  private animer(corps: Corps, passant: Passant, part: number, dt: number): void {
+  /** `lui` : le perso, s'il passe assez près pour qu'on le remarque. */
+  private animer(corps: Corps, passant: Passant, lui: Point | null, part: number, dt: number): void {
     const { perso, animations, mains, manie, parapluie } = corps
     const { avant, vitesse } = passant
     const { infos } = this.moule
@@ -115,6 +131,11 @@ export class Passants {
     perso.place.position.set(x, y, z)
     perso.place.rotation.y = cap
     perso.place.updateMatrixWorld(true)
+    // Il le suit des yeux un moment, puis retourne à ses affaires jusqu'à ce qu'il s'éloigne.
+    const ici = { x, y, z, cap }
+    const voit = lui !== null && reaction === undefined && devant(ici, lui)
+    corps.curieux = voit ? corps.curieux + dt : lui ? corps.curieux : 0
+    corps.regard.avancer(ici, voit && corps.curieux < CURIEUX ? lui : null, 0.8, dt)
     perso.etendue.center.setFromMatrixPosition(perso.os('torse').matrixWorld)
     mains.liberer()
     if (parapluie.length === 0) return mains.avancer(null, dt)

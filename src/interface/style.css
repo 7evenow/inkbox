@@ -132,7 +132,7 @@ kbd {
 }
 
 #ouvrir[aria-expanded='true'],
-.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser) {
+.a-l-accueil :is(#ouvrir, #sauter, #glisser, #releve, #hud, #vie, #boss, #a-terre, #annonce, #repere, #a-presser, #cible) {
   visibility: hidden;
 }
 
@@ -216,6 +216,39 @@ kbd {
   opacity: 0;
   transition: opacity 0.3s;
   pointer-events: none;
+}
+
+/* Celui sur qui R1 l'enverrait : une pointe au-dessus de sa tête, ou au bord de l'image, tournée vers lui. */
+#cible {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+
+#cible.visible {
+  opacity: 1;
+}
+
+#cible > i,
+#cible > i::after {
+  position: absolute;
+  width: 26px;
+  height: 20px;
+  translate: -50% -50%;
+  background: var(--encre);
+  clip-path: polygon(0 0, 50% 34%, 100% 0, 50% 100%);
+}
+
+#cible > i::after {
+  content: '';
+  top: 46%;
+  left: 50%;
+  width: 17px;
+  height: 12px;
+  background: var(--papier);
 }
 
 #repere.visible {
@@ -724,8 +757,41 @@ kbd {
   border-top: 1px solid var(--lilas);
 }
 
-.ligne label {
+/* L'interrupteur d'un effet du rendu : il ouvre sa section de curseurs. */
+.ligne.tete {
+  margin-top: 10px;
+  border-top: var(--trait) solid var(--encre);
+}
+
+.ligne.tete .nom {
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ligne label,
+.ligne .nom {
   font-weight: 600;
+}
+
+.choix {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.choix button {
+  padding: 4px 10px;
+  border: var(--trait) solid var(--encre);
+  border-radius: 6px;
+  background: var(--creme);
+  font-size: 13px;
+}
+
+.choix button[aria-checked='true'] {
+  background: var(--corail);
+  font-weight: 700;
 }
 
 .ligne output {
@@ -1477,7 +1543,7 @@ kbd {
 }
 
 /* Une cinématique : le jeu s'efface, deux bandes noires, et ce qu'ils disent en bas. */
-.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss:not(.remplit), #a-terre, #annonce, #repere, #a-presser) {
+.en-cinema :is(#ouvrir, #sauter, #glisser, #manche, #releve, #hud, #vie, #boss:not(.remplit), #a-terre, #annonce, #repere, #a-presser, #cible) {
   visibility: hidden;
 }
 

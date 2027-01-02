@@ -1,7 +1,8 @@
 """Construit le deuxième perso : ses pièces, posées sur le squelette commun, et les animations qui ne sont qu'à elle. Pour le reste, elle joue celles que tous partagent.
 
 Usage : python construire_deuxieme.py DOSSIER_DE_SORTIE     (mêmes modules que construire_perso.py)
-Puis : npm run alleger-perso -- DOSSIER_DE_SORTIE/deuxieme.glb src/persos/deuxieme/deuxieme.glb
+Puis : npm run alleger-gestes -- DOSSIER_DE_SORTIE/deuxieme.glb src/persos/deuxieme/gestes.glb
+Seuls ses gestes viennent d'ici : le jeu les transpose sur le corps commun. Son corps et ses habits viennent de ../commun/construire_habille.py.
 """
 import os
 import sys

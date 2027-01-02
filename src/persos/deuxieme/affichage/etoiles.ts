@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { type Loge, ORDRE } from '../../../affichage/loge'
+import EFFET from '../../../affichage/nuanceurs/effet.glsl?raw'
 import ENCRE from '../../../affichage/nuanceurs/encre.glsl?raw'
 import { hasard } from '../../../commun/maths'
 import ENCRE_D_ETOILE from './nuanceurs/etoile-encre.frag.glsl?raw'
@@ -12,10 +13,8 @@ import { type Suite, Volee } from './volee'
 const PLACES = 560
 /** Pour chacune : d'où elle part, jusqu'où elle va, de combien elle l'accompagne, sa vie, et son allure. */
 const CHAMPS = { depart: 3, jet: 3, elan: 3, vie: 4, allure: 4 } as const
-/** La nuit, elle ne brille qu'en partie, sinon elle éblouit. À 0, elle brillerait comme un néon. */
-const ADOUCIE = 0.72
 /** Sa lueur se fond dans l'image, et l'ombre ne l'assombrit pas. */
-export const LUMINEUSES = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ConstantAlphaFactor, blendAlpha: ADOUCIE, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } as const
+export const LUMINEUSES = { ordre: ORDRE.lueur, transparent: true, depthWrite: false, blending: THREE.CustomBlending } as const
 const NUL = new THREE.Vector3()
 
 /** `penche` : en radians. `large` : sa largeur pour une hauteur de 1, tout près de 0 c'est un trait. `creux` : 1 un losange, moins des branches plus fines. */
@@ -33,7 +32,7 @@ export class Etoiles {
   constructor(loge: Loge) {
     const carre = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3))
     carre.setAttribute('coin', new THREE.Float32BufferAttribute([-1, -1, 1, -1, 1, 1, -1, 1], 2)).setIndex([0, 1, 2, 0, 2, 3])
-    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [ETOILE, COULEURS], encre: [ETOILE, ENCRE, ENCRE_D_ETOILE] }, {}, {}, LUMINEUSES)
+    this.volee = new Volee(loge, carre, CHAMPS, PLACES, { sommets: [SOMMETS], aplats: [ETOILE, COULEURS], encre: [ETOILE, ENCRE, EFFET, ENCRE_D_ETOILE] }, {}, {}, LUMINEUSES)
   }
 
   vider(): void {
@@ -69,9 +68,9 @@ export class Etoiles {
     this.ecrire(ou, NUL, rayon, duree, [0, 0, 0, 4], suite)
   }
 
-  /** Un panache de fumée dessiné, soufflé depuis là jusqu'au bout de `jet`. */
-  panache(ou: THREE.Vector3, jet: THREE.Vector3, duree: number, suite?: Suite): void {
-    this.ecrire(ou, jet, jet.length(), duree, [0, 0, 0, 7], suite)
+  /** Un panache de fumée dessiné, soufflé depuis là jusqu'au bout de `jet`. `froid` : de la poussière, sans langue de feu dedans. */
+  panache(ou: THREE.Vector3, jet: THREE.Vector3, duree: number, suite?: Suite, froid = false): void {
+    this.ecrire(ou, jet, jet.length(), duree, [0, 0, froid ? 1 : 0, 7], suite)
   }
 
   /** Un trait effilé file jusque là, au bout de `jet`. */

@@ -4,7 +4,7 @@ import type { Teinte } from '../../affichage/moule'
 export const TEINTES: Record<string, Teinte> = {
   Hoodie: { clair: [150, 105, 210], ombre: [88, 52, 137] },
   HoodieOmbre: { clair: [88, 52, 137], ombre: [88, 52, 137] },
-  Pantalon: { clair: [52, 49, 54], ombre: [20, 18, 23], lisere: 0.55 },
+  Pantalon: { clair: [52, 49, 54], ombre: [20, 18, 23] },
   PantalonOmbre: { clair: [20, 18, 23], ombre: [20, 18, 23] },
   Ceinture: { clair: [34, 32, 36], ombre: [16, 14, 18] },
   Metal: { clair: [228, 228, 232], ombre: [158, 154, 170] },
@@ -17,7 +17,7 @@ export const TEINTES: Record<string, Teinte> = {
   Criniere: { clair: [252, 249, 244], ombre: [186, 170, 226], debut: -0.12 },
   TraitCheveux: { clair: [74, 60, 54], ombre: [74, 60, 54] },
   Trait: { clair: [8, 7, 11], ombre: [8, 7, 11] },
-  Noir: { clair: [17, 14, 24], ombre: [5, 4, 8], lisere: 1 },
+  Noir: { clair: [17, 14, 24], ombre: [5, 4, 8] },
   Blanc: { clair: [255, 255, 255], ombre: [255, 255, 255] },
   Iris: { clair: [170, 140, 214], ombre: [170, 140, 214] },
   IrisFonce: { clair: [118, 86, 176], ombre: [118, 86, 176] },

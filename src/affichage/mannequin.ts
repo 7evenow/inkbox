@@ -1,5 +1,6 @@
 import CORRECTIONS from './mannequin.corrections.json'
 import * as THREE from 'three'
+import { Articulations } from './articulations'
 import type { Apparence, Moule, Piece } from './moule'
 import DEFAIT from './nuanceurs/defait.glsl?raw'
 import COULEUR_D_ENNEMI from './nuanceurs/ennemi.frag.glsl?raw'
@@ -12,6 +13,10 @@ import { avecTriangles, type Nuanceurs, Perso, remplir } from './perso'
 export const MANNEQUIN: Apparence = {
   corrections: CORRECTIONS,
   modele: () => import('./mannequin.glb?inline'),
+  gestes: [() => import('./mannequin-gestes.glb?inline')],
+  corpsCommun: true,
+  // Touché de face, de dos ou de côté, et ses deux façons de se relever : dessinés dans Blender pour ce squelette, et partagés avec ceux de la bande.
+  natifs: { fichier: () => import('../ennemis/reactions.glb?inline'), noms: ['Touche devant', 'Touche derriere', 'Touche cote', 'Se releve du dos', 'Se releve du ventre'] },
   teintes: { Noir: { clair: [22, 18, 29], ombre: [5, 4, 8] }, Blanc: { clair: [255, 255, 255], ombre: [255, 255, 255] } },
 }
 
@@ -21,7 +26,7 @@ const LES_SIENS: Nuanceurs = {
   aplats: [FILETS, DEFAIT, COULEUR],
   // Ses pièces se comptent à partir de 128, celles d'un perso avant : quand ils se touchent, un trait les sépare toujours.
   trait: [FILETS, DEFAIT, 'void main() { defaire(vPosition); tracer(128. + pieceDe(vNumero), familleDe(vNumero)); }'],
-  ombre: [FILETS, DEFAIT, 'void main() { defaire(vPosition); couleur = vec4(1.); }'],
+  ombre: [FILETS, DEFAIT, 'void main() { defaire(vPosition); noter(); }'],
   motifs: { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3000 },
 }
 
@@ -45,12 +50,16 @@ export class CorpsDeMannequin extends Perso {
   override readonly uniformes = encre()
   /** Le même corps en bien moins de triangles, pour ceux qu'on voit de loin. */
   readonly legers: THREE.BufferGeometry
+  /** À faire suivre une fois sa pose finie. */
+  readonly articulations: Articulations
 
   constructor(moule: Moule) {
     super(moule.avec('repos', 3, (repos) => {
       const place = new THREE.Vector3()
       return (sommet) => repos.sommet(sommet, place).toArray()
     }))
+    this.modele.updateMatrixWorld(true)
+    this.articulations = new Articulations(this, true)
     const simples = moule.pieces.filter(({ motif }) => !motif).map((piece) => ({ triangles: alleger(piece, moule.sommets) }))
     this.legers = avecTriangles(moule.sommets, simples)
     remplir(this.legers, simples)

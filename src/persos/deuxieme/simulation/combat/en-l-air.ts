@@ -11,6 +11,8 @@ import type { Frappe } from './combat'
 const [ASSEZ_HAUT, VERS_LE_SOL] = [0.7, -12]
 /** Elle suit celui qu'elle travaille là-haut, au plus à cette vitesse, et avec cette vivacité. En m/s. */
 const [COLLEE, VIVE] = [4.5, 8]
+/** Montée avec lui, elle ne le lâche pas : la même chose, bien plus vive. */
+const [MONTE, TOUT_DE_SUITE] = [18, 40]
 /** Debout sur lui, elle le touche à cette hauteur quand il est par terre. Elle s'y enfonce sur les derniers mètres. En mètres. */
 const [SUR_LUI, S_ENFONCE] = [0.24, 2]
 /** Sans personne sous elle, elle tombe à cette vitesse, en m/s. Le sol qui saute sous elle arrête tout ce temps-là, en secondes. */
@@ -18,7 +20,7 @@ const [TOMBE, ARRET_AU_SOL] = [17, 0.09]
 
 /** Celui-là se frappe en l'air. `assez` : à cette hauteur au moins, en mètres. */
 export function enHaut({ terrain }: Jeu, lui: Mannequin, assez = ASSEZ_HAUT): boolean {
-  if (!lui.enLAir || !lui.debout || lui.vy < VERS_LE_SOL) return false
+  if (!lui.enLAir || !lui.debout || lui.doitSeRelever || lui.vy < VERS_LE_SOL) return false
   return lui.y - (terrain.sol(lui.x, lui.z, RAYON_PIEDS, lui.y + MARCHE)?.hauteur ?? -Infinity) > assez
 }
 
@@ -29,7 +31,7 @@ export const descend = ({ corps }: Jeu, { coup: { enLAir } }: Frappe): boolean =
 export function rester(jeu: Jeu, frappe: Frappe, dt: number): string | null {
   const { corps, terrain, reglages: { saut } } = jeu
   const { cible, dx, dz, coup: { distance, enLAir } } = frappe
-  const { recul, jusquAuSol, dessus } = enLAir!
+  const { recul, jusquAuSol, dessus, avec } = enLAir!
   if (corps.auSol) {
     corps.filer(corps.direction, 0)
     return suivreLeSol(jeu, dt)
@@ -41,7 +43,7 @@ export function rester(jeu: Jeu, frappe: Frappe, dt: number): string | null {
     const suit = cible?.debout === true
     const loin = cible ? Math.hypot(cible.x - corps.x, cible.z - corps.z) : 0
     corps.filer(Math.atan2(dx, dz), suit ? borner((loin - distance) * VIVE, -COLLEE, COLLEE) : 0)
-    corps.vy = suit ? borner((cible.y - corps.y) * VIVE, -COLLEE, COLLEE) : 0
+    corps.vy = suit ? (avec ? borner((cible.y - corps.y) * TOUT_DE_SUITE, -MONTE, MONTE) : borner((cible.y - corps.y) * VIVE, -COLLEE, COLLEE)) : 0
     choc = corps.voler(terrain, 0, Infinity, dt)
     jeu.sommet = corps.y
   }

@@ -4,6 +4,7 @@ in vec2 vLa;
 flat in vec4 vAllure;
 flat in vec2 vAge;
 flat in float vEpais;
+flat in float vDessin;
 
 out vec4 couleur;
 
@@ -11,6 +12,8 @@ out vec4 couleur;
 float couches[5];
 
 float tire(float n) { return fract(sin(n * 12.9898 + vAge.y * 78.233) * 43758.5453); }
+/** Pareil, mais retiré à chaque dessin. */
+float retire(float n) { return fract(sin(n * 12.9898 + vDessin * 78.233) * 43758.5453); }
 
 /** Des masses bosselées, serrées, d'où partent des langues effilées. Chaque couche est la même en plus petit, ramassée vers le coeur. */
 void flamme(vec2 p, float part) {
@@ -24,8 +27,8 @@ void flamme(vec2 p, float part) {
     float r = i == 6 ? .66 : .32 + .2 * tire(n + 13.);
     for (int k = 0; k < 5; k++) {
       float f = float(k);
-      // Le coeur se referme en vieillissant.
-      float rayon = r * (1. - .19 * f) * (k > 2 ? 1. - .7 * part : 1.);
+      // Le coeur, large et presque uni, se referme en vieillissant.
+      float rayon = r * (k == 0 ? 1. : k == 1 ? .84 : k == 2 ? .72 : k == 3 ? .6 : .3) * (k > 2 ? 1. - .7 * part : 1.);
       // Chaque bosse garde son propre coeur, un peu de travers : la masse reste faite de bouillons.
       vec2 travers = vec2(tire(n + 51.) - .5, tire(n + 61.)) * .075 * f;
       // Un bord jamais tout à fait rond.
@@ -35,10 +38,10 @@ void flamme(vec2 p, float part) {
   }
   float angle = atan(p.y, p.x), loin = length(p);
   for (int i = 0; i < 9; i++) {
-    float n = float(i), a = n * .698 + tire(n + 21.) * .6;
+    float n = float(i), a = n * .698 + retire(n + 21.) * .6;
     float ecart = abs(mod(angle - a + 3.14159, 6.28318) - 3.14159);
-    float pointe = max(1. - ecart / (.13 + .12 * tire(n + 31.)), 0.);
-    float bout = .35 + (.55 + .85 * tire(n + 41.)) * pointe * sqrt(pointe);
+    float pointe = max(1. - ecart / (.13 + .12 * retire(n + 31.)), 0.);
+    float bout = .35 + (.55 + .85 * retire(n + 41.)) * pointe * sqrt(pointe);
     for (int k = 0; k < 3; k++) if (pointe > 0.) couches[k] = min(couches[k], loin / (bout * (1. - .2 * float(k))));
   }
 }
@@ -134,6 +137,8 @@ float bord() {
   }
   // Ses branches s'amincissent jusqu'à n'être plus que quatre traits de lumière.
   float creux = vAllure.z * mix(1., .6, part);
-  vec2 p = pow(abs(vLa) / vec2(vAllure.y, 1.) + 1e-4, vec2(creux));
+  // Quatre branches inégales, retirées à chaque dessin.
+  vec2 inegal = .78 + .5 * vec2(retire(vLa.x > 0. ? 61. : 67.), retire(vLa.y > 0. ? 71. : 73.));
+  vec2 p = pow(abs(vLa) / (vec2(vAllure.y, 1.) * inegal) + 1e-4, vec2(creux));
   return p.x + p.y;
 }

@@ -1,6 +1,7 @@
 import { angleCourt, borner } from '../../../commun/maths'
 import { degage } from '../../../simulation/abords'
 import { MAINS_LEVEES, MARCHE } from '../../../simulation/corps'
+import { cheminLibre } from './jet'
 import type { Jeu } from './jeu'
 
 /** Il vise depuis cette hauteur au-dessus de ses pieds. */
@@ -42,10 +43,6 @@ export interface Bord {
   /** Le long de ce bord : sa direction, et la place qu'il y a d'un côté et de l'autre, en mètres. Null : un seul point. */
   readonly axe: { readonly x: number; readonly z: number; readonly avant: number; readonly apres: number } | null
 }
-
-/** Plus court que ça, glisser le long ne vaut pas la peine, en mètres. Et s'il pousse presque en travers du bord, ce n'est pas le long. */
-const [UN_PEU, LE_LONG] = [0.7, 0.4]
-
 
 /** Le bord que regarde le joueur, ou null s'il n'y en a pas à portée. */
 export function chercherUnBord(jeu: Jeu): Bord | null {
@@ -112,19 +109,7 @@ export function chercherUnBord(jeu: Jeu): Bord | null {
   for (const { x, z, bas, haut } of arene ? [] : prises.poteaux) proposer('poteau', x, Math.max(bas + 1, Math.min(haut - 0.2, oy + 2)), z, 0, 0)
 
   trouves.sort((a, b) => a.note - b.note)
-  return trouves.slice(0, ESSAIS).find(({ bord }) => convient(jeu, bord))?.bord ?? null
-}
-
-/** Le même bord, plus loin vers là où il pousse, au plus de tant de mètres. Null : il finit là, ou elle ne pourrait pas s'y poser. */
-export function glisser(jeu: Jeu, bord: Bord, versX: number, versZ: number, loin: number): Bord | null {
-  const { axe } = bord
-  if (!axe) return null
-  const sens = versX * axe.x + versZ * axe.z
-  const place = sens > 0 ? Math.min(loin, axe.avant) : -Math.min(loin, axe.apres)
-  if (Math.abs(sens) < LE_LONG || Math.abs(place) < UN_PEU) return null
-  const [dx, dz] = [axe.x * place, axe.z * place]
-  const la = { ...bord, x: bord.x + dx, z: bord.z + dz, piedsX: bord.piedsX + dx, piedsZ: bord.piedsZ + dz, axe: { ...axe, avant: axe.avant - place, apres: axe.apres + place } }
-  return convient(jeu, la) ? la : null
+  return trouves.slice(0, ESSAIS).find(({ bord }) => convient(jeu, bord) && cheminLibre(jeu, bord))?.bord ?? null
 }
 
 /** Elle peut s'y poser, et rien ne l'en sépare. */

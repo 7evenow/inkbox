@@ -62,9 +62,9 @@ async function ouvrir(): Promise<void> {
   let pistes: readonly Piste[] = PISTES
 
   const troupe = new Troupe()
-  const mannequin = mouvementsDeBase().then((communs) => Moule.lire(MANNEQUIN, communs))
-  const ennemi = mannequin.then((communs) => Moule.lire(ENNEMI, communs))
-  const pnj = ennemi.then((communs) => Moule.lire(PNJ, communs))
+  const mannequin = mouvementsDeBase().then((communs) => Moule.entier(MANNEQUIN, communs))
+  const ennemi = mannequin.then((communs) => Moule.entier(ENNEMI, communs))
+  const pnj = ennemi.then((communs) => Moule.entier(PNJ, communs))
   const [elle, lui, communs, bande, passant, chat, gestes] = await Promise.all([
     troupe.appeler(RENDEZ_VOUS.rejoint),
     troupe.appeler(RENDEZ_VOUS.attend),

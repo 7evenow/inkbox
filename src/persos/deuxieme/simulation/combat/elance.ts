@@ -17,7 +17,7 @@ interface Depart {
 }
 const DEPARTS: readonly Depart[] = [
   { depuis: ['course murale', 'grimpe', 'contre le mur', 'suspendu', 'gouttière', 'charge murale'], coups: DU_MUR, portee: 15, ecart: Infinity, angle: Infinity },
-  { depuis: ['glissade'], coups: EN_GLISSANT, portee: 8, ecart: 1.2, angle: 0.8 },
+  { depuis: ['glissade', 'esquive libre'], coups: EN_GLISSANT, portee: 8, ecart: 1.2, angle: 0.8 },
   { depuis: ['charge'], coups: EN_CHARGEANT, portee: 10, ecart: 1.5, angle: 0.7 },
 ]
 /** Sa charge est lancée à partir de cette vitesse, en m/s. */

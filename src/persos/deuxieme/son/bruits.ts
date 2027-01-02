@@ -8,6 +8,8 @@ import type { Evenement } from '../simulation/evenements'
 const GRONDE: Partial<Record<string, number>> = { charge: 0.5, 'charge murale': 0.5, vol: 0.5 }
 /** Par-dessus, de petits coups étouffés, à un temps tiré entre ces deux-là, en secondes : jamais un rythme. */
 const UN_TOUS_LES = [0.07, 0.24] as const
+/** Ses pieds et ses mains qui la poussent ensemble ne font qu'un bruit. En secondes. */
+const ENSEMBLE = 0.04
 
 /**
  * Ses explosions sont sourdes : un coup grave dans le ventre, un souffle étouffé, un grondement qui roule. Rien d'aigu ne dure.
@@ -16,6 +18,7 @@ const UN_TOUS_LES = [0.07, 0.24] as const
 export class BruitsDuDeuxieme extends Bruits {
   private grondement: Boucle | null = null
   private prochain = 0
+  private dernierClaquement = -Infinity
 
   override reagir(evenement: Evenement): void {
     super.reagir(evenement)
@@ -28,11 +31,20 @@ export class BruitsDuDeuxieme extends Bruits {
     if (evenement.nom === 'ralenti') return this.suspendre(Math.min(0.75, evenement.tient + evenement.revient))
     if (evenement.nom === 'finisher prêt') return this.gresiller()
     if (evenement.nom === 'finisher refusé') return this.refuser()
+    if (evenement.nom === 'petite explosion') return this.pousser(evenement.taille)
     if (evenement.nom === 'tir') return this.grande(evenement.gros ? 0.9 + 0.5 * evenement.charge : 0.45)
     if (evenement.nom === 'saisie retournée') return this.grande(0.4)
     if (evenement.nom === 'saisie retournée éclate') {
       this.grande(1.6)
       return this.gronder(1, 0.6)
+    }
+    if (evenement.nom === 'pouvoir') {
+      if (evenement.moment === 'monte') return this.gresiller()
+      if (evenement.moment === 'claque') return this.cogner(1)
+      this.grande(1.7)
+      if (evenement.lequel === 'canon') this.siffler()
+      if (evenement.lequel === 'déflagration') this.retomber()
+      return this.tonner()
     }
     if (evenement.nom === 'tir éclate') {
       if (!evenement.gros) return this.grande(0.35)
@@ -47,7 +59,6 @@ export class BruitsDuDeuxieme extends Bruits {
         return this.siffler()
       case 'propulsion':
         return this.grande(1)
-      case 'relance':
         return this.grande(0.85)
       case 'main':
         return this.grande(0.35 + 0.2 * force)
@@ -227,6 +238,18 @@ export class BruitsDuDeuxieme extends Bruits {
 
   private gronder(duree: number, force: number): void {
     this.atelier?.souffle({ de: 210, vers: 55, duree, force, retard: 0.05, filtre: 'lowpass', finesse: 0.7 })
+  }
+
+  /** Celle qui ne fait que lancer un membre : un petit claquement sec, loin derrière ses vrais coups. Deux en même temps n'en font qu'un. */
+  private pousser(taille: number): void {
+    const { atelier } = this
+    if (!atelier) return
+    const { currentTime } = atelier.contexte
+    if (currentTime - this.dernierClaquement < ENSEMBLE) return
+    this.dernierClaquement = currentTime
+    const ton = atelier.entre(0.85, 1.15)
+    atelier.note({ de: 150 * ton, vers: 80 * ton, duree: 0.05, force: 0.1 * taille })
+    atelier.souffle({ de: 900 * ton, vers: 260, duree: 0.07, force: 0.28 * taille, filtre: 'lowpass', finesse: 0.6 })
   }
 
   private petite(taille: number, cote = 0): void {

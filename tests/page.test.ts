@@ -99,6 +99,11 @@ function pianoter(touches: readonly Touche[], duree: number, graine: number, aCh
       }
     }
     page.jouer(1 / 60)
+    // Au hasard, il a pu parler à celui qui l'attend : ses touches iraient à la scène.
+    for (let image = 0; page.partie.scene && image < 600; image++) {
+      page.partie.scene.passer()
+      page.jouer(1 / 60)
+    }
     aChaqueImage(temps)
   }
   for (const touche of claviers) actionner(touche, false)
@@ -138,7 +143,7 @@ describe('en jeu', () => {
       expect(attendues.filter((action) => !ont.has(action))).toEqual([])
       choix.forEach((un, i) => un.changer(avant[i]!))
       verifier(qui)
-    }, 120_000) // Sur la machine de GitHub, sans carte graphique, le premier perso frôle la minute.
+    }, 300_000) // Le coup de grâce attend que la mèche soit pleine : au hasard des touches, il faut parfois sept tours.
 
     it('il arrive comme il réapparaît : aucun effet n’est resté dehors', async () => {
       const revenir = () => [true, false].forEach((bas) => page.touche('KeyR', bas))

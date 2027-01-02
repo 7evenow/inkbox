@@ -174,7 +174,9 @@ export class CorpsSouple {
   /** Un genou ne se plie pas à l'envers. */
   private garderSonSens({ os, repos, axe, ecart, elan }: Partie, sens: 1 | -1): void {
     Q.copy(os.quaternion).multiply(R.copy(repos).invert())
-    const plie = 2 * Math.atan2(Q.x * axe.x + Q.y * axe.y + Q.z * axe.z, Q.w) * sens
+    // Une rotation s'écrit de deux façons opposées : sans ce signe, le même coude plié de 60° passerait pour plié de -300°, et sauterait.
+    const signe = Q.w < 0 ? -1 : 1
+    const plie = 2 * Math.atan2((Q.x * axe.x + Q.y * axe.y + Q.z * axe.z) * signe, Q.w * signe) * sens
     const de = ecart.dot(AXE) * sens
     const permis = borner(de, TENDU - plie, PLIE - plie)
     if (permis === de) return

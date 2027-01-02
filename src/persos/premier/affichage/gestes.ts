@@ -1,3 +1,6 @@
+import { Appuis } from '../../../affichage/appuis'
+import { Pivot } from '../../../affichage/pivot'
+import { type Vivacite, Vivant } from '../../../affichage/vivant'
 import * as THREE from 'three'
 import { FonduDesChocs, GESTES_DE_CHOC } from '../../../affichage/encaisses'
 import { Calque, cote } from '../../../affichage/animations'
@@ -79,6 +82,9 @@ const [EN_GARDE, SE_DETEND] = [1.8, 2.5]
 /** Couché par une scène de finisher, il se redresse à cette vivacité. */
 const SE_RELEVE = 16
 
+/** Ce que la vitesse et le poids font à son corps : voir `vivant.ts`. Il est plus tendu, plus discret. */
+const VIVACITE: Vivacite = { vitesse: 0.8, amorti: 1, souffle: 0.8, tete: 1, regard: 1 }
+
 /** Toutes ses animations, en plus de celles de la base. */
 const LES_SIENNES = [
   'Dash', 'Garde',
@@ -94,6 +100,14 @@ const LES_SIENNES = [
 /** Il bouge comme tout le monde, et il a ses propres gestes : ses pouvoirs, ses coups, ses esquives, et ce que ses armes font à son corps. */
 export class GestesDuPremier extends Gestes {
   private readonly posture = new Posture()
+  /** Ce que la vitesse, le poids, le terrain et les autres font à son corps, comme chez tous. Jamais pendant qu'il se bat ou qu'il est en encre. */
+  private readonly vivant: Vivant
+  private readonly appuis: Appuis
+  private readonly pivote = new Pivot()
+  private pivot = 0
+  private aLui = false
+  private dt = 0
+  private reglages: Reglages | null = null
   private readonly epaules: Epaules
   /** Ses bras en courant, dans chaque forme : leur animation, où elle en est, et sa part. */
   private readonly calques: { forme: string; bras: readonly ('G' | 'D')[]; calque: Calque; place: number; part: number }[]
@@ -118,7 +132,9 @@ export class GestesDuPremier extends Gestes {
   private readonly couche = new THREE.Euler()
 
   constructor(perso: Perso) {
-    super(perso, LES_SIENNES, ParkourDuPremier)
+    super(perso, LES_SIENNES, ParkourDuPremier, { justes: true })
+    this.vivant = new Vivant(perso, VIVACITE, this.temoins)
+    this.appuis = new Appuis(perso)
     this.calques = Object.entries(FORMES).map(([forme, { enCourse, bras }]) => ({ forme, bras, calque: new Calque(perso, enCourse, (os) => BRAS.test(os) && bras.some((cote) => os.endsWith(cote))), place: 0, part: 0 }))
     this.epaules = new Epaules(perso)
   }
@@ -146,6 +162,15 @@ export class GestesDuPremier extends Gestes {
 
   override reagir(evenement: Evenement, vue: VueDuPremier): void {
     super.reagir(evenement, vue)
+    if (evenement.nom === 'reception' && !evenement.amortie && !vue.liquide) {
+      // Pendant qu'il se bat, ses réceptions restent celles de son combat validé : rien sous 7 m/s.
+      if (vue.seBat || !this.reglages) this.vivant.plier(Math.max(0, evenement.choc - 7) * 0.011)
+      else this.vivant.recevoir(evenement.choc, this.reglages)
+    }
+    if (evenement.nom === 'retour') {
+      this.vivant.oublier()
+      this.appuis.oublier()
+    }
     switch (evenement.nom) {
       case 'jambes brisées':
         this.vitesseTasse += 2.5
@@ -187,6 +212,8 @@ export class GestesDuPremier extends Gestes {
   }
 
   protected override choisir(vue: VueDuPremier, reglages: Reglages, dt: number): void {
+    this.reglages = reglages
+    this.dt = dt
     this.occupees = this.enParkour || vue.liquide || ['planer', 'rail', 'dash'].includes(vue.mouvement)
     this.geste = { nom: '', place: 0 }
     if (!this.arrete(vue)) this.pousse = null
@@ -233,12 +260,31 @@ export class GestesDuPremier extends Gestes {
   protected override completer(vue: VueDuPremier, dt: number): void {
     this.porterSaForme(vue, vue.seBat || this.occupees, dt)
     this.posture.avancer(vue, dt)
+    const sansArme = vue.forme === 'normale' && this.pousse === null
+    this.aLui = sansArme && !vue.seBat && !this.occupees && vue.choc === null && vue.scene === null && !vue.liquide && this.brisees === 0 && this.depuisCoup > 1 && !['roulade', 'glissade', 'fouet'].includes(vue.mouvement)
+    if (this.reglages) {
+      this.vivant.avancer(vue, this.aLui ? 1 : 0, this.reglages, this.roulis, dt)
+      this.vivant.froler(vue, this.mains, this.aLui && vue.mouvement === 'course' ? this.reglages.perso.frole / 100 : 0, this.reglages, dt)
+    }
+    this.pivot = this.pivote.avancer(vue.cap, this.aLui && vue.auSol && ['course', 'demi-tour'].includes(vue.mouvement), dt)
+  }
+
+  /** Ses pieds suivent les marches et les pentes, et ses genoux plient après une chute. */
+  protected override poserLesPieds(vue: VueDuPremier): void {
+    this.corps.position.y = 0
+    if (!this.aLui || !vue.auSol) return this.appuis.oublier()
+    const { vivant = 100, terrain = 100 } = this.reglages?.perso ?? {}
+    const plie = this.vivant.plie * (vivant / 100)
+    this.corps.position.y -= plie
+    this.corps.updateMatrixWorld(true)
+    this.appuis.poser(this.corps, 0, { hauteur: vue.solSous, dose: terrain / 100, dt: this.dt })
   }
 
   protected override coucher(tour: THREE.Quaternion, { scene }: VueDuPremier, dt: number): void {
     // Dans une scène de finisher, elle dit de combien. Ensuite, il se redresse.
     this.couche.x = scene ? scene.penche : lisser(this.couche.x, 0, SE_RELEVE, dt)
     this.couche.z = scene ? -scene.roulis : lisser(this.couche.z, 0, SE_RELEVE, dt)
+    if (Math.abs(this.pivot) > 1e-3) tour.premultiply(COUCHE.setFromAxisAngle(HAUT, this.pivot))
     tour.premultiply(this.posture.tour).premultiply(COUCHE.setFromEuler(this.couche))
   }
 
@@ -361,3 +407,4 @@ export class GestesDuPremier extends Gestes {
 }
 
 const COUCHE = new THREE.Quaternion()
+const HAUT = new THREE.Vector3(0, 1, 0)

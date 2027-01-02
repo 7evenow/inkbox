@@ -70,7 +70,7 @@ export interface Modele {
 
 const reunir = async (fichiers: readonly Fichier[]): Promise<Mouvements> => {
   const lus = await Promise.all(fichiers.map((f) => lireLesMouvements(f)))
-  return { animations: new Map(lus.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...lus.map(({ infos }) => infos)) as Record<string, InfosGeste> }
+  return { animations: new Map(lus.flatMap(({ animations }) => [...animations])), infos: Object.assign({}, ...lus.map(({ infos }) => infos)) as Record<string, InfosGeste>, origine: lus[0]?.origine }
 }
 
 let base: Promise<Mouvements> | null = null
@@ -108,26 +108,26 @@ async function ouvrir(qui: QuiJoue): Promise<Modele> {
     }
   }
   if (qui === 'mannequin' || qui === 'ennemi') {
-    const mannequin = await Moule.lire(sans(MANNEQUIN), communs)
-    const siennes = (await reunir([MANNEQUIN.modele])).animations.keys()
+    const mannequin = await Moule.entier(sans(MANNEQUIN), communs)
+    const siennes = (await reunir(MANNEQUIN.gestes!)).animations.keys()
     if (qui === 'mannequin') {
       ranger(siennes, 'mannequin')
       return { qui, moule: mannequin, animations: liste }
     }
-    const moule = await Moule.lire(sans(ENNEMI), mannequin)
-    ranger((await reunir([ENNEMI.modele])).animations.keys(), 'ennemis')
+    const moule = await Moule.entier(sans(ENNEMI), mannequin)
+    ranger((await reunir(ENNEMI.gestes!)).animations.keys(), 'ennemis')
     ranger(siennes, 'mannequin')
     return { qui, moule, animations: liste }
   }
   if (qui === 'passant') {
-    const moule = await Moule.lire(sans(PNJ), communs)
-    ranger((await reunir([PNJ.modele])).animations.keys(), 'passants')
+    const moule = await Moule.entier(sans(PNJ), communs)
+    ranger((await reunir(PNJ.gestes!)).animations.keys(), 'passants')
     // Des mouvements communs, les passants n'en jouent que quelques-uns : les autres n'ont rien à faire chez eux.
     ranger([...communs.animations.keys()].filter((nom) => quiSenSert(nom, 'base').includes('passants')), 'commun')
     return { qui, moule, animations: liste }
   }
   const { apparence } = PERSOS[qui]
-  const [modele, gestes, deScene, mannequin] = await Promise.all([Moule.lire(sans(apparence), communs), reunir(apparence.gestes ?? []), desScenes(), reunir([MANNEQUIN.modele])])
+  const [modele, gestes, deScene, mannequin] = await Promise.all([Moule.lire(sans(apparence), communs), reunir(apparence.gestes ?? []), desScenes(), reunir(MANNEQUIN.gestes!)])
   const partages = new Set([...communs.animations.values()].flatMap(osDe))
   const siennes = await reunir([apparence.modele])
   // Une des siennes qui ne bouge que ses mèches se joue avec la commune : c'est la commune qu'on corrige.
@@ -139,7 +139,9 @@ async function ouvrir(qui: QuiJoue): Promise<Modele> {
   ranger([...deScene.animations.keys()], 'scenes')
   ranger([...mannequin.animations.keys()].filter((nom) => enScene.has(nom)), 'mannequin')
   ranger(communs.animations.keys(), 'commun')
-  return { qui, moule: modele.avecMouvements(mannequin).avecMouvements(modele).avecMouvements(gestes).avecMouvements(deScene), animations: liste }
+  const complet = modele.avecMouvements(mannequin).avecMouvements(modele).avecMouvements(gestes).avecMouvements(deScene)
+  const { natifs } = apparence
+  return { qui, moule: natifs ? complet.avecNatifs(await lireLesMouvements(natifs.fichier), natifs) : complet, animations: liste }
 }
 
 const ouverts = new Map<QuiJoue, Promise<Modele>>()

@@ -1,7 +1,8 @@
 import './visionneuse.css'
 import * as THREE from 'three'
 import { Moule, mouvementsDeBase } from '../../src/affichage/moule'
-import { Perso } from '../../src/affichage/perso'
+import { CorpsCommun } from '../../src/affichage/corps-commun'
+import type { Perso } from '../../src/affichage/perso'
 import { Rendu, sansEclair } from '../../src/affichage/rendu'
 import { borner } from '../../src/commun/maths'
 import { creer } from '../../src/interface/elements'
@@ -15,7 +16,7 @@ import type { Ville } from '../../src/ville/elements'
 const CORPS: Readonly<Record<Qui, (moule: Moule) => { corps: Perso; souple?: Souplesse }>> = {
   premier: (moule) => ({ corps: new CorpsDuPremier(moule) }),
   deuxieme(moule) {
-    const corps = new Perso(moule)
+    const corps = new CorpsCommun(moule)
     return { corps, souple: new Souplesse(corps) }
   },
 }
@@ -70,7 +71,7 @@ class Modele {
 
   static async ouvrir(qui: Qui): Promise<Modele> {
     const { nom, apparence } = PERSOS[qui]
-    const moule = await Moule.lire(apparence, await mouvementsDeBase())
+    const moule = await Moule.entier(apparence, await mouvementsDeBase())
     const toile = creer('canvas', { 'aria-label': nom })
     return new Modele(qui, creer('figure', {}, toile, creer('figcaption', {}, nom)), toile, moule, new Rendu(toile, SOCLE, 'haute'))
   }
@@ -108,7 +109,7 @@ class Modele {
     oeil.position.set(x + s * Math.cos(hausse) * distance, haut + Math.sin(hausse) * distance, z + c * Math.cos(hausse) * distance)
     oeil.lookAt(x, haut, z)
     oeil.updateMatrixWorld(true)
-    this.rendu.dessiner(oeil, { place: this.corps.place.position, entoure: false, eclair: AUCUN }, reglages, temps)
+    this.rendu.dessiner(oeil, { place: this.corps.place.position, eclair: AUCUN }, reglages, temps)
   }
 }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appliquer, EFFETS } from '../src/affichage/heros/effets'
 import { garder, garderLePerso, reprendre, reprendreLePerso } from '../src/interface/memoire'
 import { Troupe } from '../src/persos/troupe'
 import { enTexte, estChange, FICHES, lister, reglagesDeDepart, type Tiroir } from '../src/reglages'
@@ -32,7 +33,7 @@ describe('les réglages', () => {
   it('sont indépendants d’une partie à l’autre', () => {
     const un = reglagesDeDepart()
     un.course.croisiere = 3
-    expect(reglagesDeDepart().course.croisiere).toBe(8.8)
+    expect(reglagesDeDepart().course.croisiere).toBe(6)
   })
 
   it('agissent tout de suite sur la course, sans relancer', () => {
@@ -87,7 +88,7 @@ describe('le panneau', () => {
 
   it('écrit les nombres à la française', () => {
     expect(enTexte(FICHES.course.fiches.croisiere, 8.8)).toBe('8,8 m/s')
-    expect(enTexte(FICHES.dessin.fiches.trait, 1)).toBe('× 1,00')
+    expect(enTexte(FICHES.dessin.fiches.contour, 1)).toBe('× 1,00')
     expect(enTexte(FICHES.camera.fiches.suivi, 12.5)).toBe('12,5')
   })
 })
@@ -124,6 +125,25 @@ describe('la mémoire des réglages', () => {
     const apres = tiroirs()
     reprendre(apres)
     expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12, 'premier.combat.portee': 5, 'adversaires.attaque': 2, 'premier.effets.mots': 0.5 })
+  })
+
+  it('posent dans le rendu ce qui est réglé à la main, et sans rien changer on a les valeurs de Théo', () => {
+    const avant = structuredClone(EFFETS)
+    const { ambiance } = reglagesDeDepart()
+    appliquer(ambiance)
+    expect(EFFETS).toEqual(avant)
+    appliquer({ ...ambiance, douces: 1, champLoin: 60, champFlou: 80 })
+    expect(EFFETS.douces.oui).toBe(false)
+    expect(EFFETS.champ).toMatchObject({ loin: 60, flou: 0.8 })
+    appliquer(ambiance)
+    expect(EFFETS).toEqual(avant)
+  })
+
+  it('oublie ce qui a été gardé du temps de l’ancien rendu : tout le monde a celui de maintenant', () => {
+    navigateur({ 'inkbox.reglages': '{"ambiance.rendu":1,"ambiance.neons":2,"ambiance.brume":0,"dessin.trait":3,"dessin.trame":1,"dessin.points":1,"dessin.grain":1,"saut.impulsion":12}' })
+    const apres = tiroirs()
+    reprendre(apres)
+    expect(valeurs(apres)).toEqual({ ...valeurs(tiroirs()), 'saut.impulsion': 12 })
   })
 
   it('ignore ce qu’elle ne comprend pas', () => {

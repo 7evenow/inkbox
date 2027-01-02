@@ -46,29 +46,33 @@ export class Elan {
 
   /** Ce qui sépare ces deux poses, dans `ECART` : un déplacement, ou un axe multiplié par un angle, par le plus court chemin. */
   private mesurer(de: readonly number[], a: readonly number[]): void {
-    if (!this.tourne) {
-      for (let i = 0; i < 3; i++) ECART[i] = de[i]! - a[i]!
-      return
-    }
-    Q.fromArray(de).multiply(R.fromArray(a).conjugate())
-    if (Q.w < 0) Q.set(-Q.x, -Q.y, -Q.z, -Q.w)
-    const sinus = Math.hypot(Q.x, Q.y, Q.z)
-    const facteur = sinus > 1e-6 ? (2 * Math.atan2(sinus, Q.w)) / sinus : 2
-    ECART[0] = Q.x * facteur
-    ECART[1] = Q.y * facteur
-    ECART[2] = Q.z * facteur
+    if (this.tourne) tourEntre(a, de, ECART)
+    else for (let i = 0; i < 3; i++) ECART[i] = de[i]! - a[i]!
   }
 
   private ajouter(pose: number[]): void {
-    if (!this.tourne) {
-      for (let i = 0; i < 3; i++) pose[i]! += ECART[i]!
-      return
-    }
-    const angle = Math.hypot(ECART[0]!, ECART[1]!, ECART[2]!)
-    const facteur = angle > 1e-6 ? Math.sin(angle / 2) / angle : 0.5
-    Q.set(ECART[0]! * facteur, ECART[1]! * facteur, ECART[2]! * facteur, Math.cos(angle / 2)).multiply(R.fromArray(pose))
-    Q.toArray(pose)
+    if (this.tourne) tourner(pose, ECART)
+    else for (let i = 0; i < 3; i++) pose[i]! += ECART[i]!
   }
+}
+
+/** La rotation qui mène de l'une à l'autre par le plus court chemin : un axe multiplié par un angle. */
+export function tourEntre(de: ArrayLike<number>, a: ArrayLike<number>, dans: number[]): void {
+  Q.fromArray(a as number[]).multiply(R.fromArray(de as number[]).conjugate())
+  if (Q.w < 0) Q.set(-Q.x, -Q.y, -Q.z, -Q.w)
+  const sinus = Math.hypot(Q.x, Q.y, Q.z)
+  const facteur = sinus > 1e-6 ? (2 * Math.atan2(sinus, Q.w)) / sinus : 2
+  dans[0] = Q.x * facteur
+  dans[1] = Q.y * facteur
+  dans[2] = Q.z * facteur
+}
+
+/** Ajoute ce tour-là à une rotation. */
+export function tourner(pose: number[], tour: readonly number[]): void {
+  const angle = Math.hypot(tour[0]!, tour[1]!, tour[2]!)
+  const facteur = angle > 1e-6 ? Math.sin(angle / 2) / angle : 0.5
+  Q.set(tour[0]! * facteur, tour[1]! * facteur, tour[2]! * facteur, Math.cos(angle / 2)).multiply(R.fromArray(pose)).normalize()
+  Q.toArray(pose)
 }
 
 const ECART = [0, 0, 0]

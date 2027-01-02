@@ -63,6 +63,9 @@ pourChaquePerso((Robot) => {
 
     it('tombe à une vitesse limitée', () => {
       const robot = new Robot({ ...terrainVague(), depart: { x: 0, y: 200, z: 0, cap: 0 } })
+      // Sans la chute au choix de l'explosive, qui la ralentit à plat.
+      const { reglages } = robot.jeu.pouvoirs as unknown as { reglages: { chute?: { seule: number } } }
+      if (reglages.chute) reglages.chute.seule = 99
       robot.jouer(3)
       expect(robot.corps.vy).toBeCloseTo(-27)
     })

@@ -90,11 +90,11 @@ describe('un fichier enregistré par l’éditeur', () => {
 /** Chaque fichier de corrections, avec les modèles qu'il corrige. */
 const GROUPES: readonly [string, Corrections, Fichier[]][] = [
   ['de base', DE_BASE, [() => import('../src/affichage/mouvements.glb?inline'), () => import('../src/affichage/rue/gestes.glb?inline')]],
-  ['du mannequin', DU_MANNEQUIN, [() => import('../src/affichage/mannequin.glb?inline')]],
+  ['du mannequin', DU_MANNEQUIN, [() => import('../src/affichage/mannequin-gestes.glb?inline')]],
   ['du premier', DU_PREMIER, [() => import('../src/persos/premier/premier.glb?inline'), () => import('../src/persos/premier/encaisses.glb?inline')]],
-  ['du deuxième', DU_DEUXIEME, [() => import('../src/persos/deuxieme/deuxieme.glb?inline'), () => import('../src/persos/deuxieme/boss.glb?inline'), () => import('../src/persos/deuxieme/encaisses.glb?inline')]],
-  ['des ennemis', DES_ENNEMIS, [() => import('../src/ennemis/ennemi.glb?inline')]],
-  ['des passants', DES_PASSANTS, [() => import('../src/pnj/pnj.glb?inline')]],
+  ['du deuxième', DU_DEUXIEME, [() => import('../src/persos/deuxieme/gestes.glb?inline'), () => import('../src/persos/deuxieme/boss.glb?inline'), () => import('../src/persos/deuxieme/encaisses.glb?inline')]],
+  ['des ennemis', DES_ENNEMIS, [() => import('../src/ennemis/gestes.glb?inline')]],
+  ['des passants', DES_PASSANTS, [() => import('../src/pnj/gestes.glb?inline')]],
   [
     'des scènes',
     DES_SCENES,

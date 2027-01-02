@@ -19,7 +19,7 @@ export const glissade: Mouvement = {
     const { corps, ordres } = jeu
     if (!corps.auSol || corps.vitesse < VITESSE_DE_GLISSE) return false
     // Ctrl gardé en l'air : il se reçoit en glissant.
-    return jeu.glisseDemandee > 0 || (ordres.glisseGarde && jeu.vientDeSeRecevoir)
+    return (jeu.glisseDemandee > 0 || (ordres.glisseGarde && (jeu.vientDeSeRecevoir || jeu.pouvoirs.passeEnGlissant(jeu)))) && jeu.pouvoirs.peutGlisser(jeu)
   },
 
   commencer(jeu) {

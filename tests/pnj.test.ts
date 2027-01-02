@@ -10,7 +10,7 @@ const GENS = [...Array.from({ length: 400 }, (_, n) => habiller(hasard(n + 1))),
 describe('les PNJ', () => {
   let moule: Moule
   beforeAll(async () => {
-    moule = await Moule.lire(PNJ, await mouvementsDeBase())
+    moule = await Moule.entier(PNJ, await mouvementsDeBase())
   })
 
   it('ne portent que des pièces qui existent, et toutes servent à quelqu’un', () => {

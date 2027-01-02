@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { cote } from '../../src/affichage/animations'
 import { palier } from '../../src/commun/maths'
-import { type Figure, jetee, relance } from '../../src/persos/deuxieme/affichage/figures'
+import { type Figure, jetee } from '../../src/persos/deuxieme/affichage/figures'
 import { SE_RETOURNE } from '../../src/persos/deuxieme/affichage/gestes'
 import { Tour } from '../../src/persos/deuxieme/affichage/tour'
 
@@ -14,10 +14,8 @@ const [LONGTEMPS, EN_MONTANT] = [0.8, 0.5]
 /** Ce que ses explosions ajoutent à ces gestes : dans le jeu, c'est lui qui la fait tourner et l'emporte. Les mêmes figures, demandées à la même règle. */
 const FIGURES = new Map<string, Figure>(
   [false, true].flatMap((droite) => [
-    jetee(LONGTEMPS, 0, droite, false, EN_MONTANT),
+    jetee(LONGTEMPS, 0, droite, EN_MONTANT),
     jetee(LONGTEMPS, 0, droite),
-    jetee(LONGTEMPS, 0, droite, true),
-    relance(0, droite),
     jetee(0.2, 0, droite),
     { ...jetee(LONGTEMPS, 0, droite), nom: cote('Virage', droite), vrille: 0 },
     jetee(LONGTEMPS, droite ? -Math.PI : Math.PI, droite),

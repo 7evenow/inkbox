@@ -7,6 +7,8 @@
  * Unités : mètres, secondes, degrés.
  */
 
+import { CURSEURS, EFFETS, nomDuCurseur } from './affichage/heros/effets'
+
 export interface Fiche {
   nom: string
   /** Valeur de départ. */
@@ -16,6 +18,10 @@ export interface Fiche {
   pas: number
   unite: string
   aide: string
+  /** Des choix nommés, à la place d'un curseur : la valeur est leur rang. */
+  choix?: readonly string[]
+  /** L'effet du rendu dont il fait partie. Son interrupteur, lui, porte le nom de l'effet et ouvre la section. */
+  effet?: string
 }
 
 /** Des groupes de réglages, dans l'ordre du panneau. */
@@ -32,20 +38,39 @@ export const fiche = (
   aide: string,
 ): Fiche => ({ nom, depart, min, max, pas, unite, aide })
 
+/** Un réglage à choisir parmi quelques noms, le premier au départ. */
+export const choix = (nom: string, noms: readonly string[], aide: string): Fiche => ({ ...fiche(nom, 0, [0, noms.length - 1, 1], '', aide), choix: noms })
+
+/** Pour chaque effet du rendu, son interrupteur puis ses curseurs. Leur départ est ce que dit effets.ts, et le jeu les y remet (`appliquer`). */
+function reglagesDesEffets(): Record<string, Fiche> {
+  const fiches: Record<string, Fiche> = {}
+  for (const [effet, nomDeLEffet, curseurs] of CURSEURS) {
+    fiches[effet] = choix(nomDeLEffet, ['Allumé', 'Éteint'], '')
+    for (const [cle, nom, bornes, unite, par, aide] of curseurs) {
+      const depart = Number((((EFFETS[effet] as unknown as Record<string, number>)[cle]! * par).toFixed(2)))
+      fiches[nomDuCurseur(effet, cle)] = { ...fiche(nom, depart, bornes, unite, aide), effet: nomDeLEffet }
+    }
+  }
+  return fiches
+}
+
+/** La pluie qui tombe : aucune par temps sec. */
+export const averse = ({ meteo, pluie }: { meteo: number; pluie: number }): number => (meteo ? 0 : pluie)
+
 export const FICHES = {
   course: {
     titre: 'Course',
     fiches: {
-      croisiere: fiche('Vitesse de croisière', 8.8, [3, 20, 0.1], 'm/s', 'Atteinte presque tout de suite.'),
-      lancee: fiche('Vitesse lancée', 12.2, [3, 30, 0.1], 'm/s', 'Atteinte en continuant de courir.'),
-      dureeElan: fiche('Temps pour se lancer', 1.55, [0.1, 5, 0.05], 's', 'De la croisière à la vitesse lancée.'),
+      croisiere: fiche('Vitesse de croisière', 6, [3, 20, 0.1], 'm/s', 'Atteinte presque tout de suite.'),
+      lancee: fiche('Vitesse lancée', 9.9, [3, 30, 0.1], 'm/s', 'Atteinte en continuant de courir.'),
+      dureeElan: fiche('Temps pour se lancer', 0.5, [0.1, 5, 0.05], 's', 'De la croisière à la vitesse lancée.'),
       depart: fiche('Départ', 42, [5, 120, 1], 'm/s²', 'Plus haut : il démarre plus sec.'),
       relance: fiche('Relance', 38, [5, 120, 1], 'm/s²', 'Accélération entre 5 m/s et la croisière.'),
-      freinage: fiche('Freinage', 25, [4, 80, 1], 'm/s²', 'Quand on lâche la direction.'),
+      freinage: fiche('Freinage', 20, [4, 80, 1], 'm/s²', 'Quand on lâche la direction.'),
       virageLent: fiche('Virage à petite vitesse', 890, [100, 2000, 10], '°/s', 'Plus haut : il tourne plus sec.'),
       virageLance: fiche('Virage à pleine vitesse', 395, [60, 1500, 5], '°/s', 'Plus bas : de grandes courbes.'),
       perteVirage: fiche('Vitesse perdue en virage', 4, [0, 40, 1], '%', 'Pour un virage à angle droit.'),
-      demiTour: fiche('Freinage du demi-tour', 45, [10, 120, 1], 'm/s²', 'Quand on repart dans l’autre sens.'),
+      demiTour: fiche('Freinage du demi-tour', 25, [10, 120, 1], 'm/s²', 'Quand on repart dans l’autre sens.'),
       angleDemiTour: fiche('Angle du demi-tour', 120, [90, 180, 5], '°', 'Au-delà, il freine. À 180, il tourne toujours.'),
       record: fiche('Vitesse maximale', 14.5, [8, 40, 0.5], 'm/s', 'Glissades, roulades et bonds ne lancent pas au-delà.'),
       usure: fiche('Perte de la vitesse gagnée', 3, [0, 20, 0.5], 'm/s²', 'Au-dessus de la vitesse lancée. À 0, il la garde.'),
@@ -54,7 +79,7 @@ export const FICHES = {
   saut: {
     titre: 'Saut',
     fiches: {
-      impulsion: fiche('Force du saut', 9.3, [3, 20, 0.1], 'm/s', 'Plus haut : il monte plus haut.'),
+      impulsion: fiche('Force du saut', 5, [3, 20, 0.1], 'm/s', 'Plus haut : il monte plus haut.'),
       montee: fiche('Gravité en montée', 23.5, [5, 60, 0.5], 'm/s²', 'Plus haut : un saut plus sec.'),
       sommet: fiche('Gravité au sommet', 14.5, [2, 60, 0.5], 'm/s²', 'Plus bas : il flotte en haut du saut.'),
       chute: fiche('Gravité en chute', 29, [5, 80, 0.5], 'm/s²', 'Plus haut : il retombe plus vite.'),
@@ -69,7 +94,7 @@ export const FICHES = {
       superSaut: fiche('Force du super saut', 6.2, [0, 20, 0.1], 'm/s', 'En plus, avec Espace gardé à l’arrêt.'),
       charge: fiche('Temps pour le charger', 0.6, [0.1, 3, 0.05], 's', 'Avant, le saut monte déjà un peu plus haut.'),
       second: fiche('Force du second saut', 9, [3, 20, 0.1], 'm/s', 'Espace encore une fois, en l’air.'),
-      enLAir: fiche('Sauts en l’air', 1, [0, 5, 1], '', 'Le sol et chaque nouvelle prise les rendent. À 0 : aucun.'),
+      enLAir: fiche('Sauts en l’air', 0, [0, 5, 1], '', 'Le sol et chaque nouvelle prise les rendent. À 0 : aucun.'),
     },
   },
   glisse: {
@@ -112,6 +137,7 @@ export const FICHES = {
       attaque: fiche('Temps entre deux attaques', 1.8, [0, 8, 0.1], 's', 'Une fois frappés, ils se défendent. À 0 : jamais.'),
       signe: fiche('Temps pour réagir', 0.75, [0.3, 2, 0.05], 's', 'Entre le signe et le coup.'),
       degats: fiche('Force de leurs coups', 100, [0, 300, 10], '%', 'À 0 : ils ne te font rien perdre.'),
+      chute: choix('Leurs chutes', ['Ragdoll', 'Anciennes animations'], 'Projetés ou battus, leur corps tombe pour de vrai.'),
       duo: fiche('Ils attaquent à deux', 50, [0, 100, 5], '%', 'Quand ils sont au moins trois autour de toi.'),
       parade: fiche('Ils se couvrent', 25, [0, 100, 5], '%', 'Une fois frappés. Le coup gardé ouvre leur garde.'),
       retour: fiche('Temps pour se reformer', 2.5, [0.5, 20, 0.5], 's', 'Une fois qu’il s’est défait en encre.'),
@@ -130,16 +156,16 @@ export const FICHES = {
       suiviHauteur: fiche('Suivi en hauteur', 9, [2, 40, 0.5], '', 'Pendant les sauts et les chutes.'),
       souris: fiche('Vitesse de la souris', 1, [0.2, 3, 0.05], '×', 'Sensibilité du regard.'),
       retour: fiche('Retour derrière lui', 1.5, [0, 6, 0.1], '', '0 : la caméra ne tourne jamais seule.'),
+      dynamisme: fiche('Dynamisme', 100, [0, 200, 10], '%', 'Quand il file, elle reste un peu en arrière et le champ claque, puis elle le rattrape. À 0 : rien de tout ça.'),
     },
   },
   dessin: {
     titre: 'Dessin',
     fiches: {
-      trait: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
-      traitPerso: fiche('Trait du perso', 1.15, [0, 2.5, 0.05], '×', 'Un peu plus épais que le décor.'),
-      trame: fiche('Trame', 1, [0, 2, 0.05], '×', 'Force des points de manga dans l’ombre.'),
-      points: fiche('Taille des points', 7, [4, 20, 0.5], 'px', 'Écart entre deux points de trame.'),
-      grain: fiche('Grain', 1, [0, 3, 0.1], '×', 'Le grain du papier.'),
+      finesse: choix('Finesse de l’image', ['1080 points de haut', 'Comme avant'], '1080 : l’image est calculée à cette hauteur, puis agrandie à l’écran.'),
+      enseignes: choix('Lumière des enseignes', ['Les plus proches', 'Toutes comme avant'], 'Les trois plus proches gardent des ombres douces. Les autres, des ombres simples.'),
+      douce: choix('Lumière douce', ['Allégée', 'Point par point'], 'Lumière qui rebondit, creux et brume du décor. Allégée : calculés en plus petit, puis lissés sans toucher aux traits.'),
+      contour: fiche('Épaisseur du trait', 1, [0, 2.5, 0.05], '×', 'Les contours à l’encre.'),
       poussiere: fiche('Poussière', 1, [0, 2.5, 0.05], '×', 'Les petits nuages sous ses pieds.'),
       soleil: fiche('Direction du soleil', 108, [0, 360, 1], '°', 'Fait tourner les ombres.'),
       hauteurSoleil: fiche('Hauteur du soleil', 52, [15, 88, 1], '°', 'Plus bas : des ombres plus longues.'),
@@ -148,11 +174,13 @@ export const FICHES = {
   ambiance: {
     titre: 'Ambiance',
     fiches: {
+      heure: choix('Heure', ['Comme le jeu', 'Matin', 'Midi', 'Fin de journée', 'Soir'], 'Comme le jeu : la nuit dans la ville, le jour ailleurs.'),
+      meteo: choix('Météo', ['Pluie', 'Temps sec'], 'Au sec : ni gouttes, ni flaques, ni reflets, ni bruit de pluie.'),
       partout: fiche('Nuit partout', 0, [0, 1, 1], '', 'À 0, elle ne tombe que dans la ville. À 1, elle est partout.'),
-      neons: fiche('Force des néons', 1, [0, 2.5, 0.05], '×', 'Leur éclat, et leur halo dans la brume.'),
-      brume: fiche('Brume', 1, [0, 3, 0.05], '×', 'Plus haut : la rue se perd plus vite.'),
       pluie: fiche('Pluie', 1, [0, 2, 0.05], '×', 'À 0 : il ne pleut plus.'),
       reflets: fiche('Sol mouillé', 1, [0, 1.8, 0.05], '×', 'Force des reflets dans les flaques.'),
+      // Le rendu My Hero, effet par effet.
+      ...reglagesDesEffets(),
     },
   },
   perso: {
@@ -162,7 +190,17 @@ export const FICHES = {
       penche: fiche('Penché en virage', 1, [0, 2.5, 0.05], '×', 'Il s’incline dans les courbes.'),
       buste: fiche('Penché au départ', 1, [0, 2.5, 0.05], '×', 'Il se jette en avant quand il accélère.'),
       souplesse: fiche('Écrasement', 1, [0, 2.5, 0.05], '×', 'À l’impulsion et à la réception.'),
-      fondu: fiche('Fondu des gestes', 0.09, [0.01, 0.4, 0.01], 's', 'Passage d’un mouvement au suivant.'),
+      fondu: fiche('Fondu des gestes', 0.25, [0.01, 0.4, 0.01], 's', 'Passage d’un mouvement au suivant.'),
+      vivant: fiche('Corps vivant', 100, [0, 250, 10], '%', 'Vitesse, chutes et souffle se lisent sur son corps. À 0 : ses gestes seuls.'),
+      regard: fiche('Regard', 100, [0, 200, 10], '%', 'Sa tête suit un adversaire, ou quelqu’un qu’il croise.'),
+      terrain: fiche('Pieds sur le terrain', 100, [0, 100, 10], '%', 'Chaque pied se pose à sa hauteur sur les marches et les pentes.'),
+      vol: choix('Figures en vol', ['Calculées', 'Anciennes animations'], 'Le nouveau : propulsion, vol et arrêt, tirés de huit poses et de sa vitesse.'),
+      frole: fiche('Main sur les murs', 100, [0, 100, 10], '%', 'En marchant le long d’un mur, sa main le frôle. De moins en moins en courant vite.'),
+      debout: choix('Forme de base', ['Neutre', 'Main sur la hanche'], 'Le nouveau, à l’arrêt. Neutre : droite, les bras le long du corps, et la main sur la hanche vient après un moment.'),
+      releve: fiche('Relevé après une chute', 100, [0, 200, 10], '%', 'Le nouveau : plus elle tombe de haut, plus elle met de temps à se redresser. À 0 : toujours aussi vite.'),
+      plongee: fiche('Air dans une chute tête en bas', 100, [0, 150, 10], '%', 'Ce que la vitesse fait à ses bras, ses épaules et ses jambes quand elle tombe la tête la première.'),
+      coups: fiche('Petits coups en vol', 100, [0, 150, 10], '%', 'Ce que ses jambes et ses bras font à chaque petit coup de R2.'),
+      aide: choix('Montrer les effets', ['Non', 'Oui'], 'Écrit à l’écran le nom et la force de chaque effet calculé, quand il se déclenche.'),
     },
   },
   son: {
@@ -243,7 +281,8 @@ function arrondir({ min, max, pas }: Fiche, valeur: number): number {
 const decimales = (pas: number): number => (String(pas).split('.')[1] ?? '').length
 
 /** La valeur telle qu'on la lit : « 8,8 m/s ». */
-export function enTexte({ pas, unite }: Fiche, valeur: number): string {
+export function enTexte({ pas, unite, choix }: Fiche, valeur: number): string {
+  if (choix) return choix[valeur] ?? ''
   const nombre = valeur.toLocaleString('fr-FR', { minimumFractionDigits: decimales(pas), maximumFractionDigits: decimales(pas) })
   if (unite === '') return nombre
   return unite === '×' ? `× ${nombre}` : `${nombre} ${unite}`

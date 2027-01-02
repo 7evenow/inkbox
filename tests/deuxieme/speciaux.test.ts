@@ -76,7 +76,7 @@ describe('L1 et R2 : elle s’éclipse', () => {
   it('part en l’air, là où il regarde', () => {
     const robot = new Robot(terrainVague()).jouer(0.2)
     robot.jeu.presser('saut')
-    robot.jouer(0.25)
+    robot.jouer(0.45)
     expect(robot.jeu.corps.auSol).toBe(false)
     robot.jeu.ordres.hausse = 0.5
     reparue(eclipser(robot))
@@ -159,7 +159,7 @@ describe('L1 et R2 : elle s’éclipse', () => {
   it('sans sa barre, elle ne part pas', () => {
     const robot = new Robot(terrainVague()).jouer(0.2)
     robot.jeu.presser('saut')
-    robot.jouer(0.25)
+    robot.jouer(0.45)
     robot.jeu.pouvoirs.resteDeVol = 0
     expect(eclipser(robot).jeu.mouvement).not.toBe('éclipse')
   })

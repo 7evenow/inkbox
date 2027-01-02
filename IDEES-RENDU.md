@@ -28,7 +28,7 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 ## Comment l'image se fait aujourd'hui (à connaître avant tout)
 
-- `affichage/rendu.ts` : une passe d'aplats de couleur, une passe de données pour le trait à l'encre, `composition.frag.glsl` qui pose les contours, puis `lissage.frag.glsl`.
+- Depuis le 31 décembre : `affichage/rendu.ts` fait une passe de couleurs brutes et une passe de données, puis `affichage/heros/` pose les ombres, la lumière, le trait et tous les effets de My Hero. Les lignes plus bas qui parlent de `composition`, `lissage`, `nuit` ou `halos` décrivent l'ancien rendu, retiré.
 - Tous les nuanceurs sont écrits à la main (GLSL 3, `ShaderMaterial`), sur `WebGLRenderer`.
 - `WebGPURenderer` de three.js n'accepte pas les `ShaderMaterial` : passer au WebGPU voudrait dire réécrire tous les nuanceurs en TSL.
 - Le jour : images en 8 bits, les couleurs écrites dans le code sont celles qu'on voit, sans conversion.
@@ -148,15 +148,13 @@ Comme le joueur pourra alléger l'image, le coût sur sa propre machine n'est pa
 
 **Attention** : les contours sont posés après les couleurs. Flouter après la composition, en tenant compte de la profondeur, pour qu'un trait net ne borde pas une forme floue et que le flou du fond ne bave pas sur le perso.
 
-## 10. Amortissement de la caméra
+## 10. Caméra et sensation de vitesse
 
-**Déjà amortie** (`affichage/camera.ts`) : sa place et sa hauteur (ressorts sans rebond), son recul devant les murs (vite en approche, lent et différé en s'éloignant), le décalage le long d'un mur, le champ de vision, les changements de cadrage, l'élan vers un choc, le retour derrière lui en course.
+**31 décembre.** La caméra souple puis la caméra dynamique (panoramique, décalage dans l'image) ont été essayées et refusées par Théo (« pas du tout correct ») : retirées. En l'air, la direction de la caméra est le volant du joueur : rien ne doit la faire tourner ni décentrer la visée.
 
-**Directe, exprès** : le regard au stick ou à la souris. L'amortir donnerait une commande molle. La secousse des coups est aussi brute.
+**Retenu** (`affichage/camera.ts`, réglage « Dynamisme », 0 pour l'enlever) : quand il file, elle reste un peu en arrière, le champ claque, puis elle le rattrape ; à l'arrêt elle revient sur lui. Sur un écran plus large que 16:9, les côtés ne montrent pas plus qu'en 16:9.
 
-**Nombre d'images par seconde** : les ressorts (`Ressort`) et `lisser` sont exacts à 30 comme à 144 images par seconde. Une exception légère : quand le boss lance une voiture, `partie.ts` (`suivreLaVoiture`) tourne le regard avec `Math.min(1, dt * 7)`. À passer en `lisser`.
-
-**Ce qui reste à faire** : régler au ressenti avec lui (course, saut, combat, visée), manette en main. Rien n'a été essayé ici.
+Idées évoquées, pas encore demandées : filets d'air et poussières qui frôlent, son de vent qui monte, le corps qui se couche.
 
 ## Par quoi commencer (proposition, à discuter avec lui)
 

@@ -106,6 +106,24 @@ export class Physique {
     if (this.demi === 0) this.unPas(jeu)
   }
 
+  /** Un objet est à moins de ça de ce point, en mètres : ce qui vole par là le touche. */
+  touche(ou: { x: number; y: number; z: number }, pres: number): boolean {
+    return this.eveillee && this.ecart(ou.x, ou.z) < VOISINAGE && this.lieu.objets.some((_, n) => this.loinDe(n, ou) < 3 && this.contient(n, ou, pres))
+  }
+
+  /** Ce point est dans la boîte de cet objet, élargie d'autant : on le ramène dans son repère. */
+  private contient(n: number, ou: { x: number; y: number; z: number }, pres: number): boolean {
+    const { milieu, demi } = boitier(this.lieu.objets[n]!)
+    const [x, y, z, a, b, c, d] = this.places.subarray(n * 7, n * 7 + 7) as unknown as [number, number, number, number, number, number, number]
+    const [ex, ey, ez] = [ou.x - x, ou.y - y, ou.z - z]
+    const la = [
+      ex * (1 - 2 * (b * b + c * c)) + ey * 2 * (a * b + d * c) + ez * 2 * (a * c - d * b),
+      ex * 2 * (a * b - d * c) + ey * (1 - 2 * (a * a + c * c)) + ez * 2 * (b * c + d * a),
+      ex * 2 * (a * c + d * b) + ey * 2 * (b * c - d * a) + ez * (1 - 2 * (a * a + b * b)),
+    ]
+    return la.every((l, i) => Math.abs(l - milieu[i]!) < demi[i]! + pres)
+  }
+
   /** Quelque chose pousse tout ce qui est là. */
   souffler(jeu: Jeu, souffle: Souffle): void {
     const { monde, lieu: { objets, ensembles, attaches } } = this

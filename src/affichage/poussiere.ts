@@ -226,9 +226,9 @@ export class Poussiere {
   }
 
   /** La semelle racle : la poussière part de chaque côté, dans le sens où il glisse encore. */
-  private freinage(vue: Vue): void {
+  protected freinage(vue: Ici & Pick<Vue, 'vitesse'>): void {
     if (vue.vitesse < 1) return
-    const [s, c] = [vue.vx / vue.vitesse, vue.vz / vue.vitesse]
+    const [s, c] = [(vue.vx ?? 0) / vue.vitesse, (vue.vz ?? 0) / vue.vitesse]
     for (const cote of [-1, 1]) {
       const large = cote * this.entre(0.25, 0.4)
       this.lacher(vue, s * 0.2 + c * large, c * 0.2 - s * large, c * cote * 1.6, -s * cote * 1.6, 0.5, 0.15, 0.36)

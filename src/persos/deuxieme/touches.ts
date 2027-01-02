@@ -6,7 +6,7 @@ const TIRER = 'Une petite explosion part de sa main vers ce que tu regardes. Gar
 const CHARGER = 'Gardé : elle fonce au ras du sol, et droit vers le haut des murs. En l’air, elle vole là où tu regardes : plonger donne de la vitesse, monter en use, le sol et les murs lui rendent ses forces'
 
 const POINGS = 'Poings et coudes, sur l’adversaire le plus proche. Le cinquième coup d’un enchaînement le finit. Gardé un peu plus longtemps : un coup lourd l’envoie en l’air, et le coup suivant l’y rejoint. Là-haut, un coup lourd le renvoie au sol'
-const PIEDS = 'Pieds et genoux, à mélanger avec les poings comme tu veux. Sur une garde : la semelle l’enfonce. Gardé un peu plus longtemps : un coup de pied poussé par une explosion l’envoie valser. En l’air, elle lui descend dessus à pieds joints'
+const PIEDS = 'Un tir : une explosion part de sa paume, au sol comme en l’air. Gardé : elle en charge une grosse, qui part quand tu lâches. Après un, deux ou trois coups de poing au sol : il conclut le combo, vers le haut, en face, ou tout autour d’elle'
 const LANCEE = 'En tombant, depuis un mur, en glissade ou en pleine charge, son élan lui donne à chaque fois un autre coup, que rien n’arrête'
 const GARDER = 'Gardé : elle rentre la tête, et avance encore sous les coups. Pressé pile quand le signe au-dessus de sa tête est jaune : elle arrête le coup et envoie l’adversaire valser, même en plein enchaînement. S’il est rouge, rien ne l’arrête. Marteler ne marche pas'
 const ESQUIVER = 'Glisser, ou lâcher prise. En combat : une explosion la jette là où tu pousses, même en plein enchaînement, et vers l’adversaire elle passe dans son dos. Quand le signe au-dessus de sa tête est jaune, l’adversaire frappe dans l’explosion et en reste sonné'

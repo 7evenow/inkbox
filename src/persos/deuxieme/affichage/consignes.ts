@@ -11,6 +11,8 @@ const [CLAQUE, CLAQUE_VITE] = [0.16, 26]
 const [S_APPROCHE, Y_VA_VITE] = [1.5, 26]
 /** La caméra la laisse partir, puis se met à son allure entre ces deux moments, en secondes : on la voit s'arracher. Son super saut, elle le rattrape d'un coup. */
 const [LAISSEE, SE_MET_A_SON_ALLURE, RATTRAPEE, RATTRAPE] = [8, 14, 36, [0.05, 0.17]] as const
+/** Vers un bord, elle la lâche moins : de dos et de loin, on ne verrait plus son départ. */
+const [VERS_UN_BORD, COLLE_AU_BORD, ACCOMPAGNE_AU_BORD] = [20, 0.9, 0.95] as const
 /** Jetée par sa propulsion, elle va trop vite pour la caméra, qui peine à la suivre : tout à fait à la deuxième de ces vitesses, pas du tout à la première, en m/s. Elle ne lui colle plus que de cette part, et ne prend que celle-ci de sa vitesse. */
 const [TROP_VITE, COLLE, ACCOMPAGNE] = [[10, 26], 0.55, 0.8] as const
 /** Elle se laisse distancer à cette vivacité. Dès que l'autre ralentit ou touche quelque chose, elle la retrouve à celle-ci. */
@@ -35,6 +37,12 @@ const [DE_BIAIS, UN_PEU, Y_PASSE, Y_RESTE] = [0.8, 0.5, 8, 0.4]
 const [SUR_SA_ROUTE, TOUT_CONTRE] = [200, 6]
 /** Contre une voiture, l'image s'approche de tant, en mètres. */
 const DE_PRES = 1.3
+
+/** Un pouvoir monte : l'image se resserre sur elle. Il part : elle recule d'un coup, de tant de mètres, et s'ouvre, le temps qu'on voie tout. Le canon et l'impact se voient un peu de côté, de cet angle. */
+const [MONTE_PRES, MONTE_SERRE, PART_LOIN, PART_OUVRE, PART_VITE, DE_TRAVERS] = [1, -0.5, { impact: 1.5, canon: 0.9, déflagration: 3.2 }, 0.9, 13, 0.62] as const
+/** L'image reste large jusqu'à ce moment du geste. */
+const RESTE_LARGE = 0.82
+const VIENT_VOIR = 9
 
 const JETEE = ['propulsion', 'vers un bord', 'rebond', 'arc', 'éclipse']
 /** Une explosion l'a lancée, et elle n'a encore rien touché. */
@@ -72,11 +80,12 @@ export class ConsignesDuDeuxieme extends Consignes {
     const { lacet } = camera
     this.passerDeCote(vue, camera, dt)
     const jetee = JETEE.includes(mouvement)
+    const versUnBord = mouvement === 'vers un bord' || mouvement === 'propulsion'
     const part = jetee || mouvement === 'super saut'
     const auMur = mouvement === 'charge murale'
     this.depuis = tenue ? 0 : this.depuis + dt
     const depuis = mouvement === 'super saut' ? depuisDebut : this.depuis
-    this.suit = part ? melanger(LAISSEE, jetee ? SE_MET_A_SON_ALLURE : RATTRAPEE, palier(...RATTRAPE, depuis)) : VIVACITES.suit
+    this.suit = part ? melanger(versUnBord ? VERS_UN_BORD : LAISSEE, jetee ? SE_MET_A_SON_ALLURE : RATTRAPEE, palier(...RATTRAPE, depuis)) : VIVACITES.suit
     const vole = mouvement === 'vol'
     this.monte = auMur || vole
     this.tientLeRegard = vole
@@ -88,8 +97,8 @@ export class ConsignesDuDeuxieme extends Consignes {
     this.propulsee = jetee || (this.propulsee && plane)
     const peine = this.propulsee ? palier(...TROP_VITE, vue.vitesse) : 0
     this.peine = lisser(this.peine, peine, peine > this.peine ? SE_LAISSE_DISTANCER : LA_RETROUVE, dt)
-    this.colle = melanger(1, COLLE, this.peine)
-    this.accompagne = melanger(1, ACCOMPAGNE, this.peine)
+    this.colle = melanger(1, versUnBord ? COLLE_AU_BORD : COLLE, this.peine)
+    this.accompagne = melanger(1, versUnBord ? ACCOMPAGNE_AU_BORD : ACCOMPAGNE, this.peine)
     const vite = Math.hypot(vue.vitesse, this.monte ? vue.vy : 0)
     const dOrdinaire = Math.min(D_ORDINAIRE[1], D_ORDINAIRE[0] * vite)
     if (mouvement === 'super saut') this.recule = -EN_FUSEE * (TOUT_PRES + dOrdinaire)
@@ -114,6 +123,12 @@ export class ConsignesDuDeuxieme extends Consignes {
     else if (part) this.champ = FILE
     else this.champ = mouvement === 'charge' || auMur ? EN_CHARGE : vole ? melanger(...EN_VOL, palier(...VITE, Math.hypot(vue.vitesse, vue.vy))) : -SE_RESSERRE * palier(0.15, 1, arme)
     this.champVite = claque || tenue ? CLAQUE_VITE : VIVACITES.champ
+    const { pouvoir } = vue
+    if (!pouvoir || pouvoir.place > RESTE_LARGE) return
+    this.recule = pouvoir.claque ? PART_LOIN[pouvoir.lequel] : -MONTE_PRES * pouvoir.monte
+    this.reculeVite = pouvoir.claque ? PART_VITE : VIENT_VOIR
+    this.champ = pouvoir.lache ? PART_OUVRE : pouvoir.claque ? 0 : MONTE_SERRE * pouvoir.monte
+    this.champVite = CLAQUE_VITE
   }
 
   /** Elle s'est éclipsée : l'image reste un instant sur la place vide, puis refait sa route. */
@@ -130,10 +145,12 @@ export class ConsignesDuDeuxieme extends Consignes {
   }
 
   /** Elle choisit son côté au début, et le garde. Le joueur peut toujours tourner autour. Une esquive de côté se voit déjà : l'image ne bouge pas. */
-  private passerDeCote({ coup, esquive, prise, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
+  private passerDeCote({ coup, esquive, prise, pouvoir, cap, x, z }: VueDuDeuxieme, camera: Camera, dt: number): void {
     const lui = coup?.geste.contre && !coup.touche ? coup.lui : esquive && !esquive.geste.deCote ? esquive.lui : prise ? prise.voiture : null
     if (lui && this.aCote <= 0) this.biais = camera.sEcarter(lui.x - x, lui.z - z, prise || esquive && !esquive.parfaite && esquive.demiTour === null ? UN_PEU : DE_BIAIS)
-    this.aCote = lui ? Y_RESTE : Math.max(0, this.aCote - dt)
+    const deTravers = !!pouvoir && pouvoir.lequel !== 'déflagration' && pouvoir.place < RESTE_LARGE
+    if (deTravers && this.aCote <= 0) this.biais = camera.sEcarter(Math.sin(cap), Math.cos(cap), DE_TRAVERS)
+    this.aCote = lui || deTravers ? Y_RESTE : Math.max(0, this.aCote - dt)
     this.deCote = this.aCote > 0 ? this.biais : 0
     this.vaDeCote = this.aCote > 0 ? Y_PASSE : VIVACITES.revient
   }

@@ -33,26 +33,29 @@ export const propulsion: Mouvement = {
     pouvoirs.arrachement = null
     // S'arracher à l'encre ne lui coûte pas son explosion.
     if (arrachement !== null) return pouvoirs.exploser(jeu, arrachement, 9, 6)
-    pouvoirs.exploser(jeu, ...droitDevant(jeu))
+    const [angle, vite, haut] = droitDevant(jeu)
+    pouvoirs.exploser(jeu, angle, vite, haut, 'propulsion', undefined, pouvoirs.reglages.propulsion.appui, pouvoirs.garde(jeu, Math.sin(angle) * vite, haut, Math.cos(angle) * vite))
     pouvoirs.boosts--
   },
 
   avancer(jeu, dt) {
     const { corps, terrain, pouvoirs, reglages } = jeu
-    if (pouvoirs.subir(jeu, dt)) {
+    if (pouvoirs.seRamasserEnVol(jeu, dt)) {
       jeu.garderLeSaut()
       return null
     }
     // Elle file tout droit un court instant, sans peser : c'est là qu'on sent la poussée.
-    const { duree, frappe } = pouvoirs.reglages.propulsion
-    const parti = jeu.depuisDebut >= duree + frappe
+    const { duree, appui } = pouvoirs.reglages.propulsion
+    const parti = jeu.depuisDebut >= duree + appui
     if (!parti) jeu.garderLeSaut()
     const choc = corps.voler(terrain, 0, reglages.saut.chuteMax, dt)
     if (choc !== null) return seRecevoir(jeu, choc)
     const prise = PRISES.find((mouvement) => mouvement.peutCommencer(jeu))
     if (prise) return prise.nom
     if (!parti) return null
-    return corps.vy > 0 ? 'envol' : 'chute'
+    if (corps.vy > 0) return 'envol'
+    if (jeu.ordres.hausse < -VERS_LE_BAS) pouvoirs.chuteLibre.plonger()
+    return 'chute'
   },
 
   finir({ pouvoirs }) {

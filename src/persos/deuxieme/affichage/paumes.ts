@@ -25,9 +25,22 @@ export class Paumes {
     return ou.copy(creux).applyMatrix4(os.matrixWorld)
   }
 
+  /** Devant son ventre, de longueur 1 : vers le sol quand elle vole à plat, devant elle quand elle est droite. */
+  duVentre(cap: number, sens: THREE.Vector3): THREE.Vector3 {
+    const axe = sens.setFromMatrixPosition(this.perso.os('tete').matrixWorld).sub(COUDE.setFromMatrixPosition(this.perso.os('bassin').matrixWorld)).normalize()
+    const [x, z] = [Math.sin(cap), Math.cos(cap)]
+    const [haut, devant] = [axe.y, axe.x * x + axe.z * z]
+    return sens.set(x * haut, -devant, z * haut).normalize()
+  }
+
   /** Et là où est ce pied. */
   duPied(pied: number, ou: THREE.Vector3): THREE.Vector3 {
     return ou.setFromMatrixPosition(this.perso.os(pied > 0 ? 'piedG' : 'piedD').matrixWorld)
+  }
+
+  /** Et son coude. */
+  duCoude(main: number, ou: THREE.Vector3): THREE.Vector3 {
+    return ou.setFromMatrixPosition(this.mains[main > 0 ? 'G' : 'D'].coude.matrixWorld)
   }
 
   /** Le sens de son avant-bras, du coude vers la main, de longueur 1. */

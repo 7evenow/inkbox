@@ -18,6 +18,13 @@ export class Tour {
     return this.depuis < this.duree
   }
 
+  /** À quel point elle doit être ramassée pour tourner, de 0 à 1 : elle se met en boule, puis s'ouvre avant d'avoir fini. */
+  get enBoule(): number {
+    if (!this.tourne) return 0
+    const ou = this.depuis / this.duree
+    return Math.min(1, ou / 0.14) * Math.max(0, Math.min(1, (0.72 - ou) / 0.24))
+  }
+
   /** De combien elle a tourné, en radians. */
   get angle(): number {
     if (!this.tourne) return 0
